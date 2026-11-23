@@ -1,0 +1,1019 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.OfflineBolt
+import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material.icons.filled.Workspaces
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.GemColor
+import com.example.model.GemTier
+import com.example.model.MoveProgressionCatalog
+import com.example.model.PlayerProfile
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CommandYellowDim
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MetallicAlloy
+import com.example.ui.theme.MetallicChrome
+import com.example.ui.theme.MetallicGunmetal
+import com.example.ui.theme.MetallicSilver
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+data class CommandNavItem(
+    val tag: String,
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+)
+
+/**
+ * 1990s Command Center Top Console Header with hybrid resource display:
+ * - Permanent top bar: Power Coins, Morphin Crystals, Supply Keys, and XAZord Crystals.
+ * - Expandable resource drawer: Upgrade Cores, Grid Creds (Morphin Wave Pass), and all
+ *   color-aligned Ranger Crystals organized by color & tier.
+ */
+@Composable
+fun CommandCenterTopHeader(
+    profile: PlayerProfile?,
+    onSignOut: () -> Unit,
+    onOpenBattlePass: (() -> Unit)? = null,
+    onOpenProfile: (() -> Unit)? = null,
+    isOfflineMode: Boolean = false,
+    onSignInFromOffline: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    var resourcesExpanded by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        ObsidianVoid,
+                        MetallicGunmetal,
+                        CommandDeck,
+                    ),
+                ),
+            )
+            .testTag("command_center_top_bar"),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            val isCompactWidth = maxWidth < 480.dp
+            if (isCompactWidth) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CommandBrandPlate(
+                            isOfflineMode = isOfflineMode,
+                            onClick = onOpenProfile,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (profile != null) {
+                                ResourceDrawerToggleButton(
+                                    expanded = resourcesExpanded,
+                                    onClick = { resourcesExpanded = !resourcesExpanded },
+                                )
+                            }
+                            if (isOfflineMode) {
+                                CommandOfflineSignInButton(onSignIn = onSignInFromOffline)
+                            } else {
+                                CommandSignOutButton(onSignOut = onSignOut)
+                            }
+                        }
+                    }
+                    if (profile != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.MonetizationOn,
+                                label = "COINS",
+                                value = profile.powerCoins.toString(),
+                                accent = MorphinGold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.Workspaces,
+                                label = "CRYS",
+                                value = profile.morphinCrystals.toString(),
+                                accent = RangerYellow,
+                                modifier = Modifier.weight(1f),
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.Key,
+                                label = "KEYS",
+                                value = profile.supplyKeys.toString(),
+                                accent = MetallicSilver,
+                                modifier = Modifier.weight(1f),
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.AutoAwesome,
+                                label = "XAZORD",
+                                value = profile.zordAlloys.toString(),
+                                accent = DragonEmerald,
+                                onClick = { resourcesExpanded = !resourcesExpanded },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("top_bar_xazord_readout"),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CommandBrandPlate(
+                        isOfflineMode = isOfflineMode,
+                        onClick = onOpenProfile,
+                    )
+
+                    if (profile != null) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.MonetizationOn,
+                                label = "COINS",
+                                value = profile.powerCoins.toString(),
+                                accent = MorphinGold,
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.Workspaces,
+                                label = "CRYS",
+                                value = profile.morphinCrystals.toString(),
+                                accent = RangerYellow,
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.Key,
+                                label = "KEYS",
+                                value = profile.supplyKeys.toString(),
+                                accent = MetallicSilver,
+                            )
+                            CommandCurrencyReadout(
+                                icon = Icons.Filled.AutoAwesome,
+                                label = "XAZORD",
+                                value = profile.zordAlloys.toString(),
+                                accent = DragonEmerald,
+                                onClick = { resourcesExpanded = !resourcesExpanded },
+                                modifier = Modifier.testTag("top_bar_xazord_readout"),
+                            )
+                            ResourceDrawerToggleButton(
+                                expanded = resourcesExpanded,
+                                onClick = { resourcesExpanded = !resourcesExpanded },
+                            )
+                        }
+                    }
+
+                    if (isOfflineMode) {
+                        CommandOfflineSignInButton(onSignIn = onSignInFromOffline)
+                    } else {
+                        CommandSignOutButton(onSignOut = onSignOut)
+                    }
+                }
+            }
+        }
+
+        // Expandable Hybrid Resource Drawer (Upgrade Cores, Grid Creds, and Color Crystals)
+        if (profile != null) {
+            AnimatedVisibility(
+                visible = resourcesExpanded,
+                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+            ) {
+                ExpandableResourceDrawer(
+                    profile = profile,
+                    onOpenBattlePass = {
+                        resourcesExpanded = false
+                        onOpenBattlePass?.invoke()
+                    },
+                )
+            }
+        }
+
+        // Brushed metallic chrome & yellow Command Center trim line
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            MetallicChrome.copy(alpha = 0.55f),
+                            MorphinGold.copy(alpha = 0.90f),
+                            MetallicChrome.copy(alpha = 0.55f),
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun ResourceDrawerToggleButton(
+    expanded: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (expanded) CommandYellowDim else MetallicAlloy,
+        border = BorderStroke(1.dp, if (expanded) MorphinGold else MetallicChrome),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag("top_bar_expand_resources_button"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Diamond,
+                contentDescription = if (expanded) "Collapse material inventory" else "Expand material inventory",
+                tint = MorphinGold,
+                modifier = Modifier.size(15.dp),
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = null,
+                tint = MorphinGold,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandableResourceDrawer(
+    profile: PlayerProfile,
+    onOpenBattlePass: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ObsidianVoid.copy(alpha = 0.94f))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("top_bar_resource_drawer"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HorizontalDivider(color = BorderSteel.copy(alpha = 0.7f))
+
+        // Category 1: Core & Progression Materials
+        Text(
+            text = "COMMAND MATERIALS & PASS",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MorphinGold,
+            letterSpacing = 0.8.sp,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DrawerMaterialPill(
+                icon = Icons.Filled.Build,
+                label = "CORES",
+                value = profile.upgradeCores.toString(),
+                accent = CyberCyan,
+                modifier = Modifier.weight(1f),
+            )
+            DrawerMaterialPill(
+                icon = Icons.Filled.AutoAwesome,
+                label = "XAZORD",
+                value = profile.zordAlloys.toString(),
+                accent = DragonEmerald,
+                modifier = Modifier.weight(1f),
+            )
+            DrawerMaterialPill(
+                icon = Icons.Filled.Stars,
+                label = "PASS CREDS",
+                value = profile.gridCreds.toString(),
+                accent = MorphinGold,
+                onClick = onOpenBattlePass,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("top_bar_battle_pass_button"),
+            )
+        }
+
+        // Category 2: Color-Aligned Ranger Crystals (Small / Medium / Large / Super Charged)
+        Text(
+            text = "RANGER COLOR CRYSTALS (SM • MD • LG • SC)",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = CyberCyan,
+            letterSpacing = 0.8.sp,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            GemColor.entries.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    pair.forEach { color ->
+                        val sm = MoveProgressionCatalog.gemCount(profile, color, GemTier.SMALL)
+                        val md = MoveProgressionCatalog.gemCount(profile, color, GemTier.MEDIUM)
+                        val lg = MoveProgressionCatalog.gemCount(profile, color, GemTier.LARGE)
+                        val sc = MoveProgressionCatalog.gemCount(profile, color, GemTier.SUPER_CHARGED)
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, color.accent.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Diamond,
+                                        contentDescription = color.label,
+                                        tint = color.accent,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Text(
+                                        text = color.label.take(3).uppercase(),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = color.accent,
+                                    )
+                                }
+                                Text(
+                                    text = "$sm/$md/$lg/$sc",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (sm + md + lg + sc > 0L) TextPrimary else TextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerMaterialPill(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    accent: Color,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            color = CommandDeck,
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier.heightIn(min = 48.dp),
+            content = content,
+        )
+    } else {
+        Surface(
+            color = CommandDeck,
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier.heightIn(min = 48.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun CommandBrandPlate(
+    isOfflineMode: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = if (onClick != null) {
+            Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(end = 4.dp)
+                .testTag("top_bar_profile_button")
+        } else {
+            Modifier
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Surface(
+            color = ObsidianVoid,
+            border = BorderStroke(1.5.dp, if (isOfflineMode) CyberCyan else MorphinGold),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier.size(34.dp),
+        ) {
+            Box(
+                modifier = Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            if (isOfflineMode) CyberCyan.copy(alpha = 0.35f) else CommandYellowDim.copy(alpha = 0.85f),
+                            ObsidianVoid,
+                        ),
+                    ),
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isOfflineMode) Icons.Filled.OfflineBolt else Icons.Filled.Bolt,
+                    contentDescription = "Command Center Emblem",
+                    tint = if (isOfflineMode) CyberCyan else MorphinGold,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+                text = "RANGER SAGA",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MorphinGold,
+                letterSpacing = 1.2.sp,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (isOfflineMode) CyberCyan else RangerYellow),
+                )
+                Text(
+                    text = if (isOfflineMode) "OFFLINE MODE • LOCAL SAVE" else "COMMAND CENTER CONSOLE",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isOfflineMode) CyberCyan else MetallicSilver,
+                    letterSpacing = 0.9.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CommandOfflineSignInButton(onSignIn: () -> Unit) {
+    Surface(
+        onClick = onSignIn,
+        color = MetallicAlloy,
+        border = BorderStroke(1.2.dp, CyberCyan),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag("offline_sign_in_button"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Login,
+                contentDescription = "Sign in with Google",
+                tint = CyberCyan,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "SIGN IN",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = CyberCyan,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommandSignOutButton(onSignOut: () -> Unit) {
+    Surface(
+        onClick = onSignOut,
+        color = MetallicAlloy,
+        border = BorderStroke(1.dp, MetallicChrome),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .size(48.dp)
+            .testTag("sign_out_button"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Logout,
+                contentDescription = "Sign out",
+                tint = MorphinGold,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommandCurrencyReadout(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    accent: Color,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val border = BorderStroke(
+        width = 1.dp,
+        color = if (onClick != null) MorphinGold.copy(alpha = 0.75f) else MetallicChrome.copy(alpha = 0.65f),
+    )
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            color = ObsidianVoid.copy(alpha = 0.92f),
+            border = border,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier,
+        ) {
+            CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
+        }
+    } else {
+        Surface(
+            color = ObsidianVoid.copy(alpha = 0.92f),
+            border = border,
+            shape = RoundedCornerShape(8.dp),
+            modifier = modifier,
+        ) {
+            CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
+        }
+    }
+}
+
+@Composable
+private fun CurrencyReadoutRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    accent: Color,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = accent,
+            modifier = Modifier.size(13.dp),
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = TextPrimary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * 1990s Command Center Bottom Navigation Console Deck (compact / portrait layout).
+ * Features matte black chassis, brushed metallic gray bevels, and illuminated command yellow active buttons.
+ */
+@Composable
+fun CommandCenterBottomNavBar(
+    items: List<CommandNavItem>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MetallicGunmetal,
+                        CommandDeck,
+                        ObsidianVoid,
+                    ),
+                ),
+            )
+            .testTag("command_center_bottom_nav"),
+    ) {
+        // Metallic chrome & yellow top console conduit strip
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            MetallicChrome.copy(alpha = 0.5f),
+                            MorphinGold,
+                            MetallicChrome.copy(alpha = 0.5f),
+                        ),
+                    ),
+                ),
+        )
+
+        val isDenseBar = items.size >= 6
+        val isUltraDenseBar = items.size >= 7
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = if (isUltraDenseBar) 4.dp else if (isDenseBar) 5.dp else 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isUltraDenseBar) 3.dp else if (isDenseBar) 4.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                CommandConsoleNavKey(
+                    item = item,
+                    dense = isDenseBar,
+                    ultraDense = isUltraDenseBar,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Adaptive 1990s Command Center Navigation Rail for wide/tablet viewports.
+ */
+@Composable
+fun CommandCenterNavRail(
+    items: List<CommandNavItem>,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(92.dp)
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(
+                        ObsidianVoid,
+                        CommandDeck,
+                        MetallicGunmetal,
+                    ),
+                ),
+            )
+            .testTag("command_center_nav_rail"),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items.forEach { item ->
+                CommandConsoleNavKey(
+                    item = item,
+                    dense = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(2.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MetallicChrome.copy(alpha = 0.5f),
+                            MorphinGold,
+                            MetallicChrome.copy(alpha = 0.5f),
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun CommandConsoleNavKey(
+    item: CommandNavItem,
+    dense: Boolean = false,
+    ultraDense: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (item.selected) CommandYellowDim else MetallicAlloy.copy(alpha = 0.62f),
+        animationSpec = tween(durationMillis = 180),
+        label = "navKeyContainer",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (item.selected) MorphinGold else MetallicChrome.copy(alpha = 0.45f),
+        animationSpec = tween(durationMillis = 180),
+        label = "navKeyBorder",
+    )
+    val contentTint by animateColorAsState(
+        targetValue = if (item.selected) MorphinGold else MetallicSilver,
+        animationSpec = tween(durationMillis = 180),
+        label = "navKeyTint",
+    )
+
+    val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .heightIn(min = 54.dp)
+            .clip(shape)
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = if (item.selected) {
+                        listOf(containerColor, ObsidianVoid.copy(alpha = 0.92f))
+                    } else {
+                        listOf(containerColor, CommandDeck)
+                    },
+                ),
+            )
+            .border(
+                width = if (item.selected) 1.5.dp else 1.dp,
+                color = borderColor,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = MorphinGold),
+                role = Role.Tab,
+                onClick = item.onClick,
+            )
+            .padding(horizontal = if (dense) 2.dp else 4.dp, vertical = 6.dp)
+            .testTag("nav_tab_${item.tag}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            // Classic 90s Command Center backlit status LED bar above active icon
+            Box(
+                modifier = Modifier
+                    .width(if (item.selected) 20.dp else 10.dp)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(if (item.selected) MorphinGold else MetallicChrome.copy(alpha = 0.45f)),
+            )
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.label,
+                tint = contentTint,
+                modifier = Modifier.size(if (ultraDense) 19.dp else if (dense) 20.dp else 21.dp),
+            )
+            Text(
+                text = item.label.uppercase(),
+                fontSize = if (ultraDense) 7.5.sp else if (dense) 8.sp else 9.sp,
+                fontWeight = if (item.selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = contentTint,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                letterSpacing = if (ultraDense) 0.sp else if (dense) 0.15.sp else 0.4.sp,
+            )
+        }
+    }
+}
+
+/**
+ * Command Center themed Snackbar host (matte black chassis, metallic gray bevel, command yellow copy).
+ */
+@Composable
+fun CommandCenterSnackbarHost(hostState: SnackbarHostState) {
+    SnackbarHost(hostState = hostState) { data ->
+        Snackbar(
+            snackbarData = data,
+            containerColor = MetallicGunmetal,
+            contentColor = MorphinGold,
+            actionColor = RangerYellow,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+                .border(1.dp, MetallicChrome, RoundedCornerShape(10.dp)),
+        )
+    }
+}
+
+/**
+ * Command Center themed sync error panel matching the black, yellow, and metallic gray console theme.
+ */
+@Composable
+fun CommandCenterErrorPanel(
+    message: String,
+    onRetry: () -> Unit,
+    onPlayOffline: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MetallicGunmetal,
+        border = BorderStroke(1.5.dp, MorphinGold.copy(alpha = 0.8f)),
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier
+            .padding(24.dp)
+            .fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Bolt,
+                contentDescription = null,
+                tint = MorphinGold,
+                modifier = Modifier.size(28.dp),
+            )
+            Text(
+                text = "MORPHIN GRID SYNC ERROR",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MorphinGold,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MetallicSilver,
+            )
+            Button(
+                onClick = onRetry,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MorphinGold,
+                    contentColor = ObsidianVoid,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("retry_grid_connection_button"),
+            ) {
+                Text(
+                    text = "RETRY CONNECTION",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            if (onPlayOffline != null) {
+                OutlinedButton(
+                    onClick = onPlayOffline,
+                    border = BorderStroke(1.2.dp, CyberCyan),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberCyan),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("fallback_play_offline_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.OfflineBolt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "PLAY OFFLINE INSTEAD",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+    }
+}

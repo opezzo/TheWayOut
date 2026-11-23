@@ -1,0 +1,188 @@
+package com.example.data
+
+import com.example.model.Clan
+import com.example.model.ClanMessage
+import com.example.model.DailyMissionCatalog
+import com.example.model.GameCatalog
+import com.example.model.GemColor
+import com.example.model.GemTier
+import com.example.model.OwnedRanger
+import com.example.model.OwnedZord
+import com.example.model.PlayerProfile
+import com.example.model.PvpLog
+import com.example.model.PvpProfile
+import com.example.model.RangerSeason
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Unified repository contract supporting both Cloud Firestore (Google Sign-In)
+ * and fully local Offline / Guest Play without requiring sign-in or network connectivity.
+ */
+interface GameDataRepository {
+    val isOfflineMode: Boolean
+
+    fun observeProfile(userId: String): Flow<PlayerProfile?>
+    fun observeOwnedRangers(userId: String): Flow<List<OwnedRanger>>
+    fun observeOwnedZords(userId: String): Flow<List<OwnedZord>>
+    fun observePvpProfiles(): Flow<List<PvpProfile>>
+    fun observePvpLogs(userId: String): Flow<List<PvpLog>>
+    fun observePublicClans(): Flow<List<Clan>>
+    fun observeClan(clanId: String): Flow<Clan?>
+    fun observeClanMessages(clanId: String): Flow<List<ClanMessage>>
+
+    suspend fun ensurePlayerInitialized(): Result<Unit>
+
+    suspend fun syncPvpProfile(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+    ): Result<Unit>
+
+    suspend fun updateSquadAndZord(squadIds: List<String>, activeZordId: String): Result<Unit>
+
+    suspend fun updateSquadFormation(
+        squadIds: List<String>,
+        formation: Map<String, Int>,
+        activeZordId: String,
+    ): Result<Unit>
+
+    suspend fun recordBattleRewards(
+        profile: PlayerProfile,
+        coinsDelta: Int,
+        crystalsDelta: Int,
+        keysDelta: Int,
+        passXpDelta: Int,
+        alloysDelta: Int,
+        coresDelta: Int,
+        playerXpDelta: Int,
+        shardTargetId: String?,
+        shardAmount: Int,
+        isZordShard: Boolean,
+        isMissionVictory: Boolean,
+        isBattleVictory: Boolean = isMissionVictory,
+        missionId: String? = null,
+        starsEarned: Int = 0,
+        gemColor: GemColor? = null,
+        gemTier: GemTier? = null,
+        gemAmount: Int = 0,
+        bonusLowerTierGemAmount: Int = 0,
+    ): Result<String?>
+
+    suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>
+
+    suspend fun claimDailyMission(
+        profile: PlayerProfile,
+        missionId: String,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Result<String>
+
+    suspend fun claimDailyBonusCrate(
+        profile: PlayerProfile,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Result<String>
+
+    suspend fun recordPvpResult(
+        profile: PlayerProfile,
+        opponentName: String,
+        opponentRating: Long,
+        victory: Boolean,
+        zordUsedId: String,
+    ): Result<Unit>
+
+    suspend fun openSupplyPod(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        isMegaPod: Boolean,
+    ): Result<GameRepository.LootBoxOutcome>
+
+    suspend fun openSeasonalSupplyPod(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        season: RangerSeason,
+        useCrystals: Boolean,
+    ): Result<GameRepository.LootBoxOutcome>
+
+    suspend fun unlockOrStarUpRanger(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+        unlockShardsCost: Int,
+    ): Result<Unit>
+
+    suspend fun upgradeRangerLevelOrGear(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+        upgradeGear: Boolean,
+    ): Result<Unit>
+
+    suspend fun upgradeRangerMove(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+        moveSlot: Int,
+    ): Result<String>
+
+    suspend fun upgradeRangerWeapon(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+    ): Result<String>
+
+    suspend fun updateProfileCustomization(
+        profile: PlayerProfile,
+        titleId: String,
+        plateId: String,
+        favoriteRangerId: String,
+    ): Result<Unit>
+
+    suspend fun unlockOrUpgradeZord(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+        unlockShardsCost: Int,
+        mode: String,
+    ): Result<Unit>
+
+    suspend fun upgradeZordPassive(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+        passiveSlot: Int,
+    ): Result<String>
+
+    suspend fun setActiveCombinedZord(
+        combinedZordId: String,
+        ownedZords: List<OwnedZord>,
+    ): Result<String>
+
+    suspend fun claimFreePassRank(profile: PlayerProfile, rank: Int): Result<String>
+    suspend fun claimPrestigeCredRank(profile: PlayerProfile): Result<Int>
+    suspend fun claimPassAct(
+        profile: PlayerProfile,
+        actId: String,
+        rangers: List<OwnedRanger>,
+        zords: List<OwnedZord>,
+    ): Result<Int>
+
+    suspend fun purchaseCredOffering(profile: PlayerProfile, offeringId: String): Result<String>
+    suspend fun equipRangerSuit(
+        profile: PlayerProfile,
+        rangerId: String,
+        suitFormId: String?,
+    ): Result<String>
+
+    suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String>
+    suspend fun joinClan(clan: Clan): Result<Unit>
+    suspend fun leaveClan(clan: Clan): Result<Unit>
+    suspend fun sendClanMessage(clan: Clan, profile: PlayerProfile, text: String): Result<Unit>
+    suspend fun recordClanZordRaidStrike(
+        clanId: String,
+        profile: PlayerProfile,
+        zordName: String,
+        damageDealt: Long,
+    ): Result<Boolean>
+
+    suspend fun respawnClanRaidBoss(clan: Clan): Result<Unit>
+    suspend fun contributeToClanZord(
+        clan: Clan,
+        profile: PlayerProfile,
+        useAlloy: Boolean,
+    ): Result<Long>
+}

@@ -1,0 +1,2583 @@
+package com.example.data
+
+import android.content.Context
+import com.example.R
+import com.example.model.BattlePassCatalog
+import com.example.model.CampaignCatalog
+import com.example.model.Clan
+import com.example.model.ClanMessage
+import com.example.model.ColorCrystalTrialCatalog
+import com.example.model.DailyMissionCatalog
+import com.example.model.DailyMissionCategory
+import com.example.model.GameCatalog
+import com.example.model.GemColor
+import com.example.model.GemTier
+import com.example.model.LootPodEligibilityPolicy
+import com.example.model.MaterialFarmingCatalog
+import com.example.model.MoveProgressionCatalog
+import com.example.model.OwnedRanger
+import com.example.model.OwnedZord
+import com.example.model.PlayerProfile
+import com.example.model.ProfileCatalog
+import com.example.model.PvpLog
+import com.example.model.PvpProfile
+import com.example.model.RangerMasteryCatalog
+import com.example.model.RangerSeason
+import com.example.model.SeasonalPodCatalog
+import com.example.model.SignatureWeaponCatalog
+import com.example.model.SpecialCampaignCatalog
+import com.example.model.TacticalGridEngine
+import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordMasteryCatalog
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+import kotlin.math.max
+import kotlin.math.min
+
+class GameRepository(
+    private val db: FirebaseFirestore,
+    private val auth: FirebaseAuth = Firebase.auth,
+) : GameDataRepository {
+    override val isOfflineMode: Boolean = false
+
+    constructor(context: Context) : this(
+        FirebaseFirestore.getInstance(
+            context.applicationContext.getString(R.string.firestore_database_id),
+        ),
+    )
+
+    private fun requireUserId(): String {
+        return auth.currentUser?.uid
+            ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
+    }
+
+    private fun sanitizeCallsign(raw: String?): String {
+        val cleaned = raw.orEmpty().trim().replace(Regex("[^a-zA-Z0-9_\\- ]"), "")
+        return when {
+            cleaned.length < 2 -> "RangerHero"
+            cleaned.length > 24 -> cleaned.take(24)
+            else -> cleaned
+        }
+    }
+
+    private fun buildDailyProgressUpdate(
+        profile: PlayerProfile,
+        increments: Map<DailyMissionCategory, Long>,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Map<String, Any> {
+        val baseProgress = if (profile.dailyResetKey == todayKey) {
+            profile.dailyProgress.toMutableMap()
+        } else {
+            mutableMapOf()
+        }
+        increments.forEach { (category, delta) ->
+            if (delta > 0L) {
+                baseProgress[category.progressKey] = (baseProgress[category.progressKey] ?: 0L) + delta
+            }
+        }
+        val updates = mutableMapOf<String, Any>(
+            "dailyResetKey" to todayKey,
+            "dailyProgress" to baseProgress,
+        )
+        if (profile.dailyResetKey != todayKey) {
+            updates["claimedDailyMissionIds"] = emptyList<String>()
+            updates["dailyCrystalTrialRuns"] = emptyMap<String, Long>()
+        }
+        return updates
+    }
+
+    override fun observeProfile(userId: String): Flow<PlayerProfile?> = flow {
+        val uid = requireUserId()
+        if (uid != userId) throw IllegalStateException("Cross-user profile observation forbidden")
+        val path = "users/$uid"
+        emitAll(
+            db.collection("users").document(uid)
+                .snapshots()
+                .map { snapshot ->
+                    if (!snapshot.exists()) null
+                    else snapshot.toObject(PlayerProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.GET, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observeOwnedRangers(userId: String): Flow<List<OwnedRanger>> = flow {
+        val uid = requireUserId()
+        if (uid != userId) throw IllegalStateException("Cross-user ranger observation forbidden")
+        val path = "users/$uid/rangers"
+        emitAll(
+            db.collection("users").document(uid).collection("rangers")
+                .snapshots()
+                .map { snap -> snap.toObjects(OwnedRanger::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observeOwnedZords(userId: String): Flow<List<OwnedZord>> = flow {
+        val uid = requireUserId()
+        if (uid != userId) throw IllegalStateException("Cross-user zord observation forbidden")
+        val path = "users/$uid/zords"
+        emitAll(
+            db.collection("users").document(uid).collection("zords")
+                .snapshots()
+                .map { snap -> snap.toObjects(OwnedZord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observePvpProfiles(): Flow<List<PvpProfile>> = flow {
+        val uid = requireUserId()
+        val path = "pvp_profiles"
+        emitAll(
+            db.collection("pvp_profiles")
+                .whereEqualTo("arenaOpen", true)
+                .limit(25)
+                .snapshots()
+                .map { snap -> snap.toObjects(PvpProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observePvpLogs(userId: String): Flow<List<PvpLog>> = flow {
+        val uid = requireUserId()
+        val path = "users/$uid/pvp_logs"
+        emitAll(
+            db.collection("users").document(uid).collection("pvp_logs")
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(15)
+                .snapshots()
+                .map { snap -> snap.toObjects(PvpLog::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observePublicClans(): Flow<List<Clan>> = flow {
+        val uid = requireUserId()
+        val path = "clans"
+        emitAll(
+            db.collection("clans")
+                .whereEqualTo("isPublic", true)
+                .limit(25)
+                .snapshots()
+                .map { snap -> snap.toObjects(Clan::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observeClan(clanId: String): Flow<Clan?> = flow {
+        val uid = requireUserId()
+        if (clanId.isBlank()) {
+            emit(null)
+            return@flow
+        }
+        val path = "clans/$clanId"
+        emitAll(
+            db.collection("clans").document(clanId)
+                .snapshots()
+                .map { snap ->
+                    if (!snap.exists()) null
+                    else snap.toObject(Clan::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.GET, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override fun observeClanMessages(clanId: String): Flow<List<ClanMessage>> = flow {
+        val uid = requireUserId()
+        if (clanId.isBlank()) {
+            emit(emptyList())
+            return@flow
+        }
+        val path = "clans/$clanId/messages"
+        emitAll(
+            db.collection("clans").document(clanId).collection("messages")
+                .whereEqualTo("clanIsPublic", true)
+                .limit(40)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(ClanMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedBy { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val toLog = firestoreError ?: (error as? Exception)
+                    if (toLog != null && auth.currentUser?.uid == uid) {
+                        handleFirestoreError(toLog, OperationType.LIST, path)
+                    }
+                    throw error
+                },
+        )
+    }
+
+    override suspend fun ensurePlayerInitialized(): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val existing = userRef.get().await()
+            if (existing.exists()) {
+                // Reconcile any newly added catalog Rangers / Zords (e.g., Alien team, Shogun Megazord)
+                // without ever overwriting existing player documents or progression.
+                val existingRangerSnap = userRef.collection("rangers").get().await()
+                val existingRangerIds = existingRangerSnap.documents.map { it.id }.toSet()
+                val existingZordSnap = userRef.collection("zords").get().await()
+                val existingZordIds = existingZordSnap.documents.map { it.id }.toSet()
+                val missingRangers = GameCatalog.rangers.filter { it.id !in existingRangerIds }
+                val missingZords = GameCatalog.zords.filter { it.id !in existingZordIds }
+                if (missingRangers.isNotEmpty() || missingZords.isNotEmpty()) {
+                    val reconcileBatch = db.batch()
+                    missingRangers.forEach { ranger ->
+                        reconcileBatch.set(
+                            userRef.collection("rangers").document(ranger.id),
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to ranger.id,
+                                "unlocked" to false,
+                                "shards" to if (ranger.id in LootPodEligibilityPolicy.excludedEventRangerIds) 0L else 5L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "gearTier" to 1L,
+                                "moveRanks" to emptyMap<String, Long>(),
+                                "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    missingZords.forEach { zord ->
+                        reconcileBatch.set(
+                            userRef.collection("zords").document(zord.id),
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to zord.id,
+                                "unlocked" to false,
+                                "shards" to 5L,
+                                "level" to 1L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "passiveRanks" to emptyMap<String, Long>(),
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    reconcileBatch.commit().await()
+                }
+                return Result.success(Unit)
+            }
+
+            // Pick 2 random starter Rangers from core seasonal roster (exclude Event Campaign exclusive Rangers)
+            val starterRangers = GameCatalog.rangers
+                .filter { it.id !in SpecialCampaignCatalog.eventRangerIds }
+                .shuffled()
+                .take(2)
+            val starterIds = starterRangers.map { it.id }
+            val callsign = sanitizeCallsign(auth.currentUser?.displayName?.substringBefore(" ") ?: "RangerHero")
+            val starterZord = GameCatalog.zords.first()
+
+            val batch = db.batch()
+            val profilePayload = mapOf(
+                "userId" to uid,
+                "callsign" to callsign,
+                "level" to 1L,
+                "xp" to 0L,
+                "powerCoins" to 650L,
+                "morphinCrystals" to 180L,
+                "supplyKeys" to 4L,
+                "upgradeCores" to 6L,
+                "zordAlloys" to 5L,
+                "pvpRating" to 1000L,
+                "pvpWins" to 0L,
+                "passXp" to 100L,
+                "passPremiumUnlocked" to false,
+                "claimedPassTiers" to emptyList<String>(),
+                "gridCreds" to 0L,
+                "unlockedSuitIds" to emptyList<String>(),
+                "equippedSuits" to emptyMap<String, String>(),
+                "completedPassActs" to emptyList<String>(),
+                "squadIds" to starterIds,
+                "squadFormation" to TacticalGridEngine.normalizeFormation(starterIds, emptyMap()),
+                "colorGems" to MoveProgressionCatalog.starterColorGems(),
+                "activeZordId" to starterZord.id,
+                "activeCombinedZordId" to "",
+                "clanId" to "",
+                "completedMissions" to 0L,
+                "missionStars" to emptyMap<String, Long>(),
+                "claimedChapterChests" to emptyList<String>(),
+                "dailyResetKey" to DailyMissionCatalog.currentUtcDateKey(),
+                "dailyProgress" to emptyMap<String, Long>(),
+                "dailyCrystalTrialRuns" to emptyMap<String, Long>(),
+                "claimedDailyMissionIds" to emptyList<String>(),
+                "equippedTitleId" to "title_rookie",
+                "equippedPlateId" to "plate_command_steel",
+                "favoriteRangerId" to (starterIds.firstOrNull() ?: "mmpr_red"),
+                "totalBattlesWon" to 0L,
+                "raidAttacksToday" to 0L,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            batch.set(userRef, profilePayload)
+
+            GameCatalog.rangers.forEach { ranger ->
+                val isUnlocked = ranger.id in starterIds
+                val docRef = userRef.collection("rangers").document(ranger.id)
+                batch.set(
+                    docRef,
+                    mapOf(
+                        "userId" to uid,
+                        "rangerId" to ranger.id,
+                        "unlocked" to isUnlocked,
+                        "shards" to if (isUnlocked || ranger.id in SpecialCampaignCatalog.eventRangerIds) 0L else 5L,
+                        "level" to 1L,
+                        "stars" to 1L,
+                        "gearTier" to 1L,
+                        "moveRanks" to emptyMap<String, Long>(),
+                        "weaponRank" to 1L,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+
+            GameCatalog.zords.forEach { zord ->
+                val isUnlocked = zord.id == starterZord.id
+                val docRef = userRef.collection("zords").document(zord.id)
+                batch.set(
+                    docRef,
+                    mapOf(
+                        "userId" to uid,
+                        "zordId" to zord.id,
+                        "unlocked" to isUnlocked,
+                        "shards" to if (isUnlocked) 0L else 5L,
+                        "level" to 1L,
+                        "reactorTier" to 1L,
+                        "chassisTier" to 1L,
+                        "passiveRanks" to emptyMap<String, Long>(),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+
+            val squadPower = starterRangers.sumOf { GameCatalog.computeRangerPower(it, null) }.toLong()
+            val zordPower = GameCatalog.computeZordPower(starterZord, null).toLong()
+            batch.set(
+                db.collection("pvp_profiles").document(uid),
+                mapOf(
+                    "userId" to uid,
+                    "callsign" to callsign,
+                    "level" to 1L,
+                    "pvpRating" to 1000L,
+                    "pvpWins" to 0L,
+                    "squadIds" to starterIds,
+                    "squadPower" to squadPower,
+                    "activeZordId" to starterZord.id,
+                    "activeZordPower" to zordPower,
+                    "arenaOpen" to true,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$uid")
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun syncPvpProfile(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val docRef = db.collection("pvp_profiles").document(uid)
+        return try {
+            val squadPower = profile.squadIds.sumOf { id ->
+                val def = GameCatalog.getRanger(id) ?: return@sumOf 0
+                val owned = ownedRangers.find { it.rangerId == id }
+                GameCatalog.computeRangerPower(def, owned)
+            }.toLong()
+            val zordDef = GameCatalog.getZord(profile.activeZordId) ?: GameCatalog.zords.first()
+            val ownedZord = ownedZords.find { it.zordId == zordDef.id }
+            val zordPower = GameCatalog.computeZordPower(zordDef, ownedZord).toLong()
+
+            val existing = docRef.get().await()
+            if (existing.exists()) {
+                docRef.update(
+                    mapOf(
+                        "callsign" to sanitizeCallsign(profile.callsign),
+                        "level" to profile.level,
+                        "pvpRating" to profile.pvpRating,
+                        "pvpWins" to profile.pvpWins,
+                        "squadIds" to profile.squadIds.take(TacticalGridEngine.MAX_SQUAD_SIZE).ifEmpty { listOf("mmpr_red") },
+                        "squadPower" to squadPower,
+                        "activeZordId" to zordDef.id,
+                        "activeZordPower" to zordPower,
+                        "arenaOpen" to true,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            } else {
+                docRef.set(
+                    mapOf(
+                        "userId" to uid,
+                        "callsign" to sanitizeCallsign(profile.callsign),
+                        "level" to profile.level,
+                        "pvpRating" to profile.pvpRating,
+                        "pvpWins" to profile.pvpWins,
+                        "squadIds" to profile.squadIds.take(TacticalGridEngine.MAX_SQUAD_SIZE).ifEmpty { listOf("mmpr_red") },
+                        "squadPower" to squadPower,
+                        "activeZordId" to zordDef.id,
+                        "activeZordPower" to zordPower,
+                        "arenaOpen" to true,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateSquadAndZord(squadIds: List<String>, activeZordId: String): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
+        val path = "users/$uid"
+        return try {
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "squadIds" to cleanSquad,
+                    "activeZordId" to activeZordId,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateSquadFormation(
+        squadIds: List<String>,
+        formation: Map<String, Int>,
+        activeZordId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
+        val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
+        val path = "users/$uid"
+        return try {
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "squadIds" to cleanSquad,
+                    "squadFormation" to normalized,
+                    "activeZordId" to activeZordId,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordBattleRewards(
+        profile: PlayerProfile,
+        coinsDelta: Int,
+        crystalsDelta: Int,
+        keysDelta: Int,
+        passXpDelta: Int,
+        alloysDelta: Int,
+        coresDelta: Int,
+        playerXpDelta: Int,
+        shardTargetId: String?,
+        shardAmount: Int,
+        isZordShard: Boolean,
+        isMissionVictory: Boolean,
+        isBattleVictory: Boolean,
+        missionId: String?,
+        starsEarned: Int,
+        gemColor: GemColor?,
+        gemTier: GemTier?,
+        gemAmount: Int,
+        bonusLowerTierGemAmount: Int,
+    ): Result<String?> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val todayKey = DailyMissionCatalog.currentUtcDateKey()
+            val postEventFarm = if (!missionId.isNullOrBlank()) MaterialFarmingCatalog.findPostEventFarm(missionId) else null
+            val postEventUnlocked = postEventFarm == null || MaterialFarmingCatalog.isPostEventFarmUnlocked(postEventFarm, profile.missionStars)
+            val isDailyFarm = !missionId.isNullOrBlank() && MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId)
+            val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(profile, missionId!!, todayKey)) && postEventUnlocked
+
+            val effCoins = if (dailyFarmAllowed) coinsDelta else 0
+            val effCrystals = if (dailyFarmAllowed) crystalsDelta else 0
+            val effKeys = if (dailyFarmAllowed) keysDelta else 0
+            val effPassXp = if (dailyFarmAllowed) passXpDelta else 0
+            val effAlloys = if (dailyFarmAllowed) alloysDelta else 0
+            val effCores = if (dailyFarmAllowed) coresDelta else 0
+            val effPlayerXp = if (dailyFarmAllowed) playerXpDelta else 0
+            val effShards = if (dailyFarmAllowed) shardAmount else 0
+
+            val newXp = profile.xp + effPlayerXp
+            val levelGain = (newXp / 200L)
+            val updatedLevel = min(200L, profile.level + levelGain)
+            val remainingXp = newXp % 200L
+
+            var bonusCoins = 0
+            var bonusCrystals = 0
+            var bonusShards = 0
+            var masteryMessage: String? = null
+            var updatedMissionStars: Map<String, Long>? = null
+
+            if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
+                val clampedStars = starsEarned.coerceIn(1, 3).toLong()
+                val prevStars = profile.missionStars[missionId] ?: 0L
+                val bestStars = max(prevStars, clampedStars)
+                val nextMap = profile.missionStars.toMutableMap()
+                nextMap[missionId] = bestStars
+                updatedMissionStars = nextMap
+
+                if (bestStars >= 3L && prevStars < 3L) {
+                    val campaignMission = CampaignCatalog.findMissionById(missionId)
+                    if (campaignMission != null) {
+                        bonusCoins = campaignMission.firstThreeStarCoins
+                        bonusCrystals = campaignMission.firstThreeStarCrystals
+                        bonusShards = campaignMission.firstThreeStarShards
+                        masteryMessage = "3★ Mastery Bonus! +$bonusCoins Coins, +$bonusCrystals Crystals & +$bonusShards Shards!"
+                    }
+                }
+            }
+
+            val totalShards = effShards + bonusShards
+            val batch = db.batch()
+            val userUpdates = mutableMapOf<String, Any>(
+                "level" to updatedLevel,
+                "xp" to remainingXp,
+                "powerCoins" to max(0L, profile.powerCoins + effCoins + bonusCoins),
+                "morphinCrystals" to max(0L, profile.morphinCrystals + effCrystals + bonusCrystals),
+                "supplyKeys" to max(0L, profile.supplyKeys + effKeys),
+                "passXp" to max(0L, profile.passXp + effPassXp),
+                "zordAlloys" to max(0L, profile.zordAlloys + effAlloys),
+                "upgradeCores" to max(0L, profile.upgradeCores + effCores),
+                "completedMissions" to if (isMissionVictory) profile.completedMissions + 1L else profile.completedMissions,
+                "totalBattlesWon" to if (isBattleVictory) max(profile.totalBattlesWon, profile.completedMissions) + 1L else max(profile.totalBattlesWon, profile.completedMissions),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            if (updatedMissionStars != null) {
+                userUpdates["missionStars"] = updatedMissionStars
+            }
+            if (isBattleVictory && isDailyFarm && !missionId.isNullOrBlank()) {
+                val baseRuns = if (profile.dailyResetKey == todayKey) {
+                    profile.dailyCrystalTrialRuns.toMutableMap()
+                } else {
+                    mutableMapOf()
+                }
+                if (!postEventUnlocked) {
+                    masteryMessage = "Complete the Event Campaign first to unlock this permanent farming mission."
+                } else if (dailyFarmAllowed) {
+                    val nextRuns = (baseRuns[missionId] ?: 0L) + 1L
+                    baseRuns[missionId] = nextRuns
+                    userUpdates["dailyResetKey"] = todayKey
+                    userUpdates["dailyCrystalTrialRuns"] = baseRuns
+                    if (profile.dailyResetKey != todayKey) {
+                        userUpdates["dailyProgress"] = emptyMap<String, Long>()
+                        userUpdates["claimedDailyMissionIds"] = emptyList<String>()
+                    }
+                } else {
+                    val maxRuns = MaterialFarmingCatalog.maxDailyRunsFor(missionId)
+                    masteryMessage = "Daily farming limit ($maxRuns/day) reached — try again after UTC reset."
+                }
+            }
+            if (gemColor != null && gemTier != null && gemAmount > 0 && dailyFarmAllowed) {
+                val nextGems = profile.colorGems.toMutableMap()
+                val primaryKey = gemColor.crystalKey(gemTier)
+                nextGems[primaryKey] = (nextGems[primaryKey] ?: 0L) + gemAmount.toLong()
+                val lowerTier = when (gemTier) {
+                    GemTier.SMALL -> null
+                    GemTier.MEDIUM -> GemTier.SMALL
+                    GemTier.LARGE -> GemTier.MEDIUM
+                    GemTier.SUPER_CHARGED -> GemTier.LARGE
+                }
+                var gemSummary = "+$gemAmount ${gemColor.label} ${gemTier.shortLabel} Crystals"
+                if (lowerTier != null && bonusLowerTierGemAmount > 0) {
+                    val lowerKey = gemColor.crystalKey(lowerTier)
+                    nextGems[lowerKey] = (nextGems[lowerKey] ?: 0L) + bonusLowerTierGemAmount.toLong()
+                    gemSummary += " & +$bonusLowerTierGemAmount ${lowerTier.shortLabel}"
+                }
+                userUpdates["colorGems"] = nextGems
+                masteryMessage = if (masteryMessage.isNullOrBlank()) gemSummary else "$gemSummary • $masteryMessage"
+            }
+            if (isBattleVictory) {
+                val increments = mutableMapOf(DailyMissionCategory.CAMPAIGN_WIN to 1L)
+                if (starsEarned >= 3) {
+                    increments[DailyMissionCategory.THREE_STAR_WIN] = 1L
+                }
+                val isBossMission = !missionId.isNullOrBlank() &&
+                    (CampaignCatalog.findMissionById(missionId)?.hasBoss == true ||
+                        GameCatalog.missions.find { it.id == missionId }?.giantBoss != null)
+                if (isBossMission) {
+                    increments[DailyMissionCategory.BOSS_CLEAR] = 1L
+                }
+                val dailyUpdates = buildDailyProgressUpdate(profile, increments, todayKey).toMutableMap()
+                // Preserve crystal trial runs updated above for the same UTC day
+                if (userUpdates.containsKey("dailyCrystalTrialRuns")) {
+                    dailyUpdates.remove("dailyCrystalTrialRuns")
+                }
+                userUpdates.putAll(dailyUpdates)
+            }
+            batch.update(userRef, userUpdates)
+
+            val unlockedEvent = if (isBattleVictory && !missionId.isNullOrBlank()) {
+                SpecialCampaignCatalog.findEventByFinalMissionId(missionId)
+            } else {
+                null
+            }
+
+            if (!shardTargetId.isNullOrBlank() && totalShards > 0) {
+                if (isZordShard) {
+                    val zordRef = userRef.collection("zords").document(shardTargetId)
+                    val zordSnap = zordRef.get().await()
+                    if (zordSnap.exists()) {
+                        batch.update(
+                            zordRef,
+                            mapOf(
+                                "shards" to FieldValue.increment(totalShards.toLong()),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            zordRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to shardTargetId,
+                                "unlocked" to false,
+                                "shards" to totalShards.toLong(),
+                                "level" to 1L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                } else if (unlockedEvent == null || shardTargetId != unlockedEvent.featuredRangerId) {
+                    val rangerRef = userRef.collection("rangers").document(shardTargetId)
+                    val rangerSnap = rangerRef.get().await()
+                    if (rangerSnap.exists()) {
+                        batch.update(
+                            rangerRef,
+                            mapOf(
+                                "shards" to FieldValue.increment(totalShards.toLong()),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            rangerRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to shardTargetId,
+                                "unlocked" to false,
+                                "shards" to totalShards.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "gearTier" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            // Character Event Campaigns end in a guaranteed Base Character Unlock (Lv. 1, 1★, Gear Tier 1 — no upgrades)
+            if (unlockedEvent != null) {
+                val spec = unlockedEvent.baseUnlockSpec
+                val targetRangerId = unlockedEvent.featuredRangerId
+                val eventRangerRef = userRef.collection("rangers").document(targetRangerId)
+                val eventRangerSnap = eventRangerRef.get().await()
+                val alreadyUnlocked = eventRangerSnap.exists() && (eventRangerSnap.getBoolean("unlocked") == true)
+                if (!alreadyUnlocked) {
+                    if (eventRangerSnap.exists()) {
+                        batch.update(
+                            eventRangerRef,
+                            mapOf(
+                                "unlocked" to true,
+                                "shards" to spec.startingShards,
+                                "level" to spec.level,
+                                "stars" to spec.stars,
+                                "gearTier" to spec.gearTier,
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            eventRangerRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to targetRangerId,
+                                "unlocked" to true,
+                                "shards" to spec.startingShards,
+                                "level" to spec.level,
+                                "stars" to spec.stars,
+                                "gearTier" to spec.gearTier,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    val rangerLabel = GameCatalog.getRanger(targetRangerId)?.title ?: targetRangerId
+                    val postFarm = MaterialFarmingCatalog.postEventFarmForCampaign(unlockedEvent.id)
+                    val farmNote = if (postFarm != null) " • Permanent ${postFarm.title} unlocked!" else ""
+                    val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★ • Gear T${spec.gearTier}) joined your Roster!$farmNote"
+                    masteryMessage = if (masteryMessage.isNullOrBlank()) {
+                        unlockBanner
+                    } else {
+                        "$unlockBanner • $masteryMessage"
+                    }
+                }
+            }
+
+            batch.commit().await()
+            Result.success(masteryMessage)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimChapterStarChest(
+        profile: PlayerProfile,
+        chestId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val chest = CampaignCatalog.findChestById(chestId)
+            ?: return Result.failure(IllegalArgumentException("Unknown chapter reward chest"))
+        val chapter = CampaignCatalog.findChapterById(chest.chapterId)
+            ?: return Result.failure(IllegalArgumentException("Unknown campaign chapter"))
+        if (chest.id in profile.claimedChapterChests) {
+            return Result.failure(IllegalStateException("Chapter Star Chest already claimed!"))
+        }
+        val earnedStars = CampaignCatalog.chapterEarnedStars(chapter, profile.missionStars)
+        if (earnedStars < chest.requiredStars) {
+            val scopeLabel = if (chapter.chapterNumber == 0) chapter.title else "Chapter ${chapter.chapterNumber}"
+            return Result.failure(IllegalStateException("Earn ${chest.requiredStars}★ in $scopeLabel to unlock this chest!"))
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "claimedChapterChests" to (profile.claimedChapterChests + chest.id).distinct(),
+                    "powerCoins" to profile.powerCoins + chest.powerCoins,
+                    "morphinCrystals" to profile.morphinCrystals + chest.morphinCrystals,
+                    "supplyKeys" to profile.supplyKeys + chest.supplyKeys,
+                    "zordAlloys" to profile.zordAlloys + chest.zordAlloys,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            if (chest.shardAmount > 0 && chest.shardTargetId.isNotBlank()) {
+                val targetRef = if (chest.isZordShard) {
+                    userRef.collection("zords").document(chest.shardTargetId)
+                } else {
+                    userRef.collection("rangers").document(chest.shardTargetId)
+                }
+                val targetSnap = targetRef.get().await()
+                if (targetSnap.exists()) {
+                    batch.update(
+                        targetRef,
+                        mapOf(
+                            "shards" to FieldValue.increment(chest.shardAmount.toLong()),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                } else if (chest.isZordShard) {
+                    batch.set(
+                        targetRef,
+                        mapOf(
+                            "userId" to uid,
+                            "zordId" to chest.shardTargetId,
+                            "unlocked" to false,
+                            "shards" to chest.shardAmount.toLong(),
+                            "level" to 1L,
+                            "reactorTier" to 1L,
+                            "chassisTier" to 1L,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                } else {
+                    batch.set(
+                        targetRef,
+                        mapOf(
+                            "userId" to uid,
+                            "rangerId" to chest.shardTargetId,
+                            "unlocked" to false,
+                            "shards" to chest.shardAmount.toLong(),
+                            "level" to 1L,
+                            "stars" to 1L,
+                            "gearTier" to 1L,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+            }
+            batch.commit().await()
+            val shardName = if (chest.isZordShard) {
+                GameCatalog.getZord(chest.shardTargetId)?.name
+            } else {
+                GameCatalog.getRanger(chest.shardTargetId)?.name
+            }
+            val shardNote = if (chest.shardAmount > 0 && shardName != null) " & +${chest.shardAmount} $shardName Shards" else ""
+            Result.success("${chest.title} Claimed! +${chest.powerCoins} Coins, +${chest.morphinCrystals} Crystals$shardNote")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimDailyMission(
+        profile: PlayerProfile,
+        missionId: String,
+        todayKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val status = DailyMissionCatalog.evaluateDailyMissions(profile, todayKey)
+            .find { it.mission.id == missionId }
+            ?: return Result.failure(IllegalArgumentException("Daily mission is not active today."))
+        if (status.isClaimed) {
+            return Result.failure(IllegalStateException("Daily mission already claimed today!"))
+        }
+        if (!status.isCompleted) {
+            return Result.failure(IllegalStateException("Progress ${status.currentCount}/${status.targetCount} — complete the objective first!"))
+        }
+
+        val def = status.mission
+        val existingClaimed = if (profile.dailyResetKey == todayKey) profile.claimedDailyMissionIds else emptyList()
+        val existingProgress = if (profile.dailyResetKey == todayKey) profile.dailyProgress else emptyMap()
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "dailyResetKey" to todayKey,
+                    "dailyProgress" to existingProgress,
+                    "claimedDailyMissionIds" to (existingClaimed + def.id).distinct(),
+                    "passXp" to profile.passXp + def.passXpReward,
+                    "upgradeCores" to profile.upgradeCores + def.upgradeCoresReward,
+                    "zordAlloys" to profile.zordAlloys + def.zordAlloysReward,
+                    "powerCoins" to profile.powerCoins + def.powerCoinsReward,
+                    "supplyKeys" to profile.supplyKeys + def.supplyKeysReward,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(
+                "Daily Cleared! +${def.passXpReward} Pass XP, +${def.upgradeCoresReward} Cores & +${def.zordAlloysReward} Alloys",
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimDailyBonusCrate(
+        profile: PlayerProfile,
+        todayKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val status = DailyMissionCatalog.evaluateBonusCrate(profile, todayKey)
+        if (status.isClaimed) {
+            return Result.failure(IllegalStateException("Daily Bonus Crate already claimed today!"))
+        }
+        if (!status.isUnlocked) {
+            return Result.failure(IllegalStateException("Claim ${status.requiredClaims} Daily Missions today to unlock the Bonus Crate!"))
+        }
+
+        val crate = status.crate
+        val existingClaimed = if (profile.dailyResetKey == todayKey) profile.claimedDailyMissionIds else emptyList()
+        val existingProgress = if (profile.dailyResetKey == todayKey) profile.dailyProgress else emptyMap()
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "dailyResetKey" to todayKey,
+                    "dailyProgress" to existingProgress,
+                    "claimedDailyMissionIds" to (existingClaimed + crate.id).distinct(),
+                    "passXp" to profile.passXp + crate.passXpReward,
+                    "upgradeCores" to profile.upgradeCores + crate.upgradeCoresReward,
+                    "zordAlloys" to profile.zordAlloys + crate.zordAlloysReward,
+                    "powerCoins" to profile.powerCoins + crate.powerCoinsReward,
+                    "supplyKeys" to profile.supplyKeys + crate.supplyKeysReward,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(
+                "Daily Bonus Crate Claimed! +${crate.passXpReward} Pass XP, +${crate.upgradeCoresReward} Cores & +${crate.zordAlloysReward} Alloys!",
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordPvpResult(
+        profile: PlayerProfile,
+        opponentName: String,
+        opponentRating: Long,
+        victory: Boolean,
+        zordUsedId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val delta = if (victory) 28L else -12L
+        val newRating = max(100L, profile.pvpRating + delta)
+        val newWins = if (victory) profile.pvpWins + 1L else profile.pvpWins
+        val coinsReward = if (victory) 240L else 90L
+        val crystalsReward = if (victory) 25L else 5L
+        val passXpGain = if (victory) 80L else 35L
+
+        val userRef = db.collection("users").document(uid)
+        val logRef = userRef.collection("pvp_logs").document()
+        return try {
+            val batch = db.batch()
+            val pvpUserUpdates = mutableMapOf<String, Any>(
+                "pvpRating" to newRating,
+                "pvpWins" to newWins,
+                "powerCoins" to profile.powerCoins + coinsReward,
+                "morphinCrystals" to profile.morphinCrystals + crystalsReward,
+                "passXp" to profile.passXp + passXpGain,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            pvpUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.PVP_MATCH to 1L)))
+            batch.update(userRef, pvpUserUpdates)
+            batch.set(
+                logRef,
+                mapOf(
+                    "userId" to uid,
+                    "opponentName" to opponentName.take(40).ifBlank { "Grid Rival" },
+                    "opponentRating" to max(0L, opponentRating),
+                    "victory" to victory,
+                    "ratingDelta" to delta,
+                    "zordUsedId" to zordUsedId,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, logRef.path)
+            Result.failure(e)
+        }
+    }
+
+    data class LootRewardItem(
+        val category: String,
+        val label: String,
+        val amountText: String,
+        val rarity: String,
+    )
+
+    data class LootBoxOutcome(
+        val podName: String,
+        val targetName: String,
+        val isZord: Boolean,
+        val shardsGranted: Int,
+        val bonusCores: Int,
+        val bonusAlloys: Int,
+        val bonusCoins: Int,
+        val seasonLabel: String = "",
+        val colorCrystalSummary: String = "",
+        val zordTargetName: String? = null,
+        val zordShardsGranted: Int = 0,
+        val weaponUpgradeSummary: String = "",
+        val rewards: List<LootRewardItem> = emptyList(),
+    )
+
+    override suspend fun openSupplyPod(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        isMegaPod: Boolean,
+    ): Result<LootBoxOutcome> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val keyCost = if (isMegaPod) 0L else 1L
+        val crystalCost = if (isMegaPod) 60L else 0L
+        if (!isMegaPod && profile.supplyKeys < keyCost) {
+            return Result.failure(IllegalStateException("Not enough Supply Keys! Earn keys from Missions or Morphin Pass."))
+        }
+        if (isMegaPod && profile.morphinCrystals < crystalCost) {
+            return Result.failure(IllegalStateException("Need 60 Morphin Crystals for a Mega-Grid Pod!"))
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val rollZord = (0..99).random() < if (isMegaPod) 38 else 25
+            val batch = db.batch()
+
+            // Strictly 3 rewards per Loot Pod opening while preserving the full existing pool:
+            // Reward 1 = Ranger or Zord Shards; Rewards 2 & 3 = 2 distinct draws from {Power Coins, Upgrade Cores, XAZord Crystals}.
+            val secondaryDraws = listOf("COINS", "CORES", "XAZORD").shuffled().take(2).toSet()
+            val cores = if ("CORES" in secondaryDraws) {
+                if (isMegaPod) (4..7).random() else (1..3).random()
+            } else 0
+            val alloys = if ("XAZORD" in secondaryDraws) {
+                if (isMegaPod) (3..6).random() else (1..2).random()
+            } else 0
+            val coins = if ("COINS" in secondaryDraws) {
+                if (isMegaPod) (180..320).random() else (80..150).random()
+            } else 0
+
+            val podUserUpdates = mutableMapOf<String, Any>(
+                "supplyKeys" to max(0L, profile.supplyKeys - keyCost),
+                "morphinCrystals" to max(0L, profile.morphinCrystals - crystalCost),
+                "upgradeCores" to profile.upgradeCores + cores,
+                "zordAlloys" to profile.zordAlloys + alloys,
+                "powerCoins" to profile.powerCoins + coins,
+                "passXp" to profile.passXp + if (isMegaPod) 45L else 20L,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            podUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+            batch.update(userRef, podUserUpdates)
+
+            val rewardItems = mutableListOf<LootRewardItem>()
+            val targetName: String
+            val shardsGranted: Int
+            if (rollZord) {
+                val zord = GameCatalog.zords.random()
+                val shards = if (isMegaPod) (10..18).random() else (5..10).random()
+                targetName = zord.name
+                shardsGranted = shards
+                rewardItems += LootRewardItem(
+                    category = "ZORD_SHARDS",
+                    label = "${zord.name} Shards",
+                    amountText = "+$shards Shards",
+                    rarity = if (isMegaPod) "EPIC" else "RARE",
+                )
+                val current = ownedZords.find { it.zordId == zord.id }
+                val zordRef = userRef.collection("zords").document(zord.id)
+                if (current != null) {
+                    batch.update(
+                        zordRef,
+                        mapOf(
+                            "shards" to current.shards + shards,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                } else {
+                    batch.set(
+                        zordRef,
+                        mapOf(
+                            "userId" to uid,
+                            "zordId" to zord.id,
+                            "unlocked" to false,
+                            "shards" to shards.toLong(),
+                            "level" to 1L,
+                            "reactorTier" to 1L,
+                            "chassisTier" to 1L,
+                            "passiveRanks" to emptyMap<String, Long>(),
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+            } else {
+                val eligibleRangers = LootPodEligibilityPolicy.allEligibleRangers()
+                val ranger = eligibleRangers.random()
+                val shards = if (isMegaPod) (10..16).random() else (5..9).random()
+                targetName = ranger.name
+                shardsGranted = shards
+                rewardItems += LootRewardItem(
+                    category = "RANGER_SHARDS",
+                    label = "${ranger.name} Shards",
+                    amountText = "+$shards Shards",
+                    rarity = if (isMegaPod) "EPIC" else "RARE",
+                )
+                val current = ownedRangers.find { it.rangerId == ranger.id }
+                val rangerRef = userRef.collection("rangers").document(ranger.id)
+                if (current != null) {
+                    batch.update(
+                        rangerRef,
+                        mapOf(
+                            "shards" to current.shards + shards,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                } else {
+                    batch.set(
+                        rangerRef,
+                        mapOf(
+                            "userId" to uid,
+                            "rangerId" to ranger.id,
+                            "unlocked" to false,
+                            "shards" to shards.toLong(),
+                            "level" to 1L,
+                            "stars" to 1L,
+                            "gearTier" to 1L,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+            }
+
+            if (coins > 0) {
+                rewardItems += LootRewardItem("POWER_COINS", "Power Coins", "+$coins", "COMMON")
+            }
+            if (cores > 0) {
+                rewardItems += LootRewardItem("UPGRADE_CORES", "Upgrade Cores", "+$cores", "UNCOMMON")
+            }
+            if (alloys > 0) {
+                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+            }
+
+            val outcome = LootBoxOutcome(
+                podName = if (isMegaPod) "Mega-Grid Pod" else "Morphin Supply Pod",
+                targetName = targetName,
+                isZord = rollZord,
+                shardsGranted = shardsGranted,
+                bonusCores = cores,
+                bonusAlloys = alloys,
+                bonusCoins = coins,
+                rewards = rewardItems.take(3),
+            )
+
+            batch.commit().await()
+            Result.success(outcome)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    private fun pickWeightedDistinctCategories(
+        weightedPool: List<Pair<String, Int>>,
+        count: Int,
+    ): List<String> {
+        val remaining = weightedPool.toMutableList()
+        val chosen = mutableListOf<String>()
+        repeat(count.coerceAtMost(remaining.size)) {
+            val totalWeight = remaining.sumOf { it.second }.coerceAtLeast(1)
+            var roll = (0 until totalWeight).random()
+            var selectedIdx = 0
+            for (i in remaining.indices) {
+                roll -= remaining[i].second
+                if (roll < 0) {
+                    selectedIdx = i
+                    break
+                }
+            }
+            chosen += remaining.removeAt(selectedIdx).first
+        }
+        return chosen
+    }
+
+    override suspend fun openSeasonalSupplyPod(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        season: RangerSeason,
+        useCrystals: Boolean,
+    ): Result<LootBoxOutcome> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val pod = SeasonalPodCatalog.podFor(season)
+        val keyCost = if (useCrystals) 0L else pod.keyCost
+        val crystalCost = if (useCrystals) pod.crystalCost else 0L
+        if (!useCrystals && profile.supplyKeys < keyCost) {
+            return Result.failure(IllegalStateException("Need ${pod.keyCost} Supply Key for ${pod.name}!"))
+        }
+        if (useCrystals && profile.morphinCrystals < crystalCost) {
+            return Result.failure(IllegalStateException("Need ${pod.crystalCost} Morphin Crystals for ${pod.name}!"))
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            val eligibleRangers = SeasonalPodCatalog.eligibleRangersFor(season, ownedRangers)
+            val ranger = eligibleRangers.random()
+            val zord = GameCatalog.getZord(pod.signatureZordId) ?: GameCatalog.zords.first()
+
+            // Strictly 3 rewards per Seasonal Loot Pod opening, sampled from the ENTIRE existing seasonal pool
+            // preserving all reward definitions, rarity tiers, and drop probabilities.
+            val primaryPool = listOf(
+                "RANGER_SHARDS" to 72,
+                "ZORD_SHARDS" to 28,
+            )
+            val slot1 = pickWeightedDistinctCategories(primaryPool, 1).first()
+            val secondaryPool = buildList {
+                if (slot1 != "RANGER_SHARDS") add("RANGER_SHARDS" to 20)
+                if (slot1 != "ZORD_SHARDS") add("ZORD_SHARDS" to 22)
+                add("COLOR_CRYSTALS" to 28)
+                add("WEAPON_UPGRADE" to if (useCrystals) 24 else 16)
+                add("POWER_COINS" to 26)
+                add("UPGRADE_CORES" to 18)
+                add("XAZORD_CRYSTALS" to 20)
+            }
+            val selectedCategories = (listOf(slot1) + pickWeightedDistinctCategories(secondaryPool, 2)).toSet()
+
+            var rangerShards = 0
+            var zordShards = 0
+            var coins = 0
+            var cores = 0
+            var alloys = 0
+            var crystalSummary = ""
+            var weaponSummary = ""
+            var weaponUpgradedRangerId: String? = null
+            val nextGems = profile.colorGems.toMutableMap()
+            val rewardItems = mutableListOf<LootRewardItem>()
+
+            if ("RANGER_SHARDS" in selectedCategories) {
+                rangerShards = if (useCrystals) (9..14).random() else (5..9).random()
+                rewardItems += LootRewardItem(
+                    category = "RANGER_SHARDS",
+                    label = "${ranger.name} Shards",
+                    amountText = "+$rangerShards Shards",
+                    rarity = if (useCrystals) "EPIC" else "RARE",
+                )
+            }
+
+            if ("ZORD_SHARDS" in selectedCategories) {
+                zordShards = if (useCrystals) (6..10).random() else (3..6).random()
+                rewardItems += LootRewardItem(
+                    category = "ZORD_SHARDS",
+                    label = "${zord.name} Shards",
+                    amountText = "+$zordShards Shards",
+                    rarity = "RARE",
+                )
+            }
+
+            if ("COLOR_CRYSTALS" in selectedCategories) {
+                val crystalColor = pod.crystalColors.random()
+                val crystalTier = if (useCrystals) GemTier.MEDIUM else GemTier.SMALL
+                val crystalAmt = if (useCrystals) 3L else 2L
+                val cKey = crystalColor.crystalKey(crystalTier)
+                nextGems[cKey] = (nextGems[cKey] ?: 0L) + crystalAmt
+                crystalSummary = "+$crystalAmt ${crystalColor.label} ${crystalTier.shortLabel} Crystals"
+                rewardItems += LootRewardItem(
+                    category = "COLOR_CRYSTALS",
+                    label = "${crystalColor.label} ${crystalTier.label} Crystals",
+                    amountText = "+$crystalAmt",
+                    rarity = if (useCrystals) "RARE" else "UNCOMMON",
+                )
+            }
+
+            if ("WEAPON_UPGRADE" in selectedCategories) {
+                val upgradeableWeaponCandidate = eligibleRangers
+                    .mapNotNull { def ->
+                        val owned = ownedRangers.find { it.rangerId == def.id }
+                        if (owned != null && owned.unlocked && owned.weaponRank < SignatureWeaponCatalog.MAX_WEAPON_RANK) {
+                            def to owned
+                        } else null
+                    }
+                    .shuffled()
+                    .firstOrNull()
+
+                if (upgradeableWeaponCandidate != null) {
+                    val (wDef, wOwned) = upgradeableWeaponCandidate
+                    val weaponDef = SignatureWeaponCatalog.weaponFor(wDef.id)
+                    val nextRank = (wOwned.weaponRank + 1L).coerceAtMost(SignatureWeaponCatalog.MAX_WEAPON_RANK.toLong())
+                    weaponUpgradedRangerId = wDef.id
+                    if (wDef.id != ranger.id || rangerShards == 0) {
+                        batch.update(
+                            userRef.collection("rangers").document(wDef.id),
+                            mapOf(
+                                "weaponRank" to nextRank,
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    weaponSummary = "${weaponDef.name} forged to Rank $nextRank!"
+                    rewardItems += LootRewardItem(
+                        category = "WEAPON_UPGRADE",
+                        label = weaponDef.name,
+                        amountText = "Rank $nextRank",
+                        rarity = "EPIC",
+                    )
+                } else {
+                    val forgeColor = ranger.gemColor
+                    val forgeTier = if (useCrystals) GemTier.LARGE else GemTier.MEDIUM
+                    val forgeKey = forgeColor.crystalKey(forgeTier)
+                    nextGems[forgeKey] = (nextGems[forgeKey] ?: 0L) + 1L
+                    val weaponDef = SignatureWeaponCatalog.weaponFor(ranger.id)
+                    weaponSummary = "${weaponDef.name} Forge Cache (+1 ${forgeColor.label} ${forgeTier.shortLabel} Crystal)"
+                    rewardItems += LootRewardItem(
+                        category = "WEAPON_UPGRADE",
+                        label = "${weaponDef.name} Forge Cache",
+                        amountText = "+1 ${forgeColor.label} ${forgeTier.shortLabel}",
+                        rarity = "RARE",
+                    )
+                }
+            }
+
+            if ("POWER_COINS" in selectedCategories) {
+                coins = if (useCrystals) (200..340).random() else (110..185).random()
+                rewardItems += LootRewardItem("POWER_COINS", "Power Coins", "+$coins", "COMMON")
+            }
+
+            if ("UPGRADE_CORES" in selectedCategories) {
+                cores = if (useCrystals) (3..6).random() else (1..3).random()
+                rewardItems += LootRewardItem("UPGRADE_CORES", "Upgrade Cores", "+$cores", "UNCOMMON")
+            }
+
+            if ("XAZORD_CRYSTALS" in selectedCategories) {
+                alloys = if (useCrystals) (3..5).random() else (1..2).random()
+                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+            }
+
+            // Persist Season Ranger shards (plus weapon rank if rolled on the same Ranger)
+            if (rangerShards > 0) {
+                val existingRanger = ownedRangers.find { it.rangerId == ranger.id }
+                val rangerRef = userRef.collection("rangers").document(ranger.id)
+                if (existingRanger != null) {
+                    val rUpdates = mutableMapOf<String, Any>(
+                        "shards" to existingRanger.shards + rangerShards,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    if (weaponUpgradedRangerId == ranger.id) {
+                        rUpdates["weaponRank"] = (existingRanger.weaponRank + 1L).coerceAtMost(SignatureWeaponCatalog.MAX_WEAPON_RANK.toLong())
+                    }
+                    batch.update(rangerRef, rUpdates)
+                } else {
+                    batch.set(
+                        rangerRef,
+                        mapOf(
+                            "userId" to uid,
+                            "rangerId" to ranger.id,
+                            "unlocked" to false,
+                            "shards" to rangerShards.toLong(),
+                            "level" to 1L,
+                            "stars" to 1L,
+                            "gearTier" to 1L,
+                            "moveRanks" to emptyMap<String, Long>(),
+                            "weaponRank" to 1L,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+            }
+
+            // Persist Signature Zord shards if rolled
+            if (zordShards > 0) {
+                val existingZord = ownedZords.find { it.zordId == zord.id }
+                val zordRef = userRef.collection("zords").document(zord.id)
+                if (existingZord != null) {
+                    batch.update(
+                        zordRef,
+                        mapOf(
+                            "shards" to existingZord.shards + zordShards,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                } else {
+                    batch.set(
+                        zordRef,
+                        mapOf(
+                            "userId" to uid,
+                            "zordId" to zord.id,
+                            "unlocked" to false,
+                            "shards" to zordShards.toLong(),
+                            "level" to 1L,
+                            "reactorTier" to 1L,
+                            "chassisTier" to 1L,
+                            "passiveRanks" to emptyMap<String, Long>(),
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+            }
+
+            val userUpdates = mutableMapOf<String, Any>(
+                "supplyKeys" to max(0L, profile.supplyKeys - keyCost),
+                "morphinCrystals" to max(0L, profile.morphinCrystals - crystalCost),
+                "upgradeCores" to profile.upgradeCores + cores,
+                "zordAlloys" to profile.zordAlloys + alloys,
+                "powerCoins" to profile.powerCoins + coins,
+                "colorGems" to nextGems,
+                "passXp" to profile.passXp + if (useCrystals) 50L else 25L,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+            batch.update(userRef, userUpdates)
+            batch.commit().await()
+
+            val primaryIsZord = rangerShards == 0 && zordShards > 0
+            Result.success(
+                LootBoxOutcome(
+                    podName = pod.name,
+                    targetName = if (primaryIsZord) zord.name else ranger.name,
+                    isZord = primaryIsZord,
+                    shardsGranted = if (primaryIsZord) zordShards else rangerShards,
+                    bonusCores = cores,
+                    bonusAlloys = alloys,
+                    bonusCoins = coins,
+                    seasonLabel = season.label,
+                    colorCrystalSummary = crystalSummary,
+                    zordTargetName = if (zordShards > 0) zord.name else null,
+                    zordShardsGranted = zordShards,
+                    weaponUpgradeSummary = weaponSummary,
+                    rewards = rewardItems.take(3),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun unlockOrStarUpRanger(profile: PlayerProfile, owned: OwnedRanger, unlockShardsCost: Int): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val rangerRef = userRef.collection("rangers").document(owned.rangerId)
+        return try {
+            if (!owned.unlocked) {
+                if (owned.shards < unlockShardsCost) {
+                    return Result.failure(IllegalStateException("Need $unlockShardsCost shards to unlock!"))
+                }
+                rangerRef.update(
+                    mapOf(
+                        "unlocked" to true,
+                        "shards" to owned.shards - unlockShardsCost,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            } else {
+                if (owned.stars >= 5L) {
+                    return Result.failure(IllegalStateException("Max 5-Star Rank reached!"))
+                }
+                val starCost = (owned.stars * 15L)
+                val coinCost = owned.stars * 150L
+                if (owned.shards < starCost) {
+                    return Result.failure(IllegalStateException("Need $starCost shards to promote to ${owned.stars + 1}★!"))
+                }
+                if (profile.powerCoins < coinCost) {
+                    return Result.failure(IllegalStateException("Need $coinCost Power Coins to promote!"))
+                }
+                val batch = db.batch()
+                batch.update(
+                    rangerRef,
+                    mapOf(
+                        "stars" to owned.stars + 1L,
+                        "shards" to owned.shards - starCost,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                batch.update(
+                    userRef,
+                    mapOf(
+                        "powerCoins" to profile.powerCoins - coinCost,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, rangerRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun upgradeRangerMove(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+        moveSlot: Int,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val rangerRef = userRef.collection("rangers").document(owned.rangerId)
+        return try {
+            if (!owned.unlocked) return Result.failure(IllegalStateException("Unlock Ranger first!"))
+            val rangerDef = GameCatalog.getRanger(owned.rangerId)
+                ?: return Result.failure(IllegalArgumentException("Unknown Ranger."))
+            val moveDef = rangerDef.moves.getOrNull(moveSlot)
+                ?: return Result.failure(IllegalArgumentException("Invalid move slot."))
+            if (owned.stars < moveDef.unlockStars) {
+                return Result.failure(
+                    IllegalStateException("Promote ${rangerDef.name} to ${moveDef.unlockStars}★ to unlock ${moveDef.name}!"),
+                )
+            }
+            val currentRank = (owned.moveRanks[moveSlot.toString()] ?: 1L).toInt().coerceIn(1, MoveProgressionCatalog.MAX_MOVE_RANK)
+            val cost = MoveProgressionCatalog.costForNextRank(currentRank)
+                ?: return Result.failure(IllegalStateException("${moveDef.name} is already at MAX Rank ${MoveProgressionCatalog.MAX_MOVE_RANK}!"))
+            val gemKey = rangerDef.gemColor.crystalKey(cost.gemTier)
+            val ownedGems = profile.colorGems[gemKey] ?: 0L
+            if (profile.powerCoins < cost.powerCoins) {
+                return Result.failure(IllegalStateException("Need ${cost.powerCoins} Power Coins to rank up ${moveDef.name}!"))
+            }
+            if (ownedGems < cost.gemAmount) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Need ${cost.gemAmount} ${rangerDef.gemColor.label} ${cost.gemTier.label} Crystals (have $ownedGems). Farm them in Events!",
+                    ),
+                )
+            }
+            val nextGems = profile.colorGems.toMutableMap()
+            nextGems[gemKey] = max(0L, ownedGems - cost.gemAmount)
+            val nextRank = currentRank + 1
+            val nextMoveRanks = owned.moveRanks.toMutableMap()
+            nextMoveRanks[moveSlot.toString()] = nextRank.toLong()
+
+            val batch = db.batch()
+            batch.update(
+                rangerRef,
+                mapOf(
+                    "moveRanks" to nextMoveRanks,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            val userUpdates = mutableMapOf<String, Any>(
+                "powerCoins" to profile.powerCoins - cost.powerCoins,
+                "colorGems" to nextGems,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+            batch.update(userRef, userUpdates)
+            batch.commit().await()
+            Result.success("${moveDef.name} ranked up to Rank $nextRank!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, rangerRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun upgradeRangerWeapon(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val rangerRef = userRef.collection("rangers").document(owned.rangerId)
+        return try {
+            if (!owned.unlocked) return Result.failure(IllegalStateException("Unlock Ranger first!"))
+            val rangerDef = GameCatalog.getRanger(owned.rangerId)
+                ?: return Result.failure(IllegalArgumentException("Unknown Ranger."))
+            val weaponDef = SignatureWeaponCatalog.weaponFor(owned.rangerId)
+            val currentRank = owned.weaponRank.toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
+            val cost = SignatureWeaponCatalog.costForNextRank(currentRank)
+                ?: return Result.failure(IllegalStateException("${weaponDef.name} is already at MAX Rank ${SignatureWeaponCatalog.MAX_WEAPON_RANK}!"))
+            val gemKey = rangerDef.gemColor.crystalKey(cost.gemTier)
+            val ownedGems = profile.colorGems[gemKey] ?: 0L
+            if (profile.powerCoins < cost.powerCoins) {
+                return Result.failure(IllegalStateException("Need ${cost.powerCoins} Power Coins to forge ${weaponDef.name}!"))
+            }
+            if (ownedGems < cost.gemAmount) {
+                return Result.failure(
+                    IllegalStateException(
+                        "Need ${cost.gemAmount} ${rangerDef.gemColor.label} ${cost.gemTier.label} Crystals (have $ownedGems). Farm them in Events or Seasonal Pods!",
+                    ),
+                )
+            }
+            val nextGems = profile.colorGems.toMutableMap()
+            nextGems[gemKey] = max(0L, ownedGems - cost.gemAmount)
+            val nextRank = currentRank + 1
+            val batch = db.batch()
+            batch.update(
+                rangerRef,
+                mapOf(
+                    "weaponRank" to nextRank.toLong(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            val userUpdates = mutableMapOf<String, Any>(
+                "powerCoins" to profile.powerCoins - cost.powerCoins,
+                "colorGems" to nextGems,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+            batch.update(userRef, userUpdates)
+            batch.commit().await()
+            Result.success("${weaponDef.name} forged to Rank $nextRank!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, rangerRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateProfileCustomization(
+        profile: PlayerProfile,
+        titleId: String,
+        plateId: String,
+        favoriteRangerId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleanTitle = ProfileCatalog.getTitle(titleId).id
+        val cleanPlate = ProfileCatalog.getPlate(plateId).id
+        val cleanFav = GameCatalog.getRanger(favoriteRangerId)?.id ?: profile.favoriteRangerId.ifBlank { "mmpr_red" }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "equippedTitleId" to cleanTitle,
+                    "equippedPlateId" to cleanPlate,
+                    "favoriteRangerId" to cleanFav,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun upgradeRangerLevelOrGear(profile: PlayerProfile, owned: OwnedRanger, upgradeGear: Boolean): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val rangerRef = userRef.collection("rangers").document(owned.rangerId)
+        return try {
+            if (!owned.unlocked) return Result.failure(IllegalStateException("Unlock Ranger first!"))
+            if (upgradeGear) {
+                if (owned.gearTier >= 10L) return Result.failure(IllegalStateException("Max Morpher Gear Tier reached!"))
+                val coreCost = owned.gearTier * 2L
+                val coinCost = owned.gearTier * 100L
+                if (profile.upgradeCores < coreCost || profile.powerCoins < coinCost) {
+                    return Result.failure(IllegalStateException("Need $coreCost Upgrade Cores & $coinCost Coins"))
+                }
+                val batch = db.batch()
+                batch.update(
+                    rangerRef,
+                    mapOf(
+                        "gearTier" to owned.gearTier + 1L,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                val gearUserUpdates = mutableMapOf<String, Any>(
+                    "upgradeCores" to profile.upgradeCores - coreCost,
+                    "powerCoins" to profile.powerCoins - coinCost,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+                gearUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+                batch.update(userRef, gearUserUpdates)
+                batch.commit().await()
+            } else {
+                if (owned.level >= RangerMasteryCatalog.MAX_RANGER_LEVEL.toLong()) {
+                    return Result.failure(IllegalStateException("Max Level ${RangerMasteryCatalog.MAX_RANGER_LEVEL} reached!"))
+                }
+                val coinCost = RangerMasteryCatalog.coinCostForNextLevel(owned.level.toInt())
+                if (profile.powerCoins < coinCost) {
+                    return Result.failure(IllegalStateException("Need $coinCost Power Coins to train!"))
+                }
+                val batch = db.batch()
+                batch.update(
+                    rangerRef,
+                    mapOf(
+                        "level" to owned.level + 1L,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                val trainUserUpdates = mutableMapOf<String, Any>(
+                    "powerCoins" to profile.powerCoins - coinCost,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+                trainUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+                batch.update(userRef, trainUserUpdates)
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, rangerRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun unlockOrUpgradeZord(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+        unlockShardsCost: Int,
+        mode: String, // "unlock", "level", "reactor", "chassis"
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val zordRef = userRef.collection("zords").document(owned.zordId)
+        return try {
+            val batch = db.batch()
+            when (mode) {
+                "unlock" -> {
+                    if (owned.shards < unlockShardsCost) {
+                        return Result.failure(IllegalStateException("Need $unlockShardsCost Zord Shards to assemble!"))
+                    }
+                    batch.update(
+                        zordRef,
+                        mapOf(
+                            "unlocked" to true,
+                            "shards" to owned.shards - unlockShardsCost,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+                "level" -> {
+                    val cost = if (!owned.unlocked) null else ZordMasteryCatalog.rankUpgradeCost(owned.level.toInt())
+                    if (cost == null) {
+                        return Result.failure(IllegalStateException("Zord is locked or already at MAX Rank ${ZordMasteryCatalog.MAX_ZORD_RANK}!"))
+                    }
+                    if (profile.zordAlloys < cost.xazordCrystals || profile.powerCoins < cost.powerCoins) {
+                        return Result.failure(
+                            IllegalStateException("Need ${cost.xazordCrystals} XAZord Crystals & ${cost.powerCoins} Coins"),
+                        )
+                    }
+                    batch.update(
+                        zordRef,
+                        mapOf("level" to owned.level + 1L, "updatedAt" to FieldValue.serverTimestamp()),
+                    )
+                    val zordLvlUpdates = mutableMapOf<String, Any>(
+                        "zordAlloys" to profile.zordAlloys - cost.xazordCrystals,
+                        "powerCoins" to profile.powerCoins - cost.powerCoins,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    zordLvlUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+                    batch.update(userRef, zordLvlUpdates)
+                }
+                "reactor" -> {
+                    if (!owned.unlocked || owned.reactorTier >= 10L) {
+                        return Result.failure(IllegalStateException("Max Reactor Tier reached!"))
+                    }
+                    val coreCost = owned.reactorTier * 3L
+                    val alloyCost = owned.reactorTier * 2L
+                    if (profile.upgradeCores < coreCost || profile.zordAlloys < alloyCost) {
+                        return Result.failure(IllegalStateException("Need $coreCost Cores & $alloyCost XAZord Crystals"))
+                    }
+                    batch.update(
+                        zordRef,
+                        mapOf("reactorTier" to owned.reactorTier + 1L, "updatedAt" to FieldValue.serverTimestamp()),
+                    )
+                    val zordReactorUpdates = mutableMapOf<String, Any>(
+                        "upgradeCores" to profile.upgradeCores - coreCost,
+                        "zordAlloys" to profile.zordAlloys - alloyCost,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    zordReactorUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+                    batch.update(userRef, zordReactorUpdates)
+                }
+                else -> {
+                    if (!owned.unlocked || owned.chassisTier >= 10L) {
+                        return Result.failure(IllegalStateException("Max Chassis Tier reached!"))
+                    }
+                    val alloyCost = owned.chassisTier * 3L
+                    val coinCost = owned.chassisTier * 140L
+                    if (profile.zordAlloys < alloyCost || profile.powerCoins < coinCost) {
+                        return Result.failure(IllegalStateException("Need $alloyCost XAZord Crystals & $coinCost Coins"))
+                    }
+                    batch.update(
+                        zordRef,
+                        mapOf("chassisTier" to owned.chassisTier + 1L, "updatedAt" to FieldValue.serverTimestamp()),
+                    )
+                    val zordChassisUpdates = mutableMapOf<String, Any>(
+                        "zordAlloys" to profile.zordAlloys - alloyCost,
+                        "powerCoins" to profile.powerCoins - coinCost,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    zordChassisUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+                    batch.update(userRef, zordChassisUpdates)
+                }
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, zordRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun upgradeZordPassive(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+        passiveSlot: Int,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val zordRef = userRef.collection("zords").document(owned.zordId)
+        return try {
+            if (!owned.unlocked) return Result.failure(IllegalStateException("Assemble this Zord first!"))
+            val passiveDef = ZordMasteryCatalog.passivesFor(owned.zordId).getOrNull(passiveSlot)
+                ?: return Result.failure(IllegalArgumentException("Invalid Zord passive slot."))
+            if (owned.level < passiveDef.unlockRank.toLong()) {
+                return Result.failure(
+                    IllegalStateException("Reach Zord Rank ${passiveDef.unlockRank} to unlock ${passiveDef.name}!"),
+                )
+            }
+            val currentTier = ZordMasteryCatalog.passiveTier(owned, passiveSlot)
+            val cost = ZordMasteryCatalog.passiveUpgradeXazordCost(currentTier)
+                ?: return Result.failure(IllegalStateException("${passiveDef.name} is already at MAX Tier ${ZordMasteryCatalog.MAX_PASSIVE_TIER}!"))
+            if (profile.zordAlloys < cost) {
+                return Result.failure(
+                    IllegalStateException("Need $cost XAZord Crystals to enhance ${passiveDef.name} (have ${profile.zordAlloys})."),
+                )
+            }
+            val nextTier = currentTier + 1
+            val nextPassives = owned.passiveRanks.toMutableMap()
+            nextPassives[passiveSlot.toString()] = nextTier.toLong()
+
+            val batch = db.batch()
+            batch.update(
+                zordRef,
+                mapOf(
+                    "passiveRanks" to nextPassives,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            val userUpdates = mutableMapOf<String, Any>(
+                "zordAlloys" to max(0L, profile.zordAlloys - cost),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
+            batch.update(userRef, userUpdates)
+            batch.commit().await()
+            Result.success("${passiveDef.name} empowered to Tier $nextTier!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, zordRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun setActiveCombinedZord(
+        combinedZordId: String,
+        ownedZords: List<OwnedZord>,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            if (combinedZordId.isBlank()) {
+                userRef.update(
+                    mapOf(
+                        "activeCombinedZordId" to "",
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+                return Result.success("Switched back to individual Active Zord.")
+            }
+            val combo = ZordCombinationCatalog.getCombination(combinedZordId)
+                ?: return Result.failure(IllegalArgumentException("Unknown Zord Combination."))
+            if (!ZordCombinationCatalog.isCombinationEligible(combo, ownedZords)) {
+                return Result.failure(
+                    IllegalStateException("Both compatible Zords must reach Rank ${combo.requiredRank} to unlock ${combo.name}!"),
+                )
+            }
+            userRef.update(
+                mapOf(
+                    "activeCombinedZordId" to combo.id,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("${combo.name} Combined Form engaged for combat!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimFreePassRank(profile: PlayerProfile, rank: Int): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val rankDef = BattlePassCatalog.freeRanks.find { it.rank == rank }
+            ?: return Result.failure(IllegalArgumentException("Invalid Morphin Wave rank"))
+        if (profile.passXp < rankDef.requiredXp) {
+            return Result.failure(IllegalStateException("Earn ${rankDef.requiredXp - profile.passXp} more Standing to reach Rank $rank!"))
+        }
+        val key = "F_$rank"
+        if (key in profile.claimedPassTiers) {
+            return Result.failure(IllegalStateException("Rank $rank reward already claimed!"))
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            val updatedSuits = if (!rankDef.suitFormId.isNullOrBlank() && rankDef.suitFormId !in profile.unlockedSuitIds) {
+                profile.unlockedSuitIds + rankDef.suitFormId
+            } else {
+                profile.unlockedSuitIds
+            }
+
+            batch.update(
+                userRef,
+                mapOf(
+                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(60),
+                    "powerCoins" to profile.powerCoins + rankDef.powerCoins,
+                    "morphinCrystals" to profile.morphinCrystals + rankDef.morphinCrystals,
+                    "supplyKeys" to profile.supplyKeys + rankDef.supplyKeys,
+                    "upgradeCores" to profile.upgradeCores + rankDef.upgradeCores,
+                    "zordAlloys" to profile.zordAlloys + rankDef.zordAlloys,
+                    "gridCreds" to profile.gridCreds + rankDef.gridCreds,
+                    "unlockedSuitIds" to updatedSuits.take(40),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            if (!rankDef.shardTargetId.isNullOrBlank() && rankDef.shardAmount > 0) {
+                val subCol = if (rankDef.isZordShard) "zords" else "rangers"
+                batch.update(
+                    userRef.collection(subCol).document(rankDef.shardTargetId),
+                    mapOf(
+                        "shards" to FieldValue.increment(rankDef.shardAmount.toLong()),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+            batch.commit().await()
+            Result.success(rankDef.title)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimPrestigeCredRank(profile: PlayerProfile): Result<Int> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val status = BattlePassCatalog.prestigeStatus(profile.passXp, profile.claimedPassTiers)
+        val nextRank = status.nextClaimableRank
+            ?: return Result.failure(IllegalStateException("Earn more Standing beyond Rank 15 to unlock Prestige Grid Creds!"))
+        if (profile.claimedPassTiers.size >= 60) {
+            return Result.failure(IllegalStateException("Max season Prestige ranks claimed!"))
+        }
+        val key = "P_$nextRank"
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(60),
+                    "gridCreds" to profile.gridCreds + status.credRewardPerRank,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(nextRank)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimPassAct(
+        profile: PlayerProfile,
+        actId: String,
+        rangers: List<OwnedRanger>,
+        zords: List<OwnedZord>,
+    ): Result<Int> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val act = BattlePassCatalog.acts.find { it.id == actId }
+            ?: return Result.failure(IllegalArgumentException("Unknown Morphin Wave Act"))
+        val progress = BattlePassCatalog.evaluateActProgress(act, profile, rangers, zords)
+        if (progress.isClaimed) {
+            return Result.failure(IllegalStateException("Act already claimed!"))
+        }
+        if (!progress.isCompleted) {
+            return Result.failure(IllegalStateException("Complete Act objective (${progress.currentCount}/${progress.targetCount}) first!"))
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "completedPassActs" to (profile.completedPassActs + act.id).distinct().take(40),
+                    "passXp" to profile.passXp + act.rewardXp,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(act.rewardXp)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun purchaseCredOffering(profile: PlayerProfile, offeringId: String): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val offering = BattlePassCatalog.credOfferings.find { it.id == offeringId }
+            ?: return Result.failure(IllegalArgumentException("Unknown Cred Offering"))
+        if (!offering.suitFormId.isNullOrBlank() && offering.suitFormId in profile.unlockedSuitIds) {
+            return Result.failure(IllegalStateException("Alternate Suit Form already unlocked!"))
+        }
+        if (profile.gridCreds < offering.credCost) {
+            return Result.failure(IllegalStateException("Need ${offering.credCost} Grid Creds! Earn Creds free from Morphin Wave Ranks."))
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            val updatedSuits = if (!offering.suitFormId.isNullOrBlank()) {
+                (profile.unlockedSuitIds + offering.suitFormId).distinct().take(40)
+            } else {
+                profile.unlockedSuitIds
+            }
+            batch.update(
+                userRef,
+                mapOf(
+                    "gridCreds" to max(0L, profile.gridCreds - offering.credCost),
+                    "powerCoins" to profile.powerCoins + offering.powerCoins,
+                    "morphinCrystals" to profile.morphinCrystals + offering.morphinCrystals,
+                    "supplyKeys" to profile.supplyKeys + offering.supplyKeys,
+                    "upgradeCores" to profile.upgradeCores + offering.upgradeCores,
+                    "zordAlloys" to profile.zordAlloys + offering.zordAlloys,
+                    "unlockedSuitIds" to updatedSuits,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            if (!offering.shardTargetId.isNullOrBlank() && offering.shardAmount > 0) {
+                val subCol = if (offering.isZordShard) "zords" else "rangers"
+                batch.update(
+                    userRef.collection(subCol).document(offering.shardTargetId),
+                    mapOf(
+                        "shards" to FieldValue.increment(offering.shardAmount.toLong()),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+            batch.commit().await()
+            Result.success(offering.title)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun equipRangerSuit(
+        profile: PlayerProfile,
+        rangerId: String,
+        suitFormId: String?,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val updatedMap = profile.equippedSuits.toMutableMap()
+        val label: String
+        if (suitFormId.isNullOrBlank()) {
+            updatedMap.remove(rangerId)
+            label = "Classic Ranger Suit"
+        } else {
+            val suitDef = BattlePassCatalog.getSuitForm(suitFormId)
+                ?: return Result.failure(IllegalArgumentException("Unknown Suit Form"))
+            if (suitDef.rangerId != rangerId) {
+                return Result.failure(IllegalArgumentException("Suit Form belongs to a different Ranger"))
+            }
+            if (suitFormId !in profile.unlockedSuitIds) {
+                return Result.failure(IllegalStateException("Unlock ${suitDef.name} in the Free Morphin Wave Pass first!"))
+            }
+            updatedMap[rangerId] = suitFormId
+            label = suitDef.name
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "equippedSuits" to updatedMap,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(label)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleanName = name.trim()
+        val cleanTag = tag.trim().uppercase().replace(Regex("[^A-Z0-9]"), "")
+        if (cleanName.length !in 3..32) return Result.failure(IllegalArgumentException("Clan name must be 3–32 characters"))
+        if (cleanTag.length !in 2..6) return Result.failure(IllegalArgumentException("Tag must be 2–6 alphanumeric letters"))
+
+        val clanRef = db.collection("clans").document()
+        val userRef = db.collection("users").document(uid)
+        val msgRef = clanRef.collection("messages").document()
+        return try {
+            val batch = db.batch()
+            batch.set(
+                clanRef,
+                mapOf(
+                    "name" to cleanName,
+                    "tag" to cleanTag,
+                    "leaderId" to uid,
+                    "memberUids" to listOf(uid),
+                    "memberCount" to 1L,
+                    "raidBossName" to "Goldar Colossus Mk-I",
+                    "raidBossLevel" to 1L,
+                    "raidBossHp" to 5000L,
+                    "raidBossMaxHp" to 5000L,
+                    "totalRaidDamage" to 0L,
+                    "isPublic" to true,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "clanId" to clanRef.id,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+
+            // Post initial War Room welcome after clan exists for exists() security rule check
+            msgRef.set(
+                mapOf(
+                    "clanId" to clanRef.id,
+                    "senderId" to uid,
+                    "senderCallsign" to sanitizeCallsign(profile.callsign),
+                    "text" to "Clan [$cleanTag] $cleanName deployed! Ready Zords for Raid Boss.",
+                    "messageType" to "CHAT",
+                    "damageDealt" to 0L,
+                    "clanIsPublic" to true,
+                    "memberUids" to listOf(uid),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+
+            Result.success(clanRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun joinClan(clan: Clan): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (uid in clan.memberUids) return Result.success(Unit)
+        if (clan.memberCount >= 30L) return Result.failure(IllegalStateException("Clan is full (30/30)."))
+        val clanRef = db.collection("clans").document(clan.id)
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val newMembers = (clan.memberUids + uid).distinct()
+            val batch = db.batch()
+            batch.update(
+                clanRef,
+                mapOf(
+                    "memberUids" to newMembers,
+                    "memberCount" to newMembers.size.toLong(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "clanId" to clan.id,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun leaveClan(clan: Clan): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (clan.leaderId == uid) {
+            return Result.failure(IllegalStateException("Clan leaders cannot leave while commanding the clan."))
+        }
+        val clanRef = db.collection("clans").document(clan.id)
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val newMembers = clan.memberUids.filter { it != uid }
+            val batch = db.batch()
+            batch.update(
+                clanRef,
+                mapOf(
+                    "memberUids" to newMembers,
+                    "memberCount" to newMembers.size.toLong(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.update(
+                userRef,
+                mapOf(
+                    "clanId" to "",
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun sendClanMessage(clan: Clan, profile: PlayerProfile, text: String): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleanText = text.trim()
+        if (cleanText.isEmpty() || cleanText.length > 300) {
+            return Result.failure(IllegalArgumentException("Message must be 1–300 characters"))
+        }
+        val msgRef = db.collection("clans").document(clan.id).collection("messages").document()
+        return try {
+            msgRef.set(
+                mapOf(
+                    "clanId" to clan.id,
+                    "senderId" to uid,
+                    "senderCallsign" to sanitizeCallsign(profile.callsign),
+                    "text" to cleanText,
+                    "messageType" to "CHAT",
+                    "damageDealt" to 0L,
+                    "clanIsPublic" to clan.isPublic,
+                    "memberUids" to clan.memberUids,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, msgRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordClanZordRaidStrike(
+        clanId: String,
+        profile: PlayerProfile,
+        zordName: String,
+        damageDealt: Long,
+    ): Result<Boolean> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val clanRef = db.collection("clans").document(clanId)
+        val userRef = db.collection("users").document(uid)
+        val msgRef = clanRef.collection("messages").document()
+        val effectiveDmg = max(50L, damageDealt)
+        return try {
+            var bossDefeatedNow = false
+            var snapshotMembers = listOf(uid)
+            var snapshotPublic = true
+            var bossName = "Raid Titan"
+            db.runTransaction { tx ->
+                val snap = tx.get(clanRef)
+                val currentHp = (snap.getLong("raidBossHp") ?: 0L)
+                val totalDmg = (snap.getLong("totalRaidDamage") ?: 0L)
+                val members = (snap.get("memberUids") as? List<*>)?.filterIsInstance<String>() ?: listOf(uid)
+                snapshotMembers = members
+                snapshotPublic = snap.getBoolean("isPublic") ?: true
+                bossName = snap.getString("raidBossName") ?: "Raid Titan"
+
+                if (currentHp > 0L) {
+                    val newHp = max(0L, currentHp - effectiveDmg)
+                    bossDefeatedNow = newHp == 0L
+                    tx.update(
+                        clanRef,
+                        mapOf(
+                            "raidBossHp" to newHp,
+                            "totalRaidDamage" to totalDmg + effectiveDmg,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+                null
+            }.await()
+
+            val rewardCoins = if (bossDefeatedNow) 450L else 180L
+            val rewardAlloys = if (bossDefeatedNow) 5L else 2L
+            val rewardPassXp = if (bossDefeatedNow) 120L else 60L
+
+            val batch = db.batch()
+            val raidUserUpdates = mutableMapOf<String, Any>(
+                "powerCoins" to profile.powerCoins + rewardCoins,
+                "zordAlloys" to profile.zordAlloys + rewardAlloys,
+                "passXp" to profile.passXp + rewardPassXp,
+                "raidAttacksToday" to profile.raidAttacksToday + 1L,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            raidUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.CLAN_ACTION to 1L)))
+            batch.update(userRef, raidUserUpdates)
+            batch.set(
+                msgRef,
+                mapOf(
+                    "clanId" to clanId,
+                    "senderId" to uid,
+                    "senderCallsign" to sanitizeCallsign(profile.callsign),
+                    "text" to if (bossDefeatedNow) {
+                        "$zordName shattered $bossName for $effectiveDmg DMG! Clan victory!"
+                    } else {
+                        "$zordName struck $bossName for $effectiveDmg DMG!"
+                    },
+                    "messageType" to if (bossDefeatedNow) "BOSS_DEFEATED" else "RAID_STRIKE",
+                    "damageDealt" to effectiveDmg,
+                    "clanIsPublic" to snapshotPublic,
+                    "memberUids" to snapshotMembers,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(bossDefeatedNow)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun respawnClanRaidBoss(clan: Clan): Result<Unit> {
+        try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (clan.raidBossHp > 0L) return Result.failure(IllegalStateException("Current Raid Boss is still active!"))
+        val nextLevel = clan.raidBossLevel + 1L
+        val nextMaxHp = 5000L + (nextLevel - 1L) * 2500L
+        val bossNames = listOf(
+            "Goldar Colossus",
+            "Cyclopsis Dreadnought",
+            "Mesogog Bio-Titan",
+            "Venjix Orbital Mech",
+            "Lord Drakkon Overlord",
+        )
+        val nextName = "${bossNames[(nextLevel.toInt() - 1) % bossNames.size]} Lv.$nextLevel"
+        val clanRef = db.collection("clans").document(clan.id)
+        return try {
+            clanRef.update(
+                mapOf(
+                    "raidBossName" to nextName,
+                    "raidBossLevel" to nextLevel,
+                    "raidBossHp" to nextMaxHp,
+                    "raidBossMaxHp" to nextMaxHp,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun contributeToClanZord(
+        clan: Clan,
+        profile: PlayerProfile,
+        useAlloy: Boolean,
+    ): Result<Long> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val powerContribution = if (useAlloy) 250L else 100L
+        val coinCost = if (useAlloy) 0L else 150L
+        val alloyCost = if (useAlloy) 1L else 0L
+        val passXpReward = if (useAlloy) 40L else 20L
+
+        if (useAlloy && profile.zordAlloys < alloyCost) {
+            return Result.failure(IllegalStateException("Need at least 1 Zord Alloy to supercharge the Clan Zord!"))
+        }
+        if (!useAlloy && profile.powerCoins < coinCost) {
+            return Result.failure(IllegalStateException("Need 150 Power Coins to charge the Clan Zord!"))
+        }
+
+        val clanRef = db.collection("clans").document(clan.id)
+        val userRef = db.collection("users").document(uid)
+        val msgRef = clanRef.collection("messages").document()
+        return try {
+            var bossDefeatedNow = false
+            var snapshotMembers = clan.memberUids.ifEmpty { listOf(uid) }
+            var snapshotPublic = clan.isPublic
+            var bossName = clan.raidBossName
+
+            db.runTransaction { tx ->
+                val snap = tx.get(clanRef)
+                val currentHp = snap.getLong("raidBossHp") ?: 0L
+                val totalDmg = snap.getLong("totalRaidDamage") ?: 0L
+                val members = (snap.get("memberUids") as? List<*>)?.filterIsInstance<String>() ?: listOf(uid)
+                snapshotMembers = members
+                snapshotPublic = snap.getBoolean("isPublic") ?: true
+                bossName = snap.getString("raidBossName") ?: "Raid Colossus"
+
+                if (currentHp > 0L) {
+                    val newHp = max(0L, currentHp - powerContribution)
+                    bossDefeatedNow = newHp == 0L
+                    tx.update(
+                        clanRef,
+                        mapOf(
+                            "raidBossHp" to newHp,
+                            "totalRaidDamage" to totalDmg + powerContribution,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
+                }
+                null
+            }.await()
+
+            val batch = db.batch()
+            val userUpdates = mutableMapOf<String, Any>(
+                "passXp" to profile.passXp + passXpReward,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            if (useAlloy) {
+                userUpdates["zordAlloys"] = max(0L, profile.zordAlloys - alloyCost)
+            } else {
+                userUpdates["powerCoins"] = max(0L, profile.powerCoins - coinCost)
+            }
+            userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.CLAN_ACTION to 1L)))
+            batch.update(userRef, userUpdates)
+
+            val materialLabel = if (useAlloy) "1 Zord Alloy" else "150 Power Coins"
+            batch.set(
+                msgRef,
+                mapOf(
+                    "clanId" to clan.id,
+                    "senderId" to uid,
+                    "senderCallsign" to sanitizeCallsign(profile.callsign),
+                    "text" to if (bossDefeatedNow) {
+                        "Channeled $materialLabel (+$powerContribution Clan Zord Power) and shattered $bossName!"
+                    } else {
+                        "Contributed $materialLabel (+$powerContribution Power) to the Clan Zord Reactor!"
+                    },
+                    "messageType" to if (bossDefeatedNow) "BOSS_DEFEATED" else "RAID_STRIKE",
+                    "damageDealt" to powerContribution,
+                    "clanIsPublic" to snapshotPublic,
+                    "memberUids" to snapshotMembers,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(powerContribution)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, clanRef.path)
+            Result.failure(e)
+        }
+    }
+}

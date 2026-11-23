@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Retro Dragon Dagger Blade & Flute Grip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M19.5,2.5 L18.5,8.5 L12.5,14.5 L9.5,11.5 L15.5,5.5 Z" />
+    <!-- Winged Dragon Guard -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.5,10.5 L13.5,17.5 L11.8,19.2 L9.5,16.9 L5.2,21.2 L3.2,19.2 L7.5,14.9 L4.8,12.2 Z" />
+    <!-- Sonic Melody Energy Arcs -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M4,5 C6.5,3.5 9.5,3.5 11.5,5 L10.3,6.4 C8.8,5.3 6.7,5.3 5.2,6.4 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,15 C18.5,17 18.5,20 16.5,21.5 L15.2,20.2 C16.4,19.1 16.4,17.4 15.2,16.3 Z" />
+</vector>

@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Retro 90s Tyrannosaurus Crest & Roar Fangs -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,7 L11,3.5 L20.5,6 L21.5,10.5 L15,11.5 L13.5,9.5 L12,11.5 L9.5,11.5 L9.5,14 L18.5,14.5 L17,19.5 L8.5,20.5 L3,16 Z" />
+    <!-- Glowing Visor Eye Cutout -->
+    <path
+        android:fillColor="#0A0A0B"
+        android:pathData="M12.5,6 L16.5,6.8 L15.8,8.5 L12.2,7.8 Z" />
+</vector>

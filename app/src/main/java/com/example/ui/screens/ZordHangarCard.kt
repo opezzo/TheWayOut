@@ -1,0 +1,634 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.combat.ZordArtPreview
+import com.example.model.ArchetypeCatalog
+import com.example.model.GameCatalog
+import com.example.model.OwnedZord
+import com.example.model.ZordCollectionStatus
+import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordDef
+import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordSkill
+import com.example.model.ZordSynergyCatalog
+import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+/**
+ * Upgraded Zord Hangar Card displaying the live animated Mecha sprite, full HP/ATK/DEF/SPD/PWR
+ * stat breakdown, Assigned Pilot & Season Team passive telemetry, Rank 1..100 XAZord Crystal
+ * progression, 4 Unique Zord Passives (Ranks 25/50/75/100) enhanceable with excess XAZord Crystals,
+ * 3-attack kit summary, and level/reactor/chassis upgrade controls.
+ */
+@Composable
+fun ZordHangarCard(
+    def: ZordDef,
+    owned: OwnedZord?,
+    squadIds: List<String>,
+    isActive: Boolean,
+    xazordCrystals: Long = 0L,
+    powerCoins: Long = 0L,
+    onEquip: () -> Unit,
+    onAction: (String) -> Unit,
+    onUpgradePassive: (Int) -> Unit = {},
+) {
+    val unlocked = owned?.unlocked == true
+    val shards = (owned?.shards ?: 0L).toInt()
+    val level = (owned?.level ?: 1L).toInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
+    val reactor = (owned?.reactorTier ?: 1L).toInt()
+    val chassis = (owned?.chassisTier ?: 1L).toInt()
+
+    val passive = remember(def.id, squadIds) {
+        ZordSynergyCatalog.evaluatePassive(def, squadIds)
+    }
+    val stats = remember(def.id, owned, passive) {
+        ZordSynergyCatalog.computeStats(def, owned, passive)
+    }
+    val assignedPilotNames = remember(def.id) {
+        ZordSynergyCatalog.assignedPilotIds(def.id).mapNotNull { GameCatalog.getRanger(it)?.name }
+    }
+    val zordPassives = remember(def.id) { ZordMasteryCatalog.passivesFor(def.id) }
+    val nextRankCost = remember(level) { ZordMasteryCatalog.rankUpgradeCost(level) }
+    val combinationsInvolving = remember(def.id) { ZordCombinationCatalog.combinationsInvolving(def.id) }
+    val shardStatus = remember(def.id, owned) { ZordMasteryCatalog.evaluateShardCollection(def, owned) }
+    val zordArchetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(if (isActive) 2.dp else 1.2.dp, if (isActive) MorphinGold else def.color.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("zord_hangar_card_${def.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Top Row: Animated Mecha Showcase + Identity + Equip Action
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    ObsidianVoid,
+                                    def.color.copy(alpha = 0.22f),
+                                    CommandDeck,
+                                ),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ZordArtPreview(
+                        zordId = def.id,
+                        zordName = def.name,
+                        primaryColor = def.color,
+                        accentColor = def.accentColor,
+                        modifier = Modifier.size(88.dp),
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Surface(
+                            color = def.season.accent.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, def.season.accent),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = def.season.badgeCode,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = def.season.accent,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                        ArchetypeBadgeRow(
+                            profile = zordArchetype,
+                            compact = true,
+                        )
+                        val statusColor = when (shardStatus.status) {
+                            ZordCollectionStatus.ASSEMBLED -> SuccessGreen
+                            ZordCollectionStatus.READY_TO_ASSEMBLE -> MorphinGold
+                            ZordCollectionStatus.PARTIALLY_COLLECTED -> CyberCyan
+                            ZordCollectionStatus.LOCKED -> TextSecondary
+                        }
+                        Surface(
+                            color = statusColor.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, statusColor.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = shardStatus.status.label,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = statusColor,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = def.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (unlocked) {
+                            "PWR ${stats.power} • Rank $level/${ZordMasteryCatalog.MAX_ZORD_RANK} • Core T$reactor • Hull T$chassis"
+                        } else {
+                            "Matching Shards: ${shardStatus.currentShards} / ${shardStatus.requiredShards} (${def.name})"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (unlocked) MorphinGold else if (shardStatus.status == ZordCollectionStatus.READY_TO_ASSEMBLE) MorphinGold else TextSecondary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (assignedPilotNames.isNotEmpty()) {
+                        Text(
+                            text = "Pilots: ${assignedPilotNames.joinToString(" / ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (combinationsInvolving.isNotEmpty()) {
+                        val comboNames = combinationsInvolving.joinToString(", ") { it.name }
+                        Text(
+                            text = if (unlocked && level >= ZordMasteryCatalog.MAX_ZORD_RANK) {
+                                "Rank 100 Combination Ready: $comboNames"
+                            } else {
+                                "Rank 100 Combination: $comboNames"
+                            },
+                            fontSize = 9.sp,
+                            color = if (unlocked && level >= ZordMasteryCatalog.MAX_ZORD_RANK) SuccessGreen else MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                if (unlocked) {
+                    OutlinedButton(
+                        onClick = onEquip,
+                        border = BorderStroke(1.2.dp, if (isActive) SuccessGreen else DragonEmerald),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("equip_zord_${def.id}"),
+                    ) {
+                        Text(
+                            text = if (isActive) "ACTIVE" else "EQUIP",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isActive) SuccessGreen else DragonEmerald,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+
+            // Rank 1..100 Progress Bar
+            if (unlocked) {
+                LinearProgressIndicator(
+                    progress = { (level.toFloat() / ZordMasteryCatalog.MAX_ZORD_RANK.toFloat()).coerceIn(0f, 1f) },
+                    color = if (level >= ZordMasteryCatalog.MAX_ZORD_RANK) SuccessGreen else MorphinGold,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+            }
+
+            // Full Zord Stat Breakdown (mirroring Ranger Dossier stats)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ZordStatTile("HP", stats.hp.toString(), DragonEmerald, Modifier.weight(1f))
+                ZordStatTile("ATK", stats.atk.toString(), RangerCrimson, Modifier.weight(1f))
+                ZordStatTile("DEF", stats.def.toString(), MorphinGold, Modifier.weight(1f))
+                ZordStatTile("SPD", stats.spd.toString(), CyberCyan, Modifier.weight(1f))
+            }
+
+            // Pilot & Team Passive Bonus Telemetry Box
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (passive.isAnyActive) SuccessGreen.copy(alpha = 0.78f) else BorderSteel,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (passive.isAnyActive) SuccessGreen else TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = passive.title,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (passive.isAnyActive) SuccessGreen else MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = passive.summary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (passive.isAnyActive) TextPrimary else TextSecondary,
+                        )
+                    }
+                }
+            }
+
+            // 3-Attack Mecha Combat Kit Breakdown
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ZordSkillMiniChip(skill = def.physicalStrike, accent = DragonEmerald, modifier = Modifier.weight(1f))
+                ZordSkillMiniChip(skill = def.beamCannon, accent = RangerCrimson, modifier = Modifier.weight(1f))
+                ZordSkillMiniChip(skill = def.finisher, accent = MorphinGold, modifier = Modifier.weight(1f))
+            }
+
+            // 4 Unique Zord Passives (Ranks 25 / 50 / 75 / 100) — separate from Combination system
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, def.accentColor.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("zord_passives_section_${def.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "UNIQUE ZORD PASSIVES (R25/50/75/100)",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                        Text(
+                            text = "XAZord: $xazordCrystals",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DragonEmerald,
+                        )
+                    }
+
+                    // Continuous Duplicate Zord Shard Passive Enhancement Readout
+                    if (unlocked) {
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.78f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (shardStatus.duplicateShards > 0L) CyberCyan.copy(alpha = 0.7f) else BorderSteel,
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("zord_duplicate_shard_boost_${def.id}"),
+                        ) {
+                            Text(
+                                text = if (shardStatus.duplicateShards > 0L) {
+                                    "Duplicate ${def.name} Shards (${shardStatus.duplicateShards}): +${"%.1f".format(shardStatus.duplicatePassiveBonusPct * 100f)}% continuous passive potency (smooth diminishing returns)"
+                                } else {
+                                    "Surplus matching ${def.name} Shards continuously amplify unlocked passives."
+                                },
+                                fontSize = 9.sp,
+                                fontWeight = if (shardStatus.duplicateShards > 0L) FontWeight.Bold else FontWeight.Normal,
+                                color = if (shardStatus.duplicateShards > 0L) CyberCyan else TextSecondary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+
+                    zordPassives.forEach { pDef ->
+                        val tier = ZordMasteryCatalog.passiveTier(owned, pDef.slotIndex)
+                        val isPassiveUnlocked = tier >= 1
+                        val upgradeCost = if (isPassiveUnlocked) ZordMasteryCatalog.passiveUpgradeXazordCost(tier) else null
+                        val canUpgradePassive = isPassiveUnlocked && upgradeCost != null && xazordCrystals >= upgradeCost
+
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.72f),
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isPassiveUnlocked) pDef.accentColor.copy(alpha = 0.7f) else BorderSteel,
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = "R${pDef.unlockRank}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isPassiveUnlocked) SuccessGreen else TextSecondary,
+                                        )
+                                        Text(
+                                            text = pDef.name,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isPassiveUnlocked) TextPrimary else TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (isPassiveUnlocked) {
+                                            Text(
+                                                text = "T$tier/${ZordMasteryCatalog.MAX_PASSIVE_TIER}",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MorphinGold,
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = pDef.description,
+                                        fontSize = 9.sp,
+                                        color = TextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                if (isPassiveUnlocked && upgradeCost != null) {
+                                    OutlinedButton(
+                                        onClick = { onUpgradePassive(pDef.slotIndex) },
+                                        enabled = canUpgradePassive,
+                                        border = BorderStroke(1.dp, if (canUpgradePassive) DragonEmerald else BorderSteel),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("zord_passive_upgrade_${def.id}_${pDef.slotIndex}"),
+                                    ) {
+                                        Text(
+                                            text = "+T • ${upgradeCost} XA",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (canUpgradePassive) DragonEmerald else TextSecondary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                } else if (isPassiveUnlocked) {
+                                    Text(
+                                        text = "MAX T5",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = SuccessGreen,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "LOCK",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Unlock or Upgrade Controls
+            if (!unlocked) {
+                LinearProgressIndicator(
+                    progress = { (shards.toFloat() / def.unlockShards.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                    color = MorphinGold,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+                Button(
+                    onClick = { onAction("unlock") },
+                    enabled = shards >= def.unlockShards,
+                    colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("unlock_zord_${def.id}"),
+                ) {
+                    Text(
+                        text = if (shards >= def.unlockShards) "ASSEMBLE ${def.name.uppercase()}" else "NEED ${def.unlockShards - shards} MATCHING ${def.name.uppercase()} SHARDS",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val canRankUp = nextRankCost != null &&
+                        xazordCrystals >= nextRankCost.xazordCrystals &&
+                        powerCoins >= nextRankCost.powerCoins
+                    OutlinedButton(
+                        onClick = { onAction("level") },
+                        enabled = nextRankCost != null && canRankUp,
+                        border = BorderStroke(1.dp, if (nextRankCost == null) SuccessGreen else DragonEmerald),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .heightIn(min = 48.dp)
+                            .testTag("zord_level_${def.id}"),
+                    ) {
+                        Text(
+                            text = if (nextRankCost == null) "MAX R100" else "RANK+ • ${nextRankCost.xazordCrystals} XA",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (nextRankCost == null) SuccessGreen else DragonEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { onAction("reactor") },
+                        border = BorderStroke(1.dp, MorphinGold),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("zord_core_${def.id}"),
+                    ) {
+                        Text("CORE • ${reactor * 3}", style = MaterialTheme.typography.labelSmall, color = MorphinGold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(
+                        onClick = { onAction("chassis") },
+                        border = BorderStroke(1.dp, CyberCyan),
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("zord_hull_${def.id}"),
+                    ) {
+                        Text("HULL • ${chassis * 3}", style = MaterialTheme.typography.labelSmall, color = CyberCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZordStatTile(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.dp, BorderSteel),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(label, fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+            Text(value, style = MaterialTheme.typography.labelLarge, color = color, fontWeight = FontWeight.ExtraBold)
+        }
+    }
+}
+
+@Composable
+private fun ZordSkillMiniChip(
+    skill: ZordSkill,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Icon(Icons.Filled.Bolt, contentDescription = null, tint = accent, modifier = Modifier.size(11.dp))
+                Text(
+                    text = if (skill.chargeCost > 0) "${skill.chargeCost} CHG" else "+${skill.chargeGain} CHG",
+                    fontSize = 8.5.sp,
+                    color = accent,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = skill.name,
+                fontSize = 9.5.sp,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${skill.multiplier}x DMG",
+                fontSize = 8.sp,
+                color = TextSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}

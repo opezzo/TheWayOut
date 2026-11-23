@@ -1,0 +1,971 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.combat.RetroAbilityIcon
+import com.example.model.ArchetypeCatalog
+import com.example.model.BaseCharacterUnlockSpec
+import com.example.model.CampaignCatalog
+import com.example.model.CampaignMissionDef
+import com.example.model.ChapterStarChestDef
+import com.example.model.CharacterEventCampaignDef
+import com.example.model.GameCatalog
+import com.example.model.MaterialFarmingCatalog
+import com.example.model.MissionDef
+import com.example.model.OwnedRanger
+import com.example.model.PostEventFarmingMissionDef
+import com.example.model.SpecialCampaignCatalog
+import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.EnemyArchetypePreviewRow
+import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MetallicChrome
+import com.example.ui.theme.MetallicGunmetal
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerBlue
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.GameDashboardData
+
+/**
+ * Reusable showcase card for any Character Unlock Event Campaign hosted inside the Events tab.
+ * Renders the campaign's custom 16:9 hero banner, base-character unlock status (Lv. 1 • 1★ • Gear T1
+ * without upgrades), featured Ranger dossier, sequential trial stages, and star milestone chests.
+ */
+@Composable
+fun CharacterEventCampaignCard(
+    event: CharacterEventCampaignDef,
+    data: GameDashboardData,
+    onLaunchMission: (MissionDef) -> Unit,
+    onClaimChapterChest: (String) -> Unit,
+    defaultExpanded: Boolean = true,
+) {
+    val campaign = event.chapter
+    val missionStars = data.profile.missionStars
+    val claimedChests = data.profile.claimedChapterChests
+    val featuredRanger = remember(event.featuredRangerId) {
+        GameCatalog.getRanger(event.featuredRangerId)
+    }
+    val ownedFeatured: OwnedRanger? = remember(data.rangers, event.featuredRangerId) {
+        data.rangers.find { it.rangerId == event.featuredRangerId }
+    }
+    val isUnlocked = ownedFeatured?.unlocked == true
+    val unlockSpec = event.baseUnlockSpec
+    val finalMissionCode = remember(event) {
+        campaign.missions.find { it.id == event.finalUnlockMissionId }?.missionCode
+            ?: campaign.missions.lastOrNull()?.missionCode
+            ?: "FINAL"
+    }
+
+    val earnedStars = remember(event, missionStars) {
+        SpecialCampaignCatalog.earnedStars(event, missionStars)
+    }
+    val clearedStages = remember(event, missionStars) {
+        SpecialCampaignCatalog.completedStageCount(event, missionStars)
+    }
+    val hasClaimableChest = remember(event, missionStars, claimedChests) {
+        campaign.starChests.any {
+            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+        }
+    }
+
+    val initialStageIndex = remember(event, missionStars) {
+        campaign.missions.indexOfFirst { mission ->
+            SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars) &&
+                CampaignCatalog.earnedStarsForMission(mission.id, missionStars) == 0
+        }.let { idx -> if (idx >= 0) idx else campaign.missions.lastIndex }
+    }
+    var selectedStageIndex by remember(initialStageIndex) { mutableIntStateOf(initialStageIndex) }
+    var expanded by remember { mutableStateOf(defaultExpanded || !isUnlocked || hasClaimableChest) }
+
+    val selectedMission = campaign.missions.getOrElse(selectedStageIndex) { campaign.missions.first() }
+    val selectedMissionStars = CampaignCatalog.earnedStarsForMission(selectedMission.id, missionStars)
+    val selectedMissionUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, selectedMission, missionStars)
+    val featuredShortName = featuredRanger?.name ?: "Event Ranger"
+    val featuredTitle = featuredRanger?.title ?: featuredShortName
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(
+            width = 1.8.dp,
+            brush = Brush.horizontalGradient(listOf(event.accentColor, CyberCyan, MorphinGold)),
+        ),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("character_event_card_${event.id}"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // 1. Custom 16:9 Character Event Hero Banner
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            ) {
+                Image(
+                    painter = painterResource(id = event.bannerRes),
+                    contentDescription = "${campaign.title} custom event banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
+                                    0.38f to Color.Transparent,
+                                    0.62f to ObsidianVoid.copy(alpha = 0.35f),
+                                    1.0f to ObsidianVoid.copy(alpha = 0.96f),
+                                ),
+                            ),
+                        ),
+                )
+
+                // Top Row: Event Badge + Accessible Expand/Collapse Toggle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        color = event.accentColor.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, CyberCyan),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.RocketLaunch,
+                                contentDescription = null,
+                                tint = TextPrimary,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = event.eventBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = ObsidianVoid.copy(alpha = 0.84f),
+                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(8.dp),
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("event_campaign_toggle_${event.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = if (expanded) "HIDE" else "OPEN",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Icon(
+                                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = if (expanded) "Collapse character event" else "Expand character event",
+                                tint = CyberCyan,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Bottom Overlay: Event Title + Base Unlock Status Pill + Star Progress
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = campaign.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            color = if (isUnlocked) SuccessGreen.copy(alpha = 0.24f) else MorphinGold.copy(alpha = 0.24f),
+                            border = BorderStroke(1.dp, if (isUnlocked) SuccessGreen else MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f, fill = false),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = if (isUnlocked) SuccessGreen else MorphinGold,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = if (isUnlocked) {
+                                        "BASE CHARACTER UNLOCKED"
+                                    } else {
+                                        "CLEAR $finalMissionCode • BASE UNLOCK (LV.${unlockSpec.level} • ${unlockSpec.stars}★)"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isUnlocked) SuccessGreen else MorphinGold,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Surface(
+                            color = CommandDeck.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = "$earnedStars/${campaign.maxStars}★ • $clearedStages/${campaign.missions.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. Expandable Event Operations Deck
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = campaign.synopsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+
+                    // Featured Base Character Reward Dossier (Stats + 3 Retro Ability Icons)
+                    if (featuredRanger != null) {
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, event.accentColor.copy(alpha = 0.75f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RangerPortraitThumbnail(
+                                        rangerId = featuredRanger.id,
+                                        rangerName = featuredRanger.name,
+                                        accentColor = event.accentColor,
+                                        size = 48.dp,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "FINAL UNLOCK • ${featuredRanger.title.uppercase()}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CyberCyan,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${featuredRanger.role} • Lv.${unlockSpec.level} • ${unlockSpec.stars}★ • Gear T${unlockSpec.gearTier}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        ArchetypeBadgeRow(
+                                            profile = featuredRanger.archetypeProfile,
+                                            compact = true,
+                                        )
+                                    }
+                                    Surface(
+                                        color = event.accentColor.copy(alpha = 0.22f),
+                                        border = BorderStroke(1.dp, event.accentColor),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "ATK ${featuredRanger.baseAtk}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    listOf(
+                                        featuredRanger.physical.name,
+                                        featuredRanger.melee.name,
+                                        featuredRanger.special.name,
+                                    ).forEach { moveName ->
+                                        Surface(
+                                            color = ObsidianVoid,
+                                            border = BorderStroke(1.dp, BorderSteel),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                RetroAbilityIcon(
+                                                    abilityName = moveName,
+                                                    size = 14.dp,
+                                                )
+                                                Text(
+                                                    text = moveName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Interactive Event Stage Selector Strip
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "EVENT TRIAL STAGES",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            campaign.missions.forEachIndexed { index, mission ->
+                                val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
+                                val stageUnlocked = SpecialCampaignCatalog.isStageUnlocked(event, mission, missionStars)
+                                val isSelected = index == selectedStageIndex
+                                val isFinalStage = mission.id == event.finalUnlockMissionId
+                                val borderColor = when {
+                                    isSelected -> CyberCyan
+                                    stageStars >= 3 -> MorphinGold
+                                    stageUnlocked -> event.accentColor
+                                    else -> BorderSteel
+                                }
+
+                                Surface(
+                                    color = if (isSelected) Color(0xFF0E2144) else CommandDeck,
+                                    border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+                                    shape = RoundedCornerShape(12.dp),
+                                    onClick = { selectedStageIndex = index },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 68.dp)
+                                        .testTag("special_stage_node_${mission.missionCode.lowercase()}"),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        ) {
+                                            if (!stageUnlocked) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Lock,
+                                                    contentDescription = "Locked stage",
+                                                    tint = MetallicChrome,
+                                                    modifier = Modifier.size(12.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = mission.missionCode,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isSelected) CyberCyan else TextPrimary,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                        }
+
+                                        Text(
+                                            text = if (isFinalStage) "BASE UNLOCK" else "STAGE ${index + 1}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isFinalStage) MorphinGold else TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+
+                                        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            for (s in 1..3) {
+                                                Icon(
+                                                    imageVector = if (s <= stageStars) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                                    contentDescription = null,
+                                                    tint = if (s <= stageStars) MorphinGold else BorderSteel,
+                                                    modifier = Modifier.size(13.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Selected Stage Tactical Briefing + Deploy Button
+                    SpecialCampaignStageBriefing(
+                        mission = selectedMission,
+                        earnedStars = selectedMissionStars,
+                        isUnlocked = selectedMissionUnlocked,
+                        isFinalUnlockStage = selectedMission.id == event.finalUnlockMissionId,
+                        alreadyUnlockedRanger = isUnlocked,
+                        featuredRangerTitle = featuredTitle,
+                        featuredRangerShortName = featuredShortName,
+                        unlockSpec = unlockSpec,
+                        accentColor = event.accentColor,
+                        onDeploy = { onLaunchMission(selectedMission.toMissionDef()) },
+                    )
+
+                    HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+
+                    // 5. Star Milestone Chests (Coins, Crystals, Supply Keys, Zord Alloys)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "EVENT STAR MILESTONE CHESTS",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = "$earnedStars / ${campaign.maxStars} ★ EARNED",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            campaign.starChests.forEach { chest ->
+                                SpecialCampaignChestTile(
+                                    chest = chest,
+                                    earnedStars = earnedStars,
+                                    isClaimed = chest.id in claimedChests,
+                                    onClaim = { onClaimChapterChest(chest.id) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+
+                    // 6. Permanent Post-Event Character Crystal Farming (unlocked after clearing final stage)
+                    val postEventFarm = remember(event.id) {
+                        MaterialFarmingCatalog.postEventFarmForCampaign(event.id)
+                    }
+                    if (postEventFarm != null) {
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        PostEventCrystalFarmingSubCard(
+                            farm = postEventFarm,
+                            finalMissionCode = finalMissionCode,
+                            isUnlocked = MaterialFarmingCatalog.isPostEventFarmUnlocked(postEventFarm, missionStars),
+                            runsLeft = MaterialFarmingCatalog.runsRemainingToday(data.profile, postEventFarm.missionDef.id),
+                            onDeploy = { onLaunchMission(postEventFarm.missionDef) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostEventCrystalFarmingSubCard(
+    farm: PostEventFarmingMissionDef,
+    finalMissionCode: String,
+    isUnlocked: Boolean,
+    runsLeft: Int,
+    onDeploy: () -> Unit,
+) {
+    val canDeploy = isUnlocked && runsLeft > 0
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(
+            width = if (isUnlocked) 1.4.dp else 1.dp,
+            color = if (isUnlocked) farm.accentColor else BorderSteel,
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("post_event_farm_card_${farm.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = if (isUnlocked) Icons.Filled.AutoAwesome else Icons.Filled.Lock,
+                        contentDescription = if (isUnlocked) "Post-event farm unlocked" else "Post-event farm locked",
+                        tint = if (isUnlocked) farm.accentColor else MetallicChrome,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = if (isUnlocked) "PERMANENT CRYSTAL FARM • UNLOCKED" else "PERMANENT POST-EVENT FARM • LOCKED",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isUnlocked) farm.accentColor else MetallicChrome,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (isUnlocked) {
+                    Surface(
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, if (runsLeft > 0) DragonEmerald else BorderSteel),
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            text = "$runsLeft/${farm.maxDailyRuns} TODAY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (runsLeft > 0) DragonEmerald else TextSecondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = farm.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = if (isUnlocked) {
+                    "${farm.subtitle} • Daily limit resets at 00:00 UTC."
+                } else {
+                    "Clear $finalMissionCode to permanently unlock this repeatable Character Crystal farming mission."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+            Text(
+                text = "SEPARATE REWARD POOL: ${farm.rewardPoolLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MorphinGold,
+                fontWeight = FontWeight.Bold,
+            )
+
+            Button(
+                onClick = onDeploy,
+                enabled = canDeploy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = farm.accentColor,
+                    contentColor = TextPrimary,
+                    disabledContainerColor = MetallicGunmetal,
+                    disabledContentColor = MetallicChrome,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("deploy_post_event_farm_${farm.id}"),
+            ) {
+                Icon(
+                    imageVector = if (isUnlocked) Icons.Filled.PlayArrow else Icons.Filled.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = when {
+                        !isUnlocked -> "CLEAR $finalMissionCode TO UNLOCK FARM"
+                        runsLeft <= 0 -> "DAILY LIMIT REACHED (0/${farm.maxDailyRuns})"
+                        else -> "DEPLOY POST-EVENT FARM ($runsLeft/${farm.maxDailyRuns} LEFT)"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpecialCampaignStageBriefing(
+    mission: CampaignMissionDef,
+    earnedStars: Int,
+    isUnlocked: Boolean,
+    isFinalUnlockStage: Boolean,
+    alreadyUnlockedRanger: Boolean,
+    featuredRangerTitle: String,
+    featuredRangerShortName: String,
+    unlockSpec: BaseCharacterUnlockSpec,
+    accentColor: Color,
+    onDeploy: () -> Unit,
+) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(
+            width = 1.2.dp,
+            color = if (isFinalUnlockStage) MorphinGold.copy(alpha = 0.85f) else CyberCyan.copy(alpha = 0.6f),
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${mission.missionCode}: ${mission.title}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = mission.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = "PWR ${mission.recommendedPower}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // Enemy Archetype Preview & Phase Boss Callout
+            val eventFoeArchetypes = remember(mission.id) {
+                mission.allDisplayedOpponents.map { foe ->
+                    ArchetypeCatalog.profileForEnemy(foe.id, foe.name, foe.tier)
+                }
+            }
+            val eventHasPhaseBoss = remember(mission.id) {
+                mission.allDisplayedOpponents.any { foe ->
+                    ArchetypeCatalog.isSpecialPhaseBoss(foe.id, foe.name)
+                }
+            }
+            EnemyArchetypePreviewRow(
+                profiles = eventFoeArchetypes,
+                hasSpecialPhaseBoss = eventHasPhaseBoss,
+            )
+
+            // Opponent Roster Chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                mission.allDisplayedOpponents.take(4).forEach { enemy ->
+                    Surface(
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, enemy.tier.accentColor.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(enemy.color),
+                            )
+                            Text(
+                                text = enemy.tier.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = enemy.tier.accentColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = enemy.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Reward Summary — strictly Base Character Unlock (no pre-applied upgrades) on final clear
+            val finalUnlockPrefix = if (isFinalUnlockStage && !alreadyUnlockedRanger) {
+                "FINAL REWARD: BASE ${featuredRangerTitle.uppercase()} (LV.${unlockSpec.level} • ${unlockSpec.stars}★ • NO UPGRADES) • "
+            } else if (isFinalUnlockStage) {
+                "BASE RANGER ALREADY UNLOCKED • "
+            } else {
+                ""
+            }
+            Text(
+                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} XAZord • +${mission.rewardPassXp} Pass XP",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isFinalUnlockStage) MorphinGold else DragonEmerald,
+                fontWeight = FontWeight.Bold,
+            )
+
+            if (earnedStars < 3) {
+                Text(
+                    text = "First 3★ Bonus: +${mission.firstThreeStarCoins} Coins, +${mission.firstThreeStarCrystals} Crystals",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberCyan,
+                )
+            }
+
+            Button(
+                onClick = onDeploy,
+                enabled = isUnlocked,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isFinalUnlockStage) accentColor else RangerCrimson,
+                    disabledContainerColor = MetallicGunmetal,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("deploy_special_${mission.id}"),
+            ) {
+                Icon(
+                    imageVector = if (isUnlocked) Icons.Filled.PlayArrow else Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = if (isUnlocked) TextPrimary else MetallicChrome,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = when {
+                        !isUnlocked -> "CLEAR PREVIOUS STAGE TO UNLOCK"
+                        isFinalUnlockStage && !alreadyUnlockedRanger -> "CLEAR ${mission.missionCode} — UNLOCK BASE ${featuredRangerShortName.uppercase()}"
+                        earnedStars > 0 -> "REPLAY ${mission.missionCode} (${earnedStars}★)"
+                        else -> "DEPLOY TO ${mission.missionCode}"
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isUnlocked) TextPrimary else MetallicChrome,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpecialCampaignChestTile(
+    chest: ChapterStarChestDef,
+    earnedStars: Int,
+    isClaimed: Boolean,
+    onClaim: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isReady = !isClaimed && earnedStars >= chest.requiredStars
+    val borderColor = when {
+        isClaimed -> SuccessGreen.copy(alpha = 0.65f)
+        isReady -> MorphinGold
+        else -> BorderSteel
+    }
+    val containerColor = when {
+        isClaimed -> ObsidianVoid
+        isReady -> Color(0xFF1A2A1A)
+        else -> CommandDeck
+    }
+
+    Surface(
+        color = containerColor,
+        border = BorderStroke(if (isReady) 1.8.dp else 1.dp, borderColor),
+        shape = RoundedCornerShape(12.dp),
+        onClick = { if (isReady) onClaim() },
+        enabled = isReady,
+        modifier = modifier
+            .heightIn(min = 84.dp)
+            .testTag("special_chest_${chest.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = if (isClaimed) Icons.Filled.CheckCircle else Icons.Filled.CardGiftcard,
+                contentDescription = "${chest.title} ${chest.requiredStars} star chest",
+                tint = when {
+                    isClaimed -> SuccessGreen
+                    isReady -> MorphinGold
+                    else -> MetallicChrome
+                },
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = "${chest.requiredStars}★ CHEST",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isReady) MorphinGold else TextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = "${chest.morphinCrystals} Crys • ${chest.supplyKeys} Key",
+                style = MaterialTheme.typography.labelSmall,
+                color = CyberCyan,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = when {
+                    isClaimed -> "CLAIMED"
+                    isReady -> "TAP CLAIM"
+                    else -> "${chest.powerCoins} Coins"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = when {
+                    isClaimed -> SuccessGreen
+                    isReady -> MorphinGold
+                    else -> TextSecondary
+                },
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}

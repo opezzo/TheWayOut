@@ -1,0 +1,577 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.auth.AuthScreen
+import com.example.auth.signOut
+import com.example.combat.BattleLaunchConfig
+import com.example.data.GameDataRepository
+import com.example.data.GameRepository
+import com.example.data.OfflineGameRepository
+import com.example.data.SharedPreferencesOfflineStorage
+import com.example.ui.components.CommandCenterBottomNavBar
+import com.example.ui.components.CommandCenterErrorPanel
+import com.example.ui.components.CommandCenterNavRail
+import com.example.ui.components.CommandCenterSnackbarHost
+import com.example.ui.components.CommandCenterTopHeader
+import com.example.ui.components.CommandNavItem
+import com.example.ui.screens.ActiveCombatScreen
+import com.example.ui.screens.BattlePassScreen
+import com.example.ui.screens.ClanScreen
+import com.example.ui.screens.CombatScreen
+import com.example.ui.screens.CommandScreen
+import com.example.ui.screens.EventsScreen
+import com.example.ui.screens.InventoryScreen
+import com.example.ui.screens.MorphinLoadingScreen
+import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.RangerDetailScreen
+import com.example.ui.screens.RosterScreen
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerSagaTheme
+import com.example.viewmodel.CombatViewModel
+import com.example.viewmodel.GameViewModel
+import com.example.viewmodel.UiState
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface AppDestination
+
+@Serializable
+data object CommandRoute : AppDestination
+
+@Serializable
+data object RosterRoute : AppDestination
+
+@Serializable
+data class RangerDetailRoute(val rangerId: String) : AppDestination
+
+@Serializable
+data object CombatRoute : AppDestination
+
+@Serializable
+data object EventsRoute : AppDestination
+
+@Serializable
+data object InventoryRoute : AppDestination
+
+@Serializable
+data object ClansRoute : AppDestination
+
+@Serializable
+data object PassRoute : AppDestination
+
+@Serializable
+data object ProfileRoute : AppDestination
+
+private data class ShellNavItem(
+    val route: AppDestination,
+    val tag: String,
+    val label: String,
+    val icon: ImageVector,
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            RangerSagaTheme {
+                AppContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppContent() {
+    val context = LocalContext.current
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var isOfflineSession by remember {
+        mutableStateOf(
+            Firebase.auth.currentUser == null && SharedPreferencesOfflineStorage.isOfflineSessionActive(context),
+        )
+    }
+
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+            if (auth.currentUser != null) {
+                isOfflineSession = false
+                SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+            }
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val enterOfflineMode: () -> Unit = {
+        SharedPreferencesOfflineStorage.setOfflineSessionActive(context, true)
+        isOfflineSession = true
+    }
+    val exitOfflineToSignIn: () -> Unit = {
+        SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+        isOfflineSession = false
+    }
+
+    val user = currentUser
+    when {
+        isOfflineSession -> {
+            key(OfflineGameRepository.OFFLINE_USER_ID) {
+                RangerSagaShell(
+                    currentUserId = OfflineGameRepository.OFFLINE_USER_ID,
+                    isOfflineMode = true,
+                    onRequestSignIn = exitOfflineToSignIn,
+                    onSwitchToOffline = enterOfflineMode,
+                )
+            }
+        }
+        user == null -> {
+            AuthScreen(
+                onAuthSuccess = {
+                    SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+                    isOfflineSession = false
+                    currentUser = Firebase.auth.currentUser
+                },
+                onPlayOffline = enterOfflineMode,
+            )
+        }
+        else -> {
+            key(user.uid) {
+                RangerSagaShell(
+                    currentUserId = user.uid,
+                    isOfflineMode = false,
+                    onRequestSignIn = exitOfflineToSignIn,
+                    onSwitchToOffline = enterOfflineMode,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangerSagaShell(
+    currentUserId: String,
+    isOfflineMode: Boolean,
+    onRequestSignIn: () -> Unit,
+    onSwitchToOffline: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val viewModel: GameViewModel = viewModel(
+        key = "${if (isOfflineMode) "offline" else "cloud"}_$currentUserId",
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val repo: GameDataRepository = if (isOfflineMode) {
+                    OfflineGameRepository(app)
+                } else {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    GameRepository(db)
+                }
+                GameViewModel(repo, currentUserId)
+            }
+        },
+    )
+
+    val combatViewModel: CombatViewModel = viewModel(key = "combat_${if (isOfflineMode) "offline" else "cloud"}_$currentUserId")
+
+    val dashboardState by viewModel.dashboardState.collectAsStateWithLifecycle()
+    val battleState by combatViewModel.battleState.collectAsStateWithLifecycle()
+    val completionEvent by combatViewModel.completionEvent.collectAsStateWithLifecycle()
+    val lootOutcome by viewModel.lootOutcome.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+
+    LaunchedEffect(completionEvent, dashboardState) {
+        val event = completionEvent ?: return@LaunchedEffect
+        if (dashboardState is UiState.Success) {
+            viewModel.recordBattleOutcome(
+                summary = event.summary,
+                cfg = event.config,
+                raidDamageTotal = event.raidDamageTotal,
+                onClanBossDefeated = { bossDefeated ->
+                    val raidCfg = event.config as? BattleLaunchConfig.ClanRaid
+                    if (raidCfg != null && bossDefeated) {
+                        combatViewModel.updateRaidOutcomeBanner(
+                            bossDefeated = true,
+                            bossName = raidCfg.bossName,
+                            damageDealt = event.raidDamageTotal.coerceAtLeast(100L),
+                        )
+                    }
+                },
+            )
+            combatViewModel.consumeCompletionEvent()
+        }
+    }
+
+    var deployTransitionTitle by remember { mutableStateOf<String?>(null) }
+    var deploySlideCounter by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(deployTransitionTitle) {
+        if (deployTransitionTitle != null) {
+            delay(1800L)
+            deployTransitionTitle = null
+        }
+    }
+
+    val triggerDeployOverlay: (String) -> Unit = { title ->
+        deploySlideCounter += 1
+        deployTransitionTitle = title
+    }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(statusBanner) {
+        val msg = statusBanner
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissBanner()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        val navController = rememberNavController()
+        val backStackEntry by navController.currentBackStackEntryAsState()
+        val currentDestination = backStackEntry?.destination
+
+        val navigateToTopLevel: (AppDestination) -> Unit = { destination ->
+            navController.navigate(destination) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+
+        val shellItems = remember {
+            listOf(
+                ShellNavItem(CommandRoute, "command", "Command", Icons.Filled.Home),
+                ShellNavItem(RosterRoute, "roster", "Roster", Icons.Filled.Shield),
+                ShellNavItem(CombatRoute, "combat", "Combat", Icons.Filled.SportsMma),
+                ShellNavItem(EventsRoute, "events", "Events", Icons.Filled.AutoAwesome),
+                ShellNavItem(InventoryRoute, "inventory", "Items", Icons.Filled.Inventory2),
+                ShellNavItem(ClansRoute, "clans", "Clans", Icons.Filled.Groups),
+                ShellNavItem(ProfileRoute, "profile", "Profile", Icons.Filled.Person),
+            )
+        }
+
+        val commandNavItems = shellItems.map { item ->
+            val selected = currentDestination?.hasRoute(item.route::class) == true ||
+                (item.route == RosterRoute && currentDestination?.hasRoute(RangerDetailRoute::class) == true) ||
+                (item.route == CommandRoute && currentDestination?.hasRoute(PassRoute::class) == true)
+            CommandNavItem(
+                tag = item.tag,
+                label = item.label,
+                icon = item.icon,
+                selected = selected,
+                onClick = { navigateToTopLevel(item.route) },
+            )
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useNavigationRail = maxWidth >= 600.dp
+
+            Scaffold(
+                containerColor = ObsidianVoid,
+                snackbarHost = { CommandCenterSnackbarHost(hostState = snackbarHostState) },
+                topBar = {
+                    val profile = (dashboardState as? UiState.Success)?.data?.profile
+                    CommandCenterTopHeader(
+                        profile = profile,
+                        onSignOut = { signOut(credentialManager, scope) },
+                        onOpenBattlePass = {
+                            navController.navigate(PassRoute) { launchSingleTop = true }
+                        },
+                        onOpenProfile = { navigateToTopLevel(ProfileRoute) },
+                        isOfflineMode = isOfflineMode,
+                        onSignInFromOffline = onRequestSignIn,
+                    )
+                },
+                bottomBar = {
+                    if (!useNavigationRail) {
+                        CommandCenterBottomNavBar(items = commandNavItems)
+                    }
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    if (useNavigationRail) {
+                        CommandCenterNavRail(items = commandNavItems)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                    ) {
+                        when (val ui = dashboardState) {
+                            is UiState.Loading -> {
+                                MorphinLoadingScreen(
+                                    statusText = if (isOfflineMode) "LOADING LOCAL COMMAND SAVE..." else "SYNCHRONIZING MORPHIN GRID...",
+                                    subtitleText = if (isOfflineMode) "Offline Command Center initialized" else "Establishing Command Center uplink",
+                                )
+                            }
+                            is UiState.Error -> {
+                                CommandCenterErrorPanel(
+                                    message = ui.message,
+                                    onRetry = viewModel::retryInitialization,
+                                    onPlayOffline = if (!isOfflineMode) onSwitchToOffline else null,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                            is UiState.Success -> {
+                                val data = ui.data
+                                NavHost(
+                                    navController = navController,
+                                    startDestination = CommandRoute,
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    composable<CommandRoute> {
+                                        CommandScreen(
+                                            data = data,
+                                            onLaunchMission = { mission ->
+                                                val denial = viewModel.canLaunchMission(mission.id)
+                                                if (denial != null) {
+                                                    viewModel.showBanner(denial)
+                                                } else {
+                                                    triggerDeployOverlay(mission.title)
+                                                    combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
+                                                }
+                                            },
+                                            onNavigateTab = { tabKey ->
+                                                when (tabKey) {
+                                                    "roster" -> navigateToTopLevel(RosterRoute)
+                                                    "battle", "combat" -> navigateToTopLevel(CombatRoute)
+                                                    "events" -> navigateToTopLevel(EventsRoute)
+                                                    "inventory" -> navigateToTopLevel(InventoryRoute)
+                                                    "clans" -> navigateToTopLevel(ClansRoute)
+                                                    "profile" -> navigateToTopLevel(ProfileRoute)
+                                                    "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
+                                                }
+                                            },
+                                        )
+                                    }
+                                    composable<RosterRoute> {
+                                        RosterScreen(
+                                            data = data,
+                                            lootOutcome = lootOutcome,
+                                            onSelectRanger = { rangerId ->
+                                                navController.navigate(RangerDetailRoute(rangerId)) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            onToggleSquad = viewModel::toggleSquadMember,
+                                            onSaveFormation = viewModel::saveSquadFormation,
+                                            onUnlockOrStarUpRanger = viewModel::unlockOrStarUpRanger,
+                                            onSetActiveZord = viewModel::setActiveZord,
+                                            onUpgradeZord = viewModel::upgradeOrUnlockZord,
+                                            onUpgradeZordPassive = viewModel::upgradeZordPassive,
+                                            onSetActiveCombinedZord = viewModel::setActiveCombinedZord,
+                                            onOpenSupplyPod = viewModel::openSupplyPod,
+                                            onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
+                                            onDismissLootOutcome = viewModel::dismissLootOutcome,
+                                        )
+                                    }
+                                    composable<RangerDetailRoute> { entry ->
+                                        val route = entry.toRoute<RangerDetailRoute>()
+                                        RangerDetailScreen(
+                                            rangerId = route.rangerId,
+                                            data = data,
+                                            onBack = { navController.popBackStack() },
+                                            onToggleSquad = { viewModel.toggleSquadMember(route.rangerId) },
+                                            onTrainLevel = { viewModel.upgradeRanger(route.rangerId, false) },
+                                            onUpgradeGear = { viewModel.upgradeRanger(route.rangerId, true) },
+                                            onUnlockOrStarUp = { viewModel.unlockOrStarUpRanger(route.rangerId) },
+                                            onUpgradeMove = { moveSlot -> viewModel.upgradeRangerMove(route.rangerId, moveSlot) },
+                                            onUpgradeWeapon = { viewModel.upgradeRangerWeapon(route.rangerId) },
+                                            onEquipSuit = { suitId -> viewModel.equipRangerSuit(route.rangerId, suitId) },
+                                        )
+                                    }
+                                    composable<CombatRoute> {
+                                        CombatScreen(
+                                            data = data,
+                                            onLaunchMission = { mission ->
+                                                val denial = viewModel.canLaunchMission(mission.id)
+                                                if (denial != null) {
+                                                    viewModel.showBanner(denial)
+                                                } else {
+                                                    triggerDeployOverlay(mission.title)
+                                                    combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
+                                                }
+                                            },
+                                            onClaimChapterChest = viewModel::claimChapterStarChest,
+                                            onClaimDailyMission = viewModel::claimDailyMission,
+                                            onClaimDailyBonusCrate = viewModel::claimDailyBonusCrate,
+                                        )
+                                    }
+                                    composable<EventsRoute> {
+                                        EventsScreen(
+                                            data = data,
+                                            onLaunchMission = { mission ->
+                                                val denial = viewModel.canLaunchMission(mission.id)
+                                                if (denial != null) {
+                                                    viewModel.showBanner(denial)
+                                                } else {
+                                                    triggerDeployOverlay(mission.title)
+                                                    combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
+                                                }
+                                            },
+                                            onClaimChapterChest = viewModel::claimChapterStarChest,
+                                        )
+                                    }
+                                    composable<InventoryRoute> {
+                                        InventoryScreen(
+                                            data = data,
+                                            lootOutcome = lootOutcome,
+                                            onOpenSupplyPod = viewModel::openSupplyPod,
+                                            onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
+                                            onDismissLootOutcome = viewModel::dismissLootOutcome,
+                                            onNavigateToRoster = { navigateToTopLevel(RosterRoute) },
+                                        )
+                                    }
+                                    composable<ProfileRoute> {
+                                        ProfileScreen(
+                                            data = data,
+                                            onUpdateProfile = { titleId, plateId, favoriteRangerId ->
+                                                viewModel.updateProfileCustomization(
+                                                    titleId = titleId ?: data.profile.equippedTitleId,
+                                                    plateId = plateId ?: data.profile.equippedPlateId,
+                                                    favoriteRangerId = favoriteRangerId ?: data.profile.favoriteRangerId,
+                                                )
+                                            },
+                                            onInspectRanger = { rangerId ->
+                                                navController.navigate(RangerDetailRoute(rangerId)) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                        )
+                                    }
+                                    composable<ClansRoute> {
+                                        ClanScreen(
+                                            data = data,
+                                            currentUserId = currentUserId,
+                                            onCreateClan = viewModel::createClan,
+                                            onJoinClan = viewModel::joinClan,
+                                            onLeaveClan = viewModel::leaveClan,
+                                            onSendChat = viewModel::sendClanChat,
+                                            onLaunchClanRaid = { clan ->
+                                                if (combatViewModel.startClanRaidBattle(clan, data.profile, data.zords)) {
+                                                    triggerDeployOverlay("Clan Raid: ${clan.raidBossName}")
+                                                } else {
+                                                    viewModel.showBanner("Raid Boss defeated! Respawn the next Colossus to battle.")
+                                                }
+                                            },
+                                            onRespawnRaidBoss = viewModel::respawnRaidBoss,
+                                            onContributeClanZord = viewModel::contributeToClanZord,
+                                            onSignInForClans = onRequestSignIn,
+                                        )
+                                    }
+                                    composable<PassRoute> {
+                                        BattlePassScreen(
+                                            data = data,
+                                            onBack = { navController.popBackStack() },
+                                            onClaimRank = viewModel::claimFreePassRank,
+                                            onClaimPrestige = viewModel::claimPrestigeRank,
+                                            onClaimAct = viewModel::claimPassAct,
+                                            onPurchaseOffering = viewModel::purchaseCredOffering,
+                                            onEquipSuit = viewModel::equipRangerSuit,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        battleState?.let { activeBattle ->
+            val turnQueue = remember(activeBattle) {
+                combatViewModel.computeTurnOrderQueue(activeBattle)
+            }
+            ActiveCombatScreen(
+                state = activeBattle,
+                turnQueue = turnQueue,
+                onSelectEnemy = combatViewModel::selectEnemyTarget,
+                onSelectAlly = combatViewModel::selectAllyTarget,
+                onRangerMove = combatViewModel::performRangerMove,
+                onRangerAttack = combatViewModel::performRangerAttack,
+                onUnleashCombo = combatViewModel::unleashComboAttack,
+                onCallZordStrike = combatViewModel::callPvpZordStrike,
+                onZordAttack = combatViewModel::performZordAttack,
+                onToggleAuto = combatViewModel::toggleAutoBattle,
+                onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
+                onExitBattle = {
+                    deployTransitionTitle = null
+                    combatViewModel.exitBattle()
+                },
+            )
+        }
+
+        deployTransitionTitle?.let { missionTitle ->
+            MorphinLoadingScreen(
+                statusText = "TELEPORTING TO BATTLE ZONE...",
+                subtitleText = missionTitle,
+                initialSlideIndex = deploySlideCounter,
+                onSkip = { deployTransitionTitle = null },
+            )
+        }
+    }
+}

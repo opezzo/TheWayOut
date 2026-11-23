@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Core player progression, currencies, active squad, seasonal Morphin Pass, and clan link",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "powerCoins": { "type": "integer" },
+        "morphinCrystals": { "type": "integer" },
+        "supplyKeys": { "type": "integer" },
+        "upgradeCores": { "type": "integer" },
+        "zordAlloys": { "type": "integer" },
+        "pvpRating": { "type": "integer" },
+        "pvpWins": { "type": "integer" },
+        "passXp": { "type": "integer" },
+        "passPremiumUnlocked": { "type": "boolean" },
+        "claimedPassTiers": { "type": "array" },
+        "gridCreds": { "type": "integer" },
+        "unlockedSuitIds": { "type": "array" },
+        "equippedSuits": { "type": "object" },
+        "completedPassActs": { "type": "array" },
+        "squadIds": { "type": "array" },
+        "activeZordId": { "type": "string" },
+        "activeCombinedZordId": { "type": "string" },
+        "clanId": { "type": "string" },
+        "completedMissions": { "type": "integer" },
+        "missionStars": { "type": "object" },
+        "claimedChapterChests": { "type": "array" },
+        "dailyResetKey": { "type": "string" },
+        "dailyProgress": { "type": "object" },
+        "claimedDailyMissionIds": { "type": "array" },
+        "raidAttacksToday": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "callsign", "level", "xp", "powerCoins", "morphinCrystals", "supplyKeys", "upgradeCores", "zordAlloys", "pvpRating", "pvpWins", "passXp", "passPremiumUnlocked", "claimedPassTiers", "squadIds", "activeZordId", "clanId", "completedMissions", "raidAttacksToday", "createdAt", "updatedAt"]
+    },
+    "OwnedRanger": {
+      "title": "OwnedRanger",
+      "description": "Player-owned or shard-collected Ranger progression state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rangerId": { "type": "string" },
+        "unlocked": { "type": "boolean" },
+        "shards": { "type": "integer" },
+        "level": { "type": "integer" },
+        "stars": { "type": "integer" },
+        "gearTier": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rangerId", "unlocked", "shards", "level", "stars", "gearTier", "createdAt", "updatedAt"]
+    },
+    "OwnedZord": {
+      "title": "OwnedZord",
+      "description": "Player-owned or shard-collected Zord progression state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "zordId": { "type": "string" },
+        "unlocked": { "type": "boolean" },
+        "shards": { "type": "integer" },
+        "level": { "type": "integer" },
+        "reactorTier": { "type": "integer" },
+        "chassisTier": { "type": "integer" },
+        "passiveRanks": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "zordId", "unlocked", "shards", "level", "reactorTier", "chassisTier", "createdAt", "updatedAt"]
+    },
+    "PvpLog": {
+      "title": "PvpLog",
+      "description": "Player PvP match history entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "opponentName": { "type": "string" },
+        "opponentRating": { "type": "integer" },
+        "victory": { "type": "boolean" },
+        "ratingDelta": { "type": "integer" },
+        "zordUsedId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "opponentName", "opponentRating", "victory", "ratingDelta", "zordUsedId", "createdAt"]
+    },
+    "PvpProfile": {
+      "title": "PvpProfile",
+      "description": "Public PvP defense squad profile without PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "level": { "type": "integer" },
+        "pvpRating": { "type": "integer" },
+        "pvpWins": { "type": "integer" },
+        "squadIds": { "type": "array" },
+        "squadPower": { "type": "integer" },
+        "activeZordId": { "type": "string" },
+        "activeZordPower": { "type": "integer" },
+        "arenaOpen": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "callsign", "level", "pvpRating", "pvpWins", "squadIds", "squadPower", "activeZordId", "activeZordPower", "arenaOpen", "createdAt", "updatedAt"]
+    },
+    "Clan": {
+      "title": "Clan",
+      "description": "Social Ranger clan and shared team Zord raid boss state",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "tag": { "type": "string" },
+        "leaderId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberCount": { "type": "integer" },
+        "raidBossName": { "type": "string" },
+        "raidBossLevel": { "type": "integer" },
+        "raidBossHp": { "type": "integer" },
+        "raidBossMaxHp": { "type": "integer" },
+        "totalRaidDamage": { "type": "integer" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "tag", "leaderId", "memberUids", "memberCount", "raidBossName", "raidBossLevel", "raidBossHp", "raidBossMaxHp", "totalRaidDamage", "isPublic", "createdAt", "updatedAt"]
+    },
+    "ClanMessage": {
+      "title": "ClanMessage",
+      "description": "Clan War Room chat and Zord Raid coordination log",
+      "type": "object",
+      "properties": {
+        "clanId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderCallsign": { "type": "string" },
+        "text": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["CHAT", "RAID_STRIKE", "BOSS_DEFEATED"] },
+        "damageDealt": { "type": "integer" },
+        "clanIsPublic": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clanId", "senderId", "senderCallsign", "text", "messageType", "damageDealt", "clanIsPublic", "memberUids", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Authenticated player profile and progression"
+    },
+    "/users/{userId}/rangers/{rangerId}": {
+      "schema": { "$ref": "#/entities/OwnedRanger" },
+      "description": "Player Ranger unlocks, shards, and upgrades"
+    },
+    "/users/{userId}/zords/{zordId}": {
+      "schema": { "$ref": "#/entities/OwnedZord" },
+      "description": "Player Zord unlocks, shards, and upgrades"
+    },
+    "/users/{userId}/pvp_logs/{logId}": {
+      "schema": { "$ref": "#/entities/PvpLog" },
+      "description": "Player PvP arena match logs"
+    },
+    "/pvp_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PvpProfile" },
+      "description": "Public PvP defense squad profiles"
+    },
+    "/clans/{clanId}": {
+      "schema": { "$ref": "#/entities/Clan" },
+      "description": "Ranger Clans and shared Raid Boss state"
+    },
+    "/clans/{clanId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ClanMessage" },
+      "description": "Clan tactical chat and Zord Raid coordination feed"
+    }
+  }
+}

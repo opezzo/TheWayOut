@@ -1,0 +1,6 @@
+{
+  "name": "Ranger Saga",
+  "description": "Turn-based Ranger RPG with combo attacks, Zord battles, PvP arena, clans, and seasonal event pass",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

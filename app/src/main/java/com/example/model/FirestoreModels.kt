@@ -1,0 +1,151 @@
+package com.example.model
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.PropertyName
+import com.google.firebase.firestore.ServerTimestamp
+
+@Keep
+@IgnoreExtraProperties
+data class PlayerProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "RookieRanger",
+    val level: Long = 1L,
+    val xp: Long = 0L,
+    val powerCoins: Long = 600L,
+    val morphinCrystals: Long = 150L,
+    val supplyKeys: Long = 3L,
+    val upgradeCores: Long = 6L,
+    val zordAlloys: Long = 4L,
+    val pvpRating: Long = 1000L,
+    val pvpWins: Long = 0L,
+    val passXp: Long = 0L,
+    val passPremiumUnlocked: Boolean = false,
+    val claimedPassTiers: List<String> = emptyList(),
+    val gridCreds: Long = 0L,
+    val unlockedSuitIds: List<String> = emptyList(),
+    val equippedSuits: Map<String, String> = emptyMap(),
+    val completedPassActs: List<String> = emptyList(),
+    val squadIds: List<String> = emptyList(),
+    val squadFormation: Map<String, Int> = emptyMap(),
+    val colorGems: Map<String, Long> = emptyMap(),
+    val activeZordId: String = "zord_dino_megazord",
+    val activeCombinedZordId: String = "",
+    val clanId: String = "",
+    val completedMissions: Long = 0L,
+    val missionStars: Map<String, Long> = emptyMap(),
+    val claimedChapterChests: List<String> = emptyList(),
+    val dailyResetKey: String = "",
+    val dailyProgress: Map<String, Long> = emptyMap(),
+    val claimedDailyMissionIds: List<String> = emptyList(),
+    val dailyCrystalTrialRuns: Map<String, Long> = emptyMap(),
+    val equippedTitleId: String = "title_rookie",
+    val equippedPlateId: String = "plate_command_steel",
+    val favoriteRangerId: String = "",
+    val totalBattlesWon: Long = 0L,
+    val raidAttacksToday: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class OwnedRanger(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val rangerId: String = "",
+    val unlocked: Boolean = false,
+    val shards: Long = 0L,
+    val level: Long = 1L,
+    val stars: Long = 1L,
+    val gearTier: Long = 1L,
+    val weaponRank: Long = 1L,
+    val moveRanks: Map<String, Long> = emptyMap(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class OwnedZord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val zordId: String = "",
+    val unlocked: Boolean = false,
+    val shards: Long = 0L,
+    val level: Long = 1L,
+    val reactorTier: Long = 1L,
+    val chassisTier: Long = 1L,
+    val passiveRanks: Map<String, Long> = emptyMap(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PvpProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "",
+    val level: Long = 1L,
+    val pvpRating: Long = 1000L,
+    val pvpWins: Long = 0L,
+    val squadIds: List<String> = emptyList(),
+    val squadPower: Long = 0L,
+    val activeZordId: String = "zord_dino_megazord",
+    val activeZordPower: Long = 0L,
+    val arenaOpen: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PvpLog(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val opponentName: String = "",
+    val opponentRating: Long = 1000L,
+    val victory: Boolean = false,
+    val ratingDelta: Long = 0L,
+    val zordUsedId: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class Clan(
+    @DocumentId val id: String = "",
+    val name: String = "",
+    val tag: String = "",
+    val leaderId: String = "",
+    val memberUids: List<String> = emptyList(),
+    val memberCount: Long = 1L,
+    val raidBossName: String = "Goldar Colossus",
+    val raidBossLevel: Long = 1L,
+    val raidBossHp: Long = 5000L,
+    val raidBossMaxHp: Long = 5000L,
+    val totalRaidDamage: Long = 0L,
+    @get:PropertyName("isPublic") @PropertyName("isPublic")
+    val isPublic: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ClanMessage(
+    @DocumentId val id: String = "",
+    val clanId: String = "",
+    val senderId: String = "",
+    val senderCallsign: String = "",
+    val text: String = "",
+    val messageType: String = "CHAT",
+    val damageDealt: Long = 0L,
+    val clanIsPublic: Boolean = true,
+    val memberUids: List<String> = emptyList(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)

@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Retro 90s Blade Blaster & Horizontal Laser Beam -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M2,9 L13,9 L15,11 L15,13 L11,13 L9,19 L5.5,19 L7.5,13 L2,13 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M4,6.5 L11,6.5 L12,8 L4,8 Z" />
+    <!-- Laser Burst Rays -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,10.2 L22.5,10.2 L22.5,11.8 L16.5,11.8 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,7.2 L20.5,5.2 L21.2,6.5 L17.2,8.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,14.8 L20.5,16.8 L21.2,15.5 L17.2,13.5 Z" />
+</vector>

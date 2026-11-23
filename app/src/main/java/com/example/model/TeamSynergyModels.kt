@@ -1,0 +1,1052 @@
+package com.example.model
+
+import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerBlue
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
+import kotlin.math.roundToInt
+
+enum class ComboTier(
+    val minMembers: Int,
+    val badgeLabel: String,
+    val shortLabel: String,
+) {
+    DUO(2, "DUO TEAM COMBO", "DUO"),
+    TRIO(3, "TRIO TEAM COMBO", "TRIO"),
+    QUAD(4, "QUAD TEAM COMBO", "QUAD"),
+    FULL_TEAM(5, "FULL TEAM FINISHER", "FULL"),
+}
+
+data class ActiveTeamPassive(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val isColorSynergy: Boolean,
+    val accentColor: Color,
+    val hpBonusPct: Float = 0f,
+    val atkBonusPct: Float = 0f,
+    val defBonusPct: Float = 0f,
+    val spdBonus: Int = 0,
+    val critBonusPct: Int = 0,
+    val startEpBonus: Int = 0,
+)
+
+data class SquadSynergySummary(
+    val activePassives: List<ActiveTeamPassive>,
+    val totalHpBonusPct: Float,
+    val totalAtkBonusPct: Float,
+    val totalDefBonusPct: Float,
+    val totalSpdBonus: Int,
+    val totalCritBonusPct: Int,
+    val totalStartEpBonus: Int,
+    val primaryCombo: ComboAttackDef,
+    val primaryComboTier: ComboTier?,
+    val unlockedCombos: List<ComboAttackDef>,
+)
+
+data class ZordComputedStats(
+    val hp: Int,
+    val atk: Int,
+    val def: Int,
+    val spd: Int,
+    val power: Int,
+)
+
+data class ZordPassiveBonus(
+    val zordId: String,
+    val title: String,
+    val summary: String,
+    val assignedPilotsActive: List<String>,
+    val seasonTeamCount: Int,
+    val isPilotBonusActive: Boolean,
+    val isTeamBonusActive: Boolean,
+    val hpBonusPct: Float,
+    val atkBonusPct: Float,
+    val defBonusPct: Float,
+    val spdBonus: Int,
+    val bonusChargePerTurn: Int,
+) {
+    val isAnyActive: Boolean get() = isPilotBonusActive || isTeamBonusActive
+}
+
+/**
+ * Tiered Duo, Trio, Quad, and Full-Team Combo Attacks unique to every Ranger Season & Team,
+ * plus Team-Season and Same-Color Alignment passive bonus evaluation.
+ */
+object TeamSynergyEngine {
+
+    /**
+     * Returns the full tiered combo lineup (DUO, TRIO, QUAD, FULL_TEAM) for a given [RangerSeason].
+     */
+    fun seasonComboFor(season: RangerSeason, tier: ComboTier): ComboAttackDef = when (season) {
+        RangerSeason.MMPR -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_mmpr_duo",
+                name = "Dino Coin Twin Strike",
+                rangerAId = "mmpr_red",
+                rangerBId = "mmpr_green",
+                multiplier = 2.45f,
+                isAoe = false,
+                effectSummary = "DUO • 245% 3-Hit Lane Burst + Armor Break (2t)",
+                visualDescription = "Two Mighty Morphin Rangers channel their Power Coins into twin spiraling energy dragons.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = DragonEmerald,
+                hitCount = 3,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.MMPR,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_mmpr_trio",
+                name = "Power Weapons Triad Volley",
+                rangerAId = "mmpr_red",
+                rangerBId = "mmpr_blue",
+                multiplier = 2.85f,
+                isAoe = true,
+                effectSummary = "TRIO • 285% 4-Hit Column Sweep + Armor Break (2t)",
+                visualDescription = "Power Sword, Power Lance, and Dragon Dagger interlock for a tri-beam Morphin surge.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = RangerBlue,
+                hitCount = 4,
+                range = MoveRange.RANGED_COLUMN,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.MMPR,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_mmpr_quad",
+                name = "Power Blaster Convergence",
+                rangerAId = "mmpr_red",
+                rangerBId = "mmpr_ninjor",
+                multiplier = 3.25f,
+                isAoe = true,
+                effectSummary = "QUAD • 325% 5-Hit Full Grid Blast + Burn & Shield",
+                visualDescription = "Four Mighty Morphin heroes unite the Power Blaster with Temple Energy in a blinding golden discharge.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = MorphinGold,
+                secondaryColor = RangerCrimson,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.MMPR,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_mmpr_full",
+                name = "Mighty Morphin Power Cannon!",
+                rangerAId = "mmpr_red",
+                rangerBId = "mmpr_green",
+                multiplier = 3.65f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 365% 6-Hit All-Grid Obliteration + Stun & 20% Heal",
+                visualDescription = "All Mighty Morphin warriors assemble the Ultimate Power Cannon, unleashing a prismatic lightning beam across the entire arena.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.MMPR,
+            )
+        }
+
+        RangerSeason.DINO_THUNDER -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_dino_duo",
+                name = "Triassic Meteor Nova",
+                rangerAId = "dino_red",
+                rangerBId = "dino_black",
+                multiplier = 2.40f,
+                isAoe = true,
+                effectSummary = "DUO • 240% 3-Hit AoE Meteor Cleave + Burn (2t)",
+                visualDescription = "Twin Dino Gems ignite volcanic fissures and rain twin blazing meteors across the battlefield.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.METEOR_NOVA,
+                primaryColor = Color(0xFFFF5400),
+                secondaryColor = MorphinGold,
+                hitCount = 3,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.DINO_THUNDER,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_dino_trio",
+                name = "Z-Rex Blaster Tri-Barrage",
+                rangerAId = "dino_red",
+                rangerBId = "dino_yellow",
+                multiplier = 2.90f,
+                isAoe = true,
+                effectSummary = "TRIO • 290% 4-Hit All-Grid Firestorm + Burn & Armor Break",
+                visualDescription = "Tyranno Staff, Ptera Grips, and Brachio Staff combine into the Z-Rex Blaster for a scorching prehistoric volley.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.METEOR_NOVA,
+                primaryColor = Color(0xFFD90429),
+                secondaryColor = RangerYellow,
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.DINO_THUNDER,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_dino_quad",
+                name = "Super Dino Cataclysm",
+                rangerAId = "dino_red",
+                rangerBId = "dino_black",
+                multiplier = 3.30f,
+                isAoe = true,
+                effectSummary = "QUAD • 330% 5-Hit All-Grid Quake + Burn & 15% Heal",
+                visualDescription = "Four Dino Gems roar in unison, shattering the ground with seismic magma shockwaves.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.15f,
+                vfxStyle = ComboVfxStyle.METEOR_NOVA,
+                primaryColor = MorphinGold,
+                secondaryColor = Color(0xFFFF5400),
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.DINO_THUNDER,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_dino_full",
+                name = "Dino Thunder Extinction Finisher!",
+                rangerAId = "dino_red",
+                rangerBId = "dino_yellow",
+                multiplier = 3.70f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 370% 6-Hit Meteor Shower + Burn & Team Shield",
+                visualDescription = "Full Dino Thunder resonance summons an orbital asteroid impact fueled by all Dino Gems.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 3,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.METEOR_NOVA,
+                primaryColor = Color(0xFFFF5400),
+                secondaryColor = RangerYellow,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.DINO_THUNDER,
+            )
+        }
+
+        RangerSeason.SPD -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_spd_duo",
+                name = "Delta Judgment Strike",
+                rangerAId = "spd_red",
+                rangerBId = "spd_shadow",
+                multiplier = 2.65f,
+                isAoe = false,
+                effectSummary = "DUO • 265% 4-Hit Precision Lane Lock + Stun (1t)",
+                visualDescription = "Neon cyan Judgment scanners lock on before synchronized cyber-saber and plasma strikes connect.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = CyberCyan,
+                secondaryColor = RangerBlue,
+                hitCount = 4,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.SPD,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_spd_trio",
+                name = "B-Squad Canine Cannon",
+                rangerAId = "spd_red",
+                rangerBId = "spd_blue",
+                multiplier = 2.95f,
+                isAoe = true,
+                effectSummary = "TRIO • 295% 5-Hit Column Containment + Stun & Shield",
+                visualDescription = "S.P.D. officers lock containment shields and fire the R.I.C. Canine Cannon down the enemy line.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = RangerBlue,
+                secondaryColor = CyberCyan,
+                hitCount = 5,
+                range = MoveRange.RANGED_COLUMN,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.SPD,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_spd_quad",
+                name = "SWAT Mode Delta Enforcer",
+                rangerAId = "spd_red",
+                rangerBId = "spd_shadow",
+                multiplier = 3.30f,
+                isAoe = true,
+                effectSummary = "QUAD • 330% 5-Hit All-Grid Tactical Barrage + Stun",
+                visualDescription = "SWAT Armor deploys across the squad for a synchronized hyper-laser sweep of every enemy tile.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = CyberCyan,
+                secondaryColor = RangerCrimson,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.SPD,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_spd_full",
+                name = "S.P.D. Ultimate Containment Verdict!",
+                rangerAId = "spd_red",
+                rangerBId = "spd_blue",
+                multiplier = 3.65f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 365% 6-Hit All-Grid Verdict + Stun & Team Shield",
+                visualDescription = "Full S.P.D. squad declares GUILTY, enveloping the entire enemy formation in orbital containment beams.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.SPD,
+            )
+        }
+
+        RangerSeason.NINJA_STORM -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_ninja_duo",
+                name = "Hurricane Storm Vortex",
+                rangerAId = "ninja_red",
+                rangerBId = "ninja_navy",
+                multiplier = 2.40f,
+                isAoe = true,
+                effectSummary = "DUO • 240% 3-Hit Cyclone Sweep + Stun (1t)",
+                visualDescription = "Wind and Thunder shinobi fuse fire gales and forked lightning into a swirling vortex.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                vfxStyle = ComboVfxStyle.HURRICANE_VORTEX,
+                primaryColor = RangerCrimson,
+                secondaryColor = CyberCyan,
+                hitCount = 3,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.NINJA_STORM,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_ninja_trio",
+                name = "Storm Striker Tri-Elemental",
+                rangerAId = "ninja_red",
+                rangerBId = "ninja_yellow",
+                multiplier = 2.90f,
+                isAoe = true,
+                effectSummary = "TRIO • 290% 4-Hit All-Grid Storm + Armor Break (2t)",
+                visualDescription = "Wind, Earth, and Thunder unite inside the Storm Striker cannon for a shattering elemental blast.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.HURRICANE_VORTEX,
+                primaryColor = RangerYellow,
+                secondaryColor = DragonEmerald,
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.NINJA_STORM,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_ninja_quad",
+                name = "Thunderstorm Ninja Tempest",
+                rangerAId = "ninja_red",
+                rangerBId = "ninja_navy",
+                multiplier = 3.25f,
+                isAoe = true,
+                effectSummary = "QUAD • 325% 5-Hit All-Grid Tempest + Poison & Stun",
+                visualDescription = "Four Ninja Academy masters strike from shadow clones in a blazing whirlwind of steel and lightning.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                vfxStyle = ComboVfxStyle.HURRICANE_VORTEX,
+                primaryColor = DragonEmerald,
+                secondaryColor = CyberCyan,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.NINJA_STORM,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_ninja_full",
+                name = "Grand Ninja Storm Cataclysm!",
+                rangerAId = "ninja_red",
+                rangerBId = "ninja_yellow",
+                multiplier = 3.65f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 365% 6-Hit Grand Cyclone + Stun & 18% Heal",
+                visualDescription = "Wind, Thunder, and Samurai energies merge into a towering golden-emerald hurricane over the entire grid.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.18f,
+                vfxStyle = ComboVfxStyle.HURRICANE_VORTEX,
+                primaryColor = DragonEmerald,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.NINJA_STORM,
+            )
+        }
+
+        RangerSeason.MYSTIC_FORCE -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_mystic_duo",
+                name = "Solaris Rune Cataclysm",
+                rangerAId = "mystic_red",
+                rangerBId = "mystic_gold",
+                multiplier = 2.35f,
+                isAoe = true,
+                effectSummary = "DUO • 235% 3-Hit Radiant Blast + 20% Team Heal & Shield",
+                visualDescription = "Golden arcane circles expand across the stage as phoenix fire and solar light surge outward.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = RangerCrimson,
+                hitCount = 3,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.MYSTIC_FORCE,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_mystic_trio",
+                name = "Briarwood Spell-Seal Triad",
+                rangerAId = "mystic_red",
+                rangerBId = "mystic_green",
+                multiplier = 2.85f,
+                isAoe = true,
+                effectSummary = "TRIO • 285% 4-Hit Arcane Storm + Sleep (1t) & 24% Heal",
+                visualDescription = "Phoenix flame, Minotaur earth vines, and Solaris runes weave an unstoppable Briarwood spell seal.",
+                statusEffect = StatusEffectType.SLEEP,
+                statusDuration = 1,
+                healTeamPercent = 0.24f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = DragonEmerald,
+                secondaryColor = MorphinGold,
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.MYSTIC_FORCE,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_mystic_quad",
+                name = "Legend Mode Mystic Convergence",
+                rangerAId = "mystic_red",
+                rangerBId = "mystic_gold",
+                multiplier = 3.25f,
+                isAoe = true,
+                effectSummary = "QUAD • 325% 5-Hit Legend Spell + Burn & 26% Heal",
+                visualDescription = "Four Mystic Force mages invoke Legend Mode, saturating every enemy slot with astral fire.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.26f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = ShadowViolet,
+                secondaryColor = MorphinGold,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.MYSTIC_FORCE,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_mystic_full",
+                name = "Ancient Titan Grand Spell!",
+                rangerAId = "mystic_red",
+                rangerBId = "mystic_green",
+                multiplier = 3.60f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 360% 6-Hit Astral Supernova + 30% Team Heal & Shield",
+                visualDescription = "The full Mystic Force coven summons the Ancient Magic Seal to purge darkness and restore the squad.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.30f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = ShadowViolet,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.MYSTIC_FORCE,
+            )
+        }
+
+        RangerSeason.IN_SPACE -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_space_duo",
+                name = "Spiral-Astro Orbital Cross",
+                rangerAId = "in_space_red",
+                rangerBId = "in_space_blue",
+                multiplier = 2.60f,
+                isAoe = true,
+                effectSummary = "DUO • 260% 4-Hit Cosmic Lane Surge + Stun (1t)",
+                visualDescription = "Spiral Saber and Astro Axe lock energy beams for a twin starlight blitz across the enemy lane.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = RangerCrimson,
+                secondaryColor = CyberCyan,
+                hitCount = 4,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.IN_SPACE,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_space_trio",
+                name = "Quadroblaster Orbital Salvo",
+                rangerAId = "in_space_red",
+                rangerBId = "in_space_blue",
+                multiplier = 2.95f,
+                isAoe = true,
+                effectSummary = "TRIO • 295% 4-Hit Column Barrage + Armor Break (2t)",
+                visualDescription = "Astro Megaship locks orbital telemetry as Space Rangers unleash a piercing star-plasma salvo.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = RangerBlue,
+                secondaryColor = MorphinGold,
+                hitCount = 4,
+                range = MoveRange.RANGED_COLUMN,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.IN_SPACE,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_space_quad",
+                name = "Quadroblaster Starlight Breaker",
+                rangerAId = "in_space_red",
+                rangerBId = "in_space_blue",
+                multiplier = 3.35f,
+                isAoe = true,
+                effectSummary = "QUAD • 335% 5-Hit All-Grid Starburst + Stun & Shield",
+                visualDescription = "Four Space weapons assemble the Quadroblaster, raining star-forged plasma across all six tiles.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = CyberCyan,
+                secondaryColor = RangerCrimson,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.IN_SPACE,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_space_full",
+                name = "Astro Megaship Hyper-Nova!",
+                rangerAId = "in_space_red",
+                rangerBId = "in_space_blue",
+                multiplier = 3.70f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 370% 6-Hit Orbital Hyper-Nova + Stun & 20% Heal",
+                visualDescription = "All Space Rangers surf Galaxy Gliders into a full orbital cannon discharge from the Astro Megaship.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = RangerBlue,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.IN_SPACE,
+            )
+        }
+
+        RangerSeason.ALIEN -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_alien_duo",
+                name = "Aquitar Hydro-Blade Surge",
+                rangerAId = "alien_white",
+                rangerBId = "alien_red",
+                multiplier = 2.55f,
+                isAoe = true,
+                effectSummary = "DUO • 255% 3-Hit Hydro Cleave + Armor Break (2t)",
+                visualDescription = "Two Aquitian Rangers weave twin tidal sword arcs across the enemy lane.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = CyberCyan,
+                secondaryColor = RangerCrimson,
+                hitCount = 3,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.ALIEN,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_alien_trio",
+                name = "Aquitian Shinobi Tri-Wave",
+                rangerAId = "alien_white",
+                rangerBId = "alien_blue",
+                multiplier = 2.95f,
+                isAoe = true,
+                effectSummary = "TRIO • 295% 4-Hit Column Torrent + Weaken & Shield",
+                visualDescription = "Three Alien Rangers converge from mist clones to unleash a pressurized hydro-blade wave.",
+                statusEffect = StatusEffectType.WEAKEN,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = CyberCyan,
+                secondaryColor = RangerBlue,
+                hitCount = 4,
+                range = MoveRange.RANGED_COLUMN,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.ALIEN,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_alien_quad",
+                name = "Aquitar Shogun Convergence",
+                rangerAId = "alien_white",
+                rangerBId = "alien_yellow",
+                multiplier = 3.35f,
+                isAoe = true,
+                effectSummary = "QUAD • 335% 5-Hit All-Grid Tidal Storm + Stun & 18% Heal",
+                visualDescription = "Four Aquitian warriors focus their pure-water power coins into a sweeping planetary vortex.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.18f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.ALIEN,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_alien_full",
+                name = "Five-Warrior Aquitar Shogun Storm!",
+                rangerAId = "alien_white",
+                rangerBId = "alien_red",
+                multiplier = 3.75f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 375% 6-Hit Grand Aquitar Finisher + Stun & 24% Heal",
+                visualDescription = "All five Alien Rangers of Aquitar summon the Five-Clan Shogun Seal to obliterate every enemy tile.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.24f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.ASTRO_NOVA,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.ALIEN,
+            )
+        }
+    }
+
+    /**
+     * Evaluates a squad's Same-Season Team Passives, Same-Color Alignment Passives,
+     * and Tiered Combo Attacks (Duo / Trio / Quad / Full Team).
+     */
+    fun evaluateSquad(squadIds: List<String>): SquadSynergySummary {
+        val defs = squadIds.distinct().mapNotNull { GameCatalog.getRanger(it) }
+        val passives = mutableListOf<ActiveTeamPassive>()
+        val unlockedCombos = mutableListOf<ComboAttackDef>()
+
+        // 1. Same Ranger Team / Season Passives & Tiered Combos
+        val bySeason = defs.groupBy { it.season }
+        var bestTierCombo: Pair<ComboTier, ComboAttackDef>? = null
+
+        bySeason.entries
+            .sortedByDescending { it.value.size }
+            .forEach { (season, members) ->
+                val count = members.size
+                if (count >= 2) {
+                    val seasonAvailableCount = GameCatalog.rangers.count { it.season == season }
+                    // Reach FULL_TEAM if 5+ same-season Rangers OR player deployed every available Ranger from a 3+ season alongside a full 5+ squad
+                    val effectiveTier = when {
+                        count >= 5 || (count >= 4 && count == seasonAvailableCount && defs.size >= 5) -> ComboTier.FULL_TEAM
+                        count == 4 -> ComboTier.QUAD
+                        count == 3 -> ComboTier.TRIO
+                        else -> ComboTier.DUO
+                    }
+                    val combo = seasonComboFor(season, effectiveTier)
+                    unlockedCombos.add(combo)
+                    if (bestTierCombo == null || effectiveTier.minMembers > bestTierCombo!!.first.minMembers) {
+                        bestTierCombo = effectiveTier to combo
+                    }
+
+                    val passive = when (effectiveTier) {
+                        ComboTier.FULL_TEAM -> ActiveTeamPassive(
+                            id = "team_${season.name.lowercase()}_full",
+                            title = "${season.label} Full Team ($count)",
+                            subtitle = "+26% ATK • +20% HP • +14% DEF • +10 SPD • +12 EP",
+                            isColorSynergy = false,
+                            accentColor = season.accent,
+                            hpBonusPct = 0.20f,
+                            atkBonusPct = 0.26f,
+                            defBonusPct = 0.14f,
+                            spdBonus = 10,
+                            critBonusPct = 8,
+                            startEpBonus = 12,
+                        )
+                        ComboTier.QUAD -> ActiveTeamPassive(
+                            id = "team_${season.name.lowercase()}_quad",
+                            title = "${season.label} Quad Team ($count)",
+                            subtitle = "+18% ATK • +15% HP • +10% DEF • +7 SPD",
+                            isColorSynergy = false,
+                            accentColor = season.accent,
+                            hpBonusPct = 0.15f,
+                            atkBonusPct = 0.18f,
+                            defBonusPct = 0.10f,
+                            spdBonus = 7,
+                            critBonusPct = 5,
+                            startEpBonus = 8,
+                        )
+                        ComboTier.TRIO -> ActiveTeamPassive(
+                            id = "team_${season.name.lowercase()}_trio",
+                            title = "${season.label} Trio Team ($count)",
+                            subtitle = "+13% ATK • +10% HP • +5 SPD",
+                            isColorSynergy = false,
+                            accentColor = season.accent,
+                            hpBonusPct = 0.10f,
+                            atkBonusPct = 0.13f,
+                            defBonusPct = 0.05f,
+                            spdBonus = 5,
+                            critBonusPct = 3,
+                            startEpBonus = 5,
+                        )
+                        ComboTier.DUO -> ActiveTeamPassive(
+                            id = "team_${season.name.lowercase()}_duo",
+                            title = "${season.label} Duo Sync ($count)",
+                            subtitle = "+8% ATK • +6% HP",
+                            isColorSynergy = false,
+                            accentColor = season.accent,
+                            hpBonusPct = 0.06f,
+                            atkBonusPct = 0.08f,
+                        )
+                    }
+                    passives.add(passive)
+                }
+            }
+
+        // Also include any cross-season classic pair combos not already covered by a tiered season combo
+        val squadSet = defs.map { it.id }.toSet()
+        GameCatalog.comboAttacks.forEach { classic ->
+            if (classic.rangerAId in squadSet && classic.rangerBId in squadSet) {
+                val seasonA = GameCatalog.getRanger(classic.rangerAId)?.season
+                val seasonB = GameCatalog.getRanger(classic.rangerBId)?.season
+                val coveredBySeasonCombo = seasonA != null && seasonA == seasonB &&
+                    unlockedCombos.any { it.season == seasonA }
+                if (!coveredBySeasonCombo && unlockedCombos.none { it.id == classic.id }) {
+                    unlockedCombos.add(classic)
+                }
+            }
+        }
+
+        // 1b. Special Cross-Team Synergy: Ninjor + Alien Rangers (meaningful, optional — Ninjor stays separate & non-mandatory)
+        val hasNinjor = "mmpr_ninjor" in squadSet
+        val alienCount = bySeason[RangerSeason.ALIEN]?.size ?: 0
+        if (hasNinjor && alienCount >= 1) {
+            val amplified = alienCount >= 2
+            passives.add(
+                ActiveTeamPassive(
+                    id = "synergy_ninjor_alien",
+                    title = if (amplified) "Temple & Aquitar Grand Alliance (Ninjor + $alienCount Alien)" else "Temple & Aquitar Bond (Ninjor + Alien)",
+                    subtitle = if (amplified) {
+                        "+14% ATK • +12% HP • +8 SPD • +10 Start EP"
+                    } else {
+                        "+9% ATK • +8% HP • +5 SPD • +6 Start EP"
+                    },
+                    isColorSynergy = false,
+                    accentColor = CyberCyan,
+                    hpBonusPct = if (amplified) 0.12f else 0.08f,
+                    atkBonusPct = if (amplified) 0.14f else 0.09f,
+                    spdBonus = if (amplified) 8 else 5,
+                    critBonusPct = if (amplified) 5 else 3,
+                    startEpBonus = if (amplified) 10 else 6,
+                ),
+            )
+            val ninjorAlienCombo = ComboAttackDef(
+                id = "combo_ninjor_alien_alliance",
+                name = "Temple-Aquitar Shogun Convergence",
+                rangerAId = "mmpr_ninjor",
+                rangerBId = bySeason[RangerSeason.ALIEN]?.firstOrNull()?.id ?: "alien_white",
+                multiplier = if (amplified) 3.05f else 2.65f,
+                isAoe = true,
+                effectSummary = if (amplified) {
+                    "ALLIANCE • 305% 5-Hit Temple-Hydro Storm + Armor Break & Shield"
+                } else {
+                    "ALLIANCE • 265% 4-Hit Temple-Hydro Slash + Armor Break"
+                },
+                visualDescription = "Ninjor channels ancient Power Coin energy into the Alien Rangers' blades for a sacred Aquitian cyclone.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                grantShield = amplified,
+                vfxStyle = ComboVfxStyle.HURRICANE_VORTEX,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                hitCount = if (amplified) 5 else 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = if (amplified) ComboTier.TRIO else ComboTier.DUO,
+            )
+            if (unlockedCombos.none { it.id == ninjorAlienCombo.id }) {
+                unlockedCombos.add(ninjorAlienCombo)
+            }
+            if (bestTierCombo == null) {
+                bestTierCombo = (ninjorAlienCombo.comboTier ?: ComboTier.DUO) to ninjorAlienCombo
+            }
+        }
+
+        // 2. Same-Color Alignment Passives (2+ Rangers sharing a GemColor)
+        val byColor = defs.groupBy { it.gemColor }
+        byColor.entries
+            .sortedByDescending { it.value.size }
+            .forEach { (gemColor, members) ->
+                val count = members.size
+                if (count >= 2) {
+                    val isMajor = count >= 3
+                    val scale = if (isMajor) 1.65f else 1.0f
+                    val tierTag = if (isMajor) "Chromatic Surge ($count)" else "Color Link ($count)"
+                    val colorPassive = when (gemColor) {
+                        GemColor.RED -> ActiveTeamPassive(
+                            id = "color_red_$count",
+                            title = "Crimson $tierTag",
+                            subtitle = "+${(10 * scale).roundToInt()}% ATK • +${(4 * scale).roundToInt()}% CRIT",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            atkBonusPct = 0.10f * scale,
+                            critBonusPct = (4 * scale).roundToInt(),
+                        )
+                        GemColor.BLUE -> ActiveTeamPassive(
+                            id = "color_blue_$count",
+                            title = "Cobalt $tierTag",
+                            subtitle = "+${(12 * scale).roundToInt()}% DEF • +${(6 * scale).roundToInt()} Start EP",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            defBonusPct = 0.12f * scale,
+                            startEpBonus = (6 * scale).roundToInt(),
+                        )
+                        GemColor.GREEN -> ActiveTeamPassive(
+                            id = "color_green_$count",
+                            title = "Emerald $tierTag",
+                            subtitle = "+${(8 * scale).roundToInt()}% HP • +${(6 * scale).roundToInt()} SPD • +${(5 * scale).roundToInt()}% CRIT",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            hpBonusPct = 0.08f * scale,
+                            spdBonus = (6 * scale).roundToInt(),
+                            critBonusPct = (5 * scale).roundToInt(),
+                        )
+                        GemColor.YELLOW -> ActiveTeamPassive(
+                            id = "color_yellow_$count",
+                            title = "Solar $tierTag",
+                            subtitle = "+${(9 * scale).roundToInt()} SPD • +${(8 * scale).roundToInt()}% ATK",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            atkBonusPct = 0.08f * scale,
+                            spdBonus = (9 * scale).roundToInt(),
+                        )
+                        GemColor.BLACK -> ActiveTeamPassive(
+                            id = "color_black_$count",
+                            title = "Obsidian $tierTag",
+                            subtitle = "+${(9 * scale).roundToInt()}% ATK • +${(9 * scale).roundToInt()}% DEF",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            atkBonusPct = 0.09f * scale,
+                            defBonusPct = 0.09f * scale,
+                        )
+                        GemColor.GOLD -> ActiveTeamPassive(
+                            id = "color_gold_$count",
+                            title = "Aurelia $tierTag",
+                            subtitle = "+${(12 * scale).roundToInt()}% HP • +${(8 * scale).roundToInt()}% DEF • +${(6 * scale).roundToInt()} EP",
+                            isColorSynergy = true,
+                            accentColor = gemColor.accent,
+                            hpBonusPct = 0.12f * scale,
+                            defBonusPct = 0.08f * scale,
+                            startEpBonus = (6 * scale).roundToInt(),
+                        )
+                    }
+                    passives.add(colorPassive)
+                }
+            }
+
+        val primaryCombo = bestTierCombo?.second
+            ?: unlockedCombos.firstOrNull()
+            ?: GameCatalog.fallbackCombo
+
+        return SquadSynergySummary(
+            activePassives = passives,
+            totalHpBonusPct = passives.sumOf { it.hpBonusPct.toDouble() }.toFloat().coerceAtMost(0.60f),
+            totalAtkBonusPct = passives.sumOf { it.atkBonusPct.toDouble() }.toFloat().coerceAtMost(0.60f),
+            totalDefBonusPct = passives.sumOf { it.defBonusPct.toDouble() }.toFloat().coerceAtMost(0.55f),
+            totalSpdBonus = passives.sumOf { it.spdBonus }.coerceAtMost(28),
+            totalCritBonusPct = passives.sumOf { it.critBonusPct }.coerceAtMost(25),
+            totalStartEpBonus = passives.sumOf { it.startEpBonus }.coerceAtMost(35),
+            primaryCombo = primaryCombo,
+            primaryComboTier = bestTierCombo?.first ?: primaryCombo.comboTier,
+            unlockedCombos = unlockedCombos,
+        )
+    }
+}
+
+/**
+ * Zord Stat Breakdown calculator and Assigned Pilot / Ranger Team Passive engine.
+ */
+object ZordSynergyCatalog {
+
+    private val assignedPilotsByZord: Map<String, List<String>> = mapOf(
+        "zord_dino_megazord" to listOf("mmpr_red", "mmpr_blue", "mmpr_white"),
+        "zord_dragonzord" to listOf("mmpr_green", "mmpr_white"),
+        "zord_thundersaurus" to listOf("dino_red", "dino_yellow", "dino_black", "dino_white"),
+        "zord_delta_squad" to listOf("spd_red", "spd_blue", "spd_shadow", "spd_green"),
+        "zord_solaris_titan" to listOf("mystic_gold", "mystic_red", "mystic_green", "mystic_blue"),
+        "zord_shogun_megazord" to listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black", "mmpr_ninjor"),
+    )
+
+    fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
+
+    fun baseSpeed(zordId: String): Int = when (zordId) {
+        "zord_delta_squad" -> 96
+        "zord_dragonzord" -> 92
+        "zord_shogun_megazord" -> 90
+        "zord_thundersaurus" -> 88
+        "zord_dino_megazord" -> 86
+        "zord_solaris_titan" -> 82
+        else -> 85
+    }
+
+    fun evaluatePassive(zord: ZordDef, squadIds: List<String>): ZordPassiveBonus {
+        val squadSet = squadIds.toSet()
+        val assignedIds = assignedPilotIds(zord.id)
+        val matchedPilots = assignedIds.filter { it in squadSet }
+        val seasonTeamCount = squadSet.count { id -> GameCatalog.getRanger(id)?.season == zord.season }
+
+        val isPilotActive = matchedPilots.isNotEmpty()
+        val isTeamActive = seasonTeamCount >= 2
+
+        val pilotAtk = when (matchedPilots.size) {
+            0 -> 0f
+            1 -> 0.14f
+            else -> 0.22f
+        }
+        val pilotHp = when (matchedPilots.size) {
+            0 -> 0f
+            1 -> 0.12f
+            else -> 0.18f
+        }
+        val pilotDef = if (matchedPilots.isNotEmpty()) 0.10f else 0f
+        val pilotCharge = if (matchedPilots.isNotEmpty()) 6 else 0
+
+        val teamAtk = if (isTeamActive) 0.10f else 0f
+        val teamDef = if (isTeamActive) 0.10f else 0f
+        val teamSpd = if (isTeamActive) 8 else 0
+        val teamCharge = if (isTeamActive) 4 else 0
+
+        val pilotNames = matchedPilots.mapNotNull { GameCatalog.getRanger(it)?.name }
+        val requiredPilotNames = assignedIds.mapNotNull { GameCatalog.getRanger(it)?.name }
+
+        val title = when {
+            isPilotActive && isTeamActive -> "FULL COCKPIT SYNC"
+            isPilotActive -> "ASSIGNED PILOT LINK"
+            isTeamActive -> "${zord.season.badgeCode} TEAM LINK"
+            else -> "PILOT SYNC INACTIVE"
+        }
+
+        val summary = when {
+            isPilotActive && isTeamActive ->
+                "Pilots (${pilotNames.joinToString()}) + $seasonTeamCount ${zord.season.badgeCode} Rangers: +${((pilotAtk + teamAtk) * 100).roundToInt()}% ATK, +${(pilotHp * 100).roundToInt()}% HP, +${((pilotDef + teamDef) * 100).roundToInt()}% DEF, +${pilotCharge + teamCharge} CHG/turn"
+            isPilotActive ->
+                "Pilot ${pilotNames.joinToString()} linked: +${(pilotAtk * 100).roundToInt()}% ATK, +${(pilotHp * 100).roundToInt()}% HP, +$pilotCharge CHG/turn"
+            isTeamActive ->
+                "$seasonTeamCount ${zord.season.badgeCode} Rangers linked: +10% ATK, +10% DEF, +8 SPD, +4 CHG/turn"
+            else ->
+                "Deploy ${requiredPilotNames.joinToString(" / ")} or 2+ ${zord.season.label} Rangers to activate Zord Cockpit Passives."
+        }
+
+        return ZordPassiveBonus(
+            zordId = zord.id,
+            title = title,
+            summary = summary,
+            assignedPilotsActive = matchedPilots,
+            seasonTeamCount = seasonTeamCount,
+            isPilotBonusActive = isPilotActive,
+            isTeamBonusActive = isTeamActive,
+            hpBonusPct = pilotHp,
+            atkBonusPct = pilotAtk + teamAtk,
+            defBonusPct = pilotDef + teamDef,
+            spdBonus = teamSpd,
+            bonusChargePerTurn = pilotCharge + teamCharge,
+        )
+    }
+
+    fun computeStats(
+        def: ZordDef,
+        owned: OwnedZord?,
+        passive: ZordPassiveBonus? = null,
+    ): ZordComputedStats {
+        val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
+        val reactor = (owned?.reactorTier ?: 1L).toInt()
+        val chassis = (owned?.chassisTier ?: 1L).toInt()
+        val rankScale = ZordMasteryCatalog.rankStatScale(lvl)
+        val zordPassives = ZordMasteryCatalog.evaluatePassives(def.id, owned)
+
+        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f)).roundToInt()
+        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f)).roundToInt()
+        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f)).roundToInt()
+        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4)
+
+        val hp = (rawHp * (1f + (passive?.hpBonusPct ?: 0f) + zordPassives.hpBonusPct)).roundToInt()
+        val atk = (rawAtk * (1f + (passive?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct)).roundToInt()
+        val defVal = (rawDef * (1f + (passive?.defBonusPct ?: 0f) + zordPassives.defBonusPct)).roundToInt()
+        val spd = rawSpd + (passive?.spdBonus ?: 0) + zordPassives.spdBonus
+        val power = (hp * 0.12f + atk * 1.25f + defVal * 1.0f + spd * 0.8f).roundToInt()
+
+        return ZordComputedStats(hp = hp, atk = atk, def = defVal, spd = spd, power = power)
+    }
+}

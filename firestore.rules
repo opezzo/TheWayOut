@@ -1,0 +1,392 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStringList(list, maxLen) {
+      return list is list && list.size() <= maxLen && (list.size() == 0 || list[0] is string);
+    }
+
+    function isValidPlayerProfile(data, userId) {
+      return data.userId == userId &&
+             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 30 &&
+             data.level is int && data.level >= 1 && data.level <= 200 &&
+             data.xp is int && data.xp >= 0 &&
+             data.powerCoins is int && data.powerCoins >= 0 &&
+             data.morphinCrystals is int && data.morphinCrystals >= 0 &&
+             data.supplyKeys is int && data.supplyKeys >= 0 &&
+             data.upgradeCores is int && data.upgradeCores >= 0 &&
+             data.zordAlloys is int && data.zordAlloys >= 0 &&
+             data.pvpRating is int && data.pvpRating >= 0 &&
+             data.pvpWins is int && data.pvpWins >= 0 &&
+             data.passXp is int && data.passXp >= 0 &&
+             data.passPremiumUnlocked is bool &&
+             isValidStringList(data.claimedPassTiers, 60) &&
+             (!('gridCreds' in data) || (data.gridCreds is int && data.gridCreds >= 0)) &&
+             (!('unlockedSuitIds' in data) || isValidStringList(data.unlockedSuitIds, 40)) &&
+             (!('equippedSuits' in data) || (data.equippedSuits is map && data.equippedSuits.size() <= 30)) &&
+             (!('completedPassActs' in data) || isValidStringList(data.completedPassActs, 40)) &&
+             data.squadIds is list && data.squadIds.size() >= 1 && data.squadIds.size() <= 6 &&
+             data.squadIds[0] is string &&
+             (!('squadFormation' in data) || (data.squadFormation is map && data.squadFormation.size() <= 12)) &&
+             (!('colorGems' in data) || (data.colorGems is map && data.colorGems.size() <= 40)) &&
+             data.activeZordId is string && data.activeZordId.size() <= 64 &&
+             (!('activeCombinedZordId' in data) || (data.activeCombinedZordId is string && data.activeCombinedZordId.size() <= 64)) &&
+             data.clanId is string && data.clanId.size() <= 128 &&
+             data.completedMissions is int && data.completedMissions >= 0 &&
+             (!('missionStars' in data) || (data.missionStars is map && data.missionStars.size() <= 80)) &&
+             (!('claimedChapterChests' in data) || isValidStringList(data.claimedChapterChests, 40)) &&
+             (!('dailyResetKey' in data) || (data.dailyResetKey is string && data.dailyResetKey.size() <= 16)) &&
+             (!('dailyProgress' in data) || (data.dailyProgress is map && data.dailyProgress.size() <= 20)) &&
+             (!('dailyCrystalTrialRuns' in data) || (data.dailyCrystalTrialRuns is map && data.dailyCrystalTrialRuns.size() <= 64)) &&
+             (!('claimedDailyMissionIds' in data) || isValidStringList(data.claimedDailyMissionIds, 12)) &&
+             (!('equippedTitleId' in data) || (data.equippedTitleId is string && data.equippedTitleId.size() <= 48)) &&
+             (!('equippedPlateId' in data) || (data.equippedPlateId is string && data.equippedPlateId.size() <= 48)) &&
+             (!('favoriteRangerId' in data) || (data.favoriteRangerId is string && data.favoriteRangerId.size() <= 64)) &&
+             (!('totalBattlesWon' in data) || (data.totalBattlesWon is int && data.totalBattlesWon >= 0)) &&
+             data.raidAttacksToday is int && data.raidAttacksToday >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedRanger(data, userId, rangerId) {
+      return data.userId == userId &&
+             data.rangerId == rangerId &&
+             data.rangerId is string && data.rangerId.size() >= 1 && data.rangerId.size() <= 64 &&
+             data.unlocked is bool &&
+             data.shards is int && data.shards >= 0 &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             data.stars is int && data.stars >= 1 && data.stars <= 5 &&
+             data.gearTier is int && data.gearTier >= 1 && data.gearTier <= 10 &&
+             (!('moveRanks' in data) || (data.moveRanks is map && data.moveRanks.size() <= 8)) &&
+             (!('weaponRank' in data) || (data.weaponRank is int && data.weaponRank >= 1 && data.weaponRank <= 20)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedZord(data, userId, zordId) {
+      return data.userId == userId &&
+             data.zordId == zordId &&
+             data.zordId is string && data.zordId.size() >= 1 && data.zordId.size() <= 64 &&
+             data.unlocked is bool &&
+             data.shards is int && data.shards >= 0 &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             data.reactorTier is int && data.reactorTier >= 1 && data.reactorTier <= 10 &&
+             data.chassisTier is int && data.chassisTier >= 1 && data.chassisTier <= 10 &&
+             (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 8)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPvpLog(data, userId) {
+      return data.userId == userId &&
+             data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 40 &&
+             data.opponentRating is int && data.opponentRating >= 0 &&
+             data.victory is bool &&
+             data.ratingDelta is int && data.ratingDelta >= -100 && data.ratingDelta <= 100 &&
+             data.zordUsedId is string && data.zordUsedId.size() <= 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPvpProfile(data, profileId) {
+      return data.userId == profileId &&
+             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 30 &&
+             data.level is int && data.level >= 1 && data.level <= 200 &&
+             data.pvpRating is int && data.pvpRating >= 0 &&
+             data.pvpWins is int && data.pvpWins >= 0 &&
+             data.squadIds is list && data.squadIds.size() >= 1 && data.squadIds.size() <= 6 &&
+             data.squadIds[0] is string &&
+             data.squadPower is int && data.squadPower >= 0 &&
+             data.activeZordId is string && data.activeZordId.size() <= 64 &&
+             data.activeZordPower is int && data.activeZordPower >= 0 &&
+             data.arenaOpen is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClan(data) {
+      return data.name is string && data.name.size() >= 3 && data.name.size() <= 32 &&
+             data.tag is string && data.tag.size() >= 2 && data.tag.size() <= 6 &&
+             data.leaderId is string && data.leaderId.size() >= 1 && data.leaderId.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 30 &&
+             data.memberUids[0] is string &&
+             data.memberCount is int && data.memberCount == data.memberUids.size() &&
+             data.raidBossName is string && data.raidBossName.size() >= 3 && data.raidBossName.size() <= 50 &&
+             data.raidBossLevel is int && data.raidBossLevel >= 1 && data.raidBossLevel <= 100 &&
+             data.raidBossHp is int && data.raidBossHp >= 0 && data.raidBossHp <= data.raidBossMaxHp &&
+             data.raidBossMaxHp is int && data.raidBossMaxHp >= 1000 &&
+             data.totalRaidDamage is int && data.totalRaidDamage >= 0 &&
+             data.isPublic is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClanMessage(data, clanId) {
+      return data.clanId == clanId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderCallsign is string && data.senderCallsign.size() >= 2 && data.senderCallsign.size() <= 30 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+             data.messageType in ['CHAT', 'RAID_STRIKE', 'BOSS_DEFEATED'] &&
+             data.damageDealt is int && data.damageDealt >= 0 &&
+             data.clanIsPublic is bool &&
+             isValidStringList(data.memberUids, 30) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 1. Private Player Profile & Progression
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers', 'squadIds',
+                         'activeZordId', 'clanId', 'completedMissions', 'raidAttacksToday',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
+                         'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
+                         'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
+                         'missionStars', 'claimedChapterChests',
+                         'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
+                         'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
+                         'raidAttacksToday',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       isValidPlayerProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
+                         'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
+                         'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
+                         'missionStars', 'claimedChapterChests',
+                         'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
+                         'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
+                         'raidAttacksToday',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 1a. Owned Rangers Subcollection
+      match /rangers/{rangerId} {
+        allow get: if isValidId(userId) && isValidId(rangerId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(rangerId) && isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'gearTier', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'gearTier', 'weaponRank', 'moveRanks', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOwnedRanger(incoming(), userId, rangerId);
+
+        allow update: if isValidId(userId) && isValidId(rangerId) && isOwner(userId) &&
+                         isValidOwnedRanger(incoming(), userId, rangerId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().rangerId == existing().rangerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'unlocked', 'shards', 'level', 'stars', 'gearTier', 'weaponRank', 'moveRanks', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(rangerId) && isOwner(userId);
+      }
+
+      // 1b. Owned Zords Subcollection
+      match /zords/{zordId} {
+        allow get: if isValidId(userId) && isValidId(zordId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(zordId) && isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'passiveRanks', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOwnedZord(incoming(), userId, zordId);
+
+        allow update: if isValidId(userId) && isValidId(zordId) && isOwner(userId) &&
+                         isValidOwnedZord(incoming(), userId, zordId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().zordId == existing().zordId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'passiveRanks', 'updatedAt'
+                         ]);
+
+        allow delete: if isValidId(userId) && isValidId(zordId) && isOwner(userId);
+      }
+
+      // 1c. PvP Match Logs Subcollection
+      match /pvp_logs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(logId) && isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'opponentName', 'opponentRating', 'victory', 'ratingDelta', 'zordUsedId', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'opponentName', 'opponentRating', 'victory', 'ratingDelta', 'zordUsedId', 'createdAt'
+                         ]) &&
+                         isValidPvpLog(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+    }
+
+    // 2. Public PvP Squad Snapshot (No PII)
+    match /pvp_profiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && (existing().arenaOpen == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.arenaOpen == true || resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(profileId) && isOwner(profileId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'level', 'pvpRating', 'pvpWins', 'squadIds',
+                         'squadPower', 'activeZordId', 'activeZordPower', 'arenaOpen', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'level', 'pvpRating', 'pvpWins', 'squadIds',
+                         'squadPower', 'activeZordId', 'activeZordPower', 'arenaOpen', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPvpProfile(incoming(), profileId);
+
+      allow update: if isValidId(profileId) && isOwner(profileId) &&
+                       isValidPvpProfile(incoming(), profileId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'level', 'pvpRating', 'pvpWins', 'squadIds',
+                         'squadPower', 'activeZordId', 'activeZordPower', 'arenaOpen', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(profileId) && isOwner(profileId);
+    }
+
+    // 3. Social Clans & Team Zord Raid Boss
+    match /clans/{clanId} {
+      allow get: if isValidId(clanId) && isSignedIn() && (existing().isPublic == true || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (resource.data.isPublic == true || request.auth.uid in resource.data.memberUids);
+
+      allow create: if isValidId(clanId) && isSignedIn() &&
+                       incoming().leaderId == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll([
+                         'name', 'tag', 'leaderId', 'memberUids', 'memberCount',
+                         'raidBossName', 'raidBossLevel', 'raidBossHp', 'raidBossMaxHp',
+                         'totalRaidDamage', 'isPublic', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'tag', 'leaderId', 'memberUids', 'memberCount',
+                         'raidBossName', 'raidBossLevel', 'raidBossHp', 'raidBossMaxHp',
+                         'totalRaidDamage', 'isPublic', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidClan(incoming());
+
+      allow update: if isValidId(clanId) && isSignedIn() && isValidClan(incoming()) &&
+                       incoming().leaderId == existing().leaderId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Join public clan
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().isPublic == true &&
+                           existing().memberCount < 30 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt'])
+                         ) ||
+                         // Action 2: Leave clan (non-leader)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().leaderId != request.auth.uid &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'updatedAt'])
+                         ) ||
+                         // Action 3: Deal Zord Raid damage (member)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().raidBossHp > 0 &&
+                           incoming().raidBossHp >= 0 &&
+                           incoming().raidBossHp < existing().raidBossHp &&
+                           incoming().totalRaidDamage > existing().totalRaidDamage &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['raidBossHp', 'totalRaidDamage', 'updatedAt'])
+                         ) ||
+                         // Action 4: Respawn next Raid Boss after defeat (member)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().raidBossHp == 0 &&
+                           incoming().raidBossLevel == existing().raidBossLevel + 1 &&
+                           incoming().raidBossHp == incoming().raidBossMaxHp &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['raidBossName', 'raidBossLevel', 'raidBossHp', 'raidBossMaxHp', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isValidId(clanId) && isSignedIn() && existing().leaderId == request.auth.uid;
+
+      // 3a. Clan War Room Chat & Raid Callouts
+      match /messages/{messageId} {
+        allow get: if isValidId(clanId) && isValidId(messageId) && isSignedIn() && (existing().clanIsPublic == true || request.auth.uid in existing().memberUids);
+        allow list: if isValidId(clanId) && isSignedIn() && (resource.data.clanIsPublic == true || request.auth.uid in resource.data.memberUids);
+
+        allow create: if isValidId(clanId) && isValidId(messageId) && isSignedIn() &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'clanId', 'senderId', 'senderCallsign', 'text', 'messageType',
+                           'damageDealt', 'clanIsPublic', 'memberUids', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'clanId', 'senderId', 'senderCallsign', 'text', 'messageType',
+                           'damageDealt', 'clanIsPublic', 'memberUids', 'createdAt'
+                         ]) &&
+                         isValidClanMessage(incoming(), clanId) &&
+                         exists(/databases/$(database)/documents/clans/$(clanId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/clans/$(clanId)).data.memberUids;
+
+        allow update: if false;
+        allow delete: if isValidId(clanId) && isValidId(messageId) && isSignedIn() && existing().senderId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Retro 90s Faceted Command Diamond Shield -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,2.5 L20,6 L19,13.8 L12,21.5 L5,13.8 L4,6 Z" />
+    <!-- Inner Morphin Diamond Emblem -->
+    <path
+        android:fillColor="#0A0A0B"
+        android:pathData="M12,6.5 L16.2,11.5 L12,17 L7.8,11.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,9 L14,11.5 L12,14.2 L10,11.5 Z" />
+</vector>

@@ -1,0 +1,301 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_ranger_01";
+const BOB_UID = "bob_ranger_02";
+
+const [emulatorHost, emulatorPortStr] = (
+  process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
+).split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+function validProfile(uid, ts) {
+  return {
+    userId: uid,
+    callsign: "RedTyranno",
+    level: 1,
+    xp: 0,
+    powerCoins: 500,
+    morphinCrystals: 120,
+    supplyKeys: 3,
+    upgradeCores: 5,
+    zordAlloys: 4,
+    pvpRating: 1000,
+    pvpWins: 0,
+    passXp: 0,
+    passPremiumUnlocked: false,
+    claimedPassTiers: [],
+    squadIds: ["mmpr_red", "mmpr_green"],
+    activeZordId: "zord_dino_megazord",
+    clanId: "",
+    completedMissions: 0,
+    raidAttacksToday: 0,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+function validRanger(uid, rangerId, ts) {
+  return {
+    userId: uid,
+    rangerId,
+    unlocked: true,
+    shards: 0,
+    level: 1,
+    stars: 1,
+    gearTier: 1,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+function validZord(uid, zordId, ts) {
+  return {
+    userId: uid,
+    zordId,
+    unlocked: true,
+    shards: 0,
+    level: 1,
+    reactorTier: 1,
+    chassisTier: 1,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+function validClan(leaderUid, ts) {
+  return {
+    name: "Angel Grove Defenders",
+    tag: "AGD",
+    leaderId: leaderUid,
+    memberUids: [leaderUid],
+    memberCount: 1,
+    raidBossName: "Goldar Colossus",
+    raidBossLevel: 1,
+    raidBossHp: 5000,
+    raidBossMaxHp: 5000,
+    totalRaidDamage: 0,
+    isPublic: true,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+}
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) {
+    await testEnv.cleanup();
+  }
+});
+
+beforeEach(async () => {
+  if (testEnv) {
+    await testEnv.clearFirestore();
+  }
+});
+
+test("Unauthenticated access is denied across all collections", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const ts = new Date(Date.now() - 1000);
+  await assertFails(unauth.collection("users").doc(ALICE_UID).get());
+  await assertFails(unauth.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID, ts)));
+  await assertFails(unauth.collection("pvp_profiles").where("arenaOpen", "==", true).get());
+  await assertFails(unauth.collection("clans").where("isPublic", "==", true).get());
+});
+
+test("Owner can create and partially update profile, rangers, zords, and pvp logs; cross-user denied", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID, ts)));
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      powerCoins: 750,
+      xp: 120,
+      gridCreds: 75,
+      unlockedSuitIds: ["suit_mmpr_red_dragon_shield"],
+      equippedSuits: { mmpr_red: "suit_mmpr_red_dragon_shield" },
+      completedPassActs: ["act_squad_assembly"],
+      claimedPassTiers: ["F_1", "F_5", "P_16"],
+      missionStars: { camp_ch1_m1: 3, camp_ch1_m2: 2 },
+      claimedChapterChests: ["chest_ch1_3"],
+      dailyResetKey: "2026-11-21",
+      dailyProgress: { campaign_wins: 2, hangar_actions: 1 },
+      claimedDailyMissionIds: ["dm_angel_grove_patrol"],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject negative gridCreds or invalid missionStars / dailyProgress type
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      gridCreds: -10,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      missionStars: "invalid_type",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      dailyProgress: "not_a_map",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Ghost field & immutable createdAt rejected
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      isAdmin: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      createdAt: new Date(Date.now() - 500),
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Cross-user read/write blocked
+  await assertFails(bob.collection("users").doc(ALICE_UID).get());
+  await assertFails(bob.collection("users").doc(ALICE_UID).update({ powerCoins: 9999, updatedAt: ts }));
+
+  // Subcollections: rangers, zords, pvp_logs
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").set(validRanger(ALICE_UID, "mmpr_red", ts))
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_dino_megazord").set(validZord(ALICE_UID, "zord_dino_megazord", ts))
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").get()
+  );
+  await assertFails(
+    bob.collection("users").doc(ALICE_UID).collection("rangers").get()
+  );
+  // Reject explicit 'id' key when @DocumentId is used
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_green").set({
+      id: "mmpr_green",
+      ...validRanger(ALICE_UID, "mmpr_green", ts),
+    })
+  );
+});
+
+test("PvP profiles enforce owner write and filtered arenaOpen query", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(
+    alice.collection("pvp_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      callsign: "RedTyranno",
+      level: 3,
+      pvpRating: 1050,
+      pvpWins: 2,
+      squadIds: ["mmpr_red", "mmpr_green"],
+      squadPower: 420,
+      activeZordId: "zord_dino_megazord",
+      activeZordPower: 310,
+      arenaOpen: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Filtered query succeeds
+  await assertSucceeds(bob.collection("pvp_profiles").where("arenaOpen", "==", true).get());
+  // Unfiltered query fails
+  await assertFails(bob.collection("pvp_profiles").get());
+  // Bob cannot overwrite Alice's PvP profile
+  await assertFails(bob.collection("pvp_profiles").doc(ALICE_UID).update({ pvpRating: 0, updatedAt: ts }));
+});
+
+test("Clans support creation, joining, raid damage, respawn, and member-only chat", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(alice.collection("clans").doc("clan_1").set(validClan(ALICE_UID, ts)));
+
+  // Filtered public clan list succeeds; unfiltered fails
+  await assertSucceeds(bob.collection("clans").where("isPublic", "==", true).get());
+  await assertFails(bob.collection("clans").get());
+
+  // Non-member cannot post chat before joining
+  await assertFails(
+    bob.collection("clans").doc("clan_1").collection("messages").doc("msg_0").set({
+      clanId: "clan_1",
+      senderId: BOB_UID,
+      senderCallsign: "ShadowSPD",
+      text: "Let me in!",
+      messageType: "CHAT",
+      damageDealt: 0,
+      clanIsPublic: true,
+      memberUids: [ALICE_UID],
+      createdAt: ts,
+    })
+  );
+
+  // Bob joins public clan
+  await assertSucceeds(
+    bob.collection("clans").doc("clan_1").update({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberCount: 2,
+      updatedAt: new Date(Date.now() - 2000),
+    })
+  );
+
+  // Bob deals Zord raid damage
+  await assertSucceeds(
+    bob.collection("clans").doc("clan_1").update({
+      raidBossHp: 3500,
+      totalRaidDamage: 1500,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Bob posts raid callout message
+  await assertSucceeds(
+    bob.collection("clans").doc("clan_1").collection("messages").doc("msg_1").set({
+      clanId: "clan_1",
+      senderId: BOB_UID,
+      senderCallsign: "ShadowSPD",
+      text: "Delta Megazord Beam Cannon hit for 1500!",
+      messageType: "RAID_STRIKE",
+      damageDealt: 1500,
+      clanIsPublic: true,
+      memberUids: [ALICE_UID, BOB_UID],
+      createdAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Filtered message query succeeds
+  await assertSucceeds(
+    alice.collection("clans").doc("clan_1").collection("messages").where("clanIsPublic", "==", true).get()
+  );
+});

@@ -1,0 +1,604 @@
+package com.example.viewmodel
+
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.combat.BattleLaunchConfig
+import com.example.combat.BattleResultSummary
+import com.example.data.GameDataRepository
+import com.example.data.GameRepository
+import com.example.model.Clan
+import com.example.model.ClanMessage
+import com.example.model.ColorCrystalTrialCatalog
+import com.example.model.GameCatalog
+import com.example.model.MaterialFarmingCatalog
+import com.example.model.OwnedRanger
+import com.example.model.OwnedZord
+import com.example.model.PlayerProfile
+import com.example.model.PvpLog
+import com.example.model.PvpProfile
+import com.example.model.RangerMasteryCatalog
+import com.example.model.RangerSeason
+import com.example.model.TacticalGridEngine
+import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordMasteryCatalog
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+sealed interface UiState<out T> {
+    data object Loading : UiState<Nothing>
+    data class Success<T>(val data: T) : UiState<T>
+    data class Error(val message: String) : UiState<Nothing>
+}
+
+data class GameDashboardData(
+    val profile: PlayerProfile,
+    val rangers: List<OwnedRanger>,
+    val zords: List<OwnedZord>,
+    val pvpOpponents: List<PvpProfile>,
+    val pvpLogs: List<PvpLog>,
+    val publicClans: List<Clan>,
+    val activeClan: Clan?,
+    val clanMessages: List<ClanMessage>,
+    val isOfflineMode: Boolean = false,
+)
+
+class GameViewModel(
+    private val repository: GameDataRepository,
+    private val currentUserId: String,
+) : ViewModel() {
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _lootOutcome = MutableStateFlow<GameRepository.LootBoxOutcome?>(null)
+    val lootOutcome: StateFlow<GameRepository.LootBoxOutcome?> = _lootOutcome.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.ensurePlayerInitialized()
+                .onFailure { e -> _statusBanner.value = e.localizedMessage ?: "Failed to initialize Ranger profile" }
+        }
+    }
+
+    private fun <T> unwrapFirestoreErrors(source: kotlinx.coroutines.flow.Flow<T>, label: String) =
+        source.catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Error observing $label", root)
+            throw root
+        }
+
+    private val profileFlow = unwrapFirestoreErrors(repository.observeProfile(currentUserId), "profile")
+    private val rangersFlow = unwrapFirestoreErrors(repository.observeOwnedRangers(currentUserId), "rangers")
+    private val zordsFlow = unwrapFirestoreErrors(repository.observeOwnedZords(currentUserId), "zords")
+    private val pvpProfilesFlow = unwrapFirestoreErrors(repository.observePvpProfiles(), "pvp_profiles")
+    private val pvpLogsFlow = unwrapFirestoreErrors(repository.observePvpLogs(currentUserId), "pvp_logs")
+    private val publicClansFlow = unwrapFirestoreErrors(repository.observePublicClans(), "clans")
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val activeClanFlow = profileFlow.flatMapLatest { profile ->
+        val clanId = profile?.clanId.orEmpty()
+        if (clanId.isBlank()) flowOf(null)
+        else unwrapFirestoreErrors(repository.observeClan(clanId), "active_clan")
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val clanMessagesFlow = profileFlow.flatMapLatest { profile ->
+        val clanId = profile?.clanId.orEmpty()
+        if (clanId.isBlank()) flowOf(emptyList())
+        else unwrapFirestoreErrors(repository.observeClanMessages(clanId), "clan_messages")
+    }
+
+    val dashboardState: StateFlow<UiState<GameDashboardData>> = combine(
+        profileFlow,
+        rangersFlow,
+        zordsFlow,
+        pvpProfilesFlow,
+        pvpLogsFlow,
+        publicClansFlow,
+        activeClanFlow,
+        clanMessagesFlow,
+    ) { values ->
+        val profile = values[0] as PlayerProfile?
+        @Suppress("UNCHECKED_CAST")
+        val rangers = values[1] as List<OwnedRanger>
+        @Suppress("UNCHECKED_CAST")
+        val zords = values[2] as List<OwnedZord>
+        @Suppress("UNCHECKED_CAST")
+        val pvpOpponents = (values[3] as List<PvpProfile>).filter { it.userId != currentUserId }
+        @Suppress("UNCHECKED_CAST")
+        val pvpLogs = values[4] as List<PvpLog>
+        @Suppress("UNCHECKED_CAST")
+        val publicClans = values[5] as List<Clan>
+        val activeClan = values[6] as Clan?
+        @Suppress("UNCHECKED_CAST")
+        val clanMessages = values[7] as List<ClanMessage>
+
+        if (profile == null) {
+            UiState.Loading
+        } else {
+            UiState.Success(
+                GameDashboardData(
+                    profile = profile,
+                    rangers = rangers,
+                    zords = zords,
+                    pvpOpponents = pvpOpponents,
+                    pvpLogs = pvpLogs,
+                    publicClans = publicClans,
+                    activeClan = activeClan,
+                    clanMessages = clanMessages,
+                    isOfflineMode = repository.isOfflineMode,
+                ),
+            )
+        }
+    }
+        .catch { error ->
+            val firestoreError = generateSequence(error) { it.cause }
+                .filterIsInstance<FirebaseFirestoreException>()
+                .firstOrNull()
+            if (firestoreError == null && error is CancellationException) throw error
+            val root = firestoreError ?: error
+            Log.w(TAG, "Dashboard stream error", root)
+            emit(UiState.Error(root.message ?: "Failed to sync Morphin Grid data"))
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = UiState.Loading,
+        )
+
+    fun dismissBanner() {
+        _statusBanner.value = null
+    }
+
+    fun showBanner(message: String) {
+        _statusBanner.value = message
+    }
+
+    fun dismissLootOutcome() {
+        _lootOutcome.value = null
+    }
+
+    fun retryInitialization() {
+        viewModelScope.launch {
+            repository.ensurePlayerInitialized()
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Retry failed" }
+        }
+    }
+
+    fun toggleSquadMember(rangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId }
+        if (owned?.unlocked != true) {
+            _statusBanner.value = "Collect shards from Supply Pods or Events to unlock this Ranger!"
+            return
+        }
+        val current = data.profile.squadIds.toMutableList()
+        if (rangerId in current) {
+            if (current.size <= 1) {
+                _statusBanner.value = "Squad must keep at least 1 active Ranger."
+                return
+            }
+            current.remove(rangerId)
+        } else {
+            if (current.size >= TacticalGridEngine.MAX_SQUAD_SIZE) current.removeAt(0)
+            current.add(rangerId)
+        }
+        val normalizedFormation = TacticalGridEngine.normalizeFormation(current, data.profile.squadFormation)
+        viewModelScope.launch {
+            repository.updateSquadFormation(current, normalizedFormation, data.profile.activeZordId)
+                .onSuccess {
+                    val updatedProfile = data.profile.copy(squadIds = current, squadFormation = normalizedFormation)
+                    repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update squad" }
+        }
+    }
+
+    fun saveSquadFormation(squadIds: List<String>, formation: Map<String, Int>) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val unlockedIds = data.rangers.filter { it.unlocked }.map { it.rangerId }.toSet()
+        val cleanSquad = squadIds.distinct().filter { it in unlockedIds }.take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        if (cleanSquad.isEmpty()) {
+            _statusBanner.value = "Formation must deploy at least 1 unlocked Ranger."
+            return
+        }
+        val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
+        viewModelScope.launch {
+            repository.updateSquadFormation(cleanSquad, normalized, data.profile.activeZordId)
+                .onSuccess {
+                    val updatedProfile = data.profile.copy(squadIds = cleanSquad, squadFormation = normalized)
+                    repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
+                    _statusBanner.value = "6-Grid Battle Formation saved (${cleanSquad.size}/6 Rangers)!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not save formation" }
+        }
+    }
+
+    fun setActiveZord(zordId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.zords.find { it.zordId == zordId }
+        if (owned?.unlocked != true) {
+            _statusBanner.value = "Collect Zord Shards first to deploy this Zord!"
+            return
+        }
+        viewModelScope.launch {
+            repository.updateSquadAndZord(data.profile.squadIds, zordId)
+                .onSuccess {
+                    val updatedProfile = data.profile.copy(activeZordId = zordId)
+                    repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
+                    _statusBanner.value = "Active Megazord Bay synced!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not switch Zord" }
+        }
+    }
+
+    fun openSupplyPod(isMegaPod: Boolean) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.openSupplyPod(data.profile, data.rangers, data.zords, isMegaPod)
+                .onSuccess { outcome -> _lootOutcome.value = outcome }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Supply Pod failed" }
+        }
+    }
+
+    fun openSeasonalSupplyPod(season: RangerSeason, useCrystals: Boolean) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.openSeasonalSupplyPod(data.profile, data.rangers, data.zords, season, useCrystals)
+                .onSuccess { outcome -> _lootOutcome.value = outcome }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Seasonal Supply Pod failed" }
+        }
+    }
+
+    fun canLaunchMission(missionId: String): String? {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return null
+        val postFarm = MaterialFarmingCatalog.findPostEventFarm(missionId)
+        if (postFarm != null && !MaterialFarmingCatalog.isPostEventFarmUnlocked(postFarm, data.profile.missionStars)) {
+            return "${postFarm.title} is locked! Complete the character Event Campaign first to permanently unlock it."
+        }
+        if (MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId) &&
+            !MaterialFarmingCatalog.canRunToday(data.profile, missionId)
+        ) {
+            val maxRuns = MaterialFarmingCatalog.maxDailyRunsFor(missionId)
+            val label = ColorCrystalTrialCatalog.findByMissionId(missionId)?.title
+                ?: MaterialFarmingCatalog.findMaterialEvent(missionId)?.title
+                ?: postFarm?.title
+                ?: "Daily Event"
+            return "$label: Daily limit ($maxRuns/day) reached! Resets at UTC midnight."
+        }
+        return null
+    }
+
+    fun unlockOrStarUpRanger(rangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val def = GameCatalog.getRanger(rangerId) ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.unlockOrStarUpRanger(data.profile, owned, def.unlockShards)
+                .onSuccess {
+                    _statusBanner.value = if (!owned.unlocked) "${def.name} Morphed & Unlocked!" else "${def.name} promoted to ${owned.stars + 1}★!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Action failed" }
+        }
+    }
+
+    fun upgradeRanger(rangerId: String, upgradeGear: Boolean) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.upgradeRangerLevelOrGear(data.profile, owned, upgradeGear)
+                .onSuccess {
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    if (upgradeGear) {
+                        _statusBanner.value = "Morpher Gear upgraded!"
+                    } else {
+                        val nextLvl = (owned.level + 1L).toInt()
+                        val (lv50, lv100) = RangerMasteryCatalog.uniqueAbilitiesFor(rangerId)
+                        _statusBanner.value = when {
+                            nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_1_LEVEL ->
+                                "Lv.50 MILESTONE! Unique Ability Unlocked: ${lv50.name}!"
+                            nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_2_LEVEL ->
+                                "Lv.100 APEX! Unique Ability Unlocked: ${lv100.name}!"
+                            nextLvl % 10 == 0 ->
+                                "Lv.$nextLvl Mastery Milestone reached! Permanent stat bonus unlocked!"
+                            else -> "Ranger trained to Lv.$nextLvl!"
+                        }
+                    }
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Upgrade failed" }
+        }
+    }
+
+    fun upgradeRangerMove(rangerId: String, moveSlot: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.upgradeRangerMove(data.profile, owned, moveSlot)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Move upgrade failed" }
+        }
+    }
+
+    fun upgradeRangerWeapon(rangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.upgradeRangerWeapon(data.profile, owned)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Weapon forge failed" }
+        }
+    }
+
+    fun updateProfileCustomization(titleId: String, plateId: String, favoriteRangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.updateProfileCustomization(data.profile, titleId, plateId, favoriteRangerId)
+                .onSuccess { _statusBanner.value = "Commander Profile updated!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update profile" }
+        }
+    }
+
+    fun upgradeOrUnlockZord(zordId: String, mode: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val def = GameCatalog.getZord(zordId) ?: return
+        val owned = data.zords.find { it.zordId == zordId } ?: return
+        viewModelScope.launch {
+            repository.unlockOrUpgradeZord(data.profile, owned, def.unlockShards, mode)
+                .onSuccess {
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    if (mode == "level") {
+                        val nextRank = (owned.level + 1L).toInt()
+                        val unlockedPassive = ZordMasteryCatalog.passivesFor(zordId).find { it.unlockRank == nextRank }
+                        _statusBanner.value = when {
+                            nextRank == ZordMasteryCatalog.MAX_ZORD_RANK && unlockedPassive != null ->
+                                "${def.name} MAX Rank 100! Passive '${unlockedPassive.name}' & Combination Eligibility unlocked!"
+                            unlockedPassive != null ->
+                                "${def.name} Rank $nextRank! Unique Passive Unlocked: ${unlockedPassive.name}!"
+                            else -> "${def.name} upgraded to Rank $nextRank!"
+                        }
+                    } else {
+                        _statusBanner.value = "${def.name} hangar upgrade complete!"
+                    }
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord upgrade failed" }
+        }
+    }
+
+    fun upgradeZordPassive(zordId: String, passiveSlot: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.zords.find { it.zordId == zordId } ?: return
+        viewModelScope.launch {
+            repository.upgradeZordPassive(data.profile, owned, passiveSlot)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord passive enhancement failed" }
+        }
+    }
+
+    fun setActiveCombinedZord(combinedZordId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.setActiveCombinedZord(combinedZordId, data.zords)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not activate Combined Zord" }
+        }
+    }
+
+    fun claimFreePassRank(rank: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimFreePassRank(data.profile, rank)
+                .onSuccess { title -> _statusBanner.value = "Rank $rank Claimed: $title!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Claim failed" }
+        }
+    }
+
+    fun claimPrestigeRank() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimPrestigeCredRank(data.profile)
+                .onSuccess { rankNum -> _statusBanner.value = "Prestige Rank $rankNum Claimed: +25 Grid Creds!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Prestige claim failed" }
+        }
+    }
+
+    fun claimPassAct(actId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimPassAct(data.profile, actId, data.rangers, data.zords)
+                .onSuccess { xp -> _statusBanner.value = "Act Completed! +$xp Morphin Wave Standing earned." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Act claim failed" }
+        }
+    }
+
+    fun purchaseCredOffering(offeringId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.purchaseCredOffering(data.profile, offeringId)
+                .onSuccess { title -> _statusBanner.value = "Cred Offering Acquired: $title!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Purchase failed" }
+        }
+    }
+
+    fun equipRangerSuit(rangerId: String, suitFormId: String?) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.equipRangerSuit(data.profile, rangerId, suitFormId)
+                .onSuccess { label -> _statusBanner.value = "Suit Form Equipped: $label!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not equip Suit Form" }
+        }
+    }
+
+    fun claimChapterStarChest(chestId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimChapterStarChest(data.profile, chestId)
+                .onSuccess { message -> _statusBanner.value = message }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Chapter Chest" }
+        }
+    }
+
+    fun claimDailyMission(missionId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimDailyMission(data.profile, missionId)
+                .onSuccess { message -> _statusBanner.value = message }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Daily Mission" }
+        }
+    }
+
+    fun claimDailyBonusCrate() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimDailyBonusCrate(data.profile)
+                .onSuccess { message -> _statusBanner.value = message }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Daily Bonus Crate" }
+        }
+    }
+
+    fun createClan(name: String, tag: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.createClan(data.profile, name, tag)
+                .onSuccess { _statusBanner.value = "Clan created! Rally Rangers for Zord Raids." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Create clan failed" }
+        }
+    }
+
+    fun joinClan(clan: Clan) {
+        viewModelScope.launch {
+            repository.joinClan(clan)
+                .onSuccess { _statusBanner.value = "Joined [${clan.tag}] ${clan.name}!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Join failed" }
+        }
+    }
+
+    fun leaveClan(clan: Clan) {
+        viewModelScope.launch {
+            repository.leaveClan(clan)
+                .onSuccess { _statusBanner.value = "Left clan." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Leave failed" }
+        }
+    }
+
+    fun sendClanChat(text: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val clan = data.activeClan ?: return
+        viewModelScope.launch {
+            repository.sendClanMessage(clan, data.profile, text)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Message failed" }
+        }
+    }
+
+    fun respawnRaidBoss() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val clan = data.activeClan ?: return
+        viewModelScope.launch {
+            repository.respawnClanRaidBoss(clan)
+                .onSuccess { _statusBanner.value = "New Lv.${clan.raidBossLevel + 1} Raid Colossus deployed!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Respawn failed" }
+        }
+    }
+
+    fun contributeToClanZord(useAlloy: Boolean) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val clan = data.activeClan ?: return
+        viewModelScope.launch {
+            repository.contributeToClanZord(clan, data.profile, useAlloy)
+                .onSuccess { power ->
+                    _statusBanner.value = "Clan Zord charged +$power Power! Morphin Pass XP earned."
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Contribution failed" }
+        }
+    }
+
+    fun recordBattleOutcome(
+        summary: BattleResultSummary,
+        cfg: BattleLaunchConfig,
+        raidDamageTotal: Long,
+        onClanBossDefeated: (Boolean) -> Unit = {},
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            when (cfg) {
+                is BattleLaunchConfig.Mission -> {
+                    val m = cfg.mission
+                    repository.recordBattleRewards(
+                        profile = data.profile,
+                        coinsDelta = summary.coinsEarned,
+                        crystalsDelta = summary.crystalsEarned,
+                        keysDelta = summary.keysEarned,
+                        passXpDelta = summary.passXpEarned,
+                        alloysDelta = summary.alloysEarned,
+                        coresDelta = summary.coresEarned,
+                        playerXpDelta = summary.playerXpEarned,
+                        shardTargetId = if (summary.victory) m.rewardShardTargetId else null,
+                        shardAmount = if (summary.victory) m.rewardShardAmount else 0,
+                        isZordShard = m.isZordShardReward,
+                        isMissionVictory = summary.victory && !m.isEvent,
+                        isBattleVictory = summary.victory,
+                        missionId = m.id,
+                        starsEarned = summary.starsEarned,
+                        gemColor = if (summary.victory) m.rewardGemColor else null,
+                        gemTier = if (summary.victory) m.rewardGemTier else null,
+                        gemAmount = if (summary.victory) m.rewardGemAmount else 0,
+                        bonusLowerTierGemAmount = if (summary.victory) m.bonusLowerTierGemAmount else 0,
+                    ).onSuccess { masteryMessage ->
+                        if (masteryMessage != null) {
+                            _statusBanner.value = masteryMessage
+                        }
+                    }
+                }
+                is BattleLaunchConfig.Pvp -> {
+                    repository.recordPvpResult(
+                        profile = data.profile,
+                        opponentName = cfg.opponent.callsign,
+                        opponentRating = cfg.opponent.pvpRating,
+                        victory = summary.victory,
+                        zordUsedId = data.profile.activeZordId,
+                    )
+                }
+                is BattleLaunchConfig.ClanRaid -> {
+                    val dmg = raidDamageTotal.coerceAtLeast(100L)
+                    val combinedCombo = ZordCombinationCatalog.getCombination(data.profile.activeCombinedZordId)
+                        ?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
+                    val zordName = combinedCombo?.name
+                        ?: GameCatalog.getZord(data.profile.activeZordId)?.name
+                        ?: "Megazord"
+                    var bossDefeated = false
+                    repository.recordClanZordRaidStrike(
+                        clanId = cfg.clanId,
+                        profile = data.profile,
+                        zordName = zordName,
+                        damageDealt = dmg,
+                    ).onSuccess { defeated -> bossDefeated = defeated }
+                    onClanBossDefeated(bossDefeated)
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "GameViewModel"
+    }
+}

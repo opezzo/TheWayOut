@@ -1,0 +1,380 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.combat.AbilityFrameAnimationPlaceholder
+import com.example.combat.BattleMode
+import com.example.combat.BattleResultOverlay
+import com.example.combat.BattleState
+import com.example.combat.CombatHitStopFlashOverlay
+import com.example.combat.CombatStageCanvas
+import com.example.combat.RangerCommandDeck
+import com.example.combat.TurnQueueEntry
+import com.example.combat.ZordCommandDeck
+import com.example.combat.rememberCombatImpactState
+import com.example.model.AttackCategory
+import com.example.model.MissionDef
+import com.example.model.MoveRange
+import com.example.model.SupportKind
+import com.example.model.ZordAttackType
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.TextPrimary
+import com.example.viewmodel.CombatViewModel
+import com.example.viewmodel.GameDashboardData
+import kotlinx.coroutines.delay
+
+/**
+ * Combat Hub Shell rendered on [com.example.CombatRoute]: displays the full-screen
+ * Morphin Grid Campaign World Map and Special Ops mission roster.
+ */
+@Composable
+fun CombatScreen(
+    data: GameDashboardData,
+    onLaunchMission: (MissionDef) -> Unit,
+    onClaimChapterChest: (String) -> Unit,
+    onClaimDailyMission: (String) -> Unit = {},
+    onClaimDailyBonusCrate: () -> Unit = {},
+) {
+    BattleHubScreen(
+        data = data,
+        onLaunchMission = onLaunchMission,
+        onClaimChapterChest = onClaimChapterChest,
+        onClaimDailyMission = onClaimDailyMission,
+        onClaimDailyBonusCrate = onClaimDailyBonusCrate,
+    )
+}
+
+/**
+ * Full-screen Active Combat Shell rendered while a turn-based battle is running.
+ * Streamlined into 4 clean zones:
+ * 1. Compact Header Bar (Retreat, Mission Title, Countdown Timer, Auto)
+ * 2. Active Turn Spotlight Banner + Portrait Turn-Order Queue
+ * 3. Expansive Animated Battlefield Stage (Articulated Sprites, Spatial Unit Plates, Direct Tap-to-Target)
+ * 4. Focused Tactical Command Dock (Active Ranger Portrait, EP, Combo, & 3 Ability Cards)
+ */
+@Composable
+fun ActiveCombatScreen(
+    state: BattleState,
+    turnQueue: List<TurnQueueEntry>,
+    onSelectEnemy: (Int) -> Unit,
+    onSelectAlly: (Int) -> Unit = {},
+    onRangerAttack: (AttackCategory) -> Unit,
+    onRangerMove: (Int) -> Unit = { idx ->
+        when (idx) {
+            0 -> onRangerAttack(AttackCategory.PHYSICAL)
+            1 -> onRangerAttack(AttackCategory.MELEE)
+            else -> onRangerAttack(AttackCategory.SPECIAL)
+        }
+    },
+    onUnleashCombo: () -> Unit,
+    onCallZordStrike: () -> Unit,
+    onZordAttack: (ZordAttackType) -> Unit,
+    onToggleAuto: () -> Unit,
+    onTurnTimeout: () -> Unit,
+    onExitBattle: () -> Unit,
+    turnDurationSeconds: Int = CombatViewModel.DEFAULT_TURN_TIMER_SECONDS,
+) {
+    BackHandler { onExitBattle() }
+
+    val totalTurnMs = remember(turnDurationSeconds) { turnDurationSeconds.coerceAtLeast(3) * 1000L }
+    var remainingTurnMs by remember { mutableLongStateOf(totalTurnMs) }
+
+    LaunchedEffect(state.turnNumber, state.activeAllyIndex, state.inZordPhase, state.isPlayerTurn) {
+        remainingTurnMs = totalTurnMs
+    }
+
+    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null
+    LaunchedEffect(
+        isTimerTicking,
+        state.turnNumber,
+        state.activeAllyIndex,
+        state.inZordPhase,
+    ) {
+        if (!isTimerTicking) return@LaunchedEffect
+        val tickMs = 100L
+        while (remainingTurnMs > 0L) {
+            delay(tickMs)
+            remainingTurnMs = (remainingTurnMs - tickMs).coerceAtLeast(0L)
+        }
+        onTurnTimeout()
+    }
+
+    val activeVfx = state.activeVfx
+    val impactState = rememberCombatImpactState(
+        triggerId = activeVfx?.id,
+        kind = activeVfx?.kind,
+        isCrit = activeVfx?.isCrit == true,
+        accentColor = activeVfx?.primaryColor ?: MorphinGold,
+    )
+
+    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result) {
+        if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
+            delay(520L)
+            if (state.inZordPhase) {
+                val zordEp = state.allies.firstOrNull()?.ep ?: 0
+                when {
+                    zordEp >= 100 -> onZordAttack(ZordAttackType.MEGAZORD_FINISHER)
+                    zordEp >= 40 -> onZordAttack(ZordAttackType.BEAM_CANNON)
+                    else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
+                }
+            } else {
+                val active = state.allies.getOrNull(state.activeAllyIndex)
+                val ep = active?.ep ?: 0
+                val stars = active?.unlockedStars ?: 1
+                val moves = active?.moves.orEmpty()
+                if (state.comboGauge >= 100) {
+                    onUnleashCombo()
+                } else if (moves.size >= 5 &&
+                    moves[4].supportKind == SupportKind.ALLY_BUFF &&
+                    stars >= moves[4].unlockStars &&
+                    ep >= moves[4].epCost &&
+                    state.allies.any { it.isAlive && it.hp < (it.maxHp * 0.65f) }
+                ) {
+                    onRangerMove(4)
+                } else if (moves.size >= 4) {
+                    val bestSlot = (3 downTo 0).firstOrNull { idx ->
+                        val m = moves[idx]
+                        stars >= m.unlockStars && ep >= m.epCost
+                    } ?: 0
+                    onRangerMove(bestSlot)
+                } else {
+                    when {
+                        ep >= 40 -> onRangerAttack(AttackCategory.SPECIAL)
+                        ep >= 20 -> onRangerAttack(AttackCategory.MELEE)
+                        else -> onRangerAttack(AttackCategory.PHYSICAL)
+                    }
+                }
+            }
+        }
+    }
+
+    val phaseLabel = when {
+        state.inZordPhase && state.mode == BattleMode.CLAN_RAID -> "ZORD RAID • ${state.zordTurnsRemaining} LEFT"
+        state.inZordPhase && state.isPlayerTurn -> "MEGAZORD TURN"
+        state.isPlayerTurn -> "YOUR TURN"
+        else -> "ENEMY TURN"
+    }
+    val phaseColor = when {
+        !state.isPlayerTurn -> RangerCrimson
+        state.inZordPhase -> MorphinGold
+        else -> DragonEmerald
+    }
+    val timerOverride = when {
+        state.result != null -> "DONE"
+        state.autoBattle -> "AUTO"
+        !state.isPlayerTurn -> "FOE"
+        state.isAnimating -> "HIT"
+        else -> null
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianVoid)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 680.dp)
+                .align(Alignment.Center)
+                .graphicsLayer {
+                    translationX = impactState.shakeX
+                    translationY = impactState.shakeY
+                    scaleX = impactState.impactScale
+                    scaleY = impactState.impactScale
+                }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // 1. Clean Top Navigation & Controls Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                IconButton(
+                    onClick = onExitBattle,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("battle_exit_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Retreat from battle",
+                        tint = TextPrimary,
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = state.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val activeHasAllySupport = state.allies.getOrNull(state.activeAllyIndex)
+                        ?.moves?.any { it.isSupport && it.range == MoveRange.ALLY_SINGLE } == true
+                    Text(
+                        text = if (state.inZordPhase) {
+                            "MEGAZORD ENGAGEMENT"
+                        } else if (activeHasAllySupport) {
+                            "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ALLY OR ENEMY"
+                        } else {
+                            "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ENEMY TO TARGET"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MorphinGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                TurnCountdownHeaderTimer(
+                    remainingMs = remainingTurnMs,
+                    totalMs = totalTurnMs,
+                    isActive = isTimerTicking,
+                    statusOverride = timerOverride,
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (state.autoBattle) MorphinGold else SteelSurface,
+                    border = BorderStroke(1.dp, if (state.autoBattle) MorphinGold else BorderSteel),
+                    onClick = onToggleAuto,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("battle_auto_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = "Auto battle",
+                            tint = if (state.autoBattle) ObsidianVoid else TextPrimary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (state.autoBattle) "AUTO" else "AUTO",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (state.autoBattle) ObsidianVoid else TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // 2. Unmistakable Active Turn Spotlight + Portrait Turn Order Strip
+            TurnIndicatorSystem(
+                turnNumber = state.turnNumber,
+                isPlayerTurn = state.isPlayerTurn,
+                inZordPhase = state.inZordPhase,
+                phaseLabel = phaseLabel,
+                phaseColor = phaseColor,
+                turnQueue = turnQueue,
+            )
+
+            // 3. Expansive Animated Battlefield Stage
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .heightIn(min = 240.dp),
+            ) {
+                CombatStageCanvas(
+                    state = state,
+                    onSelectEnemy = onSelectEnemy,
+                    onSelectAlly = onSelectAlly,
+                    isHitStopped = impactState.isHitStopped,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+                val animResource = activeVfx?.animationResourceName
+                if (activeVfx != null && !animResource.isNullOrBlank()) {
+                    AbilityFrameAnimationPlaceholder(
+                        triggerKey = activeVfx.id,
+                        animationResourceName = animResource,
+                        abilityName = activeVfx.abilityName ?: activeVfx.bannerTitle ?: "Ranger Ability",
+                        effectType = activeVfx.abilityEffectType,
+                        primaryColor = activeVfx.primaryColor,
+                        secondaryColor = activeVfx.secondaryColor,
+                        isHitStopped = impactState.isHitStopped,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                CombatHitStopFlashOverlay(impact = impactState)
+            }
+
+            // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, & Skills)
+            if (state.inZordPhase) {
+                ZordCommandDeck(
+                    state = state,
+                    onZordAttack = onZordAttack,
+                )
+            } else {
+                RangerCommandDeck(
+                    state = state,
+                    onRangerAttack = onRangerAttack,
+                    onRangerMove = onRangerMove,
+                    onUnleashCombo = onUnleashCombo,
+                    onCallZordStrike = onCallZordStrike,
+                )
+            }
+        }
+
+        state.result?.let { summary ->
+            BattleResultOverlay(
+                summary = summary,
+                onContinue = onExitBattle,
+            )
+        }
+    }
+}

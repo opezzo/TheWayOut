@@ -1,0 +1,311 @@
+package com.example.model
+
+import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerBlue
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.ShadowViolet
+
+enum class MaterialFarmType(val label: String, val shortBadge: String) {
+    POWER_COINS("Power Coins", "COINS"),
+    UPGRADE_CORES("Upgrade Cores", "CORES"),
+    XAZORD_CRYSTALS("XAZord Crystals", "XAZORD"),
+    MORPHIN_SUPPLY("Morphin Crystals & Keys", "SUPPLY"),
+}
+
+/**
+ * Dedicated Material Farming Event (for non-Ranger-Crystal resources) hosted in the Events tab.
+ * Uses the exact same daily-limit mechanics (3 runs/day, UTC midnight reset) as Color Crystal Trials.
+ */
+data class MaterialFarmingEventDef(
+    val id: String,
+    val materialType: MaterialFarmType,
+    val title: String,
+    val subtitle: String,
+    val rewardSummary: String,
+    val accentColor: Color,
+    val maxDailyRuns: Int = ColorCrystalTrialCatalog.MAX_DAILY_RUNS_PER_TRIAL,
+    val missionDef: MissionDef,
+)
+
+/**
+ * Permanent, repeatable Post-Event Character Crystal Farming mission unlocked after clearing
+ * a Character Event Campaign (e.g. In Space Blue or Ninjor).
+ * Features a dedicated separate reward pool and a daily completion limit (UTC midnight reset).
+ */
+data class PostEventFarmingMissionDef(
+    val id: String,
+    val eventCampaignId: String,
+    val requiredClearMissionId: String,
+    val featuredRangerId: String,
+    val title: String,
+    val subtitle: String,
+    val rewardPoolLabel: String,
+    val accentColor: Color,
+    val maxDailyRuns: Int = ColorCrystalTrialCatalog.MAX_DAILY_RUNS_PER_TRIAL,
+    val missionDef: MissionDef,
+)
+
+object MaterialFarmingCatalog {
+
+    const val SPACE_SILVER_FARM_MISSION_ID = "post_event_farm_in_space_silver"
+    const val NINJOR_FARM_MISSION_ID = "post_event_farm_mmpr_ninjor"
+
+    val materialEvents: List<MaterialFarmingEventDef> = listOf(
+        MaterialFarmingEventDef(
+            id = "mat_farm_power_coins",
+            materialType = MaterialFarmType.POWER_COINS,
+            title = "Angel Grove Treasury Vault",
+            subtitle = "6v6 Grid • High-yield Power Coin reserve raid",
+            rewardSummary = "+950 Power Coins • +15 Crystals • +80 Pass XP",
+            accentColor = MorphinGold,
+            missionDef = MissionDef(
+                id = "mat_farm_power_coins",
+                title = "Angel Grove Treasury Vault",
+                subtitle = "Material Event • Power Coin Vault Defense",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 320,
+                enemies = listOf(
+                    EnemyTemplate("mf_coin_1", "Vault Putty Guard", false, 520, 74, 34, 84, MorphinGold, OpponentTier.MINOR),
+                    EnemyTemplate("mf_coin_2", "Gilded Cogsman", false, 640, 86, 44, 90, MorphinGold, OpponentTier.MAJOR),
+                    EnemyTemplate("mf_coin_3", "Vault Putty Striker", false, 520, 76, 34, 86, RangerCrimson, OpponentTier.MINOR),
+                    EnemyTemplate("mf_coin_4", "Coin Drone Alpha", false, 480, 82, 30, 94, CyberCyan, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 950,
+                rewardCrystals = 15,
+                rewardKeys = 0,
+                rewardPassXp = 80,
+                rewardAlloys = 0,
+                rewardCores = 2,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+            ),
+        ),
+        MaterialFarmingEventDef(
+            id = "mat_farm_upgrade_cores",
+            materialType = MaterialFarmType.UPGRADE_CORES,
+            title = "Command Center Core Foundry",
+            subtitle = "6v6 Grid • Harvest Upgrade Cores for Gear Tiers",
+            rewardSummary = "+8 Upgrade Cores • +260 Coins • +85 Pass XP",
+            accentColor = CyberCyan,
+            missionDef = MissionDef(
+                id = "mat_farm_upgrade_cores",
+                title = "Command Center Core Foundry",
+                subtitle = "Material Event • Upgrade Core Refinery",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 390,
+                enemies = listOf(
+                    EnemyTemplate("mf_core_1", "Foundry Krybot A", false, 600, 84, 42, 88, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("mf_core_2", "Core Sentinel", false, 780, 96, 52, 92, RangerBlue, OpponentTier.MAJOR),
+                    EnemyTemplate("mf_core_3", "Foundry Krybot B", false, 600, 84, 42, 90, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("mf_core_4", "Arc Disruptor", false, 540, 92, 36, 98, ShadowViolet, OpponentTier.MINOR),
+                    EnemyTemplate("mf_core_5", "Plasma Turret", false, 560, 94, 38, 95, MorphinGold, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 260,
+                rewardCrystals = 15,
+                rewardKeys = 0,
+                rewardPassXp = 85,
+                rewardAlloys = 0,
+                rewardCores = 8,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+            ),
+        ),
+        MaterialFarmingEventDef(
+            id = "mat_farm_xazord_crystals",
+            materialType = MaterialFarmType.XAZORD_CRYSTALS,
+            title = "XAZord Crystal Quarry",
+            subtitle = "6v6 Grid • Mine XAZord Crystals for Zord Ranks 1–100 & Passives",
+            rewardSummary = "+10 XAZord Crystals • +300 Coins • +95 Pass XP",
+            accentColor = DragonEmerald,
+            missionDef = MissionDef(
+                id = "mat_farm_xazord_crystals",
+                title = "XAZord Crystal Quarry",
+                subtitle = "Material Event • XAZord Crystal Extraction",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 480,
+                enemies = listOf(
+                    EnemyTemplate("mf_xaz_1", "Quarry Tyrannodrone", false, 700, 92, 48, 88, DragonEmerald, OpponentTier.MINOR),
+                    EnemyTemplate("mf_xaz_2", "XAZord Colossus Drone", false, 920, 108, 58, 94, MorphinGold, OpponentTier.MAJOR),
+                    EnemyTemplate("mf_xaz_3", "Quarry Excavator", false, 700, 92, 48, 90, DragonEmerald, OpponentTier.MINOR),
+                    EnemyTemplate("mf_xaz_4", "Seismic Gunner", false, 620, 102, 40, 98, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("mf_xaz_5", "Alloy Warden", false, 680, 98, 46, 96, RangerCrimson, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 300,
+                rewardCrystals = 15,
+                rewardKeys = 0,
+                rewardPassXp = 95,
+                rewardAlloys = 10,
+                rewardCores = 2,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+            ),
+        ),
+        MaterialFarmingEventDef(
+            id = "mat_farm_supply_cache",
+            materialType = MaterialFarmType.MORPHIN_SUPPLY,
+            title = "Morphin Grid Supply Run",
+            subtitle = "6v6 Grid • Secure Morphin Crystals & Supply Pod Keys",
+            rewardSummary = "+75 Morphin Crystals • +1 Supply Key • +240 Coins",
+            accentColor = ShadowViolet,
+            missionDef = MissionDef(
+                id = "mat_farm_supply_cache",
+                title = "Morphin Grid Supply Run",
+                subtitle = "Material Event • Supply Pod Convoy Recovery",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 540,
+                enemies = listOf(
+                    EnemyTemplate("mf_sup_1", "Dark Quantron A", false, 760, 98, 50, 92, ShadowViolet, OpponentTier.MAJOR),
+                    EnemyTemplate("mf_sup_2", "Convoy Raider Boss", false, 1020, 114, 62, 96, RangerCrimson, OpponentTier.BOSS),
+                    EnemyTemplate("mf_sup_3", "Dark Quantron B", false, 760, 98, 50, 94, ShadowViolet, OpponentTier.MAJOR),
+                    EnemyTemplate("mf_sup_4", "Grid Jammer", false, 640, 106, 44, 102, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("mf_sup_5", "Orbital Sniper", false, 640, 110, 42, 104, MorphinGold, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 240,
+                rewardCrystals = 75,
+                rewardKeys = 1,
+                rewardPassXp = 100,
+                rewardAlloys = 2,
+                rewardCores = 3,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+            ),
+        ),
+    )
+
+    /**
+     * Permanent, repeatable Post-Event Ranger Crystal Farming Missions for In Space Silver & Ninjor.
+     * Separate reward pools from the main campaigns; permanently unlocked upon clearing each event's
+     * final stage, subject to a daily completion limit (3/day, UTC reset).
+     */
+    val postEventFarmingMissions: List<PostEventFarmingMissionDef> = listOf(
+        PostEventFarmingMissionDef(
+            id = SPACE_SILVER_FARM_MISSION_ID,
+            eventCampaignId = SpecialCampaignCatalog.CAMPAIGN_ID,
+            requiredClearMissionId = SpecialCampaignCatalog.FINAL_UNLOCK_MISSION_ID,
+            featuredRangerId = SpecialCampaignCatalog.FEATURED_RANGER_ID,
+            title = "Space Silver Crystal Conduit",
+            subtitle = "Permanent Post-Event Farm • KO-35 Silverizer Solar Crystal Pool",
+            rewardPoolLabel = "+3 Gold MD • +2 Gold SM • +4 Space Silver Shards • +260 Coins",
+            accentColor = CyberCyan,
+            missionDef = MissionDef(
+                id = SPACE_SILVER_FARM_MISSION_ID,
+                title = "Space Silver Crystal Conduit",
+                subtitle = "Post-Event Farm • In Space Silver Crystal Reserve",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 480,
+                enemies = listOf(
+                    EnemyTemplate("pe_sv_1", "Quantron Interceptor", false, 650, 90, 46, 92, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("pe_sv_2", "Psycho Silver Echo", false, 980, 114, 58, 102, Color(0xFFE2E8F0), OpponentTier.BOSS),
+                    EnemyTemplate("pe_sv_3", "Quantron Lancer", false, 650, 90, 46, 94, RangerBlue, OpponentTier.MINOR),
+                    EnemyTemplate("pe_sv_4", "Craterite Marksman", false, 590, 98, 40, 98, ShadowViolet, OpponentTier.MINOR),
+                    EnemyTemplate("pe_sv_5", "Dark Fortress Drone", false, 590, 96, 42, 96, MorphinGold, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 260,
+                rewardCrystals = 20,
+                rewardKeys = 0,
+                rewardPassXp = 95,
+                rewardAlloys = 1,
+                rewardCores = 2,
+                rewardShardTargetId = SpecialCampaignCatalog.FEATURED_RANGER_ID,
+                rewardShardAmount = 4,
+                isZordShardReward = false,
+                rewardGemColor = GemColor.GOLD,
+                rewardGemTier = GemTier.MEDIUM,
+                rewardGemAmount = 3,
+                bonusLowerTierGemAmount = 2,
+            ),
+        ),
+        PostEventFarmingMissionDef(
+            id = NINJOR_FARM_MISSION_ID,
+            eventCampaignId = SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID,
+            requiredClearMissionId = SpecialCampaignCatalog.NINJOR_FINAL_MISSION_ID,
+            featuredRangerId = SpecialCampaignCatalog.NINJOR_RANGER_ID,
+            title = "Ninjor Temple Crystal Vault",
+            subtitle = "Permanent Post-Event Farm • Desert Temple Cobalt Crystal Pool",
+            rewardPoolLabel = "+3 Cobalt LG • +2 Cobalt MD • +4 Ninjor Shards • +280 Coins",
+            accentColor = CyberCyan,
+            missionDef = MissionDef(
+                id = NINJOR_FARM_MISSION_ID,
+                title = "Ninjor Temple Crystal Vault",
+                subtitle = "Post-Event Farm • Ninjor Sacred Crystal Reserve",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 560,
+                enemies = listOf(
+                    EnemyTemplate("pe_nj_1", "Tengu Temple Guard", false, 720, 96, 48, 94, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("pe_nj_2", "Rito Shadow General", false, 1080, 118, 60, 98, RangerCrimson, OpponentTier.BOSS),
+                    EnemyTemplate("pe_nj_3", "Tengu Blade Wing", false, 720, 96, 48, 96, CyberCyan, OpponentTier.MINOR),
+                    EnemyTemplate("pe_nj_4", "Temple Tengu Marksman", false, 640, 104, 42, 102, MorphinGold, OpponentTier.MINOR),
+                    EnemyTemplate("pe_nj_5", "Putty Temple Warden", false, 700, 98, 52, 92, ShadowViolet, OpponentTier.MAJOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 280,
+                rewardCrystals = 25,
+                rewardKeys = 0,
+                rewardPassXp = 100,
+                rewardAlloys = 1,
+                rewardCores = 2,
+                rewardShardTargetId = SpecialCampaignCatalog.NINJOR_RANGER_ID,
+                rewardShardAmount = 4,
+                isZordShardReward = false,
+                rewardGemColor = GemColor.BLUE,
+                rewardGemTier = GemTier.LARGE,
+                rewardGemAmount = 3,
+                bonusLowerTierGemAmount = 2,
+            ),
+        ),
+    )
+
+    fun findMaterialEvent(missionId: String): MaterialFarmingEventDef? =
+        materialEvents.find { it.missionDef.id == missionId }
+
+    fun findPostEventFarm(missionId: String): PostEventFarmingMissionDef? =
+        postEventFarmingMissions.find { it.missionDef.id == missionId }
+
+    fun postEventFarmForCampaign(eventCampaignId: String): PostEventFarmingMissionDef? =
+        postEventFarmingMissions.find { it.eventCampaignId == eventCampaignId }
+
+    fun isPostEventFarmUnlocked(
+        farm: PostEventFarmingMissionDef,
+        missionStars: Map<String, Long>,
+    ): Boolean = (missionStars[farm.requiredClearMissionId] ?: 0L) >= 1L
+
+    fun isDailyLimitedFarmingMission(missionId: String): Boolean =
+        ColorCrystalTrialCatalog.findByMissionId(missionId) != null ||
+            findMaterialEvent(missionId) != null ||
+            findPostEventFarm(missionId) != null
+
+    fun maxDailyRunsFor(missionId: String): Int =
+        findMaterialEvent(missionId)?.maxDailyRuns
+            ?: findPostEventFarm(missionId)?.maxDailyRuns
+            ?: ColorCrystalTrialCatalog.MAX_DAILY_RUNS_PER_TRIAL
+
+    fun runsRemainingToday(
+        profile: PlayerProfile,
+        missionId: String,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Int {
+        val maxRuns = maxDailyRunsFor(missionId)
+        val used = ColorCrystalTrialCatalog.runsUsedToday(profile, missionId, todayKey)
+        return (maxRuns - used).coerceAtLeast(0)
+    }
+
+    fun canRunToday(
+        profile: PlayerProfile,
+        missionId: String,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Boolean = runsRemainingToday(profile, missionId, todayKey) > 0
+}
