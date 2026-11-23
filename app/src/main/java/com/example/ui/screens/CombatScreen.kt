@@ -113,6 +113,9 @@ fun ActiveCombatScreen(
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
+    onNextTowerFloor: (() -> Unit)? = null,
+    isAdvancingTowerFloor: Boolean = false,
+    towerAdvanceError: String? = null,
     turnDurationSeconds: Int = CombatViewModel.DEFAULT_TURN_TIMER_SECONDS,
 ) {
     BackHandler { onExitBattle() }
@@ -378,6 +381,9 @@ fun ActiveCombatScreen(
             BattleResultOverlay(
                 summary = summary,
                 onContinue = onExitBattle,
+                onNextTowerFloor = onNextTowerFloor,
+                isAdvancingTowerFloor = isAdvancingTowerFloor,
+                towerAdvanceError = towerAdvanceError,
             )
         }
     }

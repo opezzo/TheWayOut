@@ -1113,17 +1113,19 @@ object TeamSynergyEngine {
 object ZordSynergyCatalog {
 
     private val assignedPilotsByZord: Map<String, List<String>> = mapOf(
-        "zord_dino_megazord" to listOf("mmpr_red", "mmpr_blue", "mmpr_white"),
+        "zord_dino_megazord" to listOf("mmpr_red", "mmpr_blue", "mmpr_pink", "mmpr_white"),
         "zord_dragonzord" to listOf("mmpr_green", "mmpr_white"),
         "zord_thundersaurus" to listOf("dino_red", "dino_yellow", "dino_black", "dino_white"),
         "zord_delta_squad" to listOf("spd_red", "spd_blue", "spd_shadow", "spd_green"),
         "zord_solaris_titan" to listOf("mystic_gold", "mystic_red", "mystic_green", "mystic_blue"),
         "zord_shogun_megazord" to listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black", "mmpr_ninjor"),
+        "zord_white_falcon" to listOf("mmpr_white", "mmpr_ninjor", "mmpr_pink"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
+        "zord_white_falcon" -> 104
         "zord_delta_squad" -> 96
         "zord_dragonzord" -> 92
         "zord_shogun_megazord" -> 90
@@ -1207,11 +1209,12 @@ object ZordSynergyCatalog {
         val chassis = (owned?.chassisTier ?: 1L).toInt()
         val rankScale = ZordMasteryCatalog.rankStatScale(lvl)
         val zordPassives = ZordMasteryCatalog.evaluatePassives(def.id, owned)
+        val starPrestige = ZordStarAndPrestigeCatalog.evaluateBonuses(def.id, owned)
 
-        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f)).roundToInt()
-        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f)).roundToInt()
-        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f)).roundToInt()
-        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4)
+        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f) * starPrestige.hpMultiplier).roundToInt()
+        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f) * starPrestige.atkMultiplier).roundToInt()
+        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f) * starPrestige.defMultiplier).roundToInt()
+        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4) + starPrestige.spdBonus
 
         val hp = (rawHp * (1f + (passive?.hpBonusPct ?: 0f) + zordPassives.hpBonusPct)).roundToInt()
         val atk = (rawAtk * (1f + (passive?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct)).roundToInt()

@@ -72,6 +72,7 @@ data class ProfileStatsSnapshot(
     val eventRangersUnlocked: Int,
     val hasInSpaceBlue: Boolean,
     val hasNinjor: Boolean,
+    val hasPinkMmpr: Boolean = false,
     val totalColorCrystals: Long,
     val highestTowerFloor: Int = 0,
     val towerScore: Long = 0L,
@@ -143,6 +144,13 @@ object ProfileCatalog {
             unlockHint = "Complete the Ninjor Event Campaign",
             accentColor = MorphinGold,
             isUnlocked = { it.hasNinjor },
+        ),
+        ProfileTitleDef(
+            id = "title_ptera_archer",
+            label = "Pterodactyl Heart Archer",
+            unlockHint = "Complete the MMPR Pink Event Campaign",
+            accentColor = Color(0xFFEC4899),
+            isUnlocked = { it.hasPinkMmpr },
         ),
         ProfileTitleDef(
             id = "title_tower_challenger",
@@ -232,6 +240,19 @@ object ProfileCatalog {
             accentColor = CyberCyan,
             pattern = PlatePatternStyle.TEMPLE_SCROLL,
             isUnlocked = { it.hasNinjor },
+        ),
+        ProfilePlateDef(
+            id = "plate_pink_ptera",
+            name = "Pterodactyl Power Bow Crest",
+            subtitle = "Radiant rose-pink & white diamond banner from the MMPR Pink Event",
+            unlockHint = "Complete the MMPR Pink Event Campaign",
+            gradientStart = Color(0xFF2E071B),
+            gradientMid = Color(0xFF831843),
+            gradientEnd = Color(0xFF1F0916),
+            borderColor = Color(0xFFEC4899),
+            accentColor = Color.White,
+            pattern = PlatePatternStyle.COMMAND_GRID,
+            isUnlocked = { it.hasPinkMmpr },
         ),
         ProfilePlateDef(
             id = "plate_delta_grid",
@@ -393,6 +414,7 @@ object ProfileCatalog {
         }
         val hasInSpaceBlue = unlockedRangers.any { it.rangerId == "in_space_blue" }
         val hasNinjor = unlockedRangers.any { it.rangerId == "mmpr_ninjor" }
+        val hasPinkMmpr = unlockedRangers.any { it.rangerId == "mmpr_pink" }
         val eventRangersUnlocked = unlockedRangers.count { it.rangerId in SpecialCampaignCatalog.eventRangerIds }
 
         val battlesWon = maxOf(profile.totalBattlesWon, profile.completedMissions).toInt()
@@ -418,6 +440,7 @@ object ProfileCatalog {
             eventRangersUnlocked = eventRangersUnlocked,
             hasInSpaceBlue = hasInSpaceBlue,
             hasNinjor = hasNinjor,
+            hasPinkMmpr = hasPinkMmpr,
             totalColorCrystals = totalColorCrystals,
             highestTowerFloor = highestTowerFloor,
             towerScore = BattleTowerCatalog.computeBattleTowerScore(profile),

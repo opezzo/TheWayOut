@@ -147,6 +147,16 @@ interface GameDataRepository {
         mode: String,
     ): Result<Unit>
 
+    suspend fun upgradeZordStar(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+    ): Result<String>
+
+    suspend fun prestigeZord(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+    ): Result<String>
+
     suspend fun upgradeZordPassive(
         profile: PlayerProfile,
         owned: OwnedZord,
@@ -168,6 +178,10 @@ interface GameDataRepository {
         profile: PlayerProfile,
         trackId: SeasonPassTrackId = BattlePassCatalog.activeTrack(profile),
     ): Result<Int>
+    suspend fun claimAllPassRewards(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId = BattlePassCatalog.activeTrack(profile),
+    ): Result<String>
     suspend fun claimPassAct(
         profile: PlayerProfile,
         actId: String,

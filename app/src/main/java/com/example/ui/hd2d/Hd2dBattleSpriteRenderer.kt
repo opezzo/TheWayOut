@@ -489,7 +489,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             px(13, 2 + bob, palette.mouthSilver)
             run(10, 13, 3 + bob, Color.White)
         }
-        Hd2dHelmetStyle.PTERA_CREST -> {
+        Hd2dHelmetStyle.PTERA_CREST, Hd2dHelmetStyle.MMPR_PTERA -> {
             run(7, 10, 2 + bob, Color.White)
             run(8, 12, 3 + bob, palette.highlight)
         }
@@ -1020,6 +1020,23 @@ private fun drawHd2dPixelWeapon(
             px(handX + 6, handY - 5, Color(0xFFFFF59D))
             px(handX + 6, handY - 6, Color.White)
             if (isActing) px(handX + 7, handY - 7, glow)
+        }
+        Hd2dWeaponStyle.POWER_BOW -> {
+            // Iconic Pink & White MMPR Power Bow with glowing energy arrow
+            px(handX + 1, handY - 3, Color.White)
+            px(handX + 2, handY - 2, Color(0xFFEC4899))
+            px(handX + 2, handY - 1, Color.White)
+            px(handX + 2, handY, Color(0xFFEC4899))
+            px(handX + 2, handY + 1, Color.White)
+            px(handX + 1, handY + 2, Color.White)
+            // Drawn bowstring & pink laser arrow
+            px(handX, handY - 1, glow)
+            px(handX + 3, handY - 1, Color.White)
+            px(handX + 4, handY - 1, glow)
+            if (isActing) {
+                px(handX + 5, handY - 1, Color.White)
+                px(handX + 6, handY - 1, glow)
+            }
         }
         else -> {
             // Heroic Power Sword / Shadow Saber / Ninja Katana diagonal blade

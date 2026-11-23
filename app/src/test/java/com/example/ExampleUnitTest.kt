@@ -91,10 +91,11 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(32, GameCatalog.rangers.size)
+        assertEquals(33, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
+        assertNotNull(GameCatalog.getRanger("mmpr_pink"))
         // Verify all 6 seasonal Rangers exist with full 5-move kits (4 offensive + 1 Support)
         listOf("mmpr_blue", "dino_yellow", "spd_blue", "ninja_yellow", "mystic_green", "in_space_red").forEach { id ->
             val ranger = GameCatalog.getRanger(id)
@@ -103,7 +104,7 @@ class ExampleUnitTest {
             assertEquals(MoveStyle.SUPPORT, ranger.moves[4].style)
         }
         assertEquals(7, GameCatalog.comboAttacks.size)
-        assertEquals(6, GameCatalog.zords.size)
+        assertEquals(7, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }
@@ -1340,8 +1341,9 @@ class ExampleUnitTest {
             assertTrue(r5.powerContribution > r1.powerContribution)
         }
 
-        // 6 Seasonal Supply Pods (one per season)
-        assertEquals(RangerSeason.entries.size, SeasonalPodCatalog.pods.size)
+        // 9 Seasonal Supply Pod definitions (7 enabled active pods; Jungle Fury & Zeo disabled)
+        assertEquals(RangerSeason.entries.size, SeasonalPodCatalog.allPodDefinitions.size)
+        assertEquals(7, SeasonalPodCatalog.pods.size)
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
@@ -1599,7 +1601,7 @@ class ExampleUnitTest {
     @Test
     fun materialFarmingEventsAndPermanentPostEventFarmsEnforceUnlockAndDailyLimits() = runTest {
         assertEquals(4, MaterialFarmingCatalog.materialEvents.size)
-        assertEquals(2, MaterialFarmingCatalog.postEventFarmingMissions.size)
+        assertEquals(3, MaterialFarmingCatalog.postEventFarmingMissions.size)
 
         val spaceBlueFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID)!!
         val ninjorFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID)!!

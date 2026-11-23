@@ -148,6 +148,7 @@ fun BattlePassScreen(
     onClaimRank: (Int, SeasonPassTrackId) -> Unit,
     onClaimPrestige: (SeasonPassTrackId) -> Unit,
     onClaimAct: (String) -> Unit,
+    onClaimAllTrack: (SeasonPassTrackId) -> Unit = {},
     onPurchaseOffering: (String) -> Unit,
     onEquipSuit: (String, String) -> Unit,
 ) {
@@ -180,15 +181,18 @@ fun BattlePassScreen(
     val prestigeStatus = remember(trackXp, profile.claimedPassTiers, viewedTrackId) {
         BattlePassCatalog.prestigeStatus(trackXp, profile.claimedPassTiers, viewedTrackId)
     }
+    val claimableBaseRanks = remember(profile.passXp, profile.passXpByTrack, profile.claimedPassTiers, viewedTrackId) {
+        BattlePassCatalog.claimableBaseRanksForTrack(profile, viewedTrackId)
+    }
+    val claimablePrestigeRanks = remember(profile.passXp, profile.passXpByTrack, profile.claimedPassTiers, viewedTrackId) {
+        BattlePassCatalog.claimablePrestigeRanksForTrack(profile, viewedTrackId)
+    }
     val actProgressList = remember(profile, data.rangers, data.zords) {
         BattlePassCatalog.acts.map { act ->
             BattlePassCatalog.evaluateActProgress(act, profile, data.rangers, data.zords)
         }
     }
-    val claimableMilestonesCount = remember(milestoneProgressList, prestigeStatus) {
-        milestoneProgressList.count { (_, p) -> p.isClaimable } +
-            if (prestigeStatus.nextClaimableRank != null) 1 else 0
-    }
+    val claimableMilestonesCount = claimableBaseRanks.size + claimablePrestigeRanks.size
     val claimableActsCount = remember(actProgressList) {
         actProgressList.count { it.isCompleted && !it.isClaimed }
     }
@@ -208,14 +212,14 @@ fun BattlePassScreen(
             .background(ObsidianVoid)
             .testTag("battle_pass_screen"),
     ) {
-        // Season Pass Header + Active Track Banner
+        // Compact Season Pass Header + Active Track Banner (138.dp height for maximum content viewport)
         Card(
-            shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+            shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),
             border = BorderStroke(1.5.dp, viewedTrackId.accentColor.copy(alpha = 0.85f)),
             colors = CardDefaults.cardColors(containerColor = MetallicGunmetal),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(modifier = Modifier.height(210.dp)) {
+            Box(modifier = Modifier.height(138.dp)) {
                 Image(
                     painter = painterResource(id = R.drawable.img_morphin_pass_banner),
                     contentDescription = "Season Pass Banner",
@@ -228,7 +232,7 @@ fun BattlePassScreen(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    ObsidianVoid.copy(alpha = 0.62f),
+                                    ObsidianVoid.copy(alpha = 0.68f),
                                     MetallicGunmetal.copy(alpha = 0.90f),
                                     ObsidianVoid.copy(alpha = 0.97f),
                                 ),
@@ -239,7 +243,7 @@ fun BattlePassScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
@@ -250,6 +254,7 @@ fun BattlePassScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f),
                         ) {
                             IconButton(
                                 onClick = onBack,
@@ -263,16 +268,38 @@ fun BattlePassScreen(
                                     tint = MorphinGold,
                                 )
                             }
-                            Surface(
-                                color = viewedTrackId.accentColor,
-                                shape = RoundedCornerShape(6.dp),
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Surface(
+                                        color = viewedTrackId.accentColor,
+                                        shape = RoundedCornerShape(5.dp),
+                                    ) {
+                                        Text(
+                                            text = if (isViewingActiveTrack) "ACTIVE PASS" else "PREVIEW TRACK",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = ObsidianVoid,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = viewedTrackId.title.uppercase(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = viewedTrackId.accentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 Text(
-                                    text = if (isViewingActiveTrack) "ACTIVE SEASON PASS" else "PREVIEW TRACK",
+                                    text = viewedTrackId.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = ObsidianVoid,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    color = MetallicSilver,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -284,15 +311,15 @@ fun BattlePassScreen(
                             modifier = Modifier.testTag("grid_creds_balance"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Stars,
                                     contentDescription = "Grid Creds",
                                     tint = RangerYellow,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = "${profile.gridCreds} CREDS",
@@ -304,23 +331,8 @@ fun BattlePassScreen(
                         }
                     }
 
-                    // Bottom Track Progress & Next Milestone Meter
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            text = viewedTrackId.title.uppercase(),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = viewedTrackId.accentColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = viewedTrackId.subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MetallicSilver,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    // Bottom Compact Track Progress & Next Milestone Meter
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -332,7 +344,7 @@ fun BattlePassScreen(
                                 } else {
                                     "RANK $currentRank / ${BattlePassCatalog.MAX_BASE_RANK} • $trackXp / ${BattlePassCatalog.MAX_BASE_XP} XP"
                                 },
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -351,8 +363,8 @@ fun BattlePassScreen(
                             trackColor = MetallicAlloy,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
                                 .testTag("battle_pass_season_progress_bar"),
                         )
 
@@ -384,6 +396,8 @@ fun BattlePassScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = DragonEmerald,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -391,42 +405,84 @@ fun BattlePassScreen(
             }
         }
 
-        // Track Selector Strip + Single-Active-Pass Toggle
+        // Compact Track Selector Strip + Single-Active-Pass Toggle + Prominent CLAIM ALL Button
         Surface(
             color = MetallicGunmetal,
             border = BorderStroke(1.dp, BorderSteel),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SeasonPassTrackId.entries.forEach { track ->
-                        val isViewed = track == viewedTrackId
-                        val isActiveXp = track == activeTrackId
-                        FilterChip(
-                            selected = isViewed,
-                            onClick = { viewedTrackId = track },
-                            label = {
-                                Text(
-                                    text = if (isActiveXp) "${track.shortLabel} ★" else track.shortLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SeasonPassTrackId.entries.forEach { track ->
+                            val isViewed = track == viewedTrackId
+                            val isActiveXp = track == activeTrackId
+                            FilterChip(
+                                selected = isViewed,
+                                onClick = { viewedTrackId = track },
+                                label = {
+                                    Text(
+                                        text = if (isActiveXp) "${track.shortLabel} ★" else track.shortLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = track.accentColor,
+                                    selectedLabelColor = ObsidianVoid,
+                                    containerColor = CommandDeck,
+                                    labelColor = TextSecondary,
+                                ),
+                                modifier = Modifier.testTag("pass_track_chip_${track.id}"),
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Button(
+                        onClick = { onClaimAllTrack(viewedTrackId) },
+                        enabled = claimableMilestonesCount > 0,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DragonEmerald,
+                            contentColor = ObsidianVoid,
+                            disabledContainerColor = CommandDeck,
+                            disabledContentColor = TextSecondary,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("pass_claim_all_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (claimableMilestonesCount > 0) {
+                                "CLAIM ALL ($claimableMilestonesCount)"
+                            } else {
+                                "CLAIM ALL"
                             },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = track.accentColor,
-                                selectedLabelColor = ObsidianVoid,
-                                containerColor = CommandDeck,
-                                labelColor = TextSecondary,
-                            ),
-                            modifier = Modifier.testTag("pass_track_chip_${track.id}"),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -454,9 +510,11 @@ fun BattlePassScreen(
                     }
                 } else {
                     Text(
-                        text = "Single Active Pass Policy: Earned Season Standing flows exclusively into ${activeTrackId.title}. Switch tracks anytime without losing progress.",
+                        text = "Active XP Track: ${activeTrackId.title} • Switch anytime without losing progress.",
                         style = MaterialTheme.typography.labelSmall,
                         color = CyberCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }

@@ -90,6 +90,10 @@ data class ArchetypeProfile(
 
     val isDual: Boolean get() = secondary != null
 
+    val priority: CombatArchetype get() = primary
+
+    fun summaryLabel(): String = compactLabel
+
     val compactLabel: String
         get() = if (secondary != null) {
             "${primary.shortCode}/${secondary.shortCode}"
@@ -412,6 +416,9 @@ object ArchetypeCatalog {
         // Jungle Fury & Zeo Battle Tower Champions
         "jungle_purple" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
         "zeo_gold" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
+
+        // MMPR Event Ranger
+        "mmpr_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
     )
 
     private val zordProfiles: Map<String, ArchetypeProfile> = mapOf(
@@ -421,7 +428,9 @@ object ArchetypeCatalog {
         "zord_delta_squad" to ArchetypeProfile(CombatArchetype.MARKSMAN),
         "zord_solaris_titan" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
         "zord_shogun_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "zord_white_falcon" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
         "combo_mega_dragonzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "combo_shogun_megafalconzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
     )
 
     /** Curated Special Bosses that execute Archetype Phase Transitions mid-battle. */

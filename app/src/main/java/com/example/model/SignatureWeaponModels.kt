@@ -635,6 +635,23 @@ object SignatureWeaponCatalog {
             startEpBonus = 12,
             accentColor = MorphinGold,
         ),
+
+        // MMPR Event Signature Weapon
+        SignatureWeaponDef(
+            id = "wpn_mmpr_pink",
+            rangerId = "mmpr_pink",
+            name = "Power Bow",
+            archetype = "Aero-Laser Recurve Bow",
+            passiveTitle = "Ptera Bullseye",
+            passiveDescription = "Increases ranged precision, critical arrow damage, and opening Morphin EP.",
+            baseAtkBonus = 28,
+            baseHpBonus = 84,
+            baseDefBonus = 12,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 8,
+            startEpBonus = 8,
+            accentColor = Color(0xFFEC4899),
+        ),
     )
 
     private val weaponsByRangerId: Map<String, SignatureWeaponDef> = allWeapons.associateBy { it.rangerId }

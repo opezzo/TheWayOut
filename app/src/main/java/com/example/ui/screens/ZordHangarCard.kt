@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Star
 import com.example.combat.ZordArtPreview
 import com.example.model.ArchetypeCatalog
 import com.example.model.GameCatalog
@@ -49,6 +50,7 @@ import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordSkill
+import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.theme.BorderSteel
@@ -101,6 +103,16 @@ fun ZordHangarCard(
     val combinationsInvolving = remember(def.id) { ZordCombinationCatalog.combinationsInvolving(def.id) }
     val shardStatus = remember(def.id, owned) { ZordMasteryCatalog.evaluateShardCollection(def, owned) }
     val zordArchetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
+    val starPrestigeBonus = remember(def.id, owned) { ZordStarAndPrestigeCatalog.evaluateBonuses(def.id, owned) }
+    val starColor = remember(starPrestigeBonus.prestigeLevel) {
+        ZordStarAndPrestigeCatalog.starColorForPrestige(starPrestigeBonus.prestigeLevel)
+    }
+    val nextStarCost = remember(starPrestigeBonus.stars) {
+        ZordStarAndPrestigeCatalog.starUpgradeCost(starPrestigeBonus.stars)
+    }
+    val prestigeCoinCost = remember(starPrestigeBonus.prestigeLevel) {
+        ZordStarAndPrestigeCatalog.prestigeCoinCost(starPrestigeBonus.prestigeLevel)
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
@@ -356,30 +368,134 @@ fun ZordHangarCard(
                         )
                     }
 
-                    // Continuous Duplicate Zord Shard Passive Enhancement Readout
+                    // 5-Star & Prestige Zord Shard Progression Panel
                     if (unlocked) {
                         Surface(
-                            color = ObsidianVoid.copy(alpha = 0.78f),
+                            color = ObsidianVoid.copy(alpha = 0.84f),
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (shardStatus.duplicateShards > 0L) CyberCyan.copy(alpha = 0.7f) else BorderSteel,
+                                color = if (starPrestigeBonus.prestigeLevel > 0) starColor.copy(alpha = 0.85f) else MorphinGold.copy(alpha = 0.65f),
                             ),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("zord_duplicate_shard_boost_${def.id}"),
+                                .testTag("zord_star_prestige_panel_${def.id}"),
                         ) {
-                            Text(
-                                text = if (shardStatus.duplicateShards > 0L) {
-                                    "Duplicate ${def.name} Shards (${shardStatus.duplicateShards}): +${"%.1f".format(shardStatus.duplicatePassiveBonusPct * 100f)}% continuous passive potency (smooth diminishing returns)"
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        (1..ZordStarAndPrestigeCatalog.MAX_ZORD_STARS).forEach { idx ->
+                                            val filled = idx <= starPrestigeBonus.stars
+                                            Icon(
+                                                imageVector = Icons.Filled.Star,
+                                                contentDescription = "Star $idx",
+                                                tint = if (filled) starColor else BorderSteel.copy(alpha = 0.45f),
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "${starPrestigeBonus.stars}★",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = starColor,
+                                        )
+                                    }
+
+                                    Surface(
+                                        color = if (starPrestigeBonus.prestigeLevel > 0) starColor.copy(alpha = 0.22f) else CommandDeck,
+                                        border = BorderStroke(1.dp, if (starPrestigeBonus.prestigeLevel > 0) starColor else BorderSteel),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (starPrestigeBonus.prestigeLevel > 0) {
+                                                "PRESTIGE ${ZordStarAndPrestigeCatalog.prestigeBadgeText(starPrestigeBonus.prestigeLevel)} • ${ZordStarAndPrestigeCatalog.prestigeTierTitle(starPrestigeBonus.prestigeLevel).uppercase()}"
+                                            } else {
+                                                "PRESTIGE 0 • BASE STARS"
+                                            },
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (starPrestigeBonus.prestigeLevel > 0) starColor else TextSecondary,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = "${zordArchetype.summaryLabel()} Star/Prestige Scaling: " +
+                                        "HP +${((starPrestigeBonus.totalHpMultiplier - 1f) * 100f).toInt()}% • " +
+                                        "ATK +${((starPrestigeBonus.totalAtkMultiplier - 1f) * 100f).toInt()}% • " +
+                                        "DEF +${((starPrestigeBonus.totalDefMultiplier - 1f) * 100f).toInt()}% • " +
+                                        "SPD +${starPrestigeBonus.totalFlatSpdBonus} • Shards: $shards",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CyberCyan,
+                                )
+
+                                if (nextStarCost != null) {
+                                    val canStarUp = shards >= nextStarCost.shardsRequired && powerCoins >= nextStarCost.powerCoins
+                                    Button(
+                                        onClick = { onAction("star") },
+                                        enabled = canStarUp,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MorphinGold,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = CommandDeck,
+                                            disabledContentColor = TextSecondary,
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("zord_star_up_${def.id}"),
+                                    ) {
+                                        Text(
+                                            text = "STAR UP (${starPrestigeBonus.stars}★ → ${nextStarCost.targetStar}★) • ${shards}/${nextStarCost.shardsRequired} SHARDS + ${nextStarCost.powerCoins} COINS",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 } else {
-                                    "Surplus matching ${def.name} Shards continuously amplify unlocked passives."
-                                },
-                                fontSize = 9.sp,
-                                fontWeight = if (shardStatus.duplicateShards > 0L) FontWeight.Bold else FontWeight.Normal,
-                                color = if (shardStatus.duplicateShards > 0L) CyberCyan else TextSecondary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                            )
+                                    val canPrestige = powerCoins >= prestigeCoinCost
+                                    Button(
+                                        onClick = { onAction("prestige") },
+                                        enabled = canPrestige,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = DragonEmerald,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = CommandDeck,
+                                            disabledContentColor = TextSecondary,
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("zord_prestige_${def.id}"),
+                                    ) {
+                                        Text(
+                                            text = "PRESTIGE TO P${starPrestigeBonus.prestigeLevel + 1} (RESETS TO 1★ + PERMANENT STAT BOOST • $prestigeCoinCost COINS)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 

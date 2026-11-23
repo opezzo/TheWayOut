@@ -105,9 +105,11 @@ service cloud.firestore {
              data.unlocked is bool &&
              data.shards is int && data.shards >= 0 &&
              data.level is int && data.level >= 1 && data.level <= 100 &&
-             data.reactorTier is int && data.reactorTier >= 1 && data.reactorTier <= 10 &&
-             data.chassisTier is int && data.chassisTier >= 1 && data.chassisTier <= 10 &&
-             (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 8)) &&
+             data.reactorTier is int && data.reactorTier >= 1 && data.reactorTier <= 15 &&
+             data.chassisTier is int && data.chassisTier >= 1 && data.chassisTier <= 15 &&
+             (!('stars' in data) || (data.stars is int && data.stars >= 1 && data.stars <= 5)) &&
+             (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0 && data.prestigeLevel <= 99)) &&
+             (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 12)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -257,7 +259,7 @@ service cloud.firestore {
                            'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'passiveRanks', 'createdAt', 'updatedAt'
+                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidOwnedZord(incoming(), userId, zordId);
 
@@ -267,7 +269,7 @@ service cloud.firestore {
                          incoming().zordId == existing().zordId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'passiveRanks', 'updatedAt'
+                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'updatedAt'
                          ]);
 
         allow delete: if isValidId(userId) && isValidId(zordId) && isOwner(userId);

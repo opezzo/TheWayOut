@@ -124,37 +124,6 @@ fun CombatStageCanvas(
         ),
         label = "reticleRotation",
     )
-    val pointerBob by infiniteTransition.animateFloat(
-        initialValue = -4f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(740, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pointerBob",
-    )
-
-    // Brief non-blocking Phase Transition Callout Ribbon whenever player/enemy turn or Zord phase shifts
-    var phaseBannerText by remember { mutableStateOf<String?>(null) }
-    var phaseBannerColor by remember { mutableStateOf(DragonEmerald) }
-    LaunchedEffect(state.isPlayerTurn, state.inZordPhase, state.turnNumber) {
-        val label = when {
-            state.result != null -> null
-            state.inZordPhase && state.isPlayerTurn -> "MEGAZORD PHASE • TURN ${state.turnNumber}"
-            state.isPlayerTurn -> "YOUR TURN • ROUND ${state.turnNumber}"
-            else -> "ENEMY TURN!"
-        }
-        phaseBannerText = label
-        phaseBannerColor = when {
-            !state.isPlayerTurn -> RangerCrimson
-            state.inZordPhase -> MorphinGold
-            else -> DragonEmerald
-        }
-        if (label != null) {
-            delay(1050L)
-            phaseBannerText = null
-        }
-    }
 
     // Immediate Special Boss Archetype Phase Transition Alert Banner (auto-hides after 2.6s)
     var visibleBossPhaseAlert by remember { mutableStateOf<BossPhaseAlertState?>(null) }
@@ -221,15 +190,25 @@ fun CombatStageCanvas(
             .background(ObsidianVoid)
             .testTag("combat_stage_canvas"),
     ) {
-        val stageWidthPx = with(density) { maxWidth.toPx() }
-        val stageHeightPx = with(density) { maxHeight.toPx() }
+        val stageWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(320f)
+        val stageHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(240f)
         val isCrowdedGrid = !state.inZordPhase && (state.allies.size >= 4 || state.enemies.size >= 4)
-        val plateWidth = if (isCrowdedGrid) {
-            (maxWidth * 0.235f).coerceIn(76.dp, 98.dp)
-        } else {
-            (maxWidth * 0.29f).coerceIn(94.dp, 122.dp)
+
+        // Responsive sprite scale sized to the actual stage dimensions so Rangers, Enemies,
+        // Megazords, and Giant Kaiju render large, crisp, and 100% visible without clipping.
+        val baseSpriteScale = remember(stageWidthPx, stageHeightPx, isCrowdedGrid) {
+            val gridFitScale = kotlin.math.min(stageWidthPx / 345f, stageHeightPx / 255f)
+                .coerceIn(1.28f, 2.75f)
+            if (isCrowdedGrid) {
+                gridFitScale
+            } else {
+                (gridFitScale * 1.15f).coerceAtMost((stageHeightPx / 225f).coerceAtLeast(1.45f))
+            }
         }
-        val plateWidthPx = with(density) { plateWidth.toPx() }
+        val colossalSpriteScale = remember(stageWidthPx, stageHeightPx) {
+            kotlin.math.min(stageWidthPx / 260f, stageHeightPx / 210f)
+                .coerceIn(1.60f, 3.15f)
+        }
 
         // Smooth step-forward animation value for active ally
         val activeAllyStepFraction by animateFloatAsState(
@@ -238,29 +217,35 @@ fun CombatStageCanvas(
             label = "allyStepForward",
         )
 
-        // Helper mapping 3x2 grid slots (0..2 Frontline, 3..5 Backline) to perspective stage anchors
+        // Helper mapping 3x2 grid slots (0..2 Frontline, 3..5 Backline) to well-spaced stage anchors
+        // keeping the top sky clear for the docked telemetry bar and the bottom clear for floor pads.
         fun slotAnchor(slot: Int, isAllySide: Boolean): Offset {
             val isFront = TacticalGridEngine.isFrontSlot(slot)
             val lane = TacticalGridEngine.laneRow(slot)
             val yFrac = when (lane) {
-                0 -> 0.26f
-                1 -> 0.50f
-                else -> 0.74f
+                0 -> 0.31f
+                1 -> 0.56f
+                else -> 0.81f
             }
-            val perspectiveSkew = (lane - 1) * 0.014f
+            // Stagger backline & frontline slightly per lane so sprites never eclipse one another
+            val laneStagger = when (lane) {
+                0 -> -0.022f
+                1 -> 0.008f
+                else -> 0.024f
+            }
             val xFrac = if (isAllySide) {
-                (if (isFront) 0.31f else 0.13f) + perspectiveSkew
+                (if (isFront) 0.35f else 0.14f) + laneStagger
             } else {
-                (if (isFront) 0.69f else 0.87f) - perspectiveSkew
+                (if (isFront) 0.65f else 0.86f) - laneStagger
             }
             return Offset(stageWidthPx * xFrac, stageHeightPx * yFrac)
         }
 
-        // Precompute anchor coordinates shared by Canvas sprites, Nameplates, Target Tap Zones, and Damage Popups
+        // Precompute anchor coordinates shared by Canvas sprites, Target Tap Zones, and Damage Popups
         val allyBasePositions = remember(state.allies.map { it.id to it.gridSlot }, state.inZordPhase, stageWidthPx, stageHeightPx) {
-            state.allies.mapIndexed { idx, unit ->
+            state.allies.map { unit ->
                 if (state.inZordPhase || unit.isZord) {
-                    Offset(stageWidthPx * 0.25f, stageHeightPx * 0.56f)
+                    Offset(stageWidthPx * 0.26f, stageHeightPx * 0.60f)
                 } else {
                     slotAnchor(unit.gridSlot.coerceIn(0, 5), isAllySide = true)
                 }
@@ -268,9 +253,9 @@ fun CombatStageCanvas(
         }
 
         val enemyBasePositions = remember(state.enemies.map { Triple(it.id, it.gridSlot, it.isGiant) }, state.inZordPhase, stageWidthPx, stageHeightPx) {
-            state.enemies.mapIndexed { idx, enemy ->
+            state.enemies.map { enemy ->
                 if (state.inZordPhase || enemy.isGiant) {
-                    Offset(stageWidthPx * 0.74f, stageHeightPx * 0.54f)
+                    Offset(stageWidthPx * 0.74f, stageHeightPx * 0.58f)
                 } else {
                     slotAnchor(enemy.gridSlot.coerceIn(0, 5), isAllySide = false)
                 }
@@ -290,9 +275,9 @@ fun CombatStageCanvas(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.62f),
-                            ObsidianVoid.copy(alpha = 0.34f),
-                            ObsidianVoid.copy(alpha = 0.86f),
+                            ObsidianVoid.copy(alpha = 0.58f),
+                            ObsidianVoid.copy(alpha = 0.28f),
+                            ObsidianVoid.copy(alpha = 0.82f),
                         ),
                     ),
                 ),
@@ -314,11 +299,16 @@ fun CombatStageCanvas(
             )
         }
 
-        // Main Animated Battlefield Canvas (Floor Grid, Spotlights, Articulated Sprites, VFX)
+        val activeHasSingleAllySupport = !state.inZordPhase &&
+            state.allies.getOrNull(state.activeAllyIndex)?.moves?.any {
+                it.isSupport && it.range == MoveRange.ALLY_SINGLE
+            } == true
+
+        // Main Animated Battlefield Canvas (Floor Grid, Spotlights, Pedestal HP/EP Bars, Large Sprites, VFX)
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val horizonY = h * 0.34f
+            val horizonY = h * 0.24f
 
             // Atmospheric Morphin Grid horizon & floor perspective lines
             drawLine(
@@ -339,36 +329,37 @@ fun CombatStageCanvas(
 
             // Draw 6v6 Tactical Grid Floor Pads (Frontline & Backline columns for both sides)
             if (!state.inZordPhase) {
-                val padW = w * 0.115f
-                val padH = h * 0.085f
+                val padW = w * 0.135f
+                val padH = h * 0.092f
+                val padYOffset = 34f * baseSpriteScale
                 for (slot in 0 until TacticalGridEngine.TOTAL_SLOTS) {
                     val isFront = TacticalGridEngine.isFrontSlot(slot)
                     val aPos = slotAnchor(slot, isAllySide = true)
                     val aOccupied = state.allies.any { it.isAlive && it.gridSlot == slot }
                     drawOval(
-                        color = (if (isFront) DragonEmerald else CyberCyan).copy(alpha = if (aOccupied) 0.22f else 0.08f),
-                        topLeft = Offset(aPos.x - padW / 2f, aPos.y + padH * 0.22f),
+                        color = (if (isFront) DragonEmerald else CyberCyan).copy(alpha = if (aOccupied) 0.22f else 0.07f),
+                        topLeft = Offset(aPos.x - padW / 2f, aPos.y + padYOffset - padH * 0.45f),
                         size = Size(padW, padH),
                     )
                     drawOval(
-                        color = (if (isFront) DragonEmerald else CyberCyan).copy(alpha = if (aOccupied) 0.55f else 0.24f),
-                        topLeft = Offset(aPos.x - padW / 2f, aPos.y + padH * 0.22f),
+                        color = (if (isFront) DragonEmerald else CyberCyan).copy(alpha = if (aOccupied) 0.55f else 0.20f),
+                        topLeft = Offset(aPos.x - padW / 2f, aPos.y + padYOffset - padH * 0.45f),
                         size = Size(padW, padH),
-                        style = Stroke(width = if (isFront) 1.6f else 1.2f),
+                        style = Stroke(width = if (isFront) 1.8f else 1.2f),
                     )
 
                     val ePos = slotAnchor(slot, isAllySide = false)
                     val eOccupied = state.enemies.any { it.isAlive && it.gridSlot == slot }
                     drawOval(
-                        color = (if (isFront) RangerCrimson else MorphinGold).copy(alpha = if (eOccupied) 0.22f else 0.08f),
-                        topLeft = Offset(ePos.x - padW / 2f, ePos.y + padH * 0.22f),
+                        color = (if (isFront) RangerCrimson else MorphinGold).copy(alpha = if (eOccupied) 0.22f else 0.07f),
+                        topLeft = Offset(ePos.x - padW / 2f, ePos.y + padYOffset - padH * 0.45f),
                         size = Size(padW, padH),
                     )
                     drawOval(
-                        color = (if (isFront) RangerCrimson else MorphinGold).copy(alpha = if (eOccupied) 0.55f else 0.24f),
-                        topLeft = Offset(ePos.x - padW / 2f, ePos.y + padH * 0.22f),
+                        color = (if (isFront) RangerCrimson else MorphinGold).copy(alpha = if (eOccupied) 0.55f else 0.20f),
+                        topLeft = Offset(ePos.x - padW / 2f, ePos.y + padYOffset - padH * 0.45f),
                         size = Size(padW, padH),
-                        style = Stroke(width = if (isFront) 1.6f else 1.2f),
+                        style = Stroke(width = if (isFront) 1.8f else 1.2f),
                     )
                 }
             }
@@ -377,11 +368,10 @@ fun CombatStageCanvas(
             val liveAllyPositions = state.allies.mapIndexed { idx, unit ->
                 val base = allyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive
-                val stepForward = if (isActing && state.isPlayerTurn) w * 0.055f * activeAllyStepFraction else 0f
+                val stepForward = if (isActing && state.isPlayerTurn) w * 0.045f * activeAllyStepFraction else 0f
                 val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                 val lunge = if (isAttacking) {
                     if (p < 0.12f) {
-                        // Anticipation pull-back
                         -(p / 0.12f) * (w * 0.03f)
                     } else {
                         val dashP = ((p - 0.12f) / 0.66f).coerceIn(0f, 1f)
@@ -396,7 +386,7 @@ fun CombatStageCanvas(
             val liveEnemyPositions = state.enemies.mapIndexed { idx, unit ->
                 val base = enemyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive && !state.isPlayerTurn
-                val stepForward = if (isActing) -w * 0.04f else 0f
+                val stepForward = if (isActing) -w * 0.038f else 0f
                 val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                 val lunge = if (isAttacking) {
                     if (p < 0.12f) {
@@ -411,49 +401,124 @@ fun CombatStageCanvas(
                 Offset(base.x + stepForward + lunge + recoil, base.y)
             }
 
-            // 1. Draw Floor Spotlights & Target Reticle underneath sprites
+            // 1. LAYER 1 (FLOOR LAYER — UNDERNEATH ALL SPRITES):
+            // Draw Floor Spotlights, Target Reticles, and Under-Foot Pedestal HP/EP Bars BEFORE sprites
+            // so zero UI elements or text boxes ever cover any Ranger or Enemy sprite!
             state.allies.forEachIndexed { idx, unit ->
-                if (unit.isAlive && unit.id == actingUnitId && state.isPlayerTurn) {
-                    drawActiveTurnSpotlight(
-                        center = liveAllyPositions[idx],
-                        isAlly = true,
-                        isGiant = unit.isZord,
-                        pulsePhase = idlePulse,
-                        rotationAngle = reticleRotation,
+                if (unit.isAlive) {
+                    val pos = liveAllyPositions[idx]
+                    val isActing = unit.id == actingUnitId && state.isPlayerTurn
+                    val isSelectedAlly = idx == state.selectedAllyTargetIndex &&
+                        state.isPlayerTurn &&
+                        activeHasSingleAllySupport
+                    val unitScale = if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.08f else baseSpriteScale
+                    if (isActing) {
+                        drawActiveTurnSpotlight(
+                            center = pos,
+                            isAlly = true,
+                            isGiant = unit.isZord,
+                            pulsePhase = idlePulse,
+                            rotationAngle = reticleRotation,
+                            scale = unitScale,
+                        )
+                    }
+                    drawUnitFloorPedestalBars(
+                        center = pos,
+                        unit = unit,
+                        isHighlighted = isActing || isSelectedAlly,
+                        highlightColor = if (isActing) DragonEmerald else CyberCyan,
+                        scale = unitScale,
                     )
                 }
             }
             state.enemies.forEachIndexed { idx, unit ->
                 if (unit.isAlive) {
                     val pos = liveEnemyPositions[idx]
-                    if (unit.id == actingUnitId && !state.isPlayerTurn) {
+                    val isActingEnemy = unit.id == actingUnitId && !state.isPlayerTurn
+                    val isSelectedEnemy = idx == state.selectedTargetIndex && state.isPlayerTurn
+                    val isColossal = unit.isGiant || unit.isZord
+                    val unitScale = if (isColossal) colossalSpriteScale else if (isActingEnemy) baseSpriteScale * 1.08f else baseSpriteScale
+                    if (isActingEnemy) {
                         drawActiveTurnSpotlight(
                             center = pos,
                             isAlly = false,
-                            isGiant = unit.isGiant || unit.isZord,
+                            isGiant = isColossal,
                             pulsePhase = idlePulse,
                             rotationAngle = reticleRotation,
+                            scale = unitScale,
                         )
                     }
-                    if (idx == state.selectedTargetIndex && state.isPlayerTurn) {
+                    if (isSelectedEnemy) {
                         drawTargetLockReticle(
                             center = pos,
-                            isGiant = unit.isGiant || unit.isZord,
+                            isGiant = isColossal,
                             pulsePhase = idlePulse,
                             rotationAngle = reticleRotation,
+                            scale = unitScale,
                         )
                     }
+                    drawUnitFloorPedestalBars(
+                        center = pos,
+                        unit = unit,
+                        isHighlighted = isActingEnemy || isSelectedEnemy,
+                        highlightColor = if (isActingEnemy) RangerCrimson else MorphinGold,
+                        scale = unitScale,
+                    )
                 }
             }
 
-            // 2. Draw Articulated Ally Sprites (+ Dash Afterimages & Individualized Poses)
-            val baseSpriteScale = if (isCrowdedGrid) 0.90f else 1.12f
-            state.allies.forEachIndexed { idx, unit ->
-                if (unit.isAlive) {
-                    val pos = liveAllyPositions[idx]
+            // 2. LAYER 2 (UNOBSTRUCTED SPRITE LAYER — SORTED BY Y BACK-TO-FRONT):
+            // Draw all living Ally and Enemy sprites sorted by vertical Y position so front-row
+            // fighters naturally overlap behind-row floor pads and every sprite is 100% visible.
+            data class DepthSortedSprite(
+                val y: Float,
+                val isAlly: Boolean,
+                val index: Int,
+                val unit: CombatUnit,
+                val livePos: Offset,
+                val basePos: Offset,
+            )
+
+            val sortedSprites = buildList {
+                state.allies.forEachIndexed { idx, unit ->
+                    if (unit.isAlive) {
+                        add(
+                            DepthSortedSprite(
+                                y = liveAllyPositions[idx].y,
+                                isAlly = true,
+                                index = idx,
+                                unit = unit,
+                                livePos = liveAllyPositions[idx],
+                                basePos = allyBasePositions[idx],
+                            ),
+                        )
+                    }
+                }
+                state.enemies.forEachIndexed { idx, unit ->
+                    if (unit.isAlive) {
+                        add(
+                            DepthSortedSprite(
+                                y = liveEnemyPositions[idx].y,
+                                isAlly = false,
+                                index = idx,
+                                unit = unit,
+                                livePos = liveEnemyPositions[idx],
+                                basePos = enemyBasePositions[idx],
+                            ),
+                        )
+                    }
+                }
+            }.sortedBy { it.y }
+
+            sortedSprites.forEach { entry ->
+                val unit = entry.unit
+                val pos = entry.livePos
+                val idx = entry.index
+                if (entry.isAlly) {
                     val isActing = unit.id == actingUnitId && state.isPlayerTurn
                     val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                     val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.76f)
+                    val unitScale = if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.08f else baseSpriteScale
                     val rangerPose = when {
                         isHit -> Hd2dRangerAnimPose.HIT
                         isAttacking -> when {
@@ -467,7 +532,7 @@ fun CombatStageCanvas(
                         else -> Hd2dRangerAnimPose.IDLE
                     }
                     if (isAttacking) {
-                        drawDashAfterimages(pos, allyBasePositions[idx], unit.primaryColor, unit.isZord)
+                        drawDashAfterimages(pos, entry.basePos, unit.primaryColor, unit.isZord, scale = unitScale)
                     }
                     drawArticulatedCombatUnit(
                         center = pos,
@@ -476,21 +541,17 @@ fun CombatStageCanvas(
                         isHit = isHit,
                         isAttacking = isAttacking,
                         idleWave = (idlePulse + idx * 0.31f) % 1f,
-                        scaleMultiplier = if (unit.isZord) 1.14f else if (isActing) baseSpriteScale * 1.10f else baseSpriteScale,
+                        scaleMultiplier = unitScale,
                         rangerPose = rangerPose,
                     )
-                }
-            }
-
-            // 3. Draw Articulated Enemy Sprites (+ Dash Afterimages)
-            state.enemies.forEachIndexed { idx, unit ->
-                if (unit.isAlive) {
-                    val pos = liveEnemyPositions[idx]
+                } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn
                     val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                     val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.76f)
+                    val isColossal = unit.isGiant || unit.isZord
+                    val unitScale = if (isColossal) colossalSpriteScale else if (isActing) baseSpriteScale * 1.08f else baseSpriteScale
                     if (isAttacking) {
-                        drawDashAfterimages(pos, enemyBasePositions[idx], unit.primaryColor, unit.isGiant || unit.isZord)
+                        drawDashAfterimages(pos, entry.basePos, unit.primaryColor, isColossal, scale = unitScale)
                     }
                     drawArticulatedCombatUnit(
                         center = pos,
@@ -499,12 +560,12 @@ fun CombatStageCanvas(
                         isHit = isHit,
                         isAttacking = isAttacking,
                         idleWave = (idlePulse + idx * 0.27f + 0.45f) % 1f,
-                        scaleMultiplier = if (unit.isGiant || unit.isZord) 1.14f else if (isActing) baseSpriteScale * 1.10f else baseSpriteScale,
+                        scaleMultiplier = unitScale,
                     )
                 }
             }
 
-            // 4. Draw Active Attack VFX (Slashes, Beams, Signature Pair Combos)
+            // 3. LAYER 3: Active Attack VFX (Slashes, Beams, Signature Team Combos)
             if (vfx != null && p < 0.98f) {
                 val attackerPos = state.allies.indexOfFirst { it.id == vfx.attackerId }
                     .takeIf { it >= 0 }?.let { liveAllyPositions[it] }
@@ -531,114 +592,43 @@ fun CombatStageCanvas(
             }
         }
 
-        // Spatial On-Stage Unit Nameplates, Turn Pointers, & Direct Tap-To-Target Ally/Enemy Hitboxes
-        val activeHasSingleAllySupport = !state.inZordPhase &&
-            state.allies.getOrNull(state.activeAllyIndex)?.moves?.any {
-                it.isSupport && it.range == MoveRange.ALLY_SINGLE
-            } == true
-
+        // Transparent Direct Tap-To-Target Hitboxes over Ally & Enemy Sprites (Zero Visual Obstruction!)
+        val allyTapSizeDp = if (isCrowdedGrid) 88.dp else 104.dp
+        val allyTapBoxPx = with(density) { allyTapSizeDp.toPx() }
         state.allies.forEachIndexed { idx, unit ->
-            if (unit.isAlive) {
+            if (unit.isAlive && !state.inZordPhase) {
                 val base = allyBasePositions[idx]
-                val isActing = unit.id == actingUnitId && state.isPlayerTurn
-                val isSelectedAlly = idx == state.selectedAllyTargetIndex &&
-                    state.isPlayerTurn &&
-                    activeHasSingleAllySupport
-                val headOffsetY = with(density) {
-                    if (unit.isZord) 104.dp.toPx() else if (isCrowdedGrid) 66.dp.toPx() else 74.dp.toPx()
-                }
-                val plateOffsetY = with(density) {
-                    if (unit.isZord) 66.dp.toPx() else if (isCrowdedGrid) 42.dp.toPx() else 48.dp.toPx()
-                }
-                val tapBoxPx = with(density) { 84.dp.toPx() }
-
-                if (!state.inZordPhase) {
-                    Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .offset {
-                                IntOffset(
-                                    x = (base.x - tapBoxPx / 2f).roundToInt(),
-                                    y = (base.y - tapBoxPx * 0.6f).roundToInt(),
-                                )
-                            }
-                            .semantics { contentDescription = "Select ally ${unit.name} for support" }
-                            .clickable(
-                                role = Role.Button,
-                                onClick = { onSelectAlly(idx) },
-                            )
-                            .testTag("stage_ally_target_$idx"),
-                    )
-                }
-
-                if (isActing && !state.isAnimating) {
-                    StagePointerTag(
-                        text = if (isSelectedAlly) "ACTING • BUFF ▼" else "ACTING ▼",
-                        accentColor = DragonEmerald,
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = (base.x - plateWidthPx * 0.34f).roundToInt().coerceAtLeast(6),
-                                    y = (base.y - headOffsetY + pointerBob).roundToInt().coerceAtLeast(6),
-                                )
-                            },
-                    )
-                } else if (isSelectedAlly && !state.isAnimating) {
-                    StagePointerTag(
-                        text = "ALLY TARGET ▼",
-                        accentColor = CyberCyan,
-                        showTargetIcon = true,
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = (base.x - plateWidthPx * 0.36f).roundToInt().coerceAtLeast(6),
-                                    y = (base.y - headOffsetY + pointerBob).roundToInt().coerceAtLeast(6),
-                                )
-                            },
-                    )
-                }
-
-                SpatialUnitPlate(
-                    unit = unit,
-                    isHighlighted = isActing || isSelectedAlly,
-                    highlightColor = if (isActing) DragonEmerald else CyberCyan,
-                    isTarget = isSelectedAlly && !isActing,
-                    onClick = if (!state.inZordPhase) { { onSelectAlly(idx) } } else null,
+                Box(
                     modifier = Modifier
-                        .width(plateWidth)
+                        .size(allyTapSizeDp)
                         .offset {
                             IntOffset(
-                                x = (base.x - plateWidthPx / 2f).roundToInt()
-                                    .coerceIn(6, (stageWidthPx - plateWidthPx - 6).roundToInt().coerceAtLeast(6)),
-                                y = (base.y + plateOffsetY).roundToInt()
-                                    .coerceIn(6, (stageHeightPx - 86).roundToInt().coerceAtLeast(6)),
+                                x = (base.x - allyTapBoxPx / 2f).roundToInt(),
+                                y = (base.y - allyTapBoxPx * 0.58f).roundToInt(),
                             )
-                        },
+                        }
+                        .semantics { contentDescription = "Select ally ${unit.name} for support" }
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onSelectAlly(idx) },
+                        )
+                        .testTag("stage_ally_target_$idx"),
                 )
             }
         }
 
+        val enemyTapSizeDp = if (isCrowdedGrid) 92.dp else 112.dp
+        val enemyTapBoxPx = with(density) { enemyTapSizeDp.toPx() }
         state.enemies.forEachIndexed { idx, unit ->
             if (unit.isAlive) {
                 val base = enemyBasePositions[idx]
-                val isSelected = idx == state.selectedTargetIndex && state.isPlayerTurn
-                val isActingEnemy = unit.id == actingUnitId && !state.isPlayerTurn
-                val headOffsetY = with(density) {
-                    if (unit.isGiant || unit.isZord) 104.dp.toPx() else if (isCrowdedGrid) 66.dp.toPx() else 74.dp.toPx()
-                }
-                val plateOffsetY = with(density) {
-                    if (unit.isGiant || unit.isZord) 66.dp.toPx() else if (isCrowdedGrid) 42.dp.toPx() else 48.dp.toPx()
-                }
-                val tapBoxPx = with(density) { 92.dp.toPx() }
-
-                // Generous transparent tap target right over the enemy sprite so players can tap the monster itself!
                 Box(
                     modifier = Modifier
-                        .size(92.dp)
+                        .size(enemyTapSizeDp)
                         .offset {
                             IntOffset(
-                                x = (base.x - tapBoxPx / 2f).roundToInt(),
-                                y = (base.y - tapBoxPx * 0.6f).roundToInt(),
+                                x = (base.x - enemyTapBoxPx / 2f).roundToInt(),
+                                y = (base.y - enemyTapBoxPx * 0.58f).roundToInt(),
                             )
                         }
                         .semantics { contentDescription = "Target ${unit.name}" }
@@ -648,58 +638,48 @@ fun CombatStageCanvas(
                         )
                         .testTag("stage_enemy_target_$idx"),
                 )
-
-                if (isActingEnemy) {
-                    StagePointerTag(
-                        text = "ATTACKING ▼",
-                        accentColor = RangerCrimson,
-                        modifier = Modifier.offset {
-                            IntOffset(
-                                x = (base.x - plateWidthPx * 0.38f).roundToInt()
-                                    .coerceIn(6, (stageWidthPx - plateWidthPx).roundToInt().coerceAtLeast(6)),
-                                y = (base.y - headOffsetY + pointerBob).roundToInt().coerceAtLeast(6),
-                            )
-                        },
-                    )
-                } else if (isSelected && !state.isAnimating) {
-                    StagePointerTag(
-                        text = "TARGET ▼",
-                        accentColor = MorphinGold,
-                        showTargetIcon = true,
-                        modifier = Modifier.offset {
-                            IntOffset(
-                                x = (base.x - plateWidthPx * 0.34f).roundToInt()
-                                    .coerceIn(6, (stageWidthPx - plateWidthPx).roundToInt().coerceAtLeast(6)),
-                                y = (base.y - headOffsetY + pointerBob).roundToInt().coerceAtLeast(6),
-                            )
-                        },
-                    )
-                }
-
-                SpatialUnitPlate(
-                    unit = unit,
-                    isHighlighted = isActingEnemy || isSelected,
-                    highlightColor = if (isActingEnemy) RangerCrimson else MorphinGold,
-                    isTarget = isSelected,
-                    activeAttackerProfile = activeAllyProfile,
-                    onClick = { onSelectEnemy(idx) },
-                    modifier = Modifier
-                        .width(plateWidth)
-                        .offset {
-                            IntOffset(
-                                x = (base.x - plateWidthPx / 2f).roundToInt()
-                                    .coerceIn(6, (stageWidthPx - plateWidthPx - 6).roundToInt().coerceAtLeast(6)),
-                                y = (base.y + plateOffsetY).roundToInt()
-                                    .coerceIn(6, (stageHeightPx - 86).roundToInt().coerceAtLeast(6)),
-                            )
-                        },
-                )
             }
         }
 
-        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers positioned right over each struck unit
+        // Docked Top-Edge Tactical Lock-On Telemetry Strip (Sits in the top sky margin above all sprites!)
+        val displayedAlly = remember(state.allies, state.activeAllyIndex, state.selectedAllyTargetIndex, activeHasSingleAllySupport) {
+            if (activeHasSingleAllySupport) {
+                state.allies.getOrNull(state.selectedAllyTargetIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.firstOrNull { it.isAlive }
+            } else {
+                state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.firstOrNull { it.isAlive }
+            }
+        }
+        val displayedEnemy = remember(state.enemies, state.selectedTargetIndex, actingUnitId, state.isPlayerTurn) {
+            if (!state.isPlayerTurn) {
+                state.enemies.firstOrNull { it.id == actingUnitId && it.isAlive }
+                    ?: state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
+                    ?: state.enemies.firstOrNull { it.isAlive }
+            } else {
+                state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
+                    ?: state.enemies.firstOrNull { it.isAlive }
+            }
+        }
+
+        TacticalStageSkyTelemetryBar(
+            ally = displayedAlly,
+            allyIsSupportTarget = activeHasSingleAllySupport &&
+                displayedAlly?.id == state.allies.getOrNull(state.selectedAllyTargetIndex)?.id,
+            enemy = displayedEnemy,
+            activeAttackerProfile = activeAllyProfile,
+            isEnemyTurn = !state.isPlayerTurn,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        )
+
+        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers positioned high above struck units
         if (vfx != null && p in 0.18f..0.95f) {
-            val liftPx = ((p - 0.18f) / 0.77f * -56f).roundToInt()
+            val liftPx = ((p - 0.18f) / 0.77f * -48f).roundToInt()
+            val headClearancePx = (52f * baseSpriteScale).roundToInt()
             vfx.damageNumbers.entries.forEach { (targetId, dmg) ->
                 val anchor = state.enemies.indexOfFirst { it.id == targetId }
                     .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
@@ -710,24 +690,24 @@ fun CombatStageCanvas(
                 val isMultiHit = hits.size > 1
 
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.86f),
-                    border = BorderStroke(1.5.dp, if (vfx.isCrit || isMultiHit) MorphinGold else RangerCrimson),
-                    shape = RoundedCornerShape(8.dp),
+                    color = ObsidianVoid.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, if (vfx.isCrit || isMultiHit) MorphinGold else RangerCrimson),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.offset {
                         IntOffset(
-                            x = (anchor.x - 52f).roundToInt().coerceIn(8, (stageWidthPx - 132f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - 58f + liftPx).roundToInt().coerceAtLeast(8),
+                            x = (anchor.x - 46f).roundToInt().coerceIn(8, (stageWidthPx - 124f).roundToInt().coerceAtLeast(8)),
+                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(32),
                         )
                     },
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     ) {
                         if (isMultiHit) {
                             Text(
-                                text = "${hits.size}x HIT • ${hits.joinToString(" ") { "-$it" }}",
-                                fontSize = 9.sp,
+                                text = "${hits.size}x HIT",
+                                fontSize = 8.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CyberCyan,
                                 maxLines = 1,
@@ -735,7 +715,7 @@ fun CombatStageCanvas(
                         }
                         Text(
                             text = if (vfx.isCrit) "CRIT -$dmg!" else "-$dmg",
-                            style = MaterialTheme.typography.titleSmall,
+                            style = MaterialTheme.typography.labelLarge,
                             color = if (vfx.isCrit) MorphinGold else Color.White,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -750,13 +730,13 @@ fun CombatStageCanvas(
                         .takeIf { it >= 0 }?.let { allyBasePositions[it] }
                     ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.88f),
-                    border = BorderStroke(1.5.dp, CyberCyan),
-                    shape = RoundedCornerShape(8.dp),
+                    color = ObsidianVoid.copy(alpha = 0.75f),
+                    border = BorderStroke(1.dp, CyberCyan),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.offset {
                         IntOffset(
-                            x = (anchor.x - 42f).roundToInt().coerceIn(8, (stageWidthPx - 108f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - 54f + liftPx).roundToInt().coerceAtLeast(8),
+                            x = (anchor.x - 38f).roundToInt().coerceIn(8, (stageWidthPx - 100f).roundToInt().coerceAtLeast(8)),
+                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(32),
                         )
                     },
                 ) {
@@ -765,88 +745,51 @@ fun CombatStageCanvas(
                         style = MaterialTheme.typography.labelSmall,
                         color = CyberCyan,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
             }
         }
 
-        // Immediate Special Boss Archetype Phase Transition Alert Banner
+        // Immediate Special Boss Archetype Phase Transition Alert Banner (docked at top sky edge)
         AnimatedVisibility(
             visible = visibleBossPhaseAlert != null,
             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.86f, animationSpec = tween(220)),
             exit = fadeOut(tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 8.dp, start = 12.dp, end = 12.dp),
+                .padding(top = 4.dp, start = 12.dp, end = 12.dp),
         ) {
             visibleBossPhaseAlert?.let { alert ->
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.94f),
-                    border = BorderStroke(2.dp, MorphinGold),
-                    shape = RoundedCornerShape(14.dp),
+                    color = ObsidianVoid.copy(alpha = 0.92f),
+                    border = BorderStroke(1.5.dp, MorphinGold),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth(0.92f)
                         .testTag("boss_phase_alert_banner"),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "⚠ ${alert.phaseTitle.uppercase()}",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MorphinGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            ArchetypeBadgeRow(profile = alert.newProfile, compact = true)
-                        }
                         Text(
-                            text = alert.announcement,
+                            text = "⚠ ${alert.phaseTitle.uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = TextPrimary,
-                            maxLines = 2,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                        ArchetypeBadgeRow(profile = alert.newProfile, compact = true)
                     }
                 }
             }
         }
 
-        // Brief Non-Blocking Animated Phase Transition Callout Ribbon
-        AnimatedVisibility(
-            visible = phaseBannerText != null && vfx == null && visibleBossPhaseAlert == null,
-            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220)),
-            exit = fadeOut(tween(240)) + scaleOut(targetScale = 1.04f, animationSpec = tween(240)),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 10.dp),
-        ) {
-            Surface(
-                color = ObsidianVoid.copy(alpha = 0.88f),
-                border = BorderStroke(1.5.dp, phaseBannerColor),
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.testTag("combat_phase_callout"),
-            ) {
-                Text(
-                    text = phaseBannerText.orEmpty(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = phaseBannerColor,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        // Dramatic Nostalgic Banner Overlay on Combos / Specials / Zord Finishers
+        // Slim Combo / Finisher Callout Ribbon docked at the bottom frame border below all sprites
         if (vfx?.bannerTitle != null && p < 0.85f) {
             val vfxBorderColor = when (state.equippedAbilityVfxId) {
                 "vfx_prismatic_surge" -> CyberCyan
@@ -854,19 +797,19 @@ fun CombatStageCanvas(
                 else -> vfx.primaryColor
             }
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.90f),
-                border = BorderStroke(2.dp, vfxBorderColor),
-                shape = RoundedCornerShape(10.dp),
+                color = ObsidianVoid.copy(alpha = 0.84f),
+                border = BorderStroke(1.5.dp, vfxBorderColor),
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp),
+                    .padding(bottom = 3.dp),
             ) {
                 Text(
                     text = vfx.bannerTitle.uppercase(),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MorphinGold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
                 )
             }
         }
@@ -926,220 +869,148 @@ fun CombatStageCanvas(
     }
 }
 
+/**
+ * Slim single-line telemetry bar docked in the top sky margin of the battlefield stage.
+ * Displays the active/selected Ranger and the locked/attacking Enemy stats, status badges,
+ * and archetype matchup indicators without placing any text boxes over the sprites.
+ */
 @Composable
-private fun StagePointerTag(
-    text: String,
-    accentColor: Color,
-    showTargetIcon: Boolean = false,
+private fun TacticalStageSkyTelemetryBar(
+    ally: CombatUnit?,
+    allyIsSupportTarget: Boolean,
+    enemy: CombatUnit?,
+    activeAttackerProfile: ArchetypeProfile?,
+    isEnemyTurn: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = ObsidianVoid.copy(alpha = 0.92f),
-        border = BorderStroke(1.5.dp, accentColor),
-        shape = RoundedCornerShape(999.dp),
+    Row(
         modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            if (showTargetIcon) {
-                Icon(
-                    imageVector = Icons.Filled.GpsFixed,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(11.dp),
-                )
-            }
-            Text(
-                text = text,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = accentColor,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SpatialUnitPlate(
-    unit: CombatUnit,
-    isHighlighted: Boolean,
-    highlightColor: Color,
-    isTarget: Boolean,
-    activeAttackerProfile: ArchetypeProfile? = null,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val hpFraction by animateFloatAsState(
-        targetValue = (unit.hp.toFloat() / unit.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
-        label = "hpAnim_${unit.id}",
-    )
-    val epFraction by animateFloatAsState(
-        targetValue = (unit.ep.toFloat() / unit.maxEp.coerceAtLeast(1)).coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-        label = "epAnim_${unit.id}",
-    )
-
-    Surface(
-        color = SteelSurface.copy(alpha = 0.90f),
-        border = BorderStroke(
-            width = if (isHighlighted) 1.5.dp else 1.dp,
-            color = if (isHighlighted) highlightColor else Color.White.copy(alpha = 0.16f),
-        ),
-        shape = RoundedCornerShape(8.dp),
-        modifier = modifier
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                },
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+        // Left Pill: Active Ranger (or Selected Support Ally)
+        if (ally != null) {
+            val allyAccent = if (allyIsSupportTarget) CyberCyan else DragonEmerald
+            val allyStatusLabel = ally.statuses.firstOrNull()?.type?.shortCode
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.76f),
+                border = BorderStroke(1.dp, allyAccent.copy(alpha = 0.75f)),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Text(
-                    text = unit.name,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
-                    fontWeight = if (isHighlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    color = if (isTarget) MorphinGold else TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                val badgeText = unit.statuses.firstOrNull()?.let { st ->
-                    when (st.type) {
-                        StatusEffectType.BURN -> "BRN"
-                        StatusEffectType.STUN -> "STN"
-                        StatusEffectType.ARMOR_BREAK -> "BRK"
-                        StatusEffectType.SHIELD -> "SHD"
-                        StatusEffectType.SLEEP -> "SLP"
-                        StatusEffectType.POISON -> "PSN"
-                        StatusEffectType.ATK_UP -> "ATK+"
-                        StatusEffectType.DEF_UP -> "DEF+"
-                        StatusEffectType.WEAKEN -> "WKN"
-                    }
-                } ?: if (!unit.isZord && !unit.isGiant) {
-                    TacticalGridEngine.slotShortCode(unit.gridSlot)
-                } else {
-                    unit.enemyTier?.shortLabel
-                }
-                if (badgeText != null) {
-                    val badgeColor = when (unit.statuses.firstOrNull()?.type) {
-                        StatusEffectType.STUN -> MorphinGold
-                        StatusEffectType.BURN -> Color(0xFFFF7043)
-                        StatusEffectType.ARMOR_BREAK -> DangerRed
-                        StatusEffectType.SHIELD -> CyberCyan
-                        StatusEffectType.SLEEP -> Color(0xFFB388FF)
-                        StatusEffectType.POISON -> Color(0xFF00E676)
-                        StatusEffectType.ATK_UP -> MorphinGold
-                        StatusEffectType.DEF_UP -> CyberCyan
-                        StatusEffectType.WEAKEN -> Color(0xFFCE93D8)
-                        null -> if (TacticalGridEngine.isFrontSlot(unit.gridSlot)) MorphinGold else CyberCyan
-                    }
-                    Surface(
-                        color = badgeColor.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(3.dp),
-                    ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = ally.name,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (allyStatusLabel != null) {
                         Text(
-                            text = badgeText,
+                            text = allyStatusLabel,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp),
+                            color = MorphinGold,
                         )
                     }
+                    Text(
+                        text = "${ally.hp}/${ally.maxHp}",
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SuccessGreen,
+                    )
                 }
             }
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
 
-            LinearProgressIndicator(
-                progress = { hpFraction },
-                color = if (unit.isAlly) SuccessGreen else DangerRed,
-                trackColor = ObsidianVoid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-            )
+        // Right Pill: Locked Enemy Target (or Attacking Enemy)
+        if (enemy != null) {
+            val enemyAccent = if (isEnemyTurn) RangerCrimson else MorphinGold
+            val enemyStatusLabel = enemy.statuses.firstOrNull()?.type?.shortCode
+            val matchupIndicator = if (activeAttackerProfile != null) {
+                when (ArchetypeMatchupEngine.evaluate(activeAttackerProfile, enemy.archetypeProfile).verdict) {
+                    MatchupVerdict.ADVANTAGE -> "▲" to DragonEmerald
+                    MatchupVerdict.DISADVANTAGE -> "▼" to DangerRed
+                    MatchupVerdict.MIXED -> "◆" to MorphinGold
+                    MatchupVerdict.NEUTRAL -> null
+                }
+            } else null
 
-            if (unit.isAlly) {
-                LinearProgressIndicator(
-                    progress = { epFraction },
-                    color = if (unit.isZord) MorphinGold else RangerYellow,
-                    trackColor = ObsidianVoid,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.76f),
+                border = BorderStroke(1.dp, enemyAccent.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Text(
-                    text = "${unit.hp}/${unit.maxHp}",
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextPrimary.copy(alpha = 0.82f),
-                )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    // Compact Archetype indicator (and live Advantage/Disadvantage badge on enemy plates)
-                    Surface(
-                        color = unit.archetypeProfile.primary.color.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(3.dp),
-                    ) {
+                    Icon(
+                        imageVector = Icons.Filled.GpsFixed,
+                        contentDescription = null,
+                        tint = enemyAccent,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = enemy.name,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isEnemyTurn) RangerCrimson else MorphinGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (enemyStatusLabel != null) {
                         Text(
-                            text = unit.archetypeProfile.compactLabel,
-                            fontSize = 7.sp,
+                            text = enemyStatusLabel,
+                            fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = unit.archetypeProfile.primary.color,
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp),
+                            color = CyberCyan,
                         )
                     }
-                    if (!unit.isAlly && activeAttackerProfile != null) {
-                        val matchup = ArchetypeMatchupEngine.evaluate(activeAttackerProfile, unit.archetypeProfile)
-                        val indicator = when (matchup.verdict) {
-                            MatchupVerdict.ADVANTAGE -> "▲" to DragonEmerald
-                            MatchupVerdict.DISADVANTAGE -> "▼" to DangerRed
-                            MatchupVerdict.MIXED -> "◆" to MorphinGold
-                            MatchupVerdict.NEUTRAL -> null
-                        }
-                        if (indicator != null) {
-                            Text(
-                                text = indicator.first,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = indicator.second,
-                            )
-                        }
-                    } else if (unit.isAlly) {
+                    if (matchupIndicator != null) {
                         Text(
-                            text = "${unit.ep}EP",
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = RangerYellow,
+                            text = matchupIndicator.first,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = matchupIndicator.second,
                         )
                     }
+                    Text(
+                        text = "${enemy.hp}/${enemy.maxHp}",
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DangerRed,
+                    )
                 }
             }
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
+
+private val StatusEffectType.shortCode: String
+    get() = when (this) {
+        StatusEffectType.BURN -> "BRN"
+        StatusEffectType.STUN -> "STN"
+        StatusEffectType.ARMOR_BREAK -> "BRK"
+        StatusEffectType.SHIELD -> "SHD"
+        StatusEffectType.SLEEP -> "SLP"
+        StatusEffectType.POISON -> "PSN"
+        StatusEffectType.ATK_UP -> "ATK+"
+        StatusEffectType.DEF_UP -> "DEF+"
+        StatusEffectType.WEAKEN -> "WKN"
+    }
+

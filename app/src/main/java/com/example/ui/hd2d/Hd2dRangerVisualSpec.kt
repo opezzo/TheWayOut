@@ -49,6 +49,7 @@ enum class Hd2dHelmetStyle {
     ALIEN_BLACK_FROG,
     JUNGLE_WOLF,
     ZEO_GOLD,
+    MMPR_PTERA,
 }
 
 enum class Hd2dChestStyle {
@@ -110,6 +111,7 @@ enum class Hd2dWeaponStyle {
     AQUITIAN_FROG_KUNAI,
     WOLF_MORPHER_CLAW,
     GOLDEN_POWER_STAFF,
+    POWER_BOW,
 }
 
 enum class Hd2dWeaponChoreography {
@@ -143,6 +145,7 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.SOLARIS_LASER,
     Hd2dWeaponStyle.SILVERIZER,
     Hd2dWeaponStyle.AQUITIAN_LASER,
+    Hd2dWeaponStyle.POWER_BOW,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -701,6 +704,20 @@ object Hd2dRangerRegistry {
                 visorColor = Color(0xFF0E121B),
                 weaponGlow = Color(0xFFFFF59D),
                 bloomAccent = MorphinGold,
+            ),
+        ),
+        "mmpr_pink" to Hd2dRangerVisualSpec(
+            rangerId = "mmpr_pink",
+            helmetStyle = Hd2dHelmetStyle.MMPR_PTERA,
+            chestStyle = Hd2dChestStyle.MMPR_DIAMOND,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.POWER_BOW,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC4899),
+                trimColor = Color.White,
+                visorColor = Color(0xFF1A0E17),
+                weaponGlow = Color(0xFFF9A8D4),
+                bloomAccent = Color(0xFFF472B6),
             ),
         ),
     )

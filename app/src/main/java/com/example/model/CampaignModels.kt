@@ -56,7 +56,10 @@ data class ChapterStarChestDef(
     val shardTargetId: String,
     val shardAmount: Int,
     val isZordShard: Boolean = false,
-)
+) {
+    val rewardCoins: Int get() = powerCoins
+    val rewardCrystals: Int get() = morphinCrystals
+}
 
 data class CampaignMissionDef(
     val id: String,
@@ -88,6 +91,9 @@ data class CampaignMissionDef(
         get() = allDisplayedOpponents.any {
             it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS
         }
+
+    val missionDef: MissionDef get() = toMissionDef()
+    val tacticalHint: String get() = subtitle
 
     fun toMissionDef(): MissionDef = MissionDef(
         id = id,

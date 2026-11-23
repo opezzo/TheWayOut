@@ -82,7 +82,8 @@ class UiEnhancementPatchUnitTest {
             }
 
             val credBeforeSeasonal = profile.gridCreds
-            val season = RangerSeason.entries[idx % RangerSeason.entries.size]
+            val enabledSeasons = com.example.model.SeasonalPodCatalog.pods.map { it.season }
+            val season = enabledSeasons[idx % enabledSeasons.size]
             val seasonalOutcome = repo.openSeasonalSupplyPod(
                 profile = profile,
                 ownedRangers = rangers,

@@ -18,6 +18,7 @@ data class SeasonalPodDef(
     val keyCost: Long = 1L,
     val crystalCost: Long = 60L,
     val accentColor: Color,
+    val enabled: Boolean = true,
 )
 
 /**
@@ -25,11 +26,13 @@ data class SeasonalPodDef(
  * and every Seasonal Pod) in both Firestore and Offline repositories.
  *
  * Strict rules:
- * 1. Event-exclusive Rangers (Ninjor, In Space Silver, and any future Character Event Rangers)
- *    are NEVER obtainable from ANY Loot Pod — even after the player has unlocked them via their Event.
+ * 1. Event-exclusive Rangers (Ninjor, In Space Silver, MMPR Pink, and any future Character Event Rangers)
+ *    and Battle Tower Champions (Purple Wolf, Gold Zeo) are NEVER obtainable from ANY Loot Pod.
  * 2. Alien Rangers (Aquitian team) ARE explicitly authorized for Loot Pod drops.
- * 3. Zords drop as matching Zord Shards ONLY (never direct complete Zord grants).
- * 4. Every Loot Pod grants strictly 3 rewards per opening and never duplicates character unlocks.
+ * 3. Zords drop as matching Zord Shards ONLY, and Event-exclusive Zords (White Falconzord)
+ *    are NEVER obtainable from Loot Pods.
+ * 4. Standard Seasonal Pods assign Rangers strictly matching their own [RangerSeason] with
+ *    zero cross-season fallback.
  */
 object LootPodEligibilityPolicy {
 
@@ -37,14 +40,23 @@ object LootPodEligibilityPolicy {
 
     /**
      * Explicit exclusion set combining every active Character Event Ranger plus hardcoded guards
-     * for Ninjor and In Space Silver so future refactors cannot accidentally leak them into pods.
+     * for event-exclusive and Battle Tower-exclusive Rangers.
      */
     val excludedEventRangerIds: Set<String>
         get() = SpecialCampaignCatalog.eventRangerIds + setOf(
             "mmpr_ninjor",
             "in_space_silver",
+            "mmpr_pink",
             "jungle_purple",
             "zeo_gold",
+        )
+
+    /**
+     * Event-exclusive Zords that can only be obtained and farmed through dedicated Zord Events.
+     */
+    val excludedEventZordIds: Set<String>
+        get() = SpecialCampaignCatalog.eventZordIds + setOf(
+            "zord_white_falcon",
         )
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
@@ -58,20 +70,22 @@ object LootPodEligibilityPolicy {
     fun eligibleRangersForSeason(season: RangerSeason): List<RangerDef> =
         GameCatalog.rangers.filter { it.season == season && isRangerEligibleForLootPods(it.id) }
 
-    /** All catalog Zords (including Shogun Megazord) are eligible for matching Zord Shard drops ONLY. */
-    fun isZordShardEligibleForLootPods(zordId: String): Boolean =
-        GameCatalog.getZord(zordId) != null
+    /** Catalog Zords eligible for matching Zord Shard drops (excludes Event-exclusive Zords). */
+    fun isZordShardEligibleForLootPods(zordId: String): Boolean {
+        if (zordId in excludedEventZordIds) return false
+        return GameCatalog.getZord(zordId) != null
+    }
 }
 
 /**
- * Splits Supply Pods into 7 Season-Specific Morphin Pods (including the Alien Aquitar Pod).
+ * Splits Supply Pods into Season-Specific Morphin Pods (7 enabled pods; Jungle Fury & Zeo disabled).
  * Every Seasonal Pod strictly awards 3 distinct draws sampled from the seasonal pool:
  * Ranger Shards, Color-Aligned Crystals, Currency/Materials, Matching Signature Zord Shards,
  * and Signature Weapon Forge upgrades.
  */
 object SeasonalPodCatalog {
 
-    val pods: List<SeasonalPodDef> = listOf(
+    val allPodDefinitions: List<SeasonalPodDef> = listOf(
         SeasonalPodDef(
             season = RangerSeason.MMPR,
             id = "pod_mmpr",
@@ -80,6 +94,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_dino_megazord",
             crystalColors = listOf(GemColor.RED, GemColor.GREEN, GemColor.BLUE, GemColor.GOLD),
             accentColor = RangerCrimson,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.DINO_THUNDER,
@@ -89,6 +104,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_thundersaurus",
             crystalColors = listOf(GemColor.RED, GemColor.BLACK, GemColor.YELLOW, GemColor.GOLD),
             accentColor = MorphinGold,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.SPD,
@@ -98,6 +114,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_delta_squad",
             crystalColors = listOf(GemColor.RED, GemColor.BLACK, GemColor.BLUE, GemColor.GREEN),
             accentColor = CyberCyan,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.NINJA_STORM,
@@ -107,6 +124,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_dragonzord",
             crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.YELLOW, GemColor.GREEN),
             accentColor = DragonEmerald,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.MYSTIC_FORCE,
@@ -116,6 +134,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_solaris_titan",
             crystalColors = listOf(GemColor.RED, GemColor.GOLD, GemColor.GREEN, GemColor.BLUE),
             accentColor = ShadowViolet,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.IN_SPACE,
@@ -125,6 +144,7 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_delta_squad",
             crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.BLACK),
             accentColor = RangerBlue,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.ALIEN,
@@ -134,40 +154,54 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_shogun_megazord",
             crystalColors = listOf(GemColor.GOLD, GemColor.RED, GemColor.BLUE, GemColor.YELLOW, GemColor.BLACK),
             accentColor = CyberCyan,
+            enabled = true,
         ),
         SeasonalPodDef(
             season = RangerSeason.JUNGLE_FURY,
             id = "pod_jungle_fury",
             name = "Jungle Fury Spirit Pod",
-            subtitle = "Obsidian & Crimson Crystals • Animal Spirit Forge Gear • Dino Megazord Shards (Wolf via Tower)",
+            subtitle = "Disabled — Purple Wolf Ranger is exclusively earned via the Standard Battle Tower Pass",
             signatureZordId = "zord_dino_megazord",
             crystalColors = listOf(GemColor.BLACK, GemColor.RED, GemColor.BLUE),
             accentColor = ShadowViolet,
+            enabled = false,
         ),
         SeasonalPodDef(
             season = RangerSeason.ZEO,
             id = "pod_zeo",
             name = "Zeo Crystal Relay Pod",
-            subtitle = "Aurelia Gold & Cobalt Crystals • Triforian Vault Cores • Solaris Titan Shards (Gold via Tower)",
+            subtitle = "Disabled — Gold Zeo Ranger is exclusively earned via the Advanced Battle Tower Pass",
             signatureZordId = "zord_solaris_titan",
             crystalColors = listOf(GemColor.GOLD, GemColor.RED, GemColor.BLUE, GemColor.GREEN),
             accentColor = MorphinGold,
+            enabled = false,
         ),
     )
+
+    /** Only active, player-openable Seasonal Loot Pods (7 enabled). */
+    val pods: List<SeasonalPodDef> = allPodDefinitions.filter { it.enabled }
+
+    val allPodDefs: List<SeasonalPodDef> get() = allPodDefinitions
+
+    fun podDefinitionFor(season: RangerSeason): SeasonalPodDef =
+        allPodDefinitions.find { it.season == season } ?: allPodDefinitions.first()
+
+    fun isPodEnabled(season: RangerSeason): Boolean =
+        allPodDefinitions.find { it.season == season }?.enabled == true
 
     fun podFor(season: RangerSeason): SeasonalPodDef =
         pods.find { it.season == season } ?: pods.first()
 
     /**
      * Returns Rangers eligible to receive shard drops from this season's pod.
-     * Strictly enforces [LootPodEligibilityPolicy] — event-exclusive Rangers (Ninjor,
-     * In Space Silver, and future event Rangers) NEVER enter the pod pool, even once unlocked.
+     * Strictly matches [RangerSeason], enforces [LootPodEligibilityPolicy], and returns emptyList()
+     * if the pod is disabled or has no eligible same-season Rangers (zero cross-season fallback).
      */
     fun eligibleRangersFor(
         season: RangerSeason,
         ownedRangers: List<OwnedRanger> = emptyList(),
     ): List<RangerDef> {
-        val eligible = LootPodEligibilityPolicy.eligibleRangersForSeason(season)
-        return eligible.ifEmpty { LootPodEligibilityPolicy.allEligibleRangers() }
+        if (!isPodEnabled(season)) return emptyList()
+        return LootPodEligibilityPolicy.eligibleRangersForSeason(season)
     }
 }

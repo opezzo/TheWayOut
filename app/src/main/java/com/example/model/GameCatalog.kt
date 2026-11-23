@@ -72,6 +72,7 @@ data class RangerDef(
 ) {
     val moves: List<RangerMoveDef> get() = RangerMoveCatalog.movesFor(id)
     val archetypeProfile: ArchetypeProfile get() = ArchetypeCatalog.profileForRanger(id)
+    val fullName: String get() = title
 }
 
 enum class ComboVfxStyle {
@@ -138,7 +139,9 @@ data class ZordDef(
     val physicalStrike: ZordSkill,
     val beamCannon: ZordSkill,
     val finisher: ZordSkill,
-)
+) {
+    val archetypeProfile: ArchetypeProfile get() = ArchetypeCatalog.profileForZord(id)
+}
 
 data class EnemyTemplate(
     val id: String,
@@ -174,7 +177,12 @@ data class MissionDef(
     val rewardGemAmount: Int = 0,
     val bonusLowerTierGemAmount: Int = 0,
     val rewardCores: Int = 2,
-)
+) {
+    val stageCode: String get() = title.substringBefore(":", id).trim()
+    val bossName: String get() = giantBoss?.name ?: enemies.lastOrNull()?.name ?: "Command Boss"
+    val shardRewardTargetId: String get() = rewardShardTargetId
+    val shardRewardAmount: Int get() = rewardShardAmount
+}
 
 data class PassTierDef(
     val tier: Int,
@@ -1666,6 +1674,51 @@ object GameCatalog {
             ),
             gemColor = GemColor.GOLD,
         ),
+        // 33. MMPR Pink Ranger (Kimberly Ann Hart) — Character Event Exclusive
+        RangerDef(
+            id = "mmpr_pink",
+            name = "Pink Pterodactyl",
+            title = "Kimberly Ann Hart • Mighty Morphin Pink",
+            season = RangerSeason.MMPR,
+            color = Color(0xFFEC4899),
+            visorColor = Color(0xFF1A1118),
+            role = "Power Bow Sharpshooter",
+            baseHp = 795,
+            baseAtk = 154,
+            baseDef = 78,
+            baseSpd = 114,
+            unlockShards = 15,
+            physical = RangerSkill(
+                name = "Power Bow Snapshot",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.04f,
+                description = "Acrobatic snap-shot from the Power Bow (+18 Morphin EP).",
+            ),
+            melee = RangerSkill(
+                name = "Ptera Aerial Dive",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.56f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Leaping Pterodactyl kick exposing enemy armor (Armor Break 2t).",
+            ),
+            special = RangerSkill(
+                name = "Pterodactyl Power Bow Volley!",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.42f,
+                isAoe = true,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Rains radiant pink Power Bow arrows across the entire enemy grid.",
+            ),
+            gemColor = GemColor.RED,
+        ),
     )
 
     val comboAttacks: List<ComboAttackDef> = listOf(
@@ -2039,6 +2092,46 @@ object GameCatalog {
                 description = "Ignites the legendary Shogun Fire Saber to cleave giant foes in a blazing arc.",
             ),
         ),
+        ZordDef(
+            id = "zord_white_falcon",
+            name = "White Falconzord",
+            season = RangerSeason.MMPR,
+            color = Color(0xFFF3F6FA),
+            accentColor = MorphinGold,
+            role = "Aerial Ninja Interceptor",
+            baseHp = 3150,
+            baseAtk = 352,
+            baseDef = 158,
+            unlockShards = 20,
+            physicalStrike = ZordSkill(
+                name = "Falcon Wing Slash",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 30,
+                multiplier = 1.10f,
+                breaksGuard = true,
+                description = "Razor-winged supersonic swoop that shatters Kaiju Guard (+30 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Wingtip Dual-Missile Volley",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.90f,
+                inflictsBurn = true,
+                description = "High-velocity white-gold wingtip missiles scorching giant enemies.",
+            ),
+            finisher = ZordSkill(
+                name = "Ninja Falcon Apex Dive!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.30f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Soars into the stratosphere and plummets as an incandescent White Light meteor.",
+            ),
+        ),
     )
 
     val missions: List<MissionDef> = listOf(
@@ -2190,7 +2283,7 @@ object GameCatalog {
     fun toFirestoreRanger(def: RangerDef): Ranger {
         val rarity = when (def.id) {
             "mmpr_green", "mmpr_white", "spd_shadow", "mystic_gold", "in_space_blue", "in_space_silver",
-            "mmpr_ninjor", "dino_white", "ninja_green", "alien_white", "jungle_purple", "zeo_gold" -> RangerRarity.LEGENDARY
+            "mmpr_ninjor", "mmpr_pink", "dino_white", "ninja_green", "alien_white", "jungle_purple", "zeo_gold" -> RangerRarity.LEGENDARY
             "mmpr_red", "dino_red", "ninja_red", "alien_red", "in_space_red" -> RangerRarity.EPIC
             else -> RangerRarity.RARE
         }
@@ -2198,7 +2291,7 @@ object GameCatalog {
             "mmpr_red", "dino_red", "mystic_red", "alien_red" -> RangerElement.FIRE
             "mmpr_green", "dino_black", "dino_white" -> RangerElement.DRAGON
             "spd_shadow", "alien_black", "in_space_black", "jungle_purple" -> RangerElement.SHADOW
-            "ninja_red", "ninja_green", "mmpr_ninjor" -> RangerElement.WIND
+            "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink" -> RangerElement.WIND
             "ninja_navy", "spd_red", "in_space_blue", "in_space_silver", "mystic_blue", "alien_blue" -> RangerElement.LIGHTNING
             else -> RangerElement.SOLAR
         }
@@ -2302,7 +2395,7 @@ object GameCatalog {
 
     fun toFirestoreZord(def: ZordDef): Zord {
         val rarity = when (def.id) {
-            "zord_dragonzord", "zord_solaris_titan", "zord_shogun_megazord" -> RangerRarity.LEGENDARY
+            "zord_dragonzord", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon" -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

@@ -724,5 +724,22 @@ object SupportAffixEngine {
             supportAffixes = defaultBuffAffixes(RangerSeason.ZEO),
             description = "Projects a Pyramid Barrier over all allies (Shield 2t & 14% Heal). Extra synergy on Zeo allies.",
         ),
+        "mmpr_pink" to RangerMoveDef(
+            id = "mmpr_pink_m4",
+            slotIndex = 4,
+            name = "Ptera Morphin Tailwind",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 18,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.ATK_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.14f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.MMPR),
+            description = "Lifts all allies with ATK Up (2t) & 14% Heal. Rank affixes amplify Mighty Morphin teammates.",
+        ),
     )
 }

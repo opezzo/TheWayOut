@@ -81,9 +81,10 @@ data class ZordDetailedStatMetric(
 data class ZordDetailedBreakdown(
     val zordId: String,
     val rank: Int,
+    val stars: Int,
+    val prestigeLevel: Int,
     val metrics: List<ZordDetailedStatMetric>,
     val reactorChargePerTurn: Int,
-    val duplicateShardBonusPct: Float,
 )
 
 data class ZordStatDiff(
@@ -229,9 +230,10 @@ object ZordMaterialCatalog {
         return ZordDetailedBreakdown(
             zordId = def.id,
             rank = (owned?.level ?: 1L).toInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK),
+            stars = ZordStarAndPrestigeCatalog.effectiveStars(owned),
+            prestigeLevel = ZordStarAndPrestigeCatalog.effectivePrestige(owned),
             metrics = metrics,
             reactorChargePerTurn = currentChargePerTurn,
-            duplicateShardBonusPct = zordPassives.duplicateShardBonusPct,
         )
     }
 

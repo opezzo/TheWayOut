@@ -1806,7 +1806,20 @@ private fun InspectStatRow(
 fun BattleResultOverlay(
     summary: BattleResultSummary,
     onContinue: () -> Unit,
+    onNextTowerFloor: (() -> Unit)? = null,
+    isAdvancingTowerFloor: Boolean = false,
+    towerAdvanceError: String? = null,
 ) {
+    val isBattleTowerVictory = summary.mode == BattleMode.BATTLE_TOWER && summary.victory
+    val isTowerCompleted = isBattleTowerVictory &&
+        summary.maxTowerFloor > 0 &&
+        summary.completedTowerFloor >= summary.maxTowerFloor
+    val canAdvanceNextTowerFloor = isBattleTowerVictory &&
+        !isTowerCompleted &&
+        summary.maxTowerFloor > 0 &&
+        summary.completedTowerFloor < summary.maxTowerFloor &&
+        onNextTowerFloor != null
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -1951,19 +1964,106 @@ fun BattleResultOverlay(
                     }
                 }
 
+                if (isBattleTowerVictory && !towerAdvanceError.isNullOrBlank()) {
+                    Surface(
+                        color = DangerRed.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, DangerRed),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("battle_result_tower_error_banner"),
+                    ) {
+                        Text(
+                            text = "Tower Sync Alert: $towerAdvanceError — Tap Next Floor to retry saving or Return to Base.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(10.dp),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+
+                if (isTowerCompleted) {
+                    Surface(
+                        color = MorphinGold.copy(alpha = 0.18f),
+                        border = BorderStroke(1.5.dp, MorphinGold),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("battle_result_tower_completed_banner"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "TOWER COMPLETED • APEX FLOOR ${summary.completedTowerFloor}/${summary.maxTowerFloor} CLEARED!",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = "You have conquered the highest floor of ${summary.towerId?.title ?: "the Battle Tower"}!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(6.dp))
+
+                if (canAdvanceNextTowerFloor) {
+                    val nextFloorNum = summary.completedTowerFloor + 1
+                    Button(
+                        onClick = { onNextTowerFloor?.invoke() },
+                        enabled = !isAdvancingTowerFloor,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DragonEmerald,
+                            contentColor = ObsidianVoid,
+                            disabledContainerColor = CommandDeck,
+                            disabledContentColor = TextSecondary,
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .testTag("battle_result_next_floor_button"),
+                    ) {
+                        Icon(Icons.Filled.Bolt, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                isAdvancingTowerFloor -> "SAVING FLOOR ${summary.completedTowerFloor}..."
+                                !towerAdvanceError.isNullOrBlank() -> "RETRY SAVE & NEXT FLOOR (FLOOR $nextFloorNum)"
+                                else -> "NEXT FLOOR (FLOOR $nextFloorNum / ${summary.maxTowerFloor})"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
                 Button(
                     onClick = onContinue,
                     colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .heightIn(min = 50.dp)
                         .testTag("battle_result_continue_button"),
                 ) {
                     Icon(Icons.Filled.FlashOn, contentDescription = null)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("CLAIM & RETURN TO BASE", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = if (isBattleTowerVictory) "RETURN TO BASE" else "CLAIM & RETURN TO BASE",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
             }
         }

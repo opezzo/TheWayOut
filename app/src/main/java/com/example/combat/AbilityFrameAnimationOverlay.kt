@@ -156,17 +156,17 @@ fun AbilityFrameAnimationPlaceholder(
             }
         }
 
-        // Clean 90s Tokusatsu Ability Cut-In Pill anchored at top-center
+        // Clean 90s Tokusatsu Ability Cut-In Pill anchored at top-center sky margin
         Surface(
             color = ObsidianVoid.copy(alpha = 0.88f),
             border = BorderStroke(1.5.dp, if (isHitStopped) MorphinGold else primaryColor.copy(alpha = 0.9f)),
             shape = RoundedCornerShape(999.dp),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 3.dp),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {

@@ -246,8 +246,11 @@ private fun RangerSagaShell(
     val completionEvent by combatViewModel.completionEvent.collectAsStateWithLifecycle()
     val lootOutcome by viewModel.lootOutcome.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val isRecordingTowerOutcome by viewModel.isRecordingTowerOutcome.collectAsStateWithLifecycle()
+    val towerOutcomeError by viewModel.towerOutcomeError.collectAsStateWithLifecycle()
     val selectedTowerId by viewModel.selectedTowerId.collectAsStateWithLifecycle()
     val selectedTowerModifiers by viewModel.selectedTowerModifiers.collectAsStateWithLifecycle()
+    var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
     var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
     var hasEnteredCommandHub by rememberSaveable { mutableStateOf(false) }
@@ -261,10 +264,12 @@ private fun RangerSagaShell(
     LaunchedEffect(completionEvent, dashboardState) {
         val event = completionEvent ?: return@LaunchedEffect
         if (dashboardState is UiState.Success) {
+            lastBattleCompletionEvent = event
             viewModel.recordBattleOutcome(
                 summary = event.summary,
                 cfg = event.config,
                 raidDamageTotal = event.raidDamageTotal,
+                battleInstanceId = event.battleInstanceId,
                 onClanBossDefeated = { bossDefeated ->
                     val raidCfg = event.config as? BattleLaunchConfig.ClanRaid
                     if (raidCfg != null && bossDefeated) {
@@ -579,6 +584,7 @@ private fun RangerSagaShell(
                                             onClaimRank = viewModel::claimFreePassRank,
                                             onClaimPrestige = viewModel::claimPrestigeRank,
                                             onClaimAct = viewModel::claimPassAct,
+                                            onClaimAllTrack = viewModel::claimAllPassRewards,
                                             onPurchaseOffering = viewModel::purchaseCredOffering,
                                             onEquipSuit = viewModel::equipRangerSuit,
                                         )
@@ -595,6 +601,12 @@ private fun RangerSagaShell(
             val turnQueue = remember(activeBattle) {
                 combatViewModel.computeTurnOrderQueue(activeBattle)
             }
+            val resultSummary = activeBattle.result
+            val canGoNextTowerFloor = activeBattle.mode == com.example.combat.BattleMode.BATTLE_TOWER &&
+                resultSummary?.victory == true &&
+                resultSummary.maxTowerFloor > 0 &&
+                resultSummary.completedTowerFloor < resultSummary.maxTowerFloor
+
             ActiveCombatScreen(
                 state = activeBattle,
                 turnQueue = turnQueue,
@@ -609,7 +621,46 @@ private fun RangerSagaShell(
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
                 onExitBattle = {
                     deployTransitionTitle = null
+                    viewModel.clearTowerOutcomeError()
                     combatViewModel.exitBattle()
+                },
+                isAdvancingTowerFloor = isRecordingTowerOutcome,
+                towerAdvanceError = towerOutcomeError,
+                onNextTowerFloor = if (canGoNextTowerFloor) {
+                    {
+                        val data = (dashboardState as? UiState.Success)?.data
+                        val towerId = resultSummary?.towerId ?: activeBattle.towerId
+                        val completedFloor = (resultSummary?.completedTowerFloor ?: activeBattle.towerFloor).coerceAtLeast(1)
+                        val activeMods = resultSummary?.activeModifierIds?.ifEmpty { activeBattle.activeModifierIds }
+                            ?: activeBattle.activeModifierIds
+                        val retryEvt = lastBattleCompletionEvent
+                        if (data == null || towerId == null) {
+                            viewModel.showBanner("Syncing Battle Tower data — please try again.")
+                        } else if (towerOutcomeError != null && retryEvt != null) {
+                            viewModel.recordBattleOutcome(
+                                summary = retryEvt.summary,
+                                cfg = retryEvt.config,
+                                raidDamageTotal = retryEvt.raidDamageTotal,
+                                battleInstanceId = retryEvt.battleInstanceId,
+                            )
+                        } else if (!isRecordingTowerOutcome) {
+                            val nextFloor = (completedFloor + 1).coerceAtMost(towerId.maxFloor)
+                            val nextCfg = viewModel.buildTowerFloorLaunchConfig(
+                                towerId = towerId,
+                                floor = nextFloor,
+                                selectedModifiers = activeMods,
+                            )
+                            triggerDeployOverlay("${towerId.title} • Floor ${nextCfg.floor}")
+                            combatViewModel.startBattleTowerFloor(
+                                cfg = nextCfg,
+                                profile = data.profile,
+                                ownedRangers = data.rangers,
+                                ownedZords = data.zords,
+                            )
+                        }
+                    }
+                } else {
+                    null
                 },
             )
         }

@@ -36,10 +36,50 @@ data class CharacterEventCampaignDef(
     val unlockSummary: String,
 )
 
+data class BaseZordUnlockSpec(
+    val level: Long = 1L,
+    val stars: Long = 1L,
+    val prestigeLevel: Long = 0L,
+    val reactorTier: Long = 1L,
+    val chassisTier: Long = 1L,
+    val startingShards: Long = 0L,
+)
+
 /**
- * Registry of all Character Unlock Event Campaigns hosted inside the Events tab.
- * Completing the final stage of an event campaign unlocks the featured Ranger at base stats
- * (Lv. 1 • 1★ • Gear Tier 1) without upgrades.
+ * Reusable blueprint for Zord Unlock Event Campaigns hosted in the Events tab.
+ * - [chapter] contains the sequential progression stages culminating in [finalUnlockMissionId],
+ *   which directly unlocks [featuredZordId] at Base Rank (Lv.1 • 1★ • Prestige 0) with NO shard gate.
+ * - [shardFarmMission] is a repeatable stage unlocked once [finalUnlockMissionId] is cleared,
+ *   awarding [shardFarmRewardAmount] Zord-specific shards per victory for 5-Star & Prestige upgrades.
+ */
+data class ZordEventCampaignDef(
+    val id: String,
+    val featuredZordId: String,
+    val eventBadge: String,
+    @DrawableRes val bannerRes: Int,
+    val accentColor: Color,
+    val chapter: CampaignChapterDef,
+    val finalUnlockMissionId: String,
+    val shardFarmMission: CampaignMissionDef,
+    val shardFarmRewardAmount: Int,
+    val baseUnlockSpec: BaseZordUnlockSpec = BaseZordUnlockSpec(),
+    val unlockSummary: String,
+) {
+    val title: String get() = chapter.title
+    val subtitle: String get() = chapter.synopsis
+    val loreBrief: String get() = unlockSummary
+    val featuredZordName: String get() = GameCatalog.getZord(featuredZordId)?.name ?: "White Falconzord"
+    val featuredSeason: RangerSeason get() = GameCatalog.getZord(featuredZordId)?.season ?: RangerSeason.MMPR
+    val stages: List<CampaignMissionDef> get() = chapter.missions
+    val starChests: List<ChapterStarChestDef> get() = chapter.starChests
+    val postEventShardFarmStage: MissionDef get() = shardFarmMission.toMissionDef()
+    val shardFarmPerWin: Int get() = shardFarmRewardAmount
+}
+
+/**
+ * Registry of all Character & Zord Unlock Event Campaigns hosted inside the Events tab.
+ * Completing the final stage of an event campaign unlocks the featured Ranger or Zord at base stats
+ * (Lv. 1 • 1★) without upgrades.
  */
 object SpecialCampaignCatalog {
 
@@ -53,6 +93,15 @@ object SpecialCampaignCatalog {
     const val NINJOR_RANGER_ID = "mmpr_ninjor"
     const val NINJOR_CAMPAIGN_ID = "sp_ninjor"
     const val NINJOR_FINAL_MISSION_ID = "special_ninjor_m3"
+
+    const val MMPR_PINK_RANGER_ID = "mmpr_pink"
+    const val MMPR_PINK_CAMPAIGN_ID = "sp_mmpr_pink"
+    const val MMPR_PINK_FINAL_MISSION_ID = "special_mmpr_pink_m3"
+
+    const val WHITE_FALCON_ZORD_ID = "zord_white_falcon"
+    const val WHITE_FALCON_CAMPAIGN_ID = "sp_zord_white_falcon"
+    const val WHITE_FALCON_FINAL_MISSION_ID = "special_white_falcon_m3"
+    const val WHITE_FALCON_SHARD_FARM_MISSION_ID = "special_white_falcon_shard_farm"
 
     val inSpaceSilverCampaign: CampaignChapterDef = CampaignChapterDef(
         id = CAMPAIGN_ID,
@@ -454,16 +503,368 @@ object SpecialCampaignCatalog {
         unlockSummary = "Complete Stage NJ-3 to unlock Ninjor (4 Melee + 1 Ranged Combo) at Base Rank (Lv. 1 • 1★ • Gear Tier 1 — No Upgrades).",
     )
 
+    val mmprPinkCampaign: CampaignChapterDef = CampaignChapterDef(
+        id = MMPR_PINK_CAMPAIGN_ID,
+        chapterNumber = 0,
+        title = "Angel Grove Sky Defense: Pterodactyl Arrow",
+        eraLabel = "MIGHTY MORPHIN • CHARACTER EVENT",
+        villainFaction = "Rita & Zedd's Sky Armada",
+        synopsis = "Lord Zedd's aerial ambush has pinned down Angel Grove! Guide Kimberly Ann Hart through the storm clouds, shatter Goldar's sky blockade, and defeat Lord Zedd's Terror Blossom in Stage PK-3 to unlock base Pink Pterodactyl Ranger (Lv. 1 • 1★ • No Upgrades).",
+        requiredPreviousStars = 0,
+        prerequisiteBossMissionId = null,
+        accentColor = Color(0xFFEC4899),
+        missions = listOf(
+            CampaignMissionDef(
+                id = "special_mmpr_pink_m1",
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                missionCode = "PK-1",
+                missionIndex = 0,
+                title = "Youth Center Rooftop Ambush",
+                subtitle = "Repel Z-Putty Patrollers and Tengu sky-raiders descending on Angel Grove.",
+                recommendedPower = 270,
+                opponents = listOf(
+                    CampaignOpponentDef("pk_putty_a", "Z-Putty Vanguard", OpponentTier.MINOR, "Moon Palace", 490, 75, 35, 88, Color(0xFF94A3B8)),
+                    CampaignOpponentDef("pk_tengu_a", "Tengu Sky Raider", OpponentTier.MINOR, "Moon Palace", 500, 80, 36, 94, Color(0xFF7C3AED)),
+                    CampaignOpponentDef("pk_snizzard", "Snizzard Archer", OpponentTier.MAJOR, "Moon Palace", 760, 102, 48, 96, Color(0xFF10B981)),
+                ),
+                rewardCoins = 270,
+                rewardCrystals = 35,
+                rewardKeys = 1,
+                rewardPassXp = 85,
+                rewardAlloys = 2,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 210,
+                firstThreeStarCrystals = 25,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_mmpr_pink_m2",
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                missionCode = "PK-2",
+                missionIndex = 1,
+                title = "Volcanic Canyon Intercept",
+                subtitle = "Break through Scorpina and Goldar's aerial formation guarding the Power Bow shrine.",
+                recommendedPower = 365,
+                opponents = listOf(
+                    CampaignOpponentDef("pk_tengu_guard", "Tengu dive-bomber", OpponentTier.MINOR, "Moon Palace", 600, 90, 44, 96, Color(0xFF6D28D9)),
+                    CampaignOpponentDef("pk_scorpina", "Scorpina", OpponentTier.MAJOR, "Moon Palace", 940, 122, 60, 104, Color(0xFFF59E0B)),
+                    CampaignOpponentDef("pk_goldar", "Goldar", OpponentTier.BOSS, "Moon Palace", 1120, 134, 68, 102, MorphinGold),
+                ),
+                rewardCoins = 370,
+                rewardCrystals = 45,
+                rewardKeys = 1,
+                rewardPassXp = 115,
+                rewardAlloys = 3,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 270,
+                firstThreeStarCrystals = 35,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = MMPR_PINK_FINAL_MISSION_ID,
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                missionCode = "PK-3",
+                missionIndex = 2,
+                title = "Pterodactyl Power Bow Trial",
+                subtitle = "Defeat Lord Zedd and the Giant Terror Blossom Colossus to unlock base Pink Pterodactyl Ranger!",
+                recommendedPower = 455,
+                opponents = listOf(
+                    CampaignOpponentDef("pk_tengu_elite", "Tengu Royal Guard", OpponentTier.MINOR, "Moon Palace", 640, 96, 48, 98, Color(0xFF7C3AED)),
+                    CampaignOpponentDef("pk_terror_blossom", "Terror Blossom", OpponentTier.MAJOR, "Moon Palace", 1060, 136, 66, 106, Color(0xFFEC4899)),
+                    CampaignOpponentDef("pk_boss_zedd", "Lord Zedd", OpponentTier.BOSS, "Moon Palace", 1450, 158, 80, 112, RangerCrimson),
+                ),
+                giantBoss = CampaignOpponentDef(
+                    id = "pk_giant_blossom",
+                    name = "Giant Terror Blossom Titan",
+                    tier = OpponentTier.GIANT_BOSS,
+                    faction = "Moon Palace",
+                    hp = 2680,
+                    atk = 230,
+                    def = 122,
+                    spd = 96,
+                    color = Color(0xFFEC4899),
+                ),
+                rewardCoins = 520,
+                rewardCrystals = 65,
+                rewardKeys = 2,
+                rewardPassXp = 155,
+                rewardAlloys = 4,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 380,
+                firstThreeStarCrystals = 50,
+                firstThreeStarShards = 0,
+            ),
+        ),
+        starChests = listOf(
+            ChapterStarChestDef(
+                id = "chest_sp_mmpr_pink_3",
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                requiredStars = 3,
+                title = "Pterodactyl Coin Cache",
+                powerCoins = 420,
+                morphinCrystals = 45,
+                supplyKeys = 1,
+                zordAlloys = 2,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_mmpr_pink_6",
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                requiredStars = 6,
+                title = "Power Bow Quiver Supply",
+                powerCoins = 700,
+                morphinCrystals = 80,
+                supplyKeys = 2,
+                zordAlloys = 3,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_mmpr_pink_9",
+                chapterId = MMPR_PINK_CAMPAIGN_ID,
+                requiredStars = 9,
+                title = "Angel Grove Pink Reliquary",
+                powerCoins = 1150,
+                morphinCrystals = 140,
+                supplyKeys = 3,
+                zordAlloys = 5,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+        ),
+    )
+
+    val mmprPinkEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
+        id = MMPR_PINK_CAMPAIGN_ID,
+        featuredRangerId = MMPR_PINK_RANGER_ID,
+        eventBadge = "CHARACTER EVENT • MMPR PINK RANGER",
+        bannerRes = R.drawable.img_event_mmpr_pink_banner,
+        accentColor = Color(0xFFEC4899),
+        chapter = mmprPinkCampaign,
+        finalUnlockMissionId = MMPR_PINK_FINAL_MISSION_ID,
+        baseUnlockSpec = BaseCharacterUnlockSpec(
+            level = 1L,
+            stars = 1L,
+            gearTier = 1L,
+            startingShards = 0L,
+        ),
+        unlockSummary = "Complete Stage PK-3 to unlock Pink Pterodactyl Ranger (Kimberly) at Base Rank (Lv. 1 • 1★ • Gear Tier 1 — No Upgrades). Event Exclusive — Not in Loot Pods.",
+    )
+
+    val whiteFalconZordCampaign: CampaignChapterDef = CampaignChapterDef(
+        id = WHITE_FALCON_CAMPAIGN_ID,
+        chapterNumber = 0,
+        title = "Wings of the Temple: White Falconzord Awakening",
+        eraLabel = "MIGHTY MORPHIN • FIRST ZORD EVENT",
+        villainFaction = "Master Vile's Dark Sky Armada",
+        synopsis = "Soar above the Clouds of Destiny to awaken the legendary White Falconzord! Complete Stage WF-3 to directly unlock the White Falconzord at Base Rank (Lv. 1 • 1★ • No Shard Gate), then replay Stage WF-FARM to earn White Falconzord Shards for 5-Star & Prestige upgrades.",
+        requiredPreviousStars = 0,
+        prerequisiteBossMissionId = null,
+        accentColor = MorphinGold,
+        missions = listOf(
+            CampaignMissionDef(
+                id = "special_white_falcon_m1",
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                missionCode = "WF-1",
+                missionIndex = 0,
+                title = "Cloud Temple Perimeter",
+                subtitle = "Clear Tenga Sky-Sentinels guarding the ancient Falcon hangar crest.",
+                recommendedPower = 290,
+                opponents = listOf(
+                    CampaignOpponentDef("wf_tenga_1", "Tenga Sky Claw", OpponentTier.MINOR, "Tenga Legion", 510, 78, 36, 92, Color(0xFF5B21B6)),
+                    CampaignOpponentDef("wf_tenga_2", "Tenga Storm Wing", OpponentTier.MINOR, "Tenga Legion", 530, 82, 38, 96, Color(0xFF6D28D9)),
+                    CampaignOpponentDef("wf_falcon_sentry", "Corrupted Sky Sentry", OpponentTier.MAJOR, "Dark Armada", 820, 108, 52, 98, MorphinGold),
+                ),
+                rewardCoins = 290,
+                rewardCrystals = 35,
+                rewardKeys = 1,
+                rewardPassXp = 90,
+                rewardAlloys = 3,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 220,
+                firstThreeStarCrystals = 25,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_white_falcon_m2",
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                missionCode = "WF-2",
+                missionIndex = 1,
+                title = "Aerial Citadel Breach",
+                subtitle = "Defeat Rito Revolto and the Centiback Sky Commander to unseal the Falconzord Bay.",
+                recommendedPower = 385,
+                opponents = listOf(
+                    CampaignOpponentDef("wf_tenga_vanguard", "Tenga Sky Bulwark", OpponentTier.MINOR, "Tenga Legion", 620, 92, 46, 96, Color(0xFF4C1D95)),
+                    CampaignOpponentDef("wf_centiback", "Centiback Commander", OpponentTier.MAJOR, "Dark Armada", 960, 124, 62, 102, Color(0xFF0EA5E9)),
+                    CampaignOpponentDef("wf_rito_sky", "Rito Revolto", OpponentTier.BOSS, "Moon Palace", 1140, 138, 70, 104, Color(0xFFE2E8F0)),
+                ),
+                rewardCoins = 390,
+                rewardCrystals = 45,
+                rewardKeys = 1,
+                rewardPassXp = 120,
+                rewardAlloys = 4,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 280,
+                firstThreeStarCrystals = 35,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = WHITE_FALCON_FINAL_MISSION_ID,
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                missionCode = "WF-3",
+                missionIndex = 2,
+                title = "Awakening of the White Falconzord",
+                subtitle = "Defeat Master Vile & Giant Globbor Sky-Titan to directly unlock the White Falconzord (Lv. 1 • 1★)!",
+                recommendedPower = 475,
+                opponents = listOf(
+                    CampaignOpponentDef("wf_tenga_elite", "Tenga Apex Wing", OpponentTier.MINOR, "Tenga Legion", 660, 98, 50, 100, Color(0xFF7C3AED)),
+                    CampaignOpponentDef("wf_globbor_core", "Globbor Vanguard", OpponentTier.MAJOR, "Dark Armada", 1090, 140, 68, 106, CyberCyan),
+                    CampaignOpponentDef("wf_master_vile", "Master Vile", OpponentTier.BOSS, "Dark Armada", 1480, 162, 82, 112, RangerCrimson),
+                ),
+                giantBoss = CampaignOpponentDef(
+                    id = "wf_giant_globbor",
+                    name = "Giant Globbor Sky-Titan",
+                    tier = OpponentTier.GIANT_BOSS,
+                    faction = "Dark Armada",
+                    hp = 2780,
+                    atk = 236,
+                    def = 124,
+                    spd = 100,
+                    color = MorphinGold,
+                ),
+                rewardCoins = 540,
+                rewardCrystals = 70,
+                rewardKeys = 2,
+                rewardPassXp = 160,
+                rewardAlloys = 5,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 400,
+                firstThreeStarCrystals = 55,
+                firstThreeStarShards = 0,
+            ),
+        ),
+        starChests = listOf(
+            ChapterStarChestDef(
+                id = "chest_sp_white_falcon_3",
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                requiredStars = 3,
+                title = "Falcon Pinion Cache",
+                powerCoins = 450,
+                morphinCrystals = 50,
+                supplyKeys = 1,
+                zordAlloys = 3,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_white_falcon_6",
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                requiredStars = 6,
+                title = "Cloud Temple Alloy Vault",
+                powerCoins = 750,
+                morphinCrystals = 85,
+                supplyKeys = 2,
+                zordAlloys = 5,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_white_falcon_9",
+                chapterId = WHITE_FALCON_CAMPAIGN_ID,
+                requiredStars = 9,
+                title = "Apex Ninja Falcon Reliquary",
+                powerCoins = 1200,
+                morphinCrystals = 150,
+                supplyKeys = 3,
+                zordAlloys = 8,
+                shardTargetId = WHITE_FALCON_ZORD_ID,
+                shardAmount = 10,
+                isZordShard = true,
+            ),
+        ),
+    )
+
+    val whiteFalconShardFarmMission: CampaignMissionDef = CampaignMissionDef(
+        id = WHITE_FALCON_SHARD_FARM_MISSION_ID,
+        chapterId = WHITE_FALCON_CAMPAIGN_ID,
+        missionCode = "WF-FARM",
+        missionIndex = 3,
+        title = "Repeatable: Falcon Pinion Shard Trial",
+        subtitle = "Unlocked after WF-3! Replay anytime to farm +8 White Falconzord Shards per clear for 5-Star & Prestige upgrades.",
+        recommendedPower = 480,
+        opponents = listOf(
+            CampaignOpponentDef("wff_tenga_a", "Tenga Sky Sentinel", OpponentTier.MINOR, "Tenga Legion", 640, 96, 48, 100, Color(0xFF6D28D9)),
+            CampaignOpponentDef("wff_rito_guard", "Rito Sky Enforcer", OpponentTier.MAJOR, "Moon Palace", 1040, 134, 64, 104, Color(0xFFE2E8F0)),
+        ),
+        giantBoss = CampaignOpponentDef(
+            id = "wff_giant_cyclopsis_sky",
+            name = "Sky-Dreadnought Construct",
+            tier = OpponentTier.GIANT_BOSS,
+            faction = "Dark Armada",
+            hp = 2650,
+            atk = 228,
+            def = 120,
+            spd = 98,
+            color = CyberCyan,
+        ),
+        rewardCoins = 420,
+        rewardCrystals = 35,
+        rewardKeys = 1,
+        rewardPassXp = 120,
+        rewardAlloys = 4,
+        rewardShardTargetId = WHITE_FALCON_ZORD_ID,
+        rewardShardAmount = 8,
+        isZordShardReward = true,
+        firstThreeStarCoins = 250,
+        firstThreeStarCrystals = 30,
+        firstThreeStarShards = 0,
+    )
+
+    val whiteFalconZordEvent: ZordEventCampaignDef = ZordEventCampaignDef(
+        id = WHITE_FALCON_CAMPAIGN_ID,
+        featuredZordId = WHITE_FALCON_ZORD_ID,
+        eventBadge = "ZORD EVENT • WHITE FALCONZORD",
+        bannerRes = R.drawable.img_event_white_falcon_zord_banner,
+        accentColor = MorphinGold,
+        chapter = whiteFalconZordCampaign,
+        finalUnlockMissionId = WHITE_FALCON_FINAL_MISSION_ID,
+        shardFarmMission = whiteFalconShardFarmMission,
+        shardFarmRewardAmount = 8,
+        baseUnlockSpec = BaseZordUnlockSpec(
+            level = 1L,
+            stars = 1L,
+            prestigeLevel = 0L,
+            reactorTier = 1L,
+            chassisTier = 1L,
+        ),
+        unlockSummary = "Complete Stage WF-3 to directly unlock White Falconzord (Lv. 1 • 1★ • No Shard Gate), then farm Stage WF-FARM for 5-Star & Prestige shards! Compatible with Shogun Megazord at Rank 100.",
+    )
+
     /**
      * Master list of all Character Unlock Event Campaigns displayed in the Events Tab.
-     * New Ranger campaigns simply append here.
      */
     val eventCampaigns: List<CharacterEventCampaignDef> = listOf(
         inSpaceSilverEvent,
         ninjorEvent,
+        mmprPinkEvent,
+    )
+
+    /**
+     * Master list of all Zord Unlock Event Campaigns displayed in the Events Tab.
+     */
+    val zordEventCampaigns: List<ZordEventCampaignDef> = listOf(
+        whiteFalconZordEvent,
     )
 
     val eventRangerIds: Set<String> = eventCampaigns.map { it.featuredRangerId }.toSet()
+    val eventZordIds: Set<String> = zordEventCampaigns.map { it.featuredZordId }.toSet()
 
     fun findEventById(eventId: String): CharacterEventCampaignDef? =
         eventCampaigns.find { it.id == eventId }
@@ -471,14 +872,28 @@ object SpecialCampaignCatalog {
     fun findEventByFinalMissionId(missionId: String): CharacterEventCampaignDef? =
         eventCampaigns.find { it.finalUnlockMissionId == missionId }
 
+    fun findZordEventById(eventId: String): ZordEventCampaignDef? =
+        zordEventCampaigns.find { it.id == eventId }
+
+    fun findZordEventByFinalMissionId(missionId: String): ZordEventCampaignDef? =
+        zordEventCampaigns.find { it.finalUnlockMissionId == missionId }
+
+    fun findZordEventByShardFarmMissionId(missionId: String): ZordEventCampaignDef? =
+        zordEventCampaigns.find { it.shardFarmMission.id == missionId }
+
     fun findMissionById(missionId: String): CampaignMissionDef? =
         eventCampaigns.asSequence().flatMap { it.chapter.missions.asSequence() }.find { it.id == missionId }
+            ?: zordEventCampaigns.asSequence().flatMap {
+                (it.chapter.missions + it.shardFarmMission).asSequence()
+            }.find { it.id == missionId }
 
     fun findChestById(chestId: String): ChapterStarChestDef? =
         eventCampaigns.asSequence().flatMap { it.chapter.starChests.asSequence() }.find { it.id == chestId }
+            ?: zordEventCampaigns.asSequence().flatMap { it.chapter.starChests.asSequence() }.find { it.id == chestId }
 
     fun findChapterById(chapterId: String): CampaignChapterDef? =
         eventCampaigns.find { it.chapter.id == chapterId }?.chapter
+            ?: zordEventCampaigns.find { it.chapter.id == chapterId }?.chapter
 
     fun isStageUnlocked(
         event: CharacterEventCampaignDef,
@@ -488,6 +903,41 @@ object SpecialCampaignCatalog {
         if (mission.missionIndex <= 0) return true
         val prev = event.chapter.missions.getOrNull(mission.missionIndex - 1) ?: return true
         return CampaignCatalog.earnedStarsForMission(prev.id, missionStars) >= 1
+    }
+
+    fun isZordEventStageUnlocked(
+        event: ZordEventCampaignDef,
+        mission: CampaignMissionDef,
+        missionStars: Map<String, Long>,
+    ): Boolean {
+        if (mission.id == event.shardFarmMission.id) {
+            return isZordEventFinalBossCleared(event, missionStars)
+        }
+        if (mission.missionIndex <= 0) return true
+        val prev = event.chapter.missions.getOrNull(mission.missionIndex - 1) ?: return true
+        return CampaignCatalog.earnedStarsForMission(prev.id, missionStars) >= 1
+    }
+
+    fun isZordEventFinalBossCleared(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Boolean =
+        CampaignCatalog.earnedStarsForMission(event.finalUnlockMissionId, missionStars) >= 1
+
+    fun earnedStars(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Int =
+        CampaignCatalog.chapterEarnedStars(event.chapter, missionStars)
+
+    fun earnedStarsForZordEvent(missionStars: Map<String, Long>, event: ZordEventCampaignDef): Int =
+        earnedStars(event, missionStars)
+
+    fun completedStageCount(event: ZordEventCampaignDef, missionStars: Map<String, Long>): Int =
+        event.chapter.missions.count { CampaignCatalog.earnedStarsForMission(it.id, missionStars) >= 1 }
+
+    fun isChestClaimable(
+        event: ZordEventCampaignDef,
+        chest: ChapterStarChestDef,
+        missionStars: Map<String, Long>,
+        claimedChests: List<String>,
+    ): Boolean {
+        if (chest.id in claimedChests) return false
+        return earnedStars(event, missionStars) >= chest.requiredStars
     }
 
     fun isStageUnlocked(mission: CampaignMissionDef, missionStars: Map<String, Long>): Boolean =

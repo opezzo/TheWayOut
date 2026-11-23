@@ -48,7 +48,6 @@ data class ZordPassiveTotals(
     val spdBonus: Int,
     val chargePerTurn: Int,
     val finisherBonusPct: Float,
-    val duplicateShardBonusPct: Float = 0f,
 )
 
 enum class ZordCollectionStatus(val label: String) {
@@ -58,17 +57,28 @@ enum class ZordCollectionStatus(val label: String) {
     ASSEMBLED("ASSEMBLED"),
 }
 
-/**
- * Configurable continuous diminishing-returns parameters for Duplicate Zord Shard Passive Enhancement.
- * Formula: bonus = maxPassiveAmplificationPct * (duplicateShards / (duplicateShards + halfSaturationShards))
- * - Smooth, strictly increasing, diminishing marginal returns
- * - Zero discrete tiers/ranks/thresholds
- * - Never discards or converts shards into universal currency
- */
-data class DuplicateShardEnhancementConfig(
-    val maxPassiveAmplificationPct: Float = 0.50f,
-    val halfSaturationShards: Float = 40f,
-)
+enum class ZordCollectionCategory(val label: String, val subtitle: String) {
+    ZORD("ZORDS", "Individual combat Zords & companion titans"),
+    MEGAZORD("MEGAZORDS", "Multi-Zord Megazords & Rank-100 Combined Forms");
+
+    val title: String get() = label
+}
+
+object ZordCollectionCatalog {
+    private val zordCategoryIds: Set<String> = setOf(
+        "zord_dragonzord",
+        "zord_white_falcon",
+    )
+
+    fun categoryFor(zordId: String): ZordCollectionCategory =
+        if (zordId in zordCategoryIds) ZordCollectionCategory.ZORD else ZordCollectionCategory.MEGAZORD
+
+    fun individualZords(): List<ZordDef> =
+        GameCatalog.zords.filter { categoryFor(it.id) == ZordCollectionCategory.ZORD }
+
+    fun megazords(): List<ZordDef> =
+        GameCatalog.zords.filter { categoryFor(it.id) == ZordCollectionCategory.MEGAZORD }
+}
 
 data class ZordShardCollectionStatus(
     val zordId: String,
@@ -76,10 +86,162 @@ data class ZordShardCollectionStatus(
     val currentShards: Long,
     val requiredShards: Int,
     val assemblyProgress: Float,
-    val duplicateShards: Long,
-    val duplicatePassiveBonusPct: Float,
+)
+
+data class ZordStarTierCost(
+    val fromStars: Int,
+    val toStars: Int,
+    val requiredShards: Long,
+    val requiredCoins: Long,
 ) {
-    val duplicatePassiveMultiplier: Float get() = 1f + duplicatePassiveBonusPct
+    val targetStar: Int get() = toStars
+    val shardsRequired: Long get() = requiredShards
+    val powerCoins: Long get() = requiredCoins
+}
+
+data class ZordStarPrestigeBonuses(
+    val stars: Int,
+    val prestigeLevel: Int,
+    val hpBonusPct: Float,
+    val atkBonusPct: Float,
+    val defBonusPct: Float,
+    val spdBonus: Int,
+    val starColor: Color,
+    val badgeColor: Color,
+) {
+    val hpMultiplier: Float get() = 1f + hpBonusPct
+    val atkMultiplier: Float get() = 1f + atkBonusPct
+    val defMultiplier: Float get() = 1f + defBonusPct
+    val totalHpMultiplier: Float get() = hpMultiplier
+    val totalAtkMultiplier: Float get() = atkMultiplier
+    val totalDefMultiplier: Float get() = defMultiplier
+    val totalFlatSpdBonus: Int get() = spdBonus
+}
+
+object ZordStarAndPrestigeCatalog {
+    const val MIN_STARS: Int = 1
+    const val MAX_STARS: Int = 5
+    const val MAX_ZORD_STARS: Int = MAX_STARS
+    const val PRESTIGE_COIN_COST_BASE: Long = 1500L
+
+    private val tierCosts: List<ZordStarTierCost> = listOf(
+        ZordStarTierCost(fromStars = 1, toStars = 2, requiredShards = 15L, requiredCoins = 450L),
+        ZordStarTierCost(fromStars = 2, toStars = 3, requiredShards = 25L, requiredCoins = 850L),
+        ZordStarTierCost(fromStars = 3, toStars = 4, requiredShards = 40L, requiredCoins = 1400L),
+        ZordStarTierCost(fromStars = 4, toStars = 5, requiredShards = 60L, requiredCoins = 2200L),
+    )
+
+    fun effectiveStars(owned: OwnedZord?): Int =
+        (owned?.stars ?: 1L).toInt().coerceIn(MIN_STARS, MAX_STARS)
+
+    fun effectivePrestige(owned: OwnedZord?): Int =
+        (owned?.prestigeLevel ?: 0L).toInt().coerceAtLeast(0)
+
+    fun starUpgradeCost(currentStars: Int): ZordStarTierCost? =
+        tierCosts.find { it.fromStars == currentStars.coerceIn(MIN_STARS, MAX_STARS) }
+
+    fun nextStarUpgradeCost(owned: OwnedZord?): ZordStarTierCost? {
+        if (owned == null || !owned.unlocked) return null
+        val current = effectiveStars(owned)
+        if (current >= MAX_STARS) return null
+        return tierCosts.find { it.fromStars == current }
+    }
+
+    fun canUpgradeStar(owned: OwnedZord?, powerCoins: Long = Long.MAX_VALUE): Boolean {
+        val cost = nextStarUpgradeCost(owned) ?: return false
+        return (owned?.shards ?: 0L) >= cost.requiredShards && powerCoins >= cost.requiredCoins
+    }
+
+    fun prestigeCoinCost(prestigeLevel: Int): Long =
+        PRESTIGE_COIN_COST_BASE + prestigeLevel.coerceAtLeast(0) * 750L
+
+    fun prestigeCostCoins(owned: OwnedZord?): Long {
+        val prestige = effectivePrestige(owned)
+        return prestigeCoinCost(prestige)
+    }
+
+    fun canPrestige(owned: OwnedZord?, powerCoins: Long = Long.MAX_VALUE): Boolean {
+        if (owned == null || !owned.unlocked) return false
+        if (effectiveStars(owned) < MAX_STARS) return false
+        return powerCoins >= prestigeCostCoins(owned)
+    }
+
+    fun starColorForPrestige(prestigeLevel: Int): Color = when {
+        prestigeLevel <= 0 -> Color.White
+        prestigeLevel == 1 -> CyberCyan
+        prestigeLevel == 2 -> MorphinGold
+        prestigeLevel == 3 -> ShadowViolet
+        prestigeLevel == 4 -> RangerCrimson
+        else -> DragonEmerald
+    }
+
+    fun badgeColorForPrestige(prestigeLevel: Int): Color = when {
+        prestigeLevel <= 0 -> Color(0xFF94A3B8)
+        prestigeLevel == 1 -> CyberCyan
+        prestigeLevel == 2 -> MorphinGold
+        prestigeLevel == 3 -> Color(0xFFC084FC)
+        prestigeLevel == 4 -> Color(0xFFFF6B6B)
+        else -> DragonEmerald
+    }
+
+    fun prestigeBadgeText(prestigeLevel: Int): String = when {
+        prestigeLevel <= 0 -> "P0"
+        else -> "P$prestigeLevel"
+    }
+
+    fun prestigeTierTitle(prestigeLevel: Int): String = when {
+        prestigeLevel <= 0 -> "Base"
+        else -> "P$prestigeLevel"
+    }
+
+    /**
+     * Computes archetype-weighted 5-Star & Prestige combat bonuses for any Zord.
+     * - Stars (1..5): +7% per star step (base scaling), weighted by [ArchetypeCatalog.profileForZord].
+     * - Prestige (0..N): Permanent +18% base scaling per Prestige level, persisting cleanly across star resets.
+     */
+    fun evaluateBonuses(zordId: String, owned: OwnedZord?): ZordStarPrestigeBonuses {
+        val stars = effectiveStars(owned)
+        val prestige = effectivePrestige(owned)
+        val profile = ArchetypeCatalog.profileForZord(zordId)
+        val primary = profile.primary
+        val secondary = profile.secondary
+
+        fun weightFor(archetype: CombatArchetype): Triple<Float, Float, Float> = when (archetype) {
+            CombatArchetype.VANGUARD -> Triple(1.25f, 1.00f, 1.30f)     // HP, ATK, DEF weights
+            CombatArchetype.MARKSMAN -> Triple(0.85f, 1.35f, 0.85f)
+            CombatArchetype.CONDUIT -> Triple(1.15f, 1.15f, 1.10f)
+            CombatArchetype.INFILTRATOR -> Triple(0.90f, 1.25f, 0.90f)
+        }
+
+        val (pHp, pAtk, pDef) = weightFor(primary)
+        val (sHp, sAtk, sDef) = if (secondary != null) weightFor(secondary) else Triple(pHp, pAtk, pDef)
+        val wHp = pHp * 0.70f + sHp * 0.30f
+        val wAtk = pAtk * 0.70f + sAtk * 0.30f
+        val wDef = pDef * 0.70f + sDef * 0.30f
+
+        val starStep = (stars - 1).coerceAtLeast(0)
+        val baseStarPct = starStep * 0.07f
+        val basePrestigePct = prestige * 0.18f
+        val totalBasePct = baseStarPct + basePrestigePct
+
+        val spdFromStars = when (primary) {
+            CombatArchetype.INFILTRATOR -> starStep * 3 + prestige * 6
+            CombatArchetype.MARKSMAN -> starStep * 2 + prestige * 5
+            CombatArchetype.CONDUIT -> starStep * 2 + prestige * 4
+            CombatArchetype.VANGUARD -> starStep * 1 + prestige * 3
+        }
+
+        return ZordStarPrestigeBonuses(
+            stars = stars,
+            prestigeLevel = prestige,
+            hpBonusPct = totalBasePct * wHp,
+            atkBonusPct = totalBasePct * wAtk,
+            defBonusPct = totalBasePct * wDef,
+            spdBonus = spdFromStars,
+            starColor = starColorForPrestige(prestige),
+            badgeColor = badgeColorForPrestige(prestige),
+        )
+    }
 }
 
 /**
@@ -111,29 +273,14 @@ object ZordMasteryCatalog {
     const val MAX_ZORD_RANK: Int = 100
     const val MAX_PASSIVE_TIER: Int = 5
     val PASSIVE_UNLOCK_RANKS: List<Int> = listOf(25, 50, 75, 100)
-    val defaultDuplicateShardConfig = DuplicateShardEnhancementConfig()
 
     /**
-     * Smooth continuous diminishing-returns passive amplification from duplicate matching Zord shards
-     * collected after a Zord has been assembled.
-     */
-    fun duplicateShardPassiveBonusPct(
-        duplicateShards: Long,
-        config: DuplicateShardEnhancementConfig = defaultDuplicateShardConfig,
-    ): Float {
-        if (duplicateShards <= 0L) return 0f
-        val s = duplicateShards.toFloat()
-        return config.maxPassiveAmplificationPct * (s / (s + config.halfSaturationShards))
-    }
-
-    /**
-     * Evaluates Universal Zord Shard Collection & Assembly state for any Zord.
-     * Shards are strictly Zord-specific (non-substitutable).
+     * Evaluates Zord Shard Collection & Assembly state for any Zord.
+     * Shards are strictly Zord-specific (non-substitutable) and are used to assemble or Star-Up Zords.
      */
     fun evaluateShardCollection(
         def: ZordDef,
         owned: OwnedZord?,
-        config: DuplicateShardEnhancementConfig = defaultDuplicateShardConfig,
     ): ZordShardCollectionStatus {
         val unlocked = owned?.unlocked == true
         val shards = (owned?.shards ?: 0L).coerceAtLeast(0L)
@@ -145,16 +292,12 @@ object ZordMasteryCatalog {
             else -> ZordCollectionStatus.LOCKED
         }
         val progress = if (unlocked) 1f else (shards.toFloat() / req.toFloat()).coerceIn(0f, 1f)
-        val dupShards = if (unlocked) shards else 0L
-        val dupBonus = if (unlocked) duplicateShardPassiveBonusPct(dupShards, config) else 0f
         return ZordShardCollectionStatus(
             zordId = def.id,
             status = status,
             currentShards = shards,
             requiredShards = req,
             assemblyProgress = progress,
-            duplicateShards = dupShards,
-            duplicatePassiveBonusPct = dupBonus,
         )
     }
 
@@ -504,22 +647,68 @@ object ZordMasteryCatalog {
                 baseFinisherBonusPct = 0.15f,
             ),
         ),
+        "zord_white_falcon" to listOf(
+            ZordPassiveAbilityDef(
+                id = "zp_falcon_25",
+                zordId = "zord_white_falcon",
+                slotIndex = 0,
+                unlockRank = 25,
+                name = "Aerodynamic Wing Thrusters",
+                description = "Swept wing jets amplify evasion and velocity (+8 SPD, +5 Charge/turn).",
+                accentColor = CyberCyan,
+                baseSpdBonus = 8,
+                baseChargePerTurn = 5,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_falcon_50",
+                zordId = "zord_white_falcon",
+                slotIndex = 1,
+                unlockRank = 50,
+                name = "Ninjor White Light Feathers",
+                description = "Channels ancient Ninja Coin radiance (+10% ATK, +6% HP).",
+                accentColor = MorphinGold,
+                baseHpBonusPct = 0.06f,
+                baseAtkBonusPct = 0.10f,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_falcon_75",
+                zordId = "zord_white_falcon",
+                slotIndex = 2,
+                unlockRank = 75,
+                name = "Wingtip Dual-Missile Matrix",
+                description = "Supercharges aerial missile bays (+12% ATK, +12% Finisher potency).",
+                accentColor = RangerCrimson,
+                baseAtkBonusPct = 0.12f,
+                baseFinisherBonusPct = 0.12f,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_falcon_100",
+                zordId = "zord_white_falcon",
+                slotIndex = 3,
+                unlockRank = 100,
+                name = "Apex Falcon Flight Dominion",
+                description = "Peak White Ninja Falcon supremacy (+12% HP, +15% ATK, +10 SPD, +15% Finisher).",
+                accentColor = MorphinGold,
+                baseHpBonusPct = 0.12f,
+                baseAtkBonusPct = 0.15f,
+                baseSpdBonus = 10,
+                baseFinisherBonusPct = 0.15f,
+            ),
+        ),
     )
 
     fun passivesFor(zordId: String): List<ZordPassiveAbilityDef> =
         passivesByZord[zordId] ?: passivesByZord.getValue("zord_dino_megazord")
 
     /**
-     * Evaluates cumulative stat bonuses from all unlocked Zord Passives, their excess XAZord Crystal tier ranks
-     * (Tier 1 = 1.00x .. Tier 5 = 2.00x), and continuous Duplicate Matching Zord Shard Passive Enhancement.
+     * Evaluates cumulative stat bonuses from all unlocked Zord Passives and their excess XAZord Crystal tier ranks
+     * (Tier 1 = 1.00x .. Tier 5 = 2.00x).
      */
     fun evaluatePassives(zordId: String, owned: OwnedZord?): ZordPassiveTotals {
         if (owned == null || !owned.unlocked) {
-            return ZordPassiveTotals(0, 0, 0f, 0f, 0f, 0, 0, 0f, 0f)
+            return ZordPassiveTotals(0, 0, 0f, 0f, 0f, 0, 0, 0f)
         }
         val passives = passivesFor(zordId)
-        val duplicateShardBonusPct = duplicateShardPassiveBonusPct(owned.shards)
-        val duplicateShardMult = 1f + duplicateShardBonusPct
 
         var unlockedCount = 0
         var totalTiers = 0
@@ -535,7 +724,7 @@ object ZordMasteryCatalog {
             if (tier >= 1) {
                 unlockedCount += 1
                 totalTiers += tier
-                val mult = (1.0f + (tier - 1) * 0.25f) * duplicateShardMult
+                val mult = 1.0f + (tier - 1) * 0.25f
                 hpPct += def.baseHpBonusPct * mult
                 atkPct += def.baseAtkBonusPct * mult
                 defPct += def.baseDefBonusPct * mult
@@ -553,7 +742,6 @@ object ZordMasteryCatalog {
             spdBonus = spd,
             chargePerTurn = charge,
             finisherBonusPct = finisherPct,
-            duplicateShardBonusPct = duplicateShardBonusPct,
         )
     }
 }
@@ -609,6 +797,52 @@ object ZordCombinationCatalog {
                 description = "Channels six Power Coins into a catastrophic emerald-gold plasma sphere.",
             ),
             loreNote = "Established MMPR combination: Dragonzord locks onto the Dino Megazord shoulders once both Zords achieve Rank 100.",
+        ),
+        ZordCombinationDef(
+            id = "combo_shogun_megafalconzord",
+            name = "Shogun Mega Falconzord",
+            subtitle = "Shogun Megazord + White Falconzord • Rank 100 Winged Samurai",
+            requiredZordIds = listOf("zord_shogun_megazord", "zord_white_falcon"),
+            requiredRank = ZordMasteryCatalog.MAX_ZORD_RANK,
+            season = RangerSeason.MMPR,
+            primaryColor = Color(0xFFDC2626),
+            accentColor = Color.White,
+            role = "Winged Shogun Titan",
+            combinedHpMultiplier = 1.30f,
+            combinedAtkMultiplier = 1.38f,
+            combinedDefMultiplier = 1.28f,
+            bonusSpd = 16,
+            bonusChargePerTurn = 8,
+            physicalStrike = ZordSkill(
+                name = "Falcon-Shogun Aerial Dive",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.30f,
+                breaksGuard = true,
+                description = "Supersonic winged samurai strike shattering Kaiju Guard (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Wingtip Barrage & Fire Volley",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 2.00f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Synchronized White Falcon wingtip missiles and Five-Shogunzord plasma fire.",
+            ),
+            finisher = ZordSkill(
+                name = "Blazing Falcon Fire Saber!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.45f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Soars aloft on radiant white wings to cleave giant foes with the incandescent Fire Saber.",
+            ),
+            loreNote = "Canonical Ninja Zord combination: White Falconzord docks to Shogun Megazord's back once both Zords reach Rank 100.",
         ),
     )
 

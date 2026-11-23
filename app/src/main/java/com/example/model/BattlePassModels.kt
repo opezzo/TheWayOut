@@ -217,6 +217,7 @@ object BattlePassCatalog {
     const val MAX_BASE_RANK = 200
     const val MAX_BASE_XP = MAX_BASE_RANK * XP_PER_RANK
     const val PRESTIGE_CREDS_PER_RANK = 25
+    const val PRESTIGE_CRED_REWARD = PRESTIGE_CREDS_PER_RANK.toLong()
 
     val suitForms: List<SuitFormDef> = listOf(
         SuitFormDef(
@@ -1152,5 +1153,31 @@ object BattlePassCatalog {
         }
         val prestigeClaim = if (prestigeStatus(xp, profile.claimedPassTiers, trackId).nextClaimableRank != null) 1 else 0
         return rankClaims + actClaims + prestigeClaim
+    }
+
+    fun claimableBaseRanksForTrack(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+    ): List<FreePassRankDef> {
+        val xp = xpForTrack(profile, trackId)
+        val claimedSet = profile.claimedPassTiers.toSet()
+        return ranksForTrack(trackId).filter { rank ->
+            xp >= rank.requiredXp.toLong() && trackId.rankClaimKey(rank.rank) !in claimedSet
+        }
+    }
+
+    fun claimablePrestigeRanksForTrack(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+    ): List<Int> {
+        val xp = xpForTrack(profile, trackId)
+        val extraXp = (xp - MAX_BASE_XP.toLong()).coerceAtLeast(0L)
+        val prestigeCount = (extraXp / XP_PER_RANK.toLong()).toInt()
+        if (prestigeCount <= 0) return emptyList()
+        val claimedSet = profile.claimedPassTiers.toSet()
+        return (1..prestigeCount).mapNotNull { offset ->
+            val rankNum = MAX_BASE_RANK + offset
+            if (trackId.prestigeClaimKey(rankNum) !in claimedSet) rankNum else null
+        }
     }
 }

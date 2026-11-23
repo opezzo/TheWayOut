@@ -88,6 +88,8 @@ data class OwnedZord(
     val unlocked: Boolean = false,
     val shards: Long = 0L,
     val level: Long = 1L,
+    val stars: Long = 1L,
+    val prestigeLevel: Long = 0L,
     val reactorTier: Long = 1L,
     val chassisTier: Long = 1L,
     val passiveRanks: Map<String, Long> = emptyMap(),

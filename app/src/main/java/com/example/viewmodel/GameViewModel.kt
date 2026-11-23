@@ -25,6 +25,7 @@ import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
 import com.example.model.SeasonPassTrackId
+import com.example.model.SpecialCampaignCatalog
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
@@ -76,6 +77,14 @@ class GameViewModel(
 
     private val _selectedTowerModifiers = MutableStateFlow<List<String>>(emptyList())
     val selectedTowerModifiers: StateFlow<List<String>> = _selectedTowerModifiers.asStateFlow()
+
+    private val _isRecordingTowerOutcome = MutableStateFlow(false)
+    val isRecordingTowerOutcome: StateFlow<Boolean> = _isRecordingTowerOutcome.asStateFlow()
+
+    private val _towerOutcomeError = MutableStateFlow<String?>(null)
+    val towerOutcomeError: StateFlow<String?> = _towerOutcomeError.asStateFlow()
+
+    private val recordedBattleInstanceIds = mutableSetOf<String>()
 
     init {
         viewModelScope.launch {
@@ -227,6 +236,19 @@ class GameViewModel(
         selectedModifiers: List<String> = _selectedTowerModifiers.value,
     ): BattleLaunchConfig.BattleTower {
         val snapshot = BattleTowerCatalog.snapshotFor(profile, towerId)
+        return buildTowerFloorLaunchConfig(
+            towerId = towerId,
+            floor = snapshot.currentFloor,
+            selectedModifiers = selectedModifiers,
+        )
+    }
+
+    fun buildTowerFloorLaunchConfig(
+        towerId: BattleTowerId,
+        floor: Int,
+        selectedModifiers: List<String> = _selectedTowerModifiers.value,
+    ): BattleLaunchConfig.BattleTower {
+        val clampedFloor = floor.coerceIn(1, towerId.maxFloor)
         val cleanMods = if (towerId == BattleTowerId.EXPERT_LORD_ZEDD) {
             BattleTowerCatalog.clampModifiers(selectedModifiers)
         } else {
@@ -234,12 +256,12 @@ class GameViewModel(
         }
         val mission = BattleTowerCatalog.buildFloorMission(
             towerId = towerId,
-            floor = snapshot.currentFloor,
+            floor = clampedFloor,
             activeModifierIds = cleanMods,
         )
         return BattleLaunchConfig.BattleTower(
             towerId = towerId,
-            floor = snapshot.currentFloor,
+            floor = clampedFloor,
             mission = mission,
             activeModifierIds = cleanMods,
             allThreeModifiersLocked = towerId == BattleTowerId.EXPERT_LORD_ZEDD &&
@@ -334,6 +356,12 @@ class GameViewModel(
 
     fun canLaunchMission(missionId: String): String? {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return null
+        val zordShardFarmEvent = SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId)
+        if (zordShardFarmEvent != null &&
+            !SpecialCampaignCatalog.isZordEventFinalBossCleared(zordShardFarmEvent, data.profile.missionStars)
+        ) {
+            return "${zordShardFarmEvent.shardFarmMission.title} is locked! Complete ${zordShardFarmEvent.title} Final Stage first to unlock repeatable ${zordShardFarmEvent.featuredZordName} shard farming."
+        }
         val postFarm = MaterialFarmingCatalog.findPostEventFarm(missionId)
         if (postFarm != null && !MaterialFarmingCatalog.isPostEventFarmUnlocked(postFarm, data.profile.missionStars)) {
             return "${postFarm.title} is locked! Complete the character Event Campaign first to permanently unlock it."
@@ -433,6 +461,14 @@ class GameViewModel(
     }
 
     fun upgradeOrUnlockZord(zordId: String, mode: String) {
+        if (mode == "star") {
+            upgradeZordStar(zordId)
+            return
+        }
+        if (mode == "prestige") {
+            prestigeZord(zordId)
+            return
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val def = GameCatalog.getZord(zordId) ?: return
         val owned = data.zords.find { it.zordId == zordId } ?: return
@@ -455,6 +491,32 @@ class GameViewModel(
                     }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord upgrade failed" }
+        }
+    }
+
+    fun upgradeZordStar(zordId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.zords.find { it.zordId == zordId } ?: return
+        viewModelScope.launch {
+            repository.upgradeZordStar(data.profile, owned)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord Star upgrade failed" }
+        }
+    }
+
+    fun prestigeZord(zordId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.zords.find { it.zordId == zordId } ?: return
+        viewModelScope.launch {
+            repository.prestigeZord(data.profile, owned)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord Prestige failed" }
         }
     }
 
@@ -515,6 +577,19 @@ class GameViewModel(
             repository.claimPrestigeCredRank(data.profile, trackId)
                 .onSuccess { rankNum -> _statusBanner.value = "${trackId.shortLabel} Prestige Rank $rankNum Claimed: +25 Grid Creds!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Prestige claim failed" }
+        }
+    }
+
+    fun claimAllPassRewards(
+        trackId: SeasonPassTrackId = (dashboardState.value as? UiState.Success)?.data?.profile?.let {
+            BattlePassCatalog.activeTrack(it)
+        } ?: SeasonPassTrackId.GENERAL,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllPassRewards(data.profile, trackId)
+                .onSuccess { summary -> _statusBanner.value = summary }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Claim All failed" }
         }
     }
 
@@ -681,13 +756,27 @@ class GameViewModel(
         }
     }
 
+    fun clearTowerOutcomeError() {
+        _towerOutcomeError.value = null
+    }
+
     fun recordBattleOutcome(
         summary: BattleResultSummary,
         cfg: BattleLaunchConfig,
         raidDamageTotal: Long,
+        battleInstanceId: String? = null,
         onClanBossDefeated: (Boolean) -> Unit = {},
     ) {
+        if (!battleInstanceId.isNullOrBlank() && battleInstanceId in recordedBattleInstanceIds) {
+            return
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        if (!battleInstanceId.isNullOrBlank()) {
+            recordedBattleInstanceIds.add(battleInstanceId)
+            if (recordedBattleInstanceIds.size > 60) {
+                recordedBattleInstanceIds.remove(recordedBattleInstanceIds.first())
+            }
+        }
         viewModelScope.launch {
             when (cfg) {
                 is BattleLaunchConfig.Mission -> {
@@ -732,46 +821,59 @@ class GameViewModel(
                     }
                 }
                 is BattleLaunchConfig.BattleTower -> {
-                    repository.recordBattleTowerOutcome(
-                        profile = data.profile,
-                        towerId = cfg.towerId,
-                        floor = cfg.floor,
-                        victory = summary.victory,
-                        usedModifierIds = cfg.activeModifierIds,
-                        hiddenZordTriggered = summary.towerHiddenZordTriggered,
-                        hiddenZordDefeated = summary.towerHiddenZordDefeated,
-                    ).onSuccess { rewards ->
-                        if (!summary.victory) {
-                            val checkpoint = if (cfg.towerId.checkpointInterval <= 0) {
-                                1
+                    _isRecordingTowerOutcome.value = true
+                    _towerOutcomeError.value = null
+                    try {
+                        repository.recordBattleTowerOutcome(
+                            profile = data.profile,
+                            towerId = cfg.towerId,
+                            floor = cfg.floor,
+                            victory = summary.victory,
+                            usedModifierIds = cfg.activeModifierIds,
+                            hiddenZordTriggered = summary.towerHiddenZordTriggered,
+                            hiddenZordDefeated = summary.towerHiddenZordDefeated,
+                        ).onSuccess { rewards ->
+                            if (!summary.victory) {
+                                val checkpoint = if (cfg.towerId.checkpointInterval <= 0) {
+                                    1
+                                } else {
+                                    val highest = BattleTowerCatalog.snapshotFor(data.profile, cfg.towerId).highestFloor
+                                    BattleTowerCatalog.checkpointFloorFor(cfg.towerId, highest)
+                                }
+                                _statusBanner.value = if (cfg.towerId == BattleTowerId.STANDARD) {
+                                    "Defeated in Standard Battle Tower — run reset to Floor 1!"
+                                } else {
+                                    "Defeated in ${cfg.towerId.title} — returned to Floor $checkpoint checkpoint."
+                                }
+                            } else if (rewards != null && rewards.specialSummary.isNotBlank()) {
+                                _statusBanner.value = rewards.specialSummary
                             } else {
-                                val highest = BattleTowerCatalog.snapshotFor(data.profile, cfg.towerId).highestFloor
-                                BattleTowerCatalog.checkpointFloorFor(cfg.towerId, highest)
+                                _statusBanner.value = "${cfg.towerId.title} Floor ${cfg.floor} Cleared!"
                             }
-                            _statusBanner.value = if (cfg.towerId == BattleTowerId.STANDARD) {
-                                "Defeated in Standard Battle Tower — run reset to Floor 1!"
-                            } else {
-                                "Defeated in ${cfg.towerId.title} — returned to Floor $checkpoint checkpoint."
+                        }.onFailure { err ->
+                            if (!battleInstanceId.isNullOrBlank()) {
+                                recordedBattleInstanceIds.remove(battleInstanceId)
                             }
-                        } else if (rewards != null && rewards.specialSummary.isNotBlank()) {
-                            _statusBanner.value = rewards.specialSummary
-                        } else {
-                            _statusBanner.value = "${cfg.towerId.title} Floor ${cfg.floor} Cleared!"
+                            val msg = err.localizedMessage ?: "Could not save Battle Tower outcome"
+                            _towerOutcomeError.value = msg
+                            _statusBanner.value = msg
                         }
-                    }.onFailure { _statusBanner.value = it.localizedMessage ?: "Could not save Battle Tower outcome" }
 
-                    repository.recordCombatTelemetry(
-                        profile = data.profile,
-                        unitedAttacks = summary.unitedAttacksUsed,
-                        specialAttacks = summary.specialAttacksUsed,
-                        statusApplied = summary.statusAppliedCount,
-                        supportMoves = summary.supportMovesUsed,
-                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
-                        usedZordWin = summary.victory && summary.usedZordPhase,
-                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
-                    )
-                    if (summary.victory && data.profile.leaderboardOptIn) {
-                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                        repository.recordCombatTelemetry(
+                            profile = data.profile,
+                            unitedAttacks = summary.unitedAttacksUsed,
+                            specialAttacks = summary.specialAttacksUsed,
+                            statusApplied = summary.statusAppliedCount,
+                            supportMoves = summary.supportMovesUsed,
+                            hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                            usedZordWin = summary.victory && summary.usedZordPhase,
+                            bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                        )
+                        if (summary.victory && data.profile.leaderboardOptIn) {
+                            repository.publishLeaderboardEntry(data.profile, data.rangers)
+                        }
+                    } finally {
+                        _isRecordingTowerOutcome.value = false
                     }
                 }
                 is BattleLaunchConfig.Pvp -> {

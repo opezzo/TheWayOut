@@ -643,6 +643,17 @@ fun DrawScope.drawHd2dHelmetPixels(
             mirrorPx(4, 11, MorphinGold)
             mirrorPx(3, 12, Color(0xFFFFF59D))
         }
+        Hd2dHelmetStyle.MMPR_PTERA -> {
+            // Iconic Mighty Morphin Pink Pterodactyl forehead wing crest + white wingtips & brow ridge
+            run(11, 12, 2, Color.White)
+            run(9, 14, 3, Color.White)
+            run(7, 16, 4, palette.highlight)
+            run(10, 13, 5, Color.White)
+            mirrorPx(5, 5, Color.White)
+            mirrorPx(4, 6, Color.White)
+            mirrorPx(5, 7, palette.mouthSilver)
+            mirrorPx(4, 13, Color.White)
+        }
     }
 
     // --- 3. Sculpted Pixel Visor (tailored silhouette per style) ---
@@ -711,7 +722,7 @@ fun DrawScope.drawHd2dHelmetPixels(
             Triple(11, 5, 18),
             Triple(12, 6, 17),
         )
-        Hd2dHelmetStyle.PTERA_CREST, Hd2dHelmetStyle.MYSTIC_MERMAID -> listOf(
+        Hd2dHelmetStyle.PTERA_CREST, Hd2dHelmetStyle.MMPR_PTERA, Hd2dHelmetStyle.MYSTIC_MERMAID -> listOf(
             Triple(8, 5, 18),
             Triple(9, 4, 19),
             Triple(10, 5, 18),

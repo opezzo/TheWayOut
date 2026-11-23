@@ -45,12 +45,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import com.example.R
+import com.example.combat.ZordArtPreview
+import com.example.model.GameCatalog
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MaterialFarmingEventDef
 import com.example.model.MissionDef
 import com.example.model.PlayerProfile
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.ZordEventCampaignDef
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -60,7 +67,9 @@ import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
@@ -77,6 +86,7 @@ fun EventsScreen(
     onClaimChapterChest: (String) -> Unit,
 ) {
     val events = SpecialCampaignCatalog.eventCampaigns
+    val zordEvents = SpecialCampaignCatalog.zordEventCampaigns
     val unlockedEventCount = remember(data.rangers, events) {
         events.count { event ->
             data.rangers.any { it.rangerId == event.featuredRangerId && it.unlocked }
@@ -94,7 +104,7 @@ fun EventsScreen(
         // 1. Galactic Event Console Hub Banner
         item(key = "events_hub_hero_banner") {
             EventsHubHeroBanner(
-                activeEventsCount = events.size,
+                activeEventsCount = events.size + zordEvents.size,
                 unlockedEventRangers = unlockedEventCount,
             )
         }
@@ -139,7 +149,7 @@ fun EventsScreen(
             }
         }
 
-        // 3. All Character Unlock Event Campaigns (In Space Blue Ranger, Ninjor & Future Campaigns)
+        // 3. All Character Unlock Event Campaigns (In Space Silver, Ninjor, MMPR Pink & Future Campaigns)
         items(events, key = { it.id }) { event ->
             CharacterEventCampaignCard(
                 event = event,
@@ -147,6 +157,55 @@ fun EventsScreen(
                 onLaunchMission = onLaunchMission,
                 onClaimChapterChest = onClaimChapterChest,
                 defaultExpanded = true,
+            )
+        }
+
+        // 3B. Active Zord Unlock Campaigns Header & Cards (White Falconzord)
+        item(key = "active_zord_events_section_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = DragonEmerald,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "ACTIVE ZORD UNLOCK EVENTS",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DragonEmerald,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = "${zordEvents.size} ZORD EVENT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        }
+
+        items(zordEvents, key = { it.id }) { zordEvent ->
+            ZordEventCampaignCard(
+                event = zordEvent,
+                data = data,
+                onLaunchMission = onLaunchMission,
+                onClaimChapterChest = onClaimChapterChest,
             )
         }
 
@@ -537,6 +596,435 @@ private fun MaterialFarmingEventCard(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ZordEventCampaignCard(
+    event: ZordEventCampaignDef,
+    data: GameDashboardData,
+    onLaunchMission: (MissionDef) -> Unit,
+    onClaimChapterChest: (String) -> Unit,
+) {
+    val profile = data.profile
+    val zordDef = remember(event.featuredZordId) { GameCatalog.getZord(event.featuredZordId) }
+    val ownedZord = remember(event.featuredZordId, data.zords) {
+        data.zords.find { it.zordId == event.featuredZordId }
+    }
+    val isZordUnlocked = ownedZord?.unlocked == true
+    val finalStageId = event.stages.lastOrNull()?.id
+    val isFinalStageCleared = finalStageId != null && (profile.missionStars[finalStageId] ?: 0L) >= 1L
+    val isShardFarmUnlocked = isZordUnlocked || isFinalStageCleared
+    val earnedStars = remember(profile.missionStars, event.id) {
+        SpecialCampaignCatalog.earnedStarsForZordEvent(profile.missionStars, event)
+    }
+    val maxStars = event.stages.size * 3
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(
+            width = 1.6.dp,
+            brush = Brush.horizontalGradient(listOf(event.accentColor, MorphinGold, CyberCyan)),
+        ),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("zord_event_campaign_card_${event.id}"),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Event Banner + Featured Zord Identity Header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+            ) {
+                Image(
+                    painter = painterResource(id = event.bannerRes),
+                    contentDescription = "${event.title} event banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to ObsidianVoid.copy(alpha = 0.55f),
+                                    0.45f to Color.Transparent,
+                                    1.0f to ObsidianVoid.copy(alpha = 0.95f),
+                                ),
+                            ),
+                        ),
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        color = ObsidianVoid.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, MorphinGold),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = "FIRST ZORD EVENT • ${event.featuredSeason.label.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+
+                    Surface(
+                        color = if (isZordUnlocked) SuccessGreen.copy(alpha = 0.25f) else CommandDeck.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, if (isZordUnlocked) SuccessGreen else MorphinGold),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = if (isZordUnlocked) "ZORD UNLOCKED • ${ownedZord?.stars ?: 1}★ P${ownedZord?.prestigeLevel ?: 0}" else "DIRECT UNLOCK ON STAGE 3",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isZordUnlocked) SuccessGreen else MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (zordDef != null) {
+                        ZordArtPreview(
+                            zordId = zordDef.id,
+                            zordName = zordDef.name,
+                            primaryColor = zordDef.color,
+                            accentColor = zordDef.accentColor,
+                            modifier = Modifier.size(64.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = event.title.uppercase(),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = event.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MetallicSilver,
+                        )
+                        Text(
+                            text = "Campaign Stars: $earnedStars / $maxStars ★ • Shards Owned: ${ownedZord?.shards ?: 0L}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = event.loreBrief,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+
+                // Star Milestone Chests Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    event.starChests.forEach { chest ->
+                        val claimed = chest.id in profile.claimedChapterChests
+                        val unlocked = earnedStars >= chest.requiredStars
+                        val claimable = unlocked && !claimed
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    claimable -> MorphinGold
+                                    claimed -> SuccessGreen
+                                    else -> BorderSteel
+                                },
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "${chest.requiredStars}★ CHEST",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (unlocked) MorphinGold else TextSecondary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    text = "+${chest.rewardCoins}C • +${chest.rewardCrystals}M",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextPrimary,
+                                )
+                                Button(
+                                    onClick = { onClaimChapterChest(chest.id) },
+                                    enabled = claimable,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (claimable) MorphinGold else MetallicGunmetal,
+                                        contentColor = ObsidianVoid,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("claim_zord_event_chest_${chest.id}"),
+                                ) {
+                                    Text(
+                                        text = when {
+                                            claimed -> "CLAIMED"
+                                            claimable -> "CLAIM"
+                                            else -> "LOCKED"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Progression Stages (WF-1, WF-2, WF-3 Final Direct Unlock Stage)
+                event.stages.forEachIndexed { idx, stage ->
+                    val mission = stage.missionDef
+                    val stars = (profile.missionStars[mission.id] ?: 0L).toInt().coerceIn(0, 3)
+                    val isFinalStage = idx == event.stages.lastIndex
+                    val isCleared = stars >= 1
+
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(
+                            width = if (isFinalStage) 1.5.dp else 1.dp,
+                            color = when {
+                                isCleared -> SuccessGreen.copy(alpha = 0.75f)
+                                isFinalStage -> MorphinGold
+                                else -> BorderSteel
+                            },
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("zord_event_stage_${mission.id}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${mission.stageCode} • ${mission.title}",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (isFinalStage) MorphinGold else TextPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "Boss: ${mission.bossName} • Rec. Power ${mission.recommendedPower}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CyberCyan,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    (1..3).forEach { s ->
+                                        Icon(
+                                            imageVector = if (s <= stars) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                            contentDescription = null,
+                                            tint = if (s <= stars) MorphinGold else BorderSteel,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = stage.tacticalHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+
+                            if (isFinalStage) {
+                                Surface(
+                                    color = MorphinGold.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, MorphinGold),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = if (isZordUnlocked) {
+                                            "DIRECT ZORD UNLOCK CLAIMED: ${zordDef?.name ?: "White Falconzord"} is active in your Zord Hangar!"
+                                        } else {
+                                            "FINAL STAGE REWARD: Directly unlocks ${zordDef?.name ?: "White Falconzord"} (Lv. 1 • 1★ • No shard gate) & unlocks repeatable Shard Trial!"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MorphinGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "+${mission.rewardCoins} Coins • +${mission.rewardCrystals} Crystals",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DragonEmerald,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Button(
+                                    onClick = { onLaunchMission(mission) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isFinalStage) MorphinGold else DragonEmerald,
+                                        contentColor = ObsidianVoid,
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("deploy_zord_event_stage_${mission.id}"),
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (isFinalStage && !isZordUnlocked) "DEPLOY FOR ZORD UNLOCK" else "DEPLOY",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Repeatable Post-Unlock White Falconzord Shard-Farming Stage (WF-FARM)
+                val farmStage = event.postEventShardFarmStage
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(
+                        width = 1.5.dp,
+                        color = if (isShardFarmUnlocked) CyberCyan else BorderSteel,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("zord_event_shard_farm_${event.id}"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(
+                                    imageVector = if (isShardFarmUnlocked) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                                    contentDescription = null,
+                                    tint = if (isShardFarmUnlocked) CyberCyan else TextSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Column {
+                                    Text(
+                                        text = "${farmStage.stageCode} • ${farmStage.title} (REPEATABLE SHARD FARM)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (isShardFarmUnlocked) CyberCyan else TextSecondary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "Awards +${event.shardFarmPerWin} ${zordDef?.name ?: "White Falconzord"} Shards per victory for 5-Star & Prestige upgrades",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MorphinGold,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (isShardFarmUnlocked) {
+                                "Repeatable stage unlocked! Farm ${zordDef?.name ?: "White Falconzord"} Shards (currently ${ownedZord?.shards ?: 0L} owned) to upgrade from 1★ to 5★ and Prestige."
+                            } else {
+                                "Locked until Stage ${event.stages.lastOrNull()?.missionDef?.stageCode ?: "WF-3"} is cleared and ${zordDef?.name ?: "White Falconzord"} is unlocked."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+
+                        Button(
+                            onClick = { onLaunchMission(farmStage) },
+                            enabled = isShardFarmUnlocked,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyberCyan,
+                                contentColor = ObsidianVoid,
+                                disabledContainerColor = MetallicGunmetal,
+                                disabledContentColor = TextSecondary,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("deploy_zord_shard_farm_${event.id}"),
+                        ) {
+                            Icon(
+                                imageVector = if (isShardFarmUnlocked) Icons.Filled.PlayArrow else Icons.Filled.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isShardFarmUnlocked) {
+                                    "FARM +${event.shardFarmPerWin} FALCONZORD SHARDS"
+                                } else {
+                                    "CLEAR STAGE WF-3 TO UNLOCK SHARD FARM"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -69,6 +69,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 data class BattleCompletionEvent(
+    val battleInstanceId: String,
     val summary: BattleResultSummary,
     val config: BattleLaunchConfig,
     val raidDamageTotal: Long,
@@ -104,12 +105,15 @@ class CombatViewModel : ViewModel() {
     private var battleStatusAppliedCount = 0
     private var battleSupportMovesUsed = 0
     private var activeTowerFirstClearEligible = false
+    private var battleInstanceCounter = 1L
+    private var currentBattleInstanceId: String = "battle_0"
 
     private fun resetBattleTelemetry() {
         battleUnitedAttacksUsed = 0
         battleSpecialAttacksUsed = 0
         battleStatusAppliedCount = 0
         battleSupportMovesUsed = 0
+        currentBattleInstanceId = "battle_${System.currentTimeMillis()}_${++battleInstanceCounter}"
     }
 
     fun consumeCompletionEvent() {
@@ -2012,6 +2016,10 @@ class CombatViewModel : ViewModel() {
                         materialYEarned = rewards.materialY,
                         materialZEarned = rewards.materialZ,
                         unlockedCosmeticLabel = cosmeticLabel,
+                        towerId = cfg.towerId,
+                        completedTowerFloor = cfg.floor,
+                        maxTowerFloor = cfg.towerId.maxFloor,
+                        activeModifierIds = cfg.activeModifierIds,
                     )
                 } else {
                     val defeatSubtitle = if (cfg.towerId.checkpointInterval <= 0) {
@@ -2030,6 +2038,10 @@ class CombatViewModel : ViewModel() {
                         supportMovesUsed = battleSupportMovesUsed,
                         towerHiddenZordTriggered = state.hiddenZordTriggered,
                         towerHiddenZordDefeated = false,
+                        towerId = cfg.towerId,
+                        completedTowerFloor = cfg.floor,
+                        maxTowerFloor = cfg.towerId.maxFloor,
+                        activeModifierIds = cfg.activeModifierIds,
                     )
                 }
             }
@@ -2071,6 +2083,7 @@ class CombatViewModel : ViewModel() {
 
         _battleState.value = state.copy(isAnimating = false, activeVfx = null, bossPhaseAlert = null, result = summary)
         _completionEvent.value = BattleCompletionEvent(
+            battleInstanceId = currentBattleInstanceId,
             summary = summary,
             config = cfg,
             raidDamageTotal = state.raidDamageTotal,

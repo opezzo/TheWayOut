@@ -210,7 +210,7 @@ class MajorExpansionUnitTest {
 
     @Test
     fun allThirtyRangersHaveDistinctHelmetsWeaponChoreographiesAndFullProgressData() {
-        assertEquals(32, GameCatalog.rangers.size)
+        assertEquals(33, GameCatalog.rangers.size)
         val helmetStyles = mutableSetOf<Any>()
         val choreographies = mutableSetOf<Hd2dWeaponChoreography>()
 
@@ -228,7 +228,7 @@ class MajorExpansionUnitTest {
         }
 
         // Every single Ranger has an individualized helmet & multiple weapon choreographies are represented
-        assertEquals(32, helmetStyles.size)
+        assertEquals(33, helmetStyles.size)
         assertTrue("Expected at least 5 distinct weapon attack choreographies", choreographies.size >= 5)
     }
 
@@ -301,10 +301,11 @@ class MajorExpansionUnitTest {
         val ninjorAlienComboSummary = TeamSynergyEngine.evaluateSquad(listOf("mmpr_ninjor", "alien_white"))
         assertEquals("combo_ninjor_alien_alliance", ninjorAlienComboSummary.primaryCombo.id)
 
-        // In Space Silver Event + Post-Event Farm active, while In Space Blue & Ninjor Event remain preserved
-        assertEquals(2, SpecialCampaignCatalog.eventCampaigns.size)
+        // In Space Silver, Ninjor, and MMPR Pink Events + Post-Event Farms active, while In Space Blue remains preserved
+        assertEquals(3, SpecialCampaignCatalog.eventCampaigns.size)
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID))
+        assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.MMPR_PINK_CAMPAIGN_ID))
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
     }
 
@@ -334,40 +335,20 @@ class MajorExpansionUnitTest {
         val readyStatus = ZordMasteryCatalog.evaluateShardCollection(shogun, OwnedZord(zordId = shogun.id, unlocked = false, shards = shogun.unlockShards.toLong()))
         assertEquals(ZordCollectionStatus.READY_TO_ASSEMBLE, readyStatus.status)
 
-        // Continuous Duplicate Zord Shard Passive Enhancement (smooth diminishing returns, zero discrete tiers)
-        val bonus0 = ZordMasteryCatalog.duplicateShardPassiveBonusPct(0L)
-        val bonus5 = ZordMasteryCatalog.duplicateShardPassiveBonusPct(5L)
-        val bonus20 = ZordMasteryCatalog.duplicateShardPassiveBonusPct(20L)
-        val bonus50 = ZordMasteryCatalog.duplicateShardPassiveBonusPct(50L)
-        val bonus200 = ZordMasteryCatalog.duplicateShardPassiveBonusPct(200L)
+        // Replacement 5-Star & Prestige Zord Shard Progression (archetype-based stat scaling)
+        val base1Star = OwnedZord(zordId = shogun.id, unlocked = true, level = 50L, stars = 1L, prestigeLevel = 0L)
+        val upgraded3Star = OwnedZord(zordId = shogun.id, unlocked = true, level = 50L, stars = 3L, prestigeLevel = 0L)
+        val prestiged1Star = OwnedZord(zordId = shogun.id, unlocked = true, level = 50L, stars = 1L, prestigeLevel = 1L)
 
-        assertEquals(0f, bonus0, 0.0001f)
-        assertTrue(bonus5 > bonus0)
-        assertTrue(bonus20 > bonus5)
-        assertTrue(bonus50 > bonus20)
-        assertTrue(bonus200 > bonus50)
-        assertTrue(bonus200 < ZordMasteryCatalog.defaultDuplicateShardConfig.maxPassiveAmplificationPct)
+        val statsBase = ZordSynergyCatalog.computeStats(shogun, base1Star, synergyWithAlien)
+        val stats3Star = ZordSynergyCatalog.computeStats(shogun, upgraded3Star, synergyWithAlien)
+        val statsPrestiged = ZordSynergyCatalog.computeStats(shogun, prestiged1Star, synergyWithAlien)
 
-        // Verify diminishing returns: marginal gain per shard strictly decreases as surplus shards increase
-        val marginalEarly = (bonus5 - bonus0) / 5f
-        val marginalMid = (bonus50 - bonus20) / 30f
-        val marginalLate = (bonus200 - bonus50) / 150f
-        assertTrue("Expected smooth diminishing returns (early > mid)", marginalEarly > marginalMid)
-        assertTrue("Expected smooth diminishing returns (mid > late)", marginalMid > marginalLate)
-
-        // Verify assembled Zord passive evaluation actually applies the continuous duplicate-shard boost!
-        val assembledZeroSurplusR50 = OwnedZord(zordId = shogun.id, unlocked = true, level = 50L, shards = 0L)
-        val assembledWithSurplusR50 = OwnedZord(zordId = shogun.id, unlocked = true, level = 50L, shards = 40L)
-        val evalBase50 = ZordMasteryCatalog.evaluatePassives(shogun.id, assembledZeroSurplusR50)
-        val evalBoosted50 = ZordMasteryCatalog.evaluatePassives(shogun.id, assembledWithSurplusR50)
-        assertTrue(evalBoosted50.duplicateShardBonusPct > 0f)
-        assertTrue(evalBoosted50.hpBonusPct > evalBase50.hpBonusPct)
-        assertTrue(evalBoosted50.defBonusPct > evalBase50.defBonusPct)
-
-        // At Rank 75+, ATK passive unlocks and is also amplified smoothly by duplicate shards!
-        val evalBase75 = ZordMasteryCatalog.evaluatePassives(shogun.id, OwnedZord(zordId = shogun.id, unlocked = true, level = 75L, shards = 0L))
-        val evalBoosted75 = ZordMasteryCatalog.evaluatePassives(shogun.id, OwnedZord(zordId = shogun.id, unlocked = true, level = 75L, shards = 40L))
-        assertTrue(evalBoosted75.atkBonusPct > evalBase75.atkBonusPct)
+        assertTrue(stats3Star.hp > statsBase.hp)
+        assertTrue(stats3Star.atk > statsBase.atk)
+        assertTrue(stats3Star.def > statsBase.def)
+        assertTrue(statsPrestiged.hp > statsBase.hp)
+        assertTrue(statsPrestiged.atk > statsBase.atk)
     }
 
     // ── PHASE 8: Strict Loot Pod Rules & Event-Exclusive Protection ─────────
@@ -377,6 +358,7 @@ class MajorExpansionUnitTest {
         // 1. Direct policy assertions
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("mmpr_ninjor"))
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("in_space_silver"))
+        assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("mmpr_pink"))
         // Alien Rangers ARE explicitly allowed in Loot Pods!
         listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black").forEach { alienId ->
             assertTrue("Alien Ranger $alienId must be eligible for Loot Pods", LootPodEligibilityPolicy.isRangerEligibleForLootPods(alienId))
@@ -387,7 +369,8 @@ class MajorExpansionUnitTest {
         val alienPod = SeasonalPodCatalog.podFor(RangerSeason.ALIEN)
         assertEquals("pod_alien", alienPod.id)
         assertEquals("zord_shogun_megazord", alienPod.signatureZordId)
-        assertEquals(9, SeasonalPodCatalog.pods.size)
+        assertEquals(7, SeasonalPodCatalog.pods.size)
+        assertEquals(9, SeasonalPodCatalog.allPodDefs.size)
 
         // 2. Stress test 80 real pod openings (Standard + MMPR + In Space + Alien) WITH Ninjor & In Space Silver ALREADY UNLOCKED
         val repo = OfflineGameRepository(InMemoryOfflineStorage())

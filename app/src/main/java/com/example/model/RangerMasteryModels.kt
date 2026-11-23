@@ -1125,6 +1125,35 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.24f,
             ),
         ),
+        "mmpr_pink" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_mmpr_pink_50",
+                rangerId = "mmpr_pink",
+                unlockLevel = 50,
+                name = "Pterodactyl Soaring Aim",
+                tagline = "Power Bow Telemetry",
+                description = "Grants +14 SPD, +9% CRIT, and +10 Start EP at battle start.",
+                mechanic = UniqueAbilityMechanic.SPEED_EXECUTION,
+                accentColor = Color(0xFFEC4899),
+                spdBonus = 14,
+                critBonusPct = 9,
+                startEpBonus = 10,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_mmpr_pink_100",
+                rangerId = "mmpr_pink",
+                unlockLevel = 100,
+                name = "Crimson-Pink Morphin Volley",
+                tagline = "Pink Light Apex",
+                description = "Pierces 18% enemy DEF while increasing ATK by +18%, CRIT by +10%, and ranged strike potency by +22%.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.18f,
+                critBonusPct = 10,
+                armorPiercePct = 0.18f,
+                bonusDamagePct = 0.22f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {

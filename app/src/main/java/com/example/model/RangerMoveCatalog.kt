@@ -13,7 +13,7 @@ package com.example.model
 object RangerMoveCatalog {
 
     fun gemColorFor(rangerId: String): GemColor = when (rangerId) {
-        "mmpr_red", "dino_red", "spd_red", "ninja_red", "mystic_red", "in_space_red", "alien_red" -> GemColor.RED
+        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "mystic_red", "in_space_red", "alien_red" -> GemColor.RED
         "mmpr_green", "mystic_green", "spd_green", "ninja_green" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow" -> GemColor.YELLOW
@@ -2001,6 +2001,68 @@ object RangerMoveCatalog {
                 statusEffect = StatusEffectType.ARMOR_BREAK,
                 statusDuration = 2,
                 description = "5-hit dimensional Gold Rush blitz scorching every enemy grid tile.",
+            ),
+        ),
+
+        // 33. Mighty Morphin Pink — Agile 2 Melee + 2 Ranged Power Bow Precision Kit
+        "mmpr_pink" to listOf(
+            RangerMoveDef(
+                id = "mmpr_pink_m0",
+                slotIndex = 0,
+                name = "Power Bow Arrow",
+                style = MoveStyle.RANGED,
+                range = MoveRange.RANGED_ANY,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.04f,
+                hitCount = 2,
+                unlockStars = 1,
+                description = "2-hit pinpoint Power Bow arrow hitting any tile (+18 EP).",
+            ),
+            RangerMoveDef(
+                id = "mmpr_pink_m1",
+                slotIndex = 1,
+                name = "Ptera Flip Kick",
+                style = MoveStyle.MELEE,
+                range = MoveRange.MELEE_FRONT,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.56f,
+                hitCount = 2,
+                unlockStars = 1,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "2-hit acrobatic gymnastic kick breaking frontline enemy armor (2t).",
+            ),
+            RangerMoveDef(
+                id = "mmpr_pink_m2",
+                slotIndex = 2,
+                name = "Pink Wing Piercing Shot",
+                style = MoveStyle.RANGED,
+                range = MoveRange.RANGED_ROW,
+                epCost = 25,
+                epGain = 0,
+                multiplier = 1.76f,
+                hitCount = 2,
+                unlockStars = 2,
+                statusEffect = StatusEffectType.WEAKEN,
+                statusDuration = 2,
+                description = "2-hit charged Power Bow bolt piercing an entire enemy row.",
+            ),
+            RangerMoveDef(
+                id = "mmpr_pink_m3",
+                slotIndex = 3,
+                name = "Pterodactyl Starfall Volley",
+                style = MoveStyle.RANGED,
+                range = MoveRange.ALL_ENEMIES,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.42f,
+                hitCount = 4,
+                unlockStars = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "4-hit airborne Power Bow barrage showering every tile with radiant pink arrows.",
             ),
         ),
     )

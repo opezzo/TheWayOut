@@ -77,6 +77,8 @@
         "unlocked": { "type": "boolean" },
         "shards": { "type": "integer" },
         "level": { "type": "integer" },
+        "stars": { "type": "integer" },
+        "prestigeLevel": { "type": "integer" },
         "reactorTier": { "type": "integer" },
         "chassisTier": { "type": "integer" },
         "passiveRanks": { "type": "object" },

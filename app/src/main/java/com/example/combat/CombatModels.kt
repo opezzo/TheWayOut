@@ -182,6 +182,10 @@ data class BattleResultSummary(
     val materialYEarned: Int = 0,
     val materialZEarned: Int = 0,
     val unlockedCosmeticLabel: String? = null,
+    val towerId: BattleTowerId? = null,
+    val completedTowerFloor: Int = 0,
+    val maxTowerFloor: Int = 0,
+    val activeModifierIds: List<String> = emptyList(),
 )
 
 data class TurnQueueEntry(

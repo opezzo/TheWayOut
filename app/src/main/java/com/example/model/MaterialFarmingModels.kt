@@ -52,6 +52,7 @@ object MaterialFarmingCatalog {
 
     const val SPACE_SILVER_FARM_MISSION_ID = "post_event_farm_in_space_silver"
     const val NINJOR_FARM_MISSION_ID = "post_event_farm_mmpr_ninjor"
+    const val MMPR_PINK_FARM_MISSION_ID = "post_event_farm_mmpr_pink"
 
     val materialEvents: List<MaterialFarmingEventDef> = listOf(
         MaterialFarmingEventDef(
@@ -263,6 +264,44 @@ object MaterialFarmingCatalog {
                 isZordShardReward = false,
                 rewardGemColor = GemColor.BLUE,
                 rewardGemTier = GemTier.LARGE,
+                rewardGemAmount = 3,
+                bonusLowerTierGemAmount = 2,
+            ),
+        ),
+        PostEventFarmingMissionDef(
+            id = MMPR_PINK_FARM_MISSION_ID,
+            eventCampaignId = SpecialCampaignCatalog.MMPR_PINK_CAMPAIGN_ID,
+            requiredClearMissionId = SpecialCampaignCatalog.MMPR_PINK_FINAL_MISSION_ID,
+            featuredRangerId = SpecialCampaignCatalog.MMPR_PINK_RANGER_ID,
+            title = "Pterodactyl Sky Crystal Sanctuary",
+            subtitle = "Permanent Post-Event Farm • Power Bow Crimson Crystal Pool",
+            rewardPoolLabel = "+3 Ruby MD • +2 Ruby SM • +4 MMPR Pink Shards • +270 Coins",
+            accentColor = Color(0xFFF472B6),
+            missionDef = MissionDef(
+                id = MMPR_PINK_FARM_MISSION_ID,
+                title = "Pterodactyl Sky Crystal Sanctuary",
+                subtitle = "Post-Event Farm • MMPR Pink Crystal Reserve",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 450,
+                enemies = listOf(
+                    EnemyTemplate("pe_pk_1", "Tenga Sky Sentry", false, 630, 88, 44, 96, ShadowViolet, OpponentTier.MINOR),
+                    EnemyTemplate("pe_pk_2", "Grumble Bee Elite", false, 960, 112, 54, 104, MorphinGold, OpponentTier.BOSS),
+                    EnemyTemplate("pe_pk_3", "Tenga Wing Scout", false, 610, 92, 40, 98, ShadowViolet, OpponentTier.MINOR),
+                    EnemyTemplate("pe_pk_4", "Putty Sky Sniper", false, 580, 90, 42, 94, RangerCrimson, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 270,
+                rewardCrystals = 22,
+                rewardKeys = 0,
+                rewardPassXp = 95,
+                rewardAlloys = 1,
+                rewardCores = 2,
+                rewardShardTargetId = SpecialCampaignCatalog.MMPR_PINK_RANGER_ID,
+                rewardShardAmount = 4,
+                isZordShardReward = false,
+                rewardGemColor = GemColor.RED,
+                rewardGemTier = GemTier.MEDIUM,
                 rewardGemAmount = 3,
                 bonusLowerTierGemAmount = 2,
             ),

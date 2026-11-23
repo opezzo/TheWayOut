@@ -224,6 +224,35 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       ...validRanger(ALICE_UID, "mmpr_green", ts),
     })
   );
+
+  // OwnedZord 5-star and prestige upgrades (while keeping legacy docs valid)
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_dino_megazord").update({
+      stars: 5,
+      prestigeLevel: 1,
+      shards: 10,
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").set({
+      ...validZord(ALICE_UID, "zord_white_falcon", ts),
+      stars: 1,
+      prestigeLevel: 0,
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").update({
+      stars: 6,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").update({
+      prestigeLevel: -1,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
 });
 
 test("PvP profiles enforce owner write and filtered arenaOpen query", async () => {

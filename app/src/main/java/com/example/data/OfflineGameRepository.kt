@@ -37,6 +37,7 @@ import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
+import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordUpgradeKind
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.Flow
@@ -165,6 +166,8 @@ private data class OfflineZordDto(
     val unlocked: Boolean = false,
     val shards: Long = 0L,
     val level: Long = 1L,
+    val stars: Long = 1L,
+    val prestigeLevel: Long = 0L,
     val reactorTier: Long = 1L,
     val chassisTier: Long = 1L,
     val passiveRanks: Map<String, Long> = emptyMap(),
@@ -353,10 +356,11 @@ class OfflineGameRepository(
         }
         val zords = GameCatalog.zords.map { zord ->
             val unlocked = zord.id == starterZord.id
+            val isEventZord = !LootPodEligibilityPolicy.isZordShardEligibleForLootPods(zord.id)
             OfflineZordDto(
                 zordId = zord.id,
                 unlocked = unlocked,
-                shards = if (unlocked) 0L else 5L,
+                shards = if (unlocked || isEventZord) 0L else 5L,
             )
         }
         return OfflineSaveSnapshot(profile = profile, rangers = rangers, zords = zords)
@@ -377,7 +381,14 @@ class OfflineGameRepository(
         val existingZordIds = existing.zords.map { it.zordId }.toSet()
         val missingZords = GameCatalog.zords
             .filter { it.id !in existingZordIds }
-            .map { zord -> OfflineZordDto(zordId = zord.id, unlocked = false, shards = 5L) }
+            .map { zord ->
+                val isEventZord = !LootPodEligibilityPolicy.isZordShardEligibleForLootPods(zord.id)
+                OfflineZordDto(
+                    zordId = zord.id,
+                    unlocked = false,
+                    shards = if (isEventZord) 0L else 5L,
+                )
+            }
         if (missingRangers.isEmpty() && missingZords.isEmpty()) return existing
         return existing.copy(
             rangers = existing.rangers + missingRangers,
@@ -508,8 +519,13 @@ class OfflineGameRepository(
         val domainBefore = p.toDomain()
         val postEventFarm = if (!missionId.isNullOrBlank()) MaterialFarmingCatalog.findPostEventFarm(missionId) else null
         val postEventUnlocked = postEventFarm == null || MaterialFarmingCatalog.isPostEventFarmUnlocked(postEventFarm, p.missionStars)
+        val zordShardFarmEvent = if (!missionId.isNullOrBlank()) SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId) else null
+        val zordShardFarmUnlocked = zordShardFarmEvent == null || SpecialCampaignCatalog.isZordEventFinalBossCleared(zordShardFarmEvent, p.missionStars)
+        if (zordShardFarmEvent != null && !zordShardFarmUnlocked) {
+            throw IllegalStateException("Clear ${zordShardFarmEvent.title} Final Stage to unlock repeatable ${zordShardFarmEvent.featuredZordName} shard farming!")
+        }
         val isDailyFarm = !missionId.isNullOrBlank() && MaterialFarmingCatalog.isDailyLimitedFarmingMission(missionId)
-        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(domainBefore, missionId!!, todayKey)) && postEventUnlocked
+        val dailyFarmAllowed = (!isDailyFarm || MaterialFarmingCatalog.canRunToday(domainBefore, missionId!!, todayKey)) && postEventUnlocked && zordShardFarmUnlocked
 
         val effCoins = if (dailyFarmAllowed) coinsDelta else 0
         val effCrystals = if (dailyFarmAllowed) crystalsDelta else 0
@@ -618,13 +634,20 @@ class OfflineGameRepository(
         } else {
             null
         }
+        val unlockedZordEvent = if (isBattleVictory && !missionId.isNullOrBlank()) {
+            SpecialCampaignCatalog.findZordEventByFinalMissionId(missionId)
+        } else {
+            null
+        }
         var nextRangers = snap.rangers
         var nextZords = snap.zords
 
         if (!shardTargetId.isNullOrBlank() && totalShards > 0) {
             if (isZordShard) {
-                nextZords = updateOrAddZord(nextZords, shardTargetId) { current ->
-                    current.copy(shards = current.shards + totalShards)
+                if (unlockedZordEvent == null || shardTargetId != unlockedZordEvent.featuredZordId) {
+                    nextZords = updateOrAddZord(nextZords, shardTargetId) { current ->
+                        current.copy(shards = current.shards + totalShards)
+                    }
                 }
             } else if (unlockedEvent == null || shardTargetId != unlockedEvent.featuredRangerId) {
                 nextRangers = updateOrAddRanger(nextRangers, shardTargetId) { current ->
@@ -652,6 +675,33 @@ class OfflineGameRepository(
                 val postFarm = MaterialFarmingCatalog.postEventFarmForCampaign(unlockedEvent.id)
                 val farmNote = if (postFarm != null) " • Permanent ${postFarm.title} unlocked!" else ""
                 val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★ • Gear T${spec.gearTier}) joined your Roster!$farmNote"
+                masteryMessage = if (masteryMessage.isNullOrBlank()) {
+                    unlockBanner
+                } else {
+                    "$unlockBanner • $masteryMessage"
+                }
+            }
+        }
+
+        // Zord Event Campaigns end in a direct Base Zord Unlock (no shard assembly required) + unlock repeatable shard farming
+        if (unlockedZordEvent != null) {
+            val spec = unlockedZordEvent.baseUnlockSpec
+            val targetZordId = unlockedZordEvent.featuredZordId
+            val wasUnlocked = nextZords.find { it.zordId == targetZordId }?.unlocked == true
+            if (!wasUnlocked) {
+                nextZords = updateOrAddZord(nextZords, targetZordId) { current ->
+                    current.copy(
+                        unlocked = true,
+                        shards = max(current.shards, spec.startingShards),
+                        level = max(current.level, spec.level),
+                        stars = max(current.stars, spec.stars),
+                        prestigeLevel = max(current.prestigeLevel, spec.prestigeLevel),
+                        reactorTier = max(current.reactorTier, spec.reactorTier),
+                        chassisTier = max(current.chassisTier, spec.chassisTier),
+                    )
+                }
+                val zordLabel = GameCatalog.getZord(targetZordId)?.name ?: unlockedZordEvent.featuredZordName
+                val unlockBanner = "ZORD UNLOCKED: $zordLabel (Rank ${spec.level} • ${spec.stars}★) assembled in your Hangar! • Repeatable ${unlockedZordEvent.shardFarmMission.title} unlocked!"
                 masteryMessage = if (masteryMessage.isNullOrBlank()) {
                     unlockBanner
                 } else {
@@ -899,7 +949,8 @@ class OfflineGameRepository(
         val targetName: String
         val shardsGranted: Int
         if (rollZord) {
-            val zord = GameCatalog.zords.random()
+            val eligibleZords = GameCatalog.zords.filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
+            val zord = (eligibleZords.ifEmpty { listOf(GameCatalog.zords.first()) }).random()
             val shards = if (isMegaPod) (10..18).random() else (5..10).random()
             targetName = zord.name
             shardsGranted = shards
@@ -960,7 +1011,10 @@ class OfflineGameRepository(
         useCrystals: Boolean,
     ): Result<GameRepository.LootBoxOutcome> = mutateSnapshot { snap ->
         val p = snap.profile
-        val pod = SeasonalPodCatalog.podFor(season)
+        val pod = SeasonalPodCatalog.podDefinitionFor(season)
+        if (!pod.enabled || !SeasonalPodCatalog.isPodEnabled(season)) {
+            throw IllegalStateException("${pod.name} is currently unavailable.")
+        }
         val keyCost = if (useCrystals) 0L else pod.keyCost
         val crystalCost = if (useCrystals) pod.crystalCost else 0L
         if (!useCrystals && p.supplyKeys < keyCost) {
@@ -972,8 +1026,14 @@ class OfflineGameRepository(
 
         val domainRangers = snap.rangers.map { it.toDomain() }
         val eligibleRangers = SeasonalPodCatalog.eligibleRangersFor(season, domainRangers)
+        if (eligibleRangers.isEmpty()) {
+            throw IllegalStateException("No eligible Rangers are available in ${pod.name}.")
+        }
         val ranger = eligibleRangers.random()
-        val zord = GameCatalog.getZord(pod.signatureZordId) ?: GameCatalog.zords.first()
+        val eligiblePodZords = GameCatalog.zords.filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
+        val zord = GameCatalog.getZord(pod.signatureZordId)
+            ?.takeIf { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
+            ?: eligiblePodZords.first()
 
         // Strictly 3 rewards per Seasonal Loot Pod opening sampled from the full existing seasonal pool.
         val primaryPool = listOf(
@@ -1429,6 +1489,70 @@ class OfflineGameRepository(
         }
     }
 
+    override suspend fun upgradeZordStar(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val current = snap.zords.find { it.zordId == owned.zordId }
+            ?: throw IllegalStateException("Zord record not found.")
+        if (!current.unlocked) throw IllegalStateException("Unlock or assemble this Zord first!")
+        val currentDomain = current.toDomain()
+        val cost = ZordStarAndPrestigeCatalog.nextStarUpgradeCost(currentDomain)
+            ?: throw IllegalStateException("Max ${ZordStarAndPrestigeCatalog.MAX_STARS}★ reached! Ready for Prestige.")
+        val zordName = GameCatalog.getZord(current.zordId)?.name ?: "Zord"
+        if (current.shards < cost.requiredShards) {
+            throw IllegalStateException("Need ${cost.requiredShards} $zordName Shards to promote to ${cost.toStars}★ (have ${current.shards}).")
+        }
+        if (p.powerCoins < cost.requiredCoins) {
+            throw IllegalStateException("Need ${cost.requiredCoins} Power Coins to promote $zordName to ${cost.toStars}★!")
+        }
+        val nextZords = updateOrAddZord(snap.zords, current.zordId) { z ->
+            z.copy(
+                stars = cost.toStars.toLong(),
+                shards = max(0L, z.shards - cost.requiredShards),
+            )
+        }
+        val nextProfile = applyDailyIncrements(
+            p.copy(powerCoins = max(0L, p.powerCoins - cost.requiredCoins)),
+            mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
+        )
+        snap.copy(profile = nextProfile, zords = nextZords) to
+            "$zordName promoted to ${cost.toStars}★!"
+    }
+
+    override suspend fun prestigeZord(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val current = snap.zords.find { it.zordId == owned.zordId }
+            ?: throw IllegalStateException("Zord record not found.")
+        val currentDomain = current.toDomain()
+        val zordName = GameCatalog.getZord(current.zordId)?.name ?: "Zord"
+        if (!ZordStarAndPrestigeCatalog.canPrestige(currentDomain)) {
+            throw IllegalStateException("Reach ${ZordStarAndPrestigeCatalog.MAX_STARS}★ on $zordName before activating Prestige!")
+        }
+        val coinCost = ZordStarAndPrestigeCatalog.prestigeCostCoins(currentDomain)
+        if (p.powerCoins < coinCost) {
+            throw IllegalStateException("Need $coinCost Power Coins to Prestige $zordName!")
+        }
+        val nextPrestige = ZordStarAndPrestigeCatalog.effectivePrestige(currentDomain) + 1
+        val nextZords = updateOrAddZord(snap.zords, current.zordId) { z ->
+            z.copy(
+                stars = ZordStarAndPrestigeCatalog.MIN_STARS.toLong(),
+                prestigeLevel = nextPrestige.toLong(),
+            )
+        }
+        val nextProfile = applyDailyIncrements(
+            p.copy(powerCoins = max(0L, p.powerCoins - coinCost)),
+            mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
+        )
+        val badge = ZordStarAndPrestigeCatalog.prestigeBadgeText(nextPrestige)
+        snap.copy(profile = nextProfile, zords = nextZords) to
+            "$zordName ascended to $badge! Stars reset to 1★ with permanent Prestige stat scaling!"
+    }
+
     override suspend fun upgradeZordPassive(
         profile: PlayerProfile,
         owned: OwnedZord,
@@ -1592,6 +1716,116 @@ class OfflineGameRepository(
             gridCreds = p.gridCreds + status.credRewardPerRank,
         )
         snap.copy(profile = nextProfile) to nextRank
+    }
+
+    override suspend fun claimAllPassRewards(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val domain = p.toDomain()
+        val remainingCap = (750 - p.claimedPassTiers.size).coerceAtLeast(0)
+        if (remainingCap <= 0) {
+            throw IllegalStateException("Max season pass claim entries reached!")
+        }
+        val claimableBase = BattlePassCatalog.claimableBaseRanksForTrack(domain, trackId).take(remainingCap)
+        val remainingAfterBase = (remainingCap - claimableBase.size).coerceAtLeast(0)
+        val claimablePrestige = BattlePassCatalog.claimablePrestigeRanksForTrack(domain, trackId).take(remainingAfterBase)
+        if (claimableBase.isEmpty() && claimablePrestige.isEmpty()) {
+            throw IllegalStateException("No unlocked rewards available to claim on ${trackId.shortLabel}!")
+        }
+
+        val addedKeys = mutableListOf<String>()
+        var coinsDelta = 0L
+        var crystalsDelta = 0L
+        var keysDelta = 0L
+        var coresDelta = 0L
+        var alloysDelta = 0L
+        var credsDelta = 0L
+        val nextMats = p.zordMaterials.toMutableMap()
+        val nextGems = p.colorGems.toMutableMap()
+        val nextSuits = p.unlockedSuitIds.toMutableList()
+        val nextCosmetics = p.unlockedCosmeticIds.toMutableList()
+        var nextRangers = snap.rangers
+        var nextZords = snap.zords
+        var totalShardsGranted = 0
+        var unlockedRangerTitle: String? = null
+
+        for (rankDef in claimableBase) {
+            addedKeys += trackId.rankClaimKey(rankDef.rank)
+            coinsDelta += rankDef.powerCoins
+            crystalsDelta += rankDef.morphinCrystals
+            keysDelta += rankDef.supplyKeys
+            coresDelta += rankDef.upgradeCores
+            alloysDelta += rankDef.zordAlloys
+            credsDelta += rankDef.gridCreds
+            if (rankDef.materialX > 0) nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + rankDef.materialX
+            if (rankDef.materialY > 0) nextMats[ZordMaterialId.Y.key] = (nextMats[ZordMaterialId.Y.key] ?: 0L) + rankDef.materialY
+            if (rankDef.materialZ > 0) nextMats[ZordMaterialId.Z.key] = (nextMats[ZordMaterialId.Z.key] ?: 0L) + rankDef.materialZ
+            if (rankDef.gemColor != null && rankDef.gemTier != null && rankDef.gemAmount > 0) {
+                val gKey = rankDef.gemColor.crystalKey(rankDef.gemTier)
+                nextGems[gKey] = (nextGems[gKey] ?: 0L) + rankDef.gemAmount.toLong()
+            }
+            if (!rankDef.suitFormId.isNullOrBlank() && rankDef.suitFormId !in nextSuits) {
+                nextSuits += rankDef.suitFormId
+            }
+            if (!rankDef.cosmeticId.isNullOrBlank() && rankDef.cosmeticId !in nextCosmetics) {
+                nextCosmetics += rankDef.cosmeticId
+            }
+            if (!rankDef.shardTargetId.isNullOrBlank() && rankDef.shardAmount > 0) {
+                totalShardsGranted += rankDef.shardAmount
+                if (rankDef.isZordShard) {
+                    nextZords = updateOrAddZord(nextZords, rankDef.shardTargetId) {
+                        it.copy(shards = it.shards + rankDef.shardAmount)
+                    }
+                } else {
+                    nextRangers = updateOrAddRanger(nextRangers, rankDef.shardTargetId) {
+                        it.copy(shards = it.shards + rankDef.shardAmount)
+                    }
+                }
+            }
+            if (!rankDef.unlockRangerId.isNullOrBlank()) {
+                val alreadyUnlocked = nextRangers.find { it.rangerId == rankDef.unlockRangerId }?.unlocked == true
+                if (!alreadyUnlocked) {
+                    nextRangers = updateOrAddRanger(nextRangers, rankDef.unlockRangerId) {
+                        it.copy(unlocked = true, level = 1L, stars = 1L, gearTier = 1L)
+                    }
+                    unlockedRangerTitle = GameCatalog.getRanger(rankDef.unlockRangerId)?.title ?: rankDef.unlockRangerId
+                }
+            }
+        }
+
+        val prestigeCredPerRank = BattlePassCatalog.PRESTIGE_CRED_REWARD
+        for (pRank in claimablePrestige) {
+            addedKeys += trackId.prestigeClaimKey(pRank)
+            credsDelta += prestigeCredPerRank
+        }
+
+        val nextProfile = p.copy(
+            claimedPassTiers = (p.claimedPassTiers + addedKeys).distinct().take(750),
+            powerCoins = p.powerCoins + coinsDelta,
+            morphinCrystals = p.morphinCrystals + crystalsDelta,
+            supplyKeys = p.supplyKeys + keysDelta,
+            upgradeCores = p.upgradeCores + coresDelta,
+            zordAlloys = p.zordAlloys + alloysDelta,
+            zordMaterials = nextMats,
+            colorGems = nextGems,
+            gridCreds = p.gridCreds + credsDelta,
+            unlockedSuitIds = nextSuits.distinct().take(150),
+            unlockedCosmeticIds = nextCosmetics.distinct().take(120),
+        )
+
+        val parts = buildList {
+            if (claimableBase.isNotEmpty()) add("${claimableBase.size} Rank${if (claimableBase.size == 1) "" else "s"}")
+            if (claimablePrestige.isNotEmpty()) add("${claimablePrestige.size} Prestige Rank${if (claimablePrestige.size == 1) "" else "s"}")
+            if (coinsDelta > 0) add("+$coinsDelta Coins")
+            if (crystalsDelta > 0) add("+$crystalsDelta Crystals")
+            if (credsDelta > 0) add("+$credsDelta Grid Creds")
+            if (totalShardsGranted > 0) add("+$totalShardsGranted Shards")
+            if (unlockedRangerTitle != null) add("Unlocked $unlockedRangerTitle!")
+        }
+        val summary = "Claimed All (${trackId.shortLabel}): ${parts.joinToString(" • ")}"
+        snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to summary
     }
 
     override suspend fun claimPassAct(
@@ -1982,6 +2216,8 @@ class OfflineGameRepository(
         unlocked = unlocked,
         shards = shards,
         level = level,
+        stars = stars,
+        prestigeLevel = prestigeLevel,
         reactorTier = reactorTier,
         chassisTier = chassisTier,
         passiveRanks = passiveRanks,
