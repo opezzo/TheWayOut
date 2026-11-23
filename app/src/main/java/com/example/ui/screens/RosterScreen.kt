@@ -302,6 +302,7 @@ private fun RangersTabList(
                         def = def,
                         owned = owned,
                         inSquad = inSquad,
+                        equippedSuitId = data.profile.equippedSuits[def.id],
                         onInspect = { onSelectRanger(def.id) },
                         onToggleSquad = { onToggleSquad(def.id) },
                     )
@@ -341,6 +342,7 @@ private fun UnlockedRangerGridCard(
     def: RangerDef,
     owned: OwnedRanger,
     inSquad: Boolean,
+    equippedSuitId: String?,
     onInspect: () -> Unit,
     onToggleSquad: () -> Unit,
 ) {
@@ -381,6 +383,7 @@ private fun UnlockedRangerGridCard(
                     locked = false,
                     animated = true,
                     compact = false,
+                    suitFormId = equippedSuitId,
                     modifier = Modifier.fillMaxSize(),
                 )
                 Box(
@@ -670,184 +673,15 @@ private fun ZordsHangarList(
     data: GameDashboardData,
     onSetActiveZord: (String) -> Unit,
     onUpgradeZord: (String, String) -> Unit,
-    onUpgradeZordPassive: (String, Int) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onUpgradeZordPassive: (String, Int) -> Unit,
     onSetActiveCombinedZord: (String) -> Unit,
 ) {
-    LazyColumn(
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, BorderSteel),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Box(modifier = Modifier.height(128.dp)) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_zord_bay_hangar),
-                        contentDescription = "Zord Bay Hangar",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, ObsidianVoid.copy(alpha = 0.92f)))),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(14.dp),
-                    ) {
-                        Text("MEGAZORD HANGAR", style = MaterialTheme.typography.titleLarge, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            text = "Rank Zords 1–100 with XAZord Crystals, empower 4 unique Passives, and unlock Rank 100 Combinations.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                        )
-                    }
-                }
-            }
-        }
-
-        // Universal Zord Shard Collection & Assembly Summary Strip
-        item(key = "zord_shard_collection_summary") {
-            val zordStatuses = remember(data.zords) {
-                GameCatalog.zords.map { def ->
-                    val owned = data.zords.find { it.zordId == def.id }
-                    ZordMasteryCatalog.evaluateShardCollection(def, owned)
-                }
-            }
-            val assembledCount = zordStatuses.count { it.status == ZordCollectionStatus.ASSEMBLED }
-            val readyCount = zordStatuses.count { it.status == ZordCollectionStatus.READY_TO_ASSEMBLE }
-            val collectingCount = zordStatuses.count { it.status == ZordCollectionStatus.PARTIALLY_COLLECTED }
-            val totalZords = GameCatalog.zords.size
-
-            Surface(
-                color = CommandDeck,
-                border = BorderStroke(1.dp, if (readyCount > 0) MorphinGold else BorderSteel),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("zord_shard_collection_summary"),
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "ZORD SHARD ASSEMBLY BAY",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MorphinGold,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            text = "$assembledCount/$totalZords ASSEMBLED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SuccessGreen,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "Ready: $readyCount",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (readyCount > 0) MorphinGold else TextSecondary,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "• Collecting: $collectingCount",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CyberCyan,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "• Surplus Shards Boost Passives",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = DragonEmerald,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Rank 100 Compatible Zord Combinations Section (separate from individual Zord passives)
-        item(key = "zord_combinations_header") {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "RANK 100 ZORD COMBINATIONS",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MorphinGold,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Surface(
-                        color = CommandDeck,
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
-                        shape = RoundedCornerShape(6.dp),
-                    ) {
-                        Text(
-                            text = "COMPATIBLE PAIRS ONLY",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        )
-                    }
-                }
-                ZordCombinationCatalog.allCombinations.forEach { combo ->
-                    ZordCombinationCard(
-                        combo = combo,
-                        data = data,
-                        onToggleCombine = {
-                            val nextId = if (data.profile.activeCombinedZordId == combo.id) "" else combo.id
-                            onSetActiveCombinedZord(nextId)
-                        },
-                    )
-                }
-            }
-        }
-
-        items(GameCatalog.zords, key = { it.id }) { def ->
-            val owned = data.zords.find { it.zordId == def.id }
-            val isActive = data.profile.activeZordId == def.id && data.profile.activeCombinedZordId.isBlank()
-            ZordHangarCard(
-                def = def,
-                owned = owned,
-                squadIds = data.profile.squadIds,
-                isActive = isActive,
-                xazordCrystals = data.profile.zordAlloys,
-                powerCoins = data.profile.powerCoins,
-                onEquip = {
-                    if (data.profile.activeCombinedZordId.isNotBlank()) {
-                        onSetActiveCombinedZord("")
-                    }
-                    onSetActiveZord(def.id)
-                },
-                onAction = { mode -> onUpgradeZord(def.id, mode) },
-                onUpgradePassive = { slotIdx -> onUpgradeZordPassive(def.id, slotIdx) },
-            )
-        }
-    }
+    ZordOverhaulScreen(
+        data = data,
+        onSetActiveZord = onSetActiveZord,
+        onSetActiveCombinedZord = onSetActiveCombinedZord,
+        onUpgradeZord = onUpgradeZord,
+    )
 }
 
 @Composable

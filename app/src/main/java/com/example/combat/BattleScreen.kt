@@ -10,7 +10,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -33,16 +36,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,20 +58,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.model.ArchetypeMatchupEngine
 import com.example.model.AttackCategory
 import com.example.model.GameCatalog
+import com.example.model.MoveProgressionCatalog
 import com.example.model.MoveRange
 import com.example.model.MoveStyle
 import com.example.model.RangerMoveDef
@@ -94,6 +109,7 @@ import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 @Composable
@@ -388,6 +404,8 @@ fun RangerCommandDeck(
         label = "comboGaugeBar",
     )
 
+    var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
+
     val pulseTransition = rememberInfiniteTransition(label = "comboReadyPulse")
     val comboScale by pulseTransition.animateFloat(
         initialValue = 1f,
@@ -406,32 +424,33 @@ fun RangerCommandDeck(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // Integrated Active Ranger Portrait + EP Meter + Combo Gauge / Action Strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (activeUnit != null) {
                     RangerPortraitThumbnail(
                         rangerId = activeUnit.id,
                         rangerName = activeUnit.name,
                         accentColor = if (state.isPlayerTurn) activeUnit.primaryColor else BorderSteel,
-                        size = 44.dp,
+                        size = 40.dp,
+                        suitFormId = activeUnit.suitFormId,
                     )
                 }
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Text(
                             text = activeUnit?.name ?: "Ranger",
@@ -476,18 +495,32 @@ fun RangerCommandDeck(
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp)),
                     )
-                    Text(
-                        text = if (!state.isPlayerTurn) {
-                            "ENEMY TURN • BRACING FOR IMPACT"
-                        } else {
-                            state.combatLog.firstOrNull() ?: "Tap an enemy to target, then strike!"
-                        },
-                        fontSize = 10.sp,
-                        color = if (!state.isPlayerTurn) RangerCrimson else TextSecondary,
-                        fontWeight = if (!state.isPlayerTurn) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (!state.isPlayerTurn) {
+                                "ENEMY TURN • BRACING"
+                            } else {
+                                state.combatLog.firstOrNull() ?: "Ready for command"
+                            },
+                            fontSize = 9.5.sp,
+                            color = if (!state.isPlayerTurn) RangerCrimson else TextSecondary,
+                            fontWeight = if (!state.isPlayerTurn) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "HOLD = INFO",
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CyberCyan.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
 
                 // Combo Resonance Pill -> Transforms into pulsing UNLEASH button at 100%
@@ -604,15 +637,16 @@ fun RangerCommandDeck(
 
             // 4-Move Tactical Grid Deck (2x2 layout showing Melee/Ranged, Range, Multi-Hit, Rank, & Star Unlocks)
             if (activeMoves.size >= 4) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf(0 to 1, 2 to 3).forEach { (leftIdx, rightIdx) ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
                         ) {
                             listOf(leftIdx, rightIdx).forEach { slotIdx ->
                                 val move = activeMoves[slotIdx]
-                                val isUnlocked = (activeUnit?.unlockedStars ?: 1) >= move.unlockStars
+                                val unlockedStars = activeUnit?.unlockedStars ?: 1
+                                val isUnlocked = unlockedStars >= move.unlockStars
                                 val moveRank = activeUnit?.moveRanks?.get(slotIdx) ?: 1
                                 val canAfford = currentEp >= move.epCost
                                 val moveAccent = when {
@@ -639,6 +673,16 @@ fun RangerCommandDeck(
                                     enabled = canAct && isUnlocked && canAfford,
                                     accentColor = moveAccent,
                                     onClick = { onRangerMove(slotIdx) },
+                                    onInspect = {
+                                        inspectedMove = InspectedMoveInfo.RangerMove(
+                                            move = move,
+                                            moveRank = moveRank,
+                                            unlockedStars = unlockedStars,
+                                            teamBadge = activeUnit?.season?.badgeCode,
+                                            teamSynergyLive = false,
+                                            accentColor = moveAccent,
+                                        )
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag(testTagName),
@@ -650,7 +694,8 @@ fun RangerCommandDeck(
                     // 5th Move Slot: Dedicated Support Move Category (Ally Buff / Enemy Debuff)
                     if (activeMoves.size >= 5) {
                         val supportMove = activeMoves[4]
-                        val isUnlocked = (activeUnit?.unlockedStars ?: 1) >= supportMove.unlockStars
+                        val unlockedStars = activeUnit?.unlockedStars ?: 1
+                        val isUnlocked = unlockedStars >= supportMove.unlockStars
                         val supportRank = activeUnit?.moveRanks?.get(4) ?: 1
                         val canAfford = currentEp >= supportMove.epCost
                         val isBuff = supportMove.supportKind == SupportKind.ALLY_BUFF
@@ -686,6 +731,16 @@ fun RangerCommandDeck(
                             enabled = canAct && isUnlocked && canAfford,
                             accentColor = supportAccent,
                             onClick = { onRangerMove(4) },
+                            onInspect = {
+                                inspectedMove = InspectedMoveInfo.RangerMove(
+                                    move = supportMove,
+                                    moveRank = supportRank,
+                                    unlockedStars = unlockedStars,
+                                    teamBadge = casterSeason?.badgeCode,
+                                    teamSynergyLive = teamSynergyLive,
+                                    accentColor = supportAccent,
+                                )
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("attack_support_button"),
@@ -704,6 +759,13 @@ fun RangerCommandDeck(
                         enabled = canAct,
                         accentColor = DragonEmerald,
                         onClick = { onRangerAttack(AttackCategory.PHYSICAL) },
+                        onInspect = {
+                            inspectedMove = InspectedMoveInfo.LegacySkill(
+                                skill = rangerDef?.physical,
+                                fallbackTitle = rangerDef?.physical?.name ?: "Physical Strike",
+                                accentColor = DragonEmerald,
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("attack_physical_button"),
@@ -715,6 +777,13 @@ fun RangerCommandDeck(
                         enabled = canAct && currentEp >= (rangerDef?.melee?.epCost ?: 20),
                         accentColor = MorphinGold,
                         onClick = { onRangerAttack(AttackCategory.MELEE) },
+                        onInspect = {
+                            inspectedMove = InspectedMoveInfo.LegacySkill(
+                                skill = rangerDef?.melee,
+                                fallbackTitle = rangerDef?.melee?.name ?: "Melee Arts",
+                                accentColor = MorphinGold,
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("attack_melee_button"),
@@ -726,6 +795,13 @@ fun RangerCommandDeck(
                         enabled = canAct && currentEp >= (rangerDef?.special?.epCost ?: 40),
                         accentColor = RangerCrimson,
                         onClick = { onRangerAttack(AttackCategory.SPECIAL) },
+                        onInspect = {
+                            inspectedMove = InspectedMoveInfo.LegacySkill(
+                                skill = rangerDef?.special,
+                                fallbackTitle = rangerDef?.special?.name ?: "Special Finisher",
+                                accentColor = RangerCrimson,
+                            )
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("attack_special_button"),
@@ -733,6 +809,13 @@ fun RangerCommandDeck(
                 }
             }
         }
+    }
+
+    inspectedMove?.let { moveInfo ->
+        CombatMoveInspectDialog(
+            info = moveInfo,
+            onDismiss = { inspectedMove = null },
+        )
     }
 }
 
@@ -756,6 +839,8 @@ fun ZordCommandDeck(
         label = "zordReactorBar",
     )
 
+    var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
+
     Surface(
         color = CommandDeck,
         border = BorderStroke(
@@ -766,26 +851,26 @@ fun ZordCommandDeck(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
                     color = zordAccentColor.copy(alpha = 0.22f),
                     border = BorderStroke(1.5.dp, MorphinGold),
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(40.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.Shield,
                             contentDescription = "Active Megazord",
                             tint = MorphinGold,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -821,17 +906,31 @@ fun ZordCommandDeck(
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
                     )
-                    Text(
-                        text = if (!state.isPlayerTurn) {
-                            "KAIJU COUNTERATTACK!"
-                        } else {
-                            state.combatLog.firstOrNull() ?: "Select a Megazord command!"
-                        },
-                        fontSize = 10.sp,
-                        color = if (!state.isPlayerTurn) RangerCrimson else TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (!state.isPlayerTurn) {
+                                "KAIJU COUNTERATTACK!"
+                            } else {
+                                state.combatLog.firstOrNull() ?: "Megazord ready"
+                            },
+                            fontSize = 9.5.sp,
+                            color = if (!state.isPlayerTurn) RangerCrimson else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "HOLD = INFO",
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = CyberCyan.copy(alpha = 0.8f),
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
             }
 
@@ -848,7 +947,7 @@ fun ZordCommandDeck(
                         color = MorphinGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -864,6 +963,13 @@ fun ZordCommandDeck(
                     enabled = canAct,
                     accentColor = DragonEmerald,
                     onClick = { onZordAttack(ZordAttackType.PHYSICAL_STRIKE) },
+                    onInspect = {
+                        inspectedMove = InspectedMoveInfo.ZordMove(
+                            skill = physicalSkill,
+                            fallbackTitle = physicalSkill?.name ?: "Physical Strike",
+                            accentColor = DragonEmerald,
+                        )
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("zord_physical_button"),
@@ -875,6 +981,13 @@ fun ZordCommandDeck(
                     enabled = canAct && charge >= (beamSkill?.chargeCost ?: 40),
                     accentColor = RangerCrimson,
                     onClick = { onZordAttack(ZordAttackType.BEAM_CANNON) },
+                    onInspect = {
+                        inspectedMove = InspectedMoveInfo.ZordMove(
+                            skill = beamSkill,
+                            fallbackTitle = beamSkill?.name ?: "Beam Cannon",
+                            accentColor = RangerCrimson,
+                        )
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("zord_beam_button"),
@@ -886,12 +999,26 @@ fun ZordCommandDeck(
                     enabled = canAct && charge >= (finisherSkill?.chargeCost ?: 100),
                     accentColor = MorphinGold,
                     onClick = { onZordAttack(ZordAttackType.MEGAZORD_FINISHER) },
+                    onInspect = {
+                        inspectedMove = InspectedMoveInfo.ZordMove(
+                            skill = finisherSkill,
+                            fallbackTitle = finisherSkill?.name ?: "Megazord Finisher",
+                            accentColor = MorphinGold,
+                        )
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("zord_finisher_button"),
                 )
             }
         }
+    }
+
+    inspectedMove?.let { moveInfo ->
+        CombatMoveInspectDialog(
+            info = moveInfo,
+            onDismiss = { inspectedMove = null },
+        )
     }
 }
 
@@ -946,6 +1073,7 @@ private fun rangerSkillTacticalHint(skill: RangerSkill?): String {
     return parts.take(2).joinToString(" • ")
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SupportMoveActionBar(
     move: RangerMoveDef,
@@ -957,27 +1085,35 @@ private fun SupportMoveActionBar(
     enabled: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
+    onInspect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SteelElevated,
-            contentColor = TextPrimary,
-            disabledContainerColor = SteelSurface.copy(alpha = 0.38f),
-            disabledContentColor = TextSecondary.copy(alpha = 0.45f),
-        ),
+    Surface(
+        color = if (enabled) SteelElevated else SteelSurface.copy(alpha = 0.38f),
+        contentColor = if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.45f),
         border = BorderStroke(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
         shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-        modifier = modifier.height(54.dp),
+        modifier = modifier
+            .height(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .combinedClickable(
+                onClickLabel = move.name,
+                onLongClickLabel = "Inspect ${move.name}",
+                onClick = { if (enabled) onClick() },
+                onLongClick = onInspect,
+            ),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -985,8 +1121,8 @@ private fun SupportMoveActionBar(
                 abilityName = move.name,
                 enabled = enabled,
                 accentOverride = accentColor,
-                badgeSize = 28.dp,
-                iconSize = 16.dp,
+                badgeSize = 26.dp,
+                iconSize = 15.dp,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -1046,6 +1182,7 @@ private fun SupportMoveActionBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TacticalMoveActionButton(
     move: RangerMoveDef,
@@ -1055,27 +1192,35 @@ private fun TacticalMoveActionButton(
     enabled: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
+    onInspect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SteelElevated,
-            contentColor = TextPrimary,
-            disabledContainerColor = SteelSurface.copy(alpha = 0.38f),
-            disabledContentColor = TextSecondary.copy(alpha = 0.45f),
-        ),
+    Surface(
+        color = if (enabled) SteelElevated else SteelSurface.copy(alpha = 0.38f),
+        contentColor = if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.45f),
         border = BorderStroke(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
         shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-        modifier = modifier.height(68.dp),
+        modifier = modifier
+            .height(58.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .combinedClickable(
+                onClickLabel = move.name,
+                onLongClickLabel = "Inspect ${move.name}",
+                onClick = { if (enabled) onClick() },
+                onLongClick = onInspect,
+            ),
     ) {
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -1083,8 +1228,8 @@ private fun TacticalMoveActionButton(
                 abilityName = move.name,
                 enabled = enabled,
                 accentOverride = accentColor,
-                badgeSize = 28.dp,
-                iconSize = 16.dp,
+                badgeSize = 26.dp,
+                iconSize = 15.dp,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -1152,6 +1297,7 @@ private fun zordSkillTacticalHint(skill: ZordSkill?): String {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SkillActionButton(
     title: String,
@@ -1160,27 +1306,35 @@ private fun SkillActionButton(
     enabled: Boolean,
     accentColor: Color,
     onClick: () -> Unit,
+    onInspect: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SteelElevated,
-            contentColor = TextPrimary,
-            disabledContainerColor = SteelSurface.copy(alpha = 0.38f),
-            disabledContentColor = TextSecondary.copy(alpha = 0.42f),
-        ),
+    Surface(
+        color = if (enabled) SteelElevated else SteelSurface.copy(alpha = 0.38f),
+        contentColor = if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.42f),
         border = BorderStroke(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
         shape = RoundedCornerShape(12.dp),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-        modifier = modifier.height(92.dp),
+        modifier = modifier
+            .height(84.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .combinedClickable(
+                onClickLabel = title,
+                onLongClickLabel = "Inspect $title",
+                onClick = { if (enabled) onClick() },
+                onLongClick = onInspect,
+            ),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1233,6 +1387,421 @@ private fun SkillActionButton(
     }
 }
 
+private sealed interface InspectedMoveInfo {
+    data class RangerMove(
+        val move: RangerMoveDef,
+        val moveRank: Int,
+        val unlockedStars: Int,
+        val teamBadge: String?,
+        val teamSynergyLive: Boolean,
+        val accentColor: Color,
+    ) : InspectedMoveInfo
+
+    data class LegacySkill(
+        val skill: RangerSkill?,
+        val fallbackTitle: String,
+        val accentColor: Color,
+    ) : InspectedMoveInfo
+
+    data class ZordMove(
+        val skill: ZordSkill?,
+        val fallbackTitle: String,
+        val accentColor: Color,
+    ) : InspectedMoveInfo
+}
+
+@Composable
+private fun CombatMoveInspectDialog(
+    info: InspectedMoveInfo,
+    onDismiss: () -> Unit,
+) {
+    val accent = when (info) {
+        is InspectedMoveInfo.RangerMove -> info.accentColor
+        is InspectedMoveInfo.LegacySkill -> info.accentColor
+        is InspectedMoveInfo.ZordMove -> info.accentColor
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(2.dp, accent),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .testTag("combat_move_inspect_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (info) {
+                    is InspectedMoveInfo.RangerMove -> {
+                        val move = info.move
+                        val rankMult = MoveProgressionCatalog.rankMultiplier(info.moveRank)
+                        val effectiveMult = move.multiplier * rankMult
+                        val unlocked = info.unlockedStars >= move.unlockStars
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RetroAbilityIconBadge(
+                                abilityName = move.name,
+                                enabled = unlocked,
+                                accentOverride = accent,
+                                badgeSize = 38.dp,
+                                iconSize = 20.dp,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = move.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary,
+                                )
+                                val categoryText = if (move.isSupport) {
+                                    "Support • ${move.supportKind?.label ?: "Tactical"} • ${move.range.label}"
+                                } else {
+                                    "${move.style.label} • ${move.range.label}"
+                                }
+                                Text(
+                                    text = categoryText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("move_inspect_close_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Close move info",
+                                    tint = TextSecondary,
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                InspectStatRow(
+                                    label = "Move Rank",
+                                    value = "Rank ${info.moveRank} / ${MoveProgressionCatalog.MAX_MOVE_RANK}",
+                                    valueColor = MorphinGold,
+                                )
+                                InspectStatRow(
+                                    label = "Energy",
+                                    value = if (move.epCost > 0) "Costs ${move.epCost} EP" else "Generates +${move.epGain} EP",
+                                    valueColor = RangerYellow,
+                                )
+                                if (move.multiplier > 0f) {
+                                    InspectStatRow(
+                                        label = "Power Scaling",
+                                        value = String.format(
+                                            Locale.US,
+                                            "%.2fx ATK (Base %.2fx)",
+                                            effectiveMult,
+                                            move.multiplier,
+                                        ),
+                                        valueColor = CyberCyan,
+                                    )
+                                } else {
+                                    InspectStatRow(
+                                        label = "Move Role",
+                                        value = move.supportKind?.label ?: "Support Utility",
+                                        valueColor = CyberCyan,
+                                    )
+                                }
+                                InspectStatRow(
+                                    label = "Hits",
+                                    value = if (move.hitCount > 1) "${move.hitCount}x Multi-Hit" else "Single Hit",
+                                )
+                                InspectStatRow(
+                                    label = "Star Unlock",
+                                    value = if (unlocked) {
+                                        "Unlocked (${move.unlockStars}★ Req)"
+                                    } else {
+                                        "Locked — Promote Ranger to ${move.unlockStars}★"
+                                    },
+                                    valueColor = if (unlocked) DragonEmerald else RangerCrimson,
+                                )
+                                if (move.healTeamPercent > 0f) {
+                                    InspectStatRow(
+                                        label = "Squad Recovery",
+                                        value = "Restores ${(move.healTeamPercent * 100).toInt()}% Max HP",
+                                        valueColor = DragonEmerald,
+                                    )
+                                }
+                                move.statusEffect?.let { effect ->
+                                    InspectStatRow(
+                                        label = "Status Effect",
+                                        value = "${effect.label} (${move.statusDuration} Turn${if (move.statusDuration == 1) "" else "s"})",
+                                        valueColor = MorphinGold,
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = move.range.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CyberCyan,
+                        )
+                        Text(
+                            text = move.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                        )
+
+                        if (move.supportAffixes.isNotEmpty()) {
+                            Surface(
+                                color = CommandDeck,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (info.teamSynergyLive) MorphinGold else BorderSteel,
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "TEAM SYNERGY AFFIXES (${info.teamBadge ?: "TEAM"})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MorphinGold,
+                                        )
+                                        if (info.teamSynergyLive) {
+                                            Text(
+                                                text = "ACTIVE",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = DragonEmerald,
+                                            )
+                                        }
+                                    }
+                                    move.supportAffixes.forEach { affix ->
+                                        val affixOpen = info.moveRank >= affix.unlockRank
+                                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            Text(
+                                                text = "R${affix.unlockRank} • ${affix.title} (${if (affixOpen) "Unlocked" else "Locked"})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (affixOpen) DragonEmerald else TextMuted,
+                                            )
+                                            Text(
+                                                text = affix.summary,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (affixOpen) TextSecondary else TextMuted,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    is InspectedMoveInfo.LegacySkill -> {
+                        val skill = info.skill
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RetroAbilityIconBadge(
+                                abilityName = info.fallbackTitle,
+                                enabled = true,
+                                accentOverride = accent,
+                                badgeSize = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                            Text(
+                                text = skill?.name ?: info.fallbackTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("move_inspect_close_button"),
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close move info", tint = TextSecondary)
+                            }
+                        }
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        if (skill != null) {
+                            InspectStatRow(
+                                label = "Energy",
+                                value = if (skill.epCost > 0) "Costs ${skill.epCost} EP" else "Generates +${skill.epGain} EP",
+                                valueColor = RangerYellow,
+                            )
+                            InspectStatRow(
+                                label = "Power Scaling",
+                                value = "${skill.multiplier}x ATK",
+                                valueColor = CyberCyan,
+                            )
+                            InspectStatRow(
+                                label = "Target",
+                                value = if (skill.isAoe) "All Living Enemies" else "Selected Target",
+                            )
+                            skill.statusEffect?.let { effect ->
+                                InspectStatRow(
+                                    label = "Status Effect",
+                                    value = "${effect.label} (${skill.statusDuration}T)",
+                                    valueColor = MorphinGold,
+                                )
+                            }
+                            Text(
+                                text = skill.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+
+                    is InspectedMoveInfo.ZordMove -> {
+                        val skill = info.skill
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RetroAbilityIconBadge(
+                                abilityName = info.fallbackTitle,
+                                enabled = true,
+                                accentOverride = accent,
+                                badgeSize = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = skill?.name ?: info.fallbackTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                )
+                                Text(
+                                    text = skill?.type?.label ?: "Megazord Command",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("move_inspect_close_button"),
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close move info", tint = TextSecondary)
+                            }
+                        }
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        if (skill != null) {
+                            InspectStatRow(
+                                label = "Reactor Charge",
+                                value = if (skill.chargeCost > 0) "Costs ${skill.chargeCost} CHG" else "Generates +${skill.chargeGain} CHG",
+                                valueColor = MorphinGold,
+                            )
+                            InspectStatRow(
+                                label = "Power Scaling",
+                                value = "${skill.multiplier}x Zord ATK",
+                                valueColor = CyberCyan,
+                            )
+                            if (skill.breaksGuard) {
+                                InspectStatRow(
+                                    label = "Armor Effect",
+                                    value = "Breaks Guard (Armor Break)",
+                                    valueColor = DragonEmerald,
+                                )
+                            }
+                            if (skill.inflictsBurn) {
+                                InspectStatRow(
+                                    label = "Thermal Effect",
+                                    value = "Inflicts Burn",
+                                    valueColor = RangerCrimson,
+                                )
+                            }
+                            Text(
+                                text = skill.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("move_inspect_dismiss_button"),
+                ) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("CLOSE MOVE INFO", fontWeight = FontWeight.ExtraBold, color = ObsidianVoid)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InspectStatRow(
+    label: String,
+    value: String,
+    valueColor: Color = TextPrimary,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
 @Composable
 fun BattleResultOverlay(
     summary: BattleResultSummary,
@@ -1250,27 +1819,33 @@ fun BattleResultOverlay(
             shape = RoundedCornerShape(20.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 500.dp)
-                .padding(24.dp),
+                .widthIn(max = 520.dp)
+                .padding(horizontal = 14.dp, vertical = 18.dp),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(22.dp),
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = if (summary.victory) Icons.Filled.Bolt else Icons.Filled.SportsMma,
-                    contentDescription = null,
-                    tint = if (summary.victory) MorphinGold else DangerRed,
-                    modifier = Modifier.size(44.dp),
-                )
-                Text(
-                    text = summary.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = if (summary.victory) MorphinGold else DangerRed,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (summary.victory) Icons.Filled.Bolt else Icons.Filled.SportsMma,
+                        contentDescription = null,
+                        tint = if (summary.victory) MorphinGold else DangerRed,
+                        modifier = Modifier.size(34.dp),
+                    )
+                    Text(
+                        text = summary.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (summary.victory) MorphinGold else DangerRed,
+                    )
+                }
                 Text(
                     text = summary.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1309,7 +1884,7 @@ fun BattleResultOverlay(
                                         imageVector = if (earned) Icons.Filled.Star else Icons.Filled.StarBorder,
                                         contentDescription = if (earned) "Star $starIndex earned" else "Star $starIndex unearned",
                                         tint = if (earned) MorphinGold else BorderSteel,
-                                        modifier = Modifier.size(34.dp),
+                                        modifier = Modifier.size(32.dp),
                                     )
                                 }
                             }
@@ -1325,6 +1900,8 @@ fun BattleResultOverlay(
                     }
                 }
 
+                HorizontalDivider(color = BorderSteel.copy(alpha = 0.45f))
+
                 Surface(
                     color = CommandDeck,
                     shape = RoundedCornerShape(12.dp),
@@ -1333,18 +1910,36 @@ fun BattleResultOverlay(
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
+                        Text(
+                            text = if (summary.victory) "MISSION REWARDS" else "BATTLE DEBRIEF",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                        )
                         if (summary.coinsEarned > 0) RewardLine("Power Coins", "+${summary.coinsEarned}")
                         if (summary.crystalsEarned > 0) RewardLine("Morphin Crystals", "+${summary.crystalsEarned}")
                         if (summary.keysEarned > 0) RewardLine("Supply Keys", "+${summary.keysEarned}")
-                        if (summary.alloysEarned > 0) RewardLine("Zord Alloys", "+${summary.alloysEarned}")
-                        if (summary.passXpEarned > 0) RewardLine("Morphin Pass XP", "+${summary.passXpEarned}")
+                        if (summary.alloysEarned > 0) RewardLine("Zord X-A Alloys", "+${summary.alloysEarned}")
+                        if (summary.materialXEarned > 0 || summary.materialYEarned > 0 || summary.materialZEarned > 0) {
+                            val parts = buildList {
+                                if (summary.materialXEarned > 0) add("+${summary.materialXEarned} X")
+                                if (summary.materialYEarned > 0) add("+${summary.materialYEarned} Y")
+                                if (summary.materialZEarned > 0) add("+${summary.materialZEarned} Z")
+                            }.joinToString(" • ")
+                            RewardLine("Zord Materials", parts)
+                        }
+                        if (summary.gridCredsEarned > 0) RewardLine("Grid Creds", "+${summary.gridCredsEarned}")
+                        if (summary.passXpEarned > 0) RewardLine("Season Pass Standing", "+${summary.passXpEarned}")
                         if (summary.shardAmount > 0 && summary.shardTargetName != null) {
                             RewardLine("${summary.shardTargetName} Shards", "+${summary.shardAmount}")
                         }
                         if (!summary.gemRewardText.isNullOrBlank()) {
                             RewardLine("Upgrade Crystals", summary.gemRewardText)
+                        }
+                        if (!summary.unlockedCosmeticLabel.isNullOrBlank()) {
+                            RewardLine("Cosmetic Unlocked", summary.unlockedCosmeticLabel)
                         }
                         if (summary.raidDamageDealt > 0L) {
                             RewardLine("Clan Raid Boss Damage", "${summary.raidDamageDealt} DMG")

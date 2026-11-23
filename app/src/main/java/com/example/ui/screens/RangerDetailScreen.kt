@@ -209,6 +209,7 @@ fun RangerDetailScreen(
                         locked = !unlocked,
                         animated = true,
                         compact = false,
+                        suitFormId = equippedSuit?.id,
                         modifier = Modifier.fillMaxSize(),
                     )
                     // Live Animated HD-2D Battle Sprite showcased in the foreground corner
@@ -216,6 +217,7 @@ fun RangerDetailScreen(
                         rangerId = def.id,
                         rangerName = def.name,
                         fallbackDef = def,
+                        suitFormId = equippedSuit?.id,
                         modifier = Modifier
                             .size(116.dp)
                             .align(Alignment.CenterEnd)
@@ -527,6 +529,7 @@ fun RangerDetailScreen(
                             rangerName = partnerDef.name,
                             accentColor = partnerDef.color,
                             size = 52.dp,
+                            suitFormId = data.profile.equippedSuits[partnerDef.id],
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -559,6 +562,7 @@ fun RangerDetailScreen(
         if (suitForms.isNotEmpty()) {
             item {
                 AlternateSuitArmoryCard(
+                    rangerDef = def,
                     suitForms = suitForms,
                     unlockedSuitIds = data.profile.unlockedSuitIds,
                     equippedSuitId = equippedSuit?.id,
@@ -1159,6 +1163,7 @@ private fun AbilityDetailCard(
 
 @Composable
 private fun AlternateSuitArmoryCard(
+    rangerDef: RangerDef,
     suitForms: List<SuitFormDef>,
     unlockedSuitIds: List<String>,
     equippedSuitId: String?,
@@ -1219,6 +1224,21 @@ private fun AlternateSuitArmoryCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, suit.trimAccent.copy(alpha = if (isUnlocked) 0.8f else 0.35f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.size(56.dp),
+                        ) {
+                            Hd2dRangerSpritePreview(
+                                rangerId = rangerDef.id,
+                                rangerName = suit.name,
+                                fallbackDef = rangerDef,
+                                suitFormId = suit.id,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -1265,7 +1285,7 @@ private fun AlternateSuitArmoryCard(
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = "FREE PASS",
+                                    text = "SEASON PASS",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

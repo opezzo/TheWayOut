@@ -91,7 +91,7 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(30, GameCatalog.rangers.size)
+        assertEquals(32, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
@@ -522,7 +522,7 @@ class ExampleUnitTest {
 
     @Test
     fun warframeStyleFreeBattlePassProvidesCurrenciesShardsAlternateSuitsActsAndPrestige() {
-        assertEquals(15, BattlePassCatalog.freeRanks.size)
+        assertEquals(BattlePassCatalog.MAX_BASE_RANK, BattlePassCatalog.freeRanks.size)
         assertTrue(BattlePassCatalog.freeRanks.any { it.category == PassRewardCategory.SUIT_FORM })
         assertTrue(BattlePassCatalog.freeRanks.any { it.category == PassRewardCategory.RANGER_SHARDS })
         assertTrue(BattlePassCatalog.freeRanks.any { it.category == PassRewardCategory.GRID_CREDS })
@@ -532,18 +532,18 @@ class ExampleUnitTest {
 
         val profile = PlayerProfile(
             userId = "u1",
-            passXp = 1750L,
-            claimedPassTiers = listOf("F_1", "P_16"),
+            passXp = 20_250L,
+            claimedPassTiers = listOf("F_1", "P_201"),
             squadIds = listOf("mmpr_red", "mmpr_green"),
             completedMissions = 1L,
             unlockedSuitIds = listOf("suit_mmpr_red_dragon_shield"),
             equippedSuits = mapOf("mmpr_red" to "suit_mmpr_red_dragon_shield"),
         )
-        assertEquals(15, BattlePassCatalog.currentRank(profile.passXp))
+        assertEquals(200, BattlePassCatalog.currentRank(profile.passXp))
 
         val prestige = BattlePassCatalog.prestigeStatus(profile.passXp, profile.claimedPassTiers)
         assertEquals(2, prestige.unlockedPrestigeRanks)
-        assertEquals(17, prestige.nextClaimableRank)
+        assertEquals(202, prestige.nextClaimableRank)
 
         val equippedSuit = BattlePassCatalog.equippedSuitForRanger(profile, "mmpr_red")
         assertNotNull(equippedSuit)
@@ -715,7 +715,7 @@ class ExampleUnitTest {
 
     @Test
     fun seasonalEventPassProgressSnapshotTracksCurrentLevelRemainingXpAndMilestones() {
-        // Mid-season state: 535 XP -> Level 5, 65 XP remaining to Tier 6, Tier 5 Dragon Shield claimable, Tier 7 Dragonzord next milestone
+        // Mid-season state: 535 XP -> Level 5, 65 XP remaining to Tier 6, Tier 5 Dragon Shield claimable, Tier 15 next spotlight milestone
         val midProfile = PlayerProfile(
             userId = "u1",
             passXp = 535L,
@@ -728,17 +728,17 @@ class ExampleUnitTest {
         assertEquals(65, mid.remainingXpForNextTier)
         assertEquals(0.35f, mid.tierProgressFraction, 0.001f)
         assertEquals(6, mid.nextTierReward?.rank)
-        assertEquals(5, mid.milestoneMarkers.size)
+        assertEquals(6, mid.milestoneMarkers.size)
 
         val tier5Marker = mid.milestoneMarkers.first { it.rankDef.rank == 5 }
         assertTrue(tier5Marker.isUnlocked)
         assertTrue(tier5Marker.isClaimable)
         assertFalse(tier5Marker.isClaimed)
 
-        val tier7Marker = mid.milestoneMarkers.first { it.rankDef.rank == 7 }
-        assertTrue(tier7Marker.isNextMilestone)
-        assertEquals(165, tier7Marker.remainingXp)
-        assertEquals(7, mid.nextMajorMilestone?.rankDef?.rank)
+        val tier15Marker = mid.milestoneMarkers.first { it.rankDef.rank == 15 }
+        assertTrue(tier15Marker.isNextMilestone)
+        assertEquals(965, tier15Marker.remainingXp)
+        assertEquals(15, mid.nextMajorMilestone?.rankDef?.rank)
 
         // Exact tier boundary: 200 XP -> Level 2, 100 XP needed for Tier 3
         val boundary = BattlePassCatalog.computeProgressSnapshot(PlayerProfile(userId = "u1", passXp = 200L))
@@ -747,13 +747,13 @@ class ExampleUnitTest {
         assertEquals(0, boundary.xpIntoCurrentTier)
         assertEquals(100, boundary.remainingXpForNextTier)
 
-        // Prestige overflow: 1640 XP -> Level 16 (Base 15 + 1 Prestige), 60 XP to Prestige 17
-        val prestige = BattlePassCatalog.computeProgressSnapshot(PlayerProfile(userId = "u1", passXp = 1640L))
+        // Prestige overflow: 20140 XP -> Level 201 (Base 200 + 1 Prestige), 60 XP to Prestige 202
+        val prestige = BattlePassCatalog.computeProgressSnapshot(PlayerProfile(userId = "u1", passXp = 20_140L))
         assertTrue(prestige.isPrestigeActive)
-        assertEquals(15, prestige.baseRank)
+        assertEquals(200, prestige.baseRank)
         assertEquals(1, prestige.prestigeRanks)
-        assertEquals(16, prestige.currentLevel)
-        assertEquals(17, prestige.nextTierLevel)
+        assertEquals(201, prestige.currentLevel)
+        assertEquals(202, prestige.nextTierLevel)
         assertEquals(60, prestige.remainingXpForNextTier)
         assertEquals(null, prestige.nextMajorMilestone)
     }

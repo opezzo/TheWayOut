@@ -124,6 +124,10 @@ object SupportAffixEngine {
             idLower.startsWith("in_space_") || idLower.startsWith("sp_") || idLower.startsWith("pe_sb") ||
                 nameLower.contains("quantron") || nameLower.contains("craterite") || nameLower.contains("astronema") ||
                 nameLower.contains("ecliptor") || nameLower.contains("darkonda") || nameLower.contains("psycho") -> RangerSeason.IN_SPACE
+            idLower.startsWith("jungle_") || nameLower.contains("dai shi") || nameLower.contains("rinshi") ||
+                nameLower.contains("camille") || nameLower.contains("whiger") -> RangerSeason.JUNGLE_FURY
+            idLower.startsWith("zeo_") || nameLower.contains("mondo") || nameLower.contains("machina") ||
+                nameLower.contains("sprocket") || nameLower.contains("quadrafighter") -> RangerSeason.ZEO
             else -> null
         }
     }
@@ -685,6 +689,40 @@ object SupportAffixEngine {
             supportKind = SupportKind.ENEMY_DEBUFF,
             supportAffixes = defaultDebuffAffixes(RangerSeason.ALIEN),
             description = "Cloaks any enemy in disorienting mist (Weaken 2t). Bonus disruption vs Alien-aligned foes.",
+        ),
+        "jungle_purple" to RangerMoveDef(
+            id = "jungle_purple_m4",
+            slotIndex = 4,
+            name = "Pai Zhuq Violet Calm",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_SINGLE,
+            epCost = 18,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.ATK_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.14f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.JUNGLE_FURY),
+            description = "Centers any ally's spirit with ATK Up (2t) & 14% Heal. Rank affixes amplify Jungle Fury allies.",
+        ),
+        "zeo_gold" to RangerMoveDef(
+            id = "zeo_gold_m4",
+            slotIndex = 4,
+            name = "Triforian Golden Pyramid",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 20,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.SHIELD,
+            statusDuration = 2,
+            healTeamPercent = 0.14f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.ZEO),
+            description = "Projects a Pyramid Barrier over all allies (Shield 2t & 14% Heal). Extra synergy on Zeo allies.",
         ),
     )
 }

@@ -5,6 +5,7 @@ import com.example.model.AbilityEffectType
 import com.example.model.ActiveTeamPassive
 import com.example.model.ArchetypeProfile
 import com.example.model.AttackCategory
+import com.example.model.BattleTowerId
 import com.example.model.CombatArchetype
 import com.example.model.ComboAttackDef
 import com.example.model.ComboVfxStyle
@@ -22,6 +23,7 @@ enum class BattleMode {
     MISSION,
     PVP,
     CLAN_RAID,
+    BATTLE_TOWER,
 }
 
 sealed interface BattleLaunchConfig {
@@ -33,6 +35,13 @@ sealed interface BattleLaunchConfig {
         val bossLevel: Long,
         val bossHp: Long,
         val bossMaxHp: Long,
+    ) : BattleLaunchConfig
+    data class BattleTower(
+        val towerId: BattleTowerId,
+        val floor: Int,
+        val mission: MissionDef,
+        val activeModifierIds: List<String>,
+        val allThreeModifiersLocked: Boolean,
     ) : BattleLaunchConfig
 }
 
@@ -76,6 +85,7 @@ data class CombatUnit(
     val evasionBuffPct: Int = 0,
     val critTempBonusPct: Int = 0,
     val barrierShieldHp: Int = 0,
+    val suitFormId: String? = null,
 ) {
     val isAlive: Boolean get() = hp > 0
 }
@@ -135,6 +145,7 @@ data class VictoryPresentationSpec(
     val specialTeamTitle: String?,
     val difficultyTier: VictoryDifficultyTier,
     val isBossVictory: Boolean,
+    val equippedSuits: Map<String, String> = emptyMap(),
 )
 
 data class BattleResultSummary(
@@ -157,6 +168,20 @@ data class BattleResultSummary(
     val starsEarned: Int = 0,
     val starCriteriaText: String = "",
     val victoryPresentation: VictoryPresentationSpec? = null,
+    val unitedAttacksUsed: Int = 0,
+    val specialAttacksUsed: Int = 0,
+    val statusAppliedCount: Int = 0,
+    val supportMovesUsed: Int = 0,
+    val hadActiveSynergy: Boolean = false,
+    val usedZordPhase: Boolean = false,
+    val bossesDefeatedCount: Int = 0,
+    val towerHiddenZordTriggered: Boolean = false,
+    val towerHiddenZordDefeated: Boolean = false,
+    val gridCredsEarned: Int = 0,
+    val materialXEarned: Int = 0,
+    val materialYEarned: Int = 0,
+    val materialZEarned: Int = 0,
+    val unlockedCosmeticLabel: String? = null,
 )
 
 data class TurnQueueEntry(
@@ -166,6 +191,7 @@ data class TurnQueueEntry(
     val isZord: Boolean,
     val isActingNow: Boolean,
     val accentColor: Color,
+    val suitFormId: String? = null,
 )
 
 data class BattleState(
@@ -199,4 +225,12 @@ data class BattleState(
     val bossPhaseAlert: BossPhaseAlertState? = null,
     val lastMatchup: MatchupResolution? = null,
     val participatingSquadIds: List<String> = emptyList(),
+    val isExpertHiddenZordPhase: Boolean = false,
+    val hiddenZordTriggered: Boolean = false,
+    val cinematicFinisherTitle: String? = null,
+    val activeModifierIds: List<String> = emptyList(),
+    val towerId: BattleTowerId? = null,
+    val towerFloor: Int = 0,
+    val equippedZordCosmeticId: String = "",
+    val equippedAbilityVfxId: String = "",
 )

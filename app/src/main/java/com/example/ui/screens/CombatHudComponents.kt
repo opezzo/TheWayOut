@@ -198,8 +198,8 @@ fun TurnIndicatorSystem(
                         ),
                     ),
                 )
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // Top Spotlight Row: Who is acting RIGHT NOW
             Row(
@@ -335,6 +335,7 @@ private fun TurnQueueAvatarDot(entry: TurnQueueEntry) {
             locked = false,
             animated = false,
             compact = true,
+            suitFormId = entry.suitFormId,
             modifier = Modifier
                 .size(size)
                 .clip(CircleShape),

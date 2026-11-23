@@ -1,11 +1,64 @@
 package com.example.model
 
 import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerBlack
+import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
+
+enum class SeasonPassTrackId(
+    val id: String,
+    val title: String,
+    val shortLabel: String,
+    val subtitle: String,
+    val accentColor: Color,
+    val claimPrefix: String,
+    val capstoneRangerId: String? = null,
+) {
+    GENERAL(
+        id = "general",
+        title = "Morphin Wave Season Pass",
+        shortLabel = "Season Pass",
+        subtitle = "200 Ranks + Prestige • Alt Suit Forms, Shards, Materials & Grid Creds",
+        accentColor = MorphinGold,
+        claimPrefix = "F_",
+        capstoneRangerId = null,
+    ),
+    STANDARD_TOWER(
+        id = "standard_tower",
+        title = "Standard Tower Pass",
+        shortLabel = "Standard Tower",
+        subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Purple Wolf Ranger (RJ)",
+        accentColor = ShadowViolet,
+        claimPrefix = "STANDARD_TOWER_",
+        capstoneRangerId = "jungle_purple",
+    ),
+    ADVANCED_TOWER(
+        id = "advanced_tower",
+        title = "Advanced Tower Pass",
+        shortLabel = "Advanced Tower",
+        subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Gold Zeo Ranger",
+        accentColor = MorphinGold,
+        claimPrefix = "ADVANCED_TOWER_",
+        capstoneRangerId = "zeo_gold",
+    );
+
+    fun rankClaimKey(rank: Int): String = "$claimPrefix$rank"
+
+    fun prestigeClaimKey(rankNum: Int): String = when (this) {
+        GENERAL -> "P_$rankNum"
+        else -> "${id.uppercase()}_P_$rankNum"
+    }
+
+    companion object {
+        fun fromId(id: String?): SeasonPassTrackId =
+            entries.find { it.id == id } ?: GENERAL
+    }
+}
 
 enum class PassRewardCategory(val label: String) {
     SUIT_FORM("ALT SUIT FORM"),
@@ -14,17 +67,19 @@ enum class PassRewardCategory(val label: String) {
     GRID_CREDS("GRID CREDS"),
     CURRENCY("CURRENCIES"),
     SUPPLY_KEYS("SUPPLY VAULT"),
+    ZORD_MATERIALS("ZORD MATERIALS"),
+    CRYSTALS("COLOR CRYSTALS"),
+    COSMETICS("COSMETICS"),
 }
 
 enum class PassActCadence(val label: String, val accent: Color) {
-    DAILY("DAILY ACT", DragonEmerald),
-    WEEKLY("WEEKLY ACT", MorphinGold),
-    ELITE_WEEKLY("ELITE WEEKLY", RangerCrimson),
+    DAILY("DAILY CHALLENGE", DragonEmerald),
+    WEEKLY("WEEKLY CHALLENGE", MorphinGold),
+    ELITE_WEEKLY("ELITE CHALLENGE", RangerCrimson),
 }
 
 /**
- * Equippable alternate Ranger Suit Form earned for free via the Morphin Wave Battle Pass
- * or Cred Offerings (Warframe Nightwave model).
+ * Equippable alternate Ranger Suit Form earned via the Season Pass or Cred Shop.
  */
 data class SuitFormDef(
     val id: String,
@@ -66,6 +121,14 @@ data class FreePassRankDef(
     val shardAmount: Int = 0,
     val isZordShard: Boolean = false,
     val suitFormId: String? = null,
+    val materialX: Int = 0,
+    val materialY: Int = 0,
+    val materialZ: Int = 0,
+    val gemColor: GemColor? = null,
+    val gemTier: GemTier? = null,
+    val gemAmount: Int = 0,
+    val unlockRangerId: String? = null,
+    val cosmeticId: String? = null,
 )
 
 data class PassActDef(
@@ -103,6 +166,10 @@ data class CredOfferingDef(
     val shardAmount: Int = 0,
     val isZordShard: Boolean = false,
     val suitFormId: String? = null,
+    val cosmeticId: String? = null,
+    val materialX: Int = 0,
+    val materialY: Int = 0,
+    val materialZ: Int = 0,
 )
 
 data class PrestigeCredStatus(
@@ -123,6 +190,7 @@ data class SeasonalMilestoneMarker(
 )
 
 data class SeasonalPassProgressSnapshot(
+    val trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
     val currentLevel: Int,
     val baseRank: Int,
     val prestigeRanks: Int,
@@ -146,7 +214,7 @@ data class SeasonalPassProgressSnapshot(
 object BattlePassCatalog {
     const val SEASON_TITLE = "MORPHIN WAVE: SHATTERED GRID"
     const val XP_PER_RANK = 100
-    const val MAX_BASE_RANK = 15
+    const val MAX_BASE_RANK = 200
     const val MAX_BASE_XP = MAX_BASE_RANK * XP_PER_RANK
     const val PRESTIGE_CREDS_PER_RANK = 25
 
@@ -161,7 +229,7 @@ object BattlePassCatalog {
             trimAccent = MorphinGold,
             atkBonusPercent = 6,
             defBonusPercent = 6,
-            unlockSourceLabel = "Free Morphin Wave • Rank 5",
+            unlockSourceLabel = "Morphin Wave Pass • Rank 5",
         ),
         SuitFormDef(
             id = "suit_mmpr_green_metallic",
@@ -173,7 +241,7 @@ object BattlePassCatalog {
             trimAccent = RangerYellow,
             atkBonusPercent = 8,
             spdBonus = 5,
-            unlockSourceLabel = "Free Morphin Wave • Rank 10",
+            unlockSourceLabel = "Morphin Wave Pass • Rank 10",
         ),
         SuitFormDef(
             id = "suit_dino_black_super",
@@ -185,7 +253,7 @@ object BattlePassCatalog {
             trimAccent = MorphinGold,
             hpBonusPercent = 6,
             defBonusPercent = 8,
-            unlockSourceLabel = "Free Morphin Wave • Rank 12",
+            unlockSourceLabel = "Morphin Wave Pass • Rank 12",
         ),
         SuitFormDef(
             id = "suit_mmpr_green_white_tiger",
@@ -197,7 +265,7 @@ object BattlePassCatalog {
             trimAccent = DragonEmerald,
             atkBonusPercent = 10,
             defBonusPercent = 8,
-            unlockSourceLabel = "Free Morphin Wave • Rank 15",
+            unlockSourceLabel = "Morphin Wave Pass • Rank 15",
         ),
         SuitFormDef(
             id = "suit_mmpr_red_metallic",
@@ -209,7 +277,7 @@ object BattlePassCatalog {
             trimAccent = RangerYellow,
             hpBonusPercent = 5,
             atkBonusPercent = 7,
-            unlockSourceLabel = "Free Cred Shop • 60 Grid Creds",
+            unlockSourceLabel = "Cred Shop • 60 Grid Creds",
         ),
         SuitFormDef(
             id = "suit_spd_shadow_swat",
@@ -221,19 +289,41 @@ object BattlePassCatalog {
             trimAccent = MorphinGold,
             atkBonusPercent = 8,
             defBonusPercent = 5,
-            unlockSourceLabel = "Free Cred Shop • 60 Grid Creds",
+            unlockSourceLabel = "Cred Shop • 60 Grid Creds",
+        ),
+        SuitFormDef(
+            id = "suit_jungle_purple_master",
+            rangerId = "jungle_purple",
+            name = "Jungle Master Wolf Gi",
+            subtitle = "Unlocked Animal Spirit Form",
+            description = "White-accented Pai Zhuq master uniform radiating heightened violet Wolf Spirit chi.",
+            primaryAccent = ShadowViolet,
+            trimAccent = Color.White,
+            atkBonusPercent = 9,
+            spdBonus = 6,
+            unlockSourceLabel = "Standard Tower Pass • Rank 150 / Cred Shop",
+        ),
+        SuitFormDef(
+            id = "suit_zeo_gold_sovereign",
+            rangerId = "zeo_gold",
+            name = "Pyramidis Sovereign Plate",
+            subtitle = "Triforian Royal Crest",
+            description = "Gleaming gold battle mantle reinforced by the Triforian Triad pyramid resonance.",
+            primaryAccent = MorphinGold,
+            trimAccent = CyberCyan,
+            hpBonusPercent = 7,
+            atkBonusPercent = 9,
+            defBonusPercent = 7,
+            unlockSourceLabel = "Advanced Tower Pass • Rank 150 / Cred Shop",
         ),
     )
 
-    /**
-     * 100% Free 15-Rank Battle Pass (Warframe Nightwave model: zero paid track).
-     */
-    val freeRanks: List<FreePassRankDef> = listOf(
+    private val curatedGeneralRanks1To15: List<FreePassRankDef> = listOf(
         FreePassRankDef(
             rank = 1,
             requiredXp = 100,
             title = "50 Grid Creds + 300 Coins",
-            subtitle = "Spend Grid Creds freely in Cred Offerings",
+            subtitle = "Spend Grid Creds in the Cred Shop",
             category = PassRewardCategory.GRID_CREDS,
             powerCoins = 300,
             gridCreds = 50,
@@ -277,7 +367,7 @@ object BattlePassCatalog {
             rank = 6,
             requiredXp = 600,
             title = "50 Grid Creds + 2 Supply Keys",
-            subtitle = "Free Cred Shop funds & Vault Keys",
+            subtitle = "Cred Shop funds & Vault Keys",
             category = PassRewardCategory.GRID_CREDS,
             supplyKeys = 2,
             gridCreds = 50,
@@ -304,7 +394,7 @@ object BattlePassCatalog {
         FreePassRankDef(
             rank = 9,
             requiredXp = 900,
-            title = "75 Crystals + 5 Zord Alloys",
+            title = "75 Crystals + 5 X-A Alloys",
             subtitle = "Megazord Hangar upgrade bundle",
             category = PassRewardCategory.CURRENCY,
             morphinCrystals = 75,
@@ -322,7 +412,7 @@ object BattlePassCatalog {
             rank = 11,
             requiredXp = 1100,
             title = "75 Grid Creds + 600 Coins",
-            subtitle = "Stock up for Alternate Suits in Cred Shop",
+            subtitle = "Stock up for Suit Forms & Cosmetics in Cred Shop",
             category = PassRewardCategory.GRID_CREDS,
             powerCoins = 600,
             gridCreds = 75,
@@ -357,13 +447,311 @@ object BattlePassCatalog {
             rank = 15,
             requiredXp = 1500,
             title = "White Tiger Paradigm Suit + 100 Creds",
-            subtitle = "Capstone Alternate Suit for Green Dragon (+10% ATK, +8% DEF)",
+            subtitle = "Alternate Suit for Green Dragon (+10% ATK, +8% DEF)",
             category = PassRewardCategory.SUIT_FORM,
             gridCreds = 100,
             suitFormId = "suit_mmpr_green_white_tiger",
         ),
     )
 
+    private val generalRangerRotation = listOf(
+        "mmpr_red", "mmpr_green", "mmpr_blue", "mmpr_white",
+        "dino_red", "dino_black", "dino_yellow", "dino_white",
+        "spd_red", "spd_shadow", "spd_blue", "spd_green",
+        "ninja_red", "ninja_navy", "ninja_yellow", "ninja_green",
+        "mystic_red", "mystic_gold", "mystic_green", "mystic_blue",
+        "in_space_red", "in_space_black", "alien_white", "alien_red",
+    )
+
+    private val zordRotation = listOf(
+        "zord_dino_megazord",
+        "zord_dragonzord",
+        "zord_thundersaurus",
+        "zord_delta_squad",
+        "zord_solaris_titan",
+        "zord_shogun_megazord",
+    )
+
+    private fun buildExtendedGeneralRanks(): List<FreePassRankDef> {
+        val list = curatedGeneralRanks1To15.toMutableList()
+        for (rank in 16..MAX_BASE_RANK) {
+            val xp = rank * XP_PER_RANK
+            val item = when {
+                rank == 50 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 50: 150 Creds + Vane Plate & Zord Pack",
+                    subtitle = "Milestone: +3 Material X/Y + 6 X-A Alloys + 150 Grid Creds",
+                    category = PassRewardCategory.GRID_CREDS,
+                    gridCreds = 150,
+                    materialX = 3,
+                    materialY = 3,
+                    zordAlloys = 6,
+                    cosmeticId = "plate_grid_pass_50",
+                )
+                rank == 100 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 100: 250 Crystals + Shogun Vanguard VFX",
+                    subtitle = "Centurion Milestone: Super Charged Crystal & Ability VFX",
+                    category = PassRewardCategory.COSMETICS,
+                    morphinCrystals = 250,
+                    gemColor = GemColor.GOLD,
+                    gemTier = GemTier.SUPER_CHARGED,
+                    gemAmount = 3,
+                    cosmeticId = "vfx_crimson_dragon_flame",
+                )
+                rank == 150 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 150: 300 Creds + Hyper-Alloy Zord Core",
+                    subtitle = "Elite Milestone: +6 Material Z + 8 X-A Alloys + Zord Paint",
+                    category = PassRewardCategory.ZORD_MATERIALS,
+                    gridCreds = 300,
+                    materialZ = 6,
+                    zordAlloys = 8,
+                    cosmeticId = "zord_skin_prism_overdrive",
+                )
+                rank == 200 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 200 APEX: 500 Crystals + 25x Shogun Zord Shards",
+                    subtitle = "Season Capstone + Morphing Wave Legend Banner",
+                    category = PassRewardCategory.ZORD_SHARDS,
+                    morphinCrystals = 500,
+                    gridCreds = 250,
+                    shardTargetId = "zord_shogun_megazord",
+                    shardAmount = 25,
+                    isZordShard = true,
+                    cosmeticId = "plate_morphin_wave_200",
+                )
+                rank % 10 == 0 -> {
+                    val zordId = zordRotation[(rank / 10) % zordRotation.size]
+                    val zordName = GameCatalog.getZord(zordId)?.name ?: "Megazord"
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = xp,
+                        title = "10x $zordName Shards + 45 Creds",
+                        subtitle = "Decade Zord & Cred Supply",
+                        category = PassRewardCategory.ZORD_SHARDS,
+                        gridCreds = 45,
+                        shardTargetId = zordId,
+                        shardAmount = 10,
+                        isZordShard = true,
+                    )
+                }
+                rank % 5 == 0 -> {
+                    val color = GemColor.entries[(rank / 5) % GemColor.entries.size]
+                    val tier = when {
+                        rank >= 140 -> GemTier.SUPER_CHARGED
+                        rank >= 80 -> GemTier.LARGE
+                        else -> GemTier.MEDIUM
+                    }
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = xp,
+                        title = "3x ${color.label} ${tier.shortLabel} Crystals + 40 Creds",
+                        subtitle = "Weapon & Move Upgrade Catalyst",
+                        category = PassRewardCategory.CRYSTALS,
+                        gridCreds = 40,
+                        gemColor = color,
+                        gemTier = tier,
+                        gemAmount = 3,
+                    )
+                }
+                rank % 4 == 0 -> {
+                    val rangerId = generalRangerRotation[(rank / 4) % generalRangerRotation.size]
+                    val rName = GameCatalog.getRanger(rangerId)?.name ?: "Ranger"
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = xp,
+                        title = "8x $rName Shards",
+                        subtitle = "Roster Promotion Cache",
+                        category = PassRewardCategory.RANGER_SHARDS,
+                        shardTargetId = rangerId,
+                        shardAmount = 8,
+                    )
+                }
+                rank % 3 == 0 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Zord Materials X/Y + 25 Crystals",
+                    subtitle = "+2 Material X • +2 Material Y • +2 X-A Alloys",
+                    category = PassRewardCategory.ZORD_MATERIALS,
+                    morphinCrystals = 25,
+                    materialX = 2,
+                    materialY = 2,
+                    zordAlloys = 2,
+                )
+                rank % 2 == 0 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "${350 + rank * 3} Coins + 3 Upgrade Cores",
+                    subtitle = "Morpher & Gear Logistics",
+                    category = PassRewardCategory.CURRENCY,
+                    powerCoins = 350 + rank * 3,
+                    upgradeCores = 3,
+                )
+                else -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "30 Grid Creds + 2 Supply Keys",
+                    subtitle = "Cred Shop Tokens & Vault Keys",
+                    category = PassRewardCategory.GRID_CREDS,
+                    supplyKeys = 2,
+                    gridCreds = 30,
+                )
+            }
+            list.add(item)
+        }
+        return list
+    }
+
+    private fun buildTowerPassRanks(
+        trackId: SeasonPassTrackId,
+        featuredRangerId: String,
+        featuredName: String,
+        featuredGemColor: GemColor,
+        featuredSuitId: String,
+    ): List<FreePassRankDef> {
+        val isStandard = trackId == SeasonPassTrackId.STANDARD_TOWER
+        val accentGem = featuredGemColor
+        return (1..MAX_BASE_RANK).map { rank ->
+            val xp = rank * XP_PER_RANK
+            when {
+                rank == MAX_BASE_RANK -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "RANK 200 UNLOCK: $featuredName (Base Lv.1, 1★)",
+                    subtitle = "Unlocks playable $featuredName at base Lv.1, 1★, Gear T1 + 300 Crystals",
+                    category = PassRewardCategory.RANGER_SHARDS,
+                    morphinCrystals = 300,
+                    gridCreds = 200,
+                    unlockRangerId = featuredRangerId,
+                )
+                rank == 150 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 150: Signature Alt Suit + 150 Creds",
+                    subtitle = "Unlocks alternate suit form for $featuredName",
+                    category = PassRewardCategory.SUIT_FORM,
+                    gridCreds = 150,
+                    suitFormId = featuredSuitId,
+                )
+                rank == 100 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 100: 15x $featuredName Shards + 5 Material Z",
+                    subtitle = "Promotes $featuredName once unlocked at Rank 200",
+                    category = PassRewardCategory.RANGER_SHARDS,
+                    shardTargetId = featuredRangerId,
+                    shardAmount = 15,
+                    materialZ = 5,
+                    zordAlloys = 6,
+                )
+                rank == 50 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Rank 50: 10x ${accentGem.label} Large Crystals + 120 Creds",
+                    subtitle = "Weapon Forge reserves for $featuredName",
+                    category = PassRewardCategory.CRYSTALS,
+                    gridCreds = 120,
+                    gemColor = accentGem,
+                    gemTier = GemTier.LARGE,
+                    gemAmount = 10,
+                )
+                rank % 10 == 0 -> {
+                    val zordId = if (isStandard) "zord_dino_megazord" else "zord_solaris_titan"
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = xp,
+                        title = "8x Zord Shards + ${if (isStandard) "3 X" else "3 Y"} & 40 Creds",
+                        subtitle = "Battle Tower Mecha Supply",
+                        category = PassRewardCategory.ZORD_SHARDS,
+                        gridCreds = 40,
+                        shardTargetId = zordId,
+                        shardAmount = 8,
+                        isZordShard = true,
+                        materialX = if (isStandard) 3 else 1,
+                        materialY = if (isStandard) 1 else 3,
+                    )
+                }
+                rank % 5 == 0 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "4x ${accentGem.label} ${if (rank >= 120) "LG" else "MD"} Crystals + 35 Creds",
+                    subtitle = "$featuredName Color-Aligned Crystal Pack",
+                    category = PassRewardCategory.CRYSTALS,
+                    gridCreds = 35,
+                    gemColor = accentGem,
+                    gemTier = if (rank >= 120) GemTier.LARGE else GemTier.MEDIUM,
+                    gemAmount = 4,
+                )
+                rank % 3 == 0 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "Zord Materials + 40 Crystals",
+                    subtitle = "Materials: 2 X • 2 Y • ${if (rank >= 60) "1 Z • " else ""}3 X-A",
+                    category = PassRewardCategory.ZORD_MATERIALS,
+                    morphinCrystals = 40,
+                    materialX = 2,
+                    materialY = 2,
+                    materialZ = if (rank >= 60) 1 else 0,
+                    zordAlloys = 3,
+                )
+                rank % 2 == 0 -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "${420 + rank * 4} Coins + 3 Upgrade Cores",
+                    subtitle = "Battle Tower Combat Stipend",
+                    category = PassRewardCategory.CURRENCY,
+                    powerCoins = 420 + rank * 4,
+                    upgradeCores = 3,
+                )
+                else -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "35 Grid Creds + 2 Supply Keys",
+                    subtitle = "Cred Shop Funds & Supply Keys",
+                    category = PassRewardCategory.GRID_CREDS,
+                    supplyKeys = 2,
+                    gridCreds = 35,
+                )
+            }
+        }
+    }
+
+    /**
+     * 200-Rank General Season Pass rewards (preserves original ranks 1..15 and extends cleanly to 200).
+     */
+    val freeRanks: List<FreePassRankDef> = buildExtendedGeneralRanks()
+
+    val standardTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.STANDARD_TOWER,
+        featuredRangerId = "jungle_purple",
+        featuredName = "Purple Wolf Ranger (RJ)",
+        featuredGemColor = GemColor.BLACK,
+        featuredSuitId = "suit_jungle_purple_master",
+    )
+
+    val advancedTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.ADVANCED_TOWER,
+        featuredRangerId = "zeo_gold",
+        featuredName = "Gold Zeo Ranger",
+        featuredGemColor = GemColor.GOLD,
+        featuredSuitId = "suit_zeo_gold_sovereign",
+    )
+
+    fun ranksForTrack(trackId: SeasonPassTrackId): List<FreePassRankDef> = when (trackId) {
+        SeasonPassTrackId.GENERAL -> freeRanks
+        SeasonPassTrackId.STANDARD_TOWER -> standardTowerRanks
+        SeasonPassTrackId.ADVANCED_TOWER -> advancedTowerRanks
+    }
+
+    /**
+     * Expanded Season Pass Challenges across roster growth, synergy, color polarity, status tactics,
+     * Zords, bosses, and Battle Tower climbing.
+     */
     val acts: List<PassActDef> = listOf(
         PassActDef(
             id = "act_squad_assembly",
@@ -376,10 +764,34 @@ object BattlePassCatalog {
         PassActDef(
             id = "act_grid_calibration",
             title = "Grid Patrol",
-            description = "Complete 1 Story Mission from Command Center or Combat Hub.",
+            description = "Complete 1 Story or Battle Tower mission.",
             cadence = PassActCadence.DAILY,
             rewardXp = 100,
             targetCount = 1,
+        ),
+        PassActDef(
+            id = "act_united_attacks",
+            title = "United Team Assault",
+            description = "Unleash 3 United / Combo Attacks in live combat.",
+            cadence = PassActCadence.DAILY,
+            rewardXp = 140,
+            targetCount = 3,
+        ),
+        PassActDef(
+            id = "act_special_strikes",
+            title = "Morphin Special Mastery",
+            description = "Execute 8 Signature Special Attacks (40+ EP finishers).",
+            cadence = PassActCadence.DAILY,
+            rewardXp = 150,
+            targetCount = 8,
+        ),
+        PassActDef(
+            id = "act_status_tactics",
+            title = "Grid Status Tactician",
+            description = "Apply 10 Buffs or Status Effects (Burn, Stun, Armor Break, Support).",
+            cadence = PassActCadence.DAILY,
+            rewardXp = 150,
+            targetCount = 10,
         ),
         PassActDef(
             id = "act_zord_bay_online",
@@ -398,23 +810,59 @@ object BattlePassCatalog {
             targetCount = 1,
         ),
         PassActDef(
+            id = "act_collector_roster",
+            title = "Recruit the Grid",
+            description = "Unlock 6 or more playable Rangers in your Command Roster.",
+            cadence = PassActCadence.WEEKLY,
+            rewardXp = 220,
+            targetCount = 6,
+        ),
+        PassActDef(
+            id = "act_team_synergy",
+            title = "Season & Color Polarity",
+            description = "Win 3 battles using an active Same-Team or Color Polarity passive.",
+            cadence = PassActCadence.WEEKLY,
+            rewardXp = 240,
+            targetCount = 3,
+        ),
+        PassActDef(
+            id = "act_zord_command",
+            title = "Colossus Pilot",
+            description = "Complete 3 Zord or Boss Challenge battles.",
+            cadence = PassActCadence.WEEKLY,
+            rewardXp = 260,
+            targetCount = 3,
+        ),
+        PassActDef(
             id = "act_event_vanguard",
             title = "Event Vanguard",
-            description = "Clear 2 Campaign or Character Event missions.",
+            description = "Clear 2 Campaign, Character Event, or Crystal Trial missions.",
             cadence = PassActCadence.WEEKLY,
             rewardXp = 200,
             targetCount = 2,
         ),
         PassActDef(
             id = "act_clan_vanguard",
-            title = "Command Alliance",
-            description = "Join a Clan or complete 3 Story Missions.",
+            title = "Tower & Command Vanguard",
+            description = "Clear 3 Battle Tower floors or 3 Story Missions.",
             cadence = PassActCadence.ELITE_WEEKLY,
-            rewardXp = 300,
-            targetCount = 1,
+            rewardXp = 320,
+            targetCount = 3,
+        ),
+        PassActDef(
+            id = "act_tower_ascension",
+            title = "Battle Tower Ascendant",
+            description = "Climb to Floor 10+ in any Battle Tower.",
+            cadence = PassActCadence.ELITE_WEEKLY,
+            rewardXp = 380,
+            targetCount = 10,
         ),
     )
 
+    /**
+     * Expanded Cred Shop featuring Suit Forms, Profile Plates & Titles, Zord Skins, Ability VFX,
+     * Ranger/Zord Shards, and Upgrade Resource Bundles.
+     */
     val credOfferings: List<CredOfferingDef> = listOf(
         CredOfferingDef(
             id = "cred_suit_red_metallic",
@@ -431,6 +879,30 @@ object BattlePassCatalog {
             category = PassRewardCategory.SUIT_FORM,
             credCost = 60,
             suitFormId = "suit_spd_shadow_swat",
+        ),
+        CredOfferingDef(
+            id = "cred_cosmetic_plate_neon",
+            title = "Grid Hologram Profile Plate",
+            subtitle = "Animated Cyan/Gold Command Profile Banner",
+            category = PassRewardCategory.COSMETICS,
+            credCost = 55,
+            cosmeticId = "plate_grid_hologram",
+        ),
+        CredOfferingDef(
+            id = "cred_cosmetic_zord_gold",
+            title = "Obsidian-Gold Zord Finish",
+            subtitle = "Prestige Mecha Coating usable in Zord Loadout & Profile",
+            category = PassRewardCategory.COSMETICS,
+            credCost = 70,
+            cosmeticId = "zord_skin_obsidian_gold",
+        ),
+        CredOfferingDef(
+            id = "cred_cosmetic_vfx_morphin",
+            title = "Prismatic Surge Ability VFX",
+            subtitle = "Custom chromatic slash & beam trail aesthetic",
+            category = PassRewardCategory.COSMETICS,
+            credCost = 65,
+            cosmeticId = "vfx_prismatic_surge",
         ),
         CredOfferingDef(
             id = "cred_shards_green_dragon",
@@ -461,6 +933,17 @@ object BattlePassCatalog {
             isZordShard = true,
         ),
         CredOfferingDef(
+            id = "cred_pack_zord_xyz",
+            title = "Zord Foundry Cache (3 X / 3 Y / 2 Z)",
+            subtitle = "Direct Battle Tower Zord materials",
+            category = PassRewardCategory.ZORD_MATERIALS,
+            credCost = 50,
+            materialX = 3,
+            materialY = 3,
+            materialZ = 2,
+            zordAlloys = 4,
+        ),
+        CredOfferingDef(
             id = "cred_pack_keys_cores",
             title = "2x Supply Keys + 5 Cores",
             subtitle = "Vault Keys & Morpher Gear Upgrade Pack",
@@ -471,7 +954,7 @@ object BattlePassCatalog {
         ),
         CredOfferingDef(
             id = "cred_pack_coins_alloys",
-            title = "500 Power Coins + 4 Alloys",
+            title = "500 Power Coins + 4 X-A Alloys",
             subtitle = "Training Coins & Zord Alloy Bundle",
             category = PassRewardCategory.CURRENCY,
             credCost = 25,
@@ -479,6 +962,25 @@ object BattlePassCatalog {
             zordAlloys = 4,
         ),
     )
+
+    fun activeTrack(profile: PlayerProfile): SeasonPassTrackId =
+        SeasonPassTrackId.fromId(profile.activeSeasonPassId)
+
+    /**
+     * Reads saved XP for a specific pass track while remaining 100% compatible with legacy saves
+     * that only populated `profile.passXp`.
+     */
+    fun xpForTrack(profile: PlayerProfile, trackId: SeasonPassTrackId): Long {
+        val mapped = profile.passXpByTrack[trackId.id]
+        return when {
+            mapped != null -> mapped.coerceAtLeast(0L)
+            trackId == SeasonPassTrackId.GENERAL -> profile.passXp.coerceAtLeast(0L)
+            else -> 0L
+        }
+    }
+
+    fun totalSeasonalXpAcrossAllPasses(profile: PlayerProfile): Long =
+        SeasonPassTrackId.entries.sumOf { xpForTrack(profile, it) }
 
     fun getSuitForm(id: String?): SuitFormDef? = id?.let { target -> suitForms.find { it.id == target } }
 
@@ -492,12 +994,16 @@ object BattlePassCatalog {
 
     fun currentRank(passXp: Long): Int = (passXp / XP_PER_RANK.toLong()).toInt().coerceIn(0, MAX_BASE_RANK)
 
-    fun prestigeStatus(passXp: Long, claimedKeys: List<String>): PrestigeCredStatus {
+    fun prestigeStatus(
+        passXp: Long,
+        claimedKeys: List<String>,
+        trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
+    ): PrestigeCredStatus {
         val extraXp = (passXp - MAX_BASE_XP.toLong()).coerceAtLeast(0L)
         val prestigeCount = (extraXp / XP_PER_RANK.toLong()).toInt()
         val nextClaimable = (1..prestigeCount).firstOrNull { offset ->
             val rankNum = MAX_BASE_RANK + offset
-            "P_$rankNum" !in claimedKeys
+            trackId.prestigeClaimKey(rankNum) !in claimedKeys
         }?.let { MAX_BASE_RANK + it }
         return PrestigeCredStatus(
             unlockedPrestigeRanks = prestigeCount,
@@ -512,13 +1018,24 @@ object BattlePassCatalog {
         rangers: List<OwnedRanger>,
         zords: List<OwnedZord>,
     ): PassActProgress {
+        val stats = profile.combatStats
+        val bestTowerFloor = BattleTowerId.entries.maxOfOrNull {
+            BattleTowerCatalog.snapshotFor(profile, it).highestFloor
+        } ?: 0
         val current = when (act.id) {
             "act_squad_assembly" -> profile.squadIds.size
-            "act_grid_calibration" -> profile.completedMissions.toInt()
+            "act_grid_calibration" -> (profile.completedMissions + (stats["tower_floors_cleared"] ?: 0L)).toInt()
+            "act_united_attacks" -> (stats["united_attacks"] ?: 0L).toInt()
+            "act_special_strikes" -> (stats["special_attacks"] ?: 0L).toInt()
+            "act_status_tactics" -> ((stats["status_effects_applied"] ?: 0L) + (stats["support_moves_used"] ?: 0L)).toInt()
             "act_zord_bay_online" -> zords.count { it.unlocked }
             "act_morpher_tuning" -> if (rangers.any { it.level >= 2L || it.gearTier >= 2L }) 1 else 0
+            "act_collector_roster" -> rangers.count { it.unlocked }
+            "act_team_synergy" -> (stats["synergy_wins"] ?: 0L).toInt()
+            "act_zord_command" -> ((stats["zord_battles_won"] ?: 0L) + (stats["bosses_defeated"] ?: 0L)).toInt()
             "act_event_vanguard" -> maxOf(profile.completedMissions.toInt(), profile.missionStars.count { it.value >= 1L })
-            "act_clan_vanguard" -> if (profile.clanId.isNotBlank() || profile.completedMissions >= 3L) 1 else 0
+            "act_clan_vanguard" -> ((stats["tower_floors_cleared"] ?: 0L) + profile.completedMissions).toInt()
+            "act_tower_ascension" -> bestTowerFloor
             else -> 0
         }
         val clamped = current.coerceAtMost(act.targetCount)
@@ -531,10 +1048,14 @@ object BattlePassCatalog {
         )
     }
 
-    fun computeProgressSnapshot(profile: PlayerProfile): SeasonalPassProgressSnapshot {
-        val xp = profile.passXp.coerceAtLeast(0L)
+    fun computeProgressSnapshot(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId = activeTrack(profile),
+    ): SeasonalPassProgressSnapshot {
+        val xp = xpForTrack(profile, trackId)
+        val ranks = ranksForTrack(trackId)
         val baseRank = currentRank(xp)
-        val prestige = prestigeStatus(xp, profile.claimedPassTiers)
+        val prestige = prestigeStatus(xp, profile.claimedPassTiers, trackId)
         val currentLevel = baseRank + prestige.unlockedPrestigeRanks
         val nextTierLevel = currentLevel + 1
         val tierSpan = XP_PER_RANK
@@ -542,24 +1063,41 @@ object BattlePassCatalog {
         val remainingXp = (tierSpan - xpIntoTier).coerceIn(1, tierSpan)
         val tierFraction = (xpIntoTier.toFloat() / tierSpan.toFloat()).coerceIn(0f, 1f)
         val seasonFraction = (xp.toFloat() / MAX_BASE_XP.toFloat()).coerceIn(0f, 1f)
-        val nextTierDef = freeRanks.firstOrNull { xp < it.requiredXp.toLong() }
+        val nextTierDef = ranks.firstOrNull { xp < it.requiredXp.toLong() }
 
-        val spotlightRanks = listOf(
-            5 to "Dragon Shield",
-            7 to "Dragonzord",
-            10 to "Metallic Suit",
-            12 to "Super Brachio",
-            15 to "White Tiger",
-        )
+        val spotlightRanks = when (trackId) {
+            SeasonPassTrackId.GENERAL -> listOf(
+                5 to "Dragon Shield",
+                15 to "White Tiger",
+                50 to "Rank 50 Creds",
+                100 to "Centurion VFX",
+                150 to "Hyper Z-Core",
+                200 to "Apex Lv.200",
+            )
+            SeasonPassTrackId.STANDARD_TOWER -> listOf(
+                25 to "Crystal Cache",
+                50 to "Wolf Forge",
+                100 to "Wolf Shards",
+                150 to "Master Suit",
+                200 to "Purple Wolf",
+            )
+            SeasonPassTrackId.ADVANCED_TOWER -> listOf(
+                25 to "Crystal Cache",
+                50 to "Gold Forge",
+                100 to "Zeo Shards",
+                150 to "Sovereign",
+                200 to "Gold Zeo",
+            )
+        }
         val nextUpcomingMilestoneRank = spotlightRanks
-            .mapNotNull { (rank, _) -> freeRanks.find { it.rank == rank } }
+            .mapNotNull { (rank, _) -> ranks.find { it.rank == rank } }
             .firstOrNull { xp < it.requiredXp.toLong() }
             ?.rank
 
         val markers = spotlightRanks.mapNotNull { (rank, shortLabel) ->
-            val rankDef = freeRanks.find { it.rank == rank } ?: return@mapNotNull null
+            val rankDef = ranks.find { it.rank == rank } ?: return@mapNotNull null
             val unlocked = xp >= rankDef.requiredXp.toLong()
-            val claimed = "F_${rankDef.rank}" in profile.claimedPassTiers
+            val claimed = trackId.rankClaimKey(rankDef.rank) in profile.claimedPassTiers
             SeasonalMilestoneMarker(
                 rankDef = rankDef,
                 shortLabel = shortLabel,
@@ -572,12 +1110,13 @@ object BattlePassCatalog {
             )
         }
 
-        val claimedBaseCount = profile.claimedPassTiers.count { it.startsWith("F_") }
-        val claimableRankCount = freeRanks.count { rank ->
-            xp >= rank.requiredXp.toLong() && "F_${rank.rank}" !in profile.claimedPassTiers
+        val claimedBaseCount = profile.claimedPassTiers.count { it.startsWith(trackId.claimPrefix) }
+        val claimableRankCount = ranks.count { rank ->
+            xp >= rank.requiredXp.toLong() && trackId.rankClaimKey(rank.rank) !in profile.claimedPassTiers
         } + if (prestige.nextClaimableRank != null) 1 else 0
 
         return SeasonalPassProgressSnapshot(
+            trackId = trackId,
             currentLevel = currentLevel,
             baseRank = baseRank,
             prestigeRanks = prestige.unlockedPrestigeRanks,
@@ -600,15 +1139,18 @@ object BattlePassCatalog {
         profile: PlayerProfile,
         rangers: List<OwnedRanger>,
         zords: List<OwnedZord>,
+        trackId: SeasonPassTrackId = activeTrack(profile),
     ): Int {
-        val rankClaims = freeRanks.count { rank ->
-            profile.passXp >= rank.requiredXp && "F_${rank.rank}" !in profile.claimedPassTiers
+        val xp = xpForTrack(profile, trackId)
+        val ranks = ranksForTrack(trackId)
+        val rankClaims = ranks.count { rank ->
+            xp >= rank.requiredXp && trackId.rankClaimKey(rank.rank) !in profile.claimedPassTiers
         }
         val actClaims = acts.count { act ->
             val p = evaluateActProgress(act, profile, rangers, zords)
             p.isCompleted && !p.isClaimed
         }
-        val prestigeClaim = if (prestigeStatus(profile.passXp, profile.claimedPassTiers).nextClaimableRank != null) 1 else 0
+        val prestigeClaim = if (prestigeStatus(xp, profile.claimedPassTiers, trackId).nextClaimableRank != null) 1 else 0
         return rankClaims + actClaims + prestigeClaim
     }
 }

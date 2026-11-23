@@ -603,6 +603,38 @@ object SignatureWeaponCatalog {
             startEpBonus = 6,
             accentColor = CyberCyan,
         ),
+
+        // Battle Tower Exclusive Signature Weapons (2)
+        SignatureWeaponDef(
+            id = "wpn_jungle_purple",
+            rangerId = "jungle_purple",
+            name = "Wolf Morpher Gauntlets",
+            archetype = "Animal Spirit Claws",
+            passiveTitle = "Wolf Spirit Harmonic",
+            passiveDescription = "Channels RJ's violet wolf spirit into blistering critical melee combos and rapid EP generation.",
+            baseAtkBonus = 30,
+            baseHpBonus = 88,
+            baseDefBonus = 14,
+            baseSpdBonus = 7,
+            critRateBonusPercent = 8,
+            startEpBonus = 8,
+            accentColor = ShadowViolet,
+        ),
+        SignatureWeaponDef(
+            id = "wpn_zeo_gold",
+            rangerId = "zeo_gold",
+            name = "Golden Power Staff",
+            archetype = "Triforian Relic Scepter",
+            passiveTitle = "King of Gold Sovereign",
+            passiveDescription = "Amplifies Zeo Crystal radiance, bolstering team-leading offense, armor, and opening Morphin EP.",
+            baseAtkBonus = 32,
+            baseHpBonus = 106,
+            baseDefBonus = 18,
+            baseSpdBonus = 6,
+            critRateBonusPercent = 7,
+            startEpBonus = 12,
+            accentColor = MorphinGold,
+        ),
     )
 
     private val weaponsByRangerId: Map<String, SignatureWeaponDef> = allWeapons.associateBy { it.rangerId }

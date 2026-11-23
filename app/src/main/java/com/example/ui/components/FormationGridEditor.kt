@@ -243,6 +243,7 @@ fun FormationGridEditor(
                             FormationSlotTile(
                                 slotIndex = backSlot,
                                 occupantId = slotToRangerId[backSlot],
+                                equippedSuits = profile.equippedSuits,
                                 isSelected = selectedSlot == backSlot,
                                 canRemove = draftFormation.size > 1,
                                 onSelect = { selectedSlot = backSlot },
@@ -252,6 +253,7 @@ fun FormationGridEditor(
                             FormationSlotTile(
                                 slotIndex = frontSlot,
                                 occupantId = slotToRangerId[frontSlot],
+                                equippedSuits = profile.equippedSuits,
                                 isSelected = selectedSlot == frontSlot,
                                 canRemove = draftFormation.size > 1,
                                 onSelect = { selectedSlot = frontSlot },
@@ -432,6 +434,7 @@ fun FormationGridEditor(
                                         rangerName = def.name,
                                         accentColor = def.color,
                                         size = 44.dp,
+                                        suitFormId = profile.equippedSuits[def.id],
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -473,6 +476,7 @@ fun FormationGridEditor(
 private fun FormationSlotTile(
     slotIndex: Int,
     occupantId: String?,
+    equippedSuits: Map<String, String>,
     isSelected: Boolean,
     canRemove: Boolean,
     onSelect: () -> Unit,
@@ -515,6 +519,7 @@ private fun FormationSlotTile(
                         rangerName = rangerDef.name,
                         accentColor = rangerDef.color,
                         size = 44.dp,
+                        suitFormId = equippedSuits[rangerDef.id],
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

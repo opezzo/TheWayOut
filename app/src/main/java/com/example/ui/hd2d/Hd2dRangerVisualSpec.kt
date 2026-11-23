@@ -47,6 +47,8 @@ enum class Hd2dHelmetStyle {
     ALIEN_BLUE_WOLF,
     ALIEN_YELLOW_BEAR,
     ALIEN_BLACK_FROG,
+    JUNGLE_WOLF,
+    ZEO_GOLD,
 }
 
 enum class Hd2dChestStyle {
@@ -64,6 +66,8 @@ enum class Hd2dChestStyle {
     SAMURAI_SHIELD,
     SILVER_SPACE_ARMOR,
     AQUITIAN_SHINOBI,
+    JUNGLE_WOLF_GI,
+    ZEO_KING_SHIELD,
 }
 
 enum class Hd2dCapeStyle {
@@ -104,6 +108,8 @@ enum class Hd2dWeaponStyle {
     AQUITIAN_APE_KATANA,
     AQUITIAN_BEAR_GAUNTLET,
     AQUITIAN_FROG_KUNAI,
+    WOLF_MORPHER_CLAW,
+    GOLDEN_POWER_STAFF,
 }
 
 enum class Hd2dWeaponChoreography {
@@ -189,6 +195,14 @@ data class Hd2dRangerVisualSpec(
     val capeStyle: Hd2dCapeStyle,
     val weaponStyle: Hd2dWeaponStyle,
     val palette: Hd2dColorPalette,
+    val suitFormId: String? = null,
+    val isMetallic: Boolean = false,
+    val hasShoulderSpikes: Boolean = false,
+    val hasDragonArmorCuffs: Boolean = false,
+    val hasSwatTacticalVest: Boolean = false,
+    val hasWhiteTigerTrim: Boolean = false,
+    val hasSovereignAura: Boolean = false,
+    val hasWolfSpiritAura: Boolean = false,
 )
 
 /**
@@ -661,83 +675,242 @@ object Hd2dRangerRegistry {
                 bloomAccent = Color(0xFF80CBC4),
             ),
         ),
+        "jungle_purple" to Hd2dRangerVisualSpec(
+            rangerId = "jungle_purple",
+            helmetStyle = Hd2dHelmetStyle.JUNGLE_WOLF,
+            chestStyle = Hd2dChestStyle.JUNGLE_WOLF_GI,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.WOLF_MORPHER_CLAW,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF6D28D9),
+                trimColor = Color.White,
+                visorColor = Color(0xFF150B24),
+                weaponGlow = Color(0xFFD8B4FE),
+                bloomAccent = Color(0xFF9333EA),
+            ),
+        ),
+        "zeo_gold" to Hd2dRangerVisualSpec(
+            rangerId = "zeo_gold",
+            helmetStyle = Hd2dHelmetStyle.ZEO_GOLD,
+            chestStyle = Hd2dChestStyle.ZEO_KING_SHIELD,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF181A24),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0E121B),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ),
+        ),
     )
 
     /**
-     * Resolves the HD-2D visual spec for any current or future Ranger.
-     * Any newly added Ranger in [GameCatalog] automatically gets a season-matched
-     * HD-2D helmet, chest emblem, weapon, and 5-tone pixel shading ramp.
+     * Resolves the HD-2D visual spec for any current or future Ranger, applying equipped
+     * [suitFormId] structural armor, helmet, weapon, metallic sheen, and palette transformations.
      */
     fun resolve(
         rangerId: String,
         fallbackDef: RangerDef? = null,
+        suitFormId: String? = null,
     ): Hd2dRangerVisualSpec {
-        explicitSpecs[rangerId]?.let { return it }
+        val baseSpec = explicitSpecs[rangerId] ?: run {
+            val def = fallbackDef ?: GameCatalog.getRanger(rangerId)
+            val season = def?.season ?: RangerSeason.MMPR
+            val suitColor = def?.color ?: RangerCrimson
+            val visorColor = def?.visorColor ?: Color(0xFF101820)
 
-        val def = fallbackDef ?: GameCatalog.getRanger(rangerId)
-        val season = def?.season ?: RangerSeason.MMPR
-        val suitColor = def?.color ?: RangerCrimson
-        val visorColor = def?.visorColor ?: Color(0xFF101820)
+            val (helmet, chest, cape, weapon) = when (season) {
+                RangerSeason.MMPR -> Quad(
+                    Hd2dHelmetStyle.TYRANNO_CROWN,
+                    Hd2dChestStyle.MMPR_DIAMOND,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.POWER_SWORD,
+                )
+                RangerSeason.DINO_THUNDER -> Quad(
+                    Hd2dHelmetStyle.DINO_TYRANNO,
+                    Hd2dChestStyle.DINO_CHEVRON,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.TYRANNO_STAFF,
+                )
+                RangerSeason.SPD -> Quad(
+                    Hd2dHelmetStyle.SPD_PATROL,
+                    Hd2dChestStyle.SPD_BADGE,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.DELTA_BLASTER,
+                )
+                RangerSeason.NINJA_STORM -> Quad(
+                    Hd2dHelmetStyle.NINJA_HAWK,
+                    Hd2dChestStyle.NINJA_SASH,
+                    Hd2dCapeStyle.NINJA_SCARF,
+                    Hd2dWeaponStyle.NINJA_KATANA,
+                )
+                RangerSeason.MYSTIC_FORCE -> Quad(
+                    Hd2dHelmetStyle.MYSTIC_PHOENIX,
+                    Hd2dChestStyle.MYSTIC_RUNE,
+                    Hd2dCapeStyle.MYSTIC_CAPE,
+                    Hd2dWeaponStyle.MAGI_STAFF,
+                )
+                RangerSeason.IN_SPACE -> Quad(
+                    Hd2dHelmetStyle.ASTRO_SPACE,
+                    Hd2dChestStyle.IN_SPACE_STRIPES,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.ASTRO_AXE,
+                )
+                RangerSeason.ALIEN -> Quad(
+                    Hd2dHelmetStyle.ALIEN_RED_APE,
+                    Hd2dChestStyle.AQUITIAN_SHINOBI,
+                    Hd2dCapeStyle.NINJA_SCARF,
+                    Hd2dWeaponStyle.AQUITIAN_SABER,
+                )
+                RangerSeason.JUNGLE_FURY -> Quad(
+                    Hd2dHelmetStyle.JUNGLE_WOLF,
+                    Hd2dChestStyle.JUNGLE_WOLF_GI,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.WOLF_MORPHER_CLAW,
+                )
+                RangerSeason.ZEO -> Quad(
+                    Hd2dHelmetStyle.ZEO_GOLD,
+                    Hd2dChestStyle.ZEO_KING_SHIELD,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
+                )
+            }
 
-        val (helmet, chest, cape, weapon) = when (season) {
-            RangerSeason.MMPR -> Quad(
-                Hd2dHelmetStyle.TYRANNO_CROWN,
-                Hd2dChestStyle.MMPR_DIAMOND,
-                Hd2dCapeStyle.NONE,
-                Hd2dWeaponStyle.POWER_SWORD,
-            )
-            RangerSeason.DINO_THUNDER -> Quad(
-                Hd2dHelmetStyle.DINO_TYRANNO,
-                Hd2dChestStyle.DINO_CHEVRON,
-                Hd2dCapeStyle.NONE,
-                Hd2dWeaponStyle.TYRANNO_STAFF,
-            )
-            RangerSeason.SPD -> Quad(
-                Hd2dHelmetStyle.SPD_PATROL,
-                Hd2dChestStyle.SPD_BADGE,
-                Hd2dCapeStyle.NONE,
-                Hd2dWeaponStyle.DELTA_BLASTER,
-            )
-            RangerSeason.NINJA_STORM -> Quad(
-                Hd2dHelmetStyle.NINJA_HAWK,
-                Hd2dChestStyle.NINJA_SASH,
-                Hd2dCapeStyle.NINJA_SCARF,
-                Hd2dWeaponStyle.NINJA_KATANA,
-            )
-            RangerSeason.MYSTIC_FORCE -> Quad(
-                Hd2dHelmetStyle.MYSTIC_PHOENIX,
-                Hd2dChestStyle.MYSTIC_RUNE,
-                Hd2dCapeStyle.MYSTIC_CAPE,
-                Hd2dWeaponStyle.MAGI_STAFF,
-            )
-            RangerSeason.IN_SPACE -> Quad(
-                Hd2dHelmetStyle.ASTRO_SPACE,
-                Hd2dChestStyle.IN_SPACE_STRIPES,
-                Hd2dCapeStyle.NONE,
-                Hd2dWeaponStyle.ASTRO_AXE,
-            )
-            RangerSeason.ALIEN -> Quad(
-                Hd2dHelmetStyle.ALIEN_RED_APE,
-                Hd2dChestStyle.AQUITIAN_SHINOBI,
-                Hd2dCapeStyle.NINJA_SCARF,
-                Hd2dWeaponStyle.AQUITIAN_SABER,
+            Hd2dRangerVisualSpec(
+                rangerId = rangerId,
+                helmetStyle = helmet,
+                chestStyle = chest,
+                capeStyle = cape,
+                weaponStyle = weapon,
+                palette = buildHd2dPalette(
+                    baseSuit = suitColor,
+                    trimColor = season.accent,
+                    visorColor = visorColor,
+                    weaponGlow = MorphinGold,
+                    bloomAccent = suitColor,
+                ),
             )
         }
 
-        return Hd2dRangerVisualSpec(
-            rangerId = rangerId,
-            helmetStyle = helmet,
-            chestStyle = chest,
-            capeStyle = cape,
-            weaponStyle = weapon,
+        if (suitFormId.isNullOrBlank()) return baseSpec
+        return applySuitForm(baseSpec, suitFormId)
+    }
+
+    private fun applySuitForm(
+        base: Hd2dRangerVisualSpec,
+        suitFormId: String,
+    ): Hd2dRangerVisualSpec = when (suitFormId) {
+        "suit_mmpr_red_dragon_shield" -> base.copy(
+            suitFormId = suitFormId,
+            chestStyle = Hd2dChestStyle.DRAGON_SHIELD,
+            hasDragonArmorCuffs = true,
             palette = buildHd2dPalette(
-                baseSuit = suitColor,
-                trimColor = season.accent,
-                visorColor = visorColor,
+                baseSuit = RangerCrimson,
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF101820),
                 weaponGlow = MorphinGold,
-                bloomAccent = suitColor,
+                bloomAccent = MorphinGold,
             ),
         )
+        "suit_mmpr_green_metallic" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF00C853),
+                trimColor = Color(0xFFE0F7FA),
+                visorColor = Color(0xFF0A1D16),
+                weaponGlow = Color(0xFF69F0AE),
+                bloomAccent = Color(0xFF00E676),
+            ).copy(
+                highlight = Color(0xFFB9F6CA),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_dino_black_super" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1A1E28),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF280D0D),
+                weaponGlow = Color(0xFFFF6E40),
+                bloomAccent = MorphinGold,
+            ).copy(
+                visorGlint = Color(0xFFFFD54F),
+            ),
+        )
+        "suit_mmpr_green_white_tiger" -> base.copy(
+            suitFormId = suitFormId,
+            helmetStyle = Hd2dHelmetStyle.WHITE_TIGER,
+            chestStyle = Hd2dChestStyle.WHITE_TIGER_SHIELD,
+            weaponStyle = Hd2dWeaponStyle.SABA_SABER,
+            hasWhiteTigerTrim = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFF3F6FC),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF12161E),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ),
+        )
+        "suit_mmpr_red_metallic" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFE53935),
+                trimColor = Color(0xFFE8F1FA),
+                visorColor = Color(0xFF101820),
+                weaponGlow = Color(0xFFFFE082),
+                bloomAccent = Color(0xFFFF8A80),
+            ).copy(
+                highlight = Color(0xFFFFCDD2),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_spd_shadow_swat" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF132238),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF062328),
+                weaponGlow = Color(0xFF69F0AE),
+                bloomAccent = DragonEmerald,
+            ).copy(
+                visorMid = Color(0xFF00838F),
+                visorGlint = Color(0xFF69F0AE),
+            ),
+        )
+        "suit_jungle_purple_master" -> base.copy(
+            suitFormId = suitFormId,
+            hasWolfSpiritAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEDE9FE),
+                trimColor = Color(0xFF7C3AED),
+                visorColor = Color(0xFF1E1035),
+                weaponGlow = Color(0xFFE9D5FF),
+                bloomAccent = Color(0xFF9333EA),
+            ).copy(
+                midShadow = Color(0xFF9333EA),
+                deepShadow = Color(0xFF5B21B6),
+            ),
+        )
+        "suit_zeo_gold_sovereign" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFD4A017),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF0C1A2A),
+                weaponGlow = CyberCyan,
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFFF59D),
+                trimHighlight = Color.White,
+            ),
+        )
+        else -> base
     }
 
     private data class Quad(

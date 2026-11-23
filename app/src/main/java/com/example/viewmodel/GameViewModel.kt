@@ -7,10 +7,15 @@ import com.example.combat.BattleLaunchConfig
 import com.example.combat.BattleResultSummary
 import com.example.data.GameDataRepository
 import com.example.data.GameRepository
+import com.example.model.BattlePassCatalog
+import com.example.model.BattleTowerCatalog
+import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.GameCatalog
+import com.example.model.LeaderboardEntry
+import com.example.model.LeaderboardValidator
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
@@ -19,6 +24,7 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
+import com.example.model.SeasonPassTrackId
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
@@ -50,6 +56,7 @@ data class GameDashboardData(
     val publicClans: List<Clan>,
     val activeClan: Clan?,
     val clanMessages: List<ClanMessage>,
+    val leaderboardEntries: List<LeaderboardEntry> = emptyList(),
     val isOfflineMode: Boolean = false,
 )
 
@@ -63,6 +70,12 @@ class GameViewModel(
 
     private val _lootOutcome = MutableStateFlow<GameRepository.LootBoxOutcome?>(null)
     val lootOutcome: StateFlow<GameRepository.LootBoxOutcome?> = _lootOutcome.asStateFlow()
+
+    private val _selectedTowerId = MutableStateFlow(BattleTowerId.STANDARD)
+    val selectedTowerId: StateFlow<BattleTowerId> = _selectedTowerId.asStateFlow()
+
+    private val _selectedTowerModifiers = MutableStateFlow<List<String>>(emptyList())
+    val selectedTowerModifiers: StateFlow<List<String>> = _selectedTowerModifiers.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -88,6 +101,7 @@ class GameViewModel(
     private val pvpProfilesFlow = unwrapFirestoreErrors(repository.observePvpProfiles(), "pvp_profiles")
     private val pvpLogsFlow = unwrapFirestoreErrors(repository.observePvpLogs(currentUserId), "pvp_logs")
     private val publicClansFlow = unwrapFirestoreErrors(repository.observePublicClans(), "clans")
+    private val leaderboardEntriesFlow = unwrapFirestoreErrors(repository.observeLeaderboardEntries(), "leaderboard_entries")
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val activeClanFlow = profileFlow.flatMapLatest { profile ->
@@ -112,6 +126,7 @@ class GameViewModel(
         publicClansFlow,
         activeClanFlow,
         clanMessagesFlow,
+        leaderboardEntriesFlow,
     ) { values ->
         val profile = values[0] as PlayerProfile?
         @Suppress("UNCHECKED_CAST")
@@ -127,10 +142,14 @@ class GameViewModel(
         val activeClan = values[6] as Clan?
         @Suppress("UNCHECKED_CAST")
         val clanMessages = values[7] as List<ClanMessage>
+        @Suppress("UNCHECKED_CAST")
+        val rawLeaderboard = values[8] as List<LeaderboardEntry>
 
         if (profile == null) {
             UiState.Loading
         } else {
+            val selfEntry = LeaderboardValidator.buildPlayerEntry(profile, rangers)
+            val mergedLeaderboard = (rawLeaderboard.filter { it.userId != profile.userId } + selfEntry)
             UiState.Success(
                 GameDashboardData(
                     profile = profile,
@@ -141,6 +160,7 @@ class GameViewModel(
                     publicClans = publicClans,
                     activeClan = activeClan,
                     clanMessages = clanMessages,
+                    leaderboardEntries = mergedLeaderboard,
                     isOfflineMode = repository.isOfflineMode,
                 ),
             )
@@ -178,6 +198,53 @@ class GameViewModel(
             repository.ensurePlayerInitialized()
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Retry failed" }
         }
+    }
+
+    fun selectTower(towerId: BattleTowerId) {
+        _selectedTowerId.value = towerId
+        if (towerId != BattleTowerId.EXPERT_LORD_ZEDD) {
+            _selectedTowerModifiers.value = emptyList()
+        }
+    }
+
+    fun toggleTowerModifier(modifierId: String) {
+        val current = _selectedTowerModifiers.value.toMutableList()
+        if (modifierId in current) {
+            current.remove(modifierId)
+        } else {
+            if (current.size >= BattleTowerCatalog.MAX_ACTIVE_MODIFIERS) {
+                _statusBanner.value = "Up to ${BattleTowerCatalog.MAX_ACTIVE_MODIFIERS} Tower Modifiers can be active per Expert run."
+                return
+            }
+            current.add(modifierId)
+        }
+        _selectedTowerModifiers.value = BattleTowerCatalog.clampModifiers(current)
+    }
+
+    fun buildCurrentTowerLaunchConfig(
+        profile: PlayerProfile,
+        towerId: BattleTowerId = _selectedTowerId.value,
+        selectedModifiers: List<String> = _selectedTowerModifiers.value,
+    ): BattleLaunchConfig.BattleTower {
+        val snapshot = BattleTowerCatalog.snapshotFor(profile, towerId)
+        val cleanMods = if (towerId == BattleTowerId.EXPERT_LORD_ZEDD) {
+            BattleTowerCatalog.clampModifiers(selectedModifiers)
+        } else {
+            emptyList()
+        }
+        val mission = BattleTowerCatalog.buildFloorMission(
+            towerId = towerId,
+            floor = snapshot.currentFloor,
+            activeModifierIds = cleanMods,
+        )
+        return BattleLaunchConfig.BattleTower(
+            towerId = towerId,
+            floor = snapshot.currentFloor,
+            mission = mission,
+            activeModifierIds = cleanMods,
+            allThreeModifiersLocked = towerId == BattleTowerId.EXPERT_LORD_ZEDD &&
+                BattleTowerCatalog.hasAllThreeModifiers(cleanMods),
+        )
     }
 
     fun toggleSquadMember(rangerId: String) {
@@ -356,6 +423,15 @@ class GameViewModel(
         }
     }
 
+    fun equipCosmetics(zordCosmeticId: String, abilityVfxId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.updateCosmeticLoadout(data.profile, zordCosmeticId, abilityVfxId)
+                .onSuccess { _statusBanner.value = "Visual Cosmetics Loadout updated!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not equip cosmetics" }
+        }
+    }
+
     fun upgradeOrUnlockZord(zordId: String, mode: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val def = GameCatalog.getZord(zordId) ?: return
@@ -404,20 +480,40 @@ class GameViewModel(
         }
     }
 
-    fun claimFreePassRank(rank: Int) {
+    fun setActiveSeasonPass(trackId: SeasonPassTrackId) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            repository.claimFreePassRank(data.profile, rank)
-                .onSuccess { title -> _statusBanner.value = "Rank $rank Claimed: $title!" }
+            repository.setActiveSeasonPass(data.profile, trackId)
+                .onSuccess {
+                    _statusBanner.value = "${trackId.title} set as Active Pass — earned Standing now flows here!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not switch active Season Pass" }
+        }
+    }
+
+    fun claimFreePassRank(
+        rank: Int,
+        trackId: SeasonPassTrackId = (dashboardState.value as? UiState.Success)?.data?.profile?.let {
+            BattlePassCatalog.activeTrack(it)
+        } ?: SeasonPassTrackId.GENERAL,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimFreePassRank(data.profile, rank, trackId)
+                .onSuccess { title -> _statusBanner.value = "${trackId.shortLabel} Rank $rank Claimed: $title!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Claim failed" }
         }
     }
 
-    fun claimPrestigeRank() {
+    fun claimPrestigeRank(
+        trackId: SeasonPassTrackId = (dashboardState.value as? UiState.Success)?.data?.profile?.let {
+            BattlePassCatalog.activeTrack(it)
+        } ?: SeasonPassTrackId.GENERAL,
+    ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            repository.claimPrestigeCredRank(data.profile)
-                .onSuccess { rankNum -> _statusBanner.value = "Prestige Rank $rankNum Claimed: +25 Grid Creds!" }
+            repository.claimPrestigeCredRank(data.profile, trackId)
+                .onSuccess { rankNum -> _statusBanner.value = "${trackId.shortLabel} Prestige Rank $rankNum Claimed: +25 Grid Creds!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Prestige claim failed" }
         }
     }
@@ -426,8 +522,8 @@ class GameViewModel(
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.claimPassAct(data.profile, actId, data.rangers, data.zords)
-                .onSuccess { xp -> _statusBanner.value = "Act Completed! +$xp Morphin Wave Standing earned." }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Act claim failed" }
+                .onSuccess { xp -> _statusBanner.value = "Challenge Completed! +$xp Season Standing earned." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Challenge claim failed" }
         }
     }
 
@@ -446,6 +542,59 @@ class GameViewModel(
             repository.equipRangerSuit(data.profile, rangerId, suitFormId)
                 .onSuccess { label -> _statusBanner.value = "Suit Form Equipped: $label!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not equip Suit Form" }
+        }
+    }
+
+    fun publishLeaderboard() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.publishLeaderboardEntry(data.profile, data.rangers)
+                .onSuccess { _statusBanner.value = "Command Rankings synchronized!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Leaderboard sync failed" }
+        }
+    }
+
+    fun addFriendUid(candidateUid: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val validated = LeaderboardValidator.validateFriendAddition(
+            currentUserId = data.profile.userId,
+            existingFriends = data.profile.friendUids,
+            candidateUid = candidateUid,
+        )
+        val friendUid = validated.getOrElse {
+            _statusBanner.value = it.message ?: "Invalid Friend UID"
+            return
+        }
+        val nextFriends = (data.profile.friendUids + friendUid).distinct()
+        viewModelScope.launch {
+            repository.updateLeaderboardSettings(data.profile, data.rangers, nextFriends, data.profile.leaderboardOptIn)
+                .onSuccess { _statusBanner.value = "Friend Commander ($friendUid) added!" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not add friend" }
+        }
+    }
+
+    fun removeFriendUid(friendUid: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val nextFriends = data.profile.friendUids.filterNot { it == friendUid }
+        viewModelScope.launch {
+            repository.updateLeaderboardSettings(data.profile, data.rangers, nextFriends, data.profile.leaderboardOptIn)
+                .onSuccess { _statusBanner.value = "Removed Commander from Friends list." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not remove friend" }
+        }
+    }
+
+    fun setLeaderboardOptIn(optIn: Boolean) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.updateLeaderboardSettings(data.profile, data.rangers, data.profile.friendUids, optIn)
+                .onSuccess {
+                    _statusBanner.value = if (optIn) {
+                        "Public Leaderboard visibility enabled!"
+                    } else {
+                        "Hidden from Global Leaderboard (Friends view preserved)."
+                    }
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Leaderboard privacy" }
         }
     }
 
@@ -568,6 +717,62 @@ class GameViewModel(
                             _statusBanner.value = masteryMessage
                         }
                     }
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                        usedZordWin = summary.victory && summary.usedZordPhase,
+                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                    )
+                    if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
+                }
+                is BattleLaunchConfig.BattleTower -> {
+                    repository.recordBattleTowerOutcome(
+                        profile = data.profile,
+                        towerId = cfg.towerId,
+                        floor = cfg.floor,
+                        victory = summary.victory,
+                        usedModifierIds = cfg.activeModifierIds,
+                        hiddenZordTriggered = summary.towerHiddenZordTriggered,
+                        hiddenZordDefeated = summary.towerHiddenZordDefeated,
+                    ).onSuccess { rewards ->
+                        if (!summary.victory) {
+                            val checkpoint = if (cfg.towerId.checkpointInterval <= 0) {
+                                1
+                            } else {
+                                val highest = BattleTowerCatalog.snapshotFor(data.profile, cfg.towerId).highestFloor
+                                BattleTowerCatalog.checkpointFloorFor(cfg.towerId, highest)
+                            }
+                            _statusBanner.value = if (cfg.towerId == BattleTowerId.STANDARD) {
+                                "Defeated in Standard Battle Tower — run reset to Floor 1!"
+                            } else {
+                                "Defeated in ${cfg.towerId.title} — returned to Floor $checkpoint checkpoint."
+                            }
+                        } else if (rewards != null && rewards.specialSummary.isNotBlank()) {
+                            _statusBanner.value = rewards.specialSummary
+                        } else {
+                            _statusBanner.value = "${cfg.towerId.title} Floor ${cfg.floor} Cleared!"
+                        }
+                    }.onFailure { _statusBanner.value = it.localizedMessage ?: "Could not save Battle Tower outcome" }
+
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                        usedZordWin = summary.victory && summary.usedZordPhase,
+                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                    )
+                    if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
                 }
                 is BattleLaunchConfig.Pvp -> {
                     repository.recordPvpResult(
@@ -577,6 +782,19 @@ class GameViewModel(
                         victory = summary.victory,
                         zordUsedId = data.profile.activeZordId,
                     )
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                        usedZordWin = summary.victory && summary.usedZordPhase,
+                        bossesDefeated = 0,
+                    )
+                    if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
                 }
                 is BattleLaunchConfig.ClanRaid -> {
                     val dmg = raidDamageTotal.coerceAtLeast(100L)

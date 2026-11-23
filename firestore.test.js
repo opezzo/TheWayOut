@@ -118,6 +118,7 @@ test("Unauthenticated access is denied across all collections", async () => {
   await assertFails(unauth.collection("users").doc(ALICE_UID).get());
   await assertFails(unauth.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID, ts)));
   await assertFails(unauth.collection("pvp_profiles").where("arenaOpen", "==", true).get());
+  await assertFails(unauth.collection("leaderboard_entries").where("leaderboardVisible", "==", true).get());
   await assertFails(unauth.collection("clans").where("isPublic", "==", true).get());
 });
 
@@ -141,7 +142,27 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       dailyResetKey: "2026-11-21",
       dailyProgress: { campaign_wins: 2, hangar_actions: 1 },
       claimedDailyMissionIds: ["dm_angel_grove_patrol"],
+      zordMaterials: { x: 4, y: 2, z: 1 },
+      towerProgress: { standard_current: "12", standard_highest: "12" },
+      claimedTowerMilestones: ["tower_standard_f50"],
+      activeSeasonPassId: "standard_tower",
+      passXpByTrack: { general: 450, standard_tower: 920 },
+      combatStats: { united_attacks: 5, special_attacks: 8 },
+      unlockedCosmeticIds: ["plate_serpentera_eclipse"],
+      equippedZordCosmeticId: "zskin_midnight_alloy",
+      equippedAbilityVfxId: "vfx_crimson_grid_slash",
+      friendUids: [BOB_UID],
+      leaderboardOptIn: true,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Subsequent update when all 46 fields exist must stay well within expression limits
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      powerCoins: 900,
+      towerProgress: { standard_current: "13", standard_highest: "13" },
+      updatedAt: new Date(Date.now() - 800),
     })
   );
 
@@ -298,4 +319,72 @@ test("Clans support creation, joining, raid damage, respawn, and member-only cha
   await assertSucceeds(
     alice.collection("clans").doc("clan_1").collection("messages").where("clanIsPublic", "==", true).get()
   );
+});
+
+test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and filtered list query", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 2000);
+
+  const validEntry = {
+    userId: ALICE_UID,
+    callsign: "RedTyranno",
+    equippedTitleId: "title_rookie",
+    equippedPlateId: "plate_command_steel",
+    favoriteRangerId: "mmpr_red",
+    highestTowerFloor: 50,
+    battleTowerScore: 12500,
+    bossChallengeScore: 4200,
+    rangerCombatPower: 1850,
+    seasonalRankScore: 6400,
+    leaderboardVisible: true,
+    updatedAtMs: Date.now() - 2000,
+    updatedAt: ts,
+  };
+
+  await assertSucceeds(alice.collection("leaderboard_entries").doc(ALICE_UID).set(validEntry));
+  // Owner can upsert again cleanly
+  await assertSucceeds(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).set({
+      ...validEntry,
+      highestTowerFloor: 100,
+      battleTowerScore: 24500,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  // Filtered visible query succeeds for Bob
+  await assertSucceeds(
+    bob.collection("leaderboard_entries").where("leaderboardVisible", "==", true).get()
+  );
+  // Unfiltered query denied
+  await assertFails(bob.collection("leaderboard_entries").get());
+  // Cross-user write denied
+  await assertFails(
+    bob.collection("leaderboard_entries").doc(ALICE_UID).update({
+      highestTowerFloor: 10,
+      updatedAt: ts,
+    })
+  );
+  // Bounds enforcement: floor > 250 or negative score fails
+  await assertFails(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      highestTowerFloor: 999,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      battleTowerScore: -5,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  // Opt-out privacy hides document from Bob
+  await assertSucceeds(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      leaderboardVisible: false,
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertFails(bob.collection("leaderboard_entries").doc(ALICE_UID).get());
+  await assertSucceeds(alice.collection("leaderboard_entries").doc(ALICE_UID).get());
 });

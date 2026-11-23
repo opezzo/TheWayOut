@@ -1,17 +1,22 @@
 package com.example.data
 
+import com.example.model.BattlePassCatalog
+import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.DailyMissionCatalog
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
+import com.example.model.LeaderboardEntry
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
 import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerSeason
+import com.example.model.SeasonPassTrackId
+import com.example.model.TowerFloorRewards
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,6 +34,7 @@ interface GameDataRepository {
     fun observePublicClans(): Flow<List<Clan>>
     fun observeClan(clanId: String): Flow<Clan?>
     fun observeClanMessages(clanId: String): Flow<List<ClanMessage>>
+    fun observeLeaderboardEntries(): Flow<List<LeaderboardEntry>>
 
     suspend fun ensurePlayerInitialized(): Result<Unit>
 
@@ -152,8 +158,16 @@ interface GameDataRepository {
         ownedZords: List<OwnedZord>,
     ): Result<String>
 
-    suspend fun claimFreePassRank(profile: PlayerProfile, rank: Int): Result<String>
-    suspend fun claimPrestigeCredRank(profile: PlayerProfile): Result<Int>
+    suspend fun setActiveSeasonPass(profile: PlayerProfile, trackId: SeasonPassTrackId): Result<Unit>
+    suspend fun claimFreePassRank(
+        profile: PlayerProfile,
+        rank: Int,
+        trackId: SeasonPassTrackId = BattlePassCatalog.activeTrack(profile),
+    ): Result<String>
+    suspend fun claimPrestigeCredRank(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId = BattlePassCatalog.activeTrack(profile),
+    ): Result<Int>
     suspend fun claimPassAct(
         profile: PlayerProfile,
         actId: String,
@@ -167,6 +181,45 @@ interface GameDataRepository {
         rangerId: String,
         suitFormId: String?,
     ): Result<String>
+
+    suspend fun recordBattleTowerOutcome(
+        profile: PlayerProfile,
+        towerId: BattleTowerId,
+        floor: Int,
+        victory: Boolean,
+        usedModifierIds: List<String>,
+        hiddenZordTriggered: Boolean,
+        hiddenZordDefeated: Boolean,
+    ): Result<TowerFloorRewards?>
+
+    suspend fun recordCombatTelemetry(
+        profile: PlayerProfile,
+        unitedAttacks: Int = 0,
+        specialAttacks: Int = 0,
+        statusApplied: Int = 0,
+        supportMoves: Int = 0,
+        hadSynergyWin: Boolean = false,
+        usedZordWin: Boolean = false,
+        bossesDefeated: Int = 0,
+    ): Result<Unit>
+
+    suspend fun publishLeaderboardEntry(
+        profile: PlayerProfile,
+        rangers: List<OwnedRanger>,
+    ): Result<Unit>
+
+    suspend fun updateLeaderboardSettings(
+        profile: PlayerProfile,
+        rangers: List<OwnedRanger>,
+        friendUids: List<String>,
+        leaderboardOptIn: Boolean,
+    ): Result<Unit>
+
+    suspend fun updateCosmeticLoadout(
+        profile: PlayerProfile,
+        zordCosmeticId: String,
+        abilityVfxId: String,
+    ): Result<Unit>
 
     suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String>
     suspend fun joinClan(clan: Clan): Result<Unit>

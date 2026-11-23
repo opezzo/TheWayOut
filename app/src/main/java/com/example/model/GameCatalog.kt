@@ -17,6 +17,8 @@ enum class RangerSeason(val label: String, val badgeCode: String, val accent: Co
     MYSTIC_FORCE("Mystic Force", "MYSTIC", ShadowViolet),
     IN_SPACE("In Space", "SPACE", RangerBlue),
     ALIEN("Alien", "ALIEN", CyberCyan),
+    JUNGLE_FURY("Jungle Fury", "JUNGLE", ShadowViolet),
+    ZEO("Zeo", "ZEO", MorphinGold),
 }
 
 enum class StatusEffectType(val label: String) {
@@ -1572,6 +1574,98 @@ object GameCatalog {
             ),
             gemColor = GemColor.BLACK,
         ),
+
+        // 31. Jungle Fury — Purple Wolf Ranger (RJ) (Standard Battle Tower Reward)
+        RangerDef(
+            id = "jungle_purple",
+            name = "Purple Wolf",
+            title = "Jungle Master Wolf Ranger",
+            season = RangerSeason.JUNGLE_FURY,
+            color = ShadowViolet,
+            visorColor = Color(0xFF1A1025),
+            role = "Pai Zhuq Wolf Striker",
+            baseHp = 1040,
+            baseAtk = 172,
+            baseDef = 88,
+            baseSpd = 120,
+            unlockShards = 30,
+            physical = RangerSkill(
+                name = "Wolf Pai Zhuq Knee",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 19,
+                multiplier = 1.09f,
+                description = "Swift Muay-Thai knee and claw barrage generating +19 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Violet Wolf Moon Kick",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.68f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Piercing crescent kick shattering frontline armor for 2 turns.",
+            ),
+            special = RangerSkill(
+                name = "Lunar Howl Wolf Beam!",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.48f,
+                isAoe = true,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                description = "Unleashes the Violet Animal Spirit Wolf across all enemy grid tiles.",
+            ),
+            gemColor = GemColor.BLACK,
+        ),
+
+        // 32. Zeo — Gold Zeo Ranger (Trey / Jason) (Advanced Battle Tower Reward)
+        RangerDef(
+            id = "zeo_gold",
+            name = "Gold Zeo",
+            title = "Triforian Gold Ranger",
+            season = RangerSeason.ZEO,
+            color = MorphinGold,
+            visorColor = Color(0xFF14120A),
+            role = "Golden Power Staff Sovereign",
+            baseHp = 1110,
+            baseAtk = 176,
+            baseDef = 98,
+            baseSpd = 114,
+            unlockShards = 30,
+            physical = RangerSkill(
+                name = "Golden Staff Strike",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.10f,
+                description = "Ceremonial Golden Power Staff strike (+20 Morphin EP).",
+            ),
+            melee = RangerSkill(
+                name = "Pyramidis Lightning Arc",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.70f,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                description = "Channels Triforian pyramid lightning to sear targets with Burn.",
+            ),
+            special = RangerSkill(
+                name = "Gold Rush Nova Rush!",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.55f,
+                isAoe = true,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Multi-dimensional Triforia blitz blasting every enemy with golden shockwaves.",
+            ),
+            gemColor = GemColor.GOLD,
+        ),
     )
 
     val comboAttacks: List<ComboAttackDef> = listOf(
@@ -2096,14 +2190,14 @@ object GameCatalog {
     fun toFirestoreRanger(def: RangerDef): Ranger {
         val rarity = when (def.id) {
             "mmpr_green", "mmpr_white", "spd_shadow", "mystic_gold", "in_space_blue", "in_space_silver",
-            "mmpr_ninjor", "dino_white", "ninja_green", "alien_white" -> RangerRarity.LEGENDARY
+            "mmpr_ninjor", "dino_white", "ninja_green", "alien_white", "jungle_purple", "zeo_gold" -> RangerRarity.LEGENDARY
             "mmpr_red", "dino_red", "ninja_red", "alien_red", "in_space_red" -> RangerRarity.EPIC
             else -> RangerRarity.RARE
         }
         val element = when (def.id) {
             "mmpr_red", "dino_red", "mystic_red", "alien_red" -> RangerElement.FIRE
             "mmpr_green", "dino_black", "dino_white" -> RangerElement.DRAGON
-            "spd_shadow", "alien_black", "in_space_black" -> RangerElement.SHADOW
+            "spd_shadow", "alien_black", "in_space_black", "jungle_purple" -> RangerElement.SHADOW
             "ninja_red", "ninja_green", "mmpr_ninjor" -> RangerElement.WIND
             "ninja_navy", "spd_red", "in_space_blue", "in_space_silver", "mystic_blue", "alien_blue" -> RangerElement.LIGHTNING
             else -> RangerElement.SOLAR

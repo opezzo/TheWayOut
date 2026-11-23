@@ -105,6 +105,7 @@ fun ProfileScreen(
     data: GameDashboardData,
     onUpdateProfile: (titleId: String?, plateId: String?, favoriteRangerId: String?) -> Unit,
     onInspectRanger: (String) -> Unit,
+    onEquipCosmetics: (zordCosmeticId: String?, abilityVfxId: String?) -> Unit = { _, _ -> },
 ) {
     val stats = remember(data.profile, data.rangers, data.zords) {
         ProfileCatalog.computeStats(data.profile, data.rangers, data.zords)
@@ -127,6 +128,8 @@ fun ProfileScreen(
             ?: unlockedRangers.firstOrNull()
     }
 
+    val favoriteSuitFormId = favoritePair?.first?.id?.let { data.profile.equippedSuits[it] }
+
     var showFavoritePicker by remember { mutableStateOf(false) }
 
     Box(
@@ -148,6 +151,7 @@ fun ProfileScreen(
                     title = equippedTitle,
                     plate = equippedPlate,
                     favoriteRanger = favoritePair?.first,
+                    favoriteSuitFormId = favoriteSuitFormId,
                     squadPower = stats.squadPower,
                     battlesWon = stats.battlesWon,
                 )
@@ -159,6 +163,7 @@ fun ProfileScreen(
                     FavoriteRangerExhibitCard(
                         def = favoritePair.first,
                         owned = favoritePair.second,
+                        suitFormId = favoriteSuitFormId,
                         plate = equippedPlate,
                         onChangeFavorite = { showFavoritePicker = true },
                         onInspect = { onInspectRanger(favoritePair.first.id) },
@@ -168,10 +173,24 @@ fun ProfileScreen(
 
             // 3. Commander Career Stats Telemetry Grid
             item(key = "commander_stats_card") {
-                CommanderStatsCard(stats = stats, plate = equippedPlate)
+                CommanderStatsCard(
+                    userId = data.profile.userId,
+                    stats = stats,
+                    plate = equippedPlate,
+                )
             }
 
-            // 4. Earnable Profile Plates Selector
+            // 4. Visual Cosmetics Loadout (Zord Finishes & Ability VFX)
+            item(key = "profile_cosmetics_section") {
+                CombatCosmeticsSelectorCard(
+                    unlockedCosmeticIds = stats.unlockedCosmeticIds,
+                    equippedZordCosmeticId = data.profile.equippedZordCosmeticId,
+                    equippedAbilityVfxId = data.profile.equippedAbilityVfxId,
+                    onEquipCosmetics = onEquipCosmetics,
+                )
+            }
+
+            // 5. Earnable Profile Plates Selector
             item(key = "profile_plates_section") {
                 ProfilePlatesSelectorCard(
                     stats = stats,
@@ -180,7 +199,7 @@ fun ProfileScreen(
                 )
             }
 
-            // 5. Earnable Commander Titles Selector
+            // 6. Earnable Commander Titles Selector
             item(key = "profile_titles_section") {
                 ProfileTitlesSelectorCard(
                     stats = stats,
@@ -195,6 +214,7 @@ fun ProfileScreen(
             FavoriteRangerPickerDialog(
                 unlockedRangers = unlockedRangers,
                 currentFavoriteId = favoritePair?.first?.id,
+                equippedSuits = data.profile.equippedSuits,
                 onSelect = { selectedId ->
                     onUpdateProfile(null, null, selectedId)
                     showFavoritePicker = false
@@ -212,6 +232,7 @@ private fun CommanderProfileBannerCard(
     title: ProfileTitleDef,
     plate: ProfilePlateDef,
     favoriteRanger: RangerDef?,
+    favoriteSuitFormId: String?,
     squadPower: Int,
     battlesWon: Int,
 ) {
@@ -287,6 +308,7 @@ private fun CommanderProfileBannerCard(
                             rangerName = favoriteRanger.name,
                             accentColor = plate.borderColor,
                             size = 64.dp,
+                            suitFormId = favoriteSuitFormId,
                         )
                     } else {
                         Surface(
@@ -358,6 +380,7 @@ private fun CommanderProfileBannerCard(
 private fun FavoriteRangerExhibitCard(
     def: RangerDef,
     owned: OwnedRanger,
+    suitFormId: String?,
     plate: ProfilePlateDef,
     onChangeFavorite: () -> Unit,
     onInspect: () -> Unit,
@@ -434,6 +457,7 @@ private fun FavoriteRangerExhibitCard(
                     locked = false,
                     animated = true,
                     compact = false,
+                    suitFormId = suitFormId,
                     modifier = Modifier.fillMaxSize(),
                 )
                 Box(
@@ -453,6 +477,7 @@ private fun FavoriteRangerExhibitCard(
                     rangerId = def.id,
                     rangerName = def.name,
                     fallbackDef = def,
+                    suitFormId = suitFormId,
                     modifier = Modifier
                         .size(116.dp)
                         .align(Alignment.CenterEnd)
@@ -518,12 +543,15 @@ private fun FavoriteRangerExhibitCard(
 
 @Composable
 private fun CommanderStatsCard(
+    userId: String,
     stats: ProfileStatsSnapshot,
     plate: ProfilePlateDef,
 ) {
     val entries = listOf(
         Triple("SQUAD POWER", stats.squadPower.toString(), MorphinGold),
         Triple("ZORD POWER", stats.activeZordPower.toString(), DragonEmerald),
+        Triple("TOWER SCORE", stats.towerScore.toString(), MorphinGold),
+        Triple("BEST TOWER FL", stats.highestTowerFloor.toString(), CyberCyan),
         Triple("BATTLES WON", stats.battlesWon.toString(), RangerCrimson),
         Triple("MISSION STARS", stats.campaignStars.toString(), RangerYellow),
         Triple("RANGERS", "${stats.unlockedRangersCount}/${stats.totalRangersCount}", CyberCyan),
@@ -547,15 +575,27 @@ private fun CommanderStatsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(18.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = "COMMANDER CAREER STATS",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
                 Text(
-                    text = "COMMANDER CAREER STATS",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = "UID: ${userId.take(12)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.Bold,
                 )
             }
 
@@ -566,6 +606,92 @@ private fun CommanderStatsCard(
                 ) {
                     rowItems.forEach { (label, value, color) ->
                         ProfileStatChip(label = label, value = value, color = color, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CombatCosmeticsSelectorCard(
+    unlockedCosmeticIds: Set<String>,
+    equippedZordCosmeticId: String,
+    equippedAbilityVfxId: String,
+    onEquipCosmetics: (zordCosmeticId: String?, abilityVfxId: String?) -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.dp, BorderSteel),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_cosmetics_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "ZORD FINISHES & ABILITY VFX",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+
+            ProfileCatalog.cosmeticFinishes.forEach { item ->
+                val unlocked = item.id in unlockedCosmeticIds
+                val isZord = item.category == "ZORD_COSMETIC"
+                val equipped = if (isZord) equippedZordCosmeticId == item.id else equippedAbilityVfxId == item.id
+
+                Surface(
+                    onClick = {
+                        if (unlocked) {
+                            if (isZord) {
+                                onEquipCosmetics(if (equipped) "" else item.id, null)
+                            } else {
+                                onEquipCosmetics(null, if (equipped) "" else item.id)
+                            }
+                        }
+                    },
+                    enabled = unlocked,
+                    color = if (equipped) SteelElevated else CommandDeck,
+                    border = BorderStroke(1.dp, if (equipped) SuccessGreen else if (unlocked) item.accentColor else BorderSteel),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .testTag("profile_cosmetic_${item.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (unlocked) item.accentColor else TextSecondary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = if (unlocked) item.subtitle else "Locked • ${item.unlockHint}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (unlocked) TextSecondary else TextMuted,
+                            )
+                        }
+                        when {
+                            equipped -> Text("EQUIPPED", style = MaterialTheme.typography.labelSmall, color = SuccessGreen, fontWeight = FontWeight.ExtraBold)
+                            unlocked -> Text("EQUIP", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+                            else -> Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = TextMuted, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -825,6 +951,7 @@ private fun ProfileTitlesSelectorCard(
 private fun FavoriteRangerPickerDialog(
     unlockedRangers: List<Pair<RangerDef, OwnedRanger>>,
     currentFavoriteId: String?,
+    equippedSuits: Map<String, String> = emptyMap(),
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -906,6 +1033,7 @@ private fun FavoriteRangerPickerDialog(
                                     rangerName = def.name,
                                     accentColor = def.color,
                                     size = 44.dp,
+                                    suitFormId = equippedSuits[def.id],
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(

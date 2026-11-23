@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,8 +28,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upgrade
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -38,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,11 +50,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.GameRepository
 import com.example.model.GameCatalog
+import com.example.model.OwnedRanger
 import com.example.model.RangerSeason
 import com.example.model.SeasonalPodCatalog
 import com.example.model.SeasonalPodDef
+import com.example.model.SignatureWeaponCatalog
+import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -110,14 +119,14 @@ fun SeasonalSupplyPodsSection(
                         )
                     }
                     Text(
-                        text = "${data.profile.supplyKeys} KEYS • ${data.profile.morphinCrystals} CRYS",
+                        text = "${data.profile.supplyKeys} KEYS • ${data.profile.morphinCrystals} CRYS • ${data.profile.gridCreds} CREDS",
                         style = MaterialTheme.typography.labelSmall,
                         color = DragonEmerald,
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
                 Text(
-                    text = "Each Season Pod grants strictly 3 rewards from that season's eligible pool (Ranger Gems, Color Crystals, Currency, Matching Zord Shards & Weapon Upgrades). Event-Exclusive Rangers (Ninjor & In Space Silver) never drop from Pods.",
+                    text = "Each Season Pod grants strictly 3 rewards sampled from eligible Ranger Shards, Signature Zord Shards, Signature Weapons, Color Crystals, Upgrade Materials, Coins, and Grid Creds. Event-Exclusive Rangers never drop from Pods.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -127,6 +136,8 @@ fun SeasonalSupplyPodsSection(
         SeasonalPodCatalog.pods.forEach { pod ->
             SeasonalPodCard(
                 pod = pod,
+                ownedRangers = data.rangers,
+                equippedSuits = data.profile.equippedSuits,
                 keysOwned = data.profile.supplyKeys,
                 crystalsOwned = data.profile.morphinCrystals,
                 onOpenWithKey = { onOpenSeasonalPod(pod.season, false) },
@@ -140,12 +151,21 @@ fun SeasonalSupplyPodsSection(
 @Composable
 private fun SeasonalPodCard(
     pod: SeasonalPodDef,
+    ownedRangers: List<OwnedRanger>,
+    equippedSuits: Map<String, String>,
     keysOwned: Long,
     crystalsOwned: Long,
     onOpenWithKey: () -> Unit,
     onOpenWithCrystals: () -> Unit,
 ) {
-    val zordName = GameCatalog.getZord(pod.signatureZordId)?.name ?: "Signature Zord"
+    val zordDef = GameCatalog.getZord(pod.signatureZordId)
+    val zordName = zordDef?.name ?: "Signature Zord"
+    val eligibleRangers = remember(pod.season, ownedRangers) {
+        SeasonalPodCatalog.eligibleRangersFor(pod.season, ownedRangers)
+    }
+    val weaponExamples = remember(eligibleRangers) {
+        eligibleRangers.take(3).map { SignatureWeaponCatalog.weaponFor(it.id).name }
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
@@ -197,17 +217,106 @@ private fun SeasonalPodCard(
                 }
             }
 
-            // 5 Guaranteed Drop Category Chips
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            // Visual Reward Preview Panel (shows real eligible rewards without invented % odds)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, pod.accentColor.copy(alpha = 0.42f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("pod_reward_preview_${pod.id}"),
             ) {
-                PodLootTag("${pod.season.badgeCode} Ranger Gems", pod.accentColor)
-                PodLootTag("$zordName Gems", MorphinGold)
-                PodLootTag("${pod.crystalColors.joinToString("/") { it.label }} Crystals", CyberCyan)
-                PodLootTag("Coins & XAZord", DragonEmerald)
-                PodLootTag("Weapon Forge+", RangerCrimson)
-                PodLootTag("3 Drops / Pod", MorphinGold)
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Visibility,
+                                contentDescription = null,
+                                tint = CyberCyan,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "REWARD PREVIEW",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Text(
+                            text = "3 REWARDS PER POD",
+                            fontSize = 9.sp,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    // Example Eligible Ranger Shards Strip
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(eligibleRangers.take(5), key = { "prev_${pod.id}_${it.id}" }) { r ->
+                            Surface(
+                                color = SteelSurface,
+                                border = BorderStroke(1.dp, r.color.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    RangerPortraitThumbnail(
+                                        rangerId = r.id,
+                                        rangerName = r.name,
+                                        accentColor = r.color,
+                                        size = 24.dp,
+                                        suitFormId = equippedSuits[r.id],
+                                    )
+                                    Column {
+                                        Text(
+                                            text = r.name,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = "Shards",
+                                            fontSize = 8.sp,
+                                            color = r.color,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Signature Zord, Weapons, Upgrade Materials & Currencies Preview Chips
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PodLootTag("Zord: $zordName Shards", MorphinGold)
+                        if (weaponExamples.isNotEmpty()) {
+                            PodLootTag("Weapons: ${weaponExamples.joinToString(", ")}", RangerCrimson)
+                        }
+                        PodLootTag("Crystals: ${pod.crystalColors.joinToString(" • ") { it.label }}", CyberCyan)
+                        PodLootTag("Materials: Cores & X-A Alloys", DragonEmerald)
+                        PodLootTag("Currencies: Power Coins & Grid Creds", MorphinGold)
+                    }
+                }
             }
 
             Row(
@@ -342,6 +451,7 @@ fun SeasonalLootOutcomeDialog(
                 if (outcome.rewards.isNotEmpty()) {
                     outcome.rewards.take(3).forEachIndexed { idx, reward ->
                         val (icon, accent) = when {
+                            reward.category.contains("CRED", ignoreCase = true) -> Icons.Filled.MonetizationOn to MorphinGold
                             reward.category.contains("ZORD", ignoreCase = true) -> Icons.Filled.Shield to DragonEmerald
                             reward.category.contains("CRYSTAL", ignoreCase = true) -> Icons.Filled.Diamond to CyberCyan
                             reward.category.contains("WEAPON", ignoreCase = true) -> Icons.Filled.Upgrade to RangerCrimson
@@ -397,7 +507,10 @@ fun SeasonalLootOutcomeDialog(
                     OutcomeRewardRow(
                         icon = Icons.Filled.Inventory2,
                         label = "CURRENCY & MATERIALS",
-                        value = "+${outcome.bonusCoins} Coins • +${outcome.bonusCores} Cores • +${outcome.bonusAlloys} XAZord",
+                        value = buildString {
+                            append("+${outcome.bonusCoins} Coins • +${outcome.bonusCores} Cores • +${outcome.bonusAlloys} XAZord")
+                            if (outcome.bonusGridCreds > 0) append(" • +${outcome.bonusGridCreds} Grid Creds")
+                        },
                         accent = DragonEmerald,
                     )
                 }

@@ -46,6 +46,16 @@ data class ProfilePlateDef(
     val isUnlocked: (ProfileStatsSnapshot) -> Boolean,
 )
 
+data class CosmeticFinishDef(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val category: String,
+    val accentColor: Color,
+    val secondaryColor: Color,
+    val unlockHint: String,
+)
+
 data class ProfileStatsSnapshot(
     val commanderLevel: Int,
     val squadPower: Int,
@@ -63,6 +73,9 @@ data class ProfileStatsSnapshot(
     val hasInSpaceBlue: Boolean,
     val hasNinjor: Boolean,
     val totalColorCrystals: Long,
+    val highestTowerFloor: Int = 0,
+    val towerScore: Long = 0L,
+    val unlockedCosmeticIds: Set<String> = emptySet(),
 )
 
 object ProfileCatalog {
@@ -78,7 +91,7 @@ object ProfileCatalog {
         ProfileTitleDef(
             id = "title_defender",
             label = "Angel Grove Defender",
-            unlockHint = "Win 3 battles in Campaigns or Events",
+            unlockHint = "Win 3 battles in Campaigns, Towers, or Events",
             accentColor = RangerCrimson,
             isUnlocked = { it.battlesWon >= 3 },
         ),
@@ -130,6 +143,20 @@ object ProfileCatalog {
             unlockHint = "Complete the Ninjor Event Campaign",
             accentColor = MorphinGold,
             isUnlocked = { it.hasNinjor },
+        ),
+        ProfileTitleDef(
+            id = "title_tower_challenger",
+            label = "Battle Tower Ascendant",
+            unlockHint = "Reach Floor 25+ in any Battle Tower",
+            accentColor = ShadowViolet,
+            isUnlocked = { it.highestTowerFloor >= 25 },
+        ),
+        ProfileTitleDef(
+            id = "title_serpentera_slayer",
+            label = "Serpentera Vanquisher",
+            unlockHint = "Defeat Expert Tower's Hidden 2nd-Stage Zord Boss",
+            accentColor = RangerCrimson,
+            isUnlocked = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds },
         ),
         ProfileTitleDef(
             id = "title_legend",
@@ -233,6 +260,58 @@ object ProfileCatalog {
             isUnlocked = { it.maxWeaponRank >= 3 || it.unlockedZordsCount >= 3 },
         ),
         ProfilePlateDef(
+            id = "plate_grid_hologram",
+            name = "Grid Hologram Plate",
+            subtitle = "Cred Shop exclusive animated cyan-gold command frame",
+            unlockHint = "Purchase in Season Pass Cred Shop (55 Creds)",
+            gradientStart = Color(0xFF071A26),
+            gradientMid = Color(0xFF0E455C),
+            gradientEnd = Color(0xFF121824),
+            borderColor = CyberCyan,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.DELTA_SCANNER,
+            isUnlocked = { "plate_grid_hologram" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_grid_pass_50",
+            name = "Morphin Centurion Crest",
+            subtitle = "Earned at Rank 50 of the Morphin Wave Season Pass",
+            unlockHint = "Reach Rank 50 in Morphin Wave Season Pass",
+            gradientStart = Color(0xFF1A1432),
+            gradientMid = Color(0xFF43297A),
+            gradientEnd = Color(0xFF120C22),
+            borderColor = ShadowViolet,
+            accentColor = CyberCyan,
+            pattern = PlatePatternStyle.SOLARIS_RUNES,
+            isUnlocked = { "plate_grid_pass_50" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_serpentera_eclipse",
+            name = "Serpentera Eclipse Plate",
+            subtitle = "Mythic trophy for defeating Expert Floor 50 Hidden Zord Boss",
+            unlockHint = "Clear Expert Floor 50 Hidden 2nd-Stage Zord Boss with 3 Modifiers",
+            gradientStart = Color(0xFF28050A),
+            gradientMid = Color(0xFF6B0B1B),
+            gradientEnd = Color(0xFF160409),
+            borderColor = RangerCrimson,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.DRAGON_SCALES,
+            isUnlocked = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_morphin_wave_200",
+            name = "Season Wave 200 Crown",
+            subtitle = "Capstone banner for reaching Rank 200 on Morphin Wave Pass",
+            unlockHint = "Claim Rank 200 on Morphin Wave Season Pass",
+            gradientStart = Color(0xFF291D04),
+            gradientMid = Color(0xFF7A5912),
+            gradientEnd = Color(0xFF1B1406),
+            borderColor = MorphinGold,
+            accentColor = CyberCyan,
+            pattern = PlatePatternStyle.MORPHIN_CROWN,
+            isUnlocked = { "plate_morphin_wave_200" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
             id = "plate_morphin_gold",
             name = "Master Morphin Crown",
             subtitle = "Prestige gold-forged emblem for master commanders",
@@ -247,8 +326,48 @@ object ProfileCatalog {
         ),
     )
 
+    val cosmeticFinishes: List<CosmeticFinishDef> = listOf(
+        CosmeticFinishDef(
+            id = "zord_skin_obsidian_gold",
+            name = "Obsidian-Gold Zord Finish",
+            subtitle = "Matte obsidian hull plating with brushed gold filigree",
+            category = "ZORD_COSMETIC",
+            accentColor = MorphinGold,
+            secondaryColor = Color(0xFF1E293B),
+            unlockHint = "Cred Shop (70 Creds)",
+        ),
+        CosmeticFinishDef(
+            id = "zord_skin_prism_overdrive",
+            name = "Prismatic Overdrive Coating",
+            subtitle = "Refractive emerald-cyan Morphin chassis trim",
+            category = "ZORD_COSMETIC",
+            accentColor = CyberCyan,
+            secondaryColor = DragonEmerald,
+            unlockHint = "Morphin Wave Pass Rank 150",
+        ),
+        CosmeticFinishDef(
+            id = "vfx_prismatic_surge",
+            name = "Prismatic Surge Ability VFX",
+            subtitle = "Chromatic energy arcs on Ranger strikes and Finishers",
+            category = "ABILITY_VFX",
+            accentColor = CyberCyan,
+            secondaryColor = MorphinGold,
+            unlockHint = "Cred Shop (65 Creds)",
+        ),
+        CosmeticFinishDef(
+            id = "vfx_crimson_dragon_flame",
+            name = "Crimson Dragon Flame VFX",
+            subtitle = "Ember vortex sparks along combo slashes",
+            category = "ABILITY_VFX",
+            accentColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            unlockHint = "Morphin Wave Pass Rank 100",
+        ),
+    )
+
     fun getTitle(id: String): ProfileTitleDef = titles.find { it.id == id } ?: titles.first()
     fun getPlate(id: String): ProfilePlateDef = plates.find { it.id == id } ?: plates.first()
+    fun getCosmetic(id: String): CosmeticFinishDef? = cosmeticFinishes.find { it.id == id }
 
     fun computeStats(
         profile: PlayerProfile,
@@ -279,6 +398,9 @@ object ProfileCatalog {
         val battlesWon = maxOf(profile.totalBattlesWon, profile.completedMissions).toInt()
         val campaignStars = profile.missionStars.values.sum().toInt()
         val totalColorCrystals = profile.colorGems.values.sum()
+        val highestTowerFloor = BattleTowerId.entries.maxOfOrNull {
+            BattleTowerCatalog.snapshotFor(profile, it).highestFloor
+        } ?: 0
 
         return ProfileStatsSnapshot(
             commanderLevel = profile.level.toInt(),
@@ -297,6 +419,9 @@ object ProfileCatalog {
             hasInSpaceBlue = hasInSpaceBlue,
             hasNinjor = hasNinjor,
             totalColorCrystals = totalColorCrystals,
+            highestTowerFloor = highestTowerFloor,
+            towerScore = BattleTowerCatalog.computeBattleTowerScore(profile),
+            unlockedCosmeticIds = profile.unlockedCosmeticIds.toSet(),
         )
     }
 

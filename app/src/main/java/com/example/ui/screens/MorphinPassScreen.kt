@@ -19,8 +19,8 @@ fun MorphinPassScreen(
     BattlePassScreen(
         data = data,
         onBack = onBack,
-        onClaimRank = onClaimRank,
-        onClaimPrestige = onClaimPrestige,
+        onClaimRank = { rank, _ -> onClaimRank(rank) },
+        onClaimPrestige = { _ -> onClaimPrestige() },
         onClaimAct = onClaimAct,
         onPurchaseOffering = onPurchaseOffering,
         onEquipSuit = onEquipSuit,

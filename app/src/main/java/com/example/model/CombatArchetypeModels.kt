@@ -408,6 +408,10 @@ object ArchetypeCatalog {
         "alien_blue" to ArchetypeProfile(CombatArchetype.CONDUIT),
         "alien_yellow" to ArchetypeProfile(CombatArchetype.MARKSMAN),
         "alien_black" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
+
+        // Jungle Fury & Zeo Battle Tower Champions
+        "jungle_purple" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+        "zeo_gold" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
     )
 
     private val zordProfiles: Map<String, ArchetypeProfile> = mapOf(

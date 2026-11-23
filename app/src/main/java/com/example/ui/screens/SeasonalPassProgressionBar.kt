@@ -325,13 +325,13 @@ fun SeasonalEventPassProgressionBar(
                             overflow = TextOverflow.Ellipsis,
                         )
                     } ?: Text(
-                        text = "ALL 5 MAJOR MILESTONES UNLOCKED",
+                        text = "ALL MAJOR MILESTONES UNLOCKED",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = DragonEmerald,
                     )
                     Text(
-                        text = "LV.15",
+                        text = "LV.${BattlePassCatalog.MAX_BASE_RANK}",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = MorphinGold,
@@ -397,7 +397,7 @@ private fun CurrentLevelEmblem(
                 color = if (isPrestige) DragonEmerald else RangerYellow,
             )
             Text(
-                text = if (isPrestige && prestigeRanks > 0) "15+$prestigeRanks" else "$currentLevel",
+                text = if (isPrestige && prestigeRanks > 0) "${BattlePassCatalog.MAX_BASE_RANK}+$prestigeRanks" else "$currentLevel",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = MorphinGold,
@@ -493,8 +493,8 @@ private fun SeasonMilestoneTrackCanvas(
             style = Stroke(width = 1.dp.toPx()),
         )
 
-        // Subtle 15-tier tick notches along the conduit
-        for (tier in 1 until BattlePassCatalog.MAX_BASE_RANK) {
+        // Milestone interval tick notches every 10 ranks along the 200-rank conduit
+        for (tier in 10 until BattlePassCatalog.MAX_BASE_RANK step 10) {
             val tickX = trackLeft + trackWidth * (tier.toFloat() / BattlePassCatalog.MAX_BASE_RANK.toFloat())
             val isReached = (tier.toFloat() / BattlePassCatalog.MAX_BASE_RANK.toFloat()) <= clamped
             drawLine(
@@ -762,7 +762,7 @@ fun CompactSeasonalPassProgressBanner(
                     ) {
                         Text(
                             text = if (snapshot.isPrestigeActive && snapshot.prestigeRanks > 0) {
-                                "LV.15+${snapshot.prestigeRanks}"
+                                "LV.${BattlePassCatalog.MAX_BASE_RANK}+${snapshot.prestigeRanks}"
                             } else {
                                 "LV.${snapshot.currentLevel}"
                             },

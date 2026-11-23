@@ -3,7 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,10 +53,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,9 +76,12 @@ import com.example.model.FreePassRankDef
 import com.example.model.GameCatalog
 import com.example.model.PassRewardCategory
 import com.example.model.PlayerProfile
+import com.example.model.ProfileCatalog
+import com.example.model.SeasonPassTrackId
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CommandYellowDim
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MetallicAlloy
 import com.example.ui.theme.MetallicChrome
@@ -89,6 +96,7 @@ import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
+import kotlinx.coroutines.launch
 
 data class TierMilestoneProgress(
     val rank: Int,
@@ -102,21 +110,18 @@ data class TierMilestoneProgress(
     val isClaimable: Boolean,
 )
 
-/**
- * Computes exact per-tier milestone progress so each Battle Pass tier renders an accurate
- * visual progress bar within its own XP window (e.g. 100..200 XP for Tier 2).
- */
 fun computeTierMilestoneProgress(
     rankDef: FreePassRankDef,
     passXp: Long,
     claimedPassTiers: List<String>,
+    trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
 ): TierMilestoneProgress {
     val tierSpan = BattlePassCatalog.XP_PER_RANK
     val tierStart = (rankDef.requiredXp - tierSpan).coerceAtLeast(0)
     val earnedInTier = (passXp.toInt() - tierStart).coerceIn(0, tierSpan)
     val fraction = (earnedInTier.toFloat() / tierSpan.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     val unlocked = passXp >= rankDef.requiredXp
-    val claimed = "F_${rankDef.rank}" in claimedPassTiers
+    val claimed = trackId.rankClaimKey(rankDef.rank) in claimedPassTiers
     return TierMilestoneProgress(
         rank = rankDef.rank,
         tierStartXp = tierStart,
@@ -131,36 +136,49 @@ fun computeTierMilestoneProgress(
 }
 
 /**
- * Warframe Nightwave-style 100% Free BattlePassScreen displaying tiered reward milestones
- * with season-wide & per-tier visual progress bars, currency/shard reward tags, alternate suit
- * form unlocks, Nightwave Acts, and the Free Cred Offerings shop.
+ * Expanded Multi-Track 200-Rank Season Pass Screen supporting General Morphin Wave Pass,
+ * Standard Tower Pass, and Advanced Tower Pass with strict single-active-pass XP routing,
+ * Challenges, and Cred Exchange Shop.
  */
 @Composable
 fun BattlePassScreen(
     data: GameDashboardData,
     onBack: () -> Unit,
-    onClaimRank: (Int) -> Unit,
-    onClaimPrestige: () -> Unit,
+    onSetActivePass: (SeasonPassTrackId) -> Unit = {},
+    onClaimRank: (Int, SeasonPassTrackId) -> Unit,
+    onClaimPrestige: (SeasonPassTrackId) -> Unit,
     onClaimAct: (String) -> Unit,
     onPurchaseOffering: (String) -> Unit,
     onEquipSuit: (String, String) -> Unit,
 ) {
     val profile = data.profile
-    val progressSnapshot = remember(profile.passXp, profile.claimedPassTiers) {
-        BattlePassCatalog.computeProgressSnapshot(profile)
+    val activeTrackId = remember(profile.activeSeasonPassId) {
+        BattlePassCatalog.activeTrack(profile)
+    }
+    var viewedTrackId by rememberSaveable { mutableStateOf(activeTrackId) }
+    val isViewingActiveTrack = viewedTrackId == activeTrackId
+
+    val trackXp = remember(profile.passXp, profile.passXpByTrack, viewedTrackId) {
+        BattlePassCatalog.xpForTrack(profile, viewedTrackId)
+    }
+    val progressSnapshot = remember(profile.passXp, profile.passXpByTrack, profile.claimedPassTiers, viewedTrackId) {
+        BattlePassCatalog.computeProgressSnapshot(profile, viewedTrackId)
+    }
+    val trackRanks = remember(viewedTrackId) {
+        BattlePassCatalog.ranksForTrack(viewedTrackId)
     }
     val currentRank = progressSnapshot.baseRank
     val nextTierDef = progressSnapshot.nextTierReward
-    val nextTierProgress = remember(profile.passXp, profile.claimedPassTiers) {
-        nextTierDef?.let { computeTierMilestoneProgress(it, profile.passXp, profile.claimedPassTiers) }
+    val nextTierProgress = remember(trackXp, profile.claimedPassTiers, viewedTrackId, nextTierDef) {
+        nextTierDef?.let { computeTierMilestoneProgress(it, trackXp, profile.claimedPassTiers, viewedTrackId) }
     }
-    val milestoneProgressList = remember(profile.passXp, profile.claimedPassTiers) {
-        BattlePassCatalog.freeRanks.map { rankDef ->
-            rankDef to computeTierMilestoneProgress(rankDef, profile.passXp, profile.claimedPassTiers)
+    val milestoneProgressList = remember(trackRanks, trackXp, profile.claimedPassTiers, viewedTrackId) {
+        trackRanks.map { rankDef ->
+            rankDef to computeTierMilestoneProgress(rankDef, trackXp, profile.claimedPassTiers, viewedTrackId)
         }
     }
-    val prestigeStatus = remember(profile.passXp, profile.claimedPassTiers) {
-        BattlePassCatalog.prestigeStatus(profile.passXp, profile.claimedPassTiers)
+    val prestigeStatus = remember(trackXp, profile.claimedPassTiers, viewedTrackId) {
+        BattlePassCatalog.prestigeStatus(trackXp, profile.claimedPassTiers, viewedTrackId)
     }
     val actProgressList = remember(profile, data.rangers, data.zords) {
         BattlePassCatalog.acts.map { act ->
@@ -180,7 +198,7 @@ fun BattlePassScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabLabels = listOf(
         if (claimableMilestonesCount > 0) "MILESTONES ($claimableMilestonesCount)" else "MILESTONES",
-        if (claimableActsCount > 0) "ACTS ($claimableActsCount)" else "ACTS",
+        if (claimableActsCount > 0) "CHALLENGES ($claimableActsCount)" else "CHALLENGES",
         "CRED SHOP",
     )
 
@@ -190,17 +208,17 @@ fun BattlePassScreen(
             .background(ObsidianVoid)
             .testTag("battle_pass_screen"),
     ) {
-        // Command Center Styled Free Battle Pass Header + Season Visual Progress Bar
+        // Season Pass Header + Active Track Banner
         Card(
             shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
-            border = BorderStroke(1.5.dp, MorphinGold.copy(alpha = 0.85f)),
+            border = BorderStroke(1.5.dp, viewedTrackId.accentColor.copy(alpha = 0.85f)),
             colors = CardDefaults.cardColors(containerColor = MetallicGunmetal),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(modifier = Modifier.height(198.dp)) {
+            Box(modifier = Modifier.height(210.dp)) {
                 Image(
                     painter = painterResource(id = R.drawable.img_morphin_pass_banner),
-                    contentDescription = "Morphin Wave Free Battle Pass Banner",
+                    contentDescription = "Season Pass Banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -224,7 +242,6 @@ fun BattlePassScreen(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Top Row: Back button + 100% Free Badge + Grid Creds balance
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -247,11 +264,11 @@ fun BattlePassScreen(
                                 )
                             }
                             Surface(
-                                color = MorphinGold,
+                                color = viewedTrackId.accentColor,
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = "100% FREE BATTLE PASS",
+                                    text = if (isViewingActiveTrack) "ACTIVE SEASON PASS" else "PREVIEW TRACK",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = ObsidianVoid,
@@ -287,13 +304,20 @@ fun BattlePassScreen(
                         }
                     }
 
-                    // Bottom Season Progression & Next Milestone Meter
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Bottom Track Progress & Next Milestone Meter
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
-                            text = BattlePassCatalog.SEASON_TITLE,
+                            text = viewedTrackId.title.uppercase(),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = viewedTrackId.accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = viewedTrackId.subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MetallicSilver,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -304,27 +328,26 @@ fun BattlePassScreen(
                         ) {
                             Text(
                                 text = if (prestigeStatus.unlockedPrestigeRanks > 0) {
-                                    "TIER 15 + PRESTIGE ${prestigeStatus.unlockedPrestigeRanks} • ${profile.passXp} XP"
+                                    "RANK ${BattlePassCatalog.MAX_BASE_RANK} + PRESTIGE ${prestigeStatus.unlockedPrestigeRanks} • $trackXp XP"
                                 } else {
-                                    "TIER $currentRank / ${BattlePassCatalog.MAX_BASE_RANK} • ${profile.passXp} / ${BattlePassCatalog.MAX_BASE_XP} XP"
+                                    "RANK $currentRank / ${BattlePassCatalog.MAX_BASE_RANK} • $trackXp / ${BattlePassCatalog.MAX_BASE_XP} XP"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "${profile.claimedPassTiers.count { it.startsWith("F_") }}/${BattlePassCatalog.MAX_BASE_RANK} Claimed",
+                                text = "${progressSnapshot.claimedBaseCount}/${BattlePassCatalog.MAX_BASE_RANK} Claimed",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MetallicSilver,
                             )
                         }
 
-                        // Overall Season Progress Bar
                         LinearProgressIndicator(
                             progress = {
-                                (profile.passXp.toFloat() / BattlePassCatalog.MAX_BASE_XP.toFloat()).coerceIn(0f, 1f)
+                                (trackXp.toFloat() / BattlePassCatalog.MAX_BASE_XP.toFloat()).coerceIn(0f, 1f)
                             },
-                            color = MorphinGold,
+                            color = viewedTrackId.accentColor,
                             trackColor = MetallicAlloy,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -333,7 +356,6 @@ fun BattlePassScreen(
                                 .testTag("battle_pass_season_progress_bar"),
                         )
 
-                        // Next Milestone Callout
                         if (nextTierDef != null && nextTierProgress != null) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -341,7 +363,7 @@ fun BattlePassScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "NEXT: Tier ${nextTierDef.rank} — ${nextTierDef.title}",
+                                    text = "NEXT: Rank ${nextTierDef.rank} — ${nextTierDef.title}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = RangerYellow,
                                     maxLines = 1,
@@ -358,7 +380,7 @@ fun BattlePassScreen(
                             }
                         } else {
                             Text(
-                                text = "ALL 15 TIERS UNLOCKED • ${progressSnapshot.remainingXpForNextTier} XP TO PRESTIGE ${progressSnapshot.nextTierLevel}",
+                                text = "ALL ${BattlePassCatalog.MAX_BASE_RANK} RANKS UNLOCKED • ${progressSnapshot.remainingXpForNextTier} XP TO PRESTIGE ${progressSnapshot.nextTierLevel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = DragonEmerald,
                                 fontWeight = FontWeight.Bold,
@@ -369,7 +391,78 @@ fun BattlePassScreen(
             }
         }
 
-        // 3-Tab Navigation: MILESTONES | ACTS | CRED SHOP
+        // Track Selector Strip + Single-Active-Pass Toggle
+        Surface(
+            color = MetallicGunmetal,
+            border = BorderStroke(1.dp, BorderSteel),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SeasonPassTrackId.entries.forEach { track ->
+                        val isViewed = track == viewedTrackId
+                        val isActiveXp = track == activeTrackId
+                        FilterChip(
+                            selected = isViewed,
+                            onClick = { viewedTrackId = track },
+                            label = {
+                                Text(
+                                    text = if (isActiveXp) "${track.shortLabel} ★" else track.shortLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = track.accentColor,
+                                selectedLabelColor = ObsidianVoid,
+                                containerColor = CommandDeck,
+                                labelColor = TextSecondary,
+                            ),
+                            modifier = Modifier.testTag("pass_track_chip_${track.id}"),
+                        )
+                    }
+                }
+
+                if (!isViewingActiveTrack) {
+                    Button(
+                        onClick = { onSetActivePass(viewedTrackId) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = viewedTrackId.accentColor,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("activate_season_pass_${viewedTrackId.id}"),
+                    ) {
+                        Text(
+                            text = "SET ${viewedTrackId.shortLabel.uppercase()} AS ACTIVE PASS (ROUTES ALL NEW XP HERE)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Single Active Pass Policy: Earned Season Standing flows exclusively into ${activeTrackId.title}. Switch tracks anytime without losing progress.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberCyan,
+                    )
+                }
+            }
+        }
+
+        // 3-Tab Navigation: MILESTONES | CHALLENGES | CRED SHOP
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = CommandDeck,
@@ -404,42 +497,69 @@ fun BattlePassScreen(
 
         when (selectedTab) {
             0 -> {
+                val quickJumps = listOf(1, 5, 15, 50, 100, 150, 200)
                 LazyColumn(
                     state = milestonesListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    // Seasonal Event Pass Visual Progression Bar (Level, Remaining XP & Highlighted Milestones)
                     item {
                         SeasonalEventPassProgressionBar(
                             snapshot = progressSnapshot,
-                            onClaimRank = onClaimRank,
+                            onClaimRank = { r -> onClaimRank(r, viewedTrackId) },
                             onJumpToRank = { targetRank ->
                                 coroutineScope.launch {
-                                    // Index 0 = SeasonalEventPassProgressionBar, 1 = TierMilestoneRoadmapStrip, 2..16 = Tier 1..15
-                                    val targetIndex = (targetRank + 1).coerceIn(2, milestoneProgressList.size + 1)
+                                    val targetIndex = (targetRank + 2).coerceIn(3, milestoneProgressList.size + 2)
                                     milestonesListState.animateScrollToItem(index = targetIndex)
                                 }
                             },
                         )
                     }
 
-                    // Horizontal Tiered Milestone Roadmap Strip
+                    // Quick Jump Chips for navigating 200 Ranks fast
+                    item(key = "quick_jump_bar") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            quickJumps.forEach { jumpRank ->
+                                OutlinedButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val targetIdx = (jumpRank + 2).coerceIn(3, milestoneProgressList.size + 2)
+                                            milestonesListState.animateScrollToItem(index = targetIdx)
+                                        }
+                                    },
+                                    border = BorderStroke(1.dp, viewedTrackId.accentColor.copy(alpha = 0.7f)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                ) {
+                                    Text("R$jumpRank", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    // Major Spotlight Milestone Roadmap Strip
                     item {
                         TierMilestoneRoadmapStrip(
-                            milestones = milestoneProgressList,
-                            onSelectClaimable = { rank -> onClaimRank(rank) },
+                            milestones = milestoneProgressList.filter { (r, _) ->
+                                r.rank in setOf(1, 5, 10, 15, 25, 50, 75, 100, 125, 150, 175, 200)
+                            },
+                            onSelectClaimable = { rank -> onClaimRank(rank, viewedTrackId) },
                         )
                     }
 
-                    // Individual Tiered Milestone Cards with per-tier progress bars & claim actions
-                    items(milestoneProgressList, key = { (rankDef, _) -> rankDef.rank }) { (rankDef, tierProgress) ->
+                    // 200 Rank Cards
+                    items(milestoneProgressList, key = { (rankDef, _) -> "${viewedTrackId.id}_${rankDef.rank}" }) { (rankDef, tierProgress) ->
                         TierMilestoneCard(
                             rankDef = rankDef,
                             progress = tierProgress,
                             profile = profile,
-                            onClaimRank = { onClaimRank(rankDef.rank) },
+                            onClaimRank = { onClaimRank(rankDef.rank, viewedTrackId) },
                             onEquipSuit = onEquipSuit,
                         )
                     }
@@ -447,7 +567,7 @@ fun BattlePassScreen(
                     item {
                         PrestigeCredBannerCard(
                             status = prestigeStatus,
-                            onClaimPrestige = onClaimPrestige,
+                            onClaimPrestige = { onClaimPrestige(viewedTrackId) },
                         )
                     }
                 }
@@ -467,7 +587,7 @@ fun BattlePassScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "NIGHTWAVE ACTS: Complete Daily, Weekly, and Elite Weekly directives across Campaign, Events, Roster, and Clans to advance your Battle Pass milestones.",
+                                text = "SEASON CHALLENGES: Complete Daily, Weekly, and Elite Challenges across Campaign, Battle Towers, Support Tactics, and Zord Hangar to advance your active Season Pass.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MetallicSilver,
                                 modifier = Modifier.padding(12.dp),
@@ -504,13 +624,13 @@ fun BattlePassScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "FREE CRED OFFERINGS",
+                                        text = "GRID CRED EXCHANGE",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MorphinGold,
                                     )
                                     Text(
-                                        text = "Exchange free Grid Creds earned from Battle Pass milestones for Alternate Suit Forms, Ranger Shards, Zord Shards, and Materials.",
+                                        text = "Exchange Grid Creds earned from Season Pass milestones for Alternate Suit Forms, Plates, Zord Coatings, Ability VFX, Shards, and Materials.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MetallicSilver,
                                     )
@@ -563,7 +683,7 @@ private fun TierMilestoneRoadmapStrip(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "TIER MILESTONE TRACK (1–15)",
+                    text = "KEY MILESTONE NODES (1–${BattlePassCatalog.MAX_BASE_RANK})",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.ExtraBold,
                     color = MorphinGold,
@@ -604,7 +724,7 @@ private fun TierMilestoneRoadmapStrip(
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
-                                .size(width = 50.dp, height = 52.dp)
+                                .size(width = 54.dp, height = 52.dp)
                                 .testTag("milestone_node_${rankDef.rank}"),
                         ) {
                             Column(
@@ -615,13 +735,13 @@ private fun TierMilestoneRoadmapStrip(
                                 if (progress.isClaimed) {
                                     Icon(
                                         imageVector = Icons.Filled.Check,
-                                        contentDescription = "Tier ${rankDef.rank} claimed",
+                                        contentDescription = "Rank ${rankDef.rank} claimed",
                                         tint = SuccessGreen,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 } else {
                                     Text(
-                                        text = "T${rankDef.rank}",
+                                        text = "R${rankDef.rank}",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = nodeColor,
@@ -642,7 +762,6 @@ private fun TierMilestoneRoadmapStrip(
                             }
                         }
 
-                        // Connector bar between milestones
                         if (index < milestones.lastIndex) {
                             Box(
                                 modifier = Modifier
@@ -679,7 +798,7 @@ private fun TierMilestoneCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
         border = BorderStroke(
-            width = if (progress.isClaimable || rankDef.category == PassRewardCategory.SUIT_FORM) 1.5.dp else 1.dp,
+            width = if (progress.isClaimable || rankDef.category == PassRewardCategory.SUIT_FORM || rankDef.unlockRangerId != null) 1.5.dp else 1.dp,
             color = when {
                 progress.isClaimed -> SuccessGreen.copy(alpha = 0.6f)
                 progress.isClaimable -> MorphinGold
@@ -696,7 +815,6 @@ private fun TierMilestoneCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Header: Tier Badge + Category + Status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -712,7 +830,7 @@ private fun TierMilestoneCard(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
-                            text = "TIER ${rankDef.rank}",
+                            text = "RANK ${rankDef.rank}",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (progress.isUnlocked) ObsidianVoid else MetallicSilver,
@@ -764,7 +882,6 @@ private fun TierMilestoneCard(
                 }
             }
 
-            // Reward Icon + Title + Subtitle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -785,7 +902,6 @@ private fun TierMilestoneCard(
                         )
                     }
                 }
-
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -799,25 +915,24 @@ private fun TierMilestoneCard(
                     Text(
                         text = rankDef.subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
+                        color = MetallicSilver,
                     )
                 }
             }
 
-            // Explicit Currency, Shard & Suit Reward Chips
             if (rewardChips.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    rewardChips.forEach { (label, chipColor) ->
+                    rewardChips.forEach { (chipLabel, chipColor) ->
                         Surface(
-                            color = ObsidianVoid.copy(alpha = 0.9f),
+                            color = ObsidianVoid,
                             border = BorderStroke(1.dp, chipColor.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
-                                text = label,
+                                text = chipLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = chipColor,
@@ -828,23 +943,21 @@ private fun TierMilestoneCard(
                 }
             }
 
-            // Per-Tier Visual Milestone Progress Bar
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "MILESTONE PROGRESS",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "RANK PROGRESS (${progress.earnedInTierXp}/${progress.tierSpanXp} XP)",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MetallicSilver,
                     )
                     Text(
-                        text = "${progress.earnedInTierXp} / ${progress.tierSpanXp} XP (${(progress.progressFraction * 100).toInt()}%)",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (progress.isUnlocked) MorphinGold else MetallicSilver,
+                        text = "${(progress.progressFraction * 100).toInt()}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (progress.isUnlocked) SuccessGreen else MorphinGold,
                     )
                 }
                 LinearProgressIndicator(
@@ -852,19 +965,16 @@ private fun TierMilestoneCard(
                     color = when {
                         progress.isClaimed -> SuccessGreen
                         progress.isUnlocked -> MorphinGold
-                        else -> RangerYellow
+                        else -> accent
                     },
                     trackColor = ObsidianVoid,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .border(0.5.dp, MetallicChrome.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
-                        .testTag("tier_progress_bar_${rankDef.rank}"),
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
                 )
             }
 
-            // Claim / Equip / Locked Footer Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -874,7 +984,7 @@ private fun TierMilestoneCard(
                     progress.isClaimed -> {
                         Surface(
                             color = SuccessGreen.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.55f)),
+                            border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.5f)),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f),
                         ) {
@@ -891,7 +1001,7 @@ private fun TierMilestoneCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "MILESTONE CLAIMED",
+                                    text = "RANK ${rankDef.rank} CLAIMED",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = SuccessGreen,
@@ -934,7 +1044,7 @@ private fun TierMilestoneCard(
                                 .testTag("claim_free_tier_${rankDef.rank}"),
                         ) {
                             Text(
-                                text = "CLAIM TIER ${rankDef.rank} REWARD",
+                                text = "CLAIM RANK ${rankDef.rank} REWARD",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                             )
@@ -942,7 +1052,6 @@ private fun TierMilestoneCard(
                     }
 
                     else -> {
-                        val remaining = (rankDef.requiredXp - profile.passXp).coerceAtLeast(0L)
                         Surface(
                             color = CommandDeck,
                             border = BorderStroke(1.dp, BorderSteel),
@@ -962,7 +1071,7 @@ private fun TierMilestoneCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "EARN $remaining MORE XP TO UNLOCK",
+                                    text = "REQUIRES ${rankDef.requiredXp} XP IN THIS TRACK",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MetallicSilver,
                                 )
@@ -979,18 +1088,31 @@ private fun buildRewardChips(rankDef: FreePassRankDef): List<Pair<String, Color>
     val chips = mutableListOf<Pair<String, Color>>()
     if (rankDef.gridCreds > 0) chips += "+${rankDef.gridCreds} Grid Creds" to RangerYellow
     if (rankDef.powerCoins > 0) chips += "+${rankDef.powerCoins} Power Coins" to MorphinGold
-    if (rankDef.morphinCrystals > 0) chips += "+${rankDef.morphinCrystals} Crystals" to DragonEmerald
+    if (rankDef.morphinCrystals > 0) chips += "+${rankDef.morphinCrystals} Morphin Crystals" to DragonEmerald
     if (rankDef.supplyKeys > 0) chips += "+${rankDef.supplyKeys} Supply Keys" to RangerCrimson
     if (rankDef.upgradeCores > 0) chips += "+${rankDef.upgradeCores} Upgrade Cores" to MetallicSilver
-    if (rankDef.zordAlloys > 0) chips += "+${rankDef.zordAlloys} XAZord Crystals" to MetallicSilver
+    if (rankDef.zordAlloys > 0) chips += "+${rankDef.zordAlloys} X-A Alloys" to MetallicSilver
+    if (rankDef.materialX > 0) chips += "+${rankDef.materialX} Zord Mat X" to CyberCyan
+    if (rankDef.materialY > 0) chips += "+${rankDef.materialY} Zord Mat Y" to DragonEmerald
+    if (rankDef.materialZ > 0) chips += "+${rankDef.materialZ} Zord Mat Z" to MorphinGold
+    if (rankDef.gemColor != null && rankDef.gemAmount > 0) {
+        chips += "+${rankDef.gemAmount} ${rankDef.gemColor.label} (${rankDef.gemTier?.label ?: ""})" to rankDef.gemColor.accent
+    }
     if (!rankDef.shardTargetId.isNullOrBlank() && rankDef.shardAmount > 0) {
         val targetName = if (rankDef.isZordShard) {
             GameCatalog.getZord(rankDef.shardTargetId)?.name ?: rankDef.shardTargetId
         } else {
             GameCatalog.getRanger(rankDef.shardTargetId)?.name ?: rankDef.shardTargetId
         }
-        val label = "+${rankDef.shardAmount} $targetName Shards"
-        chips += label to if (rankDef.isZordShard) RangerCrimson else DragonEmerald
+        chips += "+${rankDef.shardAmount} $targetName Shards" to if (rankDef.isZordShard) RangerCrimson else DragonEmerald
+    }
+    rankDef.unlockRangerId?.let { rId ->
+        val rName = GameCatalog.getRanger(rId)?.name ?: rId
+        chips += "UNLOCK RANGER: $rName (Base Lv.1)" to MorphinGold
+    }
+    rankDef.cosmeticId?.let { cId ->
+        val cName = ProfileCatalog.getCosmetic(cId)?.name ?: ProfileCatalog.plates.find { it.id == cId }?.name ?: cId
+        chips += "COSMETIC: $cName" to CyberCyan
     }
     BattlePassCatalog.getSuitForm(rankDef.suitFormId)?.let { suit ->
         chips += "ALT SUIT: ${suit.statSummary()}" to MorphinGold

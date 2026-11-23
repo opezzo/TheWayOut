@@ -50,10 +50,11 @@ fun Hd2dRangerHelmetArtwork(
     locked: Boolean = false,
     animated: Boolean = true,
     compact: Boolean = false,
+    suitFormId: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val spec = remember(rangerId, fallbackDef) {
-        Hd2dRangerRegistry.resolve(rangerId, fallbackDef)
+    val spec = remember(rangerId, fallbackDef, suitFormId) {
+        Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     }
 
     val shimmerPhase: Float
@@ -178,6 +179,7 @@ fun Hd2dRangerHelmetArtwork(
                 style = spec.helmetStyle,
                 palette = effectivePalette,
                 glintProgress = shimmerPhase,
+                suitFormId = spec.suitFormId,
             )
 
             // 5. Floating HD-2D Pixel Motes (ambient Morphin energy dust)
@@ -223,6 +225,7 @@ fun DrawScope.drawHd2dHelmetPixels(
     style: Hd2dHelmetStyle,
     palette: Hd2dColorPalette,
     glintProgress: Float = 0.3f,
+    suitFormId: String? = null,
 ) {
     fun px(x: Int, y: Int, color: Color) {
         if (x in 0..23 && y in 0..23) {
@@ -619,6 +622,27 @@ fun DrawScope.drawHd2dHelmetPixels(
             run(9, 14, 5, MorphinGold)
             mirrorPx(4, 12, Color.White)
         }
+        Hd2dHelmetStyle.JUNGLE_WOLF -> {
+            // Fierce Wolf snout brow + silver-violet Animal Spirit wolf ears
+            mirrorPx(7, 2, Color.White)
+            mirrorPx(7, 3, palette.highlight)
+            mirrorPx(8, 3, Color.White)
+            run(8, 15, 5, Color.White)
+            run(9, 14, 6, palette.highlight)
+            run(10, 13, 4, Color(0xFFE9D5FF))
+            mirrorPx(4, 11, Color.White)
+        }
+        Hd2dHelmetStyle.ZEO_GOLD -> {
+            // Iconic King Mondo / Pyramidis black-and-gold pharaoh helm with Kanji King visor emblem
+            run(7, 16, 3, MorphinGold)
+            run(6, 17, 4, MorphinGold)
+            run(5, 18, 5, Color(0xFFFFF59D))
+            run(6, 17, 6, MorphinGold)
+            run(10, 13, 7, MorphinGold)
+            mirrorPx(4, 10, MorphinGold)
+            mirrorPx(4, 11, MorphinGold)
+            mirrorPx(3, 12, Color(0xFFFFF59D))
+        }
     }
 
     // --- 3. Sculpted Pixel Visor (tailored silhouette per style) ---
@@ -707,6 +731,20 @@ fun DrawScope.drawHd2dHelmetPixels(
             Triple(10, 5, 18),
             Triple(11, 6, 17),
             Triple(12, 8, 15),
+        )
+        Hd2dHelmetStyle.ZEO_GOLD -> listOf(
+            Triple(8, 7, 16),
+            Triple(9, 5, 18),
+            Triple(10, 5, 18),
+            Triple(11, 7, 16),
+            Triple(12, 9, 14),
+        )
+        Hd2dHelmetStyle.JUNGLE_WOLF -> listOf(
+            Triple(8, 5, 18),
+            Triple(9, 4, 19),
+            Triple(10, 5, 18),
+            Triple(11, 6, 17),
+            Triple(12, 9, 14),
         )
         else -> listOf(
             Triple(8, 5, 18),
@@ -842,4 +880,48 @@ fun DrawScope.drawHd2dHelmetPixels(
     // Chin highlight & neck collar rim
     run(9, 14, 20, palette.deepShadow)
     run(10, 13, 21, palette.trim.copy(alpha = 0.85f))
+
+    // --- 5. Alternate Suit Form Helmet Details ---
+    when (suitFormId) {
+        "suit_mmpr_red_dragon_shield" -> {
+            // Golden Dragon Shield shoulder rim & crown highlight
+            run(8, 15, 3, MorphinGold)
+            run(9, 14, 21, MorphinGold)
+            mirrorPx(3, 18, MorphinGold)
+        }
+        "suit_mmpr_green_metallic", "suit_mmpr_red_metallic" -> {
+            // Crisp metallic chrome edge glints
+            px(7, 4, Color.White)
+            px(8, 4, Color.White)
+            px(16, 6, palette.trimHighlight)
+            run(9, 14, 21, Color.White)
+        }
+        "suit_dino_black_super" -> {
+            // Awakened Super Dino fiery gold forehead spikes
+            mirrorPx(7, 1, Color(0xFFFF6E40))
+            mirrorPx(8, 2, MorphinGold)
+            px(11, 5, Color(0xFFFF6E40))
+            px(12, 5, MorphinGold)
+        }
+        "suit_spd_shadow_swat" -> {
+            // S.P.D. SWAT tactical visor HUD beacon & comms ear antenna
+            px(2, 6, Color(0xFF69F0AE))
+            px(2, 7, Color(0xFF90A4AE))
+            px(2, 8, Color(0xFF90A4AE))
+            run(6, 9, 10, Color(0xFF69F0AE))
+            run(14, 17, 10, MorphinGold)
+        }
+        "suit_jungle_purple_master" -> {
+            // Pai Zhuq white-and-violet Jungle Master trim & glowing ears
+            mirrorPx(7, 1, Color(0xFFE9D5FF))
+            run(8, 15, 20, Color.White)
+            run(9, 14, 21, Color(0xFF7C3AED))
+        }
+        "suit_zeo_gold_sovereign" -> {
+            // Triforian Sovereign radiant cyan-gold brow jewel
+            px(11, 4, CyberCyan)
+            px(12, 4, Color.White)
+            mirrorPx(5, 7, CyberCyan)
+        }
+    }
 }

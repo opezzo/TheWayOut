@@ -144,9 +144,39 @@ fun InventoryScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
-                                label = "XAZord Crystals",
+                                label = "X-A Alloys",
                                 value = inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString(),
                                 color = RangerCrimson,
+                                modifier = Modifier.weight(1f),
+                            )
+                            InventoryStatTile(
+                                label = "Grid Creds",
+                                value = data.profile.gridCreds.toString(),
+                                color = MorphinGold,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            InventoryStatTile(
+                                label = "Material X",
+                                value = (data.profile.zordMaterials["x"] ?: 0L).toString(),
+                                color = Color(0xFF00E5FF),
+                                modifier = Modifier.weight(1f),
+                            )
+                            InventoryStatTile(
+                                label = "Material Y",
+                                value = (data.profile.zordMaterials["y"] ?: 0L).toString(),
+                                color = DragonEmerald,
+                                modifier = Modifier.weight(1f),
+                            )
+                            InventoryStatTile(
+                                label = "Material Z",
+                                value = (data.profile.zordMaterials["z"] ?: 0L).toString(),
+                                color = Color(0xFF9C27B0),
                                 modifier = Modifier.weight(1f),
                             )
                         }

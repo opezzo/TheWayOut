@@ -225,9 +225,9 @@ fun CombatStageCanvas(
         val stageHeightPx = with(density) { maxHeight.toPx() }
         val isCrowdedGrid = !state.inZordPhase && (state.allies.size >= 4 || state.enemies.size >= 4)
         val plateWidth = if (isCrowdedGrid) {
-            (maxWidth * 0.24f).coerceIn(78.dp, 102.dp)
+            (maxWidth * 0.235f).coerceIn(76.dp, 98.dp)
         } else {
-            (maxWidth * 0.30f).coerceIn(96.dp, 126.dp)
+            (maxWidth * 0.29f).coerceIn(94.dp, 122.dp)
         }
         val plateWidthPx = with(density) { plateWidth.toPx() }
 
@@ -243,9 +243,9 @@ fun CombatStageCanvas(
             val isFront = TacticalGridEngine.isFrontSlot(slot)
             val lane = TacticalGridEngine.laneRow(slot)
             val yFrac = when (lane) {
-                0 -> 0.28f
-                1 -> 0.53f
-                else -> 0.77f
+                0 -> 0.26f
+                1 -> 0.50f
+                else -> 0.74f
             }
             val perspectiveSkew = (lane - 1) * 0.014f
             val xFrac = if (isAllySide) {
@@ -447,7 +447,7 @@ fun CombatStageCanvas(
             }
 
             // 2. Draw Articulated Ally Sprites (+ Dash Afterimages & Individualized Poses)
-            val baseSpriteScale = if (isCrowdedGrid) 0.74f else 0.92f
+            val baseSpriteScale = if (isCrowdedGrid) 0.90f else 1.12f
             state.allies.forEachIndexed { idx, unit ->
                 if (unit.isAlive) {
                     val pos = liveAllyPositions[idx]
@@ -476,7 +476,7 @@ fun CombatStageCanvas(
                         isHit = isHit,
                         isAttacking = isAttacking,
                         idleWave = (idlePulse + idx * 0.31f) % 1f,
-                        scaleMultiplier = if (unit.isZord) 1.0f else if (isActing) baseSpriteScale * 1.12f else baseSpriteScale,
+                        scaleMultiplier = if (unit.isZord) 1.14f else if (isActing) baseSpriteScale * 1.10f else baseSpriteScale,
                         rangerPose = rangerPose,
                     )
                 }
@@ -499,7 +499,7 @@ fun CombatStageCanvas(
                         isHit = isHit,
                         isAttacking = isAttacking,
                         idleWave = (idlePulse + idx * 0.27f + 0.45f) % 1f,
-                        scaleMultiplier = if (unit.isGiant || unit.isZord) 1.0f else if (isActing) baseSpriteScale * 1.12f else baseSpriteScale,
+                        scaleMultiplier = if (unit.isGiant || unit.isZord) 1.14f else if (isActing) baseSpriteScale * 1.10f else baseSpriteScale,
                     )
                 }
             }
@@ -544,14 +544,18 @@ fun CombatStageCanvas(
                 val isSelectedAlly = idx == state.selectedAllyTargetIndex &&
                     state.isPlayerTurn &&
                     activeHasSingleAllySupport
-                val headOffsetY = with(density) { if (unit.isZord) 96.dp.toPx() else 64.dp.toPx() }
-                val plateOffsetY = with(density) { if (unit.isZord) 60.dp.toPx() else 42.dp.toPx() }
-                val tapBoxPx = with(density) { 80.dp.toPx() }
+                val headOffsetY = with(density) {
+                    if (unit.isZord) 104.dp.toPx() else if (isCrowdedGrid) 66.dp.toPx() else 74.dp.toPx()
+                }
+                val plateOffsetY = with(density) {
+                    if (unit.isZord) 66.dp.toPx() else if (isCrowdedGrid) 42.dp.toPx() else 48.dp.toPx()
+                }
+                val tapBoxPx = with(density) { 84.dp.toPx() }
 
                 if (!state.inZordPhase) {
                     Box(
                         modifier = Modifier
-                            .size(80.dp)
+                            .size(84.dp)
                             .offset {
                                 IntOffset(
                                     x = (base.x - tapBoxPx / 2f).roundToInt(),
@@ -607,7 +611,7 @@ fun CombatStageCanvas(
                                 x = (base.x - plateWidthPx / 2f).roundToInt()
                                     .coerceIn(6, (stageWidthPx - plateWidthPx - 6).roundToInt().coerceAtLeast(6)),
                                 y = (base.y + plateOffsetY).roundToInt()
-                                    .coerceIn(6, (stageHeightPx - 92).roundToInt().coerceAtLeast(6)),
+                                    .coerceIn(6, (stageHeightPx - 86).roundToInt().coerceAtLeast(6)),
                             )
                         },
                 )
@@ -619,14 +623,18 @@ fun CombatStageCanvas(
                 val base = enemyBasePositions[idx]
                 val isSelected = idx == state.selectedTargetIndex && state.isPlayerTurn
                 val isActingEnemy = unit.id == actingUnitId && !state.isPlayerTurn
-                val headOffsetY = with(density) { if (unit.isGiant || unit.isZord) 96.dp.toPx() else 64.dp.toPx() }
-                val plateOffsetY = with(density) { if (unit.isGiant || unit.isZord) 60.dp.toPx() else 42.dp.toPx() }
-                val tapBoxPx = with(density) { 88.dp.toPx() }
+                val headOffsetY = with(density) {
+                    if (unit.isGiant || unit.isZord) 104.dp.toPx() else if (isCrowdedGrid) 66.dp.toPx() else 74.dp.toPx()
+                }
+                val plateOffsetY = with(density) {
+                    if (unit.isGiant || unit.isZord) 66.dp.toPx() else if (isCrowdedGrid) 42.dp.toPx() else 48.dp.toPx()
+                }
+                val tapBoxPx = with(density) { 92.dp.toPx() }
 
                 // Generous transparent tap target right over the enemy sprite so players can tap the monster itself!
                 Box(
                     modifier = Modifier
-                        .size(88.dp)
+                        .size(92.dp)
                         .offset {
                             IntOffset(
                                 x = (base.x - tapBoxPx / 2f).roundToInt(),
@@ -682,7 +690,7 @@ fun CombatStageCanvas(
                                 x = (base.x - plateWidthPx / 2f).roundToInt()
                                     .coerceIn(6, (stageWidthPx - plateWidthPx - 6).roundToInt().coerceAtLeast(6)),
                                 y = (base.y + plateOffsetY).roundToInt()
-                                    .coerceIn(6, (stageHeightPx - 92).roundToInt().coerceAtLeast(6)),
+                                    .coerceIn(6, (stageHeightPx - 86).roundToInt().coerceAtLeast(6)),
                             )
                         },
                 )
@@ -840,9 +848,14 @@ fun CombatStageCanvas(
 
         // Dramatic Nostalgic Banner Overlay on Combos / Specials / Zord Finishers
         if (vfx?.bannerTitle != null && p < 0.85f) {
+            val vfxBorderColor = when (state.equippedAbilityVfxId) {
+                "vfx_prismatic_surge" -> CyberCyan
+                "vfx_crimson_dragon_flame" -> RangerCrimson
+                else -> vfx.primaryColor
+            }
             Surface(
                 color = ObsidianVoid.copy(alpha = 0.90f),
-                border = BorderStroke(2.dp, vfx.primaryColor),
+                border = BorderStroke(2.dp, vfxBorderColor),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -855,6 +868,59 @@ fun CombatStageCanvas(
                     color = MorphinGold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 )
+            }
+        }
+
+        // Cinematic Finishing Sequence for Hidden 2nd-Stage Zord Boss & Endgame Finishers
+        AnimatedVisibility(
+            visible = !state.cinematicFinisherTitle.isNullOrBlank(),
+            enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.86f, animationSpec = tween(260)),
+            exit = fadeOut(tween(260)) + scaleOut(targetScale = 1.05f, animationSpec = tween(260)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                MorphinGold.copy(alpha = 0.34f),
+                                RangerCrimson.copy(alpha = 0.28f),
+                                ObsidianVoid.copy(alpha = 0.82f),
+                            ),
+                        ),
+                    )
+                    .testTag("cinematic_finisher_overlay"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.94f),
+                    border = BorderStroke(
+                        width = 2.5.dp,
+                        brush = Brush.horizontalGradient(listOf(MorphinGold, CyberCyan, RangerCrimson)),
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "FINISHING SEQUENCE ENGAGED",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                        )
+                        Text(
+                            text = state.cinematicFinisherTitle.orEmpty().uppercase(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                    }
+                }
             }
         }
     }

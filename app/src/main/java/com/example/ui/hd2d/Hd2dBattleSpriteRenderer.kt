@@ -40,8 +40,9 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     idleWave: Float = 0f,
     scale: Float = 1f,
     pose: Hd2dRangerAnimPose? = null,
+    suitFormId: String? = null,
 ) {
-    val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef)
+    val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val basePalette = spec.palette
     val resolvedPose = pose ?: when {
         isHit -> Hd2dRangerAnimPose.HIT
@@ -340,19 +341,97 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             run(8, 12, 13 + bob, wrapCol)
             run(9, 11, 14 + bob, MorphinGold)
         }
+        Hd2dChestStyle.JUNGLE_WOLF_GI -> {
+            // Jungle Fury Pai Zhuq martial-arts gi with crisp white wolf trim & claw slash sash
+            run(6, 14, 10 + bob, Color.White)
+            run(8, 12, 11 + bob, palette.deepShadow)
+            run(7, 13, 12 + bob, Color.White)
+            px(10, 12 + bob, Color(0xFFD8B4FE))
+            run(8, 12, 13 + bob, Color.Black)
+            run(7, 13, 14 + bob, palette.highlight)
+        }
+        Hd2dChestStyle.ZEO_KING_SHIELD -> {
+            // Gold Zeo iconic layered golden pyramid chest armor over obsidian undersuit
+            run(6, 14, 10 + bob, MorphinGold)
+            run(7, 13, 11 + bob, Color(0xFFFFF59D))
+            run(8, 12, 12 + bob, MorphinGold)
+            px(10, 12 + bob, Color.White)
+            run(7, 13, 13 + bob, MorphinGold)
+            run(8, 12, 14 + bob, Color(0xFFFFF59D))
+        }
     }
 
     // White Morpher Belt + Golden Buckle (rows 16..17)
-    run(7, 13, 16 + bob, Color.White)
+    run(7, 13, 16 + bob, if (spec.isMetallic) Color(0xFFE0F7FA) else Color.White)
     run(9, 11, 16 + bob, MorphinGold)
     px(10, 16 + bob, Color(0xFFFFF59D))
     run(7, 13, 17 + bob, palette.deepShadow)
 
     // Back Guard Arm & White Glove
-    run(4, 5, 11 + bob, palette.midShadow)
-    run(4, 5, 12 + bob, palette.midShadow)
+    run(4, 5, 11 + bob, if (spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim) MorphinGold else palette.midShadow)
+    run(4, 5, 12 + bob, if (spec.hasDragonArmorCuffs) Color(0xFFFFF59D) else palette.midShadow)
     run(5, 6, 13 + bob, Color.White)
     run(5, 6, 14 + bob, palette.mouthShadow)
+
+    // Alternate Suit Form Structural Overlays (Spikes, SWAT Vest, Metallic Sheen, Spirit Auras)
+    if (spec.hasDragonArmorCuffs) {
+        // Golden Dragon Arm Cuffs & Dagger Holster glint on hip
+        run(14, 15, 11 + bob, MorphinGold)
+        px(6, 15 + bob, MorphinGold)
+        px(6, 16 + bob, Color(0xFF00E676))
+    }
+    if (spec.hasShoulderSpikes) {
+        // Super Dino Mode: jagged obsidian & golden Dino Gem shoulder spikes + glowing ribs
+        px(4, 8 + bob, Color(0xFFFF6E40))
+        px(5, 9 + bob, MorphinGold)
+        px(4, 10 + bob, Color(0xFF141822))
+        px(16, 8 + bob, Color(0xFFFF6E40))
+        px(15, 9 + bob, MorphinGold)
+        px(15, 10 + bob, Color(0xFF141822))
+        px(8, 12 + bob, Color(0xFFFF6E40))
+        px(12, 12 + bob, Color(0xFFFF6E40))
+        px(8, 14 + bob, MorphinGold)
+        px(12, 14 + bob, MorphinGold)
+    }
+    if (spec.hasSwatTacticalVest) {
+        // S.P.D. SWAT Heavy Gunmetal Tactical Chest Rig + Shoulder Comms Antenna
+        run(6, 14, 10 + bob, Color(0xFF263238))
+        run(7, 13, 11 + bob, Color(0xFF37474F))
+        run(7, 13, 12 + bob, Color(0xFF263238))
+        run(8, 12, 13 + bob, Color(0xFF37474F))
+        px(8, 11 + bob, MorphinGold)
+        px(12, 11 + bob, Color(0xFF69F0AE))
+        px(10, 12 + bob, MorphinGold)
+        px(5, 8 + bob, Color(0xFF69F0AE))
+        px(5, 9 + bob, Color(0xFF90A4AE))
+    }
+    if (spec.hasWolfSpiritAura) {
+        // Jungle Master white Pai Zhuq collar + orbiting violet Wolf Spirit chi sparks
+        run(6, 14, 10 + bob, Color.White)
+        run(7, 13, 11 + bob, Color(0xFF7C3AED))
+        px(2, 11 + bob + breathFrame, Color(0xFFC084FC))
+        px(18, 9 + bob - breathFrame, Color(0xFFE9D5FF))
+        px(3, 16 + bob, Color(0xFF9333EA))
+    }
+    if (spec.hasSovereignAura) {
+        // Pyramidis Sovereign cyan-and-gold shoulder fins + radiant Triforian crown aura
+        px(4, 9 + bob, CyberCyan)
+        px(5, 9 + bob, Color(0xFFFFF59D))
+        px(16, 9 + bob, CyberCyan)
+        px(15, 9 + bob, Color(0xFFFFF59D))
+        px(10, 12 + bob, CyberCyan)
+        px(2, 8 + bob + breathFrame, Color(0xFFFFF59D))
+        px(18, 10 + bob - breathFrame, CyberCyan)
+    }
+    if (spec.isMetallic) {
+        // 90s Metallic Armor high-gloss diagonal sheen & animated crystal sparkle motes
+        px(8, 11 + bob, Color.White)
+        px(12, 12 + bob, Color.White)
+        px(9, 14 + bob, palette.highlight)
+        px(3, 6 + bob + breathFrame, Color.White)
+        px(17, 13 + bob - breathFrame, Color(0xFFFFF59D))
+        px(14, 3 + bob, Color.White)
+    }
 
     // --- D. Sculpted Side-Facing Pixel Helmet (rows 2..9) ---
     // Outline
@@ -919,6 +998,29 @@ private fun drawHd2dPixelWeapon(
             px(handX + 3, handY + 1, blade)
             if (isActing) px(handX + 5, handY - 4, glow)
         }
+        Hd2dWeaponStyle.WOLF_MORPHER_CLAW -> {
+            // Purple Wolf gauntlet claw blades
+            px(handX + 1, handY, Color.White)
+            px(handX + 2, handY - 1, palette.highlight)
+            px(handX + 3, handY - 1, glow)
+            px(handX + 4, handY - 2, Color.White)
+            px(handX + 2, handY + 1, glow)
+            px(handX + 3, handY + 1, blade)
+            if (isActing) {
+                px(handX + 5, handY - 3, glow)
+                px(handX + 5, handY, glow)
+            }
+        }
+        Hd2dWeaponStyle.GOLDEN_POWER_STAFF -> {
+            // Triforian Golden Power Staff with Pyramid trident finial
+            for (step in -1..5) {
+                px(handX + step, handY - step, MorphinGold)
+            }
+            px(handX + 5, handY - 6, Color(0xFFFFF59D))
+            px(handX + 6, handY - 5, Color(0xFFFFF59D))
+            px(handX + 6, handY - 6, Color.White)
+            if (isActing) px(handX + 7, handY - 7, glow)
+        }
         else -> {
             // Heroic Power Sword / Shadow Saber / Ninja Katana diagonal blade
             px(handX + 1, handY, MorphinGold)
@@ -942,9 +1044,10 @@ fun Hd2dRangerSpritePreview(
     rangerId: String,
     rangerName: String,
     fallbackDef: RangerDef? = null,
+    suitFormId: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val transition = rememberInfiniteTransition(label = "spritePreview_$rangerId")
+    val transition = rememberInfiniteTransition(label = "spritePreview_${rangerId}_${suitFormId ?: "classic"}")
     val idleWave by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -954,7 +1057,9 @@ fun Hd2dRangerSpritePreview(
         ),
         label = "previewIdleWave",
     )
-    val spec = remember(rangerId, fallbackDef) { Hd2dRangerRegistry.resolve(rangerId, fallbackDef) }
+    val spec = remember(rangerId, fallbackDef, suitFormId) {
+        Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
+    }
 
     Canvas(
         modifier = modifier.semantics {
@@ -986,6 +1091,7 @@ fun Hd2dRangerSpritePreview(
             isAttacking = false,
             idleWave = idleWave,
             scale = scale,
+            suitFormId = suitFormId,
         )
     }
 }

@@ -20,6 +20,8 @@ import com.example.model.AbilityEffectType
 import com.example.model.ArchetypeCatalog
 import com.example.model.ArchetypeMatchupEngine
 import com.example.model.AttackCategory
+import com.example.model.BattleTowerCatalog
+import com.example.model.BattleTowerId
 import com.example.model.BossTransitionTrigger
 import com.example.model.CampaignCatalog
 import com.example.model.Clan
@@ -54,6 +56,7 @@ import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordPassiveBonus
 import com.example.model.ZordSynergyCatalog
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerCrimson
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,10 +93,24 @@ class CombatViewModel : ViewModel() {
     private var activeOwnedZords: List<OwnedZord> = emptyList()
     private var activeDeployedZordDef: ZordDef? = null
     private var activeSquadIds: List<String> = emptyList()
+    private var activeEquippedSuits: Map<String, String> = emptyMap()
     private var vfxCounter = 1L
     private var rangerPhaseSurviving: Int? = null
     private var rangerPhaseTotal: Int? = null
     private var rangerPhaseAvgHp: Float? = null
+
+    private var battleUnitedAttacksUsed = 0
+    private var battleSpecialAttacksUsed = 0
+    private var battleStatusAppliedCount = 0
+    private var battleSupportMovesUsed = 0
+    private var activeTowerFirstClearEligible = false
+
+    private fun resetBattleTelemetry() {
+        battleUnitedAttacksUsed = 0
+        battleSpecialAttacksUsed = 0
+        battleStatusAppliedCount = 0
+        battleSupportMovesUsed = 0
+    }
 
     fun consumeCompletionEvent() {
         _completionEvent.value = null
@@ -164,6 +181,7 @@ class CombatViewModel : ViewModel() {
                             isZord = activeUnit.isZord,
                             isActingNow = true,
                             accentColor = activeUnit.primaryColor,
+                            suitFormId = activeUnit.suitFormId,
                         ),
                     )
                 }
@@ -176,6 +194,7 @@ class CombatViewModel : ViewModel() {
                             isZord = ally.isZord,
                             isActingNow = false,
                             accentColor = ally.primaryColor,
+                            suitFormId = ally.suitFormId,
                         ),
                     )
                 }
@@ -188,6 +207,7 @@ class CombatViewModel : ViewModel() {
                     isZord = enemy.isZord || enemy.isGiant,
                     isActingNow = false,
                     accentColor = enemy.primaryColor,
+                    suitFormId = enemy.suitFormId,
                 )
             }
             allyEntries + enemyEntries
@@ -211,6 +231,7 @@ class CombatViewModel : ViewModel() {
                     isZord = enemy.isZord || enemy.isGiant,
                     isActingNow = idx == 0,
                     accentColor = enemy.primaryColor,
+                    suitFormId = enemy.suitFormId,
                 )
             }
             val nextAllies = aliveAllies.map { (_, ally) ->
@@ -221,6 +242,7 @@ class CombatViewModel : ViewModel() {
                     isZord = ally.isZord,
                     isActingNow = false,
                     accentColor = ally.primaryColor,
+                    suitFormId = ally.suitFormId,
                 )
             }
             enemyEntries + nextAllies
@@ -361,11 +383,14 @@ class CombatViewModel : ViewModel() {
         rangerPhaseSurviving = null
         rangerPhaseTotal = null
         rangerPhaseAvgHp = null
+        activeTowerFirstClearEligible = false
+        resetBattleTelemetry()
         _completionEvent.value = null
 
         val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
             .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
+        activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
         val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
         val squadRangers = cleanSquadIds
@@ -377,6 +402,7 @@ class CombatViewModel : ViewModel() {
                     isAlly = true,
                     gridSlot = formationMap[id] ?: 0,
                     synergy = synergy,
+                    suitFormId = profile.equippedSuits[id],
                 )
             }
 
@@ -470,9 +496,106 @@ class CombatViewModel : ViewModel() {
                 activeZordId = profile.activeZordId,
                 enemyZordId = mission.giantBoss?.id,
                 participatingSquadIds = cleanSquadIds,
+                equippedZordCosmeticId = profile.equippedZordCosmeticId,
+                equippedAbilityVfxId = profile.equippedAbilityVfxId,
                 combatLog = listOf("IT'S MORPHIN TIME! ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote"),
             )
         }
+    }
+
+    fun startBattleTowerFloor(
+        cfg: BattleLaunchConfig.BattleTower,
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+    ) {
+        activeBattleConfig = cfg
+        activeZordId = profile.activeZordId
+        activeCombinedZordId = profile.activeCombinedZordId
+        activeOwnedZords = ownedZords
+        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
+        rangerPhaseSurviving = null
+        rangerPhaseTotal = null
+        rangerPhaseAvgHp = null
+        activeTowerFirstClearEligible = BattleTowerCatalog.milestoneFor(cfg.towerId, cfg.floor)
+            ?.milestoneKey
+            ?.let { it !in profile.claimedTowerMilestones } == true
+        resetBattleTelemetry()
+        _completionEvent.value = null
+
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        activeSquadIds = cleanSquadIds
+        activeEquippedSuits = profile.equippedSuits
+        val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
+        val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
+        val squadRangers = cleanSquadIds.map { id ->
+            val owned = ownedRangers.find { it.rangerId == id }
+            buildRangerUnit(
+                rangerId = id,
+                owned = owned,
+                isAlly = true,
+                gridSlot = formationMap[id] ?: 0,
+                synergy = synergy,
+                suitFormId = profile.equippedSuits[id],
+            )
+        }
+        val (_, _, zordPassive) = buildActiveZordDeployment(
+            zordId = profile.activeZordId,
+            combinedZordId = profile.activeCombinedZordId,
+            ownedZords = ownedZords,
+            squadIds = cleanSquadIds,
+        )
+        val cappedEnemies = cfg.mission.enemies.take(TacticalGridEngine.TOTAL_SLOTS)
+        val enemySlots = TacticalGridEngine.assignEnemySlots(cappedEnemies.size)
+        val enemyUnits = cappedEnemies.mapIndexed { idx, e ->
+            CombatUnit(
+                id = e.id,
+                name = e.name,
+                isAlly = false,
+                isZord = false,
+                isGiant = false,
+                hp = e.hp,
+                maxHp = e.hp,
+                ep = 0,
+                maxEp = 100,
+                atk = e.atk,
+                def = e.def,
+                spd = e.spd,
+                primaryColor = e.color,
+                accentColor = Color.White,
+                enemyTier = e.tier,
+                gridSlot = enemySlots.getOrElse(idx) { idx },
+                archetypeProfile = ArchetypeCatalog.profileForEnemy(e.id, e.name, e.tier),
+            )
+        }
+        val modNote = if (cfg.activeModifierIds.isNotEmpty()) {
+            " • ${cfg.activeModifierIds.size}/3 Modifiers Active"
+        } else ""
+        val hiddenWarning = if (cfg.towerId == BattleTowerId.EXPERT_LORD_ZEDD &&
+            cfg.floor == 50 &&
+            cfg.allThreeModifiersLocked
+        ) {
+            " • EMPEROR TRIAL: Hidden 2nd-Stage Zord Anomaly Detected!"
+        } else ""
+        _battleState.value = BattleState(
+            mode = BattleMode.BATTLE_TOWER,
+            title = "${cfg.towerId.title} • FL ${cfg.floor}",
+            inZordPhase = false,
+            allies = squadRangers,
+            enemies = enemyUnits,
+            activeCombo = synergy.primaryCombo,
+            activePassives = synergy.activePassives,
+            zordPassive = zordPassive,
+            activeZordId = profile.activeZordId,
+            participatingSquadIds = cleanSquadIds,
+            activeModifierIds = cfg.activeModifierIds,
+            towerId = cfg.towerId,
+            towerFloor = cfg.floor,
+            equippedZordCosmeticId = profile.equippedZordCosmeticId,
+            equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            combatLog = listOf("BATTLE TOWER FLOOR ${cfg.floor}!${modNote}$hiddenWarning"),
+        )
     }
 
     fun startPvpBattle(
@@ -483,11 +606,14 @@ class CombatViewModel : ViewModel() {
         activeBattleConfig = BattleLaunchConfig.Pvp(opponent)
         activeZordId = profile.activeZordId
         activeOwnedZord = null
+        activeTowerFirstClearEligible = false
+        resetBattleTelemetry()
         _completionEvent.value = null
 
         val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
             .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
+        activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
         val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
         val allies = cleanSquadIds
@@ -498,6 +624,7 @@ class CombatViewModel : ViewModel() {
                     isAlly = true,
                     gridSlot = formationMap[id] ?: 0,
                     synergy = synergy,
+                    suitFormId = profile.equippedSuits[id],
                 )
             }
 
@@ -562,6 +689,9 @@ class CombatViewModel : ViewModel() {
         activeOwnedZords = ownedZords
         activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
         activeSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        activeEquippedSuits = profile.equippedSuits
+        activeTowerFirstClearEligible = false
+        resetBattleTelemetry()
         _completionEvent.value = null
 
         val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
@@ -693,6 +823,12 @@ class CombatViewModel : ViewModel() {
             moveIndex >= 3 -> AttackCategory.SPECIAL
             else -> AttackCategory.MELEE
         }
+        if (move.isSupport) {
+            battleSupportMovesUsed += 1
+        }
+        if (moveIndex >= 3 && move.epCost >= 30) {
+            battleSpecialAttacksUsed += 1
+        }
 
         viewModelScope.launch {
             val enemies = state.enemies.toMutableList()
@@ -740,10 +876,12 @@ class CombatViewModel : ViewModel() {
                         if (move.statusEffect != null) {
                             nextStatuses.removeAll { it.type == move.statusEffect }
                             nextStatuses.add(ActiveStatus(move.statusEffect, duration))
+                            battleStatusAppliedCount += 1
                         }
                         if (bonus.extraShield) {
                             nextStatuses.removeAll { it.type == StatusEffectType.SHIELD }
                             nextStatuses.add(ActiveStatus(StatusEffectType.SHIELD, 2))
+                            battleStatusAppliedCount += 1
                         }
                         val epDelta = bonus.extraEpGain + archLayer.bonusEpTransfer.coerceAtLeast(0)
                         val addedBarrier = if (archLayer.bonusShieldPercent > 0f) {
@@ -840,10 +978,12 @@ class CombatViewModel : ViewModel() {
                         if (move.statusEffect != null) {
                             nextStatuses.removeAll { it.type == move.statusEffect }
                             nextStatuses.add(ActiveStatus(move.statusEffect, duration))
+                            battleStatusAppliedCount += 1
                         }
                         if (archLayer.bonusArmorBreak) {
                             nextStatuses.removeAll { it.type == StatusEffectType.ARMOR_BREAK }
                             nextStatuses.add(ActiveStatus(StatusEffectType.ARMOR_BREAK, 2))
+                            battleStatusAppliedCount += 1
                         }
                         val epDrain = (-archLayer.bonusEpTransfer).coerceAtLeast(0)
                         enemies[eIdx] = applyDamageWithBarrier(e, disruptDmg).copy(
@@ -940,6 +1080,7 @@ class CombatViewModel : ViewModel() {
                     if (rollStatusInflict(matchup)) {
                         newStatuses.removeAll { it.type == move.statusEffect }
                         newStatuses.add(ActiveStatus(move.statusEffect, move.statusDuration))
+                        battleStatusAppliedCount += 1
                     }
                 }
                 enemies[eIdx] = applyDamageWithBarrier(e, resolvedDmg).copy(
@@ -1077,6 +1218,7 @@ class CombatViewModel : ViewModel() {
         } else {
             checkValidComboAttacks(alivePartyIds).firstOrNull() ?: GameCatalog.fallbackCombo
         }
+        battleUnitedAttacksUsed += 1
 
         viewModelScope.launch {
             val enemies = state.enemies.toMutableList()
@@ -1420,6 +1562,88 @@ class CombatViewModel : ViewModel() {
                 return
             }
 
+            if (!state.inZordPhase &&
+                cfg is BattleLaunchConfig.BattleTower &&
+                cfg.towerId == BattleTowerId.EXPERT_LORD_ZEDD &&
+                cfg.floor == 50 &&
+                cfg.allThreeModifiersLocked &&
+                cfg.activeModifierIds.size == BattleTowerCatalog.MAX_ACTIVE_MODIFIERS
+            ) {
+                rangerPhaseTotal = state.allies.size
+                rangerPhaseSurviving = state.allies.count { it.isAlive }
+                rangerPhaseAvgHp = if (state.allies.isNotEmpty()) {
+                    state.allies.map { it.hp.toFloat() / it.maxHp.coerceAtLeast(1) }.average().toFloat()
+                } else 1f
+                val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
+                    zordId = activeZordId,
+                    combinedZordId = activeCombinedZordId,
+                    ownedZords = activeOwnedZords,
+                    squadIds = activeSquadIds,
+                )
+                activeDeployedZordDef = deployedZordDef
+                val hiddenBoss = BattleTowerCatalog.buildExpertHiddenZordBoss(cfg.activeModifierIds)
+                _battleState.value = state.copy(
+                    inZordPhase = true,
+                    isExpertHiddenZordPhase = true,
+                    hiddenZordTriggered = true,
+                    allies = listOf(activeZord),
+                    enemies = listOf(
+                        CombatUnit(
+                            id = hiddenBoss.id,
+                            name = hiddenBoss.name,
+                            isAlly = false,
+                            isZord = false,
+                            isGiant = true,
+                            hp = hiddenBoss.hp,
+                            maxHp = hiddenBoss.hp,
+                            ep = 0,
+                            maxEp = 100,
+                            atk = hiddenBoss.atk,
+                            def = hiddenBoss.def,
+                            spd = hiddenBoss.spd,
+                            primaryColor = hiddenBoss.color,
+                            accentColor = MorphinGold,
+                            enemyTier = hiddenBoss.tier,
+                            archetypeProfile = ArchetypeCatalog.profileForEnemy(hiddenBoss.id, hiddenBoss.name, hiddenBoss.tier),
+                        ),
+                    ),
+                    zordPassive = zordPassive,
+                    activeZordId = deployedZordDef.id,
+                    enemyZordId = hiddenBoss.id,
+                    activeAllyIndex = 0,
+                    selectedTargetIndex = 0,
+                    isPlayerTurn = true,
+                    isAnimating = false,
+                    activeVfx = null,
+                    combatLog = listOf("HIDDEN ZORD AWAKENED! ${activeZord.name} deploys vs ${hiddenBoss.name}!") + state.combatLog,
+                )
+                return
+            }
+
+            if (state.isExpertHiddenZordPhase) {
+                val zordUnit = state.allies.firstOrNull()
+                val zordName = zordUnit?.name ?: "MEGAZORD"
+                val bossId = state.enemies.firstOrNull()?.id ?: BattleTowerCatalog.EXPERT_HIDDEN_ZORD_BOSS_ID
+                _battleState.value = state.copy(
+                    isAnimating = true,
+                    cinematicFinisherTitle = "$zordName • ECLIPSE OVERDRIVE FINISHER!",
+                    combatLog = listOf("CINEMATIC FINISHER! $zordName shatters Serpentera Eclipse Titan!") + state.combatLog,
+                    activeVfx = CombatVfxState(
+                        id = ++vfxCounter,
+                        kind = VfxKind.ZORD_FINISHER,
+                        attackerId = zordUnit?.id ?: state.activeZordId,
+                        targetIds = listOf(bossId),
+                        primaryColor = MorphinGold,
+                        secondaryColor = CyberCyan,
+                        bannerTitle = "CINEMATIC MEGAZORD FINISHER!",
+                        damageNumbers = mapOf(bossId to 9999),
+                        isCrit = true,
+                    ),
+                )
+                delay(1850L)
+                _battleState.value = _battleState.value?.copy(cinematicFinisherTitle = null)
+            }
+
             finishBattle(victory = true)
             return
         }
@@ -1597,6 +1821,7 @@ class CombatViewModel : ViewModel() {
     fun buildVictoryPresentationSpec(
         participatingIds: List<String>,
         cfg: BattleLaunchConfig,
+        equippedSuits: Map<String, String> = activeEquippedSuits,
     ): VictoryPresentationSpec {
         val cleanIds = participatingIds.distinct().ifEmpty { listOf("mmpr_red") }
         val defs = cleanIds.mapNotNull { GameCatalog.getRanger(it) }
@@ -1621,6 +1846,7 @@ class CombatViewModel : ViewModel() {
         val isBoss = when (cfg) {
             is BattleLaunchConfig.Mission -> cfg.mission.giantBoss != null ||
                 cfg.mission.enemies.any { it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS }
+            is BattleLaunchConfig.BattleTower -> cfg.floor == cfg.towerId.maxFloor || cfg.floor % 10 == 0
             is BattleLaunchConfig.ClanRaid -> true
             is BattleLaunchConfig.Pvp -> false
         }
@@ -1639,6 +1865,7 @@ class CombatViewModel : ViewModel() {
             specialTeamTitle = specialTeamTitle,
             difficultyTier = difficultyTier,
             isBossVictory = isBoss,
+            equippedSuits = equippedSuits,
         )
     }
 
@@ -1649,8 +1876,16 @@ class CombatViewModel : ViewModel() {
             buildVictoryPresentationSpec(
                 participatingIds = state.participatingSquadIds.ifEmpty { activeSquadIds },
                 cfg = cfg,
+                equippedSuits = activeEquippedSuits,
             )
         } else null
+
+        val hadSynergy = state.activePassives.isNotEmpty()
+        val usedZord = state.inZordPhase
+        val bossesKilled = if (victory) {
+            state.enemies.count { it.isGiant || it.enemyTier == OpponentTier.BOSS || it.enemyTier == OpponentTier.GIANT_BOSS }
+                .coerceAtLeast(if (state.hiddenZordTriggered || state.inZordPhase) 1 else 0)
+        } else 0
 
         val summary = when (cfg) {
             is BattleLaunchConfig.Mission -> {
@@ -1706,6 +1941,13 @@ class CombatViewModel : ViewModel() {
                         starsEarned = starsEarned,
                         starCriteriaText = CampaignCatalog.starCriteriaSummary(starsEarned),
                         victoryPresentation = victoryPresentation,
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                        hadActiveSynergy = hadSynergy,
+                        usedZordPhase = usedZord,
+                        bossesDefeatedCount = bossesKilled,
                     )
                 } else {
                     BattleResultSummary(
@@ -1717,6 +1959,77 @@ class CombatViewModel : ViewModel() {
                         passXpEarned = 20,
                         starsEarned = 0,
                         starCriteriaText = CampaignCatalog.starCriteriaSummary(0),
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                    )
+                }
+            }
+            is BattleLaunchConfig.BattleTower -> {
+                val hiddenCleared = victory && state.hiddenZordTriggered && state.isExpertHiddenZordPhase
+                if (victory) {
+                    val rewards = BattleTowerCatalog.previewFloorRewards(
+                        towerId = cfg.towerId,
+                        floor = cfg.floor,
+                        activeModifierIds = cfg.activeModifierIds,
+                        isFirstClearOfMilestone = activeTowerFirstClearEligible,
+                        hiddenZordCleared = hiddenCleared,
+                    )
+                    val shardName = rewards.featuredShardRangerId?.let { GameCatalog.getRanger(it)?.name }
+                    val gemText = if (rewards.gemColor != null && rewards.gemTier != null && rewards.gemAmount > 0) {
+                        "+${rewards.gemAmount} ${rewards.gemColor.label} ${rewards.gemTier.shortLabel} Crystals"
+                    } else null
+                    val cosmeticLabel = if (rewards.unlockedCosmeticId == BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC) {
+                        "Serpentera Eclipse Plate Unlocked"
+                    } else null
+                    BattleResultSummary(
+                        victory = true,
+                        mode = BattleMode.BATTLE_TOWER,
+                        title = if (hiddenCleared) "ECLIPSE TITAN VANQUISHED!" else "FLOOR ${cfg.floor} CLEARED!",
+                        subtitle = rewards.specialSummary.ifBlank { "${cfg.towerId.title} • Advancing to Floor ${(cfg.floor + 1).coerceAtMost(cfg.towerId.maxFloor)}" },
+                        coinsEarned = rewards.coins,
+                        crystalsEarned = rewards.morphinCrystals,
+                        passXpEarned = rewards.passXp,
+                        alloysEarned = rewards.xazordAlloys,
+                        coresEarned = rewards.upgradeCores,
+                        playerXpEarned = 140,
+                        shardTargetName = shardName,
+                        shardAmount = rewards.featuredShardAmount,
+                        gemRewardText = gemText,
+                        victoryPresentation = victoryPresentation,
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                        hadActiveSynergy = hadSynergy,
+                        usedZordPhase = usedZord,
+                        bossesDefeatedCount = bossesKilled + if (hiddenCleared) 1 else 0,
+                        towerHiddenZordTriggered = state.hiddenZordTriggered,
+                        towerHiddenZordDefeated = hiddenCleared,
+                        gridCredsEarned = rewards.gridCreds,
+                        materialXEarned = rewards.materialX,
+                        materialYEarned = rewards.materialY,
+                        materialZEarned = rewards.materialZ,
+                        unlockedCosmeticLabel = cosmeticLabel,
+                    )
+                } else {
+                    val defeatSubtitle = if (cfg.towerId.checkpointInterval <= 0) {
+                        "Standard Tower has zero checkpoints — run resets to Floor 1."
+                    } else {
+                        "Defeated — returning to your saved Floor-${cfg.towerId.checkpointInterval} checkpoint."
+                    }
+                    BattleResultSummary(
+                        victory = false,
+                        mode = BattleMode.BATTLE_TOWER,
+                        title = "TOWER RUN HALTED",
+                        subtitle = defeatSubtitle,
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                        towerHiddenZordTriggered = state.hiddenZordTriggered,
+                        towerHiddenZordDefeated = false,
                     )
                 }
             }
@@ -1732,6 +2045,11 @@ class CombatViewModel : ViewModel() {
                     passXpEarned = if (victory) 80 else 35,
                     ratingDelta = delta,
                     victoryPresentation = victoryPresentation,
+                    unitedAttacksUsed = battleUnitedAttacksUsed,
+                    specialAttacksUsed = battleSpecialAttacksUsed,
+                    statusAppliedCount = battleStatusAppliedCount,
+                    supportMovesUsed = battleSupportMovesUsed,
+                    hadActiveSynergy = hadSynergy,
                 )
             }
             is BattleLaunchConfig.ClanRaid -> {
@@ -1746,6 +2064,7 @@ class CombatViewModel : ViewModel() {
                     passXpEarned = 60,
                     raidDamageDealt = dmg,
                     victoryPresentation = victoryPresentation,
+                    usedZordPhase = true,
                 )
             }
         }
@@ -1784,6 +2103,7 @@ class CombatViewModel : ViewModel() {
         isAlly: Boolean,
         gridSlot: Int = 0,
         synergy: SquadSynergySummary? = null,
+        suitFormId: String? = null,
     ): CombatUnit {
         val def = GameCatalog.getRanger(rangerId) ?: GameCatalog.rangers.first()
         val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
@@ -1841,6 +2161,7 @@ class CombatViewModel : ViewModel() {
             turnEpRegen = mastery.turnEpRegen,
             bonusDamagePct = mastery.bonusDamagePct,
             archetypeProfile = def.archetypeProfile,
+            suitFormId = suitFormId,
         )
     }
 

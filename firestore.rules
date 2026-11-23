@@ -44,30 +44,41 @@ service cloud.firestore {
              data.pvpWins is int && data.pvpWins >= 0 &&
              data.passXp is int && data.passXp >= 0 &&
              data.passPremiumUnlocked is bool &&
-             isValidStringList(data.claimedPassTiers, 60) &&
-             (!('gridCreds' in data) || (data.gridCreds is int && data.gridCreds >= 0)) &&
-             (!('unlockedSuitIds' in data) || isValidStringList(data.unlockedSuitIds, 40)) &&
-             (!('equippedSuits' in data) || (data.equippedSuits is map && data.equippedSuits.size() <= 30)) &&
-             (!('completedPassActs' in data) || isValidStringList(data.completedPassActs, 40)) &&
+             isValidStringList(data.claimedPassTiers, 750) &&
+             data.get('gridCreds', 0) is int && data.get('gridCreds', 0) >= 0 &&
+             isValidStringList(data.get('unlockedSuitIds', []), 150) &&
+             data.get('equippedSuits', {}) is map && data.get('equippedSuits', {}).size() <= 60 &&
+             isValidStringList(data.get('completedPassActs', []), 150) &&
              data.squadIds is list && data.squadIds.size() >= 1 && data.squadIds.size() <= 6 &&
              data.squadIds[0] is string &&
-             (!('squadFormation' in data) || (data.squadFormation is map && data.squadFormation.size() <= 12)) &&
-             (!('colorGems' in data) || (data.colorGems is map && data.colorGems.size() <= 40)) &&
+             data.get('squadFormation', {}) is map && data.get('squadFormation', {}).size() <= 12 &&
+             data.get('colorGems', {}) is map && data.get('colorGems', {}).size() <= 40 &&
              data.activeZordId is string && data.activeZordId.size() <= 64 &&
-             (!('activeCombinedZordId' in data) || (data.activeCombinedZordId is string && data.activeCombinedZordId.size() <= 64)) &&
+             data.get('activeCombinedZordId', '') is string &&
              data.clanId is string && data.clanId.size() <= 128 &&
              data.completedMissions is int && data.completedMissions >= 0 &&
-             (!('missionStars' in data) || (data.missionStars is map && data.missionStars.size() <= 80)) &&
-             (!('claimedChapterChests' in data) || isValidStringList(data.claimedChapterChests, 40)) &&
-             (!('dailyResetKey' in data) || (data.dailyResetKey is string && data.dailyResetKey.size() <= 16)) &&
-             (!('dailyProgress' in data) || (data.dailyProgress is map && data.dailyProgress.size() <= 20)) &&
-             (!('dailyCrystalTrialRuns' in data) || (data.dailyCrystalTrialRuns is map && data.dailyCrystalTrialRuns.size() <= 64)) &&
-             (!('claimedDailyMissionIds' in data) || isValidStringList(data.claimedDailyMissionIds, 12)) &&
-             (!('equippedTitleId' in data) || (data.equippedTitleId is string && data.equippedTitleId.size() <= 48)) &&
-             (!('equippedPlateId' in data) || (data.equippedPlateId is string && data.equippedPlateId.size() <= 48)) &&
-             (!('favoriteRangerId' in data) || (data.favoriteRangerId is string && data.favoriteRangerId.size() <= 64)) &&
-             (!('totalBattlesWon' in data) || (data.totalBattlesWon is int && data.totalBattlesWon >= 0)) &&
+             data.get('missionStars', {}) is map && data.get('missionStars', {}).size() <= 80 &&
+             isValidStringList(data.get('claimedChapterChests', []), 40) &&
+             data.get('dailyResetKey', '') is string &&
+             data.get('dailyProgress', {}) is map && data.get('dailyProgress', {}).size() <= 20 &&
+             data.get('dailyCrystalTrialRuns', {}) is map && data.get('dailyCrystalTrialRuns', {}).size() <= 64 &&
+             isValidStringList(data.get('claimedDailyMissionIds', []), 12) &&
+             data.get('equippedTitleId', '') is string &&
+             data.get('equippedPlateId', '') is string &&
+             data.get('favoriteRangerId', '') is string &&
+             data.get('totalBattlesWon', 0) is int && data.get('totalBattlesWon', 0) >= 0 &&
              data.raidAttacksToday is int && data.raidAttacksToday >= 0 &&
+             data.get('zordMaterials', {}) is map && data.get('zordMaterials', {}).size() <= 10 &&
+             data.get('towerProgress', {}) is map && data.get('towerProgress', {}).size() <= 40 &&
+             isValidStringList(data.get('claimedTowerMilestones', []), 60) &&
+             data.get('activeSeasonPassId', 'general') is string &&
+             data.get('passXpByTrack', {}) is map && data.get('passXpByTrack', {}).size() <= 10 &&
+             data.get('combatStats', {}) is map && data.get('combatStats', {}).size() <= 40 &&
+             isValidStringList(data.get('unlockedCosmeticIds', []), 120) &&
+             data.get('equippedZordCosmeticId', '') is string &&
+             data.get('equippedAbilityVfxId', '') is string &&
+             isValidStringList(data.get('friendUids', []), 50) &&
+             data.get('leaderboardOptIn', true) is bool &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -179,16 +190,19 @@ service cloud.firestore {
                          'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
                          'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
                          'raidAttacksToday',
+                         'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
+                         'activeSeasonPassId', 'passXpByTrack', 'combatStats',
+                         'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
+                         'friendUids', 'leaderboardOptIn',
                          'createdAt', 'updatedAt'
                        ]) &&
                        isValidPlayerProfile(incoming(), userId);
 
       allow update: if isValidId(userId) && isOwner(userId) &&
-                       isValidPlayerProfile(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
-                       incoming().diff(existing()).affectedKeys().hasOnly([
-                         'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
                          'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
                          'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
                          'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
@@ -197,8 +211,13 @@ service cloud.firestore {
                          'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
                          'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
                          'raidAttacksToday',
-                         'updatedAt'
-                       ]);
+                         'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
+                         'activeSeasonPassId', 'passXpByTrack', 'combatStats',
+                         'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
+                         'friendUids', 'leaderboardOptIn',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidPlayerProfile(incoming(), userId);
 
       allow delete: if isValidId(userId) && isOwner(userId);
 
@@ -299,6 +318,52 @@ service cloud.firestore {
                        ]);
 
       allow delete: if isValidId(profileId) && isOwner(profileId);
+    }
+
+    // 2b. Public Global & Friends Leaderboards (No PII)
+    function isValidLeaderboardEntry(data, entryUserId) {
+      return data.userId == entryUserId &&
+             data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 30 &&
+             data.equippedTitleId is string && data.equippedTitleId.size() <= 48 &&
+             data.equippedPlateId is string && data.equippedPlateId.size() <= 48 &&
+             data.favoriteRangerId is string && data.favoriteRangerId.size() <= 64 &&
+             data.highestTowerFloor is int && data.highestTowerFloor >= 0 && data.highestTowerFloor <= 250 &&
+             data.battleTowerScore is int && data.battleTowerScore >= 0 &&
+             data.bossChallengeScore is int && data.bossChallengeScore >= 0 &&
+             data.rangerCombatPower is int && data.rangerCombatPower >= 0 &&
+             data.seasonalRankScore is int && data.seasonalRankScore >= 0 &&
+             data.leaderboardVisible is bool &&
+             data.updatedAtMs is int && data.updatedAtMs >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /leaderboard_entries/{entryUserId} {
+      allow get: if isValidId(entryUserId) && isSignedIn() && (existing().leaderboardVisible == true || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.leaderboardVisible == true || resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(entryUserId) && isOwner(entryUserId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId',
+                         'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore', 'rangerCombatPower',
+                         'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'callsign', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId',
+                         'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore', 'rangerCombatPower',
+                         'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming(), entryUserId);
+
+      allow update: if isValidId(entryUserId) && isOwner(entryUserId) &&
+                       isValidLeaderboardEntry(incoming(), entryUserId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId',
+                         'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore', 'rangerCombatPower',
+                         'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
+                       ]);
+
+      allow delete: if isValidId(entryUserId) && isOwner(entryUserId);
     }
 
     // 3. Social Clans & Team Zord Raid Boss

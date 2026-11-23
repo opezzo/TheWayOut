@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.example.ai.TacticalGridAdvisorViewModel
+import com.example.ai.configureAppCheck
 import com.example.auth.AuthScreen
 import com.example.auth.signOut
 import com.example.combat.BattleLaunchConfig
@@ -62,15 +65,18 @@ import com.example.ui.components.CommandCenterTopHeader
 import com.example.ui.components.CommandNavItem
 import com.example.ui.screens.ActiveCombatScreen
 import com.example.ui.screens.BattlePassScreen
-import com.example.ui.screens.ClanScreen
+import com.example.ui.screens.BattleTowerScreen
 import com.example.ui.screens.CombatScreen
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.InventoryScreen
+import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MorphinLoadingScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RangerDetailScreen
 import com.example.ui.screens.RosterScreen
+import com.example.ui.screens.TacticalAdvisorSheet
+import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RangerSagaTheme
 import com.example.viewmodel.CombatViewModel
@@ -108,6 +114,9 @@ data object InventoryRoute : AppDestination
 data object ClansRoute : AppDestination
 
 @Serializable
+data object LeaderboardRoute : AppDestination
+
+@Serializable
 data object PassRoute : AppDestination
 
 @Serializable
@@ -123,6 +132,7 @@ private data class ShellNavItem(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             RangerSagaTheme {
@@ -229,12 +239,24 @@ private fun RangerSagaShell(
     )
 
     val combatViewModel: CombatViewModel = viewModel(key = "combat_${if (isOfflineMode) "offline" else "cloud"}_$currentUserId")
+    val advisorViewModel: TacticalGridAdvisorViewModel = viewModel(key = "advisor_${if (isOfflineMode) "offline" else "cloud"}_$currentUserId")
 
     val dashboardState by viewModel.dashboardState.collectAsStateWithLifecycle()
     val battleState by combatViewModel.battleState.collectAsStateWithLifecycle()
     val completionEvent by combatViewModel.completionEvent.collectAsStateWithLifecycle()
     val lootOutcome by viewModel.lootOutcome.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val selectedTowerId by viewModel.selectedTowerId.collectAsStateWithLifecycle()
+    val selectedTowerModifiers by viewModel.selectedTowerModifiers.collectAsStateWithLifecycle()
+    var showAdvisorSheet by remember { mutableStateOf(false) }
+    var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
+    var hasEnteredCommandHub by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(hasRequestedPlay, dashboardState) {
+        if (hasRequestedPlay && dashboardState is UiState.Success) {
+            hasEnteredCommandHub = true
+        }
+    }
 
     LaunchedEffect(completionEvent, dashboardState) {
         val event = completionEvent ?: return@LaunchedEffect
@@ -283,6 +305,15 @@ private fun RangerSagaShell(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        if (!hasEnteredCommandHub) {
+            TitleScreen(
+                isInitializing = hasRequestedPlay && dashboardState is UiState.Loading,
+                errorMessage = (dashboardState as? UiState.Error)?.message?.takeIf { hasRequestedPlay },
+                onTapToPlay = { hasRequestedPlay = true },
+                onRetryInit = viewModel::retryInitialization,
+                onSwitchOffline = if (!isOfflineMode) onSwitchToOffline else null,
+            )
+        } else {
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = backStackEntry?.destination
@@ -304,7 +335,7 @@ private fun RangerSagaShell(
                 ShellNavItem(CombatRoute, "combat", "Combat", Icons.Filled.SportsMma),
                 ShellNavItem(EventsRoute, "events", "Events", Icons.Filled.AutoAwesome),
                 ShellNavItem(InventoryRoute, "inventory", "Items", Icons.Filled.Inventory2),
-                ShellNavItem(ClansRoute, "clans", "Clans", Icons.Filled.Groups),
+                ShellNavItem(ClansRoute, "clans", "Towers", Icons.Filled.EmojiEvents),
                 ShellNavItem(ProfileRoute, "profile", "Profile", Icons.Filled.Person),
             )
         }
@@ -312,6 +343,7 @@ private fun RangerSagaShell(
         val commandNavItems = shellItems.map { item ->
             val selected = currentDestination?.hasRoute(item.route::class) == true ||
                 (item.route == RosterRoute && currentDestination?.hasRoute(RangerDetailRoute::class) == true) ||
+                (item.route == ClansRoute && currentDestination?.hasRoute(LeaderboardRoute::class) == true) ||
                 (item.route == CommandRoute && currentDestination?.hasRoute(PassRoute::class) == true)
             CommandNavItem(
                 tag = item.tag,
@@ -401,7 +433,9 @@ private fun RangerSagaShell(
                                                     "battle", "combat" -> navigateToTopLevel(CombatRoute)
                                                     "events" -> navigateToTopLevel(EventsRoute)
                                                     "inventory" -> navigateToTopLevel(InventoryRoute)
-                                                    "clans" -> navigateToTopLevel(ClansRoute)
+                                                    "clans", "towers" -> navigateToTopLevel(ClansRoute)
+                                                    "leaderboard" -> navController.navigate(LeaderboardRoute) { launchSingleTop = true }
+                                                    "advisor" -> showAdvisorSheet = true
                                                     "profile" -> navigateToTopLevel(ProfileRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
                                                 }
@@ -501,32 +535,47 @@ private fun RangerSagaShell(
                                                     launchSingleTop = true
                                                 }
                                             },
+                                            onEquipCosmetics = { zordCosmeticId, abilityVfxId ->
+                                                viewModel.equipCosmetics(
+                                                    zordCosmeticId = zordCosmeticId ?: data.profile.equippedZordCosmeticId,
+                                                    abilityVfxId = abilityVfxId ?: data.profile.equippedAbilityVfxId,
+                                                )
+                                            },
                                         )
                                     }
                                     composable<ClansRoute> {
-                                        ClanScreen(
+                                        BattleTowerScreen(
                                             data = data,
-                                            currentUserId = currentUserId,
-                                            onCreateClan = viewModel::createClan,
-                                            onJoinClan = viewModel::joinClan,
-                                            onLeaveClan = viewModel::leaveClan,
-                                            onSendChat = viewModel::sendClanChat,
-                                            onLaunchClanRaid = { clan ->
-                                                if (combatViewModel.startClanRaidBattle(clan, data.profile, data.zords)) {
-                                                    triggerDeployOverlay("Clan Raid: ${clan.raidBossName}")
-                                                } else {
-                                                    viewModel.showBanner("Raid Boss defeated! Respawn the next Colossus to battle.")
-                                                }
+                                            selectedTowerId = selectedTowerId,
+                                            selectedModifierIds = selectedTowerModifiers,
+                                            onSelectTower = viewModel::selectTower,
+                                            onToggleModifier = viewModel::toggleTowerModifier,
+                                            onLaunchTower = {
+                                                val cfg = viewModel.buildCurrentTowerLaunchConfig(data.profile)
+                                                triggerDeployOverlay("${cfg.towerId.title} • Floor ${cfg.floor}")
+                                                combatViewModel.startBattleTowerFloor(cfg, data.profile, data.rangers, data.zords)
                                             },
-                                            onRespawnRaidBoss = viewModel::respawnRaidBoss,
-                                            onContributeClanZord = viewModel::contributeToClanZord,
-                                            onSignInForClans = onRequestSignIn,
+                                            onOpenLeaderboard = {
+                                                navController.navigate(LeaderboardRoute) { launchSingleTop = true }
+                                            },
+                                            onOpenAdvisor = { showAdvisorSheet = true },
+                                        )
+                                    }
+                                    composable<LeaderboardRoute> {
+                                        LeaderboardScreen(
+                                            data = data,
+                                            onBack = { navController.popBackStack() },
+                                            onPublishLeaderboard = viewModel::publishLeaderboard,
+                                            onSetOptIn = viewModel::setLeaderboardOptIn,
+                                            onAddFriendUid = viewModel::addFriendUid,
+                                            onRemoveFriendUid = viewModel::removeFriendUid,
                                         )
                                     }
                                     composable<PassRoute> {
                                         BattlePassScreen(
                                             data = data,
                                             onBack = { navController.popBackStack() },
+                                            onSetActivePass = viewModel::setActiveSeasonPass,
                                             onClaimRank = viewModel::claimFreePassRank,
                                             onClaimPrestige = viewModel::claimPrestigeRank,
                                             onClaimAct = viewModel::claimPassAct,
@@ -572,6 +621,19 @@ private fun RangerSagaShell(
                 initialSlideIndex = deploySlideCounter,
                 onSkip = { deployTransitionTitle = null },
             )
+        }
+
+        if (showAdvisorSheet) {
+            (dashboardState as? UiState.Success)?.data?.let { data ->
+                TacticalAdvisorSheet(
+                    data = data,
+                    selectedTowerId = selectedTowerId,
+                    selectedModifiers = selectedTowerModifiers,
+                    advisorViewModel = advisorViewModel,
+                    onDismiss = { showAdvisorSheet = false },
+                )
+            }
+        }
         }
     }
 }

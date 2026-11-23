@@ -71,6 +71,9 @@ internal fun categoryAccent(category: PassRewardCategory): Color = when (categor
     PassRewardCategory.GRID_CREDS -> RangerYellow
     PassRewardCategory.CURRENCY -> MorphinGold
     PassRewardCategory.SUPPLY_KEYS -> RangerCrimson
+    PassRewardCategory.ZORD_MATERIALS -> com.example.ui.theme.CyberCyan
+    PassRewardCategory.CRYSTALS -> DragonEmerald
+    PassRewardCategory.COSMETICS -> MorphinGold
 }
 
 internal fun categoryIcon(category: PassRewardCategory): ImageVector = when (category) {
@@ -80,6 +83,9 @@ internal fun categoryIcon(category: PassRewardCategory): ImageVector = when (cat
     PassRewardCategory.GRID_CREDS -> Icons.Filled.Stars
     PassRewardCategory.CURRENCY -> Icons.Filled.Bolt
     PassRewardCategory.SUPPLY_KEYS -> Icons.Filled.Inventory2
+    PassRewardCategory.ZORD_MATERIALS -> Icons.Filled.Shield
+    PassRewardCategory.CRYSTALS -> Icons.Filled.AutoAwesome
+    PassRewardCategory.COSMETICS -> Icons.Filled.Stars
 }
 
 @Composable
@@ -207,7 +213,7 @@ fun FreePassRankCard(
                 }
             }
 
-            // Action row (100% Free Claim + Instant Equip for Alternate Suit Forms)
+            // Action row (Reward Claim + Instant Equip for Alternate Suit Forms)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -234,7 +240,7 @@ fun FreePassRankCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "FREE REWARD CLAIMED",
+                                    text = "REWARD CLAIMED",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = SuccessGreen,
@@ -277,7 +283,7 @@ fun FreePassRankCard(
                                 .testTag("claim_free_tier_${rankDef.rank}"),
                         ) {
                             Text(
-                                text = "CLAIM FREE REWARD",
+                                text = "CLAIM REWARD",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
                             )
@@ -305,7 +311,7 @@ fun FreePassRankCard(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "NEED $remaining MORE STANDING • 100% FREE",
+                                    text = "NEED $remaining MORE STANDING",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
@@ -342,7 +348,7 @@ fun PrestigeCredBannerCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "PRESTIGE CRED RANKS (RANK 16+)",
+                    text = "PRESTIGE CRED RANKS (RANK 201+)",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = MorphinGold,
@@ -355,7 +361,7 @@ fun PrestigeCredBannerCard(
                 )
             }
             Text(
-                text = "Every 100 Standing earned past Rank 15 grants +${status.credRewardPerRank} Grid Creds for Cred Offerings—just like Nightwave Prestige ranks.",
+                text = "Every 100 Standing earned past Rank ${BattlePassCatalog.MAX_BASE_RANK} grants +${status.credRewardPerRank} Grid Creds for the Cred Exchange.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
@@ -380,7 +386,7 @@ fun PrestigeCredBannerCard(
                     text = if (status.unlockedPrestigeRanks > 0) {
                         "Prestige Ranks Earned: ${status.unlockedPrestigeRanks} • All Prestige Creds claimed!"
                     } else {
-                        "Reach 1,600 Standing to unlock your first Prestige Cred Rank."
+                        "Reach ${BattlePassCatalog.MAX_BASE_XP + BattlePassCatalog.XP_PER_RANK} Standing to unlock your first Prestige Cred Rank."
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,

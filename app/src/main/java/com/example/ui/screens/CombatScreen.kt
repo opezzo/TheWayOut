@@ -225,8 +225,8 @@ fun ActiveCombatScreen(
                     scaleX = impactState.impactScale
                     scaleY = impactState.impactScale
                 }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             // 1. Clean Top Navigation & Controls Bar
             Row(
@@ -258,16 +258,20 @@ fun ActiveCombatScreen(
                     )
                     val activeHasAllySupport = state.allies.getOrNull(state.activeAllyIndex)
                         ?.moves?.any { it.isSupport && it.range == MoveRange.ALLY_SINGLE } == true
+                    val headerSubtitle = when {
+                        state.isExpertHiddenZordPhase -> "HIDDEN ZORD BOSS • SERPENTERA ECLIPSE"
+                        state.mode == BattleMode.BATTLE_TOWER -> {
+                            val modText = if (state.activeModifierIds.isNotEmpty()) "${state.activeModifierIds.size}/3 MODS • " else ""
+                            "TOWER FL ${state.towerFloor} • $modText${if (state.inZordPhase) "MEGAZORD" else "TAP TARGET"}"
+                        }
+                        state.inZordPhase -> "MEGAZORD ENGAGEMENT"
+                        activeHasAllySupport -> "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ALLY OR ENEMY"
+                        else -> "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ENEMY TO TARGET"
+                    }
                     Text(
-                        text = if (state.inZordPhase) {
-                            "MEGAZORD ENGAGEMENT"
-                        } else if (activeHasAllySupport) {
-                            "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ALLY OR ENEMY"
-                        } else {
-                            "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ENEMY TO TARGET"
-                        },
+                        text = headerSubtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MorphinGold,
+                        color = if (state.isExpertHiddenZordPhase) RangerCrimson else MorphinGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

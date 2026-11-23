@@ -384,10 +384,7 @@ fun ZordHangarCard(
                     }
 
                     zordPassives.forEach { pDef ->
-                        val tier = ZordMasteryCatalog.passiveTier(owned, pDef.slotIndex)
-                        val isPassiveUnlocked = tier >= 1
-                        val upgradeCost = if (isPassiveUnlocked) ZordMasteryCatalog.passiveUpgradeXazordCost(tier) else null
-                        val canUpgradePassive = isPassiveUnlocked && upgradeCost != null && xazordCrystals >= upgradeCost
+                        val isPassiveUnlocked = unlocked && level >= pDef.unlockRank
 
                         Surface(
                             color = ObsidianVoid.copy(alpha = 0.72f),
@@ -426,14 +423,6 @@ fun ZordHangarCard(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false),
                                         )
-                                        if (isPassiveUnlocked) {
-                                            Text(
-                                                text = "T$tier/${ZordMasteryCatalog.MAX_PASSIVE_TIER}",
-                                                fontSize = 8.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = MorphinGold,
-                                            )
-                                        }
                                     }
                                     Text(
                                         text = pDef.description,
@@ -444,37 +433,17 @@ fun ZordHangarCard(
                                     )
                                 }
 
-                                if (isPassiveUnlocked && upgradeCost != null) {
-                                    OutlinedButton(
-                                        onClick = { onUpgradePassive(pDef.slotIndex) },
-                                        enabled = canUpgradePassive,
-                                        border = BorderStroke(1.dp, if (canUpgradePassive) DragonEmerald else BorderSteel),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("zord_passive_upgrade_${def.id}_${pDef.slotIndex}"),
-                                    ) {
-                                        Text(
-                                            text = "+T • ${upgradeCost} XA",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (canUpgradePassive) DragonEmerald else TextSecondary,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                } else if (isPassiveUnlocked) {
+                                Surface(
+                                    color = if (isPassiveUnlocked) SuccessGreen.copy(alpha = 0.16f) else CommandDeck,
+                                    border = BorderStroke(1.dp, if (isPassiveUnlocked) SuccessGreen.copy(alpha = 0.6f) else BorderSteel),
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
                                     Text(
-                                        text = "MAX T5",
-                                        fontSize = 9.sp,
+                                        text = if (isPassiveUnlocked) "ACTIVE" else "RANK ${pDef.unlockRank}",
+                                        fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = SuccessGreen,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "LOCK",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextSecondary,
+                                        color = if (isPassiveUnlocked) SuccessGreen else TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                     )
                                 }
                             }

@@ -34,6 +34,17 @@
         "dailyProgress": { "type": "object" },
         "claimedDailyMissionIds": { "type": "array" },
         "raidAttacksToday": { "type": "integer" },
+        "zordMaterials": { "type": "object" },
+        "towerProgress": { "type": "object" },
+        "claimedTowerMilestones": { "type": "array" },
+        "activeSeasonPassId": { "type": "string" },
+        "passXpByTrack": { "type": "object" },
+        "combatStats": { "type": "object" },
+        "unlockedCosmeticIds": { "type": "array" },
+        "equippedZordCosmeticId": { "type": "string" },
+        "equippedAbilityVfxId": { "type": "string" },
+        "friendUids": { "type": "array" },
+        "leaderboardOptIn": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },
@@ -109,6 +120,27 @@
       },
       "required": ["userId", "callsign", "level", "pvpRating", "pvpWins", "squadIds", "squadPower", "activeZordId", "activeZordPower", "arenaOpen", "createdAt", "updatedAt"]
     },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII leaderboard rankings across Tower, Boss, Combat, and Seasonal categories",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "callsign": { "type": "string" },
+        "equippedTitleId": { "type": "string" },
+        "equippedPlateId": { "type": "string" },
+        "favoriteRangerId": { "type": "string" },
+        "highestTowerFloor": { "type": "integer" },
+        "battleTowerScore": { "type": "integer" },
+        "bossChallengeScore": { "type": "integer" },
+        "rangerCombatPower": { "type": "integer" },
+        "seasonalRankScore": { "type": "integer" },
+        "leaderboardVisible": { "type": "boolean" },
+        "updatedAtMs": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "callsign", "equippedTitleId", "equippedPlateId", "favoriteRangerId", "highestTowerFloor", "battleTowerScore", "bossChallengeScore", "rangerCombatPower", "seasonalRankScore", "leaderboardVisible", "updatedAtMs", "updatedAt"]
+    },
     "Clan": {
       "title": "Clan",
       "description": "Social Ranger clan and shared team Zord raid boss state",
@@ -168,6 +200,10 @@
     "/pvp_profiles/{profileId}": {
       "schema": { "$ref": "#/entities/PvpProfile" },
       "description": "Public PvP defense squad profiles"
+    },
+    "/leaderboard_entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public Global & Friends-Only Battle Tower and Combat leaderboards"
     },
     "/clans/{clanId}": {
       "schema": { "$ref": "#/entities/Clan" },

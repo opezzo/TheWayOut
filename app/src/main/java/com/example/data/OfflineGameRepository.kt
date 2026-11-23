@@ -3,6 +3,8 @@ package com.example.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.model.BattlePassCatalog
+import com.example.model.BattleTowerCatalog
+import com.example.model.BattleTowerId
 import com.example.model.CampaignCatalog
 import com.example.model.Clan
 import com.example.model.ClanMessage
@@ -12,6 +14,8 @@ import com.example.model.DailyMissionCategory
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
+import com.example.model.LeaderboardEntry
+import com.example.model.LeaderboardValidator
 import com.example.model.LootPodEligibilityPolicy
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MoveProgressionCatalog
@@ -23,12 +27,17 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
+import com.example.model.SeasonPassTrackId
 import com.example.model.SeasonalPodCatalog
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.TacticalGridEngine
+import com.example.model.TowerFloorRewards
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordMaterialCatalog
+import com.example.model.ZordMaterialId
+import com.example.model.ZordUpgradeKind
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,9 +109,12 @@ private data class OfflineProfileDto(
     val supplyKeys: Long = 4L,
     val upgradeCores: Long = 6L,
     val zordAlloys: Long = 5L,
+    val zordMaterials: Map<String, Long> = emptyMap(),
     val pvpRating: Long = 1000L,
     val pvpWins: Long = 0L,
     val passXp: Long = 100L,
+    val activeSeasonPassId: String = "general",
+    val passXpByTrack: Map<String, Long> = emptyMap(),
     val claimedPassTiers: List<String> = emptyList(),
     val gridCreds: Long = 0L,
     val unlockedSuitIds: List<String> = emptyList(),
@@ -123,6 +135,14 @@ private data class OfflineProfileDto(
     val equippedTitleId: String = "title_rookie",
     val equippedPlateId: String = "plate_command_steel",
     val favoriteRangerId: String = "mmpr_red",
+    val unlockedCosmeticIds: List<String> = emptyList(),
+    val equippedZordCosmeticId: String = "",
+    val equippedAbilityVfxId: String = "",
+    val towerProgress: Map<String, String> = emptyMap(),
+    val claimedTowerMilestones: List<String> = emptyList(),
+    val combatStats: Map<String, Long> = emptyMap(),
+    val friendUids: List<String> = emptyList(),
+    val leaderboardOptIn: Boolean = true,
     val totalBattlesWon: Long = 0L,
     val raidAttacksToday: Long = 0L,
 )
@@ -263,6 +283,16 @@ class OfflineGameRepository(
     override fun observeClan(clanId: String): Flow<Clan?> = flowOf(null)
     override fun observeClanMessages(clanId: String): Flow<List<ClanMessage>> = flowOf(emptyList())
 
+    override fun observeLeaderboardEntries(): Flow<List<LeaderboardEntry>> =
+        snapshotFlow.map { snap ->
+            if (snap == null) emptyList()
+            else {
+                val p = snap.profile.toDomain()
+                if (!p.leaderboardOptIn) emptyList()
+                else listOf(LeaderboardValidator.buildPlayerEntry(p, snap.rangers.map { it.toDomain() }))
+            }
+        }
+
     override suspend fun ensurePlayerInitialized(): Result<Unit> = mutex.withLock {
         try {
             val loaded = loadOrCreateSnapshot()
@@ -291,8 +321,9 @@ class OfflineGameRepository(
     }
 
     private fun createInitialSnapshot(): OfflineSaveSnapshot {
+        val excludedStarterIds = SpecialCampaignCatalog.eventRangerIds + LootPodEligibilityPolicy.excludedEventRangerIds
         val starterRangers = GameCatalog.rangers
-            .filter { it.id !in SpecialCampaignCatalog.eventRangerIds }
+            .filter { it.id !in excludedStarterIds }
             .shuffled()
             .take(2)
         val starterIds = starterRangers.map { it.id }
@@ -301,19 +332,23 @@ class OfflineGameRepository(
         val profile = OfflineProfileDto(
             userId = OFFLINE_USER_ID,
             callsign = "OfflineRanger",
+            zordMaterials = ZordMaterialCatalog.starterZordMaterials(),
+            activeSeasonPassId = SeasonPassTrackId.GENERAL.id,
+            passXpByTrack = mapOf(SeasonPassTrackId.GENERAL.id to 100L),
             squadIds = starterIds,
             squadFormation = TacticalGridEngine.normalizeFormation(starterIds, emptyMap()),
             colorGems = MoveProgressionCatalog.starterColorGems(),
             activeZordId = starterZord.id,
             dailyResetKey = DailyMissionCatalog.currentUtcDateKey(),
             favoriteRangerId = starterIds.firstOrNull() ?: "mmpr_red",
+            towerProgress = BattleTowerCatalog.initialProgressMap(),
         )
         val rangers = GameCatalog.rangers.map { ranger ->
             val unlocked = ranger.id in starterIds
             OfflineRangerDto(
                 rangerId = ranger.id,
                 unlocked = unlocked,
-                shards = if (unlocked || ranger.id in SpecialCampaignCatalog.eventRangerIds) 0L else 5L,
+                shards = if (unlocked || ranger.id in excludedStarterIds) 0L else 5L,
             )
         }
         val zords = GameCatalog.zords.map { zord ->
@@ -329,13 +364,14 @@ class OfflineGameRepository(
 
     private fun reconcileCatalogAdditions(existing: OfflineSaveSnapshot): OfflineSaveSnapshot {
         val existingRangerIds = existing.rangers.map { it.rangerId }.toSet()
+        val excludedShardIds = SpecialCampaignCatalog.eventRangerIds + LootPodEligibilityPolicy.excludedEventRangerIds
         val missingRangers = GameCatalog.rangers
             .filter { it.id !in existingRangerIds }
             .map { ranger ->
                 OfflineRangerDto(
                     rangerId = ranger.id,
                     unlocked = false,
-                    shards = if (ranger.id in SpecialCampaignCatalog.eventRangerIds) 0L else 5L,
+                    shards = if (ranger.id in excludedShardIds) 0L else 5L,
                 )
             }
         val existingZordIds = existing.zords.map { it.zordId }.toSet()
@@ -388,6 +424,21 @@ class OfflineGameRepository(
             dailyProgress = baseProgress,
             dailyCrystalTrialRuns = trialRuns,
             claimedDailyMissionIds = claimedIds,
+        )
+    }
+
+    private fun applyActivePassXp(profile: OfflineProfileDto, delta: Long): OfflineProfileDto {
+        val domain = profile.toDomain()
+        val active = BattlePassCatalog.activeTrack(domain)
+        val nextMap = profile.passXpByTrack.toMutableMap()
+        if (!nextMap.containsKey(SeasonPassTrackId.GENERAL.id)) {
+            nextMap[SeasonPassTrackId.GENERAL.id] = profile.passXp.coerceAtLeast(0L)
+        }
+        val nextXp = (BattlePassCatalog.xpForTrack(domain, active) + delta).coerceAtLeast(0L)
+        nextMap[active.id] = nextXp
+        return profile.copy(
+            passXpByTrack = nextMap,
+            passXp = if (active == SeasonPassTrackId.GENERAL) nextXp else (nextMap[SeasonPassTrackId.GENERAL.id] ?: profile.passXp),
         )
     }
 
@@ -530,13 +581,12 @@ class OfflineGameRepository(
             masteryMessage = if (masteryMessage.isNullOrBlank()) gemSummary else "$gemSummary • $masteryMessage"
         }
 
-        var nextProfile = p.copy(
+        val baseNextProfile = p.copy(
             level = updatedLevel,
             xp = remainingXp,
             powerCoins = max(0L, p.powerCoins + effCoins + bonusCoins),
             morphinCrystals = max(0L, p.morphinCrystals + effCrystals + bonusCrystals),
             supplyKeys = max(0L, p.supplyKeys + effKeys),
-            passXp = max(0L, p.passXp + effPassXp),
             zordAlloys = max(0L, p.zordAlloys + effAlloys),
             upgradeCores = max(0L, p.upgradeCores + effCores),
             colorGems = updatedColorGems,
@@ -546,6 +596,7 @@ class OfflineGameRepository(
             dailyResetKey = todayKey,
             dailyCrystalTrialRuns = updatedTrialRuns,
         )
+        var nextProfile = applyActivePassXp(baseNextProfile, effPassXp.toLong())
 
         if (isBattleVictory) {
             val increments = mutableMapOf(DailyMissionCategory.CAMPAIGN_WIN to 1L)
@@ -682,15 +733,21 @@ class OfflineGameRepository(
         val p = snap.profile
         val existingClaimed = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList()
         val existingProgress = if (p.dailyResetKey == todayKey) p.dailyProgress else emptyMap()
-        val nextProfile = p.copy(
-            dailyResetKey = todayKey,
-            dailyProgress = existingProgress,
-            claimedDailyMissionIds = (existingClaimed + def.id).distinct(),
-            passXp = p.passXp + def.passXpReward,
-            upgradeCores = p.upgradeCores + def.upgradeCoresReward,
-            zordAlloys = p.zordAlloys + def.zordAlloysReward,
-            powerCoins = p.powerCoins + def.powerCoinsReward,
-            supplyKeys = p.supplyKeys + def.supplyKeysReward,
+        val nextProfile = applyActivePassXp(
+            applyDailyIncrements(
+                p.copy(
+                    dailyResetKey = todayKey,
+                    dailyProgress = existingProgress,
+                    claimedDailyMissionIds = (existingClaimed + def.id).distinct(),
+                    upgradeCores = p.upgradeCores + def.upgradeCoresReward,
+                    zordAlloys = p.zordAlloys + def.zordAlloysReward,
+                    powerCoins = p.powerCoins + def.powerCoinsReward,
+                    supplyKeys = p.supplyKeys + def.supplyKeysReward,
+                ),
+                emptyMap(),
+                todayKey,
+            ),
+            def.passXpReward.toLong(),
         )
         snap.copy(profile = nextProfile) to
             "Daily Cleared! +${def.passXpReward} Pass XP, +${def.upgradeCoresReward} Cores & +${def.zordAlloysReward} Alloys"
@@ -710,15 +767,17 @@ class OfflineGameRepository(
         val p = snap.profile
         val existingClaimed = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList()
         val existingProgress = if (p.dailyResetKey == todayKey) p.dailyProgress else emptyMap()
-        val nextProfile = p.copy(
-            dailyResetKey = todayKey,
-            dailyProgress = existingProgress,
-            claimedDailyMissionIds = (existingClaimed + crate.id).distinct(),
-            passXp = p.passXp + crate.passXpReward,
-            upgradeCores = p.upgradeCores + crate.upgradeCoresReward,
-            zordAlloys = p.zordAlloys + crate.zordAlloysReward,
-            powerCoins = p.powerCoins + crate.powerCoinsReward,
-            supplyKeys = p.supplyKeys + crate.supplyKeysReward,
+        val nextProfile = applyActivePassXp(
+            p.copy(
+                dailyResetKey = todayKey,
+                dailyProgress = existingProgress,
+                claimedDailyMissionIds = (existingClaimed + crate.id).distinct(),
+                upgradeCores = p.upgradeCores + crate.upgradeCoresReward,
+                zordAlloys = p.zordAlloys + crate.zordAlloysReward,
+                powerCoins = p.powerCoins + crate.powerCoinsReward,
+                supplyKeys = p.supplyKeys + crate.supplyKeysReward,
+            ),
+            crate.passXpReward.toLong(),
         )
         snap.copy(profile = nextProfile) to
             "Daily Bonus Crate Claimed! +${crate.passXpReward} Pass XP, +${crate.upgradeCoresReward} Cores & +${crate.zordAlloysReward} Alloys!"
@@ -740,15 +799,17 @@ class OfflineGameRepository(
         val passXpGain = if (victory) 80L else 35L
         val nowSec = System.currentTimeMillis() / 1000L
 
-        val nextProfile = applyDailyIncrements(
-            p.copy(
-                pvpRating = newRating,
-                pvpWins = newWins,
-                powerCoins = p.powerCoins + coinsReward,
-                morphinCrystals = p.morphinCrystals + crystalsReward,
-                passXp = p.passXp + passXpGain,
+        val nextProfile = applyActivePassXp(
+            applyDailyIncrements(
+                p.copy(
+                    pvpRating = newRating,
+                    pvpWins = newWins,
+                    powerCoins = p.powerCoins + coinsReward,
+                    morphinCrystals = p.morphinCrystals + crystalsReward,
+                ),
+                mapOf(DailyMissionCategory.PVP_MATCH to 1L),
             ),
-            mapOf(DailyMissionCategory.PVP_MATCH to 1L),
+            passXpGain,
         )
         val newLog = OfflinePvpLogDto(
             id = "offline_pvp_${System.currentTimeMillis()}",
@@ -803,7 +864,7 @@ class OfflineGameRepository(
 
         // Strictly 3 rewards per Loot Pod opening while preserving the full existing pool.
         val rollZord = (0..99).random() < if (isMegaPod) 38 else 25
-        val secondaryDraws = listOf("COINS", "CORES", "XAZORD").shuffled().take(2).toSet()
+        val secondaryDraws = listOf("COINS", "CORES", "XAZORD", "GRID_CREDS").shuffled().take(2).toSet()
         val cores = if ("CORES" in secondaryDraws) {
             if (isMegaPod) (4..7).random() else (1..3).random()
         } else 0
@@ -813,17 +874,23 @@ class OfflineGameRepository(
         val coins = if ("COINS" in secondaryDraws) {
             if (isMegaPod) (180..320).random() else (80..150).random()
         } else 0
+        val gridCreds = if ("GRID_CREDS" in secondaryDraws) {
+            if (isMegaPod) (40..75).random() else (15..35).random()
+        } else 0
 
-        val nextProfile = applyDailyIncrements(
-            p.copy(
-                supplyKeys = max(0L, p.supplyKeys - keyCost),
-                morphinCrystals = max(0L, p.morphinCrystals - crystalCost),
-                upgradeCores = p.upgradeCores + cores,
-                zordAlloys = p.zordAlloys + alloys,
-                powerCoins = p.powerCoins + coins,
-                passXp = p.passXp + if (isMegaPod) 45L else 20L,
+        val nextProfile = applyActivePassXp(
+            applyDailyIncrements(
+                p.copy(
+                    supplyKeys = max(0L, p.supplyKeys - keyCost),
+                    morphinCrystals = max(0L, p.morphinCrystals - crystalCost),
+                    upgradeCores = p.upgradeCores + cores,
+                    zordAlloys = p.zordAlloys + alloys,
+                    powerCoins = p.powerCoins + coins,
+                    gridCreds = p.gridCreds + gridCreds,
+                ),
+                mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
             ),
-            mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
+            if (isMegaPod) 45L else 20L,
         )
 
         var nextRangers = snap.rangers
@@ -866,6 +933,9 @@ class OfflineGameRepository(
         if (alloys > 0) {
             rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
         }
+        if (gridCreds > 0) {
+            rewardItems += GameRepository.LootRewardItem("GRID_CREDS", "Grid Creds", "+$gridCreds", "RARE")
+        }
 
         val outcome = GameRepository.LootBoxOutcome(
             podName = if (isMegaPod) "Mega-Grid Pod" else "Morphin Supply Pod",
@@ -876,6 +946,7 @@ class OfflineGameRepository(
             bonusAlloys = alloys,
             bonusCoins = coins,
             rewards = rewardItems.take(3),
+            bonusGridCreds = gridCreds,
         )
 
         snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to outcome
@@ -918,6 +989,7 @@ class OfflineGameRepository(
             add("POWER_COINS" to 26)
             add("UPGRADE_CORES" to 18)
             add("XAZORD_CRYSTALS" to 20)
+            add("GRID_CREDS" to 22)
         }
         val selectedCategories = (listOf(slot1) + pickWeightedDistinctCategories(secondaryPool, 2)).toSet()
 
@@ -926,6 +998,7 @@ class OfflineGameRepository(
         var coins = 0
         var cores = 0
         var alloys = 0
+        var gridCreds = 0
         var crystalSummary = ""
         var weaponSummary = ""
         val nextGems = p.colorGems.toMutableMap()
@@ -1024,17 +1097,25 @@ class OfflineGameRepository(
             rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
         }
 
-        val nextProfile = applyDailyIncrements(
-            p.copy(
-                supplyKeys = max(0L, p.supplyKeys - keyCost),
-                morphinCrystals = max(0L, p.morphinCrystals - crystalCost),
-                upgradeCores = p.upgradeCores + cores,
-                zordAlloys = p.zordAlloys + alloys,
-                powerCoins = p.powerCoins + coins,
-                colorGems = nextGems,
-                passXp = p.passXp + if (useCrystals) 50L else 25L,
+        if ("GRID_CREDS" in selectedCategories) {
+            gridCreds = if (useCrystals) (45..80).random() else (20..40).random()
+            rewardItems += GameRepository.LootRewardItem("GRID_CREDS", "Grid Creds", "+$gridCreds", "RARE")
+        }
+
+        val nextProfile = applyActivePassXp(
+            applyDailyIncrements(
+                p.copy(
+                    supplyKeys = max(0L, p.supplyKeys - keyCost),
+                    morphinCrystals = max(0L, p.morphinCrystals - crystalCost),
+                    upgradeCores = p.upgradeCores + cores,
+                    zordAlloys = p.zordAlloys + alloys,
+                    powerCoins = p.powerCoins + coins,
+                    gridCreds = p.gridCreds + gridCreds,
+                    colorGems = nextGems,
+                ),
+                mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
             ),
-            mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
+            if (useCrystals) 50L else 25L,
         )
 
         val primaryIsZord = rangerShards == 0 && zordShards > 0
@@ -1052,6 +1133,7 @@ class OfflineGameRepository(
             zordShardsGranted = zordShards,
             weaponUpgradeSummary = weaponSummary,
             rewards = rewardItems.take(3),
+            bonusGridCreds = gridCreds,
         )
 
         snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to outcome
@@ -1279,30 +1361,67 @@ class OfflineGameRepository(
                 )
                 snap.copy(profile = nextProfile, zords = nextZords) to Unit
             }
-            "reactor" -> {
-                if (!current.unlocked || current.reactorTier >= 10L) throw IllegalStateException("Max Reactor Tier reached!")
-                val coreCost = current.reactorTier * 3L
-                val alloyCost = current.reactorTier * 2L
-                if (p.upgradeCores < coreCost || p.zordAlloys < alloyCost) {
-                    throw IllegalStateException("Need $coreCost Cores & $alloyCost XAZord Crystals")
-                }
-                val nextZords = updateOrAddZord(snap.zords, current.zordId) { it.copy(reactorTier = it.reactorTier + 1L) }
-                val nextProfile = applyDailyIncrements(
-                    p.copy(upgradeCores = p.upgradeCores - coreCost, zordAlloys = p.zordAlloys - alloyCost),
-                    mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
-                )
-                snap.copy(profile = nextProfile, zords = nextZords) to Unit
-            }
             else -> {
-                if (!current.unlocked || current.chassisTier >= 10L) throw IllegalStateException("Max Chassis Tier reached!")
-                val alloyCost = current.chassisTier * 3L
-                val coinCost = current.chassisTier * 140L
-                if (p.zordAlloys < alloyCost || p.powerCoins < coinCost) {
-                    throw IllegalStateException("Need $alloyCost XAZord Crystals & $coinCost Coins")
+                val upgradeKind = ZordUpgradeKind.entries.find { it.modeKey == mode } ?: ZordUpgradeKind.CHASSIS_ARMOR
+                val zordDef = GameCatalog.getZord(current.zordId)
+                    ?: throw IllegalArgumentException("Unknown Zord")
+                val domainProfile = p.toDomain()
+                val domainOwned = current.toDomain()
+                val preview = ZordMaterialCatalog.buildUpgradePreview(
+                    def = zordDef,
+                    owned = domainOwned,
+                    profile = domainProfile,
+                    squadIds = domainProfile.squadIds,
+                    kind = upgradeKind,
+                )
+                if (!preview.available) {
+                    throw IllegalStateException(preview.reasonIfUnavailable ?: "Upgrade unavailable")
                 }
-                val nextZords = updateOrAddZord(snap.zords, current.zordId) { it.copy(chassisTier = it.chassisTier + 1L) }
+                if (!preview.canAfford) {
+                    val missingParts = buildList {
+                        if (p.powerCoins < preview.requiredCoins) add("${preview.requiredCoins} Coins")
+                        if (p.upgradeCores < preview.requiredCores) add("${preview.requiredCores} Cores")
+                        preview.requiredMaterials.forEach { (mat, req) ->
+                            if ((preview.ownedMaterials[mat] ?: 0L) < req) add("$req ${mat.code}")
+                        }
+                    }
+                    throw IllegalStateException("Need ${missingParts.joinToString(" + ")}")
+                }
+                val nextZords = updateOrAddZord(snap.zords, current.zordId) { z ->
+                    when (upgradeKind) {
+                        ZordUpgradeKind.REACTOR_OVERCLOCK -> z.copy(reactorTier = z.reactorTier + 1L)
+                        ZordUpgradeKind.CHASSIS_ARMOR -> z.copy(chassisTier = z.chassisTier + 1L)
+                        ZordUpgradeKind.INFUSE_X -> {
+                            val cur = ZordMaterialCatalog.infusionCount(domainOwned, ZordMaterialId.X)
+                            z.copy(passiveRanks = z.passiveRanks + ("inf_x" to (cur + 1L)))
+                        }
+                        ZordUpgradeKind.INFUSE_Y -> {
+                            val cur = ZordMaterialCatalog.infusionCount(domainOwned, ZordMaterialId.Y)
+                            z.copy(passiveRanks = z.passiveRanks + ("inf_y" to (cur + 1L)))
+                        }
+                        ZordUpgradeKind.INFUSE_Z -> {
+                            val cur = ZordMaterialCatalog.infusionCount(domainOwned, ZordMaterialId.Z)
+                            z.copy(passiveRanks = z.passiveRanks + ("inf_z" to (cur + 1L)))
+                        }
+                        ZordUpgradeKind.RANK_UP -> z
+                    }
+                }
+                val nextMats = p.zordMaterials.toMutableMap()
+                var nextAlloys = p.zordAlloys
+                preview.requiredMaterials.forEach { (mat, req) ->
+                    if (mat == ZordMaterialId.X_A) {
+                        nextAlloys = max(0L, nextAlloys - req)
+                    } else {
+                        nextMats[mat.key] = max(0L, (nextMats[mat.key] ?: 0L) - req)
+                    }
+                }
                 val nextProfile = applyDailyIncrements(
-                    p.copy(zordAlloys = p.zordAlloys - alloyCost, powerCoins = p.powerCoins - coinCost),
+                    p.copy(
+                        powerCoins = max(0L, p.powerCoins - preview.requiredCoins),
+                        upgradeCores = max(0L, p.upgradeCores - preview.requiredCores),
+                        zordAlloys = nextAlloys,
+                        zordMaterials = nextMats,
+                    ),
                     mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
                 )
                 snap.copy(profile = nextProfile, zords = nextZords) to Unit
@@ -1362,32 +1481,72 @@ class OfflineGameRepository(
         }
     }
 
-    override suspend fun claimFreePassRank(profile: PlayerProfile, rank: Int): Result<String> {
-        val rankDef = BattlePassCatalog.freeRanks.find { it.rank == rank }
-            ?: return Result.failure(IllegalArgumentException("Invalid Morphin Wave rank"))
+    override suspend fun setActiveSeasonPass(profile: PlayerProfile, trackId: SeasonPassTrackId): Result<Unit> =
+        mutateSnapshot { snap ->
+            val p = snap.profile
+            val nextXpMap = p.passXpByTrack.toMutableMap()
+            if (!nextXpMap.containsKey(SeasonPassTrackId.GENERAL.id)) {
+                nextXpMap[SeasonPassTrackId.GENERAL.id] = p.passXp.coerceAtLeast(0L)
+            }
+            snap.copy(
+                profile = p.copy(
+                    activeSeasonPassId = trackId.id,
+                    passXpByTrack = nextXpMap,
+                ),
+            ) to Unit
+        }
+
+    override suspend fun claimFreePassRank(
+        profile: PlayerProfile,
+        rank: Int,
+        trackId: SeasonPassTrackId,
+    ): Result<String> {
+        val rankDef = BattlePassCatalog.ranksForTrack(trackId).find { it.rank == rank }
+            ?: return Result.failure(IllegalArgumentException("Invalid Season Pass rank"))
         return mutateSnapshot { snap ->
             val p = snap.profile
-            if (p.passXp < rankDef.requiredXp) {
-                throw IllegalStateException("Earn ${rankDef.requiredXp - p.passXp} more Standing to reach Rank $rank!")
+            val domain = p.toDomain()
+            val trackXp = BattlePassCatalog.xpForTrack(domain, trackId)
+            if (trackXp < rankDef.requiredXp) {
+                throw IllegalStateException("Earn ${rankDef.requiredXp - trackXp} more Standing on ${trackId.shortLabel} to reach Rank $rank!")
             }
-            val key = "F_$rank"
+            val key = trackId.rankClaimKey(rank)
             if (key in p.claimedPassTiers) {
                 throw IllegalStateException("Rank $rank reward already claimed!")
             }
             val updatedSuits = if (!rankDef.suitFormId.isNullOrBlank() && rankDef.suitFormId !in p.unlockedSuitIds) {
-                (p.unlockedSuitIds + rankDef.suitFormId).take(40)
+                (p.unlockedSuitIds + rankDef.suitFormId).distinct().take(150)
             } else {
                 p.unlockedSuitIds
             }
+            val updatedCosmetics = if (!rankDef.cosmeticId.isNullOrBlank() && rankDef.cosmeticId !in p.unlockedCosmeticIds) {
+                (p.unlockedCosmeticIds + rankDef.cosmeticId).distinct().take(120)
+            } else {
+                p.unlockedCosmeticIds
+            }
+            val nextMats = p.zordMaterials.toMutableMap()
+            if (rankDef.materialX > 0) nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + rankDef.materialX
+            if (rankDef.materialY > 0) nextMats[ZordMaterialId.Y.key] = (nextMats[ZordMaterialId.Y.key] ?: 0L) + rankDef.materialY
+            if (rankDef.materialZ > 0) nextMats[ZordMaterialId.Z.key] = (nextMats[ZordMaterialId.Z.key] ?: 0L) + rankDef.materialZ
+
+            val nextGems = p.colorGems.toMutableMap()
+            if (rankDef.gemColor != null && rankDef.gemTier != null && rankDef.gemAmount > 0) {
+                val gKey = rankDef.gemColor.crystalKey(rankDef.gemTier)
+                nextGems[gKey] = (nextGems[gKey] ?: 0L) + rankDef.gemAmount.toLong()
+            }
+
             val nextProfile = p.copy(
-                claimedPassTiers = (p.claimedPassTiers + key).take(60),
+                claimedPassTiers = (p.claimedPassTiers + key).take(750),
                 powerCoins = p.powerCoins + rankDef.powerCoins,
                 morphinCrystals = p.morphinCrystals + rankDef.morphinCrystals,
                 supplyKeys = p.supplyKeys + rankDef.supplyKeys,
                 upgradeCores = p.upgradeCores + rankDef.upgradeCores,
                 zordAlloys = p.zordAlloys + rankDef.zordAlloys,
+                zordMaterials = nextMats,
+                colorGems = nextGems,
                 gridCreds = p.gridCreds + rankDef.gridCreds,
                 unlockedSuitIds = updatedSuits,
+                unlockedCosmeticIds = updatedCosmetics,
             )
             var nextRangers = snap.rangers
             var nextZords = snap.zords
@@ -1402,21 +1561,34 @@ class OfflineGameRepository(
                     }
                 }
             }
+            if (!rankDef.unlockRangerId.isNullOrBlank()) {
+                val alreadyUnlocked = nextRangers.find { it.rangerId == rankDef.unlockRangerId }?.unlocked == true
+                if (!alreadyUnlocked) {
+                    nextRangers = updateOrAddRanger(nextRangers, rankDef.unlockRangerId) {
+                        it.copy(unlocked = true, level = 1L, stars = 1L, gearTier = 1L)
+                    }
+                }
+            }
             snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to rankDef.title
         }
     }
 
-    override suspend fun claimPrestigeCredRank(profile: PlayerProfile): Result<Int> = mutateSnapshot { snap ->
+    override suspend fun claimPrestigeCredRank(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+    ): Result<Int> = mutateSnapshot { snap ->
         val p = snap.profile
-        val status = BattlePassCatalog.prestigeStatus(p.passXp, p.claimedPassTiers)
+        val domain = p.toDomain()
+        val trackXp = BattlePassCatalog.xpForTrack(domain, trackId)
+        val status = BattlePassCatalog.prestigeStatus(trackXp, p.claimedPassTiers, trackId)
         val nextRank = status.nextClaimableRank
-            ?: throw IllegalStateException("Earn more Standing beyond Rank 15 to unlock Prestige Grid Creds!")
-        if (p.claimedPassTiers.size >= 60) {
+            ?: throw IllegalStateException("Earn more Standing beyond Rank ${BattlePassCatalog.MAX_BASE_RANK} to unlock Prestige Grid Creds!")
+        if (p.claimedPassTiers.size >= 750) {
             throw IllegalStateException("Max season Prestige ranks claimed!")
         }
-        val key = "P_$nextRank"
+        val key = trackId.prestigeClaimKey(nextRank)
         val nextProfile = p.copy(
-            claimedPassTiers = (p.claimedPassTiers + key).take(60),
+            claimedPassTiers = (p.claimedPassTiers + key).take(750),
             gridCreds = p.gridCreds + status.credRewardPerRank,
         )
         snap.copy(profile = nextProfile) to nextRank
@@ -1429,19 +1601,21 @@ class OfflineGameRepository(
         zords: List<OwnedZord>,
     ): Result<Int> {
         val act = BattlePassCatalog.acts.find { it.id == actId }
-            ?: return Result.failure(IllegalArgumentException("Unknown Morphin Wave Act"))
+            ?: return Result.failure(IllegalArgumentException("Unknown Season Pass Challenge"))
         return mutateSnapshot { snap ->
             val domainProfile = snap.profile.toDomain()
             val domainRangers = snap.rangers.map { it.toDomain() }
             val domainZords = snap.zords.map { it.toDomain() }
             val progress = BattlePassCatalog.evaluateActProgress(act, domainProfile, domainRangers, domainZords)
-            if (progress.isClaimed) throw IllegalStateException("Act already claimed!")
+            if (progress.isClaimed) throw IllegalStateException("Challenge already claimed!")
             if (!progress.isCompleted) {
-                throw IllegalStateException("Complete Act objective (${progress.currentCount}/${progress.targetCount}) first!")
+                throw IllegalStateException("Complete objective (${progress.currentCount}/${progress.targetCount}) first!")
             }
-            val nextProfile = snap.profile.copy(
-                completedPassActs = (snap.profile.completedPassActs + act.id).distinct().take(40),
-                passXp = snap.profile.passXp + act.rewardXp,
+            val nextProfile = applyActivePassXp(
+                snap.profile.copy(
+                    completedPassActs = (snap.profile.completedPassActs + act.id).distinct().take(150),
+                ),
+                act.rewardXp.toLong(),
             )
             snap.copy(profile = nextProfile) to act.rewardXp
         }
@@ -1455,14 +1629,27 @@ class OfflineGameRepository(
             if (!offering.suitFormId.isNullOrBlank() && offering.suitFormId in p.unlockedSuitIds) {
                 throw IllegalStateException("Alternate Suit Form already unlocked!")
             }
+            if (!offering.cosmeticId.isNullOrBlank() && offering.cosmeticId in p.unlockedCosmeticIds) {
+                throw IllegalStateException("Cosmetic item already unlocked!")
+            }
             if (p.gridCreds < offering.credCost) {
-                throw IllegalStateException("Need ${offering.credCost} Grid Creds! Earn Creds free from Morphin Wave Ranks.")
+                throw IllegalStateException("Need ${offering.credCost} Grid Creds! Earn Creds from Season Pass Ranks.")
             }
             val updatedSuits = if (!offering.suitFormId.isNullOrBlank()) {
-                (p.unlockedSuitIds + offering.suitFormId).distinct().take(40)
+                (p.unlockedSuitIds + offering.suitFormId).distinct().take(150)
             } else {
                 p.unlockedSuitIds
             }
+            val updatedCosmetics = if (!offering.cosmeticId.isNullOrBlank()) {
+                (p.unlockedCosmeticIds + offering.cosmeticId).distinct().take(120)
+            } else {
+                p.unlockedCosmeticIds
+            }
+            val nextMats = p.zordMaterials.toMutableMap()
+            if (offering.materialX > 0) nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + offering.materialX
+            if (offering.materialY > 0) nextMats[ZordMaterialId.Y.key] = (nextMats[ZordMaterialId.Y.key] ?: 0L) + offering.materialY
+            if (offering.materialZ > 0) nextMats[ZordMaterialId.Z.key] = (nextMats[ZordMaterialId.Z.key] ?: 0L) + offering.materialZ
+
             val nextProfile = p.copy(
                 gridCreds = max(0L, p.gridCreds - offering.credCost),
                 powerCoins = p.powerCoins + offering.powerCoins,
@@ -1470,7 +1657,9 @@ class OfflineGameRepository(
                 supplyKeys = p.supplyKeys + offering.supplyKeys,
                 upgradeCores = p.upgradeCores + offering.upgradeCores,
                 zordAlloys = p.zordAlloys + offering.zordAlloys,
+                zordMaterials = nextMats,
                 unlockedSuitIds = updatedSuits,
+                unlockedCosmeticIds = updatedCosmetics,
             )
             var nextRangers = snap.rangers
             var nextZords = snap.zords
@@ -1507,12 +1696,164 @@ class OfflineGameRepository(
                 throw IllegalArgumentException("Suit Form belongs to a different Ranger")
             }
             if (suitFormId !in p.unlockedSuitIds) {
-                throw IllegalStateException("Unlock ${suitDef.name} in the Free Morphin Wave Pass first!")
+                throw IllegalStateException("Unlock ${suitDef.name} in the Season Pass first!")
             }
             updatedMap[rangerId] = suitFormId
             label = suitDef.name
         }
         snap.copy(profile = p.copy(equippedSuits = updatedMap)) to label
+    }
+
+    override suspend fun recordBattleTowerOutcome(
+        profile: PlayerProfile,
+        towerId: BattleTowerId,
+        floor: Int,
+        victory: Boolean,
+        usedModifierIds: List<String>,
+        hiddenZordTriggered: Boolean,
+        hiddenZordDefeated: Boolean,
+    ): Result<TowerFloorRewards?> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val domain = p.toDomain()
+        val clampedFloor = floor.coerceIn(1, towerId.maxFloor)
+        val snapshot = BattleTowerCatalog.snapshotFor(domain, towerId)
+        val nextProgress = p.towerProgress.toMutableMap()
+        nextProgress.remove("${towerId.key}_start_mods")
+
+        if (!victory) {
+            val resetFloor = if (towerId.checkpointInterval <= 0) {
+                1
+            } else {
+                BattleTowerCatalog.checkpointFloorFor(towerId, snapshot.highestFloor)
+            }
+            nextProgress["${towerId.key}_current"] = resetFloor.toString()
+            return@mutateSnapshot snap.copy(profile = p.copy(towerProgress = nextProgress)) to null
+        }
+
+        val milestone = BattleTowerCatalog.milestoneFor(towerId, clampedFloor)
+        val isFirstClear = milestone != null && milestone.milestoneKey !in p.claimedTowerMilestones
+        val rewards = BattleTowerCatalog.previewFloorRewards(
+            towerId = towerId,
+            floor = clampedFloor,
+            activeModifierIds = usedModifierIds,
+            isFirstClearOfMilestone = isFirstClear,
+            hiddenZordCleared = hiddenZordTriggered && hiddenZordDefeated,
+        )
+
+        val nextCurrent = if (clampedFloor >= towerId.maxFloor) towerId.maxFloor else clampedFloor + 1
+        val nextHighest = maxOf(snapshot.highestFloor, clampedFloor)
+        val nextClears = if (clampedFloor == towerId.maxFloor) snapshot.clearCount + 1 else snapshot.clearCount
+        nextProgress["${towerId.key}_current"] = nextCurrent.toString()
+        nextProgress["${towerId.key}_highest"] = nextHighest.toString()
+        nextProgress["${towerId.key}_clears"] = nextClears.toString()
+
+        val nextClaimedMilestones = if (isFirstClear && milestone != null) {
+            (p.claimedTowerMilestones + milestone.milestoneKey).distinct().take(60)
+        } else {
+            p.claimedTowerMilestones
+        }
+
+        val nextMats = p.zordMaterials.toMutableMap()
+        if (rewards.materialX > 0) nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + rewards.materialX
+        if (rewards.materialY > 0) nextMats[ZordMaterialId.Y.key] = (nextMats[ZordMaterialId.Y.key] ?: 0L) + rewards.materialY
+        if (rewards.materialZ > 0) nextMats[ZordMaterialId.Z.key] = (nextMats[ZordMaterialId.Z.key] ?: 0L) + rewards.materialZ
+
+        val nextGems = p.colorGems.toMutableMap()
+        if (rewards.gemColor != null && rewards.gemTier != null && rewards.gemAmount > 0) {
+            val gKey = rewards.gemColor.crystalKey(rewards.gemTier)
+            nextGems[gKey] = (nextGems[gKey] ?: 0L) + rewards.gemAmount.toLong()
+        }
+
+        val nextCosmetics = if (!rewards.unlockedCosmeticId.isNullOrBlank() && rewards.unlockedCosmeticId !in p.unlockedCosmeticIds) {
+            (p.unlockedCosmeticIds + rewards.unlockedCosmeticId).distinct().take(120)
+        } else {
+            p.unlockedCosmeticIds
+        }
+
+        val nextCombatStats = p.combatStats.toMutableMap()
+        nextCombatStats["tower_floors_cleared"] = (nextCombatStats["tower_floors_cleared"] ?: 0L) + 1L
+        if (hiddenZordTriggered && hiddenZordDefeated) {
+            nextCombatStats["tower_hidden_zord_clears"] = (nextCombatStats["tower_hidden_zord_clears"] ?: 0L) + 1L
+        }
+
+        val nextProfile = applyActivePassXp(
+            p.copy(
+                towerProgress = nextProgress,
+                claimedTowerMilestones = nextClaimedMilestones,
+                powerCoins = p.powerCoins + rewards.coins,
+                morphinCrystals = p.morphinCrystals + rewards.morphinCrystals,
+                gridCreds = p.gridCreds + rewards.gridCreds,
+                upgradeCores = p.upgradeCores + rewards.upgradeCores,
+                zordAlloys = p.zordAlloys + rewards.xazordAlloys,
+                zordMaterials = nextMats,
+                colorGems = nextGems,
+                unlockedCosmeticIds = nextCosmetics,
+                combatStats = nextCombatStats,
+                totalBattlesWon = p.totalBattlesWon + 1L,
+            ),
+            rewards.passXp.toLong(),
+        )
+        var nextRangers = snap.rangers
+        if (!rewards.featuredShardRangerId.isNullOrBlank() && rewards.featuredShardAmount > 0) {
+            nextRangers = updateOrAddRanger(nextRangers, rewards.featuredShardRangerId) {
+                it.copy(shards = it.shards + rewards.featuredShardAmount)
+            }
+        }
+        snap.copy(profile = nextProfile, rangers = nextRangers) to rewards
+    }
+
+    override suspend fun recordCombatTelemetry(
+        profile: PlayerProfile,
+        unitedAttacks: Int,
+        specialAttacks: Int,
+        statusApplied: Int,
+        supportMoves: Int,
+        hadSynergyWin: Boolean,
+        usedZordWin: Boolean,
+        bossesDefeated: Int,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val next = snap.profile.combatStats.toMutableMap()
+        if (unitedAttacks > 0) next["united_attacks"] = (next["united_attacks"] ?: 0L) + unitedAttacks
+        if (specialAttacks > 0) next["special_attacks"] = (next["special_attacks"] ?: 0L) + specialAttacks
+        if (statusApplied > 0) next["status_effects_applied"] = (next["status_effects_applied"] ?: 0L) + statusApplied
+        if (supportMoves > 0) next["support_moves_used"] = (next["support_moves_used"] ?: 0L) + supportMoves
+        if (hadSynergyWin) next["synergy_wins"] = (next["synergy_wins"] ?: 0L) + 1L
+        if (usedZordWin) next["zord_battles_won"] = (next["zord_battles_won"] ?: 0L) + 1L
+        if (bossesDefeated > 0) next["bosses_defeated"] = (next["bosses_defeated"] ?: 0L) + bossesDefeated
+        snap.copy(profile = snap.profile.copy(combatStats = next)) to Unit
+    }
+
+    override suspend fun publishLeaderboardEntry(
+        profile: PlayerProfile,
+        rangers: List<OwnedRanger>,
+    ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun updateLeaderboardSettings(
+        profile: PlayerProfile,
+        rangers: List<OwnedRanger>,
+        friendUids: List<String>,
+        leaderboardOptIn: Boolean,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val cleanFriends = friendUids.distinct().filter { it.isNotBlank() && it != snap.profile.userId }.take(50)
+        snap.copy(
+            profile = snap.profile.copy(
+                friendUids = cleanFriends,
+                leaderboardOptIn = leaderboardOptIn,
+            ),
+        ) to Unit
+    }
+
+    override suspend fun updateCosmeticLoadout(
+        profile: PlayerProfile,
+        zordCosmeticId: String,
+        abilityVfxId: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        snap.copy(
+            profile = snap.profile.copy(
+                equippedZordCosmeticId = zordCosmeticId.take(64),
+                equippedAbilityVfxId = abilityVfxId.take(64),
+            ),
+        ) to Unit
     }
 
     // Multiplayer Clan features require Google Sign-In + cloud connectivity
@@ -1581,9 +1922,12 @@ class OfflineGameRepository(
         supplyKeys = supplyKeys,
         upgradeCores = upgradeCores,
         zordAlloys = zordAlloys,
+        zordMaterials = zordMaterials,
         pvpRating = pvpRating,
         pvpWins = pvpWins,
         passXp = passXp,
+        activeSeasonPassId = activeSeasonPassId,
+        passXpByTrack = passXpByTrack,
         passPremiumUnlocked = false,
         claimedPassTiers = claimedPassTiers,
         gridCreds = gridCreds,
@@ -1606,6 +1950,14 @@ class OfflineGameRepository(
         equippedTitleId = equippedTitleId,
         equippedPlateId = equippedPlateId,
         favoriteRangerId = favoriteRangerId,
+        unlockedCosmeticIds = unlockedCosmeticIds,
+        equippedZordCosmeticId = equippedZordCosmeticId,
+        equippedAbilityVfxId = equippedAbilityVfxId,
+        towerProgress = towerProgress,
+        claimedTowerMilestones = claimedTowerMilestones,
+        combatStats = combatStats,
+        friendUids = friendUids,
+        leaderboardOptIn = leaderboardOptIn,
         totalBattlesWon = totalBattlesWon,
         raidAttacksToday = raidAttacksToday,
     )

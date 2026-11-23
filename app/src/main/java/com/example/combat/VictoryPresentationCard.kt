@@ -89,8 +89,9 @@ fun VictoryPresentationCard(
     }
 
     val canvasHeight = when (spec.difficultyTier) {
-        VictoryDifficultyTier.SPECIAL_TEAM, VictoryDifficultyTier.BOSS -> 158.dp
-        else -> 136.dp
+        VictoryDifficultyTier.SPECIAL_TEAM, VictoryDifficultyTier.BOSS -> 224.dp
+        VictoryDifficultyTier.ELITE -> 204.dp
+        VictoryDifficultyTier.NORMAL -> 192.dp
     }
 
     Surface(
@@ -99,14 +100,14 @@ fun VictoryPresentationCard(
             .testTag("victory_presentation_card"),
         color = ObsidianVoid,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.78f)),
+        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.85f)),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Top Banner Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -149,29 +150,29 @@ fun VictoryPresentationCard(
                         brush = Brush.verticalGradient(
                             colors = listOf(
                                 Color(0xFF0A0F1D),
-                                accentColor.copy(alpha = if (spec.difficultyTier == VictoryDifficultyTier.NORMAL) 0.14f else 0.26f),
+                                accentColor.copy(alpha = if (spec.difficultyTier == VictoryDifficultyTier.NORMAL) 0.16f else 0.28f),
                                 Color(0xFF070A12),
                             ),
                         ),
                     )
 
-                    // Morphin Explosion / Victory Crest rays behind team for Elite/Boss/Special
-                    if (spec.difficultyTier != VictoryDifficultyTier.NORMAL) {
-                        val center = Offset(w * 0.5f, h * 0.44f)
-                        val maxR = min(w, h) * 0.65f
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accentColor.copy(alpha = 0.34f),
-                                    ShadowViolet.copy(alpha = 0.12f),
-                                    Color.Transparent,
-                                ),
-                                center = center,
-                                radius = maxR,
+                    // Morphin Explosion / Victory Crest rays behind team
+                    val center = Offset(w * 0.5f, h * 0.42f)
+                    val maxR = min(w, h) * 0.72f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = if (spec.difficultyTier == VictoryDifficultyTier.NORMAL) 0.22f else 0.36f),
+                                ShadowViolet.copy(alpha = 0.14f),
+                                Color.Transparent,
                             ),
-                            radius = maxR,
                             center = center,
-                        )
+                            radius = maxR,
+                        ),
+                        radius = maxR,
+                        center = center,
+                    )
+                    if (spec.difficultyTier != VictoryDifficultyTier.NORMAL) {
                         val rayCount = if (spec.difficultyTier == VictoryDifficultyTier.SPECIAL_TEAM) 12 else 8
                         for (i in 0 until rayCount) {
                             val angle = (i * 2.0 * PI / rayCount) + burstPhase * 0.5f
@@ -181,35 +182,35 @@ fun VictoryPresentationCard(
                                 color = accentColor.copy(alpha = 0.24f),
                                 start = start,
                                 end = end,
-                                strokeWidth = 3f,
+                                strokeWidth = 3.2f,
                             )
                         }
                     }
 
                     // Victory pedestal floor line & glow
-                    val floorY = h * 0.78f
+                    val floorY = h * 0.80f
                     drawLine(
-                        color = accentColor.copy(alpha = 0.45f),
+                        color = accentColor.copy(alpha = 0.48f),
                         start = Offset(12f, floorY),
                         end = Offset(w - 12f, floorY),
-                        strokeWidth = 2f,
+                        strokeWidth = 2.2f,
                     )
 
                     // Compute V-formation / squad coordinates for ONLY the participating Rangers
                     val count = squadIds.size.coerceIn(1, 6)
                     val spriteScale = when (count) {
-                        1 -> 1.12f
-                        2 -> 0.98f
-                        3 -> 0.90f
-                        4 -> 0.78f
-                        else -> 0.68f
+                        1 -> 1.56f
+                        2 -> 1.38f
+                        3 -> 1.24f
+                        4 -> 1.08f
+                        else -> 0.96f
                     }
                     val horizontalSpan = w * when (count) {
                         1 -> 0f
-                        2 -> 0.38f
-                        3 -> 0.58f
-                        4 -> 0.68f
-                        else -> 0.78f
+                        2 -> 0.40f
+                        3 -> 0.60f
+                        4 -> 0.72f
+                        else -> 0.80f
                     }
                     val startX = w * 0.5f - horizontalSpan * 0.5f
                     val stepX = if (count > 1) horizontalSpan / (count - 1) else 0f
@@ -222,20 +223,35 @@ fun VictoryPresentationCard(
                         val distFromCenter = kotlin.math.abs(idx - midIndex)
                         val x = startX + idx * stepX
                         // Classic sentai V-formation depth: center leader stands slightly forward
-                        val y = h * 0.62f - distFromCenter * (if (count >= 3) 7.5f else 0f)
-                        val leaderBoost = if (distFromCenter < 0.6f) 1.07f else 0.96f
+                        val y = h * 0.56f - distFromCenter * (if (count >= 3) 8f else 0f)
+                        val leaderBoost = if (distFromCenter < 0.6f) 1.06f else 0.96f
+
+                        // Soft vertical spotlight beam behind each hero
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    accentColor.copy(alpha = 0.14f),
+                                    MorphinGold.copy(alpha = 0.18f),
+                                ),
+                                startY = y - 66f * spriteScale,
+                                endY = y + 32f * spriteScale,
+                            ),
+                            topLeft = Offset(x - 24f * spriteScale, y - 66f * spriteScale),
+                            size = Size(48f * spriteScale, 98f * spriteScale),
+                        )
 
                         // Individual glowing Morphin pedestal under boots
                         drawOval(
-                            color = accentColor.copy(alpha = 0.30f),
-                            topLeft = Offset(x - 24f * spriteScale, y + 26f * spriteScale),
-                            size = Size(48f * spriteScale, 10f * spriteScale),
+                            color = accentColor.copy(alpha = 0.34f),
+                            topLeft = Offset(x - 26f * spriteScale, y + 26f * spriteScale),
+                            size = Size(52f * spriteScale, 12f * spriteScale),
                         )
                         drawOval(
-                            color = MorphinGold.copy(alpha = 0.55f),
-                            topLeft = Offset(x - 24f * spriteScale, y + 26f * spriteScale),
-                            size = Size(48f * spriteScale, 10f * spriteScale),
-                            style = Stroke(width = 1.4f),
+                            color = MorphinGold.copy(alpha = 0.65f),
+                            topLeft = Offset(x - 26f * spriteScale, y + 26f * spriteScale),
+                            size = Size(52f * spriteScale, 12f * spriteScale),
+                            style = Stroke(width = 1.6f),
                         )
 
                         val rangerDef = GameCatalog.getRanger(rangerId)
@@ -249,6 +265,7 @@ fun VictoryPresentationCard(
                             idleWave = (wave + idx * 0.18f) % 1f,
                             scale = spriteScale * leaderBoost,
                             pose = Hd2dRangerAnimPose.VICTORY,
+                            suitFormId = spec.equippedSuits[rangerId],
                         )
                     }
                 }

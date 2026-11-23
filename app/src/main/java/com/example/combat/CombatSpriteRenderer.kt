@@ -75,9 +75,9 @@ fun DrawScope.drawActiveTurnSpotlight(
 ) {
     val ringColor = if (isAlly) DragonEmerald else RangerCrimson
     val accentColor = if (isAlly) MorphinGold else Color(0xFFFF6E6E)
-    val baseRadiusX = if (isGiant) 64f else 42f
-    val baseRadiusY = if (isGiant) 22f else 14f
-    val footY = center.y + if (isGiant) 58f else 40f
+    val baseRadiusX = if (isGiant) 70f else 48f
+    val baseRadiusY = if (isGiant) 24f else 15f
+    val footY = center.y + if (isGiant) 62f else 44f
 
     // Vertical soft spotlight cone
     drawRect(
@@ -140,7 +140,7 @@ fun DrawScope.drawTargetLockReticle(
     pulsePhase: Float,
     rotationAngle: Float,
 ) {
-    val radius = (if (isGiant) 58f else 38f) * (0.96f + pulsePhase * 0.08f)
+    val radius = (if (isGiant) 64f else 44f) * (0.96f + pulsePhase * 0.08f)
     val targetY = center.y - (if (isGiant) 6f else 4f)
 
     // Outer dashed-like rotating corner brackets
@@ -218,8 +218,8 @@ fun DrawScope.drawArticulatedCombatUnit(
 ) {
     val archetype = resolveSpriteArchetype(unit)
     // Soft ground shadow
-    val shadowW = if (archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU) 92f else 56f
-    val shadowY = center.y + if (archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU) 54f else 36f
+    val shadowW = if (archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU) 104f else 64f
+    val shadowY = center.y + if (archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU) 58f else 40f
     drawOval(
         color = Color.Black.copy(alpha = 0.52f),
         topLeft = Offset(center.x - shadowW / 2f, shadowY),
@@ -236,6 +236,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             pose = rangerPose,
+            suitFormId = unit.suitFormId,
         )
         CombatSpriteArchetype.ALLY_MEGAZORD -> drawHeroicMegazord(
             center = center,

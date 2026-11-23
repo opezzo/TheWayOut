@@ -40,7 +40,12 @@ object LootPodEligibilityPolicy {
      * for Ninjor and In Space Silver so future refactors cannot accidentally leak them into pods.
      */
     val excludedEventRangerIds: Set<String>
-        get() = SpecialCampaignCatalog.eventRangerIds + setOf("mmpr_ninjor", "in_space_silver")
+        get() = SpecialCampaignCatalog.eventRangerIds + setOf(
+            "mmpr_ninjor",
+            "in_space_silver",
+            "jungle_purple",
+            "zeo_gold",
+        )
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
         if (rangerId in excludedEventRangerIds) return false
@@ -129,6 +134,24 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_shogun_megazord",
             crystalColors = listOf(GemColor.GOLD, GemColor.RED, GemColor.BLUE, GemColor.YELLOW, GemColor.BLACK),
             accentColor = CyberCyan,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.JUNGLE_FURY,
+            id = "pod_jungle_fury",
+            name = "Jungle Fury Spirit Pod",
+            subtitle = "Obsidian & Crimson Crystals • Animal Spirit Forge Gear • Dino Megazord Shards (Wolf via Tower)",
+            signatureZordId = "zord_dino_megazord",
+            crystalColors = listOf(GemColor.BLACK, GemColor.RED, GemColor.BLUE),
+            accentColor = ShadowViolet,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.ZEO,
+            id = "pod_zeo",
+            name = "Zeo Crystal Relay Pod",
+            subtitle = "Aurelia Gold & Cobalt Crystals • Triforian Vault Cores • Solaris Titan Shards (Gold via Tower)",
+            signatureZordId = "zord_solaris_titan",
+            crystalColors = listOf(GemColor.GOLD, GemColor.RED, GemColor.BLUE, GemColor.GREEN),
+            accentColor = MorphinGold,
         ),
     )
 

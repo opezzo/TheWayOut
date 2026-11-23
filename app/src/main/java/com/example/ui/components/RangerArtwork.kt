@@ -59,6 +59,7 @@ fun RangerPortraitThumbnail(
     size: Dp = 56.dp,
     locked: Boolean = false,
     fallbackDef: RangerDef? = null,
+    suitFormId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(12.dp)
@@ -76,6 +77,7 @@ fun RangerPortraitThumbnail(
             locked = locked,
             animated = false,
             compact = true,
+            suitFormId = suitFormId,
             modifier = Modifier
                 .fillMaxSize()
                 .clip(shape),
