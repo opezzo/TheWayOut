@@ -48,6 +48,8 @@ data class ZordPassiveTotals(
     val spdBonus: Int,
     val chargePerTurn: Int,
     val finisherBonusPct: Float,
+    val duplicateShards: Long = 0L,
+    val shardBoostPct: Int = 0,
 )
 
 enum class ZordCollectionStatus(val label: String) {
@@ -68,6 +70,14 @@ object ZordCollectionCatalog {
     private val zordCategoryIds: Set<String> = setOf(
         "zord_dragonzord",
         "zord_white_falcon",
+        "zord_turbo_red_lightning",
+        "zord_turbo_mountain_blaster",
+        "zord_turbo_desert_thunder",
+        "zord_turbo_dune_star",
+        "zord_turbo_wind_chaser",
+        "zord_robo_racer",
+        "zord_crimson_beetle",
+        "zord_navy_beetle",
     )
 
     fun categoryFor(zordId: String): ZordCollectionCategory =
@@ -695,20 +705,86 @@ object ZordMasteryCatalog {
                 baseFinisherBonusPct = 0.15f,
             ),
         ),
+        "zord_turbo_red_lightning" to listOf(
+            ZordPassiveAbilityDef("zp_tred_25", "zord_turbo_red_lightning", 0, 25, "Turbocharger Intake", "Supercharges ignition speed (+8 SPD, +4 Charge/turn).", RangerCrimson, baseSpdBonus = 8, baseChargePerTurn = 4),
+            ZordPassiveAbilityDef("zp_tred_50", "zord_turbo_red_lightning", 1, 50, "Crimson Aero Frame", "Reinforces lightweight chassis (+8% HP, +8% ATK).", MorphinGold, baseHpBonusPct = 0.08f, baseAtkBonusPct = 0.08f),
+            ZordPassiveAbilityDef("zp_tred_75", "zord_turbo_red_lightning", 2, 75, "Headlight Overdrive Optics", "Boosts beam output (+12% ATK, +10% Finisher).", CyberCyan, baseAtkBonusPct = 0.12f, baseFinisherBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_tred_100", "zord_turbo_red_lightning", 3, 100, "Red Lightning Apex Ignition", "Peak Turbo Redline (+14% ATK, +10% HP, +10 SPD, +15% Finisher).", RangerCrimson, baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.14f, baseSpdBonus = 10, baseFinisherBonusPct = 0.15f),
+        ),
+        "zord_turbo_mountain_blaster" to listOf(
+            ZordPassiveAbilityDef("zp_tblue_25", "zord_turbo_mountain_blaster", 0, 25, "4x4 All-Terrain Hull", "Thickened bumper plating (+9% DEF, +7% HP).", RangerBlue, baseHpBonusPct = 0.07f, baseDefBonusPct = 0.09f),
+            ZordPassiveAbilityDef("zp_tblue_50", "zord_turbo_mountain_blaster", 1, 50, "Hydraulic Suspension Drive", "Boosts response tempo (+6 SPD, +5 Charge/turn).", CyberCyan, baseSpdBonus = 6, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_tblue_75", "zord_turbo_mountain_blaster", 2, 75, "Cobalt Siren Capacitors", "Enhances turret fire (+11% ATK, +10% Finisher).", MorphinGold, baseAtkBonusPct = 0.11f, baseFinisherBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_tblue_100", "zord_turbo_mountain_blaster", 3, 100, "Mountain Blaster Overload", "Peak 4x4 momentum (+13% HP, +13% ATK, +10% DEF, +14% Finisher).", RangerBlue, baseHpBonusPct = 0.13f, baseAtkBonusPct = 0.13f, baseDefBonusPct = 0.10f, baseFinisherBonusPct = 0.14f),
+        ),
+        "zord_turbo_desert_thunder" to listOf(
+            ZordPassiveAbilityDef("zp_tgreen_25", "zord_turbo_desert_thunder", 0, 25, "Dune-Grade Bulkhead", "Heavy emerald hull armor (+10% DEF, +8% HP).", DragonEmerald, baseHpBonusPct = 0.08f, baseDefBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_tgreen_50", "zord_turbo_desert_thunder", 1, 50, "Diesel-Grid Generator", "Steady power flow (+5 Charge/turn, +6% ATK).", MorphinGold, baseAtkBonusPct = 0.06f, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_tgreen_75", "zord_turbo_desert_thunder", 2, 75, "Siege Rail Stabilizer", "Improves cannon impact (+11% ATK, +11% Finisher).", CyberCyan, baseAtkBonusPct = 0.11f, baseFinisherBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_tgreen_100", "zord_turbo_desert_thunder", 3, 100, "Desert Fortress Juggernaut", "Peak siege armor (+16% HP, +14% DEF, +12% ATK, +12% Finisher).", DragonEmerald, baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.12f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.12f),
+        ),
+        "zord_turbo_dune_star" to listOf(
+            ZordPassiveAbilityDef("zp_tyellow_25", "zord_turbo_dune_star", 0, 25, "Sandstorm Tread Traction", "Accelerates flank agility (+7 SPD, +4 Charge/turn).", MorphinGold, baseSpdBonus = 7, baseChargePerTurn = 4),
+            ZordPassiveAbilityDef("zp_tyellow_50", "zord_turbo_dune_star", 1, 50, "Solar Frame Reinforcement", "Balances durability and offense (+8% HP, +9% ATK).", RangerCrimson, baseHpBonusPct = 0.08f, baseAtkBonusPct = 0.09f),
+            ZordPassiveAbilityDef("zp_tyellow_75", "zord_turbo_dune_star", 2, 75, "Foglight Lens Overclock", "Amplifies beam heat (+11% ATK, +11% Finisher).", CyberCyan, baseAtkBonusPct = 0.11f, baseFinisherBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_tyellow_100", "zord_turbo_dune_star", 3, 100, "Dune Star Apex Drift", "Peak kinetic turbo surge (+14% ATK, +10% HP, +9 SPD, +14% Finisher).", MorphinGold, baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.14f, baseSpdBonus = 9, baseFinisherBonusPct = 0.14f),
+        ),
+        "zord_turbo_wind_chaser" to listOf(
+            ZordPassiveAbilityDef("zp_tpink_25", "zord_turbo_wind_chaser", 0, 25, "Spoiler Downforce Matrix", "Maximizes pursuit velocity (+9 SPD, +4 Charge/turn).", Color(0xFFF43F5E), baseSpdBonus = 9, baseChargePerTurn = 4),
+            ZordPassiveAbilityDef("zp_tpink_50", "zord_turbo_wind_chaser", 1, 50, "Slipstream Targeting Array", "Sharpens ranged accuracy (+10% ATK, +6% DEF).", CyberCyan, baseAtkBonusPct = 0.10f, baseDefBonusPct = 0.06f),
+            ZordPassiveAbilityDef("zp_tpink_75", "zord_turbo_wind_chaser", 2, 75, "Rose Sonic Thrusters", "Boosts burst output (+12% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.12f, baseFinisherBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_tpink_100", "zord_turbo_wind_chaser", 3, 100, "Wind Chaser Mach Apex", "Peak Mach-speed precision (+15% ATK, +10% HP, +10 SPD, +15% Finisher).", Color(0xFFF43F5E), baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.15f, baseSpdBonus = 10, baseFinisherBonusPct = 0.15f),
+        ),
+        "zord_turbo_megazord" to listOf(
+            ZordPassiveAbilityDef("zp_tmega_25", "zord_turbo_megazord", 0, 25, "Five-Turbo Key Ignition", "Synchronizes all 5 Turbo engines (+8% HP, +6 SPD, +5 Charge/turn).", RangerCrimson, baseHpBonusPct = 0.08f, baseSpdBonus = 6, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_tmega_50", "zord_turbo_megazord", 1, 50, "Turbo Shield Barrier Core", "Reinforces frontline defense (+12% DEF, +8% HP).", RangerBlue, baseHpBonusPct = 0.08f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_tmega_75", "zord_turbo_megazord", 2, 75, "Turbo Saber Gyroscope", "Accelerates blade rotation (+13% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_tmega_100", "zord_turbo_megazord", 3, 100, "Grand Turbo Spinout Overdrive", "Peak Turbo Megazord resonance (+15% HP, +15% ATK, +12% DEF, +16% Finisher).", CyberCyan, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.15f, baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.16f),
+        ),
+        "zord_robo_racer" to listOf(
+            ZordPassiveAbilityDef("zp_roboracer_25", "zord_robo_racer", 0, 25, "Intergalactic Siren Pursuit", "Engages pursuit thrusters (+8 SPD, +5 Charge/turn).", CyberCyan, baseSpdBonus = 8, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_roboracer_50", "zord_robo_racer", 1, 50, "Centurion Riot Plating", "Armored law-enforcement hull (+12% DEF, +10% HP).", RangerBlue, baseHpBonusPct = 0.10f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_roboracer_75", "zord_robo_racer", 2, 75, "Robo Blaster Overcharge", "Supercharges sidearm cannon (+14% ATK, +13% Finisher).", MorphinGold, baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.13f),
+            ZordPassiveAbilityDef("zp_roboracer_100", "zord_robo_racer", 3, 100, "Millennium Battle Mode", "Full Galactic Law authority (+14% HP, +16% ATK, +12% DEF, +16% Finisher).", CyberCyan, baseHpBonusPct = 0.14f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.16f),
+        ),
+        "zord_crimson_beetle" to listOf(
+            ZordPassiveAbilityDef("zp_cbeetle_25", "zord_crimson_beetle", 0, 25, "Crimson Carapace Thrusters", "High-velocity horned beetle drive (+8 SPD, +5 Charge/turn).", Color(0xFF991B1B), baseSpdBonus = 8, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_cbeetle_50", "zord_crimson_beetle", 1, 50, "Thunder Horn Volt Capacitor", "Amplifies ramming voltage (+11% ATK, +8% HP).", MorphinGold, baseHpBonusPct = 0.08f, baseAtkBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_cbeetle_75", "zord_crimson_beetle", 2, 75, "Twin Laser Carapace Array", "Superheats dorsal thunder cannons (+13% ATK, +12% Finisher).", RangerCrimson, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_cbeetle_100", "zord_crimson_beetle", 3, 100, "Crimson Insectizord Apex", "Maximum Thunder Academy assault surge (+14% HP, +16% ATK, +10% DEF, +15% Finisher).", Color(0xFF991B1B), baseHpBonusPct = 0.14f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.10f, baseFinisherBonusPct = 0.15f),
+        ),
+        "zord_navy_beetle" to listOf(
+            ZordPassiveAbilityDef("zp_nbeetle_25", "zord_navy_beetle", 0, 25, "Stag Pincer Heavy Bulkhead", "Armored cobalt mandible plating (+10% DEF, +9% HP).", RangerBlue, baseHpBonusPct = 0.09f, baseDefBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_nbeetle_50", "zord_navy_beetle", 1, 50, "Megavolt Dorsal Conduit", "Feeds steady thunder charge (+6 SPD, +5 Charge/turn).", CyberCyan, baseSpdBonus = 6, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_nbeetle_75", "zord_navy_beetle", 2, 75, "Twin Turret Siege Targeting", "Lock-on artillery calibration (+12% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.12f, baseFinisherBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_nbeetle_100", "zord_navy_beetle", 3, 100, "Navy Beetlezord Sovereign", "Peak Thunder Academy heavy siege core (+15% HP, +14% ATK, +14% DEF, +15% Finisher).", RangerBlue, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.14f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.15f),
+        ),
     )
 
     fun passivesFor(zordId: String): List<ZordPassiveAbilityDef> =
         passivesByZord[zordId] ?: passivesByZord.getValue("zord_dino_megazord")
 
     /**
-     * Evaluates cumulative stat bonuses from all unlocked Zord Passives and their excess XAZord Crystal tier ranks
-     * (Tier 1 = 1.00x .. Tier 5 = 2.00x).
+     * Continuous, uncapped duplicate-shard passive scaling strictly tied to THIS Zord's own shards.
+     * Every duplicate shard held after unlocking continuously strengthens all unlocked Zord passives
+     * (+1.5% passive potency per duplicate shard, with zero artificial tier cap and zero cross-Zord spillover).
+     */
+    fun duplicateShardPassiveScale(owned: OwnedZord?): Float {
+        if (owned == null || !owned.unlocked || owned.shards <= 0L) return 1.0f
+        return 1.0f + (owned.shards.toFloat() * 0.015f)
+    }
+
+    /**
+     * Evaluates cumulative stat bonuses from all unlocked Zord Passives, their XAZord Crystal tier ranks
+     * (Tier 1 = 1.00x .. Tier 5 = 2.00x), and continuous duplicate-shard strengthening from matching shards.
      */
     fun evaluatePassives(zordId: String, owned: OwnedZord?): ZordPassiveTotals {
         if (owned == null || !owned.unlocked) {
-            return ZordPassiveTotals(0, 0, 0f, 0f, 0f, 0, 0, 0f)
+            return ZordPassiveTotals(0, 0, 0f, 0f, 0f, 0, 0, 0f, 0L, 0)
         }
         val passives = passivesFor(zordId)
+        val shardScale = duplicateShardPassiveScale(owned)
+        val shardBoostPct = ((shardScale - 1.0f) * 100f).roundToInt()
 
         var unlockedCount = 0
         var totalTiers = 0
@@ -724,7 +800,7 @@ object ZordMasteryCatalog {
             if (tier >= 1) {
                 unlockedCount += 1
                 totalTiers += tier
-                val mult = 1.0f + (tier - 1) * 0.25f
+                val mult = (1.0f + (tier - 1) * 0.25f) * shardScale
                 hpPct += def.baseHpBonusPct * mult
                 atkPct += def.baseAtkBonusPct * mult
                 defPct += def.baseDefBonusPct * mult
@@ -742,6 +818,8 @@ object ZordMasteryCatalog {
             spdBonus = spd,
             chargePerTurn = charge,
             finisherBonusPct = finisherPct,
+            duplicateShards = owned.shards.coerceAtLeast(0L),
+            shardBoostPct = shardBoostPct,
         )
     }
 }
@@ -843,6 +921,52 @@ object ZordCombinationCatalog {
                 description = "Soars aloft on radiant white wings to cleave giant foes with the incandescent Fire Saber.",
             ),
             loreNote = "Canonical Ninja Zord combination: White Falconzord docks to Shogun Megazord's back once both Zords reach Rank 100.",
+        ),
+        ZordCombinationDef(
+            id = "combo_ninja_thunder_megazord",
+            name = "Thunder Megazord",
+            subtitle = "Crimson Beetle Zord + Navy Beetle Zord • Rank 100 Combined Megazord",
+            requiredZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle"),
+            requiredRank = ZordMasteryCatalog.MAX_ZORD_RANK,
+            season = RangerSeason.NINJA_STORM,
+            primaryColor = Color(0xFF991B1B),
+            accentColor = Color(0xFF1D4ED8),
+            role = "Thunder Academy Megazord",
+            combinedHpMultiplier = 1.34f,
+            combinedAtkMultiplier = 1.38f,
+            combinedDefMultiplier = 1.32f,
+            bonusSpd = 14,
+            bonusChargePerTurn = 9,
+            physicalStrike = ZordSkill(
+                name = "Thunder Megazord Horn Crusher",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.32f,
+                breaksGuard = true,
+                description = "Armored beetle-crest ram shattering Kaiju Guard (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Twin Beetle Megavolt Barrage",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 2.02f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Fires crimson and cobalt lightning beams from twin shoulder cannons.",
+            ),
+            finisher = ZordSkill(
+                name = "Thunder Storm Beetle Cleave!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.50f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Ignites the Thunder Power Sphere and delivers a colossal twin-beetle megavolt finisher!",
+            ),
+            loreNote = "Canonical Ninja Storm combination: Crimson Beetle Zord and Navy Beetle Zord combine into the Thunder Megazord at Rank 100 without ever consuming or disabling either individual Zord.",
         ),
     )
 

@@ -45,57 +45,59 @@ data class WeaponComputedStats(
 )
 
 /**
- * Complete Signature Weapon catalog for all 18 Rangers.
- * Weapons upgrade from Rank 1 to Rank 5 using Power Coins and the Ranger's same-color
- * Crystals (Small -> Medium -> Large -> Super Charged) farmed in Events or Seasonal Pods.
+ * Complete Signature Weapon catalog for all 39 Rangers.
+ * Expanded to Max Level 50 while preserving all existing player weaponRank investments (Lv.1..20+).
+ * - Lv. 5: Unlocks Independent Weapon Ability (upgrades at Lv. 20 & Lv. 40)
+ * - Lv. 10 / 20 / 30 / 40: Unlocks Selectable Core Move Enhancements (equip up to 2)
+ * - Lv. 50: Unlocks Ranger's unique Level 50 Ultimate Attack & Full-Screen Cinematic
  */
 object SignatureWeaponCatalog {
-    const val MAX_WEAPON_RANK: Int = 20
+    const val MAX_WEAPON_RANK: Int = 50
 
     /**
-     * Rank 1 -> Rank 20 weapon forging curve using Power Coins and the Ranger's same-color Crystals:
-     * Ranks 2..5: Small Crystals
-     * Ranks 6..10: Medium Crystals
-     * Ranks 11..15: Large Crystals
-     * Ranks 16..20: Super Charged Crystals
+     * Level 1 -> Level 50 Signature Weapon forging curve using Power Coins and color-aligned Crystals:
+     * - Lv.  2..12: Small Crystals
+     * - Lv. 13..25: Medium Crystals
+     * - Lv. 26..38: Large Crystals
+     * - Lv. 39..50: Super Charged Crystals
      */
     fun costForNextRank(currentRank: Int): WeaponUpgradeCost? {
         if (currentRank < 1 || currentRank >= MAX_WEAPON_RANK) return null
         val target = currentRank + 1
         return when (target) {
-            in 2..5 -> WeaponUpgradeCost(
+            in 2..12 -> WeaponUpgradeCost(
                 targetRank = target,
-                powerCoins = 200L + (target - 2) * 100L,
+                powerCoins = 180L + (target - 2) * 65L,
                 gemTier = GemTier.SMALL,
-                gemAmount = 2L + (target - 2) / 2L,
+                gemAmount = 1L + (target - 2) / 3L,
             )
-            in 6..10 -> WeaponUpgradeCost(
+            in 13..25 -> WeaponUpgradeCost(
                 targetRank = target,
-                powerCoins = 560L + (target - 6) * 150L,
+                powerCoins = 900L + (target - 13) * 110L,
                 gemTier = GemTier.MEDIUM,
-                gemAmount = 2L + (target - 6) / 2L,
+                gemAmount = 2L + (target - 13) / 4L,
             )
-            in 11..15 -> WeaponUpgradeCost(
+            in 26..38 -> WeaponUpgradeCost(
                 targetRank = target,
-                powerCoins = 1350L + (target - 11) * 230L,
+                powerCoins = 2350L + (target - 26) * 165L,
                 gemTier = GemTier.LARGE,
-                gemAmount = 2L + (target - 11) / 2L,
+                gemAmount = 2L + (target - 26) / 4L,
             )
             else -> WeaponUpgradeCost(
                 targetRank = target,
-                powerCoins = 2550L + (target - 16) * 340L,
+                powerCoins = 4500L + (target - 39) * 240L,
                 gemTier = GemTier.SUPER_CHARGED,
-                gemAmount = 2L + (target - 16) / 2L,
+                gemAmount = 2L + (target - 39) / 4L,
             )
         }
     }
 
     /**
-     * Smooth progression curve across Ranks 1..20 (Rank 1 = 1.00x up to Rank 20 = 4.80x).
+     * Smooth progression curve across Levels 1..50 (Lv.1 = 1.00x, Lv.20 = 3.28x, Lv.50 = 6.88x).
      */
     fun rankScale(rank: Int): Float {
         val clamped = rank.coerceIn(1, MAX_WEAPON_RANK)
-        return 1.00f + (clamped - 1) * 0.20f
+        return 1.00f + (clamped - 1) * 0.12f
     }
 
     fun computeStats(weapon: SignatureWeaponDef, rank: Int): WeaponComputedStats {
@@ -104,9 +106,9 @@ object SignatureWeaponCatalog {
         val atk = (weapon.baseAtkBonus * scale).roundToInt()
         val hp = (weapon.baseHpBonus * scale).roundToInt()
         val def = (weapon.baseDefBonus * scale).roundToInt()
-        val spd = weapon.baseSpdBonus + ((clamped - 1) * 0.85f).roundToInt()
-        val crit = weapon.critRateBonusPercent + ((clamped - 1) * 0.75f).roundToInt()
-        val startEp = weapon.startEpBonus + (clamped - 1) * 2
+        val spd = weapon.baseSpdBonus + ((clamped - 1) * 0.45f).roundToInt()
+        val crit = weapon.critRateBonusPercent + ((clamped - 1) * 0.35f).roundToInt()
+        val startEp = (weapon.startEpBonus + ((clamped - 1) * 0.85f).roundToInt()).coerceAtMost(60)
         val power = (hp * 0.22f + atk * 1.45f + def * 1.05f + spd * 1.2f).roundToInt()
         return WeaponComputedStats(
             rank = clamped,
@@ -294,26 +296,56 @@ object SignatureWeaponCatalog {
             accentColor = RangerBlue,
         ),
 
-        // Ninja Storm (3)
+        // Ninja Storm (6)
         SignatureWeaponDef(
             id = "wpn_ninja_red",
             rangerId = "ninja_red",
-            name = "Hawk Ninja Sword",
-            archetype = "Wind Katana",
-            passiveTitle = "Gale Velocity",
-            passiveDescription = "Accelerates turn initiative and sharpens cyclone slash chains.",
-            baseAtkBonus = 26,
-            baseHpBonus = 74,
-            baseDefBonus = 9,
+            name = "Hawk Blaster",
+            archetype = "Wind Blaster & Katana",
+            passiveTitle = "Power of Air",
+            passiveDescription = "Accelerates turn initiative and sharpens Wind Ninja cyclone combos.",
+            baseAtkBonus = 27,
+            baseHpBonus = 78,
+            baseDefBonus = 10,
             baseSpdBonus = 8,
             critRateBonusPercent = 6,
-            startEpBonus = 6,
-            accentColor = Color(0xFFFF3B30),
+            startEpBonus = 7,
+            accentColor = Color(0xFFE53935),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_ninja_blue",
+            rangerId = "ninja_blue",
+            name = "Sonic Fin",
+            archetype = "Hydro Mega-Blaster",
+            passiveTitle = "Power of Water",
+            passiveDescription = "Channels fluid hydro-sonic waves that accelerate team EP flow and cleansing.",
+            baseAtkBonus = 23,
+            baseHpBonus = 106,
+            baseDefBonus = 15,
+            baseSpdBonus = 6,
+            critRateBonusPercent = 5,
+            startEpBonus = 10,
+            accentColor = Color(0xFF0EA5E9),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_ninja_crimson",
+            rangerId = "ninja_crimson",
+            name = "Crimson Blaster",
+            archetype = "Thunder Assault Cannon",
+            passiveTitle = "Crimson Beetle Fury",
+            passiveDescription = "Surges crimson lightning through armored horn charges and heavy plasma fire.",
+            baseAtkBonus = 28,
+            baseHpBonus = 96,
+            baseDefBonus = 14,
+            baseSpdBonus = 5,
+            critRateBonusPercent = 7,
+            startEpBonus = 7,
+            accentColor = Color(0xFF991B1B),
         ),
         SignatureWeaponDef(
             id = "wpn_ninja_navy",
             rangerId = "ninja_navy",
-            name = "Navy Thunder Staff",
+            name = "Navy Antler Staff",
             archetype = "Voltaic Polearm",
             passiveTitle = "Stag Volt Conduit",
             passiveDescription = "Balances heavy armor plating with crackling lightning impact.",
@@ -651,6 +683,98 @@ object SignatureWeaponCatalog {
             critRateBonusPercent = 8,
             startEpBonus = 8,
             accentColor = Color(0xFFEC4899),
+        ),
+
+        // Power Rangers Turbo Expedition Season Signature Weapons (6)
+        SignatureWeaponDef(
+            id = "wpn_turbo_red",
+            rangerId = "turbo_red",
+            name = "Turbo Lightning Sword",
+            archetype = "Ignition Broadblade",
+            passiveTitle = "Redline Surge",
+            passiveDescription = "Accelerates ignition blade velocity and opens combat with boosted Morphin EP.",
+            baseAtkBonus = 28,
+            baseHpBonus = 90,
+            baseDefBonus = 14,
+            baseSpdBonus = 7,
+            critRateBonusPercent = 7,
+            startEpBonus = 9,
+            accentColor = Color(0xFFE11D48),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_turbo_blue",
+            rangerId = "turbo_blue",
+            name = "Turbo Hand Blasters",
+            archetype = "Dual Hydraulic Blasters",
+            passiveTitle = "Mountain Velocity",
+            passiveDescription = "Enhances acrobatic strike speed and rapid twin-shot precision.",
+            baseAtkBonus = 26,
+            baseHpBonus = 86,
+            baseDefBonus = 13,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 7,
+            startEpBonus = 8,
+            accentColor = Color(0xFF2563EB),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_turbo_green",
+            rangerId = "turbo_green",
+            name = "Turbo Thunder Cannon",
+            archetype = "Heavy Ordnance Launcher",
+            passiveTitle = "Desert Fortress Recoil",
+            passiveDescription = "Fortifies armor plating while supercharging heavy siege barrages.",
+            baseAtkBonus = 25,
+            baseHpBonus = 114,
+            baseDefBonus = 18,
+            baseSpdBonus = 4,
+            critRateBonusPercent = 5,
+            startEpBonus = 9,
+            accentColor = Color(0xFF16A34A),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_turbo_yellow",
+            rangerId = "turbo_yellow",
+            name = "Turbo Star Chargers",
+            archetype = "Kinetic Power Gauntlets",
+            passiveTitle = "Dune Star Torque",
+            passiveDescription = "Delivers blistering kinetic uppercuts with elevated speed and crit tempo.",
+            baseAtkBonus = 27,
+            baseHpBonus = 88,
+            baseDefBonus = 12,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 7,
+            startEpBonus = 8,
+            accentColor = Color(0xFFEAB308),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_turbo_pink",
+            rangerId = "turbo_pink",
+            name = "Turbo Wind Fire",
+            archetype = "Slipstream Plasma Bow",
+            passiveTitle = "Aero Slipstream Sight",
+            passiveDescription = "Maximizes long-range precision, speed, and wind-charged arrow penetration.",
+            baseAtkBonus = 27,
+            baseHpBonus = 84,
+            baseDefBonus = 12,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 8,
+            startEpBonus = 8,
+            accentColor = Color(0xFFF43F5E),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_turbo_blue_centurion",
+            rangerId = "turbo_blue_centurion",
+            name = "Centurion Synergizer",
+            archetype = "Dual-Mode Law Blaster/Baton",
+            passiveTitle = "Intergalactic Authority",
+            passiveDescription = "Switches seamlessly between enforcement laser lock-on and armored baton containment.",
+            baseAtkBonus = 31,
+            baseHpBonus = 110,
+            baseDefBonus = 19,
+            baseSpdBonus = 6,
+            critRateBonusPercent = 8,
+            startEpBonus = 12,
+            accentColor = Color(0xFF0284C7),
         ),
     )
 

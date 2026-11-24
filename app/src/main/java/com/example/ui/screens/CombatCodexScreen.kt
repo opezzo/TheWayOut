@@ -1,0 +1,1584 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.CodexCompletionFilter
+import com.example.model.CodexRewardDef
+import com.example.model.CodexRewardSection
+import com.example.model.CodexSessionState
+import com.example.model.CodexTab
+import com.example.model.CombatArchetype
+import com.example.model.CombatCodexCatalog
+import com.example.model.CombatCodexEngine
+import com.example.model.EnemyFaction
+import com.example.model.EnemyVisualTier
+import com.example.model.ResistanceCategory
+import com.example.model.ResolvedCodexEntry
+import com.example.model.StatusEffectType
+import com.example.model.StoryDifficulty
+import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.ShadowViolet
+import com.example.ui.theme.SteelElevated
+import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.GameDashboardData
+
+/**
+ * Synchronized Combat Codex Screen shared identically between Main Navigation and Collection/Roster.
+ *
+ * Strict compliance guarantees:
+ * - Progress tracked via Research Completion % ONLY (no Codex XP or Codex Leveling).
+ * - Resistances displayed ONLY as qualitative categories (Low, Moderate, High, Very High — never raw %).
+ * - Undiscovered weaknesses are NEVER revealed in dossiers, filter chips, or search matches.
+ * - Rewards grant existing game resources ONLY (zero combat stat bonuses or enemy debuffs).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CombatCodexScreen(
+    data: GameDashboardData,
+    session: CodexSessionState,
+    onUpdateSession: ((CodexSessionState) -> CodexSessionState) -> Unit,
+    onClaimReward: (String) -> Unit,
+    onClaimAllSection: (CodexRewardSection) -> Unit = {},
+    onBack: () -> Unit,
+) {
+    val summary = remember(data.profile.codexDiscoveries, data.profile.claimedCodexRewards) {
+        CombatCodexEngine.buildSummary(
+            codexDiscoveries = data.profile.codexDiscoveries,
+            claimedCodexRewards = data.profile.claimedCodexRewards,
+        )
+    }
+    val selectedEntry = remember(summary.entries, session.selectedEnemyKey) {
+        session.selectedEnemyKey?.let { key ->
+            summary.entries.firstOrNull { it.profile.enemyKey == key }
+        }
+    }
+
+    BackHandler {
+        if (selectedEntry != null) {
+            onUpdateSession { it.copy(selectedEnemyKey = null) }
+        } else {
+            onBack()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianVoid)
+            .testTag("combat_codex_screen"),
+    ) {
+        // Top Codex Telemetry Header
+        Surface(
+            color = CommandDeck,
+            border = BorderStroke(1.dp, BorderSteel),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconButton(
+                        onClick = {
+                            if (selectedEntry != null) {
+                                onUpdateSession { it.copy(selectedEnemyKey = null) }
+                            } else {
+                                onBack()
+                            }
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("codex_back_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = TextPrimary,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Filled.MenuBook,
+                        contentDescription = null,
+                        tint = CyberCyan,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (selectedEntry != null) selectedEntry.profile.displayName.uppercase() else "COMBAT CODEX",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Overall Research Completion: ${summary.overallPercent}% • ${summary.entries.count { it.isEncountered }}/${summary.entries.size} Encountered",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                        )
+                    }
+                    Surface(
+                        color = if (summary.claimableCount > 0) MorphinGold.copy(alpha = 0.2f) else SteelSurface,
+                        border = BorderStroke(1.dp, if (summary.claimableCount > 0) MorphinGold else BorderSteel),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = "${summary.overallPercent}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (summary.claimableCount > 0) MorphinGold else CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { (summary.overallPercent / 100f).coerceIn(0f, 1f) },
+                    color = CyberCyan,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+            }
+        }
+
+        if (selectedEntry != null) {
+            CodexEnemyDossierDetail(
+                entry = selectedEntry,
+                claimedCodexRewards = data.profile.claimedCodexRewards,
+                onClaimProfileReward = onClaimReward,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            // Synchronized 3-Tab Switcher
+            TabRow(
+                selectedTabIndex = CodexTab.entries.indexOf(session.activeTab),
+                containerColor = CommandDeck,
+                contentColor = MorphinGold,
+            ) {
+                CodexTab.entries.forEach { tab ->
+                    Tab(
+                        selected = session.activeTab == tab,
+                        onClick = { onUpdateSession { it.copy(activeTab = tab) } },
+                        text = {
+                            val badge = if (tab == CodexTab.MILESTONES && summary.claimableCount > 0) {
+                                " (${summary.claimableCount})"
+                            } else {
+                                ""
+                            }
+                            Text(
+                                text = "${tab.label.uppercase()}$badge",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        modifier = Modifier.testTag("codex_tab_${tab.name.lowercase()}"),
+                    )
+                }
+            }
+
+            when (session.activeTab) {
+                CodexTab.DOSSIERS -> CodexDossiersTab(
+                    entries = summary.entries,
+                    discoveredWeaknessPool = summary.discoveredWeaknessPool,
+                    claimedCodexRewards = data.profile.claimedCodexRewards,
+                    claimableDossierCount = CombatCodexEngine.claimableRewardKeysForSection(
+                        summary = summary,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        section = CodexRewardSection.DOSSIERS,
+                    ).size,
+                    session = session,
+                    onUpdateSession = onUpdateSession,
+                    onClaimAllDossiers = { onClaimAllSection(CodexRewardSection.DOSSIERS) },
+                    modifier = Modifier.weight(1f),
+                )
+                CodexTab.FACTIONS -> CodexFactionsTab(
+                    summaryEntries = summary.entries,
+                    factionPercents = summary.factionPercents,
+                    claimedCodexRewards = data.profile.claimedCodexRewards,
+                    claimableFactionCount = CombatCodexEngine.claimableRewardKeysForSection(
+                        summary = summary,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        section = CodexRewardSection.FACTIONS,
+                    ).size,
+                    onClaimReward = onClaimReward,
+                    onClaimAllFactions = { onClaimAllSection(CodexRewardSection.FACTIONS) },
+                    onFilterByFaction = { faction ->
+                        onUpdateSession {
+                            it.copy(
+                                activeTab = CodexTab.DOSSIERS,
+                                factionFilter = faction,
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                CodexTab.MILESTONES -> CodexMilestonesTab(
+                    summary = summary,
+                    claimedCodexRewards = data.profile.claimedCodexRewards,
+                    claimableMilestoneCount = CombatCodexEngine.claimableRewardKeysForSection(
+                        summary = summary,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        section = CodexRewardSection.MILESTONES,
+                    ).size,
+                    onClaimReward = onClaimReward,
+                    onClaimAllMilestones = { onClaimAllSection(CodexRewardSection.MILESTONES) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CodexDossiersTab(
+    entries: List<ResolvedCodexEntry>,
+    discoveredWeaknessPool: List<StatusEffectType>,
+    claimedCodexRewards: List<String>,
+    claimableDossierCount: Int,
+    session: CodexSessionState,
+    onUpdateSession: ((CodexSessionState) -> CodexSessionState) -> Unit,
+    onClaimAllDossiers: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var filtersExpanded by remember { mutableStateOf(false) }
+    val filteredEntries = remember(entries, session) {
+        CombatCodexEngine.filterAndSearch(entries, session)
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = session.scrollIndex.coerceAtLeast(0))
+
+    LaunchedEffect(listState.firstVisibleItemIndex) {
+        val idx = listState.firstVisibleItemIndex
+        if (idx != session.scrollIndex) {
+            onUpdateSession { it.copy(scrollIndex = idx) }
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (claimableDossierCount > 0) {
+            Button(
+                onClick = onClaimAllDossiers,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MorphinGold,
+                    contentColor = ObsidianVoid,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .heightIn(min = 48.dp)
+                    .testTag("codex_claim_all_dossiers"),
+            ) {
+                Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "CLAIM ALL VERIFIED DOSSIERS ($claimableDossierCount)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+        // Search Bar + Filter Toggle + Clear All
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = session.searchQuery,
+                    onValueChange = { q -> onUpdateSession { it.copy(searchQuery = q) } },
+                    placeholder = {
+                        Text(
+                            text = "Search enemy, faction, tier, role, discovered weakness...",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = CyberCyan)
+                    },
+                    trailingIcon = {
+                        if (session.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onUpdateSession { it.copy(searchQuery = "") } }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = TextSecondary)
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = CyberCyan,
+                        unfocusedBorderColor = BorderSteel,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("codex_search_field"),
+                )
+                Surface(
+                    onClick = { filtersExpanded = !filtersExpanded },
+                    color = if (filtersExpanded || session.activeFilterCount > 0) CyberCyan.copy(alpha = 0.18f) else SteelSurface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (filtersExpanded || session.activeFilterCount > 0) CyberCyan else BorderSteel,
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .heightIn(min = 52.dp)
+                        .testTag("codex_filter_toggle_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FilterList,
+                            contentDescription = "Toggle Codex filters",
+                            tint = CyberCyan,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = if (session.activeFilterCount > 0) "${session.activeFilterCount}" else "FILTER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+
+            // Active Filter Pills with Clear Individual & Clear All
+            if (session.activeFilterCount > 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    session.factionFilter?.let { f ->
+                        ActiveFilterRemovableChip("Faction: ${f.shortLabel}") {
+                            onUpdateSession { it.copy(factionFilter = null) }
+                        }
+                    }
+                    session.tierFilter?.let { t ->
+                        ActiveFilterRemovableChip("Tier: ${t.displayLabel}") {
+                            onUpdateSession { it.copy(tierFilter = null) }
+                        }
+                    }
+                    session.roleFilter?.let { r ->
+                        ActiveFilterRemovableChip("Role: ${r.displayName}") {
+                            onUpdateSession { it.copy(roleFilter = null) }
+                        }
+                    }
+                    session.discoveredWeaknessFilter?.let { w ->
+                        ActiveFilterRemovableChip("Weakness: ${w.label}") {
+                            onUpdateSession { it.copy(discoveredWeaknessFilter = null) }
+                        }
+                    }
+                    if (session.completionFilter != CodexCompletionFilter.ALL) {
+                        ActiveFilterRemovableChip("Status: ${session.completionFilter.label}") {
+                            onUpdateSession { it.copy(completionFilter = CodexCompletionFilter.ALL) }
+                        }
+                    }
+                    Surface(
+                        onClick = {
+                            onUpdateSession {
+                                it.copy(
+                                    searchQuery = "",
+                                    factionFilter = null,
+                                    tierFilter = null,
+                                    roleFilter = null,
+                                    discoveredWeaknessFilter = null,
+                                    completionFilter = CodexCompletionFilter.ALL,
+                                )
+                            }
+                        },
+                        color = RangerCrimson.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, RangerCrimson),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.testTag("codex_clear_all_filters_button"),
+                    ) {
+                        Text(
+                            text = "CLEAR ALL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RangerCrimson,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+
+            // Multi-Criteria Filter Drawer
+            if (filtersExpanded) {
+                Surface(
+                    color = SteelSurface,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CodexFilterRowTitle("COMPLETION STATUS")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CodexCompletionFilter.entries.forEach { st ->
+                                CodexToggleChip(
+                                    label = st.label,
+                                    selected = session.completionFilter == st,
+                                    onClick = { onUpdateSession { it.copy(completionFilter = st) } },
+                                )
+                            }
+                        }
+
+                        CodexFilterRowTitle("FACTION")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            EnemyFaction.entries.forEach { faction ->
+                                CodexToggleChip(
+                                    label = faction.shortLabel,
+                                    selected = session.factionFilter == faction,
+                                    onClick = {
+                                        onUpdateSession {
+                                            it.copy(factionFilter = if (it.factionFilter == faction) null else faction)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        CodexFilterRowTitle("ENEMY CLASSIFICATION")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            EnemyVisualTier.entries.forEach { tier ->
+                                CodexToggleChip(
+                                    label = tier.displayLabel,
+                                    selected = session.tierFilter == tier,
+                                    onClick = {
+                                        onUpdateSession {
+                                            it.copy(tierFilter = if (it.tierFilter == tier) null else tier)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        CodexFilterRowTitle("COMBAT ROLE")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CombatArchetype.entries.forEach { role ->
+                                CodexToggleChip(
+                                    label = role.displayName,
+                                    selected = session.roleFilter == role,
+                                    onClick = {
+                                        onUpdateSession {
+                                            it.copy(roleFilter = if (it.roleFilter == role) null else role)
+                                        }
+                                    },
+                                )
+                            }
+                        }
+
+                        // Discovered Weaknesses Filter (STRICTLY populated ONLY with already-confirmed weaknesses!)
+                        CodexFilterRowTitle("CONFIRMED WEAKNESSES ONLY")
+                        if (discoveredWeaknessPool.isEmpty()) {
+                            Text(
+                                text = "Trigger and confirm enemy weaknesses in combat to unlock weakness filters.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted,
+                            )
+                        } else {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                discoveredWeaknessPool.forEach { w ->
+                                    CodexToggleChip(
+                                        label = w.label,
+                                        selected = session.discoveredWeaknessFilter == w,
+                                        onClick = {
+                                            onUpdateSession {
+                                                it.copy(discoveredWeaknessFilter = if (it.discoveredWeaknessFilter == w) null else w)
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Filtered Enemy Dossier List
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("codex_dossier_list"),
+        ) {
+            if (filteredEntries.isEmpty()) {
+                item {
+                    Surface(
+                        color = SteelSurface,
+                        border = BorderStroke(1.dp, BorderSteel),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "No Matching Enemy Dossiers",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = "Adjust your search or clear active filters. Undiscovered weaknesses remain hidden until confirmed in battle.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(filteredEntries, key = { it.profile.enemyKey }) { entry ->
+                    val rewardDef = CombatCodexEngine.profileCompletionReward(entry.profile)
+                    val rewardClaimable = entry.isFullyVerified && rewardDef.rewardKey !in claimedCodexRewards
+                    CodexDossierListCard(
+                        entry = entry,
+                        rewardClaimable = rewardClaimable,
+                        onSelect = {
+                            onUpdateSession { it.copy(selectedEnemyKey = entry.profile.enemyKey) }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CodexDossierListCard(
+    entry: ResolvedCodexEntry,
+    rewardClaimable: Boolean,
+    onSelect: () -> Unit,
+) {
+    val profile = entry.profile
+    val tierColor = profile.visualTier.accentColor
+    Card(
+        onClick = onSelect,
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(
+            width = if (rewardClaimable) 1.6.dp else 1.dp,
+            color = if (rewardClaimable) MorphinGold else if (entry.isEncountered) tierColor.copy(alpha = 0.7f) else BorderSteel,
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("codex_entry_${profile.enemyKey}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = profile.displayName,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (entry.isEncountered) TextPrimary else TextSecondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Surface(
+                            color = tierColor.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, tierColor.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(5.dp),
+                        ) {
+                            Text(
+                                text = profile.visualTier.shortBadge,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = tierColor,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${profile.faction.displayName} • ${profile.visualTier.displayLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${entry.completionPercent}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (rewardClaimable) {
+                        Text(
+                            text = "CLAIMABLE",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                    }
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { (entry.completionPercent / 100f).coerceIn(0f, 1f) },
+                color = if (entry.isFullyVerified) SuccessGreen else tierColor,
+                trackColor = ObsidianVoid,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ArchetypeBadgeRow(profile = profile.archetypeProfile, compact = true)
+                Text(
+                    text = if (entry.discoveredWeaknesses.isNotEmpty()) {
+                        "Weak: ${entry.discoveredWeaknesses.joinToString(", ") { it.label }}"
+                    } else if (entry.undiscoveredWeaknessCount > 0) {
+                        "${entry.undiscoveredWeaknessCount} Hidden Weakness${if (entry.undiscoveredWeaknessCount == 1) "" else "es"}"
+                    } else {
+                        "No Weaknesses Logged"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (entry.discoveredWeaknesses.isNotEmpty()) DragonEmerald else TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CodexEnemyDossierDetail(
+    entry: ResolvedCodexEntry,
+    claimedCodexRewards: List<String>,
+    onClaimProfileReward: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val profile = entry.profile
+    val record = entry.record
+    val rewardDef = remember(profile.enemyKey) { CombatCodexEngine.profileCompletionReward(profile) }
+    val rewardClaimed = rewardDef.rewardKey in claimedCodexRewards
+    val rewardClaimable = entry.isFullyVerified && !rewardClaimed
+    var previewDifficulty by remember { mutableStateOf(StoryDifficulty.NORMAL) }
+    val keyStatuses = listOf(
+        StatusEffectType.STUN,
+        StatusEffectType.SLEEP,
+        StatusEffectType.BURN,
+        StatusEffectType.POISON,
+        StatusEffectType.ARMOR_BREAK,
+        StatusEffectType.WEAKEN,
+        StatusEffectType.ENERGY_DISRUPTION,
+    )
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("codex_detail_${profile.enemyKey}"),
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // 1. Identity & Research Progress Card
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(1.5.dp, profile.visualTier.accentColor),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = profile.displayName,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = "${profile.faction.displayName} • ${profile.visualTier.displayLabel}" +
+                                    if (profile.isRecurringBoss) " • Recurring Boss" else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = profile.visualTier.accentColor,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Text(
+                            text = "${entry.completionPercent}%",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    ArchetypeBadgeRow(profile = profile.archetypeProfile, compact = false)
+
+                    LinearProgressIndicator(
+                        progress = { (entry.completionPercent / 100f).coerceIn(0f, 1f) },
+                        color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
+                        trackColor = ObsidianVoid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Encounters: ${record.encounters}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                        Text(
+                            text = "Defeats: ${record.defeats}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                        Text(
+                            text = "Weaknesses: ${entry.discoveredWeaknesses.size}/${profile.hiddenWeaknesses.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DragonEmerald,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    // Profile 100% Completion Reward Row
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                rewardClaimed -> SuccessGreen
+                                rewardClaimable -> MorphinGold
+                                else -> BorderSteel
+                            },
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "100% PROFILE RESEARCH REWARD",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = formatCodexRewardText(rewardDef),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Button(
+                                onClick = { onClaimProfileReward(rewardDef.rewardKey) },
+                                enabled = rewardClaimable,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MorphinGold,
+                                    contentColor = ObsidianVoid,
+                                    disabledContainerColor = SteelElevated,
+                                    disabledContentColor = TextSecondary,
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("codex_claim_${rewardDef.rewardKey}"),
+                            ) {
+                                Text(
+                                    text = when {
+                                        rewardClaimed -> "PROFILE REWARD CLAIMED"
+                                        rewardClaimable -> "CLAIM 100% PROFILE REWARD"
+                                        else -> "REACH 100% RESEARCH TO CLAIM"
+                                    },
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Qualitative Resistances Card (LOW / MODERATE / HIGH / VERY HIGH — NEVER raw %)
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "STATUS RESISTANCES (QUALITATIVE)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Resistances reduce status effectiveness rather than duration. Select a difficulty to inspect resistance shifts:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StoryDifficulty.entries.forEach { diff ->
+                            val selected = previewDifficulty == diff
+                            Surface(
+                                onClick = { previewDifficulty = diff },
+                                color = if (selected) diff.accentColor.copy(alpha = 0.22f) else CommandDeck,
+                                border = BorderStroke(1.dp, if (selected) diff.accentColor else BorderSteel),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = diff.label.uppercase(),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selected) diff.accentColor else TextSecondary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = BorderSteel.copy(alpha = 0.5f))
+                    keyStatuses.forEach { status ->
+                        val cat = CombatCodexCatalog.resistanceFor(
+                            profile = profile,
+                            status = status,
+                            difficulty = previewDifficulty,
+                        )
+                        val catColor = when (cat) {
+                            ResistanceCategory.LOW -> DragonEmerald
+                            ResistanceCategory.MODERATE -> MorphinGold
+                            ResistanceCategory.HIGH -> Color(0xFFFF8A65)
+                            ResistanceCategory.VERY_HIGH -> RangerCrimson
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(status.label, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                            Text(cat.displayLabel, style = MaterialTheme.typography.labelMedium, color = catColor, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Discovered Weaknesses Card (STRICTLY hides unconfirmed weaknesses!)
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "CONFIRMED WEAKNESSES",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = DragonEmerald,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (entry.discoveredWeaknesses.isEmpty()) {
+                        Text(
+                            text = "No weaknesses confirmed yet. Trigger status vulnerabilities in combat to record them permanently.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    } else {
+                        entry.discoveredWeaknesses.forEach { w ->
+                            Surface(
+                                color = DragonEmerald.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.75f)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = w.label.uppercase(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = DragonEmerald,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = w.counterplayHint,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (entry.undiscoveredWeaknessCount > 0) {
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.VisibilityOff, contentDescription = null, tint = TextMuted, modifier = Modifier.size(16.dp))
+                                Text(
+                                    text = "${entry.undiscoveredWeaknessCount} Undiscovered Weakness${if (entry.undiscoveredWeaknessCount == 1) "" else "es"} — Hidden until confirmed in battle.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMuted,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Abilities, Attack Patterns, Special Mechanics, Observed Behavior & Tactical Notes
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "ABILITIES & TACTICAL FIELD INTEL",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    if (profile.abilities.isEmpty()) {
+                        Text(
+                            text = "Standard frontline unit — relies on straightforward strikes without complex special abilities.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    } else {
+                        profile.abilities.forEach { abil ->
+                            val observed = abil.id in record.observedAbilityIds || record.defeats > 0
+                            Surface(
+                                color = CommandDeck,
+                                border = BorderStroke(1.dp, if (observed) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = if (observed) abil.name else "Unobserved Ability",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (observed) TextPrimary else TextMuted,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        Text(
+                                            text = if (observed) "CD ${abil.cooldownTurns}T" else "UNVERIFIED",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (observed) CyberCyan else TextMuted,
+                                        )
+                                    }
+                                    Text(
+                                        text = if (observed) abil.description else "Engage this adversary in combat to observe this ability.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (observed) TextSecondary else TextMuted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = BorderSteel.copy(alpha = 0.5f))
+
+                    Text("ATTACK PATTERNS", style = MaterialTheme.typography.labelSmall, color = CyberCyan, fontWeight = FontWeight.ExtraBold)
+                    profile.attackPatterns.forEach { pat ->
+                        Text(
+                            text = "• ${if (entry.isEncountered) pat else "Encounter unit to verify attack pattern"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (entry.isEncountered) TextPrimary else TextMuted,
+                        )
+                    }
+
+                    if (profile.specialMechanics.isNotEmpty()) {
+                        Text("SPECIAL MECHANICS", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+                        profile.specialMechanics.forEach { mech ->
+                            Text(
+                                text = "• ${if (entry.isEncountered) mech else "Encounter unit to verify special mechanics"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (entry.isEncountered) TextPrimary else TextMuted,
+                            )
+                        }
+                    }
+
+                    Text("OBSERVED BEHAVIOR", style = MaterialTheme.typography.labelSmall, color = DragonEmerald, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = if (record.behaviorVerified || entry.isEncountered) {
+                            profile.observedBehaviorSummary
+                        } else {
+                            "Engage this unit in battle to log behavioral telemetry."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (entry.isEncountered) TextSecondary else TextMuted,
+                    )
+
+                    Text("TACTICAL NOTES", style = MaterialTheme.typography.labelSmall, color = ShadowViolet, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = profile.tacticalNotes,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexFactionsTab(
+    summaryEntries: List<ResolvedCodexEntry>,
+    factionPercents: Map<EnemyFaction, Int>,
+    claimedCodexRewards: List<String>,
+    claimableFactionCount: Int,
+    onClaimReward: (String) -> Unit,
+    onClaimAllFactions: () -> Unit,
+    onFilterByFaction: (EnemyFaction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (claimableFactionCount > 0) {
+            item(key = "codex_claim_all_factions_banner") {
+                Button(
+                    onClick = onClaimAllFactions,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MorphinGold,
+                        contentColor = ObsidianVoid,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("codex_claim_all_factions"),
+                ) {
+                    Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "CLAIM ALL FACTION REWARDS ($claimableFactionCount)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+        items(EnemyFaction.entries, key = { it.id }) { faction ->
+            val pct = factionPercents[faction] ?: 0
+            val group = summaryEntries.filter { it.profile.faction == faction }
+            val reward = CombatCodexEngine.factionCompletionReward(faction)
+            val claimed = reward.rewardKey in claimedCodexRewards
+            val claimable = pct >= 100 && !claimed
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(if (claimable) 1.5.dp else 1.dp, if (claimable) MorphinGold else faction.accentColor.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("codex_faction_${faction.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = faction.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = "${group.count { it.isEncountered }}/${group.size} Encountered • ${group.count { it.isFullyVerified }}/${group.size} Verified",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                        Text(
+                            text = "$pct%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (pct >= 100) SuccessGreen else faction.accentColor,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (pct / 100f).coerceIn(0f, 1f) },
+                        color = faction.accentColor,
+                        trackColor = ObsidianVoid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                    )
+
+                    Text(
+                        text = "100% Faction Reward: ${formatCodexRewardText(reward)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MorphinGold,
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            onClick = { onFilterByFaction(faction) },
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text(
+                                    text = "VIEW DOSSIERS",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = { onClaimReward(reward.rewardKey) },
+                            enabled = claimable,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MorphinGold,
+                                contentColor = ObsidianVoid,
+                                disabledContainerColor = SteelElevated,
+                                disabledContentColor = TextSecondary,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("codex_claim_${reward.rewardKey}"),
+                        ) {
+                            Text(
+                                text = when {
+                                    claimed -> "CLAIMED"
+                                    claimable -> "CLAIM 100%"
+                                    else -> "LOCKED ($pct%)"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexMilestonesTab(
+    summary: com.example.model.CodexResearchSummary,
+    claimedCodexRewards: List<String>,
+    claimableMilestoneCount: Int,
+    onClaimReward: (String) -> Unit,
+    onClaimAllMilestones: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (claimableMilestoneCount > 0) {
+            item(key = "codex_claim_all_milestones_banner") {
+                Button(
+                    onClick = onClaimAllMilestones,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MorphinGold,
+                        contentColor = ObsidianVoid,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("codex_claim_all_milestones"),
+                ) {
+                    Icon(Icons.Filled.CardGiftcard, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "CLAIM ALL MILESTONES ($claimableMilestoneCount)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+        item {
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.6f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "RESEARCH COMPLETION MILESTONES",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Milestones grant existing upgrade resources (Power Coins, Crystals, Cores, Alloys, Keys, and Ranger Gems) — never direct combat stat boosts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        items(summary.milestones, key = { it.rewardKey }) { milestone ->
+            val claimed = milestone.rewardKey in claimedCodexRewards
+            val claimable = summary.overallPercent >= milestone.requiredPercent && !claimed
+            Card(
+                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                border = BorderStroke(
+                    width = if (claimable) 1.6.dp else 1.dp,
+                    color = when {
+                        claimed -> SuccessGreen
+                        claimable -> MorphinGold
+                        else -> BorderSteel
+                    },
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("codex_milestone_${milestone.rewardKey}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    claimed -> Icons.Filled.CheckCircle
+                                    claimable -> Icons.Filled.CardGiftcard
+                                    else -> Icons.Filled.Lock
+                                },
+                                contentDescription = null,
+                                tint = when {
+                                    claimed -> SuccessGreen
+                                    claimable -> MorphinGold
+                                    else -> TextMuted
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Column {
+                                Text(
+                                    text = milestone.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    text = milestone.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${summary.overallPercent.coerceAtMost(milestone.requiredPercent)}/${milestone.requiredPercent}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (summary.overallPercent >= milestone.requiredPercent) SuccessGreen else MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+
+                    Text(
+                        text = formatCodexRewardText(milestone),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = DragonEmerald,
+                        fontWeight = FontWeight.Bold,
+                    )
+
+                    Button(
+                        onClick = { onClaimReward(milestone.rewardKey) },
+                        enabled = claimable,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MorphinGold,
+                            contentColor = ObsidianVoid,
+                            disabledContainerColor = SteelElevated,
+                            disabledContentColor = TextSecondary,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("codex_claim_${milestone.rewardKey}"),
+                    ) {
+                        Text(
+                            text = when {
+                                claimed -> "MILESTONE CLAIMED"
+                                claimable -> "CLAIM MILESTONE REWARD"
+                                else -> "REACH ${milestone.requiredPercent}% RESEARCH"
+                            },
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexFilterRowTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        color = MorphinGold,
+        fontWeight = FontWeight.ExtraBold,
+    )
+}
+
+@Composable
+private fun CodexToggleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+            )
+        },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = CyberCyan.copy(alpha = 0.24f),
+            selectedLabelColor = CyberCyan,
+            containerColor = CommandDeck,
+            labelColor = TextSecondary,
+        ),
+    )
+}
+
+@Composable
+private fun ActiveFilterRemovableChip(
+    label: String,
+    onRemove: () -> Unit,
+) {
+    Surface(
+        onClick = onRemove,
+        color = CyberCyan.copy(alpha = 0.16f),
+        border = BorderStroke(1.dp, CyberCyan),
+        shape = RoundedCornerShape(999.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = CyberCyan,
+                fontWeight = FontWeight.Bold,
+            )
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = "Remove filter $label",
+                tint = CyberCyan,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+    }
+}
+
+private fun formatCodexRewardText(reward: CodexRewardDef): String = buildList {
+    if (reward.coins > 0) add("${reward.coins} Coins")
+    if (reward.crystals > 0) add("${reward.crystals} Crystals")
+    if (reward.upgradeCores > 0) add("${reward.upgradeCores} Cores")
+    if (reward.zordAlloys > 0) add("${reward.zordAlloys} Alloys")
+    if (reward.supplyKeys > 0) add("${reward.supplyKeys} Keys")
+    if (reward.gemAmount > 0 && reward.gemColor != null && reward.gemTier != null) {
+        add("${reward.gemAmount}x ${reward.gemColor.label} ${reward.gemTier.shortLabel}")
+    }
+}.joinToString(" • ")

@@ -468,6 +468,17 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             px(12, 1 + bob, Color(0xFFFFF59D))
             px(13, 1 + bob, MorphinGold)
         }
+        Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+            // Armored Crimson Rhinoceros Beetle horn
+            px(12, 0 + bob, MorphinGold)
+            run(11, 13, 1 + bob, Color(0xFFFFF59D))
+            run(10, 13, 2 + bob, MorphinGold)
+        }
+        Hd2dHelmetStyle.NINJA_WATER_DOLPHIN -> {
+            // Sleek Water Blue Dolphin dorsal fin crest
+            px(10, 1 + bob, CyberCyan)
+            run(9, 12, 2 + bob, Color.White)
+        }
         Hd2dHelmetStyle.DRAGON_CREST -> {
             run(10, 13, 3 + bob, MorphinGold)
             px(12, 4 + bob, Color(0xFF00E676))
@@ -554,6 +565,22 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             val bandCol = if (spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE) palette.outline else Color.White
             run(8, 14, 4 + bob, bandCol)
             run(10, 13, 3 + bob, MorphinGold)
+        }
+        Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
+        Hd2dHelmetStyle.TURBO_BLUE_BLASTER,
+        Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
+        Hd2dHelmetStyle.TURBO_YELLOW_STAR,
+        Hd2dHelmetStyle.TURBO_PINK_CHASER,
+        -> {
+            run(9, 13, 3 + bob, Color.White)
+            px(11, 4 + bob, MorphinGold)
+            px(13, 4 + bob, Color(0xFFFFF59D))
+        }
+        Hd2dHelmetStyle.CENTURION_VISOR -> {
+            px(10, 2 + bob, RangerCrimson)
+            px(12, 2 + bob, CyberCyan)
+            run(9, 13, 3 + bob, Color.White)
+            px(12, 4 + bob, MorphinGold)
         }
         else -> {
             run(10, 12, 3 + bob, palette.trimHighlight)
@@ -955,7 +982,7 @@ private fun drawHd2dPixelWeapon(
             if (isActing) px(handX + 5, handY - 1, Color.White)
         }
         Hd2dWeaponStyle.MERMAID_HYDRO_STAFF -> {
-            // Mystic Blue cresting-wave Mermaid Hydro Magi Staff with aqua orb tip
+            // Mystic Mermaid cresting-wave Mermaid Hydro Magi Staff with aqua orb tip
             for (step in -2..5) {
                 px(handX + step / 2 + 1, handY - step, if (step >= 4) CyberCyan else MorphinGold)
             }
@@ -1037,6 +1064,29 @@ private fun drawHd2dPixelWeapon(
                 px(handX + 5, handY - 1, Color.White)
                 px(handX + 6, handY - 1, glow)
             }
+        }
+        Hd2dWeaponStyle.HAWK_BLASTER,
+        Hd2dWeaponStyle.CRIMSON_BLASTER,
+        Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
+        Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
+        Hd2dWeaponStyle.TURBO_WIND_FIRE,
+        Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+        -> {
+            for (dx in 1..4) px(handX + dx, handY, palette.mouthSilver)
+            for (dx in 2..4) px(handX + dx, handY - 1, palette.base)
+            px(handX + 5, handY, glow)
+            if (isActing) {
+                px(handX + 6, handY, Color.White)
+                px(handX + 7, handY, glow)
+            }
+        }
+        Hd2dWeaponStyle.TURBO_STAR_CHARGERS -> {
+            // Dual golden-yellow Turbo Star Chargers gauntlets
+            for (dx in 1..3) {
+                px(handX + dx, handY, MorphinGold)
+                px(handX + dx, handY - 1, Color(0xFFFFF59D))
+            }
+            if (isActing) px(handX + 4, handY - 1, glow)
         }
         else -> {
             // Heroic Power Sword / Shadow Saber / Ninja Katana diagonal blade

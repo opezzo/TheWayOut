@@ -180,6 +180,24 @@ fun InventoryScreen(
                                 modifier = Modifier.weight(1f),
                             )
                         }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            InventoryStatTile(
+                                label = "Expedition Gems",
+                                value = data.profile.expeditionGems.toString(),
+                                color = DragonEmerald,
+                                modifier = Modifier.weight(1f),
+                            )
+                            InventoryStatTile(
+                                label = "Ranger Gems",
+                                value = GameCatalog.rangers.sumOf { inventory.shardsForRanger(it.id) }.toString(),
+                                color = MorphinGold,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             }
@@ -192,38 +210,40 @@ fun InventoryScreen(
                 )
             }
 
-            // Ranger Shards Inventory Section
+            // Ranger Gems Relocation Notice (Ranger Gems Inventory now lives at the bottom of Profile tab)
             item {
-                Row(
+                Surface(
+                    color = SteelSurface,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("RANGER SHARDS", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                    OutlinedButton(
-                        onClick = onNavigateToRoster,
-                        border = BorderStroke(1.dp, DragonEmerald),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier.testTag("inventory_to_roster_button"),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("OPEN ROSTER", style = MaterialTheme.typography.labelSmall, color = DragonEmerald)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("RANGER GEMS MOVED TO PROFILE", style = MaterialTheme.typography.titleSmall, color = MorphinGold)
+                            Text(
+                                text = "View all Ranger Gems at the bottom of your Profile tab, or recruit in Roster.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = onNavigateToRoster,
+                            border = BorderStroke(1.dp, DragonEmerald),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.testTag("inventory_to_roster_button"),
+                        ) {
+                            Text("ROSTER", style = MaterialTheme.typography.labelSmall, color = DragonEmerald)
+                        }
                     }
                 }
-            }
-
-            items(GameCatalog.rangers, key = { "inv_r_${it.id}" }) { def ->
-                val owned = data.rangers.find { it.rangerId == def.id }
-                val unlocked = owned?.unlocked == true
-                val shards = inventory.shardsForRanger(def.id)
-                val target = if (unlocked) (owned?.stars ?: 1L) * 15L else def.unlockShards.toLong()
-                ShardInventoryRow(
-                    title = def.name,
-                    subtitle = "${def.season.badgeCode} • ${if (unlocked) "Unlocked (${owned?.stars ?: 1}★)" else "Locked"}",
-                    count = shards,
-                    target = target,
-                    accent = def.color,
-                    isZord = false,
-                )
             }
 
             // Zord Fragments Inventory Section

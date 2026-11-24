@@ -32,6 +32,7 @@ import com.example.model.RangerDef
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
 import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
@@ -552,7 +553,7 @@ fun DrawScope.drawHd2dHelmetPixels(
             mirrorPx(4, 13, MorphinGold)
         }
         Hd2dHelmetStyle.MYSTIC_MERMAID -> {
-            // Mystic Force Blue sculpted golden mermaid wave-fin crest + cyan gem
+            // Mystic Mermaid sculpted golden mermaid wave-fin crest + cyan gem
             run(11, 12, 2, MorphinGold)
             run(9, 14, 3, Color(0xFFFFF59D))
             run(7, 16, 4, MorphinGold)
@@ -653,6 +654,51 @@ fun DrawScope.drawHd2dHelmetPixels(
             mirrorPx(4, 6, Color.White)
             mirrorPx(5, 7, palette.mouthSilver)
             mirrorPx(4, 13, Color.White)
+        }
+        Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
+        Hd2dHelmetStyle.TURBO_BLUE_BLASTER,
+        Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
+        Hd2dHelmetStyle.TURBO_YELLOW_STAR,
+        Hd2dHelmetStyle.TURBO_PINK_CHASER,
+        -> {
+            // Turbo automotive headlamp grille & chrome racing stripe crest
+            run(8, 15, 3, Color.White)
+            run(7, 16, 4, palette.mouthSilver)
+            run(10, 13, 5, MorphinGold)
+            mirrorPx(6, 5, Color(0xFFFFF59D))
+            mirrorPx(5, 6, Color.White)
+            mirrorPx(4, 12, palette.mouthSilver)
+        }
+        Hd2dHelmetStyle.CENTURION_VISOR -> {
+            // Blue Centurion intergalactic police siren crest (red/blue dual beacons) & chrome badge
+            run(9, 14, 2, Color.White)
+            run(7, 10, 3, RangerCrimson)
+            run(13, 16, 3, CyberCyan)
+            run(8, 15, 4, palette.mouthSilver)
+            run(10, 13, 5, MorphinGold)
+            mirrorPx(5, 6, Color.White)
+        }
+        Hd2dHelmetStyle.NINJA_WATER_DOLPHIN -> {
+            // Water Blue Wind Academy sculpted Dolphin dorsal fin + aqua wave crest
+            run(11, 12, 1, palette.outline)
+            run(10, 13, 2, CyberCyan)
+            run(9, 14, 3, Color.White)
+            run(8, 15, 4, MorphinGold)
+            px(11, 4, CyberCyan)
+            px(12, 4, Color.White)
+            mirrorPx(5, 6, CyberCyan)
+            mirrorPx(4, 7, palette.outline)
+        }
+        Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+            // Crimson Thunder armored Rhinoceros-Beetle central gold horn + obsidian thunder crest
+            run(11, 12, 0, palette.outline)
+            run(10, 13, 1, MorphinGold)
+            run(10, 13, 2, Color(0xFFFFF59D))
+            run(9, 14, 3, MorphinGold)
+            run(7, 16, 4, palette.outline)
+            run(8, 15, 5, MorphinGold)
+            mirrorPx(5, 6, MorphinGold)
+            mirrorPx(4, 8, palette.outline)
         }
     }
 
@@ -843,6 +889,8 @@ fun DrawScope.drawHd2dHelmetPixels(
         style == Hd2dHelmetStyle.ALIEN_YELLOW_BEAR ||
         style == Hd2dHelmetStyle.ALIEN_BLACK_FROG
     val hasMouthplate = style != Hd2dHelmetStyle.NINJA_HAWK &&
+        style != Hd2dHelmetStyle.NINJA_WATER_DOLPHIN &&
+        style != Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE &&
         style != Hd2dHelmetStyle.NINJA_BEETLE &&
         style != Hd2dHelmetStyle.NINJA_LION &&
         style != Hd2dHelmetStyle.NINJA_SAMURAI &&
@@ -933,6 +981,18 @@ fun DrawScope.drawHd2dHelmetPixels(
             px(11, 4, CyberCyan)
             px(12, 4, Color.White)
             mirrorPx(5, 7, CyberCyan)
+        }
+        "suit_ninja_red_battlizer" -> {
+            // Karmanian Winged Wind Hawk Battlizer crest trim
+            run(9, 14, 3, MorphinGold)
+            mirrorPx(6, 5, Color(0xFFFFD54F))
+            run(10, 13, 21, Color.White)
+        }
+        "suit_ninja_crimson_plate" -> {
+            // Thunder Academy reinforced crimson-gold horn highlights
+            mirrorPx(7, 2, MorphinGold)
+            mirrorPx(8, 3, Color(0xFFFF6E40))
+            run(9, 14, 21, MorphinGold)
         }
     }
 }

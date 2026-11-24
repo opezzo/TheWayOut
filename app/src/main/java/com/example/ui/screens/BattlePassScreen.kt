@@ -148,6 +148,7 @@ fun BattlePassScreen(
     onClaimRank: (Int, SeasonPassTrackId) -> Unit,
     onClaimPrestige: (SeasonPassTrackId) -> Unit,
     onClaimAct: (String) -> Unit,
+    onClaimAllActs: () -> Unit = {},
     onClaimAllTrack: (SeasonPassTrackId) -> Unit = {},
     onPurchaseOffering: (String) -> Unit,
     onEquipSuit: (String, String) -> Unit,
@@ -637,6 +638,28 @@ fun BattlePassScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (claimableActsCount > 0) {
+                        item(key = "claim_all_pass_acts_bar") {
+                            Button(
+                                onClick = onClaimAllActs,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MorphinGold,
+                                    contentColor = ObsidianVoid,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("claim_all_pass_acts_button"),
+                            ) {
+                                Text(
+                                    text = "CLAIM ALL CHALLENGES ($claimableActsCount)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
                     item {
                         Surface(
                             color = MetallicGunmetal,

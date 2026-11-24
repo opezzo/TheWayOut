@@ -91,16 +91,13 @@ fun ArchetypePill(
     isPriority: Boolean = true,
     compact: Boolean = true,
 ) {
-    val borderColor = if (isPriority) archetype.color else archetype.color.copy(alpha = 0.55f)
-    val bgColor = if (isPriority) {
-        archetype.color.copy(alpha = 0.22f)
-    } else {
-        ObsidianVoid.copy(alpha = 0.78f)
-    }
+    // Both archetypes of a Dual-Archetype Ranger display with equal visual prominence
+    val borderColor = archetype.color
+    val bgColor = archetype.color.copy(alpha = 0.22f)
     Surface(
         color = bgColor,
         shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(if (isPriority) 1.dp else 0.75.dp, borderColor),
+        border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
             modifier = Modifier.padding(
@@ -117,16 +114,12 @@ fun ArchetypePill(
                 modifier = Modifier.size(if (compact) 11.dp else 13.dp),
             )
             Text(
-                text = if (compact) {
-                    if (isPriority) archetype.shortCode else "2:${archetype.shortCode}"
-                } else {
-                    if (isPriority) "${archetype.displayName} (Priority)" else "${archetype.displayName} (2nd)"
-                },
+                text = if (compact) archetype.shortCode else archetype.displayName,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = if (compact) 9.sp else 11.sp,
-                    fontWeight = if (isPriority) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                 ),
-                color = if (isPriority) Color.White else Color.White.copy(alpha = 0.82f),
+                color = Color.White,
                 maxLines = 1,
             )
         }
@@ -223,7 +216,9 @@ fun ArchetypeInspectionCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Priority vs Secondary rule explanation
+            // Matchup Advantages & Drawbacks breakdown
+            val strongTargets = profile.advantagesAgainst.joinToString(" & ") { it.displayName }
+            val weakTargets = profile.weaknessesAgainst.joinToString(" & ") { it.displayName }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -236,7 +231,7 @@ fun ArchetypeInspectionCard(
                 ) {
                     Column(modifier = Modifier.padding(9.dp)) {
                         Text(
-                            text = "▲ STRONG VS ${beats.displayName.uppercase()}",
+                            text = "▲ STRONG VS ${strongTargets.uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             color = DragonEmerald,
@@ -255,12 +250,6 @@ fun ArchetypeInspectionCard(
                     border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.45f)),
                 ) {
                     Column(modifier = Modifier.padding(9.dp)) {
-                        val weakTargets = buildList<String> {
-                            add(beatenBy.displayName)
-                            if (secondary != null && secondary.weakAgainst != beatenBy) {
-                                add(secondary.weakAgainst.displayName)
-                            }
-                        }.joinToString(" & ")
                         Text(
                             text = "▼ WEAK VS ${weakTargets.uppercase()}",
                             style = MaterialTheme.typography.labelSmall,
@@ -279,9 +268,9 @@ fun ArchetypeInspectionCard(
             if (secondary != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Dual-Archetype Order: ${priority.displayName} (Priority) grants full bonuses & penalties; ${secondary.displayName} (Secondary) applies weakness penalties only.",
+                    text = "Dual Archetype: Gains matchup bonuses from BOTH ${priority.displayName} & ${secondary.displayName} (non-stacking); suffers drawbacks ONLY from ${secondary.displayName}.",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.78f),
                 )
             }
 

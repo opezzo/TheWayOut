@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
+import com.example.model.StoryDifficulty
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
@@ -52,10 +53,13 @@ import com.example.viewmodel.GameDashboardData
 @Composable
 fun BattleHubScreen(
     data: GameDashboardData,
-    onLaunchMission: (MissionDef) -> Unit,
+    onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
+    onClaimAllDailyRewards: () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -87,16 +91,19 @@ fun BattleHubScreen(
             0 -> CampaignScreen(
                 data = data,
                 onLaunchMission = onLaunchMission,
+                onSelectDifficulty = onSelectDifficulty,
                 onClaimChapterChest = onClaimChapterChest,
+                onClaimAllChapterChests = onClaimAllChapterChests,
                 onClaimDailyMission = onClaimDailyMission,
                 onClaimDailyBonusCrate = onClaimDailyBonusCrate,
+                onClaimAllDailyRewards = onClaimAllDailyRewards,
             )
             else -> LazyColumn(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(GameCatalog.missions, key = { it.id }) { mission ->
-                    MissionCard(mission = mission, onDeploy = { onLaunchMission(mission) })
+                    MissionCard(mission = mission, onDeploy = { onLaunchMission(mission, StoryDifficulty.NORMAL) })
                 }
             }
         }

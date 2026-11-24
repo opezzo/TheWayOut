@@ -10,12 +10,11 @@ import com.example.ui.theme.RangerCrimson
 
 /**
  * Guarantees that completing a Character Event Campaign unlocks the featured Ranger
- * strictly at Base Rank with zero pre-applied upgrades (Lv. 1, 1★, Gear Tier 1, 0 bonus shards).
+ * strictly at Base Rank with zero pre-applied upgrades (Lv. 1, 1★, Prestige 0, 0 bonus shards).
  */
 data class BaseCharacterUnlockSpec(
     val level: Long = 1L,
     val stars: Long = 1L,
-    val gearTier: Long = 1L,
     val startingShards: Long = 0L,
 )
 
@@ -339,10 +338,9 @@ object SpecialCampaignCatalog {
         baseUnlockSpec = BaseCharacterUnlockSpec(
             level = 1L,
             stars = 1L,
-            gearTier = 1L,
             startingShards = 0L,
         ),
-        unlockSummary = "Complete Stage SV-3 to unlock In Space Silver Ranger at Base Rank (Lv. 1 • 1★ • Gear Tier 1 — No Upgrades). Event Exclusive — Not in Loot Pods.",
+        unlockSummary = "Complete Stage SV-3 to unlock In Space Silver Ranger at Base Rank (Lv. 1 • 1★ — No Upgrades). Event Exclusive — Not in Loot Pods.",
     )
 
     val ninjorCampaign: CampaignChapterDef = CampaignChapterDef(
@@ -497,10 +495,9 @@ object SpecialCampaignCatalog {
         baseUnlockSpec = BaseCharacterUnlockSpec(
             level = 1L,
             stars = 1L,
-            gearTier = 1L,
             startingShards = 0L,
         ),
-        unlockSummary = "Complete Stage NJ-3 to unlock Ninjor (4 Melee + 1 Ranged Combo) at Base Rank (Lv. 1 • 1★ • Gear Tier 1 — No Upgrades).",
+        unlockSummary = "Complete Stage NJ-3 to unlock Ninjor (4 Melee + 1 Ranged Combo) at Base Rank (Lv. 1 • 1★ — No Upgrades).",
     )
 
     val mmprPinkCampaign: CampaignChapterDef = CampaignChapterDef(
@@ -649,10 +646,9 @@ object SpecialCampaignCatalog {
         baseUnlockSpec = BaseCharacterUnlockSpec(
             level = 1L,
             stars = 1L,
-            gearTier = 1L,
             startingShards = 0L,
         ),
-        unlockSummary = "Complete Stage PK-3 to unlock Pink Pterodactyl Ranger (Kimberly) at Base Rank (Lv. 1 • 1★ • Gear Tier 1 — No Upgrades). Event Exclusive — Not in Loot Pods.",
+        unlockSummary = "Complete Stage PK-3 to unlock Pink Pterodactyl Ranger (Kimberly) at Base Rank (Lv. 1 • 1★ — No Upgrades). Event Exclusive — Not in Loot Pods.",
     )
 
     val whiteFalconZordCampaign: CampaignChapterDef = CampaignChapterDef(

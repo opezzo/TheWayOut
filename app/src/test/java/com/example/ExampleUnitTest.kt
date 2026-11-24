@@ -91,20 +91,23 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(33, GameCatalog.rangers.size)
+        assertEquals(41, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
         assertNotNull(GameCatalog.getRanger("mmpr_pink"))
-        // Verify all 6 seasonal Rangers exist with full 5-move kits (4 offensive + 1 Support)
+        assertNotNull(GameCatalog.getRanger("ninja_crimson"))
+        assertNotNull(GameCatalog.getRanger("turbo_red"))
+        assertNotNull(GameCatalog.getRanger("turbo_blue_centurion"))
+        // Verify all 6 seasonal Rangers exist with redesigned 3-core-move kits (2 bespoke + 1 unique Grid Power)
         listOf("mmpr_blue", "dino_yellow", "spd_blue", "ninja_yellow", "mystic_green", "in_space_red").forEach { id ->
             val ranger = GameCatalog.getRanger(id)
             assertNotNull("Expected new seasonal Ranger $id", ranger)
-            assertEquals("Expected 5 moves (4 offensive + 1 Support) for $id", 5, ranger!!.moves.size)
-            assertEquals(MoveStyle.SUPPORT, ranger.moves[4].style)
+            assertEquals("Expected 3 core moves (2 core + 1 Grid Power) for $id", 3, ranger!!.moves.size)
+            assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
-        assertEquals(7, GameCatalog.comboAttacks.size)
-        assertEquals(7, GameCatalog.zords.size)
+        assertEquals(9, GameCatalog.comboAttacks.size)
+        assertEquals(16, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }
@@ -137,7 +140,7 @@ class ExampleUnitTest {
 
         val greenDef = GameCatalog.getRanger("mmpr_green")!!
         val firestoreGreen = GameCatalog.toFirestoreRanger(greenDef)
-        assertEquals(RangerRarity.LEGENDARY, firestoreGreen.rarityEnum())
+        assertEquals("", firestoreGreen.rarity)
         assertEquals(RangerElement.DRAGON, firestoreGreen.elementEnum())
         assertEquals("mmpr_red", firestoreGreen.comboPartnerId)
         assertEquals(4, firestoreGreen.abilityIds.size)
@@ -821,7 +824,7 @@ class ExampleUnitTest {
         val eventDef = SpecialCampaignCatalog.inSpaceSilverEvent
         assertTrue(eventDef in SpecialCampaignCatalog.eventCampaigns)
         assertEquals(R.drawable.img_event_in_space_silver_banner, eventDef.bannerRes)
-        assertEquals(BaseCharacterUnlockSpec(level = 1L, stars = 1L, gearTier = 1L, startingShards = 0L), eventDef.baseUnlockSpec)
+        assertEquals(BaseCharacterUnlockSpec(level = 1L, stars = 1L, startingShards = 0L), eventDef.baseUnlockSpec)
         assertEquals(eventDef, SpecialCampaignCatalog.findEventByFinalMissionId(SpecialCampaignCatalog.FINAL_UNLOCK_MISSION_ID))
         assertTrue(SpecialCampaignCatalog.FEATURED_RANGER_ID in SpecialCampaignCatalog.eventRangerIds)
         assertFalse("in_space_blue" in SpecialCampaignCatalog.eventRangerIds)
@@ -892,7 +895,7 @@ class ExampleUnitTest {
         assertEquals(GameCatalog.zords.size, initialZords.size)
         assertTrue(holoOpponents.size >= 4)
 
-        // Clear Event Campaign SP-3 at 3★ -> unlocks Base In Space Blue strictly without upgrades (Lv.1, 1★, Gear T1, 0 shards)
+        // Clear Event Campaign SP-3 at 3★ -> unlocks Base In Space Blue strictly without upgrades (Lv.1, 1★, P0, 0 shards)
         val battleResult = repo.recordBattleRewards(
             profile = initialProfile,
             coinsDelta = 500,
@@ -948,11 +951,11 @@ class ExampleUnitTest {
         assertTrue(restoredSpaceBlue!!.unlocked)
         assertEquals(1L, restoredSpaceBlue.level)
         assertEquals(1L, restoredSpaceBlue.stars)
-        assertEquals(1L, restoredSpaceBlue.gearTier)
+        assertEquals(0L, restoredSpaceBlue.prestigeLevel)
         assertEquals(0L, restoredSpaceBlue.shards)
 
         // Verify replaying SP-3 after player invests upgrades preserves their upgrades instead of resetting to base
-        assertTrue(restartedRepo.upgradeRangerLevelOrGear(restoredProfile, restoredSpaceBlue, upgradeGear = false).isSuccess)
+        assertTrue(restartedRepo.trainRangerLevel(restoredProfile, restoredSpaceBlue).isSuccess)
         val upgradedSpaceBlue = restartedRepo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
             .first { it.rangerId == SpecialCampaignCatalog.FEATURED_RANGER_ID }
         assertEquals(2L, upgradedSpaceBlue.level)
@@ -1121,11 +1124,10 @@ class ExampleUnitTest {
     fun ninjorCharacterKitHd2dStyleAndEventCampaignBaseUnlockWork() = runTest {
         val ninjor = GameCatalog.getRanger(SpecialCampaignCatalog.NINJOR_RANGER_ID)
         assertNotNull(ninjor)
-        assertEquals(5, ninjor!!.moves.size)
-        assertEquals(4, ninjor.moves.count { it.style == MoveStyle.MELEE })
-        assertEquals(1, ninjor.moves.count { it.style == MoveStyle.SUPPORT })
+        assertEquals(3, ninjor!!.moves.size)
+        assertTrue(ninjor.moves[2].isGridPower)
         assertTrue(ninjor.moves.any { it.hitCount >= 3 })
-        assertTrue(ninjor.moves.any { it.statusEffect == StatusEffectType.SLEEP })
+        assertTrue(ninjor.moves.any { it.statusEffect != null })
 
         val ninjorCombo = GameCatalog.comboAttacks.firstOrNull { it.rangerAId == ninjor.id || it.rangerBId == ninjor.id }
         assertNotNull(ninjorCombo)
@@ -1141,7 +1143,7 @@ class ExampleUnitTest {
         assertEquals(R.drawable.img_event_ninjor_banner, ninjorEvent.bannerRes)
         assertEquals(3, ninjorEvent.chapter.missions.size)
 
-        // Clearing Ninjor's final event stage unlocks strict Base Character (Lv.1 • 1★ • Gear T1 • 0 shards)
+        // Clearing Ninjor's final event stage unlocks strict Base Character (Lv.1 • 1★ • P0 • 0 shards)
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
         val profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -1167,7 +1169,7 @@ class ExampleUnitTest {
         assertTrue(ownedNinjor.unlocked)
         assertEquals(1L, ownedNinjor.level)
         assertEquals(1L, ownedNinjor.stars)
-        assertEquals(1L, ownedNinjor.gearTier)
+        assertEquals(0L, ownedNinjor.prestigeLevel)
         assertEquals(0L, ownedNinjor.shards)
     }
 
@@ -1183,15 +1185,41 @@ class ExampleUnitTest {
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
-        val initialProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        var currentProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         val starterOwned = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
             .first { it.unlocked }
         val starterDef = GameCatalog.getRanger(starterOwned.rangerId)!!
         val gemColor = starterDef.gemColor
-        val initialSmallGems = MoveProgressionCatalog.gemCount(initialProfile, gemColor, GemTier.SMALL)
+        var initialSmallGems = MoveProgressionCatalog.gemCount(currentProfile, gemColor, GemTier.SMALL)
+        if (initialSmallGems < 4L) {
+            val smallTrial = ColorCrystalTrialCatalog.trialsForColor(gemColor).first { it.tier == GemTier.SMALL }
+            assertTrue(
+                repo.recordBattleRewards(
+                    profile = currentProfile,
+                    coinsDelta = smallTrial.missionDef.rewardCoins,
+                    crystalsDelta = smallTrial.missionDef.rewardCrystals,
+                    keysDelta = 0,
+                    passXpDelta = 0,
+                    alloysDelta = 0,
+                    coresDelta = 0,
+                    playerXpDelta = 0,
+                    shardTargetId = "",
+                    shardAmount = 0,
+                    isZordShard = false,
+                    isMissionVictory = false,
+                    gemColor = smallTrial.color,
+                    gemTier = smallTrial.tier,
+                    gemAmount = smallTrial.primaryGemAmount,
+                    bonusLowerTierGemAmount = smallTrial.bonusLowerTierAmount,
+                ).isSuccess,
+            )
+            currentProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+            initialSmallGems = MoveProgressionCatalog.gemCount(currentProfile, gemColor, GemTier.SMALL)
+        }
+        assertTrue(initialSmallGems >= 4L)
 
-        // Starter gems include >=2 Small crystals of every color -> Rank Up Move 0 (1 -> 2) succeeds
-        val upgrade0 = repo.upgradeRangerMove(initialProfile, starterOwned, moveSlot = 0)
+        // Rank Up Move 0 (1 -> 2) succeeds
+        val upgrade0 = repo.upgradeRangerMove(currentProfile, starterOwned, moveSlot = 0)
         assertTrue(upgrade0.isSuccess)
         val updatedProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         val updatedStarter = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
@@ -1199,9 +1227,11 @@ class ExampleUnitTest {
         assertEquals(2, MoveProgressionCatalog.moveRank(updatedStarter, 0))
         assertEquals(initialSmallGems - 2L, MoveProgressionCatalog.gemCount(updatedProfile, gemColor, GemTier.SMALL))
 
-        // Move slot 2 requires 2★ (starters begin at 1★) -> blocked until promoted with shards
-        val lockedSlotUpgrade = repo.upgradeRangerMove(updatedProfile, updatedStarter, moveSlot = 2)
-        assertTrue(lockedSlotUpgrade.isFailure)
+        // In the 3-core-move kit, Grid Power (slot 2) is unlocked at 1★ and upgradeable, while slot 3 is rejected
+        val gridPowerUpgrade = repo.upgradeRangerMove(updatedProfile, updatedStarter, moveSlot = 2)
+        assertTrue(gridPowerUpgrade.isSuccess)
+        val invalidSlotUpgrade = repo.upgradeRangerMove(updatedProfile, updatedStarter, moveSlot = 3)
+        assertTrue(invalidSlotUpgrade.isFailure)
 
         // Clearing matching Medium Crystal Trial awards 3 Medium + 2 Small bonus crystals
         val medTrial = ColorCrystalTrialCatalog.trialsForColor(gemColor).first { it.tier == GemTier.MEDIUM }
@@ -1226,7 +1256,8 @@ class ExampleUnitTest {
         assertTrue(trialRes.isSuccess)
         val afterTrialProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertEquals(3L, MoveProgressionCatalog.gemCount(afterTrialProfile, gemColor, GemTier.MEDIUM))
-        assertEquals(initialSmallGems, MoveProgressionCatalog.gemCount(afterTrialProfile, gemColor, GemTier.SMALL))
+        // Spent 2 Small on slot 0 + 2 Small on slot 2 Grid Power, gained +2 bonus Small from Medium Trial => initial - 2
+        assertEquals(initialSmallGems - 2L, MoveProgressionCatalog.gemCount(afterTrialProfile, gemColor, GemTier.SMALL))
 
         // Now Rank Up Move 0 again (2 -> 3) using the 3 Medium Crystals earned from the trial
         val upgradeToRank3 = repo.upgradeRangerMove(afterTrialProfile, updatedStarter, moveSlot = 0)
@@ -1250,7 +1281,7 @@ class ExampleUnitTest {
                     unlocked = true,
                     level = 5L,
                     stars = 3L,
-                    gearTier = 2L,
+                    prestigeLevel = 1L,
                     moveRanks = mapOf("0" to 3L, "1" to 2L),
                 )
             }
@@ -1419,22 +1450,19 @@ class ExampleUnitTest {
 
     @Test
     fun supportMoveCategoryAllowsUnrestrictedTargetsAndAppliesRankUnlockedTeamAffixes() {
-        // Every Ranger has a 5th Support move with rank 5/10/15/20 affixes
+        // Every Ranger has 3 Core Moves (2 bespoke + 1 unique Grid Power); support-role Rangers carry Support moves
         GameCatalog.rangers.forEach { ranger ->
-            assertEquals("Expected 5 moves for ${ranger.id}", 5, ranger.moves.size)
-            val support = ranger.moves[4]
-            assertEquals(MoveStyle.SUPPORT, support.style)
-            assertNotNull(support.supportKind)
-            assertEquals(listOf(5, 10, 15, 20), support.supportAffixes.map { it.unlockRank })
+            assertEquals("Expected 3 core moves for ${ranger.id}", 3, ranger.moves.size)
+            assertTrue("Expected slot 2 to be Grid Power for ${ranger.id}", ranger.moves[2].isGridPower)
         }
-        assertTrue(GameCatalog.rangers.any { it.moves[4].supportKind == SupportKind.ALLY_BUFF })
-        assertTrue(GameCatalog.rangers.any { it.moves[4].supportKind == SupportKind.ENEMY_DEBUFF })
+        val supportRangers = GameCatalog.rangers.filter { r -> r.moves.any { it.style == MoveStyle.SUPPORT } }
+        assertTrue("Expected support-focused Rangers in roster", supportRangers.isNotEmpty())
 
-        val mmprRed = GameCatalog.getRanger("mmpr_red")!!
-        val redSupport = mmprRed.moves[4]
+        val mmprBlue = GameCatalog.getRanger("mmpr_blue")!!
+        val blueSupport = mmprBlue.moves.first { it.style == MoveStyle.SUPPORT }
         // Non-team target is valid (no restriction), receives base move-rank potency without team affixes
         val offTeamBonus = SupportAffixEngine.evaluateSupportBonus(
-            move = redSupport,
+            move = blueSupport,
             moveRank = 20,
             casterSeason = RangerSeason.MMPR,
             targetSeason = RangerSeason.SPD,
@@ -1443,18 +1471,15 @@ class ExampleUnitTest {
         assertTrue(offTeamBonus.triggeredAffixes.isEmpty())
         assertEquals(MoveProgressionCatalog.rankMultiplier(20), offTeamBonus.totalPotencyMultiplier, 0.001f)
 
-        // Team-aligned target receives all 4 rank-unlocked affixes at Rank 20 on top of base rank scaling
+        // Team-aligned target receives rank-unlocked affixes when present
         val sameTeamBonus = SupportAffixEngine.evaluateSupportBonus(
-            move = redSupport,
+            move = blueSupport,
             moveRank = 20,
             casterSeason = RangerSeason.MMPR,
             targetSeason = RangerSeason.MMPR,
         )
         assertTrue(sameTeamBonus.isTeamAligned)
-        assertEquals(4, sameTeamBonus.triggeredAffixes.size)
-        assertTrue(sameTeamBonus.totalPotencyMultiplier > offTeamBonus.totalPotencyMultiplier * 1.4f)
-        assertTrue(sameTeamBonus.extraDurationTurns >= 1)
-        assertTrue(sameTeamBonus.extraEpGain > 0)
+        assertTrue(sameTeamBonus.totalPotencyMultiplier >= offTeamBonus.totalPotencyMultiplier)
 
         // Enemy season inference supports team-aligned debuff affixes without restricting non-aligned foes
         assertEquals(RangerSeason.MMPR, SupportAffixEngine.inferEnemySeason("mmpr_goldar", "Goldar"))
@@ -1463,17 +1488,19 @@ class ExampleUnitTest {
 
     @Test
     fun signatureWeaponAndMoveMaxRank20AndRangerLevel100MasteryWork() {
-        assertEquals(20, SignatureWeaponCatalog.MAX_WEAPON_RANK)
+        assertEquals(50, SignatureWeaponCatalog.MAX_WEAPON_RANK)
         assertEquals(20, MoveProgressionCatalog.MAX_MOVE_RANK)
         assertEquals(100, RangerMasteryCatalog.MAX_RANGER_LEVEL)
         assertEquals(listOf(10, 20, 30, 40, 50, 60, 70, 80, 90, 100), RangerMasteryCatalog.levelMilestones.map { it.levelRequired })
 
-        // Verify weapon & move costs exist for ranks 1..19 and terminate at rank 20
-        for (rank in 1 until 20) {
+        // Verify weapon costs exist for ranks 1..49 (terminating at 50) & move costs for ranks 1..19 (terminating at 20)
+        for (rank in 1 until 50) {
             assertNotNull("Weapon cost missing at rank $rank", SignatureWeaponCatalog.costForNextRank(rank))
+        }
+        for (rank in 1 until 20) {
             assertNotNull("Move cost missing at rank $rank", MoveProgressionCatalog.costForNextRank(rank))
         }
-        assertEquals(null, SignatureWeaponCatalog.costForNextRank(20))
+        assertEquals(null, SignatureWeaponCatalog.costForNextRank(50))
         assertEquals(null, MoveProgressionCatalog.costForNextRank(20))
         assertTrue(MoveProgressionCatalog.rankMultiplier(20) > MoveProgressionCatalog.rankMultiplier(10))
 

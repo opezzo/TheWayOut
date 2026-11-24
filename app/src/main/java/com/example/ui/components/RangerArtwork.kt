@@ -33,9 +33,11 @@ fun rangerPortraitRes(rangerId: String): Int = when (rangerId) {
     "spd_red" -> R.drawable.img_ranger_spd_red
     "spd_shadow" -> R.drawable.img_ranger_spd_shadow
     "spd_blue" -> R.drawable.img_ranger_spd_red
-    "ninja_red" -> R.drawable.img_ranger_ninja_red
+    "ninja_red" -> R.drawable.img_ranger_wind_red
+    "ninja_blue" -> R.drawable.img_ranger_ninja_navy
+    "ninja_crimson" -> R.drawable.img_ranger_ninja_crimson
     "ninja_navy" -> R.drawable.img_ranger_ninja_navy
-    "ninja_yellow" -> R.drawable.img_ranger_ninja_red
+    "ninja_yellow" -> R.drawable.img_ranger_wind_red
     "mystic_red" -> R.drawable.img_ranger_mystic_red
     "mystic_gold" -> R.drawable.img_ranger_mystic_gold
     "mystic_green" -> R.drawable.img_ranger_mystic_red
@@ -44,6 +46,14 @@ fun rangerPortraitRes(rangerId: String): Int = when (rangerId) {
     "in_space_silver" -> R.drawable.img_event_in_space_silver_banner
     "mmpr_ninjor" -> R.drawable.img_event_ninjor_banner
     else -> R.drawable.img_loading_red_ranger
+}
+
+@DrawableRes
+fun zordArtworkRes(zordId: String): Int? = when (zordId) {
+    "zord_crimson_beetle" -> R.drawable.img_zord_crimson_beetle
+    "zord_navy_beetle" -> R.drawable.img_zord_navy_beetle
+    "combo_ninja_thunder_megazord" -> R.drawable.img_megazord_thunder_ninja
+    else -> null
 }
 
 /**

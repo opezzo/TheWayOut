@@ -144,7 +144,7 @@ object DailyMissionCatalog {
         DailyMissionDef(
             id = "dm_hangar_tuneup",
             title = "Hangar Tune-Up",
-            description = "Train a Ranger, upgrade Morpher Gear/Zord, or open a Supply Pod.",
+            description = "Train a Ranger, upgrade a Zord, or open a Supply Pod.",
             category = DailyMissionCategory.HANGAR_ACTION,
             targetCount = 1,
             passXpReward = 100,

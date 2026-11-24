@@ -61,11 +61,14 @@
         "shards": { "type": "integer" },
         "level": { "type": "integer" },
         "stars": { "type": "integer" },
-        "gearTier": { "type": "integer" },
+        "prestigeLevel": { "type": "integer" },
+        "weaponRank": { "type": "integer" },
+        "moveRanks": { "type": "object" },
+        "equippedWeaponEnhancements": { "type": "array" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "rangerId", "unlocked", "shards", "level", "stars", "gearTier", "createdAt", "updatedAt"]
+      "required": ["userId", "rangerId", "unlocked", "shards", "level", "stars", "createdAt", "updatedAt"]
     },
     "OwnedZord": {
       "title": "OwnedZord",

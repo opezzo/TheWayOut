@@ -9,6 +9,8 @@ import com.example.model.BattleTowerId
 import com.example.model.CombatArchetype
 import com.example.model.ComboAttackDef
 import com.example.model.ComboVfxStyle
+import com.example.model.EnemyVisualTier
+import com.example.model.GridPowerVfxStyle
 import com.example.model.MatchupResolution
 import com.example.model.MissionDef
 import com.example.model.OpponentTier
@@ -16,7 +18,13 @@ import com.example.model.PvpProfile
 import com.example.model.RangerMoveDef
 import com.example.model.RangerSeason
 import com.example.model.StatusEffectType
+import com.example.model.StoryDifficulty
+import com.example.model.UltimateCinematicStyle
+import com.example.model.UltimateRole
+import com.example.model.BattleComponentState
+import com.example.model.ZordArenaHazardDef
 import com.example.model.ZordAttackType
+import com.example.model.ZordCombatBehavior
 import com.example.model.ZordPassiveBonus
 
 enum class BattleMode {
@@ -27,7 +35,10 @@ enum class BattleMode {
 }
 
 sealed interface BattleLaunchConfig {
-    data class Mission(val mission: MissionDef) : BattleLaunchConfig
+    data class Mission(
+        val mission: MissionDef,
+        val difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    ) : BattleLaunchConfig
     data class Pvp(val opponent: PvpProfile) : BattleLaunchConfig
     data class ClanRaid(
         val clanId: String,
@@ -48,6 +59,11 @@ sealed interface BattleLaunchConfig {
 data class ActiveStatus(
     val type: StatusEffectType,
     val turnsRemaining: Int,
+    /**
+     * Resistance scales effect potency (DoT damage, armor shred, debuff strength),
+     * NEVER status duration and NEVER automatic 0% immunity.
+     */
+    val effectiveness: Float = 1.0f,
 )
 
 data class CombatUnit(
@@ -86,6 +102,30 @@ data class CombatUnit(
     val critTempBonusPct: Int = 0,
     val barrierShieldHp: Int = 0,
     val suitFormId: String? = null,
+    // === Combat Overhaul Additions ===
+    val weaponLevel: Int = 1,
+    val equippedEnhancementIds: List<String> = emptyList(),
+    val weaponAbilityCooldown: Int = 0,
+    /** Resets to 0 at the start of every battle. Reaches 100 to unlock Lv.50 Ultimate. */
+    val ultimateEnergy: Int = 0,
+    val ultimateUsedCount: Int = 0,
+    val damageTakenUltThisRound: Int = 0,
+    val lastBasicMoveSlot: Int? = null,
+    val consecutiveBasicUses: Int = 0,
+    val enemyVisualTier: EnemyVisualTier = EnemyVisualTier.STANDARD,
+    val codexKey: String = "",
+    val enemyAbilityCooldowns: Map<String, Int> = emptyMap(),
+    val isGuarding: Boolean = false,
+    // === Zord & Megazord Combat Overhaul Additions ===
+    val isMegazord: Boolean = false,
+    val allowedBehaviors: Set<ZordCombatBehavior> = ZordCombatBehavior.entries.toSet(),
+    val activeBehavior: ZordCombatBehavior = ZordCombatBehavior.ASSAULT,
+    val staggerMeter: Int = 0,
+    val maxStagger: Int = 100,
+    val isStaggered: Boolean = false,
+    /** Battle-only ephemeral component integrity; resets 100% every battle with zero repairs/persistence. */
+    val battleComponents: List<BattleComponentState> = emptyList(),
+    val isBracing: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
 }
@@ -94,11 +134,15 @@ enum class VfxKind {
     PHYSICAL,
     MELEE,
     SPECIAL,
+    GRID_POWER,
+    WEAPON_ABILITY,
+    ULTIMATE,
     COMBO,
     ZORD_PHYSICAL,
     ZORD_BEAM,
     ZORD_FINISHER,
     ENEMY_STRIKE,
+    ENEMY_ABILITY,
     BOSS_PHASE_SHIFT,
 }
 
@@ -106,6 +150,7 @@ data class CombatVfxState(
     val id: Long,
     val kind: VfxKind,
     val comboStyle: ComboVfxStyle? = null,
+    val gridPowerStyle: GridPowerVfxStyle? = null,
     val attackerId: String,
     val targetIds: List<String>,
     val primaryColor: Color,
@@ -120,6 +165,20 @@ data class CombatVfxState(
     val isCrit: Boolean = false,
     val archetype: CombatArchetype? = null,
     val evadedTargetIds: Set<String> = emptySet(),
+)
+
+data class UltimateCinematicState(
+    val id: Long,
+    val rangerId: String,
+    val rangerName: String,
+    val weaponName: String,
+    val ultimateName: String,
+    val tagline: String,
+    val role: UltimateRole,
+    val cinematicStyle: UltimateCinematicStyle,
+    val primaryColor: Color,
+    val accentColor: Color,
+    val suitFormId: String? = null,
 )
 
 data class BossPhaseAlertState(
@@ -186,6 +245,10 @@ data class BattleResultSummary(
     val completedTowerFloor: Int = 0,
     val maxTowerFloor: Int = 0,
     val activeModifierIds: List<String> = emptyList(),
+    val storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    val newlyDiscoveredWeaknesses: List<String> = emptyList(),
+    val codexObservations: Map<String, String> = emptyMap(),
+    val bossAdaptationUpdates: Map<String, String> = emptyMap(),
 )
 
 data class TurnQueueEntry(
@@ -237,4 +300,16 @@ data class BattleState(
     val towerFloor: Int = 0,
     val equippedZordCosmeticId: String = "",
     val equippedAbilityVfxId: String = "",
+    // === Combat Overhaul Additions ===
+    val storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    val activeUltimateCinematic: UltimateCinematicState? = null,
+    val recentWeaknessDiscoveryBanner: String? = null,
+    val comboUseCount: Int = 0,
+    val knownCodexDiscoveries: Map<String, String> = emptyMap(),
+    // === Zord & Megazord Overhaul Arena / RPS State ===
+    val enemyTelegraphedBehavior: ZordCombatBehavior = ZordCombatBehavior.ASSAULT,
+    val activeArenaHazard: ZordArenaHazardDef? = null,
+    val hazardInteractiveUsedThisTurn: Boolean = false,
+    /** Visual city/terrain destruction progression (0..3); cosmetic only on StoryDifficulty.NORMAL. */
+    val arenaDestructionLevel: Int = 0,
 )

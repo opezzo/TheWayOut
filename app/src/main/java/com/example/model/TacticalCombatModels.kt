@@ -180,9 +180,55 @@ enum class MoveRange(
 }
 
 /**
- * Individual Ranger move definition supporting Melee, Ranged, Special, and Support categories,
- * tactical grid range, multi-hit combos, shard star-rank unlocks, status effects, and Support
- * rank-unlocked team-alignment affixes.
+ * Distinct visual choreography profiles for each Ranger's unique Grid Power attack.
+ */
+enum class GridPowerVfxStyle(val label: String) {
+    TYRANNO_FLARE("Tyranno Flare"),
+    DRAGON_RESONANCE("Dragon Resonance"),
+    TRICERA_ARC("Tricera Ion Arc"),
+    TEMPLE_GALE("Temple Gale"),
+    WHITE_TIGER_BEAM("White Tiger Surge"),
+    PTERA_VOLLEY("Ptera Aero Volley"),
+    TRIASSIC_ERUPTION("Triassic Eruption"),
+    BRACHIO_QUAKE("Brachio Quake"),
+    SONIC_SCREAM("Sonic Scream"),
+    DRAGO_QUILLS("Drago Quill Barrage"),
+    DELTA_ENFORCER("Delta Enforcer"),
+    JUDGMENT_EXECUTION("Judgment Execution"),
+    AEGIS_CONTAINMENT("Aegis Containment"),
+    PSYCHOMETRIC_PULSE("Psychometric Pulse"),
+    FIRESTORM_CYCLONE("Wind Hawk Cyclone"),
+    DOLPHIN_TIDAL_VORTEX("Dolphin Tidal Vortex"),
+    CRIMSON_BEETLE_HORN("Crimson Beetle Horn"),
+    MEGAVOLT_SURGE("Megavolt Surge"),
+    LION_FISSURE("Lion Fissure"),
+    SAMURAI_SHREDDER("Samurai Shredder"),
+    PHOENIX_INFERNO("Phoenix Inferno"),
+    SOLARIS_SANCTUARY("Solaris Sanctuary"),
+    VERDANT_WRATH("Verdant Wrath"),
+    TIDAL_DELUGE("Tidal Deluge"),
+    ASTRO_OVERDRIVE("Astro Overdrive"),
+    SPIRAL_VORTEX("Spiral Vortex"),
+    LUNAR_PHALANX("Lunar Phalanx"),
+    SUPER_SILVER_NOVA("Super Silver Nova"),
+    AQUITAR_TIDE("Aquitar Tide"),
+    SHOGUN_BLAZE("Shogun Blaze"),
+    HYDRO_MATRIX("Hydro Matrix"),
+    PRISM_LANCE("Prism Lance"),
+    ABYSSAL_MIRAGE("Abyssal Mirage"),
+    WOLF_SPIRIT_HOWL("Wolf Spirit Howl"),
+    ZEO_SOVEREIGN("Zeo Sovereign"),
+    TURBO_IGNITION("Turbo Ignition"),
+    MOUNTAIN_DRIFT("Mountain Drift"),
+    DESERT_SIEGE("Desert Siege"),
+    DUNE_OVERDRIVE("Dune Overdrive"),
+    SLIPSTREAM_GALE("Slipstream Gale"),
+    CENTURION_DECREE("Centurion Decree"),
+}
+
+/**
+ * Individual Ranger core move definition (exactly 3 Core Moves per Ranger:
+ * 2 bespoke identity moves + 1 unique Grid Power attack in slot 2).
  */
 data class RangerMoveDef(
     val id: String,
@@ -201,6 +247,17 @@ data class RangerMoveDef(
     val supportKind: SupportKind? = null,
     val supportAffixes: List<SupportAffixDef> = emptyList(),
     val description: String,
+    val isGridPower: Boolean = false,
+    val gridPowerVfxStyle: GridPowerVfxStyle? = null,
+    val teamBuffStatus: StatusEffectType? = null,
+    val teamBuffDuration: Int = 0,
+    val teamBarrierPercent: Float = 0f,
+    val teamEpBonus: Int = 0,
+    val cleanseTeamDebuffs: Boolean = false,
+    val armorIgnorePct: Float = 0f,
+    val enemyEpDrain: Int = 0,
+    val critBonusPct: Int = 0,
+    val bonusUltEnergy: Int = 0,
 ) {
     val isSupport: Boolean
         get() = style == MoveStyle.SUPPORT

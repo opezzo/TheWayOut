@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -62,13 +63,14 @@ import com.example.model.PlayerProfile
 import com.example.model.RangerDef
 import com.example.model.RangerMasteryBonuses
 import com.example.model.RangerMasteryCatalog
-import com.example.model.RangerRarity
+import com.example.model.RangerStarAndPrestigeCatalog
 import com.example.model.RangerUniqueAbilityDef
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SignatureWeaponDef
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.SuitFormDef
 import com.example.model.WeaponComputedStats
+import com.example.model.WeaponOverhaulCatalog
 import com.example.model.WeaponUpgradeCost
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeInspectionCard
@@ -98,10 +100,11 @@ fun RangerDetailScreen(
     onBack: () -> Unit,
     onToggleSquad: () -> Unit,
     onTrainLevel: () -> Unit,
-    onUpgradeGear: () -> Unit,
     onUnlockOrStarUp: () -> Unit,
+    onPrestige: () -> Unit = {},
     onUpgradeMove: (Int) -> Unit = {},
     onUpgradeWeapon: () -> Unit = {},
+    onToggleWeaponEnhancement: (String) -> Unit = {},
     onEquipSuit: (String?) -> Unit = {},
 ) {
     val def = remember(rangerId) { GameCatalog.getRanger(rangerId) }
@@ -133,15 +136,20 @@ fun RangerDetailScreen(
     val unlocked = owned?.unlocked == true
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
     val inSquad = def.id in data.profile.squadIds
-    val level = (owned?.level ?: 1L).toInt()
-    val stars = (owned?.stars ?: 1L).toInt()
-    val gear = (owned?.gearTier ?: 1L).toInt()
+    val level = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
+    val starPrestige = RangerStarAndPrestigeCatalog.evaluateBonuses(owned)
+    val stars = starPrestige.stars
+    val prestige = starPrestige.prestigeLevel
     val shards = (owned?.shards ?: 0L).toInt()
-    val nextShardGoal = if (unlocked) stars * 15 else def.unlockShards
+    val nextStarCost = RangerStarAndPrestigeCatalog.nextStarUpgradeCost(owned)
+    val nextShardGoal = if (unlocked) {
+        nextStarCost?.requiredShards?.toInt() ?: 0
+    } else {
+        def.unlockShards
+    }
     val power = GameCatalog.computeRangerPower(def, owned)
 
     val firestoreRanger = remember(def.id) { GameCatalog.toFirestoreRanger(def) }
-    val rarity = firestoreRanger.rarityEnum()
     val element = firestoreRanger.elementEnum()
     val abilities = remember(def.id) { GameCatalog.abilitiesForRanger(def) }
     val pairCombo = remember(def.id) {
@@ -164,21 +172,14 @@ fun RangerDetailScreen(
         RangerMasteryCatalog.evaluate(def.id, level)
     }
 
-    val scaleMult = 1f + (level - 1) * 0.045f + (stars - 1) * 0.16f + (gear - 1) * 0.10f
+    val scaleMult = 1f + (level - 1) * 0.08f + starPrestige.totalStatBonusPct
     val hpMult = (1f + (equippedSuit?.hpBonusPercent ?: 0) / 100f) * (1f + mastery.totalHpBonusPct)
     val atkMult = (1f + (equippedSuit?.atkBonusPercent ?: 0) / 100f) * (1f + mastery.totalAtkBonusPct)
     val defMult = (1f + (equippedSuit?.defBonusPercent ?: 0) / 100f) * (1f + mastery.totalDefBonusPct)
     val scaledHp = (firestoreRanger.stats.hp * scaleMult * hpMult).roundToInt() + weaponStats.hpBonus
     val scaledAtk = (firestoreRanger.stats.attack * scaleMult * atkMult).roundToInt() + weaponStats.atkBonus
     val scaledDef = (firestoreRanger.stats.defense * scaleMult * defMult).roundToInt() + weaponStats.defBonus
-    val scaledSpd = firestoreRanger.stats.speed.toInt() + (gear - 1) * 2 + (equippedSuit?.spdBonus ?: 0) + weaponStats.spdBonus + mastery.totalSpdBonus
-
-    val rarityColor = when (rarity) {
-        RangerRarity.LEGENDARY -> MorphinGold
-        RangerRarity.EPIC -> RangerCrimson
-        RangerRarity.RARE -> DragonEmerald
-        RangerRarity.COMMON -> TextSecondary
-    }
+    val scaledSpd = firestoreRanger.stats.speed.toInt() + starPrestige.prestigeSpdBonus + (equippedSuit?.spdBonus ?: 0) + weaponStats.spdBonus + mastery.totalSpdBonus
 
     LazyColumn(
         modifier = Modifier
@@ -319,9 +320,10 @@ fun RangerDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            DossierBadge(def.season.badgeCode, def.season.accent)
+                            def.allSeasons.forEach { season ->
+                                DossierBadge(season.badgeCode, season.accent)
+                            }
                             ArchetypeBadgeRow(profile = def.archetypeProfile, compact = true)
-                            DossierBadge(rarity.label.uppercase(), rarityColor)
                             DossierBadge(element.label.uppercase(), DragonEmerald)
                             DossierBadge("PWR $power", MorphinGold)
                             if (equippedSuit != null) {
@@ -333,13 +335,15 @@ fun RangerDetailScreen(
             }
         }
 
-        // 2. Clean Combat Stats & Upgrade Controls
+        // 2. Streamlined Ranger Progression: Leveling, 5-Star Shard Advancement & Prestige
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
                 border = BorderStroke(1.dp, BorderSteel),
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ranger_progression_card_${def.id}"),
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -350,11 +354,17 @@ fun RangerDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("STATS & UPGRADES", style = MaterialTheme.typography.titleSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
                         Text(
-                            text = "Lv.$level • ${stars}★ • Gear T$gear • Wpn R$weaponRank",
+                            text = "STATS & PROGRESSION",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        val prestigeLabel = if (prestige > 0) " • P$prestige" else ""
+                        Text(
+                            text = "Lv.$level • ${stars}★$prestigeLabel • Wpn R$weaponRank",
                             style = MaterialTheme.typography.labelMedium,
-                            color = DragonEmerald,
+                            color = if (prestige > 0) starPrestige.starColor else DragonEmerald,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -383,24 +393,20 @@ fun RangerDetailScreen(
                             ) {
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = "Complete this Ranger's Character Event in the Events tab to unlock at Base Rank (Lv. 1 • 1★ • Gear T1).",
+                                    text = "Complete this Ranger's Character Event in the Events tab to unlock at Base Rank (Lv. 1 • 1★).",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = CyberCyan,
                                 )
                             }
                         }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    } else if (!unlocked) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = if (unlocked) {
-                                        "Star Promotion Shards (2★ Move 3 • 3★ Move 4)"
-                                    } else {
-                                        "Unlock Shards"
-                                    },
+                                    text = "${def.name} Unlock Shards",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
@@ -420,9 +426,6 @@ fun RangerDetailScreen(
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
                             )
-                        }
-
-                        if (!unlocked) {
                             Button(
                                 onClick = onUnlockOrStarUp,
                                 enabled = shards >= def.unlockShards,
@@ -438,53 +441,252 @@ fun RangerDetailScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                 )
                             }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        }
+                    } else {
+                        // Pillar 1: Standard Leveling
+                        val isMaxLevel = level >= RangerMasteryCatalog.MAX_RANGER_LEVEL
+                        val nextLevelCoins = RangerMasteryCatalog.coinCostForNextLevel(level)
+                        val nextMilestone = RangerMasteryCatalog.levelMilestones.firstOrNull { it.levelRequired > level }
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                val isMaxLevel = level >= RangerMasteryCatalog.MAX_RANGER_LEVEL
-                                val nextLevelCoins = RangerMasteryCatalog.coinCostForNextLevel(level)
-                                OutlinedButton(
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "STANDARD LEVELING",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MorphinGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = if (nextMilestone != null) {
+                                            "Lv.$level/${RangerMasteryCatalog.MAX_RANGER_LEVEL} • Next Milestone Lv.${nextMilestone.levelRequired}"
+                                        } else {
+                                            "Lv.$level/${RangerMasteryCatalog.MAX_RANGER_LEVEL} • MAX"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isMaxLevel) SuccessGreen else TextSecondary,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (level.toFloat() / RangerMasteryCatalog.MAX_RANGER_LEVEL.toFloat()).coerceIn(0f, 1f) },
+                                    color = if (isMaxLevel) SuccessGreen else MorphinGold,
+                                    trackColor = ObsidianVoid,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                )
+                                Button(
                                     onClick = onTrainLevel,
                                     enabled = !isMaxLevel && data.profile.powerCoins >= nextLevelCoins,
-                                    border = BorderStroke(1.dp, if (isMaxLevel) SuccessGreen else MorphinGold),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MorphinGold,
+                                        contentColor = ObsidianVoid,
+                                        disabledContainerColor = SteelElevated,
+                                        disabledContentColor = TextSecondary,
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .fillMaxWidth()
                                         .heightIn(min = 48.dp)
                                         .testTag("detail_train_ranger_${def.id}"),
                                 ) {
                                     Text(
-                                        text = if (isMaxLevel) "MAX LV.100" else "LVL • ${nextLevelCoins}c",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isMaxLevel) SuccessGreen else MorphinGold,
+                                        text = if (isMaxLevel) {
+                                            "MAX LEVEL 100 REACHED"
+                                        } else {
+                                            "TRAIN TO LV.${level + 1} • $nextLevelCoins COINS (+8% BASE STATS)"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                OutlinedButton(
-                                    onClick = onUpgradeGear,
-                                    border = BorderStroke(1.dp, DragonEmerald),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("detail_gear_ranger_${def.id}"),
+                            }
+                        }
+
+                        // Pillars 2 & 3: Five-Star Advancement (Ranger Shards) & Uncapped Prestige Ascension
+                        val starBonusPct = (starPrestige.starStatBonusPct * 100f).roundToInt()
+                        val prestigeBonusPct = (starPrestige.prestigeStatBonusPct * 100f).roundToInt()
+                        val totalBonusPct = (starPrestige.totalStatBonusPct * 100f).roundToInt()
+                        val nextStarProjectedPct = (((stars).coerceAtMost(RangerStarAndPrestigeCatalog.MAX_STARS - 1)) *
+                            RangerStarAndPrestigeCatalog.STAR_STEP_STAT_PCT * 100f + prestigeBonusPct).roundToInt()
+                        val nextPrestigeCoins = RangerStarAndPrestigeCatalog.prestigeCostCoins(owned)
+                        val nextPrestigePct = ((prestige + 1) * RangerStarAndPrestigeCatalog.PRESTIGE_STAT_PCT_PER_LEVEL * 100f).roundToInt()
+                        val nextPrestigeSpd = (prestige + 1) * RangerStarAndPrestigeCatalog.PRESTIGE_SPD_PER_LEVEL
+
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.2.dp, starPrestige.starColor.copy(alpha = 0.72f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ranger_star_prestige_panel_${def.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text("GEAR • ${gear * 2}", style = MaterialTheme.typography.labelSmall, color = DragonEmerald, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        (1..RangerStarAndPrestigeCatalog.MAX_STARS).forEach { idx ->
+                                            val filled = idx <= stars
+                                            Icon(
+                                                imageVector = Icons.Filled.Star,
+                                                contentDescription = "Star $idx",
+                                                tint = if (filled) starPrestige.starColor else BorderSteel.copy(alpha = 0.45f),
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "${stars}★",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = starPrestige.starColor,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                    Surface(
+                                        color = if (prestige > 0) starPrestige.badgeColor.copy(alpha = 0.2f) else ObsidianVoid,
+                                        border = BorderStroke(1.dp, if (prestige > 0) starPrestige.badgeColor else BorderSteel),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (prestige > 0) {
+                                                "PRESTIGE P$prestige"
+                                            } else {
+                                                "PRESTIGE 0 • BASE"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (prestige > 0) starPrestige.badgeColor else TextSecondary,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
-                                Button(
-                                    onClick = onUnlockOrStarUp,
-                                    enabled = stars < 5 && shards >= stars * 15,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MorphinGold, contentColor = ObsidianVoid),
-                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("detail_star_ranger_${def.id}"),
-                                ) {
-                                    Text(if (stars >= 5) "MAX ★" else "STAR+", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+
+                                // Current & Projected Numerical Stat Bonuses
+                                Text(
+                                    text = "Active Star & Prestige Bonus: +$totalBonusPct% HP/ATK/DEF" +
+                                        (if (starPrestige.prestigeSpdBonus > 0) " • +${starPrestige.prestigeSpdBonus} SPD" else "") +
+                                        " (Stars +$starBonusPct% + Prestige +$prestigeBonusPct%)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (nextStarCost != null) {
+                                        "Projected at ${nextStarCost.toStars}★: +$nextStarProjectedPct% HP/ATK/DEF" +
+                                            (if (starPrestige.prestigeSpdBonus > 0) " • +${starPrestige.prestigeSpdBonus} SPD" else "")
+                                    } else {
+                                        "Projected at Prestige P${prestige + 1}: Permanent +$nextPrestigePct% HP/ATK/DEF & +$nextPrestigeSpd SPD (Stars reset to 1★, no Prestige cap)"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DragonEmerald,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+
+                                // Ranger-specific shard bar & advancement action
+                                if (nextStarCost != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "${def.name} Shards (${stars}★ → ${nextStarCost.toStars}★)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextSecondary,
+                                        )
+                                        Text(
+                                            text = "$shards / ${nextStarCost.requiredShards} (+${nextStarCost.requiredCoins}c)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MorphinGold,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { (shards.toFloat() / nextStarCost.requiredShards.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+                                        color = starPrestige.starColor,
+                                        trackColor = ObsidianVoid,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    )
+                                    val canStar = RangerStarAndPrestigeCatalog.canUpgradeStar(owned, data.profile.powerCoins)
+                                    Button(
+                                        onClick = onUnlockOrStarUp,
+                                        enabled = canStar,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = starPrestige.starColor,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = SteelElevated,
+                                            disabledContentColor = TextSecondary,
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("detail_star_ranger_${def.id}"),
+                                    ) {
+                                        Text(
+                                            text = "PROMOTE TO ${nextStarCost.toStars}★ • ${nextStarCost.requiredShards} SHARDS + ${nextStarCost.requiredCoins} COINS",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Excess ${def.name} Shards Held: $shards (retained for future Star Promotions after Prestige)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                    val canPrestige = RangerStarAndPrestigeCatalog.canPrestige(owned, data.profile.powerCoins)
+                                    Button(
+                                        onClick = onPrestige,
+                                        enabled = canPrestige,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = DragonEmerald,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = SteelElevated,
+                                            disabledContentColor = TextSecondary,
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("detail_prestige_ranger_${def.id}"),
+                                    ) {
+                                        Text(
+                                            text = "PRESTIGE TO P${prestige + 1} • $nextPrestigeCoins COINS",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -571,20 +773,22 @@ fun RangerDetailScreen(
             }
         }
 
-        // 4.5. Signature Weapon Forging Card (same-color Crystals + Power Coins)
+        // 4.5. Signature Weapon Forging Card (Max Lv.50, Weapon Ability, Selectable Enhancements, Lv.50 Ultimate)
         item {
             SignatureWeaponArmoryCard(
                 def = def,
                 weapon = weaponDef,
                 weaponRank = weaponRank,
                 weaponStats = weaponStats,
+                equippedEnhancementIds = owned?.equippedWeaponEnhancements.orEmpty(),
                 unlocked = unlocked,
                 profile = data.profile,
                 onUpgradeWeapon = onUpgradeWeapon,
+                onToggleWeaponEnhancement = onToggleWeaponEnhancement,
             )
         }
 
-        // 5. 5-Move Tactical Kit (incl. Support Move) & Color-Aligned Crystal Move Rank-Up Section
+        // 5. 3-Core-Move Tactical Kit (2 Core Moves + Unique Grid Power) & Color Crystal Ranks
         item {
             RangerMoveUpgradeSection(
                 def = def,
@@ -815,9 +1019,11 @@ private fun SignatureWeaponArmoryCard(
     weapon: SignatureWeaponDef,
     weaponRank: Int,
     weaponStats: WeaponComputedStats,
+    equippedEnhancementIds: List<String>,
     unlocked: Boolean,
     profile: PlayerProfile,
     onUpgradeWeapon: () -> Unit,
+    onToggleWeaponEnhancement: (String) -> Unit,
 ) {
     val nextCost: WeaponUpgradeCost? = SignatureWeaponCatalog.costForNextRank(weaponRank)
     val ownedGems = nextCost?.let { MoveProgressionCatalog.gemCount(profile, def.gemColor, it.gemTier) } ?: 0L
@@ -825,6 +1031,17 @@ private fun SignatureWeaponArmoryCard(
         nextCost != null &&
         profile.powerCoins >= nextCost.powerCoins &&
         ownedGems >= nextCost.gemAmount
+
+    val weaponAbility = remember(def.id) { WeaponOverhaulCatalog.weaponAbilityFor(def.id) }
+    val weaponAbilityUnlocked = WeaponOverhaulCatalog.isWeaponAbilityUnlocked(weaponRank)
+    val enhancements = remember(def.id) { WeaponOverhaulCatalog.enhancementsFor(def.id) }
+    val activeEnhancementIds = remember(def.id, weaponRank, equippedEnhancementIds) {
+        WeaponOverhaulCatalog.equippedEnhancementsFor(def.id, weaponRank, equippedEnhancementIds)
+            .map { it.id }
+            .toSet()
+    }
+    val ultimate = remember(def.id) { WeaponOverhaulCatalog.ultimateFor(def.id) }
+    val ultimateUnlocked = WeaponOverhaulCatalog.isUltimateUnlocked(weaponRank)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
@@ -865,7 +1082,7 @@ private fun SignatureWeaponArmoryCard(
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "SIGNATURE WEAPON",
+                            text = "SIGNATURE WEAPON • MAX LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK}",
                             style = MaterialTheme.typography.labelSmall,
                             color = weapon.accentColor,
                             fontWeight = FontWeight.ExtraBold,
@@ -886,7 +1103,7 @@ private fun SignatureWeaponArmoryCard(
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
-                        text = "RANK $weaponRank/${SignatureWeaponCatalog.MAX_WEAPON_RANK}",
+                        text = "LV.$weaponRank/${SignatureWeaponCatalog.MAX_WEAPON_RANK}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MorphinGold,
                         fontWeight = FontWeight.ExtraBold,
@@ -935,6 +1152,212 @@ private fun SignatureWeaponArmoryCard(
                 }
             }
 
+            // Independent Signature Weapon Ability (Unlocked Lv.5, Scales Lv.20 / Lv.40)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(
+                    width = if (weaponAbilityUnlocked) 1.2.dp else 1.dp,
+                    color = if (weaponAbilityUnlocked) MorphinGold else BorderSteel,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("weapon_ability_panel_${def.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "WEAPON ABILITY • ${weaponAbility.name}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (weaponAbilityUnlocked) MorphinGold else TextSecondary,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        DossierBadge(
+                            label = if (weaponAbilityUnlocked) weaponAbility.tierLabel(weaponRank) else "UNLOCK LV.5",
+                            color = if (weaponAbilityUnlocked) SuccessGreen else TextSecondary,
+                        )
+                    }
+                    Text(
+                        text = weaponAbility.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (weaponAbilityUnlocked) TextPrimary.copy(alpha = 0.9f) else TextSecondary,
+                    )
+                    Text(
+                        text = "Cooldown: ${weaponAbility.cooldownTurns}T • Scales at Weapon Lv.5 (Tier I), Lv.20 (Tier II), Lv.40 (Tier III)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberCyan,
+                    )
+                }
+            }
+
+            // Selectable Core Move Enhancements (Lv.10 / 20 / 30 / 40 • Max 2 Equipped, Never Auto-Applied)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.55f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("weapon_enhancements_panel_${def.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "CORE MOVE ENHANCEMENTS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        DossierBadge(
+                            label = "EQUIPPED ${activeEnhancementIds.size}/${WeaponOverhaulCatalog.MAX_EQUIPPED_ENHANCEMENTS}",
+                            color = MorphinGold,
+                        )
+                    }
+                    Text(
+                        text = "Tap an unlocked enhancement to equip or unequip it (max 2 active; never auto-applied).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                    enhancements.forEach { enh ->
+                        val isEnhUnlocked = unlocked && weaponRank >= enh.unlockWeaponLevel
+                        val isEquipped = enh.id in activeEnhancementIds
+                        val targetMoveName = def.moves.getOrNull(enh.targetMoveSlot)?.name ?: "Move ${enh.targetMoveSlot + 1}"
+                        Surface(
+                            onClick = { if (isEnhUnlocked) onToggleWeaponEnhancement(enh.id) },
+                            enabled = isEnhUnlocked,
+                            color = when {
+                                isEquipped -> DragonEmerald.copy(alpha = 0.18f)
+                                isEnhUnlocked -> SteelElevated
+                                else -> ObsidianVoid.copy(alpha = 0.65f)
+                            },
+                            border = BorderStroke(
+                                width = if (isEquipped) 1.4.dp else 1.dp,
+                                color = when {
+                                    isEquipped -> DragonEmerald
+                                    isEnhUnlocked -> CyberCyan.copy(alpha = 0.6f)
+                                    else -> BorderSteel
+                                },
+                            ),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("weapon_enhancement_toggle_${enh.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${enh.title} ($targetMoveName)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isEnhUnlocked) TextPrimary else TextSecondary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = when {
+                                            isEquipped -> "EQUIPPED"
+                                            isEnhUnlocked -> "TAP TO EQUIP"
+                                            else -> "LV.${enh.unlockWeaponLevel}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = when {
+                                            isEquipped -> SuccessGreen
+                                            isEnhUnlocked -> CyberCyan
+                                            else -> TextSecondary
+                                        },
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                                Text(
+                                    text = enh.summary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isEnhUnlocked) TextSecondary else TextSecondary.copy(alpha = 0.7f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Level 50 Ranger Ultimate Attack Showcase
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(
+                    width = if (ultimateUnlocked) 1.5.dp else 1.dp,
+                    color = if (ultimateUnlocked) ultimate.role.accent else BorderSteel,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("weapon_ultimate_panel_${def.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (ultimateUnlocked) ultimate.role.accent else TextSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "LV.50 ULTIMATE • ${ultimate.name}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (ultimateUnlocked) ultimate.role.accent else TextSecondary,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        DossierBadge(
+                            label = if (ultimateUnlocked) "UNLOCKED" else "LV.$weaponRank/50",
+                            color = if (ultimateUnlocked) SuccessGreen else MorphinGold,
+                        )
+                    }
+                    DossierBadge(ultimate.role.label.uppercase(), ultimate.role.accent)
+                    Text(
+                        text = ultimate.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ultimateUnlocked) TextPrimary else TextSecondary,
+                    )
+                }
+            }
+
             if (nextCost == null) {
                 Surface(
                     color = CommandDeck,
@@ -943,7 +1366,7 @@ private fun SignatureWeaponArmoryCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "MAX SIGNATURE FORGE REACHED (RANK ${SignatureWeaponCatalog.MAX_WEAPON_RANK})",
+                        text = "MAX SIGNATURE FORGE REACHED (LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK} • ULTIMATE UNLOCKED)",
                         style = MaterialTheme.typography.labelMedium,
                         color = SuccessGreen,
                         fontWeight = FontWeight.ExtraBold,
@@ -1000,7 +1423,7 @@ private fun SignatureWeaponArmoryCard(
                         text = if (!unlocked) {
                             "UNLOCK RANGER TO FORGE WEAPON"
                         } else {
-                            "FORGE ${weapon.name.uppercase()} TO RANK ${nextCost.targetRank}"
+                            "FORGE ${weapon.name.uppercase()} TO LV.${nextCost.targetRank}"
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,

@@ -74,9 +74,11 @@ enum class CombatArchetype(
 /**
  * Ordered archetype assignment for any Ranger or enemy.
  *
- * Dual-archetype ordering rules:
- * - [primary] (Priority Archetype): grants full matchup bonuses and carries its normal weaknesses.
- * - [secondary] (Secondary Archetype, optional): applies full matchup penalties ONLY; never grants secondary bonuses.
+ * Dual-archetype combat rules:
+ * - Single-archetype units: receive standard bonuses & drawbacks from [primary].
+ * - Dual-archetype units ([secondary] != null):
+ *   • Receive matchup bonuses from BOTH [primary] and [secondary] (capped to single-tier; never double-stacked).
+ *   • Receive matchup drawbacks ONLY from [secondary] ([primary] provides NO drawbacks).
  */
 data class ArchetypeProfile(
     val primary: CombatArchetype,
@@ -103,25 +105,37 @@ data class ArchetypeProfile(
 
     val fullLabel: String
         get() = if (secondary != null) {
-            "${primary.displayName} – ${secondary.displayName}"
+            "${primary.displayName} / ${secondary.displayName}"
         } else {
             primary.displayName
         }
 
     val orderedSummary: String
         get() = if (secondary != null) {
-            "Priority: ${primary.displayName} (Full Bonuses) • Secondary: ${secondary.displayName} (Penalties Only)"
+            "Dual Archetype: ${primary.displayName} & ${secondary.displayName} (Bonuses from Both • Drawbacks from ${secondary.displayName} Only)"
         } else {
             "Single Archetype: ${primary.displayName}"
         }
 
-    /** Archetype(s) this profile deals bonus damage to (Priority ONLY). */
+    /** Archetype(s) this profile holds offensive advantage over (both Primary & Secondary for dual-archetype). */
     val advantagesAgainst: List<CombatArchetype>
-        get() = listOf(primary.strongAgainst)
+        get() = listOfNotNull(primary.strongAgainst, secondary?.strongAgainst).distinct()
 
-    /** Archetype(s) that counter this profile (Priority AND Secondary both expose weaknesses). */
+    /** Archetype(s) that counter this profile (Secondary ONLY for dual-archetype; Primary for single-archetype). */
     val weaknessesAgainst: List<CombatArchetype>
-        get() = listOfNotNull(primary.weakAgainst, secondary?.weakAgainst).distinct()
+        get() = if (secondary != null) {
+            listOf(secondary.weakAgainst)
+        } else {
+            listOf(primary.weakAgainst)
+        }
+
+    /** Archetypes that can grant offensive matchup bonuses for this profile. */
+    val bonusArchetypes: List<CombatArchetype>
+        get() = listOfNotNull(primary, secondary)
+
+    /** The single archetype through which this profile can suffer matchup drawbacks. */
+    val drawbackArchetype: CombatArchetype
+        get() = secondary ?: primary
 }
 
 enum class MatchupVerdict(
@@ -221,10 +235,10 @@ object ArchetypeMatchupEngine {
     val defaultConfig = ArchetypeModifierConfig()
 
     /**
-     * Evaluates an attack from [attacker] onto [defender] using strict ordered dual-archetype rules:
-     * - [attacker.primary] can grant Advantage if it beats [defender.primary] or [defender.secondary].
-     * - [attacker.secondary] NEVER grants bonuses, ONLY imposes full penalties if [defender.primary] beats it.
-     * - [defender.secondary] NEVER grants defensive resistance, ONLY exposes weakness to [attacker.primary].
+     * Evaluates an attack from [attacker] onto [defender] using the updated Dual-Archetype rules:
+     * - Single-archetype units use [primary] for both bonuses and drawbacks.
+     * - Dual-archetype units receive matchup bonuses from BOTH [primary] and [secondary],
+     *   while suffering drawbacks ONLY from [secondary] ([primary] carries NO drawbacks).
      * - Duplicate bonuses and duplicate penalties are strictly prevented (capped to single tier).
      */
     fun evaluate(
@@ -232,13 +246,14 @@ object ArchetypeMatchupEngine {
         defender: ArchetypeProfile,
         config: ArchetypeModifierConfig = defaultConfig,
     ): MatchupResolution {
-        val primaryBeatsDefPrimary = attacker.primary.beats(defender.primary)
-        val primaryBeatsDefSecondary = defender.secondary?.let { attacker.primary.beats(it) } == true
-        val attackerAdv = primaryBeatsDefPrimary || primaryBeatsDefSecondary
+        val defenderVulnerable = defender.drawbackArchetype
+        val attackerVulnerable = attacker.drawbackArchetype
 
-        val defPrimaryBeatsAtkPrimary = defender.primary.beats(attacker.primary)
-        val defPrimaryBeatsAtkSecondary = attacker.secondary?.let { defender.primary.beats(it) } == true
-        val attackerDis = defPrimaryBeatsAtkPrimary || defPrimaryBeatsAtkSecondary
+        val winningAttackerArchetype = attacker.bonusArchetypes.firstOrNull { it.beats(defenderVulnerable) }
+        val attackerAdv = winningAttackerArchetype != null
+
+        val counteringDefenderArchetype = defender.bonusArchetypes.firstOrNull { it.beats(attackerVulnerable) }
+        val attackerDis = counteringDefenderArchetype != null
 
         val verdict = when {
             attackerAdv && attackerDis -> MatchupVerdict.MIXED
@@ -247,7 +262,7 @@ object ArchetypeMatchupEngine {
             else -> MatchupVerdict.NEUTRAL
         }
 
-        // Non-stacking modifiers: advantage & disadvantage offset cleanly when both occur in MIXED
+        // Strict non-stacking single-tier modifiers: advantage & disadvantage offset cleanly when both occur in MIXED
         val dmgDealtDelta = (if (attackerAdv) config.advantageDamageDealtDelta else 0f) +
             (if (attackerDis) config.disadvantageDamageDealtDelta else 0f)
         val dmgReceivedDelta = (if (attackerAdv) config.disadvantageDamageReceivedDelta else 0f) +
@@ -260,18 +275,10 @@ object ArchetypeMatchupEngine {
             (if (attackerDis) config.disadvantageStatusChanceDeltaPct else 0)
 
         val reason = when (verdict) {
-            MatchupVerdict.ADVANTAGE -> if (primaryBeatsDefPrimary) {
-                "${attacker.primary.displayName} > ${defender.primary.displayName}"
-            } else {
-                "${attacker.primary.displayName} exploits ${defender.secondary?.displayName} Secondary"
-            }
-            MatchupVerdict.DISADVANTAGE -> if (defPrimaryBeatsAtkPrimary) {
-                "${attacker.primary.displayName} < ${defender.primary.displayName}"
-            } else {
-                "${attacker.secondary?.displayName} Secondary countered by ${defender.primary.displayName}"
-            }
-            MatchupVerdict.MIXED -> "${attacker.primary.shortCode} ADV vs ${defender.primary.shortCode} Counter"
-            MatchupVerdict.NEUTRAL -> "${attacker.primary.shortCode} vs ${defender.primary.shortCode}"
+            MatchupVerdict.ADVANTAGE -> "${winningAttackerArchetype!!.displayName} > ${defenderVulnerable.displayName}"
+            MatchupVerdict.DISADVANTAGE -> "${attackerVulnerable.displayName} < ${counteringDefenderArchetype!!.displayName}"
+            MatchupVerdict.MIXED -> "${winningAttackerArchetype!!.shortCode} ADV vs ${counteringDefenderArchetype!!.shortCode} Counter"
+            MatchupVerdict.NEUTRAL -> "${attacker.compactLabel} vs ${defender.compactLabel}"
         }
 
         return MatchupResolution(
@@ -390,8 +397,10 @@ object ArchetypeCatalog {
 
         // Ninja Storm
         "ninja_red" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
-        "ninja_navy" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        "ninja_blue" to ArchetypeProfile(CombatArchetype.CONDUIT),
         "ninja_yellow" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        "ninja_crimson" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+        "ninja_navy" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "ninja_green" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.INFILTRATOR),
 
         // Mystic Force
@@ -419,6 +428,14 @@ object ArchetypeCatalog {
 
         // MMPR Event Ranger
         "mmpr_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
+
+        // Power Rangers Turbo (Expedition Season + Blue Centurion)
+        "turbo_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        "turbo_blue" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
+        "turbo_green" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        "turbo_yellow" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
+        "turbo_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
+        "turbo_blue_centurion" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN),
     )
 
     private val zordProfiles: Map<String, ArchetypeProfile> = mapOf(
@@ -429,8 +446,18 @@ object ArchetypeCatalog {
         "zord_solaris_titan" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
         "zord_shogun_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
         "zord_white_falcon" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+        "zord_turbo_red_lightning" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
+        "zord_turbo_mountain_blaster" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        "zord_turbo_desert_thunder" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "zord_turbo_dune_star" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
+        "zord_turbo_wind_chaser" to ArchetypeProfile(CombatArchetype.MARKSMAN),
+        "zord_turbo_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+        "zord_robo_racer" to ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.VANGUARD),
+        "zord_crimson_beetle" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+        "zord_navy_beetle" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN),
         "combo_mega_dragonzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
         "combo_shogun_megafalconzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "combo_ninja_thunder_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
     )
 
     /** Curated Special Bosses that execute Archetype Phase Transitions mid-battle. */

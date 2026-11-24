@@ -77,7 +77,9 @@ import com.example.model.ArchetypeProfile
 import com.example.model.MatchupVerdict
 import com.example.model.MoveRange
 import com.example.model.StatusEffectType
+import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
+import com.example.model.ZordCombatBehavior
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.theme.CyberCyan
@@ -142,8 +144,9 @@ fun CombatStageCanvas(
         val vfx = state.activeVfx ?: return@LaunchedEffect
         vfxProgress.snapTo(0f)
         val duration = when (vfx.kind) {
-            VfxKind.COMBO, VfxKind.ZORD_FINISHER -> 1360
-            VfxKind.ZORD_BEAM, VfxKind.SPECIAL, VfxKind.BOSS_PHASE_SHIFT -> 1050
+            VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
+            VfxKind.ZORD_BEAM, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.BOSS_PHASE_SHIFT -> 1080
+            VfxKind.ENEMY_ABILITY -> 840
             else -> 760
         }
         vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
@@ -155,8 +158,8 @@ fun CombatStageCanvas(
             vfxProgress.stop()
         } else if (vfxProgress.value < 0.99f) {
             val totalDuration = when (vfx.kind) {
-                VfxKind.COMBO, VfxKind.ZORD_FINISHER -> 1360
-                VfxKind.ZORD_BEAM, VfxKind.SPECIAL -> 1050
+                VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
+                VfxKind.ZORD_BEAM, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY -> 1080
                 else -> 760
             }
             val remainingMs = ((1f - vfxProgress.value) * totalDuration).roundToInt().coerceAtLeast(150)
@@ -364,41 +367,92 @@ fun CombatStageCanvas(
                 }
             }
 
-            // Compute live animated sprite positions (step-forward + anticipation crouch + dash lunge + hit recoil)
+            // Destructible Zord Arena Cracks, Shattered Concrete, & Rising Embers (Visual on ALL difficulties; hazards gated separately)
+            if (state.inZordPhase && state.arenaDestructionLevel > 0) {
+                val lvl = state.arenaDestructionLevel.coerceIn(1, 3)
+                val crackColor = when {
+                    state.activeArenaHazard != null -> state.activeArenaHazard.accentColor
+                    lvl >= 3 -> DangerRed
+                    else -> MorphinGold
+                }
+                for (cIdx in 0 until (lvl * 3)) {
+                    val cx = w * (0.14f + (cIdx * 0.11f) % 0.72f)
+                    val cy = h * (0.64f + (cIdx % 3) * 0.08f)
+                    val spread = w * (0.04f + lvl * 0.015f)
+                    drawOval(
+                        color = ObsidianVoid.copy(alpha = 0.55f),
+                        topLeft = Offset(cx - spread * 0.6f, cy - spread * 0.18f),
+                        size = Size(spread * 1.2f, spread * 0.36f),
+                    )
+                    drawLine(
+                        color = crackColor.copy(alpha = 0.42f + lvl * 0.12f),
+                        start = Offset(cx - spread, cy - spread * 0.14f),
+                        end = Offset(cx + spread * 0.85f, cy + spread * 0.18f),
+                        strokeWidth = 1.6f + lvl * 0.6f,
+                    )
+                    drawLine(
+                        color = crackColor.copy(alpha = 0.34f + lvl * 0.10f),
+                        start = Offset(cx, cy - spread * 0.2f),
+                        end = Offset(cx - spread * 0.45f, cy + spread * 0.25f),
+                        strokeWidth = 1.4f,
+                    )
+                }
+                // Rising sparks/smoke embers in background skyline
+                val emberCount = lvl * 5
+                for (e in 0 until emberCount) {
+                    val drift = ((idlePulse + e * 0.19f) % 1f)
+                    val ex = w * ((0.08f + e * 0.07f) % 0.86f)
+                    val ey = h * (0.82f - drift * 0.52f)
+                    drawCircle(
+                        color = (if (e % 2 == 0) MorphinGold else RangerCrimson).copy(alpha = (1f - drift) * (0.30f + lvl * 0.12f)),
+                        radius = 1.8f + lvl * 0.8f,
+                        center = Offset(ex, ey),
+                    )
+                }
+            }
+
+            // Compute live animated sprite positions (heavy colossal windup/stride/braking for Zords & Megazords)
             val liveAllyPositions = state.allies.mapIndexed { idx, unit ->
                 val base = allyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive
-                val stepForward = if (isActing && state.isPlayerTurn) w * 0.045f * activeAllyStepFraction else 0f
-                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
+                val heavyScale = if (unit.isMegazord) 0.72f else if (unit.isZord) 0.86f else 1.0f
+                val stepForward = if (isActing && state.isPlayerTurn) w * 0.045f * activeAllyStepFraction * heavyScale else 0f
+                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.82f
                 val lunge = if (isAttacking) {
-                    if (p < 0.12f) {
-                        -(p / 0.12f) * (w * 0.03f)
+                    val windupEnd = if (unit.isMegazord) 0.20f else 0.12f
+                    if (p < windupEnd) {
+                        -(p / windupEnd) * (w * if (unit.isZord) 0.042f else 0.03f)
                     } else {
-                        val dashP = ((p - 0.12f) / 0.66f).coerceIn(0f, 1f)
-                        sin(dashP * PI).toFloat() * (w * 0.24f)
+                        val dashP = ((p - windupEnd) / (0.82f - windupEnd)).coerceIn(0f, 1f)
+                        val curve = sin(dashP * PI).toFloat()
+                        val heavyEase = if (unit.isMegazord) curve * curve else curve
+                        heavyEase * (w * if (unit.isMegazord) 0.18f else 0.24f)
                     }
                 } else 0f
                 val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.72f)
-                val recoil = if (isHit) -w * 0.025f else 0f
-                Offset(base.x + stepForward + lunge + recoil, base.y)
+                val recoil = if (isHit) -w * (if (unit.isBracing) 0.012f else 0.025f) else 0f
+                val heavyDrop = if (unit.isZord && unit.isBracing) h * 0.016f else 0f
+                Offset(base.x + stepForward + lunge + recoil, base.y + heavyDrop)
             }
 
             val liveEnemyPositions = state.enemies.mapIndexed { idx, unit ->
                 val base = enemyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive && !state.isPlayerTurn
-                val stepForward = if (isActing) -w * 0.038f else 0f
-                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
+                val stepForward = if (isActing) -w * (if (unit.isGiant) 0.028f else 0.038f) else 0f
+                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.80f
                 val lunge = if (isAttacking) {
-                    if (p < 0.12f) {
-                        (p / 0.12f) * (w * 0.03f)
+                    val windupEnd = if (unit.isGiant) 0.18f else 0.12f
+                    if (p < windupEnd) {
+                        (p / windupEnd) * (w * 0.035f)
                     } else {
-                        val dashP = ((p - 0.12f) / 0.66f).coerceIn(0f, 1f)
-                        -sin(dashP * PI).toFloat() * (w * 0.22f)
+                        val dashP = ((p - windupEnd) / (0.80f - windupEnd)).coerceIn(0f, 1f)
+                        -sin(dashP * PI).toFloat() * (w * if (unit.isGiant) 0.18f else 0.22f)
                     }
                 } else 0f
                 val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.72f)
-                val recoil = if (isHit) w * 0.028f else 0f
-                Offset(base.x + stepForward + lunge + recoil, base.y)
+                val recoil = if (isHit) w * (if (unit.isStaggered) 0.042f else 0.028f) else 0f
+                val staggerJitter = if (unit.isStaggered) sin(idlePulse * PI * 4f).toFloat() * 4f else 0f
+                Offset(base.x + stepForward + lunge + recoil + staggerJitter, base.y)
             }
 
             // 1. LAYER 1 (FLOOR LAYER — UNDERNEATH ALL SPRITES):
@@ -524,7 +578,9 @@ fun CombatStageCanvas(
                         isAttacking -> when {
                             vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
                                 vfx?.abilityEffectType == AbilityEffectType.HEAL -> Hd2dRangerAnimPose.ATTACK_SUPPORT
-                            vfx?.kind == VfxKind.SPECIAL || vfx?.kind == VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
+                            vfx?.kind == VfxKind.SPECIAL || vfx?.kind == VfxKind.GRID_POWER ||
+                                vfx?.kind == VfxKind.WEAPON_ABILITY || vfx?.kind == VfxKind.ULTIMATE ||
+                                vfx?.kind == VfxKind.COMBO -> Hd2dRangerAnimPose.ATTACK_SPECIAL
                             vfx?.kind == VfxKind.PHYSICAL -> Hd2dRangerAnimPose.ATTACK_RANGED
                             else -> Hd2dRangerAnimPose.ATTACK_MELEE
                         }
@@ -549,7 +605,36 @@ fun CombatStageCanvas(
                     val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                     val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.76f)
                     val isColossal = unit.isGiant || unit.isZord
-                    val unitScale = if (isColossal) colossalSpriteScale else if (isActing) baseSpriteScale * 1.08f else baseSpriteScale
+                    val tierScaleBoost = when (unit.enemyVisualTier) {
+                        com.example.model.EnemyVisualTier.STANDARD -> 1.0f
+                        com.example.model.EnemyVisualTier.LESSER_ELITE -> 1.04f
+                        com.example.model.EnemyVisualTier.MAJOR_ELITE -> 1.09f
+                        com.example.model.EnemyVisualTier.BOSS -> 1.15f
+                    }
+                    val unitScale = if (isColossal) colossalSpriteScale else (if (isActing) baseSpriteScale * 1.08f else baseSpriteScale) * tierScaleBoost
+
+                    // Distinct visual ground aura & tier presence for Lesser Elite, Major Elite, and Boss units
+                    if (!isColossal && unit.enemyVisualTier != com.example.model.EnemyVisualTier.STANDARD) {
+                        val auraColor = unit.enemyVisualTier.accentColor
+                        val auraR = 30f * unitScale + sin(idlePulse * PI.toFloat() * 2f) * 4f
+                        drawOval(
+                            color = auraColor.copy(alpha = if (unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS) 0.42f else 0.28f),
+                            topLeft = Offset(pos.x - auraR, pos.y + 18f * unitScale - auraR * 0.25f),
+                            size = Size(auraR * 2f, auraR * 0.50f),
+                            style = Stroke(width = if (unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS) 4f else 2.6f),
+                        )
+                        if (unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS ||
+                            unit.enemyVisualTier == com.example.model.EnemyVisualTier.MAJOR_ELITE
+                        ) {
+                            drawOval(
+                                color = MorphinGold.copy(alpha = 0.24f),
+                                topLeft = Offset(pos.x - auraR * 1.18f, pos.y + 18f * unitScale - auraR * 0.30f),
+                                size = Size(auraR * 2.36f, auraR * 0.60f),
+                                style = Stroke(width = 1.6f),
+                            )
+                        }
+                    }
+
                     if (isAttacking) {
                         drawDashAfterimages(pos, entry.basePos, unit.primaryColor, isColossal, scale = unitScale)
                     }
@@ -670,6 +755,8 @@ fun CombatStageCanvas(
             enemy = displayedEnemy,
             activeAttackerProfile = activeAllyProfile,
             isEnemyTurn = !state.isPlayerTurn,
+            inZordPhase = state.inZordPhase,
+            enemyTelegraph = if (state.inZordPhase) state.enemyTelegraphedBehavior else null,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
@@ -881,6 +968,8 @@ private fun TacticalStageSkyTelemetryBar(
     enemy: CombatUnit?,
     activeAttackerProfile: ArchetypeProfile?,
     isEnemyTurn: Boolean,
+    inZordPhase: Boolean = false,
+    enemyTelegraph: ZordCombatBehavior? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -888,10 +977,14 @@ private fun TacticalStageSkyTelemetryBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left Pill: Active Ranger (or Selected Support Ally)
+        // Left Pill: Active Ranger (or Active Zord)
         if (ally != null) {
             val allyAccent = if (allyIsSupportTarget) CyberCyan else DragonEmerald
-            val allyStatusLabel = ally.statuses.firstOrNull()?.type?.shortCode
+            val allyStatusLabel = if (inZordPhase && ally.isZord) {
+                ally.activeBehavior.shortLabel
+            } else {
+                ally.statuses.firstOrNull()?.type?.shortCode
+            }
             Surface(
                 color = ObsidianVoid.copy(alpha = 0.76f),
                 border = BorderStroke(1.dp, allyAccent.copy(alpha = 0.75f)),
@@ -917,7 +1010,7 @@ private fun TacticalStageSkyTelemetryBar(
                             text = allyStatusLabel,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = if (inZordPhase) ally.activeBehavior.accentColor else MorphinGold,
                         )
                     }
                     Text(
@@ -932,10 +1025,16 @@ private fun TacticalStageSkyTelemetryBar(
             Spacer(modifier = Modifier.weight(1f))
         }
 
-        // Right Pill: Locked Enemy Target (or Attacking Enemy)
+        // Right Pill: Locked Enemy Target (with Telegraph & Stagger in Zord Phase)
         if (enemy != null) {
             val enemyAccent = if (isEnemyTurn) RangerCrimson else MorphinGold
-            val enemyStatusLabel = enemy.statuses.firstOrNull()?.type?.shortCode
+            val enemyStatusLabel = if (inZordPhase && enemy.isStaggered) {
+                "STAGGERED"
+            } else if (inZordPhase && enemyTelegraph != null) {
+                "NEXT:${enemyTelegraph.shortLabel}"
+            } else {
+                enemy.statuses.firstOrNull()?.type?.shortCode
+            }
             val matchupIndicator = if (activeAttackerProfile != null) {
                 when (ArchetypeMatchupEngine.evaluate(activeAttackerProfile, enemy.archetypeProfile).verdict) {
                     MatchupVerdict.ADVANTAGE -> "▲" to DragonEmerald
@@ -962,6 +1061,14 @@ private fun TacticalStageSkyTelemetryBar(
                         tint = enemyAccent,
                         modifier = Modifier.size(10.dp),
                     )
+                    if (enemy.enemyVisualTier != com.example.model.EnemyVisualTier.STANDARD) {
+                        Text(
+                            text = enemy.enemyVisualTier.shortBadge,
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = enemy.enemyVisualTier.accentColor,
+                        )
+                    }
                     Text(
                         text = enemy.name,
                         fontSize = 9.5.sp,
@@ -976,7 +1083,7 @@ private fun TacticalStageSkyTelemetryBar(
                             text = enemyStatusLabel,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
+                            color = if (inZordPhase && enemy.isStaggered) MorphinGold else if (inZordPhase && enemyTelegraph != null) enemyTelegraph.accentColor else CyberCyan,
                         )
                     }
                     if (matchupIndicator != null) {
@@ -1000,17 +1107,4 @@ private fun TacticalStageSkyTelemetryBar(
         }
     }
 }
-
-private val StatusEffectType.shortCode: String
-    get() = when (this) {
-        StatusEffectType.BURN -> "BRN"
-        StatusEffectType.STUN -> "STN"
-        StatusEffectType.ARMOR_BREAK -> "BRK"
-        StatusEffectType.SHIELD -> "SHD"
-        StatusEffectType.SLEEP -> "SLP"
-        StatusEffectType.POISON -> "PSN"
-        StatusEffectType.ATK_UP -> "ATK+"
-        StatusEffectType.DEF_UP -> "DEF+"
-        StatusEffectType.WEAKEN -> "WKN"
-    }
 

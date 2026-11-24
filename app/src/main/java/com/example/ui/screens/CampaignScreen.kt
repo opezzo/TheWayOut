@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.CampaignCatalog
 import com.example.model.DailyMissionCatalog
 import com.example.model.MissionDef
+import com.example.model.StoryDifficulty
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.MorphinGold
@@ -56,10 +57,13 @@ import kotlin.math.roundToInt
 @Composable
 fun CampaignScreen(
     data: GameDashboardData,
-    onLaunchMission: (MissionDef) -> Unit,
+    onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
+    onClaimAllDailyRewards: () -> Unit = {},
 ) {
     val missionStars = data.profile.missionStars
     val claimedChests = data.profile.claimedChapterChests
@@ -280,7 +284,11 @@ fun CampaignScreen(
                     chapterUnlocked = chapterUnlocked,
                     requiredStarsForChapter = selectedChapter.requiredPreviousStars,
                     previousMissionCode = prevMissionCode,
-                    onDeploy = { onLaunchMission(selectedNode.mission.toMissionDef()) },
+                    missionStars = missionStars,
+                    selectedDifficulties = data.profile.missionSelectedDifficulties,
+                    difficultyClears = data.profile.missionDifficultyClears,
+                    onSelectDifficulty = { diff -> onSelectDifficulty(selectedNode.mission.id, diff) },
+                    onDeploy = { diff -> onLaunchMission(selectedNode.mission.toMissionDef(), diff) },
                 )
             }
         }
@@ -293,6 +301,7 @@ fun CampaignScreen(
                 dateKey = todayKey,
                 onClaimMission = onClaimDailyMission,
                 onClaimBonusCrate = onClaimDailyBonusCrate,
+                onClaimAllDailyRewards = onClaimAllDailyRewards,
             )
         }
 
@@ -304,6 +313,7 @@ fun CampaignScreen(
                 isUnlocked = chapterUnlocked,
                 claimedChests = claimedChests,
                 onClaimChest = onClaimChapterChest,
+                onClaimAllChests = onClaimAllChapterChests,
             )
         }
 
@@ -330,7 +340,11 @@ fun CampaignScreen(
                     chapterUnlocked = chapterUnlocked,
                     requiredStarsForChapter = selectedChapter.requiredPreviousStars,
                     previousMissionCode = prevMissionCode,
-                    onDeploy = { onLaunchMission(mission.toMissionDef()) },
+                    missionStars = missionStars,
+                    selectedDifficulties = data.profile.missionSelectedDifficulties,
+                    difficultyClears = data.profile.missionDifficultyClears,
+                    onSelectDifficulty = { diff -> onSelectDifficulty(mission.id, diff) },
+                    onDeploy = { diff -> onLaunchMission(mission.toMissionDef(), diff) },
                 )
             }
         }

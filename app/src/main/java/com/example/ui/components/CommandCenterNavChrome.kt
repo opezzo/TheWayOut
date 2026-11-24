@@ -29,8 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -40,9 +42,14 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.OfflineBolt
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.Button
@@ -74,10 +81,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.CurrencyType
+import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
 import com.example.model.MoveProgressionCatalog
+import com.example.model.OwnedRanger
+import com.example.model.OwnedZord
+import com.example.model.PlayerInventory
 import com.example.model.PlayerProfile
+import com.example.model.SavedFormationManager
+import com.example.model.SignatureWeaponCatalog
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CommandYellowDim
@@ -89,7 +103,9 @@ import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -110,9 +126,14 @@ data class CommandNavItem(
 @Composable
 fun CommandCenterTopHeader(
     profile: PlayerProfile?,
+    rangers: List<OwnedRanger> = emptyList(),
+    zords: List<OwnedZord> = emptyList(),
     onSignOut: () -> Unit,
     onOpenBattlePass: (() -> Unit)? = null,
+    onOpenExpeditions: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
+    onOpenCombatCodex: (() -> Unit)? = null,
+    isCodexActive: Boolean = false,
     isOfflineMode: Boolean = false,
     onSignInFromOffline: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -153,8 +174,14 @@ fun CommandCenterTopHeader(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
+                            if (profile != null && onOpenCombatCodex != null) {
+                                CommandCodexHeaderButton(
+                                    active = isCodexActive,
+                                    onClick = onOpenCombatCodex,
+                                )
+                            }
                             if (profile != null) {
                                 ResourceDrawerToggleButton(
                                     expanded = resourcesExpanded,
@@ -249,6 +276,12 @@ fun CommandCenterTopHeader(
                                 onClick = { resourcesExpanded = !resourcesExpanded },
                                 modifier = Modifier.testTag("top_bar_xazord_readout"),
                             )
+                            if (onOpenCombatCodex != null) {
+                                CommandCodexHeaderButton(
+                                    active = isCodexActive,
+                                    onClick = onOpenCombatCodex,
+                                )
+                            }
                             ResourceDrawerToggleButton(
                                 expanded = resourcesExpanded,
                                 onClick = { resourcesExpanded = !resourcesExpanded },
@@ -265,7 +298,7 @@ fun CommandCenterTopHeader(
             }
         }
 
-        // Expandable Hybrid Resource Drawer (Upgrade Cores, Grid Creds, and Color Crystals)
+        // Expandable Hybrid Team Overview, Materials, Supply Vault & Color Crystals Drawer
         if (profile != null) {
             AnimatedVisibility(
                 visible = resourcesExpanded,
@@ -274,9 +307,15 @@ fun CommandCenterTopHeader(
             ) {
                 ExpandableResourceDrawer(
                     profile = profile,
+                    rangers = rangers,
+                    zords = zords,
                     onOpenBattlePass = {
                         resourcesExpanded = false
                         onOpenBattlePass?.invoke()
+                    },
+                    onOpenExpeditions = {
+                        resourcesExpanded = false
+                        onOpenExpeditions?.invoke()
                     },
                 )
             }
@@ -338,19 +377,146 @@ private fun ResourceDrawerToggleButton(
 @Composable
 private fun ExpandableResourceDrawer(
     profile: PlayerProfile,
+    rangers: List<OwnedRanger>,
+    zords: List<OwnedZord>,
     onOpenBattlePass: (() -> Unit)?,
+    onOpenExpeditions: (() -> Unit)?,
 ) {
+    val teamPower = remember(profile.squadIds, profile.activeZordId, profile.activeCombinedZordId, rangers, zords) {
+        SavedFormationManager.computeTeamPower(
+            squadIds = profile.squadIds,
+            activeZordId = profile.activeZordId,
+            activeCombinedZordId = profile.activeCombinedZordId,
+            ownedRangers = rangers,
+            ownedZords = zords,
+        )
+    }
+    val inventory = remember(profile, rangers, zords) {
+        PlayerInventory.fromDashboardState(profile = profile, rangers = rangers, zords = zords)
+    }
+    val squadMembers = remember(profile.squadIds, rangers) {
+        profile.squadIds.distinct().mapNotNull { id ->
+            val def = GameCatalog.getRanger(id) ?: return@mapNotNull null
+            val owned = rangers.find { it.rangerId == id }
+            def to owned
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ObsidianVoid.copy(alpha = 0.94f))
+            .heightIn(max = 420.dp)
+            .background(ObsidianVoid.copy(alpha = 0.96f))
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("top_bar_resource_drawer"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         HorizontalDivider(color = BorderSteel.copy(alpha = 0.7f))
 
-        // Category 1: Core & Progression Materials
+        // Section 1: Active Team Overview (Cumulative Team Power + Rangers & Equipped Weapons)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(Icons.Filled.Groups, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(14.dp))
+                Text(
+                    text = "ACTIVE SQUAD OVERVIEW",
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MorphinGold,
+                    letterSpacing = 0.8.sp,
+                )
+            }
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.testTag("header_drawer_team_power"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Filled.Bolt, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(12.dp))
+                    Text(
+                        text = "TEAM PWR $teamPower",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                }
+            }
+        }
+
+        if (squadMembers.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                squadMembers.forEach { (def, owned) ->
+                    val power = GameCatalog.computeRangerPower(def, owned)
+                    val weapon = SignatureWeaponCatalog.weaponFor(def.id)
+                    val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.dp, def.color.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            RangerPortraitThumbnail(
+                                rangerId = def.id,
+                                rangerName = def.name,
+                                accentColor = def.color,
+                                size = 34.dp,
+                                suitFormId = profile.equippedSuits[def.id],
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = def.name,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${weapon.name} • R$weaponRank",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = weapon.accentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Surface(
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.dp, def.color.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(
+                                    text = "PWR $power",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 2: Command Materials & Battle Pass Resources
         Text(
             text = "COMMAND MATERIALS & PASS",
             fontSize = 9.sp,
@@ -370,13 +536,6 @@ private fun ExpandableResourceDrawer(
                 modifier = Modifier.weight(1f),
             )
             DrawerMaterialPill(
-                icon = Icons.Filled.AutoAwesome,
-                label = "XAZORD",
-                value = profile.zordAlloys.toString(),
-                accent = DragonEmerald,
-                modifier = Modifier.weight(1f),
-            )
-            DrawerMaterialPill(
                 icon = Icons.Filled.Stars,
                 label = "PASS CREDS",
                 value = profile.gridCreds.toString(),
@@ -386,9 +545,89 @@ private fun ExpandableResourceDrawer(
                     .weight(1f)
                     .testTag("top_bar_battle_pass_button"),
             )
+            DrawerMaterialPill(
+                icon = Icons.Filled.Explore,
+                label = "EXP GEMS",
+                value = profile.expeditionGems.toString(),
+                accent = DragonEmerald,
+                onClick = onOpenExpeditions,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("top_bar_expedition_gems_button"),
+            )
         }
 
-        // Category 2: Color-Aligned Ranger Crystals (Small / Medium / Large / Super Charged)
+        // Section 3: Grid Supply Vault Inventory (kept distinct from Ranger Color Crystals)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(Icons.Filled.Inventory2, contentDescription = null, tint = DragonEmerald, modifier = Modifier.size(13.dp))
+            Text(
+                text = "GRID SUPPLY VAULT",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = DragonEmerald,
+                letterSpacing = 0.8.sp,
+            )
+        }
+        val vaultItems = listOf(
+            Triple(Icons.Filled.MonetizationOn, "COINS", inventory.currencyBalance(CurrencyType.POWER_COINS).toString() to MorphinGold),
+            Triple(Icons.Filled.Workspaces, "CRYSTALS", inventory.currencyBalance(CurrencyType.MORPHIN_CRYSTALS).toString() to RangerYellow),
+            Triple(Icons.Filled.Key, "KEYS", inventory.currencyBalance(CurrencyType.SUPPLY_KEYS).toString() to MetallicSilver),
+            Triple(Icons.Filled.AutoAwesome, "X-A ALLOY", inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString() to DragonEmerald),
+            Triple(Icons.Filled.Shield, "MAT X", (profile.zordMaterials["x"] ?: 0L).toString() to CyberCyan),
+            Triple(Icons.Filled.Shield, "MAT Y", (profile.zordMaterials["y"] ?: 0L).toString() to DragonEmerald),
+            Triple(Icons.Filled.Shield, "MAT Z", (profile.zordMaterials["z"] ?: 0L).toString() to ShadowViolet),
+            Triple(Icons.Filled.Explore, "EXP GEMS", profile.expeditionGems.toString() to RangerCrimson),
+        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.testTag("header_drawer_supply_vault"),
+        ) {
+            vaultItems.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    pair.forEach { (icon, label, valColor) ->
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, valColor.second.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(icon, contentDescription = label, tint = valColor.second, modifier = Modifier.size(13.dp))
+                                    Text(
+                                        text = label,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = valColor.second,
+                                    )
+                                }
+                                Text(
+                                    text = valColor.first,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section 4: Ranger Color Crystals (Preserved in existing dedicated location, separate from Supply Vault)
         Text(
             text = "RANGER COLOR CRYSTALS (SM • MD • LG • SC)",
             fontSize = 9.sp,
@@ -396,7 +635,10 @@ private fun ExpandableResourceDrawer(
             color = CyberCyan,
             letterSpacing = 0.8.sp,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.testTag("header_drawer_color_crystals"),
+        ) {
             GemColor.entries.chunked(2).forEach { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -706,6 +948,41 @@ private fun CurrencyReadoutRow(
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun CommandCodexHeaderButton(
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (active) CyberCyan.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.2.dp, if (active) CyberCyan else CyberCyan.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .heightIn(min = 42.dp)
+            .testTag("main_nav_open_combat_codex_button"),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MenuBook,
+                contentDescription = "Open Combat Codex",
+                tint = CyberCyan,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = "CODEX",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (active) TextPrimary else CyberCyan,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
     }
 }
 

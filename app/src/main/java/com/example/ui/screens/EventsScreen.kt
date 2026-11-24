@@ -77,13 +77,14 @@ import com.example.viewmodel.GameDashboardData
 /**
  * Dedicated top-level Events Tab hosting all Character Unlock Event Campaigns.
  * Every campaign added to [SpecialCampaignCatalog.eventCampaigns] displays with its custom artwork banner
- * and concludes by unlocking the featured Ranger at base stats (Lv. 1 • 1★ • Gear Tier 1, no upgrades).
+ * and concludes by unlocking the featured Ranger at base stats (Lv. 1 • 1★, no upgrades).
  */
 @Composable
 fun EventsScreen(
     data: GameDashboardData,
     onLaunchMission: (MissionDef) -> Unit,
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
 ) {
     val events = SpecialCampaignCatalog.eventCampaigns
     val zordEvents = SpecialCampaignCatalog.zordEventCampaigns
@@ -156,6 +157,7 @@ fun EventsScreen(
                 data = data,
                 onLaunchMission = onLaunchMission,
                 onClaimChapterChest = onClaimChapterChest,
+                onClaimAllChapterChests = onClaimAllChapterChests,
                 defaultExpanded = true,
             )
         }
@@ -206,6 +208,7 @@ fun EventsScreen(
                 data = data,
                 onLaunchMission = onLaunchMission,
                 onClaimChapterChest = onClaimChapterChest,
+                onClaimAllChapterChests = onClaimAllChapterChests,
             )
         }
 
@@ -266,7 +269,7 @@ fun EventsScreen(
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = "All upcoming seasonal Character Campaigns deploy directly to this Events Console. Completing each campaign's final stage unlocks its featured Ranger at Base Rank (Lv. 1 • 1★ • Gear T1) ready for custom training in your Roster.",
+                            text = "All upcoming seasonal Character Campaigns deploy directly to this Events Console. Completing each campaign's final stage unlocks its featured Ranger at Base Rank (Lv. 1 • 1★) ready for custom training in your Roster.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MetallicSilver,
                         )
@@ -405,7 +408,7 @@ private fun EventsHubHeroBanner(
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "EVENT RULE: Clear a campaign's final boss stage to recruit the Base Character (Lv. 1 • 1★ • Gear T1) & permanently unlock its Post-Event Crystal Farm.",
+                        text = "EVENT RULE: Clear a campaign's final boss stage to recruit the Base Character (Lv. 1 • 1★) & permanently unlock its Post-Event Crystal Farm.",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                         fontWeight = FontWeight.SemiBold,
@@ -608,6 +611,7 @@ fun ZordEventCampaignCard(
     data: GameDashboardData,
     onLaunchMission: (MissionDef) -> Unit,
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
 ) {
     val profile = data.profile
     val zordDef = remember(event.featuredZordId) { GameCatalog.getZord(event.featuredZordId) }
@@ -746,6 +750,30 @@ fun ZordEventCampaignCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
+
+                val claimableZordEventChests = event.starChests.count { chest ->
+                    chest.id !in profile.claimedChapterChests && earnedStars >= chest.requiredStars
+                }
+                if (claimableZordEventChests > 0) {
+                    Button(
+                        onClick = { onClaimAllChapterChests(event.chapter.id) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MorphinGold,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("claim_all_event_chests_${event.id}"),
+                    ) {
+                        Text(
+                            text = "CLAIM ALL EVENT CHESTS ($claimableZordEventChests)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
 
                 // Star Milestone Chests Row
                 Row(

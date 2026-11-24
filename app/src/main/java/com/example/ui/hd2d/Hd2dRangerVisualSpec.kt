@@ -10,6 +10,7 @@ import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.RangerYellow
 
 /**
  * Distinct pixel-art helmet geometry templates used by both the HD-2D Helmet Cards
@@ -50,6 +51,14 @@ enum class Hd2dHelmetStyle {
     JUNGLE_WOLF,
     ZEO_GOLD,
     MMPR_PTERA,
+    TURBO_RED_LIGHTNING,
+    TURBO_BLUE_BLASTER,
+    TURBO_GREEN_THUNDER,
+    TURBO_YELLOW_STAR,
+    TURBO_PINK_CHASER,
+    CENTURION_VISOR,
+    NINJA_WATER_DOLPHIN,
+    NINJA_THUNDER_CRIMSON_BEETLE,
 }
 
 enum class Hd2dChestStyle {
@@ -112,6 +121,14 @@ enum class Hd2dWeaponStyle {
     WOLF_MORPHER_CLAW,
     GOLDEN_POWER_STAFF,
     POWER_BOW,
+    TURBO_LIGHTNING_SWORD,
+    TURBO_HAND_BLASTERS,
+    TURBO_THUNDER_CANNON,
+    TURBO_STAR_CHARGERS,
+    TURBO_WIND_FIRE,
+    CENTURION_SYNERGIZER,
+    HAWK_BLASTER,
+    CRIMSON_BLASTER,
 }
 
 enum class Hd2dWeaponChoreography {
@@ -146,6 +163,12 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.SILVERIZER,
     Hd2dWeaponStyle.AQUITIAN_LASER,
     Hd2dWeaponStyle.POWER_BOW,
+    Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
+    Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
+    Hd2dWeaponStyle.TURBO_WIND_FIRE,
+    Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+    Hd2dWeaponStyle.HAWK_BLASTER,
+    Hd2dWeaponStyle.CRIMSON_BLASTER,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -158,6 +181,7 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.LION_HAMMER,
     Hd2dWeaponStyle.MAGI_AXE,
     Hd2dWeaponStyle.AQUITIAN_BEAR_GAUNTLET,
+    Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
     -> Hd2dWeaponChoreography.HAMMER_SLAM
 
     Hd2dWeaponStyle.TYRANNO_STAFF,
@@ -347,13 +371,41 @@ object Hd2dRangerRegistry {
             helmetStyle = Hd2dHelmetStyle.NINJA_HAWK,
             chestStyle = Hd2dChestStyle.NINJA_SASH,
             capeStyle = Hd2dCapeStyle.NINJA_SCARF,
+            weaponStyle = Hd2dWeaponStyle.HAWK_BLASTER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFE53935),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF10151E),
+                weaponGlow = Color(0xFFFFCA28),
+                bloomAccent = Color(0xFFFF5252),
+            ),
+        ),
+        "ninja_blue" to Hd2dRangerVisualSpec(
+            rangerId = "ninja_blue",
+            helmetStyle = Hd2dHelmetStyle.NINJA_WATER_DOLPHIN,
+            chestStyle = Hd2dChestStyle.NINJA_SASH,
+            capeStyle = Hd2dCapeStyle.NINJA_SCARF,
             weaponStyle = Hd2dWeaponStyle.NINJA_KATANA,
             palette = buildHd2dPalette(
-                baseSuit = Color(0xFFC62828),
+                baseSuit = Color(0xFF0288D1),
+                trimColor = Color(0xFFE0F7FA),
+                visorColor = Color(0xFF0A1B2E),
+                weaponGlow = CyberCyan,
+                bloomAccent = Color(0xFF29B6F6),
+            ),
+        ),
+        "ninja_crimson" to Hd2dRangerVisualSpec(
+            rangerId = "ninja_crimson",
+            helmetStyle = Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE,
+            chestStyle = Hd2dChestStyle.NINJA_SASH,
+            capeStyle = Hd2dCapeStyle.NINJA_SCARF,
+            weaponStyle = Hd2dWeaponStyle.CRIMSON_BLASTER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF8E1424),
                 trimColor = MorphinGold,
-                visorColor = Color(0xFF12161E),
-                weaponGlow = Color(0xFFFFB74D),
-                bloomAccent = Color(0xFFE53935),
+                visorColor = Color(0xFF190A10),
+                weaponGlow = Color(0xFFFF5252),
+                bloomAccent = Color(0xFFD50000),
             ),
         ),
         "ninja_navy" to Hd2dRangerVisualSpec(
@@ -720,6 +772,91 @@ object Hd2dRangerRegistry {
                 bloomAccent = Color(0xFFF472B6),
             ),
         ),
+        "turbo_red" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_red",
+            helmetStyle = Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
+            palette = buildHd2dPalette(
+                baseSuit = RangerCrimson,
+                trimColor = Color.White,
+                visorColor = Color(0xFF0F172A),
+                weaponGlow = MorphinGold,
+                bloomAccent = RangerCrimson,
+            ),
+        ),
+        "turbo_blue" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_blue",
+            helmetStyle = Hd2dHelmetStyle.TURBO_BLUE_BLASTER,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
+            palette = buildHd2dPalette(
+                baseSuit = RangerBlue,
+                trimColor = Color.White,
+                visorColor = Color(0xFF0C1829),
+                weaponGlow = CyberCyan,
+                bloomAccent = RangerBlue,
+            ),
+        ),
+        "turbo_green" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_green",
+            helmetStyle = Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
+            palette = buildHd2dPalette(
+                baseSuit = DragonEmerald,
+                trimColor = Color.White,
+                visorColor = Color(0xFF0A1D16),
+                weaponGlow = MorphinGold,
+                bloomAccent = DragonEmerald,
+            ),
+        ),
+        "turbo_yellow" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_yellow",
+            helmetStyle = Hd2dHelmetStyle.TURBO_YELLOW_STAR,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
+            palette = buildHd2dPalette(
+                baseSuit = RangerYellow,
+                trimColor = Color.White,
+                visorColor = Color(0xFF1F1A08),
+                weaponGlow = MorphinGold,
+                bloomAccent = RangerYellow,
+            ),
+        ),
+        "turbo_pink" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_pink",
+            helmetStyle = Hd2dHelmetStyle.TURBO_PINK_CHASER,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TURBO_WIND_FIRE,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC4899),
+                trimColor = Color.White,
+                visorColor = Color(0xFF280B1C),
+                weaponGlow = Color(0xFFF9A8D4),
+                bloomAccent = Color(0xFFF472B6),
+            ),
+        ),
+        "turbo_blue_centurion" to Hd2dRangerVisualSpec(
+            rangerId = "turbo_blue_centurion",
+            helmetStyle = Hd2dHelmetStyle.CENTURION_VISOR,
+            chestStyle = Hd2dChestStyle.SPD_BADGE,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF0284C7),
+                trimColor = Color(0xFFF8FAFC),
+                visorColor = Color(0xFF0A192F),
+                weaponGlow = CyberCyan,
+                bloomAccent = CyberCyan,
+            ),
+        ),
     )
 
     /**
@@ -791,6 +928,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.ZEO_KING_SHIELD,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
+                )
+                RangerSeason.TURBO -> Quad(
+                    Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
+                    Hd2dChestStyle.IN_SPACE_STRIPES,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
                 )
             }
 
@@ -924,6 +1067,94 @@ object Hd2dRangerRegistry {
                 bloomAccent = MorphinGold,
             ).copy(
                 highlight = Color(0xFFFFF59D),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_turbo_red_phantom" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF231118),
+                trimColor = RangerCrimson,
+                visorColor = Color(0xFF0B1320),
+                weaponGlow = MorphinGold,
+                bloomAccent = RangerCrimson,
+            ).copy(
+                highlight = Color(0xFFFF8A80),
+                trimHighlight = MorphinGold,
+            ),
+        )
+        "suit_turbo_blue_hydraulic" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF0D47A1),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF061B2E),
+                weaponGlow = CyberCyan,
+                bloomAccent = CyberCyan,
+            ),
+        )
+        "suit_turbo_green_overclock" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF00897B),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF061C18),
+                weaponGlow = MorphinGold,
+                bloomAccent = DragonEmerald,
+            ),
+        )
+        "suit_turbo_pink_slipstream" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFF472B6),
+                trimColor = Color.White,
+                visorColor = Color(0xFF2B0B20),
+                weaponGlow = Color.White,
+                bloomAccent = Color(0xFFF9A8D4),
+            ),
+        )
+        "suit_centurion_marshal" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFE0F2FE),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF082F49),
+                weaponGlow = CyberCyan,
+                bloomAccent = MorphinGold,
+            ),
+        )
+        "suit_ninja_red_battlizer" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            hasDragonArmorCuffs = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFD50000),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF10151E),
+                weaponGlow = Color(0xFFFFD54F),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFF8A80),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_ninja_crimson_plate" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF7F1D1D),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF1A080C),
+                weaponGlow = Color(0xFFFF6E40),
+                bloomAccent = MorphinGold,
+            ).copy(
+                visorGlint = Color(0xFFFFD54F),
                 trimHighlight = Color.White,
             ),
         )

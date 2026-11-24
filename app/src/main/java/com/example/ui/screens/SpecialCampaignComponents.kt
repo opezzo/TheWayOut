@@ -90,7 +90,7 @@ import com.example.viewmodel.GameDashboardData
 
 /**
  * Reusable showcase card for any Character Unlock Event Campaign hosted inside the Events tab.
- * Renders the campaign's custom 16:9 hero banner, base-character unlock status (Lv. 1 • 1★ • Gear T1
+ * Renders the campaign's custom 16:9 hero banner, base-character unlock status (Lv. 1 • 1★
  * without upgrades), featured Ranger dossier, sequential trial stages, and star milestone chests.
  */
 @Composable
@@ -99,6 +99,7 @@ fun CharacterEventCampaignCard(
     data: GameDashboardData,
     onLaunchMission: (MissionDef) -> Unit,
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
     defaultExpanded: Boolean = true,
 ) {
     val campaign = event.chapter
@@ -367,7 +368,7 @@ fun CharacterEventCampaignCard(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         Text(
-                                            text = "${featuredRanger.role} • Lv.${unlockSpec.level} • ${unlockSpec.stars}★ • Gear T${unlockSpec.gearTier}",
+                                            text = "${featuredRanger.role} • Lv.${unlockSpec.level} • ${unlockSpec.stars}★",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = TextPrimary,
                                             fontWeight = FontWeight.SemiBold,
@@ -553,6 +554,30 @@ fun CharacterEventCampaignCard(
                                 color = CyberCyan,
                                 fontWeight = FontWeight.Bold,
                             )
+                        }
+
+                        val claimableEventChestCount = campaign.starChests.count {
+                            SpecialCampaignCatalog.isChestClaimable(event, it, missionStars, claimedChests)
+                        }
+                        if (claimableEventChestCount > 0) {
+                            Button(
+                                onClick = { onClaimAllChapterChests(campaign.id) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MorphinGold,
+                                    contentColor = ObsidianVoid,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("claim_all_event_chests_${event.id}"),
+                            ) {
+                                Text(
+                                    text = "CLAIM ALL EVENT CHESTS ($claimableEventChestCount)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
                         }
 
                         Row(

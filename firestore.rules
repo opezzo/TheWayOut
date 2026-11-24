@@ -30,57 +30,150 @@ service cloud.firestore {
       return list is list && list.size() <= maxLen && (list.size() == 0 || list[0] is string);
     }
 
-    function isValidPlayerProfile(data, userId) {
-      return data.userId == userId &&
-             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 30 &&
-             data.level is int && data.level >= 1 && data.level <= 200 &&
-             data.xp is int && data.xp >= 0 &&
-             data.powerCoins is int && data.powerCoins >= 0 &&
-             data.morphinCrystals is int && data.morphinCrystals >= 0 &&
-             data.supplyKeys is int && data.supplyKeys >= 0 &&
-             data.upgradeCores is int && data.upgradeCores >= 0 &&
-             data.zordAlloys is int && data.zordAlloys >= 0 &&
-             data.pvpRating is int && data.pvpRating >= 0 &&
-             data.pvpWins is int && data.pvpWins >= 0 &&
-             data.passXp is int && data.passXp >= 0 &&
-             data.passPremiumUnlocked is bool &&
-             isValidStringList(data.claimedPassTiers, 750) &&
-             data.get('gridCreds', 0) is int && data.get('gridCreds', 0) >= 0 &&
-             isValidStringList(data.get('unlockedSuitIds', []), 150) &&
-             data.get('equippedSuits', {}) is map && data.get('equippedSuits', {}).size() <= 60 &&
-             isValidStringList(data.get('completedPassActs', []), 150) &&
-             data.squadIds is list && data.squadIds.size() >= 1 && data.squadIds.size() <= 6 &&
-             data.squadIds[0] is string &&
-             data.get('squadFormation', {}) is map && data.get('squadFormation', {}).size() <= 12 &&
-             data.get('colorGems', {}) is map && data.get('colorGems', {}).size() <= 40 &&
-             data.activeZordId is string && data.activeZordId.size() <= 64 &&
-             data.get('activeCombinedZordId', '') is string &&
-             data.clanId is string && data.clanId.size() <= 128 &&
-             data.completedMissions is int && data.completedMissions >= 0 &&
-             data.get('missionStars', {}) is map && data.get('missionStars', {}).size() <= 80 &&
-             isValidStringList(data.get('claimedChapterChests', []), 40) &&
-             data.get('dailyResetKey', '') is string &&
-             data.get('dailyProgress', {}) is map && data.get('dailyProgress', {}).size() <= 20 &&
-             data.get('dailyCrystalTrialRuns', {}) is map && data.get('dailyCrystalTrialRuns', {}).size() <= 64 &&
-             isValidStringList(data.get('claimedDailyMissionIds', []), 12) &&
-             data.get('equippedTitleId', '') is string &&
-             data.get('equippedPlateId', '') is string &&
-             data.get('favoriteRangerId', '') is string &&
-             data.get('totalBattlesWon', 0) is int && data.get('totalBattlesWon', 0) >= 0 &&
-             data.raidAttacksToday is int && data.raidAttacksToday >= 0 &&
-             data.get('zordMaterials', {}) is map && data.get('zordMaterials', {}).size() <= 10 &&
-             data.get('towerProgress', {}) is map && data.get('towerProgress', {}).size() <= 40 &&
-             isValidStringList(data.get('claimedTowerMilestones', []), 60) &&
-             data.get('activeSeasonPassId', 'general') is string &&
-             data.get('passXpByTrack', {}) is map && data.get('passXpByTrack', {}).size() <= 10 &&
-             data.get('combatStats', {}) is map && data.get('combatStats', {}).size() <= 40 &&
-             isValidStringList(data.get('unlockedCosmeticIds', []), 120) &&
-             data.get('equippedZordCosmeticId', '') is string &&
-             data.get('equippedAbilityVfxId', '') is string &&
-             isValidStringList(data.get('friendUids', []), 50) &&
-             data.get('leaderboardOptIn', true) is bool &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
-             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    function isValidPlayerProfileOptionals(d) {
+      return (!('gridCreds' in d) || (d.gridCreds is int && d.gridCreds >= 0)) &&
+             (!('totalBattlesWon' in d) || (d.totalBattlesWon is int && d.totalBattlesWon >= 0)) &&
+             (!('expeditionGems' in d) || (d.expeditionGems is int && d.expeditionGems >= 0)) &&
+             (!('expeditionPassXp' in d) || (d.expeditionPassXp is int && d.expeditionPassXp >= 0)) &&
+             (!('activeFormationSlot' in d) || (d.activeFormationSlot is int && d.activeFormationSlot >= 0 && d.activeFormationSlot <= 2)) &&
+             d.get('leaderboardOptIn', false) is bool &&
+             d.get('activeCombinedZordId', '') is string &&
+             d.get('dailyResetKey', '') is string &&
+             d.get('equippedTitleId', '') is string &&
+             d.get('equippedPlateId', '') is string &&
+             d.get('favoriteRangerId', '') is string &&
+             d.get('activeSeasonPassId', '') is string &&
+             d.get('equippedZordCosmeticId', '') is string &&
+             d.get('equippedAbilityVfxId', '') is string &&
+             d.get('unlockedSuitIds', []) is list &&
+             d.get('equippedSuits', {}) is map &&
+             d.get('completedPassActs', []) is list &&
+             d.get('squadFormation', {}) is map &&
+             d.get('colorGems', {}) is map &&
+             d.get('missionStars', {}) is map &&
+             d.get('claimedChapterChests', []) is list &&
+             d.get('dailyProgress', {}) is map &&
+             d.get('dailyCrystalTrialRuns', {}) is map &&
+             d.get('claimedDailyMissionIds', []) is list &&
+             d.get('zordMaterials', {}) is map &&
+             d.get('towerProgress', {}) is map &&
+             d.get('claimedTowerMilestones', []) is list &&
+             d.get('passXpByTrack', {}) is map &&
+             d.get('combatStats', {}) is map &&
+             d.get('unlockedCosmeticIds', []) is list &&
+             d.get('friendUids', []) is list &&
+             d.get('savedFormations', {}) is map && d.get('savedFormations', {}).size() <= 5 &&
+             d.get('activeExpeditions', {}) is map && d.get('activeExpeditions', {}).size() <= 16 &&
+             d.get('completedExpeditionCounts', {}) is map &&
+             d.get('claimedExpeditionPassLevels', []) is list && d.get('claimedExpeditionPassLevels', []).size() <= 1200 &&
+             d.get('expeditionStats', {}) is map &&
+             d.get('missionSelectedDifficulties', {}) is map &&
+             d.get('missionDifficultyClears', []) is list &&
+             d.get('codexDiscoveries', {}) is map &&
+             d.get('claimedCodexRewards', []) is list &&
+             d.get('bossAdaptationMemory', {}) is map;
+    }
+
+    function isValidPlayerProfileCreate(userId) {
+      let d = request.resource.data;
+      return d.keys().hasAll([
+               'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+               'passXp', 'passPremiumUnlocked', 'claimedPassTiers', 'squadIds',
+               'activeZordId', 'clanId', 'completedMissions', 'raidAttacksToday',
+               'createdAt', 'updatedAt'
+             ]) &&
+             d.keys().hasOnly([
+               'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+               'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
+               'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
+               'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
+               'missionStars', 'claimedChapterChests',
+               'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
+               'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
+               'raidAttacksToday',
+               'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
+               'activeSeasonPassId', 'passXpByTrack', 'combatStats',
+               'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
+               'friendUids', 'leaderboardOptIn',
+               'activeFormationSlot', 'savedFormations',
+               'expeditionGems', 'activeExpeditions', 'completedExpeditionCounts',
+               'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
+               'missionSelectedDifficulties', 'missionDifficultyClears',
+               'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
+               'createdAt', 'updatedAt'
+             ]) &&
+             d.userId == userId &&
+             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30 &&
+             d.level is int && d.level >= 1 && d.level <= 200 &&
+             d.xp is int && d.xp >= 0 &&
+             d.powerCoins is int && d.powerCoins >= 0 &&
+             d.morphinCrystals is int && d.morphinCrystals >= 0 &&
+             d.supplyKeys is int && d.supplyKeys >= 0 &&
+             d.upgradeCores is int && d.upgradeCores >= 0 &&
+             d.zordAlloys is int && d.zordAlloys >= 0 &&
+             d.pvpRating is int && d.pvpRating >= 0 &&
+             d.pvpWins is int && d.pvpWins >= 0 &&
+             d.passXp is int && d.passXp >= 0 &&
+             d.passPremiumUnlocked is bool &&
+             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 750 &&
+             d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
+             d.activeZordId is string && d.activeZordId.size() <= 64 &&
+             d.clanId is string && d.clanId.size() <= 128 &&
+             d.completedMissions is int && d.completedMissions >= 0 &&
+             d.raidAttacksToday is int && d.raidAttacksToday >= 0 &&
+             d.createdAt is timestamp && d.createdAt <= request.time &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             isValidPlayerProfileOptionals(d);
+    }
+
+    function isValidPlayerProfileUpdate() {
+      let d = request.resource.data;
+      let prev = resource.data;
+      return d.userId == prev.userId &&
+             (!('createdAt' in prev) || d.createdAt == prev.createdAt) &&
+             d.diff(prev).affectedKeys().hasOnly([
+               'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
+               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
+               'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
+               'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
+               'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
+               'missionStars', 'claimedChapterChests',
+               'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
+               'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
+               'raidAttacksToday',
+               'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
+               'activeSeasonPassId', 'passXpByTrack', 'combatStats',
+               'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
+               'friendUids', 'leaderboardOptIn',
+               'activeFormationSlot', 'savedFormations',
+               'expeditionGems', 'activeExpeditions', 'completedExpeditionCounts',
+               'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
+               'missionSelectedDifficulties', 'missionDifficultyClears',
+               'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
+               'updatedAt'
+             ]) &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30 &&
+             d.level is int && d.level >= 1 && d.level <= 200 &&
+             d.xp is int && d.xp >= 0 &&
+             d.powerCoins is int && d.powerCoins >= 0 &&
+             d.morphinCrystals is int && d.morphinCrystals >= 0 &&
+             d.supplyKeys is int && d.supplyKeys >= 0 &&
+             d.upgradeCores is int && d.upgradeCores >= 0 &&
+             d.zordAlloys is int && d.zordAlloys >= 0 &&
+             d.pvpRating is int && d.pvpRating >= 0 &&
+             d.pvpWins is int && d.pvpWins >= 0 &&
+             d.passXp is int && d.passXp >= 0 &&
+             d.passPremiumUnlocked is bool &&
+             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 750 &&
+             d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
+             d.activeZordId is string && d.activeZordId.size() <= 64 &&
+             d.clanId is string && d.clanId.size() <= 128 &&
+             d.completedMissions is int && d.completedMissions >= 0 &&
+             d.raidAttacksToday is int && d.raidAttacksToday >= 0 &&
+             isValidPlayerProfileOptionals(d);
     }
 
     function isValidOwnedRanger(data, userId, rangerId) {
@@ -91,9 +184,11 @@ service cloud.firestore {
              data.shards is int && data.shards >= 0 &&
              data.level is int && data.level >= 1 && data.level <= 100 &&
              data.stars is int && data.stars >= 1 && data.stars <= 5 &&
-             data.gearTier is int && data.gearTier >= 1 && data.gearTier <= 10 &&
+             (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0)) &&
+             (!('gearTier' in data) || (data.gearTier is int && data.gearTier >= 1 && data.gearTier <= 10)) &&
              (!('moveRanks' in data) || (data.moveRanks is map && data.moveRanks.size() <= 8)) &&
-             (!('weaponRank' in data) || (data.weaponRank is int && data.weaponRank >= 1 && data.weaponRank <= 20)) &&
+             (!('weaponRank' in data) || (data.weaponRank is int && data.weaponRank >= 1 && data.weaponRank <= 50)) &&
+             (!('equippedWeaponEnhancements' in data) || isValidStringList(data.equippedWeaponEnhancements, 4)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -110,6 +205,7 @@ service cloud.firestore {
              (!('stars' in data) || (data.stars is int && data.stars >= 1 && data.stars <= 5)) &&
              (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0 && data.prestigeLevel <= 99)) &&
              (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 12)) &&
+             (!('componentLevels' in data) || (data.componentLevels is map && data.componentLevels.size() <= 8)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -174,52 +270,9 @@ service cloud.firestore {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
 
-      allow create: if isValidId(userId) && isOwner(userId) &&
-                       incoming().keys().hasAll([
-                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers', 'squadIds',
-                         'activeZordId', 'clanId', 'completedMissions', 'raidAttacksToday',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       incoming().keys().hasOnly([
-                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
-                         'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
-                         'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
-                         'missionStars', 'claimedChapterChests',
-                         'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
-                         'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
-                         'raidAttacksToday',
-                         'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
-                         'activeSeasonPassId', 'passXpByTrack', 'combatStats',
-                         'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
-                         'friendUids', 'leaderboardOptIn',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       isValidPlayerProfile(incoming(), userId);
+      allow create: if isValidId(userId) && isOwner(userId) && isValidPlayerProfileCreate(userId);
 
-      allow update: if isValidId(userId) && isOwner(userId) &&
-                       incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
-                       incoming().keys().hasOnly([
-                         'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-                         'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-                         'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
-                         'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
-                         'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
-                         'missionStars', 'claimedChapterChests',
-                         'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
-                         'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
-                         'raidAttacksToday',
-                         'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
-                         'activeSeasonPassId', 'passXpByTrack', 'combatStats',
-                         'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
-                         'friendUids', 'leaderboardOptIn',
-                         'createdAt', 'updatedAt'
-                       ]) &&
-                       isValidPlayerProfile(incoming(), userId);
+      allow update: if isValidId(userId) && isOwner(userId) && isValidPlayerProfileUpdate();
 
       allow delete: if isValidId(userId) && isOwner(userId);
 
@@ -230,10 +283,10 @@ service cloud.firestore {
 
         allow create: if isValidId(userId) && isValidId(rangerId) && isOwner(userId) &&
                          incoming().keys().hasAll([
-                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'gearTier', 'createdAt', 'updatedAt'
+                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'gearTier', 'weaponRank', 'moveRanks', 'createdAt', 'updatedAt'
+                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidOwnedRanger(incoming(), userId, rangerId);
 
@@ -243,7 +296,7 @@ service cloud.firestore {
                          incoming().rangerId == existing().rangerId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'unlocked', 'shards', 'level', 'stars', 'gearTier', 'weaponRank', 'moveRanks', 'updatedAt'
+                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'updatedAt'
                          ]);
 
         allow delete: if isValidId(userId) && isValidId(rangerId) && isOwner(userId);
@@ -259,7 +312,7 @@ service cloud.firestore {
                            'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'createdAt', 'updatedAt'
+                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidOwnedZord(incoming(), userId, zordId);
 
@@ -269,7 +322,7 @@ service cloud.firestore {
                          incoming().zordId == existing().zordId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'updatedAt'
+                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'updatedAt'
                          ]);
 
         allow delete: if isValidId(userId) && isValidId(zordId) && isOwner(userId);

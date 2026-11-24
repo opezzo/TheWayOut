@@ -46,14 +46,23 @@ import com.example.combat.CombatHitStopFlashOverlay
 import com.example.combat.CombatStageCanvas
 import com.example.combat.RangerCommandDeck
 import com.example.combat.TurnQueueEntry
+import com.example.combat.UltimateCinematicOverlay
 import com.example.combat.ZordCommandDeck
 import com.example.combat.rememberCombatImpactState
 import com.example.model.AttackCategory
+import com.example.model.MegazordActionCategory
 import com.example.model.MissionDef
 import com.example.model.MoveRange
+import com.example.model.StatusEffectType
+import com.example.model.StoryDifficulty
 import com.example.model.SupportKind
+import com.example.model.WeaponOverhaulCatalog
 import com.example.model.ZordAttackType
+import com.example.model.ZordBehaviorMatrix
+import com.example.model.ZordCombatBehavior
+import com.example.model.ZordCombatReworkCatalog
 import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
@@ -71,17 +80,23 @@ import kotlinx.coroutines.delay
 @Composable
 fun CombatScreen(
     data: GameDashboardData,
-    onLaunchMission: (MissionDef) -> Unit,
+    onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
+    onClaimAllDailyRewards: () -> Unit = {},
 ) {
     BattleHubScreen(
         data = data,
         onLaunchMission = onLaunchMission,
+        onSelectDifficulty = onSelectDifficulty,
         onClaimChapterChest = onClaimChapterChest,
+        onClaimAllChapterChests = onClaimAllChapterChests,
         onClaimDailyMission = onClaimDailyMission,
         onClaimDailyBonusCrate = onClaimDailyBonusCrate,
+        onClaimAllDailyRewards = onClaimAllDailyRewards,
     )
 }
 
@@ -108,8 +123,19 @@ fun ActiveCombatScreen(
         }
     },
     onUnleashCombo: () -> Unit,
+    onWeaponAbility: () -> Unit = {},
+    onRangerUltimate: () -> Unit = {},
     onCallZordStrike: () -> Unit,
     onZordAttack: (ZordAttackType) -> Unit,
+    onZordAction: (String) -> Unit = { actionKey ->
+        when (actionKey.lowercase()) {
+            "signature", "special", "beam" -> onZordAttack(ZordAttackType.BEAM_CANNON)
+            "finisher" -> onZordAttack(ZordAttackType.MEGAZORD_FINISHER)
+            else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
+        }
+    },
+    onSelectZordBehavior: (ZordCombatBehavior) -> Unit = {},
+    onActivateZordArenaObject: () -> Unit = {},
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
@@ -155,30 +181,50 @@ fun ActiveCombatScreen(
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
             delay(520L)
             if (state.inZordPhase) {
-                val zordEp = state.allies.firstOrNull()?.ep ?: 0
-                when {
-                    zordEp >= 100 -> onZordAttack(ZordAttackType.MEGAZORD_FINISHER)
-                    zordEp >= 40 -> onZordAttack(ZordAttackType.BEAM_CANNON)
-                    else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
+                val zord = state.allies.firstOrNull()
+                val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id) }
+                val bestBehavior = profile?.allowedBehaviors?.maxByOrNull { b ->
+                    ZordBehaviorMatrix.evaluate(b, state.enemyTelegraphedBehavior).damageMultiplier
+                }
+                if (zord != null && bestBehavior != null && bestBehavior != zord.activeBehavior) {
+                    onSelectZordBehavior(bestBehavior)
+                }
+                val zordEp = zord?.ep ?: 0
+                if (profile?.isMegazord == true) {
+                    when {
+                        zordEp >= MegazordActionCategory.FINISHER.energyCost -> onZordAction("finisher")
+                        zordEp >= MegazordActionCategory.SPECIAL_ATTACK.energyCost -> onZordAction("special")
+                        else -> onZordAction("physical")
+                    }
+                } else {
+                    val sigCost = profile?.individualMoves?.getOrNull(1)?.energyCost ?: 40
+                    if (zordEp >= sigCost) onZordAction("signature") else onZordAction("primary")
                 }
             } else {
                 val active = state.allies.getOrNull(state.activeAllyIndex)
                 val ep = active?.ep ?: 0
                 val stars = active?.unlockedStars ?: 1
                 val moves = active?.moves.orEmpty()
-                if (state.comboGauge >= 100) {
-                    onUnleashCombo()
-                } else if (moves.size >= 5 &&
-                    moves[4].supportKind == SupportKind.ALLY_BUFF &&
-                    stars >= moves[4].unlockStars &&
-                    ep >= moves[4].epCost &&
-                    state.allies.any { it.isAlive && it.hp < (it.maxHp * 0.65f) }
+                val weaponLevel = active?.weaponLevel ?: 1
+                val lockedDown = active?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
+                if (active != null &&
+                    WeaponOverhaulCatalog.isUltimateUnlocked(weaponLevel) &&
+                    active.ultimateEnergy >= 100
                 ) {
-                    onRangerMove(4)
-                } else if (moves.size >= 4) {
-                    val bestSlot = (3 downTo 0).firstOrNull { idx ->
+                    onRangerUltimate()
+                } else if (state.comboGauge >= 100) {
+                    onUnleashCombo()
+                } else if (active != null &&
+                    !lockedDown &&
+                    WeaponOverhaulCatalog.isWeaponAbilityUnlocked(weaponLevel) &&
+                    active.weaponAbilityCooldown == 0
+                ) {
+                    onWeaponAbility()
+                } else if (moves.size >= 3) {
+                    val bestSlot = (2 downTo 0).firstOrNull { idx ->
                         val m = moves[idx]
-                        stars >= m.unlockStars && ep >= m.epCost
+                        val blockedByLock = m.isGridPower && lockedDown
+                        !blockedByLock && stars >= m.unlockStars && ep >= m.epCost
                     } ?: 0
                     onRangerMove(bestSlot)
                 } else {
@@ -261,15 +307,20 @@ fun ActiveCombatScreen(
                     )
                     val activeHasAllySupport = state.allies.getOrNull(state.activeAllyIndex)
                         ?.moves?.any { it.isSupport && it.range == MoveRange.ALLY_SINGLE } == true
+                    val diffTag = if (state.mode == BattleMode.MISSION && state.storyDifficulty != StoryDifficulty.NORMAL) {
+                        "${state.storyDifficulty.label.uppercase()} • "
+                    } else {
+                        ""
+                    }
                     val headerSubtitle = when {
                         state.isExpertHiddenZordPhase -> "HIDDEN ZORD BOSS • SERPENTERA ECLIPSE"
                         state.mode == BattleMode.BATTLE_TOWER -> {
                             val modText = if (state.activeModifierIds.isNotEmpty()) "${state.activeModifierIds.size}/3 MODS • " else ""
                             "TOWER FL ${state.towerFloor} • $modText${if (state.inZordPhase) "MEGAZORD" else "TAP TARGET"}"
                         }
-                        state.inZordPhase -> "MEGAZORD ENGAGEMENT"
-                        activeHasAllySupport -> "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ALLY OR ENEMY"
-                        else -> "${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ENEMY TO TARGET"
+                        state.inZordPhase -> "${diffTag}MEGAZORD ENGAGEMENT"
+                        activeHasAllySupport -> "$diffTag${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ALLY OR ENEMY"
+                        else -> "$diffTag${state.allies.count { it.isAlive }}v${state.enemies.count { it.isAlive }} GRID • TAP ENEMY TO TARGET"
                     }
                     Text(
                         text = headerSubtitle,
@@ -358,23 +409,57 @@ fun ActiveCombatScreen(
                 }
 
                 CombatHitStopFlashOverlay(impact = impactState)
+
+                state.recentWeaknessDiscoveryBanner?.let { discoveryText ->
+                    Surface(
+                        color = ObsidianVoid.copy(alpha = 0.88f),
+                        border = BorderStroke(1.2.dp, CyberCyan),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 6.dp, start = 12.dp, end = 12.dp)
+                            .testTag("weakness_discovery_banner"),
+                    ) {
+                        Text(
+                            text = discoveryText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        )
+                    }
+                }
             }
 
-            // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, & Skills)
+            // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, 3 Core Moves, Weapon Art & Ultimate)
             if (state.inZordPhase) {
                 ZordCommandDeck(
                     state = state,
                     onZordAttack = onZordAttack,
+                    onZordAction = onZordAction,
+                    onSelectZordBehavior = onSelectZordBehavior,
+                    onActivateZordArenaObject = onActivateZordArenaObject,
                 )
             } else {
                 RangerCommandDeck(
                     state = state,
                     onRangerAttack = onRangerAttack,
                     onRangerMove = onRangerMove,
+                    onWeaponAbility = onWeaponAbility,
+                    onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
                     onCallZordStrike = onCallZordStrike,
                 )
             }
+        }
+
+        state.activeUltimateCinematic?.let { cinematic ->
+            UltimateCinematicOverlay(
+                cinematic = cinematic,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
         state.result?.let { summary ->

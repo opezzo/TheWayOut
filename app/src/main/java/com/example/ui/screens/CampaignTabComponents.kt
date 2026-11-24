@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
@@ -36,6 +37,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -65,9 +68,12 @@ import com.example.model.ChapterStarChestDef
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.OpponentTier
+import com.example.model.StoryDifficulty
+import com.example.model.StoryDifficultyEngine
 import com.example.ui.components.EnemyArchetypePreviewRow
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
@@ -84,13 +90,17 @@ import com.example.viewmodel.GameDashboardData
 @Composable
 fun CampaignHubTab(
     data: GameDashboardData,
-    onLaunchMission: (MissionDef) -> Unit,
+    onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
+    onClaimAllChapterChests: (String) -> Unit = {},
 ) {
     CampaignScreen(
         data = data,
         onLaunchMission = onLaunchMission,
+        onSelectDifficulty = onSelectDifficulty,
         onClaimChapterChest = onClaimChapterChest,
+        onClaimAllChapterChests = onClaimAllChapterChests,
     )
 }
 
@@ -307,6 +317,7 @@ internal fun ChapterHeaderAndChestsCard(
     isUnlocked: Boolean,
     claimedChests: List<String>,
     onClaimChest: (String) -> Unit,
+    onClaimAllChests: (String) -> Unit = {},
 ) {
     val starProgress = (earnedStars.toFloat() / chapter.maxStars.coerceAtLeast(1)).coerceIn(0f, 1f)
     Card(
@@ -412,6 +423,30 @@ internal fun ChapterHeaderAndChestsCard(
                         .height(7.dp)
                         .clip(RoundedCornerShape(4.dp)),
                 )
+
+                val claimableChapterChestCount = chapter.starChests.count { chest ->
+                    chest.id !in claimedChests && earnedStars >= chest.requiredStars
+                }
+                if (claimableChapterChestCount > 0) {
+                    Button(
+                        onClick = { onClaimAllChests(chapter.id) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MorphinGold,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("claim_all_chapter_chests_${chapter.id}"),
+                    ) {
+                        Text(
+                            text = "CLAIM ALL CHAPTER CHESTS ($claimableChapterChestCount)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -555,10 +590,45 @@ internal fun CampaignMissionCard(
     chapterUnlocked: Boolean,
     requiredStarsForChapter: Int,
     previousMissionCode: String?,
-    onDeploy: () -> Unit,
+    missionStars: Map<String, Long> = emptyMap(),
+    selectedDifficulties: Map<String, String> = emptyMap(),
+    difficultyClears: List<String> = emptyList(),
+    onSelectDifficulty: (StoryDifficulty) -> Unit = {},
+    onDeploy: (StoryDifficulty) -> Unit,
 ) {
+    val selectedDifficulty = remember(mission.id, selectedDifficulties, missionStars, difficultyClears) {
+        StoryDifficultyEngine.selectedDifficultyFor(
+            missionId = mission.id,
+            savedSelections = selectedDifficulties,
+            missionStars = missionStars,
+            difficultyClears = difficultyClears,
+        )
+    }
+    var difficultyMenuExpanded by remember { mutableStateOf(false) }
+
+    val baseMissionDef = remember(mission.id) { mission.toMissionDef() }
+    val scaledMission = remember(baseMissionDef, selectedDifficulty) {
+        StoryDifficultyEngine.buildMissionForDifficulty(baseMissionDef, selectedDifficulty)
+    }
+    val alreadyClearedSelected = remember(mission.id, selectedDifficulty, missionStars, difficultyClears) {
+        StoryDifficultyEngine.isDifficultyCleared(
+            missionId = mission.id,
+            difficulty = selectedDifficulty,
+            missionStars = missionStars,
+            difficultyClears = difficultyClears,
+        )
+    }
+    val rewardPreview = remember(baseMissionDef, selectedDifficulty, alreadyClearedSelected) {
+        StoryDifficultyEngine.previewRewards(
+            baseMission = baseMissionDef,
+            difficulty = selectedDifficulty,
+            alreadyClearedDifficulty = alreadyClearedSelected,
+        )
+    }
+
     val accent = when {
         !isUnlocked -> BorderSteel
+        selectedDifficulty != StoryDifficulty.NORMAL -> selectedDifficulty.accentColor
         mission.giantBoss != null -> RangerCrimson
         mission.hasBoss -> MorphinGold
         else -> DragonEmerald
@@ -568,7 +638,7 @@ internal fun CampaignMissionCard(
         colors = CardDefaults.cardColors(
             containerColor = if (isUnlocked) SteelSurface else SteelSurface.copy(alpha = 0.6f),
         ),
-        border = BorderStroke(if (mission.hasBoss && isUnlocked) 1.5.dp else 1.dp, accent.copy(alpha = 0.8f)),
+        border = BorderStroke(if ((mission.hasBoss || selectedDifficulty != StoryDifficulty.NORMAL) && isUnlocked) 1.5.dp else 1.dp, accent.copy(alpha = 0.8f)),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -635,7 +705,7 @@ internal fun CampaignMissionCard(
                 }
             }
 
-            // Title + Recommended Power
+            // Title + Recommended Power (scales for Hard/Expert/Nightmare; Normal untouched)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -649,10 +719,10 @@ internal fun CampaignMissionCard(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "REC PWR ${mission.recommendedPower}",
+                    text = "REC PWR ${scaledMission.recommendedPower}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.Bold,
+                    color = selectedDifficulty.accentColor,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
 
@@ -662,10 +732,153 @@ internal fun CampaignMissionCard(
                 color = TextSecondary,
             )
 
+            // Per-Mission Selectable Difficulty Dropdown (Normal / Hard / Expert / Nightmare)
+            if (isUnlocked) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { difficultyMenuExpanded = true },
+                        color = CommandDeck,
+                        border = BorderStroke(1.2.dp, selectedDifficulty.accentColor.copy(alpha = 0.85f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("mission_difficulty_dropdown_${mission.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "DIFFICULTY • ${selectedDifficulty.label.uppercase()}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = selectedDifficulty.accentColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    text = selectedDifficulty.tacticalSummary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (alreadyClearedSelected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = "Difficulty cleared",
+                                        tint = SuccessGreen,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.ArrowDropDown,
+                                    contentDescription = "Choose mission difficulty",
+                                    tint = selectedDifficulty.accentColor,
+                                )
+                            }
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = difficultyMenuExpanded,
+                        onDismissRequest = { difficultyMenuExpanded = false },
+                        containerColor = SteelElevated,
+                    ) {
+                        StoryDifficulty.entries.forEach { diff ->
+                            val diffUnlocked = StoryDifficultyEngine.isDifficultyUnlocked(
+                                missionId = mission.id,
+                                difficulty = diff,
+                                missionStars = missionStars,
+                                difficultyClears = difficultyClears,
+                            )
+                            val diffCleared = StoryDifficultyEngine.isDifficultyCleared(
+                                missionId = mission.id,
+                                difficulty = diff,
+                                missionStars = missionStars,
+                                difficultyClears = difficultyClears,
+                            )
+                            val prevDiffLabel = when (diff) {
+                                StoryDifficulty.NORMAL -> null
+                                StoryDifficulty.HARD -> "Normal"
+                                StoryDifficulty.EXPERT -> "Hard"
+                                StoryDifficulty.NIGHTMARE -> "Expert"
+                            }
+                            DropdownMenuItem(
+                                enabled = diffUnlocked,
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = diff.label,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (diffUnlocked) diff.accentColor else TextMuted,
+                                            )
+                                            Text(
+                                                text = if (diffUnlocked) {
+                                                    diff.tacticalSummary
+                                                } else {
+                                                    "Clear $prevDiffLabel on this stage to unlock"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (diffUnlocked) TextSecondary else TextMuted,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        when {
+                                            !diffUnlocked -> Icon(
+                                                imageVector = Icons.Filled.Lock,
+                                                contentDescription = "Locked",
+                                                tint = TextMuted,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            diffCleared -> Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = "Cleared",
+                                                tint = SuccessGreen,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            else -> Text(
+                                                text = "OPEN",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = CyberCyan,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    difficultyMenuExpanded = false
+                                    if (diffUnlocked) {
+                                        onSelectDifficulty(diff)
+                                    }
+                                },
+                                modifier = Modifier.testTag("mission_difficulty_option_${mission.id}_${diff.id}"),
+                            )
+                        }
+                    }
+                }
+            }
+
             // Opponent Roster with Explicit Tier Badges & Archetype Previews
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    text = "OPPONENT FORCES",
+                    text = if (selectedDifficulty == StoryDifficulty.NORMAL) {
+                        "OPPONENT FORCES"
+                    } else {
+                        "OPPONENT FORCES • ${selectedDifficulty.label.uppercase()} FORMATION (${scaledMission.enemies.size} FOES)"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.sp,
                     color = MetallicSilver,
@@ -695,7 +908,7 @@ internal fun CampaignMissionCard(
                 }
             }
 
-            // Rewards & First-Time 3-Star Mastery Bonus
+            // Rewards & Difficulty First-Clear / 3-Star Mastery Bonus
             val rewardTarget = if (mission.isZordShardReward) {
                 GameCatalog.getZord(mission.rewardShardTargetId)?.name ?: "Zord"
             } else {
@@ -712,41 +925,66 @@ internal fun CampaignMissionCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = "Clear Rewards: ${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardShardAmount}x $rewardTarget Shards",
+                        text = "${selectedDifficulty.label} Clear: ${rewardPreview.coins} Coins • ${rewardPreview.crystals} Crystals • ${rewardPreview.shardAmount}x $rewardTarget Shards" +
+                            if (rewardPreview.keys > 0) " • ${rewardPreview.keys} Key" else "",
                         style = MaterialTheme.typography.labelSmall,
                         color = DragonEmerald,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (earnedStars >= 3) Icons.Filled.CheckCircle else Icons.Filled.MilitaryTech,
-                            contentDescription = null,
-                            tint = if (earnedStars >= 3) SuccessGreen else MorphinGold,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = if (earnedStars >= 3) {
-                                "3★ Mastery Bonus Claimed!"
-                            } else {
-                                "3★ First-Clear Bonus: +${mission.firstThreeStarCoins} Coins • +${mission.firstThreeStarCrystals} Crystals • +${mission.firstThreeStarShards} Shards"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontSize = 10.sp,
-                            color = if (earnedStars >= 3) SuccessGreen else MorphinGold,
-                        )
+                    if (selectedDifficulty != StoryDifficulty.NORMAL) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (!rewardPreview.isFirstClearAvailable) Icons.Filled.CheckCircle else Icons.Filled.MilitaryTech,
+                                contentDescription = null,
+                                tint = if (!rewardPreview.isFirstClearAvailable) SuccessGreen else selectedDifficulty.accentColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (!rewardPreview.isFirstClearAvailable) {
+                                    "${selectedDifficulty.label} First-Clear Bonus Claimed!"
+                                } else {
+                                    "${selectedDifficulty.label} First-Clear Bonus: +${rewardPreview.firstClearBonusCoins} Coins • +${rewardPreview.firstClearBonusCrystals} Crystals • +${rewardPreview.firstClearBonusCores} Cores"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                color = if (!rewardPreview.isFirstClearAvailable) SuccessGreen else selectedDifficulty.accentColor,
+                            )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (earnedStars >= 3) Icons.Filled.CheckCircle else Icons.Filled.MilitaryTech,
+                                contentDescription = null,
+                                tint = if (earnedStars >= 3) SuccessGreen else MorphinGold,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (earnedStars >= 3) {
+                                    "3★ Mastery Bonus Claimed!"
+                                } else {
+                                    "3★ First-Clear Bonus: +${mission.firstThreeStarCoins} Coins • +${mission.firstThreeStarCrystals} Crystals • +${mission.firstThreeStarShards} Shards"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                color = if (earnedStars >= 3) SuccessGreen else MorphinGold,
+                            )
+                        }
                     }
                 }
             }
 
             // Deploy / Lock Button
             Button(
-                onClick = onDeploy,
+                onClick = { onDeploy(selectedDifficulty) },
                 enabled = isUnlocked,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (mission.hasBoss) RangerCrimson else MorphinGold,
-                    contentColor = if (mission.hasBoss) TextPrimary else ObsidianVoid,
+                    containerColor = if (selectedDifficulty != StoryDifficulty.NORMAL) selectedDifficulty.accentColor else if (mission.hasBoss) RangerCrimson else MorphinGold,
+                    contentColor = if (selectedDifficulty == StoryDifficulty.NORMAL && !mission.hasBoss) ObsidianVoid else TextPrimary,
                     disabledContainerColor = CommandDeck,
                     disabledContentColor = TextMuted,
                 ),
@@ -769,6 +1007,7 @@ internal fun CampaignMissionCard(
                         !chapterUnlocked -> "LOCKED • NEED $requiredStarsForChapter★"
                         !isUnlocked && previousMissionCode != null -> "LOCKED • CLEAR STAGE $previousMissionCode"
                         !isUnlocked -> "LOCKED"
+                        selectedDifficulty != StoryDifficulty.NORMAL -> "DEPLOY (${selectedDifficulty.label.uppercase()})"
                         earnedStars in 1..2 -> "REPLAY FOR 3★ (${earnedStars}★)"
                         earnedStars >= 3 -> "REPLAY MASTERED STAGE"
                         mission.giantBoss != null -> "ENGAGE BOSS & TITAN"

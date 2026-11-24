@@ -40,9 +40,13 @@ internal fun DrawScope.drawUpgradedCombatVfx(
         VfxKind.ZORD_BEAM -> drawZordBeamVfx(vfx, p, fadeOut, origin, targets)
         VfxKind.ZORD_FINISHER -> drawZordFinisherVfx(vfx, p, fadeOut, origin, targets.first(), stageSize)
         VfxKind.SPECIAL -> drawRangerSpecialVfx(vfx, p, fadeOut, origin, targets)
+        VfxKind.GRID_POWER -> drawGridPowerVfx(vfx, p, fadeOut, origin, targets, stageSize)
+        VfxKind.WEAPON_ABILITY -> drawWeaponAbilityVfx(vfx, p, fadeOut, origin, targets)
+        VfxKind.ULTIMATE -> drawUltimateImpactVfx(vfx, p, fadeOut, origin, targets, stageSize)
         VfxKind.MELEE -> drawRangerMeleeVfx(vfx, p, fadeOut, origin, targets)
         VfxKind.PHYSICAL -> drawRangerRangedVfx(vfx, p, fadeOut, origin, targets)
         VfxKind.ENEMY_STRIKE -> drawEnemyStrikeVfx(vfx, p, fadeOut, origin, targets.first())
+        VfxKind.ENEMY_ABILITY -> drawEnemyAbilityVfx(vfx, p, fadeOut, origin, targets)
         VfxKind.BOSS_PHASE_SHIFT -> drawBossPhaseShiftVfx(vfx, p, fadeOut, origin, stageSize)
     }
 
@@ -95,6 +99,183 @@ private fun DrawScope.drawBossPhaseShiftVfx(
         rays = 12,
         angleOffset = p * 2.2f,
     )
+}
+
+private fun DrawScope.drawGridPowerVfx(
+    vfx: CombatVfxState,
+    p: Float,
+    fadeOut: Float,
+    origin: Offset,
+    targets: List<Offset>,
+    stageSize: Size,
+) {
+    // Unique Morphin Grid surge aura around caster + distinct style-seeded energy geometry
+    val styleSeed = (vfx.gridPowerStyle?.ordinal ?: 0)
+    val styleRays = 8 + (styleSeed % 6) * 2
+    val originRing = 28f + p * 68f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.7f * fadeOut), vfx.primaryColor.copy(alpha = 0.55f * fadeOut), Color.Transparent),
+            center = origin,
+            radius = originRing,
+        ),
+        radius = originRing,
+        center = origin,
+    )
+    drawCircle(MorphinGold.copy(alpha = 0.85f * fadeOut), radius = originRing * 0.7f, center = origin, style = Stroke(width = 4f))
+
+    targets.forEachIndexed { idx, t ->
+        val beamP = (p * 1.45f).coerceIn(0f, 1f)
+        val curEnd = Offset(origin.x + (t.x - origin.x) * beamP, origin.y + (t.y - origin.y) * beamP)
+        when (styleSeed % 4) {
+            0 -> {
+                // Prismatic Morphin Lance + Spiral Surge
+                drawLine(vfx.primaryColor.copy(alpha = 0.55f * fadeOut), origin, curEnd, strokeWidth = 22f, cap = StrokeCap.Round)
+                drawLine(MorphinGold.copy(alpha = 0.9f * fadeOut), origin, curEnd, strokeWidth = 8f, cap = StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.95f * fadeOut), origin, curEnd, strokeWidth = 3f, cap = StrokeCap.Round)
+            }
+            1 -> {
+                // Twin Helix Lightning Arcs
+                val mid = Offset((origin.x + curEnd.x) * 0.5f, (origin.y + curEnd.y) * 0.5f)
+                val wave = sin(p * PI * 4f + idx).toFloat() * 34f
+                val pathA = Path().apply {
+                    moveTo(origin.x, origin.y)
+                    quadraticTo(mid.x, mid.y - wave, curEnd.x, curEnd.y)
+                }
+                val pathB = Path().apply {
+                    moveTo(origin.x, origin.y)
+                    quadraticTo(mid.x, mid.y + wave, curEnd.x, curEnd.y)
+                }
+                drawPath(pathA, vfx.primaryColor.copy(alpha = 0.85f * fadeOut), style = Stroke(width = 7f, cap = StrokeCap.Round))
+                drawPath(pathB, MorphinGold.copy(alpha = 0.80f * fadeOut), style = Stroke(width = 5f, cap = StrokeCap.Round))
+            }
+            2 -> {
+                // Vertical Morphin Pillar & Shockwave Ring
+                val pillarW = 24f + sin(p * PI).toFloat() * 26f
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, vfx.primaryColor.copy(alpha = 0.65f * fadeOut), Color.White.copy(alpha = 0.85f * fadeOut), vfx.primaryColor.copy(alpha = 0.65f * fadeOut), Color.Transparent),
+                        startX = t.x - pillarW,
+                        endX = t.x + pillarW,
+                    ),
+                    topLeft = Offset(t.x - pillarW, 0f),
+                    size = Size(pillarW * 2f, stageSize.height),
+                )
+            }
+            else -> {
+                // Multi-Blade Grid Slash Fan
+                val r = 42f + p * 46f
+                for (s in -1..1) {
+                    val dy = s * 18f
+                    drawLine(
+                        color = if (s == 0) Color.White.copy(alpha = 0.95f * fadeOut) else vfx.primaryColor.copy(alpha = 0.85f * fadeOut),
+                        start = Offset(t.x - r, t.y - r * 0.45f + dy),
+                        end = Offset(t.x + r, t.y + r * 0.45f + dy),
+                        strokeWidth = if (s == 0) 7f else 11f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+        if (p >= 0.35f) {
+            val burst = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+            drawEnergyStarBurst(
+                center = t,
+                radius = 34f + burst * 56f,
+                primary = vfx.primaryColor,
+                secondary = MorphinGold,
+                alpha = (1f - burst * 0.7f) * fadeOut,
+                rays = styleRays,
+                angleOffset = p * 2.5f + styleSeed,
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawWeaponAbilityVfx(
+    vfx: CombatVfxState,
+    p: Float,
+    fadeOut: Float,
+    origin: Offset,
+    targets: List<Offset>,
+) {
+    // Forged golden weapon crest surge at Ranger -> crisp gold/primary strike at targets
+    val crestR = 30f + sin(p * PI).toFloat() * 24f
+    drawCircle(MorphinGold.copy(alpha = 0.85f * fadeOut), radius = crestR, center = origin, style = Stroke(width = 5f))
+    targets.forEach { t ->
+        val r = 38f + p * 48f
+        drawLine(MorphinGold.copy(alpha = 0.85f * fadeOut), origin, t, strokeWidth = 8f * (1f - p * 0.5f), cap = StrokeCap.Round)
+        drawCircle(vfx.secondaryColor.copy(alpha = 0.65f * fadeOut), radius = r, center = t, style = Stroke(width = 6f))
+        drawEnergyStarBurst(
+            center = t,
+            radius = 30f + p * 46f,
+            primary = MorphinGold,
+            secondary = vfx.secondaryColor,
+            alpha = fadeOut,
+            rays = 10,
+            angleOffset = p * 3.1f,
+        )
+    }
+}
+
+private fun DrawScope.drawUltimateImpactVfx(
+    vfx: CombatVfxState,
+    p: Float,
+    fadeOut: Float,
+    origin: Offset,
+    targets: List<Offset>,
+    stageSize: Size,
+) {
+    // Grand Lv.50 Ultimate impact detonation after the full-screen cinematic
+    val center = if (targets.size == 1) targets.first() else Offset(stageSize.width * 0.68f, stageSize.height * 0.52f)
+    val shockR = 44f + p * stageSize.maxDimension * 0.58f
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.9f * fadeOut), MorphinGold.copy(alpha = 0.75f * fadeOut), vfx.primaryColor.copy(alpha = 0.48f * fadeOut), Color.Transparent),
+            center = center,
+            radius = shockR,
+        ),
+        radius = shockR,
+        center = center,
+    )
+    drawCircle(MorphinGold.copy(alpha = 0.92f * fadeOut), radius = shockR * 0.72f, center = center, style = Stroke(width = 9f))
+    drawCircle(vfx.primaryColor.copy(alpha = 0.82f * fadeOut), radius = shockR * 0.96f, center = center, style = Stroke(width = 5f))
+    targets.forEach { t ->
+        drawEnergyStarBurst(
+            center = t,
+            radius = 48f + p * 78f,
+            primary = vfx.primaryColor,
+            secondary = MorphinGold,
+            alpha = fadeOut,
+            rays = 14,
+            angleOffset = p * 3.6f,
+        )
+    }
+}
+
+private fun DrawScope.drawEnemyAbilityVfx(
+    vfx: CombatVfxState,
+    p: Float,
+    fadeOut: Float,
+    origin: Offset,
+    targets: List<Offset>,
+) {
+    val pulseR = 26f + p * 54f
+    drawCircle(ShadowViolet.copy(alpha = 0.70f * fadeOut), radius = pulseR, center = origin, style = Stroke(width = 5f))
+    targets.forEach { t ->
+        drawLine(RangerCrimson.copy(alpha = 0.78f * fadeOut), origin, t, strokeWidth = 10f * (1f - p * 0.4f), cap = StrokeCap.Round)
+        drawLine(ShadowViolet.copy(alpha = 0.85f * fadeOut), origin, t, strokeWidth = 4f, cap = StrokeCap.Round)
+        drawCircle(RangerCrimson.copy(alpha = 0.65f * fadeOut), radius = 24f + p * 44f, center = t, style = Stroke(width = 5f))
+        drawEnergyStarBurst(
+            center = t,
+            radius = 26f + p * 40f,
+            primary = RangerCrimson,
+            secondary = ShadowViolet,
+            alpha = fadeOut,
+            rays = 8,
+            angleOffset = -p * 2.4f,
+        )
+    }
 }
 
 private fun DrawScope.drawArchetypeVfxLayer(

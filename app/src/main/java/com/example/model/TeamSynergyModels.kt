@@ -21,6 +21,13 @@ enum class ComboTier(
     FULL_TEAM(5, "FULL TEAM FINISHER", "FULL"),
 }
 
+enum class SynergyCategory(val badgeLabel: String) {
+    PARTNERSHIP("PARTNERSHIP"),
+    SEASON("SEASON"),
+    MULTI_AFFILIATION("MULTI-SEASON"),
+    COLOR("COLOR"),
+}
+
 data class ActiveTeamPassive(
     val id: String,
     val title: String,
@@ -33,6 +40,8 @@ data class ActiveTeamPassive(
     val spdBonus: Int = 0,
     val critBonusPct: Int = 0,
     val startEpBonus: Int = 0,
+    val category: SynergyCategory = if (isColorSynergy) SynergyCategory.COLOR else SynergyCategory.SEASON,
+    val qualifyingNotes: List<String> = emptyList(),
 )
 
 data class SquadSynergySummary(
@@ -859,6 +868,93 @@ object TeamSynergyEngine {
                 season = RangerSeason.ZEO,
             )
         }
+
+        RangerSeason.TURBO -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_turbo_duo",
+                name = "Turbo Key Twin Ignition",
+                rangerAId = "turbo_red",
+                rangerBId = "turbo_blue",
+                multiplier = 2.55f,
+                isAoe = true,
+                effectSummary = "DUO • 255% 3-Hit Lane Surge + Armor Break (2t)",
+                visualDescription = "Two Turbo Keys lock in, unleashing twin blazing tire-tracks across the enemy lane.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = RangerCrimson,
+                secondaryColor = RangerBlue,
+                hitCount = 3,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.TURBO,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_turbo_trio",
+                name = "Turbo Weapons Slipstream",
+                rangerAId = "turbo_red",
+                rangerBId = "turbo_green",
+                multiplier = 2.95f,
+                isAoe = true,
+                effectSummary = "TRIO • 295% 4-Hit Column Barrage + Burn & Shield",
+                visualDescription = "Lightning Sword, Thunder Cannon, and Star Chargers align in a scorching slipstream surge.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = RangerCrimson,
+                secondaryColor = DragonEmerald,
+                hitCount = 4,
+                range = MoveRange.RANGED_COLUMN,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.TURBO,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_turbo_quad",
+                name = "Turbo R.A.M. Cannon Mode",
+                rangerAId = "turbo_red",
+                rangerBId = "turbo_yellow",
+                multiplier = 3.35f,
+                isAoe = true,
+                effectSummary = "QUAD • 335% 5-Hit All-Grid Cannon + Armor Break & Shield",
+                visualDescription = "Four Turbo arms assemble the Turbo R.A.M. into Cannon Mode, blasting every tile.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = MorphinGold,
+                secondaryColor = RangerCrimson,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.TURBO,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_turbo_full",
+                name = "Shift Into Turbo: Full R.A.M. Overdrive!",
+                rangerAId = "turbo_red",
+                rangerBId = "turbo_blue_centurion",
+                multiplier = 3.75f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 375% 6-Hit All-Grid Overdrive + Stun & 20% Heal",
+                visualDescription = "All Turbo Rangers and Blue Centurion fire a supersonic prismatic cannon across the entire grid.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DELTA_JUDGMENT,
+                primaryColor = RangerCrimson,
+                secondaryColor = CyberCyan,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.TURBO,
+            )
+        }
     }
 
     /**
@@ -870,8 +966,31 @@ object TeamSynergyEngine {
         val passives = mutableListOf<ActiveTeamPassive>()
         val unlockedCombos = mutableListOf<ComboAttackDef>()
 
-        // 1. Same Ranger Team / Season Passives & Tiered Combos
-        val bySeason = defs.groupBy { it.season }
+        // 1. Multi-Season Aware Ranger Team / Season Passives & Tiered Combos
+        // Each Ranger can qualify for any season in def.allSeasons, but each Ranger contributes to AT MOST ONE
+        // active season bonus in a squad (preventing unintended duplicate bonus stacking).
+        val assignedSeasonByRanger = mutableMapOf<String, RangerSeason>()
+        // Single-affiliation Rangers bind directly to their primary season first
+        val baseCounts = mutableMapOf<RangerSeason, Int>()
+        defs.filter { it.additionalSeasons.isEmpty() }.forEach { def ->
+            assignedSeasonByRanger[def.id] = def.season
+            baseCounts[def.season] = (baseCounts[def.season] ?: 0) + 1
+        }
+        // Multi-affiliation Rangers choose the single affiliation that best activates or upgrades a season synergy
+        // (preferring primary season on tie), guaranteeing zero double-counting across two season passives.
+        defs.filter { it.additionalSeasons.isNotEmpty() }.forEach { def ->
+            val bestSeason = def.allSeasons.maxWithOrNull(
+                compareBy<RangerSeason>(
+                    { (baseCounts[it] ?: 0) >= 1 }, // prefers activating/extending an active season
+                    { baseCounts[it] ?: 0 },
+                    { it == def.season },            // tie-break to canonical primary season
+                ),
+            ) ?: def.season
+            assignedSeasonByRanger[def.id] = bestSeason
+            baseCounts[bestSeason] = (baseCounts[bestSeason] ?: 0) + 1
+        }
+
+        val bySeason = defs.groupBy { assignedSeasonByRanger[it.id] ?: it.season }
         var bestTierCombo: Pair<ComboTier, ComboAttackDef>? = null
 
         bySeason.entries
@@ -879,7 +998,7 @@ object TeamSynergyEngine {
             .forEach { (season, members) ->
                 val count = members.size
                 if (count >= 2) {
-                    val seasonAvailableCount = GameCatalog.rangers.count { it.season == season }
+                    val seasonAvailableCount = GameCatalog.rangers.count { season in it.allSeasons }
                     // Reach FULL_TEAM if 5+ same-season Rangers OR player deployed every available Ranger from a 3+ season alongside a full 5+ squad
                     val effectiveTier = when {
                         count >= 5 || (count >= 4 && count == seasonAvailableCount && defs.size >= 5) -> ComboTier.FULL_TEAM
@@ -889,9 +1008,14 @@ object TeamSynergyEngine {
                     }
                     val combo = seasonComboFor(season, effectiveTier)
                     unlockedCombos.add(combo)
-                    if (bestTierCombo == null || effectiveTier.minMembers > bestTierCombo!!.first.minMembers) {
+                    if (bestTierCombo == null || effectiveTier.minMembers > bestTierCombo.first.minMembers) {
                         bestTierCombo = effectiveTier to combo
                     }
+
+                    val multiNotes = members.mapNotNull { m ->
+                        if (m.season != season) "${m.name} (via ${season.label})" else null
+                    }
+                    val category = if (multiNotes.isNotEmpty()) SynergyCategory.MULTI_AFFILIATION else SynergyCategory.SEASON
 
                     val passive = when (effectiveTier) {
                         ComboTier.FULL_TEAM -> ActiveTeamPassive(
@@ -906,6 +1030,8 @@ object TeamSynergyEngine {
                             spdBonus = 10,
                             critBonusPct = 8,
                             startEpBonus = 12,
+                            category = category,
+                            qualifyingNotes = multiNotes,
                         )
                         ComboTier.QUAD -> ActiveTeamPassive(
                             id = "team_${season.name.lowercase()}_quad",
@@ -919,6 +1045,8 @@ object TeamSynergyEngine {
                             spdBonus = 7,
                             critBonusPct = 5,
                             startEpBonus = 8,
+                            category = category,
+                            qualifyingNotes = multiNotes,
                         )
                         ComboTier.TRIO -> ActiveTeamPassive(
                             id = "team_${season.name.lowercase()}_trio",
@@ -932,6 +1060,8 @@ object TeamSynergyEngine {
                             spdBonus = 5,
                             critBonusPct = 3,
                             startEpBonus = 5,
+                            category = category,
+                            qualifyingNotes = multiNotes,
                         )
                         ComboTier.DUO -> ActiveTeamPassive(
                             id = "team_${season.name.lowercase()}_duo",
@@ -941,14 +1071,58 @@ object TeamSynergyEngine {
                             accentColor = season.accent,
                             hpBonusPct = 0.06f,
                             atkBonusPct = 0.08f,
+                            category = category,
+                            qualifyingNotes = multiNotes,
                         )
                     }
                     passives.add(passive)
                 }
             }
 
-        // Also include any cross-season classic pair combos not already covered by a tiered season combo
         val squadSet = defs.map { it.id }.toSet()
+
+        // 1a. Dedicated Two-Ranger Partnerships (clearly distinguished from Season Bonuses — zero duplicate stacking)
+        if ("ninja_crimson" in squadSet && "ninja_navy" in squadSet) {
+            passives.add(
+                ActiveTeamPassive(
+                    id = "partnership_thunder_brothers",
+                    title = "Thunder Ranger Partnership",
+                    subtitle = "+10% ATK • +8% DEF • +6% CRIT • +8 Start EP (Crimson + Navy)",
+                    isColorSynergy = false,
+                    accentColor = Color(0xFF991B1B),
+                    atkBonusPct = 0.10f,
+                    defBonusPct = 0.08f,
+                    critBonusPct = 6,
+                    startEpBonus = 8,
+                    category = SynergyCategory.PARTNERSHIP,
+                    qualifyingNotes = listOf("Thunder Crimson + Thunder Navy Duo"),
+                ),
+            )
+            GameCatalog.comboAttacks.find { it.id == "combo_thunder_brothers" }?.let { thunderCombo ->
+                if (unlockedCombos.none { it.id == thunderCombo.id }) {
+                    unlockedCombos.add(thunderCombo)
+                }
+            }
+        }
+
+        if ("ninja_red" in squadSet && "ninja_blue" in squadSet && "ninja_yellow" in squadSet) {
+            passives.add(
+                ActiveTeamPassive(
+                    id = "partnership_wind_trio",
+                    title = "Wind Academy Core Trio",
+                    subtitle = "+8% HP • +7 SPD • +6 Start EP (Wind Red • Water Blue • Earth Yellow)",
+                    isColorSynergy = false,
+                    accentColor = Color(0xFF0EA5E9),
+                    hpBonusPct = 0.08f,
+                    spdBonus = 7,
+                    startEpBonus = 6,
+                    category = SynergyCategory.PARTNERSHIP,
+                    qualifyingNotes = listOf("Air, Water & Earth Wind Rangers"),
+                ),
+            )
+        }
+
+        // Also include any cross-season classic pair combos not already covered by a tiered season combo
         GameCatalog.comboAttacks.forEach { classic ->
             if (classic.rangerAId in squadSet && classic.rangerBId in squadSet) {
                 val seasonA = GameCatalog.getRanger(classic.rangerAId)?.season
@@ -961,34 +1135,41 @@ object TeamSynergyEngine {
             }
         }
 
-        // 1b. Special Cross-Team Synergy: Ninjor + Alien Rangers (meaningful, optional — Ninjor stays separate & non-mandatory)
+        // 1b. Special Multi-Season Cross-Team Synergy: Ninjor (MMPR + Alien) + Alien Rangers
+        // Avoids duplicate raw Alien HP/ATK stacking if Ninjor already contributed to the Alien season passive.
         val hasNinjor = "mmpr_ninjor" in squadSet
-        val alienCount = bySeason[RangerSeason.ALIEN]?.size ?: 0
-        if (hasNinjor && alienCount >= 1) {
-            val amplified = alienCount >= 2
+        val pureAlienCount = defs.count { it.season == RangerSeason.ALIEN }
+        val ninjorAssignedSeason = assignedSeasonByRanger["mmpr_ninjor"]
+        if (hasNinjor && pureAlienCount >= 1) {
+            val amplified = pureAlienCount >= 2
+            val statDupGuarded = ninjorAssignedSeason != null && (bySeason[ninjorAssignedSeason]?.size ?: 0) >= 2
             passives.add(
                 ActiveTeamPassive(
                     id = "synergy_ninjor_alien",
-                    title = if (amplified) "Temple & Aquitar Grand Alliance (Ninjor + $alienCount Alien)" else "Temple & Aquitar Bond (Ninjor + Alien)",
-                    subtitle = if (amplified) {
-                        "+14% ATK • +12% HP • +8 SPD • +10 Start EP"
+                    title = if (amplified) "Temple & Aquitar Alliance (Ninjor + $pureAlienCount Alien)" else "Temple & Aquitar Bond (Ninjor + Alien)",
+                    subtitle = if (statDupGuarded) {
+                        "+${if (amplified) 7 else 5} SPD • +${if (amplified) 5 else 3}% CRIT • +${if (amplified) 10 else 6} EP (Multi-Season Unstacked)"
+                    } else if (amplified) {
+                        "+12% ATK • +10% HP • +8 SPD • +10 Start EP"
                     } else {
-                        "+9% ATK • +8% HP • +5 SPD • +6 Start EP"
+                        "+8% ATK • +6% HP • +5 SPD • +6 Start EP"
                     },
                     isColorSynergy = false,
                     accentColor = CyberCyan,
-                    hpBonusPct = if (amplified) 0.12f else 0.08f,
-                    atkBonusPct = if (amplified) 0.14f else 0.09f,
-                    spdBonus = if (amplified) 8 else 5,
+                    hpBonusPct = if (statDupGuarded) 0f else if (amplified) 0.10f else 0.06f,
+                    atkBonusPct = if (statDupGuarded) 0f else if (amplified) 0.12f else 0.08f,
+                    spdBonus = if (amplified) 7 else 5,
                     critBonusPct = if (amplified) 5 else 3,
                     startEpBonus = if (amplified) 10 else 6,
+                    category = SynergyCategory.MULTI_AFFILIATION,
+                    qualifyingNotes = listOf("Ninjor (MMPR + Alien Affiliation)"),
                 ),
             )
             val ninjorAlienCombo = ComboAttackDef(
                 id = "combo_ninjor_alien_alliance",
                 name = "Temple-Aquitar Shogun Convergence",
                 rangerAId = "mmpr_ninjor",
-                rangerBId = bySeason[RangerSeason.ALIEN]?.firstOrNull()?.id ?: "alien_white",
+                rangerBId = defs.firstOrNull { it.season == RangerSeason.ALIEN }?.id ?: "alien_white",
                 multiplier = if (amplified) 3.05f else 2.65f,
                 isAoe = true,
                 effectSummary = if (amplified) {
@@ -1011,7 +1192,9 @@ object TeamSynergyEngine {
             if (unlockedCombos.none { it.id == ninjorAlienCombo.id }) {
                 unlockedCombos.add(ninjorAlienCombo)
             }
-            if (bestTierCombo == null) {
+            if (bestTierCombo == null ||
+                (pureAlienCount == 1 && bestTierCombo.first == ComboTier.DUO && bestTierCombo.second.season == RangerSeason.ALIEN)
+            ) {
                 bestTierCombo = (ninjorAlienCombo.comboTier ?: ComboTier.DUO) to ninjorAlienCombo
             }
         }
@@ -1120,16 +1303,34 @@ object ZordSynergyCatalog {
         "zord_solaris_titan" to listOf("mystic_gold", "mystic_red", "mystic_green", "mystic_blue"),
         "zord_shogun_megazord" to listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black", "mmpr_ninjor"),
         "zord_white_falcon" to listOf("mmpr_white", "mmpr_ninjor", "mmpr_pink"),
+        "zord_turbo_red_lightning" to listOf("turbo_red"),
+        "zord_turbo_mountain_blaster" to listOf("turbo_blue"),
+        "zord_turbo_desert_thunder" to listOf("turbo_green"),
+        "zord_turbo_dune_star" to listOf("turbo_yellow"),
+        "zord_turbo_wind_chaser" to listOf("turbo_pink"),
+        "zord_turbo_megazord" to listOf("turbo_red", "turbo_blue", "turbo_green", "turbo_yellow", "turbo_pink"),
+        "zord_robo_racer" to listOf("turbo_blue_centurion"),
+        "zord_crimson_beetle" to listOf("ninja_crimson"),
+        "zord_navy_beetle" to listOf("ninja_navy"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
         "zord_white_falcon" -> 104
+        "zord_turbo_wind_chaser" -> 102
+        "zord_turbo_red_lightning" -> 100
+        "zord_turbo_dune_star" -> 98
         "zord_delta_squad" -> 96
+        "zord_robo_racer" -> 96
+        "zord_crimson_beetle" -> 95
+        "zord_turbo_megazord" -> 94
+        "zord_turbo_mountain_blaster" -> 93
         "zord_dragonzord" -> 92
+        "zord_navy_beetle" -> 91
         "zord_shogun_megazord" -> 90
         "zord_thundersaurus" -> 88
+        "zord_turbo_desert_thunder" -> 87
         "zord_dino_megazord" -> 86
         "zord_solaris_titan" -> 82
         else -> 85
@@ -1139,7 +1340,10 @@ object ZordSynergyCatalog {
         val squadSet = squadIds.toSet()
         val assignedIds = assignedPilotIds(zord.id)
         val matchedPilots = assignedIds.filter { it in squadSet }
-        val seasonTeamCount = squadSet.count { id -> GameCatalog.getRanger(id)?.season == zord.season }
+        val seasonTeamCount = squadSet.count { id ->
+            val ranger = GameCatalog.getRanger(id)
+            ranger != null && zord.season in ranger.allSeasons
+        }
 
         val isPilotActive = matchedPilots.isNotEmpty()
         val isTeamActive = seasonTeamCount >= 2
@@ -1210,11 +1414,12 @@ object ZordSynergyCatalog {
         val rankScale = ZordMasteryCatalog.rankStatScale(lvl)
         val zordPassives = ZordMasteryCatalog.evaluatePassives(def.id, owned)
         val starPrestige = ZordStarAndPrestigeCatalog.evaluateBonuses(def.id, owned)
+        val compBonuses = ZordComponentCatalog.aggregateBonuses(def.id, owned)
 
-        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f) * starPrestige.hpMultiplier).roundToInt()
-        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f) * starPrestige.atkMultiplier).roundToInt()
-        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f) * starPrestige.defMultiplier).roundToInt()
-        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4) + starPrestige.spdBonus
+        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f) * starPrestige.hpMultiplier).roundToInt() + compBonuses.hp
+        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f) * starPrestige.atkMultiplier).roundToInt() + compBonuses.atk
+        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f) * starPrestige.defMultiplier).roundToInt() + compBonuses.def
+        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4) + starPrestige.spdBonus + compBonuses.spd
 
         val hp = (rawHp * (1f + (passive?.hpBonusPct ?: 0f) + zordPassives.hpBonusPct)).roundToInt()
         val atk = (rawAtk * (1f + (passive?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct)).roundToInt()

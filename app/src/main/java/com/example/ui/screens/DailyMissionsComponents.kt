@@ -173,6 +173,7 @@ fun DailyMissionsDeckCard(
     dateKey: String,
     onClaimMission: (String) -> Unit,
     onClaimBonusCrate: () -> Unit,
+    onClaimAllDailyRewards: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var resetCountdown by remember { mutableStateOf(DailyMissionCatalog.formatTimeUntilUtcReset()) }
@@ -181,6 +182,9 @@ fun DailyMissionsDeckCard(
             resetCountdown = DailyMissionCatalog.formatTimeUntilUtcReset()
             delay(30_000L)
         }
+    }
+    val claimableCount = remember(statuses, bonusCrateStatus) {
+        statuses.count { it.isClaimable } + if (bonusCrateStatus.isClaimable) 1 else 0
     }
 
     Card(
@@ -239,6 +243,33 @@ fun DailyMissionsDeckCard(
                             color = MorphinGold,
                         )
                     }
+                }
+            }
+
+            if (claimableCount > 0) {
+                Button(
+                    onClick = onClaimAllDailyRewards,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MorphinGold,
+                        contentColor = ObsidianVoid,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("claim_all_daily_rewards_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CardGiftcard,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "CLAIM ALL DAILY REWARDS ($claimableCount)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
             }
 

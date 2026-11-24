@@ -44,12 +44,14 @@ import androidx.compose.material.icons.filled.Star
 import com.example.combat.ZordArtPreview
 import com.example.model.ArchetypeCatalog
 import com.example.model.GameCatalog
+import com.example.model.MegazordActionCategory
 import com.example.model.OwnedZord
 import com.example.model.ZordCollectionStatus
+import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordComponentCatalog
 import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
-import com.example.model.ZordSkill
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.ui.components.ArchetypeBadgeRow
@@ -103,6 +105,12 @@ fun ZordHangarCard(
     val combinationsInvolving = remember(def.id) { ZordCombinationCatalog.combinationsInvolving(def.id) }
     val shardStatus = remember(def.id, owned) { ZordMasteryCatalog.evaluateShardCollection(def, owned) }
     val zordArchetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
+    val combatProfile = remember(def.id) { ZordCombatReworkCatalog.profileFor(def.id) }
+    val zordComponents = remember(def.id) { ZordComponentCatalog.componentsFor(def.id) }
+    val totalComponentLevels = remember(def.id, owned) {
+        zordComponents.sumOf { ZordComponentCatalog.componentLevel(owned, it.id) }
+    }
+    val maxComponentLevels = zordComponents.size * ZordComponentCatalog.MAX_COMPONENT_LEVEL
     val starPrestigeBonus = remember(def.id, owned) { ZordStarAndPrestigeCatalog.evaluateBonuses(def.id, owned) }
     val starColor = remember(starPrestigeBonus.prestigeLevel) {
         ZordStarAndPrestigeCatalog.starColorForPrestige(starPrestigeBonus.prestigeLevel)
@@ -212,7 +220,7 @@ fun ZordHangarCard(
                     )
                     Text(
                         text = if (unlocked) {
-                            "PWR ${stats.power} • Rank $level/${ZordMasteryCatalog.MAX_ZORD_RANK} • Core T$reactor • Hull T$chassis"
+                            "PWR ${stats.power} • R$level/${ZordMasteryCatalog.MAX_ZORD_RANK} • Comp $totalComponentLevels/$maxComponentLevels • Core T$reactor • Hull T$chassis"
                         } else {
                             "Matching Shards: ${shardStatus.currentShards} / ${shardStatus.requiredShards} (${def.name})"
                         },
@@ -326,14 +334,101 @@ fun ZordHangarCard(
                 }
             }
 
-            // 3-Attack Mecha Combat Kit Breakdown
-            Row(
+            // Reworked Mecha Combat Kit Summary (2 Moves & 2/3 Behaviors for Zords; 4 Categories & All 3 Behaviors for Megazords)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, def.accentColor.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                ZordSkillMiniChip(skill = def.physicalStrike, accent = DragonEmerald, modifier = Modifier.weight(1f))
-                ZordSkillMiniChip(skill = def.beamCannon, accent = RangerCrimson, modifier = Modifier.weight(1f))
-                ZordSkillMiniChip(skill = def.finisher, accent = MorphinGold, modifier = Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (combatProfile.isMegazord) {
+                                "MEGAZORD KIT • ${combatProfile.maxEnergy} EN CAP"
+                            } else {
+                                "INDIVIDUAL ZORD KIT • ${combatProfile.maxEnergy} EN CAP"
+                            },
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                        Text(
+                            text = combatProfile.allowedBehaviors.joinToString(" / ") { it.shortLabel },
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                        )
+                    }
+                    if (!combatProfile.isMegazord) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            combatProfile.individualMoves.forEach { move ->
+                                ReworkedZordMoveMiniChip(
+                                    title = move.name,
+                                    energyBadge = if (move.energyCost > 0) "${move.energyCost} EN" else "+${move.baseEnergyGain} EN",
+                                    subText = "${move.multiplier}x DMG",
+                                    accent = if (move.isSignature) RangerCrimson else DragonEmerald,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val phys = combatProfile.megazordMoves[MegazordActionCategory.PHYSICAL_ATTACK]
+                                val spec = combatProfile.megazordMoves[MegazordActionCategory.SPECIAL_ATTACK]
+                                ReworkedZordMoveMiniChip(
+                                    title = phys?.name ?: "Physical",
+                                    energyBadge = "+${MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain} EN",
+                                    subText = "${phys?.multiplier ?: 1.25f}x",
+                                    accent = DragonEmerald,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ReworkedZordMoveMiniChip(
+                                    title = spec?.name ?: "Special",
+                                    energyBadge = "${MegazordActionCategory.SPECIAL_ATTACK.energyCost} EN",
+                                    subText = "${spec?.multiplier ?: 2.15f}x",
+                                    accent = RangerCrimson,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val defMove = combatProfile.megazordMoves[MegazordActionCategory.DEFENSE]
+                                val finMove = combatProfile.megazordMoves[MegazordActionCategory.FINISHER]
+                                ReworkedZordMoveMiniChip(
+                                    title = defMove?.name ?: "Defense",
+                                    energyBadge = "${MegazordActionCategory.DEFENSE.energyCost} EN",
+                                    subText = "SHIELD+FIX",
+                                    accent = CyberCyan,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ReworkedZordMoveMiniChip(
+                                    title = finMove?.name ?: "Finisher",
+                                    energyBadge = "${MegazordActionCategory.FINISHER.energyCost} EN",
+                                    subText = "${finMove?.multiplier ?: 3.5f}x",
+                                    accent = MorphinGold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // 4 Unique Zord Passives (Ranks 25 / 50 / 75 / 100) — separate from Combination system
@@ -365,6 +460,17 @@ fun ZordHangarCard(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = DragonEmerald,
+                        )
+                    }
+                    if (unlocked) {
+                        val passiveTotals = remember(def.id, owned) {
+                            ZordMasteryCatalog.evaluatePassives(def.id, owned)
+                        }
+                        Text(
+                            text = "Shard Passive Boost: +${passiveTotals.shardBoostPct}% from ${passiveTotals.duplicateShards} ${def.name} Shards (continuous, uncapped)",
+                            fontSize = 9.5.sp,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
 
@@ -675,25 +781,27 @@ private fun ZordStatTile(
 }
 
 @Composable
-private fun ZordSkillMiniChip(
-    skill: ZordSkill,
+private fun ReworkedZordMoveMiniChip(
+    title: String,
+    energyBadge: String,
+    subText: String,
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = CommandDeck,
+        color = ObsidianVoid.copy(alpha = 0.72f),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
         shape = RoundedCornerShape(8.dp),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Icon(Icons.Filled.Bolt, contentDescription = null, tint = accent, modifier = Modifier.size(11.dp))
                 Text(
-                    text = if (skill.chargeCost > 0) "${skill.chargeCost} CHG" else "+${skill.chargeGain} CHG",
+                    text = energyBadge,
                     fontSize = 8.5.sp,
                     color = accent,
                     fontWeight = FontWeight.ExtraBold,
@@ -701,7 +809,7 @@ private fun ZordSkillMiniChip(
                 )
             }
             Text(
-                text = skill.name,
+                text = title,
                 fontSize = 9.5.sp,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
@@ -709,7 +817,7 @@ private fun ZordSkillMiniChip(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${skill.multiplier}x DMG",
+                text = subText,
                 fontSize = 8.sp,
                 color = TextSecondary,
                 maxLines = 1,

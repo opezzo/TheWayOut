@@ -13,6 +13,8 @@ import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
+import com.example.model.ExpeditionCompletionReport
+import com.example.model.ExpeditionDifficulty
 import com.example.model.GameCatalog
 import com.example.model.LeaderboardEntry
 import com.example.model.LeaderboardValidator
@@ -25,7 +27,10 @@ import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
 import com.example.model.SeasonPassTrackId
+import com.example.model.CodexRewardSection
+import com.example.model.CodexSessionState
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
@@ -83,6 +88,13 @@ class GameViewModel(
 
     private val _towerOutcomeError = MutableStateFlow<String?>(null)
     val towerOutcomeError: StateFlow<String?> = _towerOutcomeError.asStateFlow()
+
+    private val _lastExpeditionReport = MutableStateFlow<ExpeditionCompletionReport?>(null)
+    val lastExpeditionReport: StateFlow<ExpeditionCompletionReport?> = _lastExpeditionReport.asStateFlow()
+
+    /** Single synchronized Combat Codex session state shared between Main Nav & Collection access points. */
+    private val _codexSessionState = MutableStateFlow(CodexSessionState())
+    val codexSessionState: StateFlow<CodexSessionState> = _codexSessionState.asStateFlow()
 
     private val recordedBattleInstanceIds = mutableSetOf<String>()
 
@@ -392,30 +404,39 @@ class GameViewModel(
         }
     }
 
-    fun upgradeRanger(rangerId: String, upgradeGear: Boolean) {
+    fun trainRangerLevel(rangerId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val owned = data.rangers.find { it.rangerId == rangerId } ?: return
         viewModelScope.launch {
-            repository.upgradeRangerLevelOrGear(data.profile, owned, upgradeGear)
+            repository.trainRangerLevel(data.profile, owned)
                 .onSuccess {
                     repository.syncPvpProfile(data.profile, data.rangers, data.zords)
-                    if (upgradeGear) {
-                        _statusBanner.value = "Morpher Gear upgraded!"
-                    } else {
-                        val nextLvl = (owned.level + 1L).toInt()
-                        val (lv50, lv100) = RangerMasteryCatalog.uniqueAbilitiesFor(rangerId)
-                        _statusBanner.value = when {
-                            nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_1_LEVEL ->
-                                "Lv.50 MILESTONE! Unique Ability Unlocked: ${lv50.name}!"
-                            nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_2_LEVEL ->
-                                "Lv.100 APEX! Unique Ability Unlocked: ${lv100.name}!"
-                            nextLvl % 10 == 0 ->
-                                "Lv.$nextLvl Mastery Milestone reached! Permanent stat bonus unlocked!"
-                            else -> "Ranger trained to Lv.$nextLvl!"
-                        }
+                    val nextLvl = (owned.level + 1L).toInt()
+                    val (lv50, lv100) = RangerMasteryCatalog.uniqueAbilitiesFor(rangerId)
+                    _statusBanner.value = when {
+                        nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_1_LEVEL ->
+                            "Lv.50 MILESTONE! Unique Ability Unlocked: ${lv50.name}!"
+                        nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_2_LEVEL ->
+                            "Lv.100 APEX! Unique Ability Unlocked: ${lv100.name}!"
+                        nextLvl % 10 == 0 ->
+                            "Lv.$nextLvl Mastery Milestone reached! Permanent stat bonus unlocked!"
+                        else -> "Ranger trained to Lv.$nextLvl!"
                     }
                 }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Upgrade failed" }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Training failed" }
+        }
+    }
+
+    fun prestigeRanger(rangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.prestigeRanger(data.profile, owned)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Ranger Prestige failed" }
         }
     }
 
@@ -439,6 +460,46 @@ class GameViewModel(
                     _statusBanner.value = msg
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Weapon forge failed" }
+        }
+    }
+
+    fun toggleWeaponEnhancement(rangerId: String, enhancementId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        viewModelScope.launch {
+            repository.toggleWeaponEnhancement(owned, enhancementId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update enhancement" }
+        }
+    }
+
+    fun selectMissionDifficulty(missionId: String, difficulty: StoryDifficulty) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.setMissionSelectedDifficulty(data.profile, missionId, difficulty)
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Difficulty locked" }
+        }
+    }
+
+    fun updateCodexSession(transform: (CodexSessionState) -> CodexSessionState) {
+        _codexSessionState.value = transform(_codexSessionState.value)
+    }
+
+    fun claimCodexReward(rewardKey: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimCodexReward(data.profile, rewardKey)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Codex reward" }
+        }
+    }
+
+    fun claimAllCodexRewards(section: CodexRewardSection) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllCodexRewards(data.profile, section)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "No claimable ${section.label} rewards" }
         }
     }
 
@@ -533,6 +594,19 @@ class GameViewModel(
         }
     }
 
+    fun upgradeZordComponent(zordId: String, componentId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val owned = data.zords.find { it.zordId == zordId } ?: return
+        viewModelScope.launch {
+            repository.upgradeZordComponent(data.profile, owned, componentId)
+                .onSuccess { msg ->
+                    repository.syncPvpProfile(data.profile, data.rangers, data.zords)
+                    _statusBanner.value = msg
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Zord component upgrade failed" }
+        }
+    }
+
     fun setActiveCombinedZord(combinedZordId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
@@ -599,6 +673,15 @@ class GameViewModel(
             repository.claimPassAct(data.profile, actId, data.rangers, data.zords)
                 .onSuccess { xp -> _statusBanner.value = "Challenge Completed! +$xp Season Standing earned." }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Challenge claim failed" }
+        }
+    }
+
+    fun claimAllPassActs() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllPassActs(data.profile, data.rangers, data.zords)
+                .onSuccess { xp -> _statusBanner.value = "Claimed All Pass Challenges! +$xp Season Standing routed to Active Pass." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "No claimable Pass Challenges" }
         }
     }
 
@@ -682,6 +765,15 @@ class GameViewModel(
         }
     }
 
+    fun claimAllChapterStarChests(chapterId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllChapterStarChests(data.profile, chapterId)
+                .onSuccess { message -> _statusBanner.value = message }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "No claimable Chapter Chests" }
+        }
+    }
+
     fun claimDailyMission(missionId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
@@ -697,6 +789,15 @@ class GameViewModel(
             repository.claimDailyBonusCrate(data.profile)
                 .onSuccess { message -> _statusBanner.value = message }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Daily Bonus Crate" }
+        }
+    }
+
+    fun claimAllDailyRewards() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllDailyRewards(data.profile)
+                .onSuccess { message -> _statusBanner.value = message }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "No claimable Daily Rewards" }
         }
     }
 
@@ -760,6 +861,162 @@ class GameViewModel(
         _towerOutcomeError.value = null
     }
 
+    fun dismissExpeditionReport() {
+        _lastExpeditionReport.value = null
+    }
+
+    fun saveFormationSlot(
+        slotIndex: Int,
+        name: String,
+        squadIds: List<String>,
+        formation: Map<String, Int>,
+        activeZordId: String,
+        activeCombinedZordId: String = "",
+        switchToSlot: Boolean = true,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.saveFormationSlot(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                slotIndex = slotIndex,
+                name = name,
+                squadIds = squadIds,
+                formation = formation,
+                activeZordId = activeZordId,
+                activeCombinedZordId = activeCombinedZordId,
+                switchToSlot = switchToSlot,
+            ).onSuccess {
+                _statusBanner.value = "Formation Slot ${slotIndex + 1} ($name) saved!"
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "Failed to save formation"
+            }
+        }
+    }
+
+    fun switchFormationSlot(slotIndex: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.switchFormationSlot(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                slotIndex = slotIndex,
+            ).onSuccess {
+                _statusBanner.value = "Activated Formation Slot ${slotIndex + 1}!"
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "Could not switch formation slot"
+            }
+        }
+    }
+
+    fun deployExpedition(
+        expeditionId: String,
+        difficulty: ExpeditionDifficulty,
+        rangerId: String,
+        zordId: String?,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.deployExpedition(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                expeditionId = expeditionId,
+                difficulty = difficulty,
+                rangerId = rangerId,
+                zordId = zordId,
+            ).onSuccess {
+                val rangerName = GameCatalog.getRanger(rangerId)?.name ?: rangerId
+                _statusBanner.value = "$rangerName deployed on ${difficulty.label} Expedition!"
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "Deployment failed"
+            }
+        }
+    }
+
+    fun claimExpedition(expeditionId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimExpedition(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                expeditionId = expeditionId,
+            ).onSuccess { report ->
+                _lastExpeditionReport.value = report
+                _statusBanner.value = "${report.expeditionTitle} Complete • Grade ${report.grade.code} (+${report.expeditionGemsEarned} Exp Gems)"
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "Could not claim expedition"
+            }
+        }
+    }
+
+    fun claimAllCompletedExpeditions() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllCompletedExpeditions(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+            ).onSuccess { msg ->
+                _statusBanner.value = msg
+            }.onFailure {
+                _statusBanner.value = it.localizedMessage ?: "No completed Expeditions ready"
+            }
+        }
+    }
+
+    fun recallExpedition(expeditionId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.recallExpedition(data.profile, expeditionId)
+                .onSuccess { _statusBanner.value = "Expedition recalled. Ranger & Zord returned to base." }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Recall failed" }
+        }
+    }
+
+    fun claimExpeditionPassLevel(level: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimExpeditionPassLevel(data.profile, level)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Pass level" }
+        }
+    }
+
+    fun claimExpeditionPassPrestige() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimExpeditionPassPrestige(data.profile)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Prestige cache" }
+        }
+    }
+
+    fun claimAllExpeditionPassRewards() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimAllExpeditionPassRewards(data.profile)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "No rewards ready to claim" }
+        }
+    }
+
+    fun purchaseExpeditionShopItem(listingId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.purchaseExpeditionShopItem(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                listingId = listingId,
+            ).onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Purchase failed" }
+        }
+    }
+
     fun recordBattleOutcome(
         summary: BattleResultSummary,
         cfg: BattleLaunchConfig,
@@ -801,6 +1058,7 @@ class GameViewModel(
                         gemTier = if (summary.victory) m.rewardGemTier else null,
                         gemAmount = if (summary.victory) m.rewardGemAmount else 0,
                         bonusLowerTierGemAmount = if (summary.victory) m.bonusLowerTierGemAmount else 0,
+                        storyDifficulty = cfg.difficulty,
                     ).onSuccess { masteryMessage ->
                         if (masteryMessage != null) {
                             _statusBanner.value = masteryMessage
@@ -914,6 +1172,13 @@ class GameViewModel(
                     ).onSuccess { defeated -> bossDefeated = defeated }
                     onClanBossDefeated(bossDefeated)
                 }
+            }
+            if (summary.codexObservations.isNotEmpty() || summary.bossAdaptationUpdates.isNotEmpty()) {
+                repository.recordCodexBattleObservations(
+                    profile = data.profile,
+                    codexDelta = summary.codexObservations,
+                    bossAdaptationUpdates = summary.bossAdaptationUpdates,
+                )
             }
         }
     }

@@ -49,14 +49,27 @@ object LootPodEligibilityPolicy {
             "mmpr_pink",
             "jungle_purple",
             "zeo_gold",
+            "turbo_red",
+            "turbo_blue",
+            "turbo_green",
+            "turbo_yellow",
+            "turbo_pink",
+            "turbo_blue_centurion",
         )
 
     /**
-     * Event-exclusive Zords that can only be obtained and farmed through dedicated Zord Events.
+     * Event-exclusive and Expedition-exclusive Zords that cannot drop from standard Loot Pods.
      */
     val excludedEventZordIds: Set<String>
         get() = SpecialCampaignCatalog.eventZordIds + setOf(
             "zord_white_falcon",
+            "zord_turbo_red_lightning",
+            "zord_turbo_mountain_blaster",
+            "zord_turbo_desert_thunder",
+            "zord_turbo_dune_star",
+            "zord_turbo_wind_chaser",
+            "zord_turbo_megazord",
+            "zord_robo_racer",
         )
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
@@ -120,8 +133,8 @@ object SeasonalPodCatalog {
             season = RangerSeason.NINJA_STORM,
             id = "pod_ninja_storm",
             name = "Ninja Storm Pod",
-            subtitle = "Wind Red, Navy, Yellow & Green Samurai Shards • Dragonzord Shards • Ninja Arms",
-            signatureZordId = "zord_dragonzord",
+            subtitle = "Wind Trio, Thunder Brothers & Samurai Shards • Crimson & Navy Beetle Zord Shards • Ninja Arms",
+            signatureZordId = "zord_crimson_beetle",
             crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.YELLOW, GemColor.GREEN),
             accentColor = DragonEmerald,
             enabled = true,
@@ -130,7 +143,7 @@ object SeasonalPodCatalog {
             season = RangerSeason.MYSTIC_FORCE,
             id = "pod_mystic_force",
             name = "Mystic Force Pod",
-            subtitle = "Mystic Red, Gold, Green & Blue Shards • Solaris Titan Shards • Magi Arms",
+            subtitle = "Mystic Red, Gold, Green & Mystic Mermaid Shards • Solaris Titan Shards • Magi Arms",
             signatureZordId = "zord_solaris_titan",
             crystalColors = listOf(GemColor.RED, GemColor.GOLD, GemColor.GREEN, GemColor.BLUE),
             accentColor = ShadowViolet,
@@ -176,6 +189,16 @@ object SeasonalPodCatalog {
             accentColor = MorphinGold,
             enabled = false,
         ),
+        SeasonalPodDef(
+            season = RangerSeason.TURBO,
+            id = "pod_turbo",
+            name = "Turbo Shift Expedition Pod",
+            subtitle = "Disabled — Turbo Rangers & Zords are exclusively earned via Expeditions and the Expedition Shop",
+            signatureZordId = "zord_turbo_megazord",
+            crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.GREEN, GemColor.YELLOW),
+            accentColor = RangerCrimson,
+            enabled = false,
+        ),
     )
 
     /** Only active, player-openable Seasonal Loot Pods (7 enabled). */
@@ -203,5 +226,19 @@ object SeasonalPodCatalog {
     ): List<RangerDef> {
         if (!isPodEnabled(season)) return emptyList()
         return LootPodEligibilityPolicy.eligibleRangersForSeason(season)
+    }
+
+    /**
+     * Returns all eligible matching Zord Shard IDs for a given seasonal pod (strictly excluding event-only Zords).
+     * Ninja Storm pods independently drop Crimson Beetle Zord and Navy Beetle Zord shards.
+     */
+    fun eligibleZordShardIdsForSeason(season: RangerSeason): List<String> {
+        if (!isPodEnabled(season)) return emptyList()
+        val seasonalZords = GameCatalog.zords
+            .filter { it.season == season && LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
+            .map { it.id }
+        if (seasonalZords.isNotEmpty()) return seasonalZords
+        val sig = podDefinitionFor(season).signatureZordId
+        return if (LootPodEligibilityPolicy.isZordShardEligibleForLootPods(sig)) listOf(sig) else emptyList()
     }
 }

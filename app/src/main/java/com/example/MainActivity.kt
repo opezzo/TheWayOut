@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
@@ -66,10 +66,11 @@ import com.example.ui.components.CommandNavItem
 import com.example.ui.screens.ActiveCombatScreen
 import com.example.ui.screens.BattlePassScreen
 import com.example.ui.screens.BattleTowerScreen
+import com.example.ui.screens.CombatCodexScreen
 import com.example.ui.screens.CombatScreen
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.EventsScreen
-import com.example.ui.screens.InventoryScreen
+import com.example.ui.screens.ExpeditionHubScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MorphinLoadingScreen
 import com.example.ui.screens.ProfileScreen
@@ -108,9 +109,6 @@ data object CombatRoute : AppDestination
 data object EventsRoute : AppDestination
 
 @Serializable
-data object InventoryRoute : AppDestination
-
-@Serializable
 data object ClansRoute : AppDestination
 
 @Serializable
@@ -121,6 +119,9 @@ data object PassRoute : AppDestination
 
 @Serializable
 data object ProfileRoute : AppDestination
+
+@Serializable
+data object CodexRoute : AppDestination
 
 private data class ShellNavItem(
     val route: AppDestination,
@@ -250,6 +251,8 @@ private fun RangerSagaShell(
     val towerOutcomeError by viewModel.towerOutcomeError.collectAsStateWithLifecycle()
     val selectedTowerId by viewModel.selectedTowerId.collectAsStateWithLifecycle()
     val selectedTowerModifiers by viewModel.selectedTowerModifiers.collectAsStateWithLifecycle()
+    val lastExpeditionReport by viewModel.lastExpeditionReport.collectAsStateWithLifecycle()
+    val codexSessionState by viewModel.codexSessionState.collectAsStateWithLifecycle()
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
     var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
@@ -339,8 +342,7 @@ private fun RangerSagaShell(
                 ShellNavItem(RosterRoute, "roster", "Roster", Icons.Filled.Shield),
                 ShellNavItem(CombatRoute, "combat", "Combat", Icons.Filled.SportsMma),
                 ShellNavItem(EventsRoute, "events", "Events", Icons.Filled.AutoAwesome),
-                ShellNavItem(InventoryRoute, "inventory", "Items", Icons.Filled.Inventory2),
-                ShellNavItem(ClansRoute, "clans", "Towers", Icons.Filled.EmojiEvents),
+                ShellNavItem(ClansRoute, "clans", "Expeditions", Icons.Filled.Explore),
                 ShellNavItem(ProfileRoute, "profile", "Profile", Icons.Filled.Person),
             )
         }
@@ -366,14 +368,21 @@ private fun RangerSagaShell(
                 containerColor = ObsidianVoid,
                 snackbarHost = { CommandCenterSnackbarHost(hostState = snackbarHostState) },
                 topBar = {
-                    val profile = (dashboardState as? UiState.Success)?.data?.profile
+                    val successData = (dashboardState as? UiState.Success)?.data
                     CommandCenterTopHeader(
-                        profile = profile,
+                        profile = successData?.profile,
+                        rangers = successData?.rangers.orEmpty(),
+                        zords = successData?.zords.orEmpty(),
                         onSignOut = { signOut(credentialManager, scope) },
                         onOpenBattlePass = {
                             navController.navigate(PassRoute) { launchSingleTop = true }
                         },
                         onOpenProfile = { navigateToTopLevel(ProfileRoute) },
+                        onOpenExpeditions = { navigateToTopLevel(ClansRoute) },
+                        onOpenCombatCodex = {
+                            navController.navigate(CodexRoute) { launchSingleTop = true }
+                        },
+                        isCodexActive = currentDestination?.hasRoute(CodexRoute::class) == true,
                         isOfflineMode = isOfflineMode,
                         onSignInFromOffline = onRequestSignIn,
                     )
@@ -437,12 +446,12 @@ private fun RangerSagaShell(
                                                     "roster" -> navigateToTopLevel(RosterRoute)
                                                     "battle", "combat" -> navigateToTopLevel(CombatRoute)
                                                     "events" -> navigateToTopLevel(EventsRoute)
-                                                    "inventory" -> navigateToTopLevel(InventoryRoute)
-                                                    "clans", "towers" -> navigateToTopLevel(ClansRoute)
+                                                    "clans", "towers", "expeditions" -> navigateToTopLevel(ClansRoute)
                                                     "leaderboard" -> navController.navigate(LeaderboardRoute) { launchSingleTop = true }
                                                     "advisor" -> showAdvisorSheet = true
                                                     "profile" -> navigateToTopLevel(ProfileRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
+                                                    "codex" -> navController.navigate(CodexRoute) { launchSingleTop = true }
                                                 }
                                             },
                                         )
@@ -458,13 +467,19 @@ private fun RangerSagaShell(
                                             },
                                             onToggleSquad = viewModel::toggleSquadMember,
                                             onSaveFormation = viewModel::saveSquadFormation,
+                                            onSaveFormationSlot = viewModel::saveFormationSlot,
+                                            onSwitchFormationSlot = viewModel::switchFormationSlot,
                                             onUnlockOrStarUpRanger = viewModel::unlockOrStarUpRanger,
                                             onSetActiveZord = viewModel::setActiveZord,
                                             onUpgradeZord = viewModel::upgradeOrUnlockZord,
+                                            onUpgradeZordComponent = viewModel::upgradeZordComponent,
                                             onUpgradeZordPassive = viewModel::upgradeZordPassive,
                                             onSetActiveCombinedZord = viewModel::setActiveCombinedZord,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
+                                            onOpenCombatCodex = {
+                                                navController.navigate(CodexRoute) { launchSingleTop = true }
+                                            },
                                             onDismissLootOutcome = viewModel::dismissLootOutcome,
                                         )
                                     }
@@ -475,29 +490,44 @@ private fun RangerSagaShell(
                                             data = data,
                                             onBack = { navController.popBackStack() },
                                             onToggleSquad = { viewModel.toggleSquadMember(route.rangerId) },
-                                            onTrainLevel = { viewModel.upgradeRanger(route.rangerId, false) },
-                                            onUpgradeGear = { viewModel.upgradeRanger(route.rangerId, true) },
+                                            onTrainLevel = { viewModel.trainRangerLevel(route.rangerId) },
                                             onUnlockOrStarUp = { viewModel.unlockOrStarUpRanger(route.rangerId) },
+                                            onPrestige = { viewModel.prestigeRanger(route.rangerId) },
                                             onUpgradeMove = { moveSlot -> viewModel.upgradeRangerMove(route.rangerId, moveSlot) },
                                             onUpgradeWeapon = { viewModel.upgradeRangerWeapon(route.rangerId) },
+                                            onToggleWeaponEnhancement = { enhId -> viewModel.toggleWeaponEnhancement(route.rangerId, enhId) },
                                             onEquipSuit = { suitId -> viewModel.equipRangerSuit(route.rangerId, suitId) },
                                         )
                                     }
                                     composable<CombatRoute> {
                                         CombatScreen(
                                             data = data,
-                                            onLaunchMission = { mission ->
+                                            onLaunchMission = { mission, difficulty ->
                                                 val denial = viewModel.canLaunchMission(mission.id)
                                                 if (denial != null) {
                                                     viewModel.showBanner(denial)
                                                 } else {
-                                                    triggerDeployOverlay(mission.title)
-                                                    combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
+                                                    val label = if (difficulty != com.example.model.StoryDifficulty.NORMAL) {
+                                                        "${mission.title} (${difficulty.label})"
+                                                    } else {
+                                                        mission.title
+                                                    }
+                                                    triggerDeployOverlay(label)
+                                                    combatViewModel.startMissionBattle(
+                                                        mission = mission,
+                                                        profile = data.profile,
+                                                        ownedRangers = data.rangers,
+                                                        ownedZords = data.zords,
+                                                        difficulty = difficulty,
+                                                    )
                                                 }
                                             },
+                                            onSelectDifficulty = viewModel::selectMissionDifficulty,
                                             onClaimChapterChest = viewModel::claimChapterStarChest,
+                                            onClaimAllChapterChests = viewModel::claimAllChapterStarChests,
                                             onClaimDailyMission = viewModel::claimDailyMission,
                                             onClaimDailyBonusCrate = viewModel::claimDailyBonusCrate,
+                                            onClaimAllDailyRewards = viewModel::claimAllDailyRewards,
                                         )
                                     }
                                     composable<EventsRoute> {
@@ -513,16 +543,7 @@ private fun RangerSagaShell(
                                                 }
                                             },
                                             onClaimChapterChest = viewModel::claimChapterStarChest,
-                                        )
-                                    }
-                                    composable<InventoryRoute> {
-                                        InventoryScreen(
-                                            data = data,
-                                            lootOutcome = lootOutcome,
-                                            onOpenSupplyPod = viewModel::openSupplyPod,
-                                            onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
-                                            onDismissLootOutcome = viewModel::dismissLootOutcome,
-                                            onNavigateToRoster = { navigateToTopLevel(RosterRoute) },
+                                            onClaimAllChapterChests = viewModel::claimAllChapterStarChests,
                                         )
                                     }
                                     composable<ProfileRoute> {
@@ -549,8 +570,18 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<ClansRoute> {
-                                        BattleTowerScreen(
+                                        ExpeditionHubScreen(
                                             data = data,
+                                            lastExpeditionReport = lastExpeditionReport,
+                                            onDismissExpeditionReport = viewModel::dismissExpeditionReport,
+                                            onDeployExpedition = viewModel::deployExpedition,
+                                            onClaimExpedition = viewModel::claimExpedition,
+                                            onClaimAllCompletedExpeditions = viewModel::claimAllCompletedExpeditions,
+                                            onRecallExpedition = viewModel::recallExpedition,
+                                            onClaimPassLevel = viewModel::claimExpeditionPassLevel,
+                                            onClaimPassPrestige = viewModel::claimExpeditionPassPrestige,
+                                            onClaimAllPassRewards = viewModel::claimAllExpeditionPassRewards,
+                                            onPurchaseShopItem = viewModel::purchaseExpeditionShopItem,
                                             selectedTowerId = selectedTowerId,
                                             selectedModifierIds = selectedTowerModifiers,
                                             onSelectTower = viewModel::selectTower,
@@ -584,9 +615,20 @@ private fun RangerSagaShell(
                                             onClaimRank = viewModel::claimFreePassRank,
                                             onClaimPrestige = viewModel::claimPrestigeRank,
                                             onClaimAct = viewModel::claimPassAct,
+                                            onClaimAllActs = viewModel::claimAllPassActs,
                                             onClaimAllTrack = viewModel::claimAllPassRewards,
                                             onPurchaseOffering = viewModel::purchaseCredOffering,
                                             onEquipSuit = viewModel::equipRangerSuit,
+                                        )
+                                    }
+                                    composable<CodexRoute> {
+                                        CombatCodexScreen(
+                                            data = data,
+                                            session = codexSessionState,
+                                            onUpdateSession = viewModel::updateCodexSession,
+                                            onClaimReward = viewModel::claimCodexReward,
+                                            onClaimAllSection = viewModel::claimAllCodexRewards,
+                                            onBack = { navController.popBackStack() },
                                         )
                                     }
                                 }
@@ -614,9 +656,14 @@ private fun RangerSagaShell(
                 onSelectAlly = combatViewModel::selectAllyTarget,
                 onRangerMove = combatViewModel::performRangerMove,
                 onRangerAttack = combatViewModel::performRangerAttack,
+                onWeaponAbility = combatViewModel::performWeaponAbility,
+                onRangerUltimate = combatViewModel::performRangerUltimate,
                 onUnleashCombo = combatViewModel::unleashComboAttack,
                 onCallZordStrike = combatViewModel::callPvpZordStrike,
                 onZordAttack = combatViewModel::performZordAttack,
+                onZordAction = combatViewModel::performZordAction,
+                onSelectZordBehavior = combatViewModel::selectZordBehavior,
+                onActivateZordArenaObject = combatViewModel::activateZordArenaObject,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
                 onExitBattle = {

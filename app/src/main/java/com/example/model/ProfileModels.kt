@@ -77,6 +77,8 @@ data class ProfileStatsSnapshot(
     val highestTowerFloor: Int = 0,
     val towerScore: Long = 0L,
     val unlockedCosmeticIds: Set<String> = emptySet(),
+    val hasWindTrio: Boolean = false,
+    val hasThunderBrothers: Boolean = false,
 )
 
 object ProfileCatalog {
@@ -165,6 +167,44 @@ object ProfileCatalog {
             unlockHint = "Defeat Expert Tower's Hidden 2nd-Stage Zord Boss",
             accentColor = RangerCrimson,
             isUnlocked = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds },
+        ),
+        ProfileTitleDef(
+            id = "title_turbo_accelerator",
+            label = "Turbo Accelerator",
+            unlockHint = "Reach Lv. 100 on the Expedition Pass",
+            accentColor = RangerCrimson,
+            isUnlocked = { "title_turbo_accelerator" in it.unlockedCosmeticIds },
+        ),
+        ProfileTitleDef(
+            id = "title_expedition_commander",
+            label = "Expedition Commander",
+            unlockHint = "Reach Lv. 300 on the Expedition Pass",
+            accentColor = CyberCyan,
+            isUnlocked = { "title_expedition_commander" in it.unlockedCosmeticIds },
+        ),
+        ProfileTitleDef(
+            id = "title_centurion_prime",
+            label = "Centurion Prime",
+            unlockHint = "Reach Lv. 500 on the Expedition Pass",
+            accentColor = MorphinGold,
+            isUnlocked = {
+                "title_centurion_prime" in it.unlockedCosmeticIds ||
+                    "plate_centurion_prime" in it.unlockedCosmeticIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_wind_storm",
+            label = "Wind Academy Master",
+            unlockHint = "Unlock Wind Red, Water Blue & Earth Yellow",
+            accentColor = Color(0xFF0EA5E9),
+            isUnlocked = { it.hasWindTrio },
+        ),
+        ProfileTitleDef(
+            id = "title_thunder_brothers",
+            label = "Thunder Academy Vanguard",
+            unlockHint = "Unlock both Thunder Crimson & Thunder Navy",
+            accentColor = Color(0xFF991B1B),
+            isUnlocked = { it.hasThunderBrothers },
         ),
         ProfileTitleDef(
             id = "title_legend",
@@ -333,6 +373,58 @@ object ProfileCatalog {
             isUnlocked = { "plate_morphin_wave_200" in it.unlockedCosmeticIds },
         ),
         ProfilePlateDef(
+            id = "plate_turbo_tachometer",
+            name = "Turbo Tachometer Crest",
+            subtitle = "Crimson-gold speedometer emblem from Expedition Pass Lv. 200",
+            unlockHint = "Claim Lv. 200 on the Expedition Pass",
+            gradientStart = Color(0xFF28070B),
+            gradientMid = Color(0xFF7F1D1D),
+            gradientEnd = Color(0xFF141821),
+            borderColor = RangerCrimson,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.COMMAND_GRID,
+            isUnlocked = { "plate_turbo_tachometer" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_shift_into_turbo",
+            name = "Shift Into Turbo Plaque",
+            subtitle = "High-velocity checkered grid banner from Expedition Pass Lv. 400",
+            unlockHint = "Claim Lv. 400 on the Expedition Pass",
+            gradientStart = Color(0xFF071B2C),
+            gradientMid = Color(0xFF1D4ED8),
+            gradientEnd = Color(0xFF2B0A12),
+            borderColor = CyberCyan,
+            accentColor = RangerYellow,
+            pattern = PlatePatternStyle.DELTA_SCANNER,
+            isUnlocked = { "plate_shift_into_turbo" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_centurion_prime",
+            name = "Centurion Prime Badge",
+            subtitle = "Capstone peacekeeping banner from Expedition Pass Lv. 500",
+            unlockHint = "Claim Lv. 500 on the Expedition Pass",
+            gradientStart = Color(0xFF061630),
+            gradientMid = Color(0xFF0E4DA4),
+            gradientEnd = Color(0xFF2B2105),
+            borderColor = MorphinGold,
+            accentColor = CyberCyan,
+            pattern = PlatePatternStyle.MORPHIN_CROWN,
+            isUnlocked = { "plate_centurion_prime" in it.unlockedCosmeticIds },
+        ),
+        ProfilePlateDef(
+            id = "plate_thunder_beetle",
+            name = "Thunder Academy Beetle Crest",
+            subtitle = "Crimson & Navy voltage plate forged for the Thunder Brothers",
+            unlockHint = "Unlock both Thunder Crimson & Thunder Navy",
+            gradientStart = Color(0xFF2B070B),
+            gradientMid = Color(0xFF5A1228),
+            gradientEnd = Color(0xFF0A1D4D),
+            borderColor = Color(0xFF991B1B),
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.TEMPLE_SCROLL,
+            isUnlocked = { it.hasThunderBrothers },
+        ),
+        ProfilePlateDef(
             id = "plate_morphin_gold",
             name = "Master Morphin Crown",
             subtitle = "Prestige gold-forged emblem for master commanders",
@@ -424,6 +516,10 @@ object ProfileCatalog {
             BattleTowerCatalog.snapshotFor(profile, it).highestFloor
         } ?: 0
 
+        val unlockedIds = unlockedRangers.map { it.rangerId }.toSet()
+        val hasWindTrio = "ninja_red" in unlockedIds && "ninja_blue" in unlockedIds && "ninja_yellow" in unlockedIds
+        val hasThunderBrothers = "ninja_crimson" in unlockedIds && "ninja_navy" in unlockedIds
+
         return ProfileStatsSnapshot(
             commanderLevel = profile.level.toInt(),
             squadPower = squadPower,
@@ -445,6 +541,8 @@ object ProfileCatalog {
             highestTowerFloor = highestTowerFloor,
             towerScore = BattleTowerCatalog.computeBattleTowerScore(profile),
             unlockedCosmeticIds = profile.unlockedCosmeticIds.toSet(),
+            hasWindTrio = hasWindTrio,
+            hasThunderBrothers = hasThunderBrothers,
         )
     }
 

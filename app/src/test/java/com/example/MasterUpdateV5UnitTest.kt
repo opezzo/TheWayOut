@@ -256,7 +256,7 @@ class MasterUpdateV5UnitTest {
         assertTrue(purpleWolf.unlocked)
         assertEquals(1L, purpleWolf.level)
         assertEquals(1L, purpleWolf.stars)
-        assertEquals(1L, purpleWolf.gearTier)
+        assertEquals(0L, purpleWolf.prestigeLevel)
     }
 
     @Test

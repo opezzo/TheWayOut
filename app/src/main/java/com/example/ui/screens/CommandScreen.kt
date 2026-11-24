@@ -61,6 +61,8 @@ import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.DailyMissionCatalog
+import com.example.model.ExpeditionEngine
+import com.example.model.ExpeditionPassCatalog
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.OwnedRanger
@@ -401,6 +403,34 @@ fun CommandScreen(
                         modifier = Modifier.testTag("directive_character_events"),
                     )
 
+                    // Featured Tile 1.5: Turbo Expedition Hub & Free 500-Level Pass
+                    val activeExpeditionsCount = remember(profile.activeExpeditions) {
+                        ExpeditionEngine.activeDeployments(profile).size
+                    }
+                    val expPassSnapshot = remember(profile.expeditionPassXp, profile.claimedExpeditionPassLevels, profile.expeditionStats) {
+                        ExpeditionPassCatalog.computeSnapshot(profile)
+                    }
+                    FeaturedActivityBannerCard(
+                        title = "EXPEDITIONS • TURBO SEASON",
+                        subtitle = "5 Turbo Missions, Zord Partnerships, Free 500-Level Pass & Turbo Zord Shop",
+                        bannerRes = R.drawable.img_arena_cityscape,
+                        accentColor = RangerCrimson,
+                        badgeLabel = if (expPassSnapshot.totalClaimableCount > 0) {
+                            "${expPassSnapshot.totalClaimableCount} PASS REWARDS"
+                        } else {
+                            "PASS LV.${expPassSnapshot.currentLevel}/500"
+                        },
+                        badgeHighlight = activeExpeditionsCount > 0 || expPassSnapshot.totalClaimableCount > 0,
+                        metrics = listOf(
+                            "$activeExpeditionsCount Active",
+                            "${profile.expeditionGems} Exp Gems",
+                            "Pass Lv.${expPassSnapshot.currentLevel}/500",
+                        ),
+                        ctaLabel = "OPEN EXPEDITIONS",
+                        onClick = { onNavigateTab("expeditions") },
+                        modifier = Modifier.testTag("directive_expeditions_hub"),
+                    )
+
                     // Featured Tile 2: Battle Tower Hub
                     FeaturedActivityBannerCard(
                         title = "BATTLE TOWERS",
@@ -462,7 +492,7 @@ fun CommandScreen(
                             tint = MorphinGold,
                             containerColor = panelSurface,
                             highlightBorder = profile.supplyKeys > 0,
-                            onClick = { onNavigateTab("inventory") },
+                            onClick = { onNavigateTab("roster") },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("directive_supply_pods"),

@@ -50,7 +50,7 @@ function validRanger(uid, rangerId, ts) {
     shards: 0,
     level: 1,
     stars: 1,
-    gearTier: 1,
+    prestigeLevel: 0,
     createdAt: ts,
     updatedAt: ts,
   };
@@ -166,6 +166,102 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
     })
   );
 
+  // Deploy Expedition & Story Difficulty selection updates (regression for 1000-expression PERMISSION_DENIED)
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      activeExpeditions: { exp_grid_recon: '{"expeditionId":"exp_grid_recon"}' },
+      updatedAt: new Date(Date.now() - 700),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      missionSelectedDifficulties: { camp_ch1_m1: "hard" },
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      missionDifficultyClears: ["camp_ch1_m1:hard"],
+      codexDiscoveries: { putty_patrol: '{"encounters":3}' },
+      bossAdaptationMemory: { goldar: '{"lastMove":"special"}' },
+      savedFormations: { "0": '{"slotIndex":0}' },
+      activeFormationSlot: 1,
+      expeditionGems: 120,
+      expeditionPassXp: 480,
+      claimedExpeditionPassLevels: ["EP_1", "EP_2"],
+      expeditionStats: { total_completed: 2 },
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Reject invalid expeditionPassXp, missionSelectedDifficulties type, and future updatedAt
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      expeditionPassXp: -1,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      missionSelectedDifficulties: "hard",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      activeExpeditions: { exp_grid_recon: "ok" },
+      updatedAt: new Date(Date.now() + 600_000),
+    })
+  );
+
+  // Full 61-field PlayerProfile creation (worst-case expression count for Kotlin DTO serialization)
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).set({
+      ...validProfile(BOB_UID, ts),
+      gridCreds: 0,
+      unlockedSuitIds: [],
+      equippedSuits: {},
+      completedPassActs: [],
+      squadFormation: { mmpr_red: 0 },
+      colorGems: { red_small: 2 },
+      activeCombinedZordId: "",
+      missionStars: { camp_ch1_m1: 3 },
+      claimedChapterChests: [],
+      dailyResetKey: "2026-11-23",
+      dailyProgress: {},
+      dailyCrystalTrialRuns: {},
+      claimedDailyMissionIds: [],
+      equippedTitleId: "title_rookie",
+      equippedPlateId: "plate_command_steel",
+      favoriteRangerId: "mmpr_red",
+      totalBattlesWon: 1,
+      zordMaterials: { x: 1 },
+      towerProgress: {},
+      claimedTowerMilestones: [],
+      activeSeasonPassId: "general",
+      passXpByTrack: { general: 100 },
+      combatStats: {},
+      unlockedCosmeticIds: [],
+      equippedZordCosmeticId: "",
+      equippedAbilityVfxId: "",
+      friendUids: [],
+      leaderboardOptIn: true,
+      activeFormationSlot: 0,
+      savedFormations: {},
+      expeditionGems: 0,
+      activeExpeditions: {},
+      completedExpeditionCounts: {},
+      expeditionPassXp: 0,
+      claimedExpeditionPassLevels: [],
+      expeditionStats: {},
+      missionSelectedDifficulties: {},
+      missionDifficultyClears: [],
+      codexDiscoveries: {},
+      claimedCodexRewards: [],
+      bossAdaptationMemory: {},
+    })
+  );
+
   // Reject negative gridCreds or invalid missionStars / dailyProgress type
   await assertFails(
     alice.collection("users").doc(ALICE_UID).update({
@@ -225,6 +321,88 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
     })
   );
 
+  // OwnedRanger creation without prestigeLevel & uncapped prestigeLevel updates (P1, P15, P120)
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_blue").set({
+      userId: ALICE_UID,
+      rangerId: "mmpr_blue",
+      unlocked: true,
+      shards: 0,
+      level: 1,
+      stars: 1,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").update({
+      stars: 1,
+      prestigeLevel: 1,
+      shards: 10,
+      updatedAt: new Date(Date.now() - 650),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").update({
+      prestigeLevel: 15,
+      updatedAt: new Date(Date.now() - 640),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").update({
+      prestigeLevel: 120,
+      updatedAt: new Date(Date.now() - 630),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").update({
+      stars: 6,
+      updatedAt: new Date(Date.now() - 620),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_red").update({
+      prestigeLevel: -1,
+      updatedAt: new Date(Date.now() - 610),
+    })
+  );
+  // Creating a new Ranger with removed gearTier is denied, while legacy docs with gearTier remain updatable
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_yellow").set({
+      userId: ALICE_UID,
+      rangerId: "mmpr_yellow",
+      unlocked: true,
+      shards: 0,
+      level: 1,
+      stars: 1,
+      gearTier: 1,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_black").set({
+      userId: ALICE_UID,
+      rangerId: "mmpr_black",
+      unlocked: true,
+      shards: 20,
+      level: 12,
+      stars: 5,
+      gearTier: 3,
+      createdAt: ts,
+      updatedAt: ts,
+    });
+  });
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("mmpr_black").update({
+      level: 13,
+      stars: 1,
+      prestigeLevel: 1,
+      shards: 20,
+      updatedAt: new Date(Date.now() - 605),
+    })
+  );
+
   // OwnedZord 5-star and prestige upgrades (while keeping legacy docs valid)
   await assertSucceeds(
     alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_dino_megazord").update({
@@ -251,6 +429,25 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
     alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").update({
       prestigeLevel: -1,
       updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // OwnedZord componentLevels upgrades using anatomy-matched component IDs
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").update({
+      componentLevels: {
+        zord_white_falcon_wings: 3,
+        zord_white_falcon_missiles: 2,
+      },
+      updatedAt: new Date(Date.now() - 350),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_white_falcon").update({
+      componentLevels: {
+        c1: 1, c2: 1, c3: 1, c4: 1, c5: 1, c6: 1, c7: 1, c8: 1, c9: 1,
+      },
+      updatedAt: new Date(Date.now() - 300),
     })
   );
 });

@@ -46,6 +46,14 @@ data class CombatImpactState(
  */
 fun resolveCombatImpactSpec(kind: VfxKind, isCrit: Boolean): CombatImpactSpec {
     val base = when (kind) {
+        VfxKind.ULTIMATE -> CombatImpactSpec(
+            impactDelayMs = 155L,
+            hitStopDurationMs = 240L,
+            shakeAmplitudeDp = 28f,
+            shakeDurationMs = 560,
+            impactFlashAlpha = 0.50f,
+            zoomScale = 1.048f,
+        )
         VfxKind.COMBO, VfxKind.ZORD_FINISHER -> CombatImpactSpec(
             impactDelayMs = 150L,
             hitStopDurationMs = 215L,
@@ -54,7 +62,15 @@ fun resolveCombatImpactSpec(kind: VfxKind, isCrit: Boolean): CombatImpactSpec {
             impactFlashAlpha = 0.44f,
             zoomScale = 1.040f,
         )
-        VfxKind.SPECIAL, VfxKind.ZORD_BEAM -> CombatImpactSpec(
+        VfxKind.GRID_POWER -> CombatImpactSpec(
+            impactDelayMs = 140L,
+            hitStopDurationMs = 185L,
+            shakeAmplitudeDp = 20f,
+            shakeDurationMs = 460,
+            impactFlashAlpha = 0.38f,
+            zoomScale = 1.034f,
+        )
+        VfxKind.WEAPON_ABILITY, VfxKind.SPECIAL, VfxKind.ZORD_BEAM -> CombatImpactSpec(
             impactDelayMs = 135L,
             hitStopDurationMs = 165L,
             shakeAmplitudeDp = 18f,
@@ -69,6 +85,14 @@ fun resolveCombatImpactSpec(kind: VfxKind, isCrit: Boolean): CombatImpactSpec {
             shakeDurationMs = 340,
             impactFlashAlpha = 0.26f,
             zoomScale = 1.020f,
+        )
+        VfxKind.ENEMY_ABILITY -> CombatImpactSpec(
+            impactDelayMs = 125L,
+            hitStopDurationMs = 135L,
+            shakeAmplitudeDp = 14f,
+            shakeDurationMs = 380,
+            impactFlashAlpha = 0.30f,
+            zoomScale = 1.024f,
         )
         VfxKind.PHYSICAL, VfxKind.ENEMY_STRIKE -> CombatImpactSpec(
             impactDelayMs = 105L,

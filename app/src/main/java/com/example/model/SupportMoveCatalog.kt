@@ -128,6 +128,8 @@ object SupportAffixEngine {
                 nameLower.contains("camille") || nameLower.contains("whiger") -> RangerSeason.JUNGLE_FURY
             idLower.startsWith("zeo_") || nameLower.contains("mondo") || nameLower.contains("machina") ||
                 nameLower.contains("sprocket") || nameLower.contains("quadrafighter") -> RangerSeason.ZEO
+            idLower.startsWith("turbo_") || nameLower.contains("divatox") || nameLower.contains("elgar") ||
+                nameLower.contains("piranhatron") || nameLower.contains("rygog") || nameLower.contains("porto") -> RangerSeason.TURBO
             else -> null
         }
     }
@@ -141,8 +143,24 @@ object SupportAffixEngine {
         moveRank: Int,
         casterSeason: RangerSeason,
         targetSeason: RangerSeason?,
+    ): SupportResolutionBonus = evaluateSupportBonus(
+        move = move,
+        moveRank = moveRank,
+        casterSeasons = listOf(casterSeason),
+        targetSeasons = listOfNotNull(targetSeason),
+    )
+
+    /**
+     * Multi-season affiliation aware support affix evaluation.
+     * Prevents duplicate stacking even if caster and target share multiple seasons.
+     */
+    fun evaluateSupportBonus(
+        move: RangerMoveDef,
+        moveRank: Int,
+        casterSeasons: List<RangerSeason>,
+        targetSeasons: List<RangerSeason>,
     ): SupportResolutionBonus {
-        val isAligned = targetSeason != null && targetSeason == casterSeason
+        val isAligned = casterSeasons.any { it in targetSeasons }
         val rankScale = MoveProgressionCatalog.rankMultiplier(moveRank)
         if (!isAligned || move.supportAffixes.isEmpty()) {
             return SupportResolutionBonus(
@@ -373,6 +391,39 @@ object SupportAffixEngine {
             supportKind = SupportKind.ALLY_BUFF,
             supportAffixes = defaultBuffAffixes(RangerSeason.NINJA_STORM),
             description = "Surrounds any ally with ATK Up (2t) & 12% Heal. Extra potency on Ninja Storm allies.",
+        ),
+        "ninja_blue" to RangerMoveDef(
+            id = "ninja_blue_m4",
+            slotIndex = 4,
+            name = "Water Academy Tidal Calm",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 18,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.DEF_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.15f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.NINJA_STORM),
+            description = "Refreshes all allies with DEF Up (2t) & 15% Heal. Extra synergy on Ninja Storm allies.",
+        ),
+        "ninja_crimson" to RangerMoveDef(
+            id = "ninja_crimson_m4",
+            slotIndex = 4,
+            name = "Crimson Thunder Target Breaker",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.RANGED_ROW,
+            epCost = 18,
+            epGain = 10,
+            multiplier = 0.80f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.ARMOR_BREAK,
+            statusDuration = 2,
+            supportKind = SupportKind.ENEMY_DEBUFF,
+            supportAffixes = defaultDebuffAffixes(RangerSeason.NINJA_STORM),
+            description = "Shatters an enemy lane with Armor Break (2t). Rank affixes amplify vs Ninja Storm foes.",
         ),
         "ninja_navy" to RangerMoveDef(
             id = "ninja_navy_m4",
@@ -740,6 +791,106 @@ object SupportAffixEngine {
             supportKind = SupportKind.ALLY_BUFF,
             supportAffixes = defaultBuffAffixes(RangerSeason.MMPR),
             description = "Lifts all allies with ATK Up (2t) & 14% Heal. Rank affixes amplify Mighty Morphin teammates.",
+        ),
+        "turbo_red" to RangerMoveDef(
+            id = "turbo_red_m4",
+            slotIndex = 4,
+            name = "Shift Into Turbo Rally",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 18,
+            epGain = 10,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.ATK_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.12f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.TURBO),
+            description = "Supercharges all allies with ATK Up (2t) & 12% Heal. Extra synergy on Turbo teammates.",
+        ),
+        "turbo_blue" to RangerMoveDef(
+            id = "turbo_blue_m4",
+            slotIndex = 4,
+            name = "Turbo Key Pit-Stop",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_SINGLE,
+            epCost = 16,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.SHIELD,
+            statusDuration = 2,
+            healTeamPercent = 0.16f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.TURBO),
+            description = "Repairs any ally for 16% HP & Grid Shield (2t). Bonus EP & potency on Turbo allies.",
+        ),
+        "turbo_green" to RangerMoveDef(
+            id = "turbo_green_m4",
+            slotIndex = 4,
+            name = "Desert Chassis Fortify",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 20,
+            epGain = 10,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.DEF_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.12f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.TURBO),
+            description = "Hardens squad armor with DEF Up (2t) & 12% Heal. Extra shield on Turbo teammates.",
+        ),
+        "turbo_yellow" to RangerMoveDef(
+            id = "turbo_yellow_m4",
+            slotIndex = 4,
+            name = "Star Charger Disruptor",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.RANGED_ANY,
+            epCost = 18,
+            epGain = 10,
+            multiplier = 0.78f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.ARMOR_BREAK,
+            statusDuration = 2,
+            supportKind = SupportKind.ENEMY_DEBUFF,
+            supportAffixes = defaultDebuffAffixes(RangerSeason.TURBO),
+            description = "Strikes any enemy with Armor Break (2t). Rank affixes intensify vs Turbo foes.",
+        ),
+        "turbo_pink" to RangerMoveDef(
+            id = "turbo_pink_m4",
+            slotIndex = 4,
+            name = "Wind Chaser Crosswind",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.RANGED_ROW,
+            epCost = 18,
+            epGain = 10,
+            multiplier = 0.75f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.WEAKEN,
+            statusDuration = 2,
+            supportKind = SupportKind.ENEMY_DEBUFF,
+            supportAffixes = defaultDebuffAffixes(RangerSeason.TURBO),
+            description = "Disrupts an enemy lane with Weaken (2t). Bonus duration vs Turbo-aligned foes.",
+        ),
+        "turbo_blue_centurion" to RangerMoveDef(
+            id = "turbo_blue_centurion_m4",
+            slotIndex = 4,
+            name = "Intergalactic All-Points Shield",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 20,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.SHIELD,
+            statusDuration = 2,
+            healTeamPercent = 0.15f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.TURBO),
+            description = "Projects law-enforcement barriers & 15% Heal across all allies. Amplified for Turbo allies.",
         ),
     )
 }

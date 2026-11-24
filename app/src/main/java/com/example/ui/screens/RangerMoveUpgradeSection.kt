@@ -80,10 +80,8 @@ fun RangerMoveUpgradeSection(
     val rangedCount = def.moves.count { it.style == MoveStyle.RANGED }
     val supportCount = def.moves.count { it.style == MoveStyle.SUPPORT }
     val kitSummary = buildString {
-        append("$meleeCount MELEE")
-        if (rangedCount > 0) append(" • $rangedCount RANGED")
-        if (supportCount > 0) append(" • $supportCount SUPPORT")
-        append(" + COMBO")
+        append("2 CORE MOVES + 1 UNIQUE GRID POWER")
+        if (supportCount > 0) append(" • SUPPORT")
     }
 
     Column(
@@ -110,13 +108,13 @@ fun RangerMoveUpgradeSection(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "TACTICAL MOVES & CRYSTAL RANKS (MAX R${MoveProgressionCatalog.MAX_MOVE_RANK})",
+                            text = "3 CORE MOVES & CRYSTAL RANKS (MAX R${MoveProgressionCatalog.MAX_MOVE_RANK})",
                             style = MaterialTheme.typography.titleSmall,
                             color = MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = "$kitSummary • Star Rank unlocks Moves 3 (2★) & 4 (3★) • Support Move ready at 1★",
+                            text = "$kitSummary • All 3 Core Moves available at 1★",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
@@ -190,6 +188,7 @@ fun RangerMoveUpgradeSection(
 
             val accent = when {
                 !isMoveUnlocked -> TextSecondary
+                move.isGridPower -> def.color
                 isSupport && move.supportKind == SupportKind.ALLY_BUFF -> DragonEmerald
                 isSupport && move.supportKind == SupportKind.ENEMY_DEBUFF -> ShadowViolet
                 move.style == MoveStyle.MELEE -> MorphinGold
@@ -198,7 +197,7 @@ fun RangerMoveUpgradeSection(
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(if (isSupport) 1.4.dp else 1.dp, accent.copy(alpha = 0.72f)),
+                border = BorderStroke(if (move.isGridPower || isSupport) 1.5.dp else 1.dp, accent.copy(alpha = 0.78f)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -257,6 +256,9 @@ fun RangerMoveUpgradeSection(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier.padding(top = 3.dp),
                                 ) {
+                                    if (move.isGridPower) {
+                                        MoveTagPill("GRID POWER", def.color)
+                                    }
                                     MoveTagPill(move.style.shortLabel, accent)
                                     move.supportKind?.let { kind ->
                                         MoveTagPill(kind.shortBadge, accent)
@@ -456,17 +458,7 @@ private fun LockedMoveNotice(text: String) {
     }
 }
 
-private fun statusLabel(status: StatusEffectType): String = when (status) {
-    StatusEffectType.BURN -> "BURN"
-    StatusEffectType.STUN -> "STUN"
-    StatusEffectType.SLEEP -> "SLEEP"
-    StatusEffectType.POISON -> "POISON"
-    StatusEffectType.ARMOR_BREAK -> "ARMOR BREAK"
-    StatusEffectType.SHIELD -> "SHIELD"
-    StatusEffectType.ATK_UP -> "ATK UP"
-    StatusEffectType.DEF_UP -> "DEF UP"
-    StatusEffectType.WEAKEN -> "WEAKEN"
-}
+private fun statusLabel(status: StatusEffectType): String = status.label.uppercase()
 
 private fun statusColor(status: StatusEffectType): Color = when (status) {
     StatusEffectType.BURN -> RangerCrimson
@@ -478,4 +470,12 @@ private fun statusColor(status: StatusEffectType): Color = when (status) {
     StatusEffectType.ATK_UP -> MorphinGold
     StatusEffectType.DEF_UP -> CyberCyan
     StatusEffectType.WEAKEN -> ShadowViolet
+    StatusEffectType.ACCURACY_DOWN -> Color(0xFFFF8A65)
+    StatusEffectType.EVASION_UP -> DragonEmerald
+    StatusEffectType.ENERGY_DISRUPTION -> Color(0xFFFF7043)
+    StatusEffectType.GRID_SUPPRESSION -> RangerCrimson
+    StatusEffectType.MORPH_DISRUPTION -> ShadowViolet
+    StatusEffectType.ENERGY_DRAIN -> Color(0xFFE040FB)
+    StatusEffectType.COMBAT_LOCKDOWN -> Color(0xFFFF5252)
+    StatusEffectType.CORRUPTION -> Color(0xFFAB47BC)
 }

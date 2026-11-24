@@ -1,10 +1,14 @@
 package com.example.data
 
+import com.example.model.ActiveExpeditionDeployment
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
+import com.example.model.CodexRewardSection
 import com.example.model.DailyMissionCatalog
+import com.example.model.ExpeditionCompletionReport
+import com.example.model.ExpeditionDifficulty
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
@@ -16,6 +20,7 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerSeason
 import com.example.model.SeasonPassTrackId
+import com.example.model.StoryDifficulty
 import com.example.model.TowerFloorRewards
 import kotlinx.coroutines.flow.Flow
 
@@ -72,9 +77,11 @@ interface GameDataRepository {
         gemTier: GemTier? = null,
         gemAmount: Int = 0,
         bonusLowerTierGemAmount: Int = 0,
+        storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
     ): Result<String?>
 
     suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>
+    suspend fun claimAllChapterStarChests(profile: PlayerProfile, chapterId: String): Result<String>
 
     suspend fun claimDailyMission(
         profile: PlayerProfile,
@@ -83,6 +90,11 @@ interface GameDataRepository {
     ): Result<String>
 
     suspend fun claimDailyBonusCrate(
+        profile: PlayerProfile,
+        todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
+    ): Result<String>
+
+    suspend fun claimAllDailyRewards(
         profile: PlayerProfile,
         todayKey: String = DailyMissionCatalog.currentUtcDateKey(),
     ): Result<String>
@@ -116,11 +128,15 @@ interface GameDataRepository {
         unlockShardsCost: Int,
     ): Result<Unit>
 
-    suspend fun upgradeRangerLevelOrGear(
+    suspend fun trainRangerLevel(
         profile: PlayerProfile,
         owned: OwnedRanger,
-        upgradeGear: Boolean,
     ): Result<Unit>
+
+    suspend fun prestigeRanger(
+        profile: PlayerProfile,
+        owned: OwnedRanger,
+    ): Result<String>
 
     suspend fun upgradeRangerMove(
         profile: PlayerProfile,
@@ -131,6 +147,33 @@ interface GameDataRepository {
     suspend fun upgradeRangerWeapon(
         profile: PlayerProfile,
         owned: OwnedRanger,
+    ): Result<String>
+
+    suspend fun toggleWeaponEnhancement(
+        owned: OwnedRanger,
+        enhancementId: String,
+    ): Result<String>
+
+    suspend fun setMissionSelectedDifficulty(
+        profile: PlayerProfile,
+        missionId: String,
+        difficulty: StoryDifficulty,
+    ): Result<Unit>
+
+    suspend fun recordCodexBattleObservations(
+        profile: PlayerProfile,
+        codexDelta: Map<String, String>,
+        bossAdaptationUpdates: Map<String, String> = emptyMap(),
+    ): Result<Unit>
+
+    suspend fun claimCodexReward(
+        profile: PlayerProfile,
+        rewardKey: String,
+    ): Result<String>
+
+    suspend fun claimAllCodexRewards(
+        profile: PlayerProfile,
+        section: CodexRewardSection,
     ): Result<String>
 
     suspend fun updateProfileCustomization(
@@ -163,6 +206,12 @@ interface GameDataRepository {
         passiveSlot: Int,
     ): Result<String>
 
+    suspend fun upgradeZordComponent(
+        profile: PlayerProfile,
+        owned: OwnedZord,
+        componentId: String,
+    ): Result<String>
+
     suspend fun setActiveCombinedZord(
         combinedZordId: String,
         ownedZords: List<OwnedZord>,
@@ -185,6 +234,12 @@ interface GameDataRepository {
     suspend fun claimPassAct(
         profile: PlayerProfile,
         actId: String,
+        rangers: List<OwnedRanger>,
+        zords: List<OwnedZord>,
+    ): Result<Int>
+
+    suspend fun claimAllPassActs(
+        profile: PlayerProfile,
         rangers: List<OwnedRanger>,
         zords: List<OwnedZord>,
     ): Result<Int>
@@ -252,4 +307,77 @@ interface GameDataRepository {
         profile: PlayerProfile,
         useAlloy: Boolean,
     ): Result<Long>
+
+    // --- Saved Ranger Formations (Up to 3 independent slots) ---
+    suspend fun saveFormationSlot(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        slotIndex: Int,
+        name: String,
+        squadIds: List<String>,
+        formation: Map<String, Int>,
+        activeZordId: String,
+        activeCombinedZordId: String = "",
+        switchToSlot: Boolean = true,
+    ): Result<Unit>
+
+    suspend fun switchFormationSlot(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        slotIndex: Int,
+    ): Result<Unit>
+
+    // --- Expedition Hub, Free 500-Level Expedition Pass & Permanent Expedition Shop ---
+    suspend fun deployExpedition(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        expeditionId: String,
+        difficulty: ExpeditionDifficulty,
+        rangerId: String,
+        zordId: String? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Result<ActiveExpeditionDeployment>
+
+    suspend fun claimExpedition(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        expeditionId: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Result<ExpeditionCompletionReport>
+
+    suspend fun claimAllCompletedExpeditions(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Result<String>
+
+    suspend fun recallExpedition(
+        profile: PlayerProfile,
+        expeditionId: String,
+    ): Result<Unit>
+
+    suspend fun claimExpeditionPassLevel(
+        profile: PlayerProfile,
+        level: Int,
+    ): Result<String>
+
+    suspend fun claimExpeditionPassPrestige(
+        profile: PlayerProfile,
+    ): Result<String>
+
+    suspend fun claimAllExpeditionPassRewards(
+        profile: PlayerProfile,
+    ): Result<String>
+
+    suspend fun purchaseExpeditionShopItem(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        listingId: String,
+    ): Result<String>
 }

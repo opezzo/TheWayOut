@@ -239,8 +239,8 @@ class SmallContentPatchUnitTest {
         assertEquals(RangerSeason.MMPR, pink.season)
         assertEquals(GemColor.RED, pink.gemColor)
         assertEquals(CombatArchetype.MARKSMAN, pink.archetypeProfile.priority)
-        assertEquals(5, pink.moves.size)
-        assertEquals(MoveStyle.SUPPORT, pink.moves[4].style)
+        assertEquals(3, pink.moves.size)
+        assertTrue(pink.moves[2].isGridPower)
 
         val weapon = SignatureWeaponCatalog.weaponFor("mmpr_pink")
         assertNotNull(weapon)
@@ -255,7 +255,7 @@ class SmallContentPatchUnitTest {
         assertEquals("mmpr_pink", pinkEvent.featuredRangerId)
         assertEquals(3, pinkEvent.chapter.missions.size)
 
-        // Clearing the final stage unlocks base mmpr_pink (Lv.1, 1★, Gear T1)
+        // Clearing the final stage unlocks base mmpr_pink (Lv.1, 1★, Prestige 0)
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
         val profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -285,7 +285,7 @@ class SmallContentPatchUnitTest {
         assertTrue(unlockedPink.unlocked)
         assertEquals(1L, unlockedPink.level)
         assertEquals(1L, unlockedPink.stars)
-        assertEquals(1L, unlockedPink.gearTier)
+        assertEquals(0L, unlockedPink.prestigeLevel)
     }
 
     // ── 5, 6, 7. WHITE FALCON ZORD EVENT, COLLECTION CATEGORIES & SHOGUN MEGA FALCONZORD ──
@@ -305,8 +305,8 @@ class SmallContentPatchUnitTest {
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("zord_dino_megazord"))
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("zord_shogun_megazord"))
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("combo_shogun_megafalconzord"))
-        assertEquals(2, ZordCollectionCatalog.individualZords().size)
-        assertEquals(5, ZordCollectionCatalog.megazords().size)
+        assertEquals(10, ZordCollectionCatalog.individualZords().size)
+        assertEquals(6, ZordCollectionCatalog.megazords().size)
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)

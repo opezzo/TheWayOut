@@ -488,27 +488,88 @@ object RangerMasteryCatalog {
                 id = "uniq_ninja_red_50",
                 rangerId = "ninja_red",
                 unlockLevel = 50,
-                name = "Air Walk Gale Tempo",
+                name = "Wind Hawk Air Walk",
                 tagline = "Wind Academy Prodigy",
-                description = "Accelerates SPD by +14 and increases strike damage by +12%.",
+                description = "Accelerates SPD by +14 and increases Hawk Blaster & Ninja Sword damage by +13%.",
                 mechanic = UniqueAbilityMechanic.SPEED_EXECUTION,
-                accentColor = Color(0xFFFF3B30),
+                accentColor = Color(0xFFE53935),
                 spdBonus = 14,
-                bonusDamagePct = 0.12f,
+                bonusDamagePct = 0.13f,
             ),
             RangerUniqueAbilityDef(
                 id = "uniq_ninja_red_100",
                 rangerId = "ninja_red",
                 unlockLevel = 100,
-                name = "Crimson Hurricane Battlizer",
+                name = "Wind Hawk Battlizer Mode",
                 tagline = "Element of Air Apex",
-                description = "Generates +10 EP every turn, adds +12 SPD, +15% ATK, and +20% bonus storm damage.",
+                description = "Generates +10 EP every turn, adds +12 SPD, +16% ATK, and +20% bonus gale damage.",
                 mechanic = UniqueAbilityMechanic.MULTI_HIT_ECHO,
                 accentColor = MorphinGold,
-                atkBonusPct = 0.15f,
+                atkBonusPct = 0.16f,
                 spdBonus = 12,
                 turnEpRegen = 10,
                 bonusDamagePct = 0.20f,
+            ),
+        ),
+        "ninja_blue" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_ninja_blue_50",
+                rangerId = "ninja_blue",
+                unlockLevel = 50,
+                name = "Liquid Motion Mastery",
+                tagline = "Element of Water",
+                description = "Starts combat with +12 EP, +12% DEF, and +10 SPD through fluid Wind Academy footwork.",
+                mechanic = UniqueAbilityMechanic.TURN_EP_SURGE,
+                accentColor = Color(0xFF0EA5E9),
+                defBonusPct = 0.12f,
+                spdBonus = 10,
+                startEpBonus = 12,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_ninja_blue_100",
+                rangerId = "ninja_blue",
+                unlockLevel = 100,
+                name = "Oceanic Dolphin Sovereign",
+                tagline = "Blue Wind Apex",
+                description = "Restores +12 EP/turn, bolsters HP & DEF by +16%, and channels +16% tidal damage with 12% drain.",
+                mechanic = UniqueAbilityMechanic.TEAM_AURA_DEF,
+                accentColor = CyberCyan,
+                hpBonusPct = 0.16f,
+                defBonusPct = 0.16f,
+                turnEpRegen = 12,
+                lifestealPct = 0.12f,
+                bonusDamagePct = 0.16f,
+            ),
+        ),
+        "ninja_crimson" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_ninja_crimson_50",
+                rangerId = "ninja_crimson",
+                unlockLevel = 50,
+                name = "Crimson Beetle Vanguard",
+                tagline = "Thunder Academy Leader",
+                description = "Channels scarlet voltage for +14% ATK, +8% CRIT, and +12% armor penetration on horn strikes.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = Color(0xFF991B1B),
+                atkBonusPct = 0.14f,
+                critBonusPct = 8,
+                armorPiercePct = 0.12f,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_ninja_crimson_100",
+                rangerId = "ninja_crimson",
+                unlockLevel = 100,
+                name = "Crimson Thunder Sovereign",
+                tagline = "Horned Beetle Apex",
+                description = "Enters battle with Crimson Shield, boosts ATK by +18%, pierces 20% DEF, and deals +20% thunder damage.",
+                mechanic = UniqueAbilityMechanic.CRIT_LIFESTEAL,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.18f,
+                defBonusPct = 0.12f,
+                armorPiercePct = 0.20f,
+                lifestealPct = 0.10f,
+                bonusDamagePct = 0.20f,
+                grantOpeningShield = true,
             ),
         ),
         "ninja_navy" to Pair(
@@ -1154,6 +1215,182 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.22f,
             ),
         ),
+        "turbo_red" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_red_50",
+                rangerId = "turbo_red",
+                unlockLevel = 50,
+                name = "Red Lightning Ignition",
+                tagline = "Turbo Key Overclock",
+                description = "Starts combat with +12 Start EP, +10 SPD, and +10% ATK.",
+                mechanic = UniqueAbilityMechanic.SPEED_EXECUTION,
+                accentColor = Color(0xFFE11D48),
+                atkBonusPct = 0.10f,
+                spdBonus = 10,
+                startEpBonus = 12,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_red_100",
+                rangerId = "turbo_red",
+                unlockLevel = 100,
+                name = "Shift Into Turbo Apex",
+                tagline = "Red Turbo Legend",
+                description = "Pierces 18% enemy DEF, regenerates +8 EP/turn, and adds +22% bonus combat damage.",
+                mechanic = UniqueAbilityMechanic.TEAM_AURA_ATK,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.18f,
+                spdBonus = 10,
+                turnEpRegen = 8,
+                armorPiercePct = 0.18f,
+                bonusDamagePct = 0.22f,
+            ),
+        ),
+        "turbo_blue" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_blue_50",
+                rangerId = "turbo_blue",
+                unlockLevel = 50,
+                name = "Mountain Hydraulic Reflex",
+                tagline = "Turbo Agility",
+                description = "Boosts SPD by +14, CRIT by +9%, and starts with +10 EP.",
+                mechanic = UniqueAbilityMechanic.SPEED_EXECUTION,
+                accentColor = Color(0xFF2563EB),
+                spdBonus = 14,
+                critBonusPct = 9,
+                startEpBonus = 10,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_blue_100",
+                rangerId = "turbo_blue",
+                unlockLevel = 100,
+                name = "Blue Turbo Hyper-Velocity",
+                tagline = "Mountain Blaster Apex",
+                description = "Unleashes +20% multi-hit damage, +16% ATK, +10% CRIT, and 12% strike lifesteal.",
+                mechanic = UniqueAbilityMechanic.MULTI_HIT_ECHO,
+                accentColor = CyberCyan,
+                atkBonusPct = 0.16f,
+                critBonusPct = 10,
+                lifestealPct = 0.12f,
+                bonusDamagePct = 0.20f,
+            ),
+        ),
+        "turbo_green" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_green_50",
+                rangerId = "turbo_green",
+                unlockLevel = 50,
+                name = "Desert Thunder Chassis",
+                tagline = "Armored Siege Wall",
+                description = "Starts battle with Grid Shield and strengthens HP & DEF by +14%.",
+                mechanic = UniqueAbilityMechanic.OPENING_SHIELD,
+                accentColor = Color(0xFF16A34A),
+                hpBonusPct = 0.14f,
+                defBonusPct = 0.14f,
+                grantOpeningShield = true,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_green_100",
+                rangerId = "turbo_green",
+                unlockLevel = 100,
+                name = "Thunder Cannon Juggernaut",
+                tagline = "Green Turbo Apex",
+                description = "Restores +10 EP/turn, pierces 16% DEF, and boosts HP/ATK/DEF by +15%.",
+                mechanic = UniqueAbilityMechanic.TEAM_AURA_DEF,
+                accentColor = MorphinGold,
+                hpBonusPct = 0.15f,
+                atkBonusPct = 0.15f,
+                defBonusPct = 0.15f,
+                turnEpRegen = 10,
+                armorPiercePct = 0.16f,
+            ),
+        ),
+        "turbo_yellow" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_yellow_50",
+                rangerId = "turbo_yellow",
+                unlockLevel = 50,
+                name = "Star Charger Momentum",
+                tagline = "Kinetic Tempo",
+                description = "Increases SPD by +12, CRIT by +8%, and ATK by +10%.",
+                mechanic = UniqueAbilityMechanic.SPEED_EXECUTION,
+                accentColor = Color(0xFFEAB308),
+                atkBonusPct = 0.10f,
+                spdBonus = 12,
+                critBonusPct = 8,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_yellow_100",
+                rangerId = "turbo_yellow",
+                unlockLevel = 100,
+                name = "Dune Star Supernova",
+                tagline = "Yellow Turbo Apex",
+                description = "Deals +22% burning kinetic damage, +16% ATK, +10% CRIT, and pierces 16% DEF.",
+                mechanic = UniqueAbilityMechanic.BURN_DETONATE,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.16f,
+                critBonusPct = 10,
+                armorPiercePct = 0.16f,
+                bonusDamagePct = 0.22f,
+            ),
+        ),
+        "turbo_pink" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_pink_50",
+                rangerId = "turbo_pink",
+                unlockLevel = 50,
+                name = "Slipstream Aero Lock",
+                tagline = "Wind Fire Precision",
+                description = "Boosts SPD by +12, CRIT by +10%, and Start EP by +10.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = Color(0xFFF43F5E),
+                spdBonus = 12,
+                critBonusPct = 10,
+                startEpBonus = 10,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_pink_100",
+                rangerId = "turbo_pink",
+                unlockLevel = 100,
+                name = "Wind Chaser Tempest Apex",
+                tagline = "Pink Turbo Legend",
+                description = "Pierces 18% enemy DEF, adds +18% ATK & +22% bonus volley damage.",
+                mechanic = UniqueAbilityMechanic.MULTI_HIT_ECHO,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.18f,
+                armorPiercePct = 0.18f,
+                bonusDamagePct = 0.22f,
+            ),
+        ),
+        "turbo_blue_centurion" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_blue_centurion_50",
+                rangerId = "turbo_blue_centurion",
+                unlockLevel = 50,
+                name = "Intergalactic Siren Protocol",
+                tagline = "Millennium Lawman",
+                description = "Enters battle with Enforcement Shield, +14 Start EP, and +14% DEF.",
+                mechanic = UniqueAbilityMechanic.OPENING_SHIELD,
+                accentColor = Color(0xFF0284C7),
+                defBonusPct = 0.14f,
+                startEpBonus = 14,
+                grantOpeningShield = true,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_turbo_blue_centurion_100",
+                rangerId = "turbo_blue_centurion",
+                unlockLevel = 100,
+                name = "Millennium Justice Sovereign",
+                tagline = "Blue Centurion Apex",
+                description = "Generates +12 EP/turn, pierces 20% DEF, boosts ATK & HP by +18%, and deals +24% verdict damage.",
+                mechanic = UniqueAbilityMechanic.TEAM_AURA_ATK,
+                accentColor = CyberCyan,
+                hpBonusPct = 0.18f,
+                atkBonusPct = 0.18f,
+                turnEpRegen = 12,
+                armorPiercePct = 0.20f,
+                bonusDamagePct = 0.24f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {
@@ -1235,3 +1472,135 @@ object RangerMasteryCatalog {
         return statBoost + abilityBonus
     }
 }
+
+data class RangerStarTierCost(
+    val fromStars: Int,
+    val toStars: Int,
+    val requiredShards: Long,
+    val requiredCoins: Long,
+) {
+    val targetStar: Int get() = toStars
+    val shardsRequired: Long get() = requiredShards
+    val powerCoins: Long get() = requiredCoins
+}
+
+data class RangerStarPrestigeBonuses(
+    val stars: Int,
+    val prestigeLevel: Int,
+    val starStatBonusPct: Float,
+    val prestigeStatBonusPct: Float,
+    val totalStatBonusPct: Float,
+    val prestigeSpdBonus: Int,
+    val starColor: Color,
+    val badgeColor: Color,
+)
+
+/**
+ * Unified 5-Star Shard Advancement & uncapped Prestige Progression catalog for Rangers.
+ * - Stars (1★..5★) advance exclusively using shards belonging to that specific Ranger.
+ * - Prestige activates after reaching 5★, resets stars to 1★, increments prestigeLevel without any cap,
+ *   and grants permanent accumulating numerical HP/ATK/DEF/SPD bonuses.
+ */
+object RangerStarAndPrestigeCatalog {
+    const val MIN_STARS: Int = 1
+    const val MAX_STARS: Int = 5
+    const val STAR_STEP_STAT_PCT: Float = 0.16f
+    const val PRESTIGE_STAT_PCT_PER_LEVEL: Float = 0.32f
+    const val PRESTIGE_SPD_PER_LEVEL: Int = 4
+    const val PRESTIGE_COIN_COST_BASE: Long = 1000L
+    const val PRESTIGE_COIN_COST_STEP: Long = 500L
+
+    private val tierCosts: List<RangerStarTierCost> = listOf(
+        RangerStarTierCost(fromStars = 1, toStars = 2, requiredShards = 15L, requiredCoins = 150L),
+        RangerStarTierCost(fromStars = 2, toStars = 3, requiredShards = 30L, requiredCoins = 300L),
+        RangerStarTierCost(fromStars = 3, toStars = 4, requiredShards = 45L, requiredCoins = 450L),
+        RangerStarTierCost(fromStars = 4, toStars = 5, requiredShards = 60L, requiredCoins = 600L),
+    )
+
+    fun effectiveStars(owned: OwnedRanger?): Int =
+        (owned?.stars ?: 1L).toInt().coerceIn(MIN_STARS, MAX_STARS)
+
+    fun effectivePrestige(owned: OwnedRanger?): Int =
+        (owned?.prestigeLevel ?: 0L).toInt().coerceAtLeast(0)
+
+    fun starUpgradeCost(currentStars: Int): RangerStarTierCost? =
+        tierCosts.find { it.fromStars == currentStars.coerceIn(MIN_STARS, MAX_STARS) }
+
+    fun nextStarUpgradeCost(owned: OwnedRanger?): RangerStarTierCost? {
+        if (owned == null || !owned.unlocked) return null
+        val current = effectiveStars(owned)
+        if (current >= MAX_STARS) return null
+        return tierCosts.find { it.fromStars == current }
+    }
+
+    /**
+     * Returns the shard requirement for the Ranger's next unlock or star promotion, or `null`
+     * when the Ranger is already unlocked at the 5★ maximum (awaiting Prestige).
+     */
+    fun shardProgressTarget(def: RangerDef, owned: OwnedRanger?): Long? {
+        return if (owned?.unlocked == true) {
+            nextStarUpgradeCost(owned)?.requiredShards
+        } else {
+            def.unlockShards.toLong()
+        }
+    }
+
+    fun canUpgradeStar(owned: OwnedRanger?, powerCoins: Long = Long.MAX_VALUE): Boolean {
+        val cost = nextStarUpgradeCost(owned) ?: return false
+        return (owned?.shards ?: 0L) >= cost.requiredShards && powerCoins >= cost.requiredCoins
+    }
+
+    fun prestigeCoinCost(prestigeLevel: Int): Long =
+        PRESTIGE_COIN_COST_BASE + prestigeLevel.coerceAtLeast(0) * PRESTIGE_COIN_COST_STEP
+
+    fun prestigeCostCoins(owned: OwnedRanger?): Long =
+        prestigeCoinCost(effectivePrestige(owned))
+
+    fun canPrestige(owned: OwnedRanger?, powerCoins: Long = Long.MAX_VALUE): Boolean {
+        if (owned == null || !owned.unlocked) return false
+        if (effectiveStars(owned) < MAX_STARS) return false
+        return powerCoins >= prestigeCostCoins(owned)
+    }
+
+    fun starColorForPrestige(prestigeLevel: Int): Color = when {
+        prestigeLevel <= 0 -> MorphinGold
+        prestigeLevel == 1 -> CyberCyan
+        prestigeLevel == 2 -> ShadowViolet
+        prestigeLevel == 3 -> RangerCrimson
+        prestigeLevel == 4 -> DragonEmerald
+        else -> Color(0xFFF43F5E)
+    }
+
+    fun badgeColorForPrestige(prestigeLevel: Int): Color = when {
+        prestigeLevel <= 0 -> Color(0xFF94A3B8)
+        prestigeLevel == 1 -> CyberCyan
+        prestigeLevel == 2 -> Color(0xFFC084FC)
+        prestigeLevel == 3 -> Color(0xFFFF6B6B)
+        prestigeLevel == 4 -> DragonEmerald
+        else -> MorphinGold
+    }
+
+    fun prestigeBadgeText(prestigeLevel: Int): String =
+        if (prestigeLevel <= 0) "P0" else "P$prestigeLevel"
+
+    fun prestigeTierTitle(prestigeLevel: Int): String =
+        if (prestigeLevel <= 0) "Base" else "P$prestigeLevel"
+
+    fun evaluateBonuses(owned: OwnedRanger?): RangerStarPrestigeBonuses {
+        val stars = effectiveStars(owned)
+        val prestige = effectivePrestige(owned)
+        val starPct = (stars - 1).coerceAtLeast(0) * STAR_STEP_STAT_PCT
+        val prestigePct = prestige * PRESTIGE_STAT_PCT_PER_LEVEL
+        return RangerStarPrestigeBonuses(
+            stars = stars,
+            prestigeLevel = prestige,
+            starStatBonusPct = starPct,
+            prestigeStatBonusPct = prestigePct,
+            totalStatBonusPct = starPct + prestigePct,
+            prestigeSpdBonus = prestige * PRESTIGE_SPD_PER_LEVEL,
+            starColor = starColorForPrestige(prestige),
+            badgeColor = badgeColorForPrestige(prestige),
+        )
+    }
+}
+

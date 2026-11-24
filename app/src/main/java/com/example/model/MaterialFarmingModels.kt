@@ -90,7 +90,7 @@ object MaterialFarmingCatalog {
             id = "mat_farm_upgrade_cores",
             materialType = MaterialFarmType.UPGRADE_CORES,
             title = "Command Center Core Foundry",
-            subtitle = "6v6 Grid • Harvest Upgrade Cores for Gear Tiers",
+            subtitle = "6v6 Grid • Harvest Upgrade Cores for Zord Systems",
             rewardSummary = "+8 Upgrade Cores • +260 Coins • +85 Pass XP",
             accentColor = CyberCyan,
             missionDef = MissionDef(

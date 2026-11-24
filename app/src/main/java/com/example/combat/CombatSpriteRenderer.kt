@@ -6,10 +6,17 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -19,12 +26,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.example.model.OpponentTier
 import com.example.model.StatusEffectType
 import com.example.ui.hd2d.Hd2dRangerAnimPose
+import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
+import com.example.ui.hd2d.drawHd2dZordSprite
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
@@ -276,6 +288,14 @@ fun DrawScope.drawUnitFloorPedestalBars(
                 StatusEffectType.ATK_UP -> MorphinGold
                 StatusEffectType.DEF_UP -> DragonEmerald
                 StatusEffectType.WEAKEN -> Color(0xFFCE93D8)
+                StatusEffectType.ACCURACY_DOWN -> Color(0xFFFF8A65)
+                StatusEffectType.EVASION_UP -> CyberCyan
+                StatusEffectType.ENERGY_DISRUPTION -> Color(0xFFFFAB40)
+                StatusEffectType.GRID_SUPPRESSION -> DangerRed
+                StatusEffectType.MORPH_DISRUPTION -> Color(0xFFE040FB)
+                StatusEffectType.ENERGY_DRAIN -> Color(0xFF7C4DFF)
+                StatusEffectType.COMBAT_LOCKDOWN -> Color(0xFFFF5252)
+                StatusEffectType.CORRUPTION -> Color(0xFFAA00FF)
             }
             val cx = startX + idx * pipSpacing
             drawCircle(
@@ -739,584 +759,21 @@ internal fun DrawScope.drawDetailedZordById(
     idleWave: Float,
     scale: Float,
 ) {
-    val s = scale * (if (isHit) 1.05f else 1f)
-    val body = if (isHit) Color.White else primaryColor
-    val accent = if (isHit) Color.White else accentColor
-    val darkArmor = if (isHit) Color.White else Color(0xFF1A202C)
-    val steel = if (isHit) Color.White else Color(0xFFD8E1EC)
-    val bob = sin(idleWave * PI).toFloat() * 3.2f * s
-    val swing = if (isAttacking) 22f * s else 0f
-
-    // Subtle reactor thruster exhaust glow behind Zord shoulders
-    val auraAlpha = 0.22f + idleWave * 0.14f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(accent.copy(alpha = auraAlpha), Color.Transparent),
-            center = Offset(center.x, center.y - 16f * s + bob),
-            radius = 68f * s,
-        ),
-        radius = 68f * s,
-        center = Offset(center.x, center.y - 16f * s + bob),
+    drawHd2dZordSprite(
+        center = center,
+        zordId = zordId,
+        primaryColor = primaryColor,
+        accentColor = accentColor,
+        isHit = isHit,
+        isAttacking = isAttacking,
+        idleWave = idleWave,
+        scale = scale,
     )
-
-    // Back-mounted iconic silhouettes per Zord
-    when (zordId) {
-        "zord_dragonzord" -> {
-            // Articulated Drill Tail sweeping behind Dragonzord
-            val tailPath = Path().apply {
-                moveTo(center.x - 16f * s, center.y + 10f * s + bob)
-                lineTo(center.x - 52f * s, center.y + 4f * s + bob)
-                lineTo(center.x - 74f * s, center.y - 26f * s + bob)
-                lineTo(center.x - 58f * s, center.y - 10f * s + bob)
-                lineTo(center.x - 42f * s, center.y + 18f * s + bob)
-                close()
-            }
-            drawPath(tailPath, color = body)
-            drawPath(tailPath, color = MorphinGold, style = Stroke(width = 2.2f * s))
-            // Metallic drill tip
-            val drill = Path().apply {
-                moveTo(center.x - 78f * s, center.y - 38f * s + bob)
-                lineTo(center.x - 62f * s, center.y - 22f * s + bob)
-                lineTo(center.x - 74f * s, center.y - 16f * s + bob)
-                close()
-            }
-            drawPath(drill, color = steel)
-        }
-        "zord_solaris_titan" -> {
-            // Sweeping golden-violet solar train wings
-            val leftWing = Path().apply {
-                moveTo(center.x - 24f * s, center.y - 24f * s + bob)
-                lineTo(center.x - 72f * s, center.y - 54f * s + bob)
-                lineTo(center.x - 58f * s, center.y - 4f * s + bob)
-                close()
-            }
-            val rightWing = Path().apply {
-                moveTo(center.x + 24f * s, center.y - 24f * s + bob)
-                lineTo(center.x + 72f * s, center.y - 54f * s + bob)
-                lineTo(center.x + 58f * s, center.y - 4f * s + bob)
-                close()
-            }
-            drawPath(leftWing, color = MorphinGold.copy(alpha = 0.88f))
-            drawPath(rightWing, color = MorphinGold.copy(alpha = 0.88f))
-            drawPath(leftWing, color = Color.White.copy(alpha = 0.7f), style = Stroke(width = 1.6f * s))
-            drawPath(rightWing, color = Color.White.copy(alpha = 0.7f), style = Stroke(width = 1.6f * s))
-        }
-        "zord_dino_megazord" -> {
-            // Twin dorsal shoulder cannons
-            drawRoundRect(
-                color = darkArmor,
-                topLeft = Offset(center.x - 32f * s, center.y - 62f * s + bob),
-                size = Size(10f * s, 26f * s),
-                cornerRadius = CornerRadius(3f * s, 3f * s),
-            )
-            drawRoundRect(
-                color = darkArmor,
-                topLeft = Offset(center.x + 22f * s, center.y - 62f * s + bob),
-                size = Size(10f * s, 26f * s),
-                cornerRadius = CornerRadius(3f * s, 3f * s),
-            )
-        }
-        "zord_delta_squad" -> {
-            // Overhead S.P.D. Patrol Lightbar (Red / Cyan flashing beacons)
-            drawRoundRect(
-                color = darkArmor,
-                topLeft = Offset(center.x - 32f * s, center.y - 74f * s + bob),
-                size = Size(64f * s, 10f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawCircle(
-                color = RangerCrimson.copy(alpha = 0.75f + idleWave * 0.25f),
-                radius = 5.5f * s,
-                center = Offset(center.x - 20f * s, center.y - 69f * s + bob),
-            )
-            drawCircle(
-                color = CyberCyan.copy(alpha = 1f - idleWave * 0.25f),
-                radius = 5.5f * s,
-                center = Offset(center.x + 20f * s, center.y - 69f * s + bob),
-            )
-        }
-        "zord_shogun_megazord" -> {
-            // Iconic Shogun Megazord golden samurai war-banner & pagoda back frame
-            drawRoundRect(
-                color = if (isHit) Color.White else Color(0xFF1E222E),
-                topLeft = Offset(center.x - 42f * s, center.y - 68f * s + bob),
-                size = Size(84f * s, 32f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRect(
-                color = MorphinGold,
-                topLeft = Offset(center.x - 40f * s, center.y - 66f * s + bob),
-                size = Size(80f * s, 5f * s),
-            )
-        }
-        "combo_mega_dragonzord" -> {
-            // Combined Dragonzord emerald-gold shoulder harness + dorsal twin cannons
-            drawRoundRect(
-                color = if (isHit) Color.White else DragonEmerald,
-                topLeft = Offset(center.x - 48f * s, center.y - 68f * s + bob),
-                size = Size(20f * s, 32f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRoundRect(
-                color = if (isHit) Color.White else DragonEmerald,
-                topLeft = Offset(center.x + 28f * s, center.y - 68f * s + bob),
-                size = Size(20f * s, 32f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRect(color = MorphinGold, topLeft = Offset(center.x - 46f * s, center.y - 64f * s + bob), size = Size(16f * s, 6f * s))
-            drawRect(color = MorphinGold, topLeft = Offset(center.x + 30f * s, center.y - 64f * s + bob), size = Size(16f * s, 6f * s))
-        }
-        "zord_white_falcon", "combo_shogun_megafalconzord" -> {
-            // Majestic White & Gold Falconzord Pinions sweeping wide behind the chassis
-            val wingSpan = if (zordId == "combo_shogun_megafalconzord") 94f else 86f
-            val wingTopY = if (zordId == "combo_shogun_megafalconzord") -76f else -68f
-            val leftWing = Path().apply {
-                moveTo(center.x - 24f * s, center.y - 28f * s + bob)
-                lineTo(center.x - wingSpan * s, center.y + wingTopY * s + bob)
-                lineTo(center.x - (wingSpan - 12f) * s, center.y - 18f * s + bob)
-                lineTo(center.x - 48f * s, center.y + 4f * s + bob)
-                close()
-            }
-            val rightWing = Path().apply {
-                moveTo(center.x + 24f * s, center.y - 28f * s + bob)
-                lineTo(center.x + wingSpan * s, center.y + wingTopY * s + bob)
-                lineTo(center.x + (wingSpan - 12f) * s, center.y - 18f * s + bob)
-                lineTo(center.x + 48f * s, center.y + 4f * s + bob)
-                close()
-            }
-            val wingFill = if (isHit) Color.White else Color(0xFFF8FAFC)
-            drawPath(leftWing, color = wingFill)
-            drawPath(rightWing, color = wingFill)
-            drawPath(leftWing, color = MorphinGold, style = Stroke(width = 2.6f * s))
-            drawPath(rightWing, color = MorphinGold, style = Stroke(width = 2.6f * s))
-            // Crimson & Gold wingtip missile feather accents
-            drawLine(
-                color = RangerCrimson,
-                start = Offset(center.x - 42f * s, center.y - 34f * s + bob),
-                end = Offset(center.x - (wingSpan - 8f) * s, center.y + (wingTopY + 12f) * s + bob),
-                strokeWidth = 3.5f * s,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = RangerCrimson,
-                start = Offset(center.x + 42f * s, center.y - 34f * s + bob),
-                end = Offset(center.x + (wingSpan - 8f) * s, center.y + (wingTopY + 12f) * s + bob),
-                strokeWidth = 3.5f * s,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
-
-    // Heavy Articulated Zord Legs with Colored Greaves (Dino Megazord = Blue/Yellow, Shogun = Black Frog/Yellow Bear!)
-    val leftLegColor = when (zordId) {
-        "zord_dino_megazord", "combo_mega_dragonzord" -> RangerBlue
-        "zord_delta_squad" -> Color(0xFF1E88E5)
-        "zord_shogun_megazord", "combo_shogun_megafalconzord" -> Color(0xFF1E2430) // Black Frog Shogunzord
-        "zord_white_falcon" -> Color(0xFFE2E8F0)
-        else -> body.copy(alpha = 0.92f)
-    }
-    val rightLegColor = when (zordId) {
-        "zord_dino_megazord", "combo_mega_dragonzord" -> RangerYellow
-        "zord_delta_squad" -> RangerYellow
-        "zord_shogun_megazord", "combo_shogun_megafalconzord" -> RangerYellow // Yellow Bear Shogunzord
-        "zord_white_falcon" -> Color(0xFFE2E8F0)
-        else -> body.copy(alpha = 0.92f)
-    }
-    drawRoundRect(
-        color = if (isHit) Color.White else leftLegColor,
-        topLeft = Offset(center.x - 31f * s, center.y + 12f * s),
-        size = Size(23f * s, 42f * s),
-        cornerRadius = CornerRadius(6f * s, 6f * s),
-    )
-    drawRoundRect(
-        color = if (isHit) Color.White else rightLegColor,
-        topLeft = Offset(center.x + 8f * s, center.y + 12f * s),
-        size = Size(23f * s, 42f * s),
-        cornerRadius = CornerRadius(6f * s, 6f * s),
-    )
-    // Armored Foot Clamps & Knee Caps
-    drawRoundRect(color = darkArmor, topLeft = Offset(center.x - 34f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(color = darkArmor, topLeft = Offset(center.x + 6f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRect(color = accent, topLeft = Offset(center.x - 28f * s, center.y + 20f * s), size = Size(17f * s, 7f * s))
-    drawRect(color = accent, topLeft = Offset(center.x + 11f * s, center.y + 20f * s), size = Size(17f * s, 7f * s))
-
-    // Armored Waist & Belt Buckle
-    drawRoundRect(
-        color = darkArmor,
-        topLeft = Offset(center.x - 28f * s, center.y + 2f * s + bob),
-        size = Size(56f * s, 13f * s),
-        cornerRadius = CornerRadius(4f * s, 4f * s),
-    )
-    drawRect(
-        color = MorphinGold,
-        topLeft = Offset(center.x - 9f * s, center.y + 4f * s + bob),
-        size = Size(18f * s, 9f * s),
-    )
-
-    // Towering Layered Mecha Torso
-    drawRoundRect(
-        color = body,
-        topLeft = Offset(center.x - 37f * s, center.y - 38f * s + bob),
-        size = Size(74f * s, 44f * s),
-        cornerRadius = CornerRadius(10f * s, 10f * s),
-    )
-    drawRoundRect(
-        color = ObsidianVoid.copy(alpha = 0.55f),
-        topLeft = Offset(center.x - 37f * s, center.y - 38f * s + bob),
-        size = Size(74f * s, 44f * s),
-        cornerRadius = CornerRadius(10f * s, 10f * s),
-        style = Stroke(width = 2.2f * s),
-    )
-
-    // Iconic Chest Emblem Plate per Zord
-    when (zordId) {
-        "zord_dino_megazord" -> {
-            // Pink Pterodactyl Chest Plate + Tyrannosaurus Crest
-            val pteraChest = Path().apply {
-                moveTo(center.x - 26f * s, center.y - 32f * s + bob)
-                lineTo(center.x + 26f * s, center.y - 32f * s + bob)
-                lineTo(center.x + 16f * s, center.y - 10f * s + bob)
-                lineTo(center.x, center.y - 4f * s + bob)
-                lineTo(center.x - 16f * s, center.y - 10f * s + bob)
-                close()
-            }
-            drawPath(pteraChest, color = if (isHit) Color.White else Color(0xFFFF4D94))
-            drawPath(pteraChest, color = MorphinGold, style = Stroke(width = 2f * s))
-        }
-        "zord_dragonzord" -> {
-            // Gold Armored Chest V-Shield with glowing emerald core
-            val vPlate = Path().apply {
-                moveTo(center.x - 28f * s, center.y - 34f * s + bob)
-                lineTo(center.x, center.y - 6f * s + bob)
-                lineTo(center.x + 28f * s, center.y - 34f * s + bob)
-                lineTo(center.x + 16f * s, center.y - 34f * s + bob)
-                lineTo(center.x, center.y - 18f * s + bob)
-                lineTo(center.x - 16f * s, center.y - 34f * s + bob)
-                close()
-            }
-            drawPath(vPlate, color = MorphinGold)
-        }
-        "zord_thundersaurus" -> {
-            // Iconic T-Rex Jaw Crest on chest
-            drawRoundRect(
-                color = RangerYellow,
-                topLeft = Offset(center.x - 22f * s, center.y - 30f * s + bob),
-                size = Size(44f * s, 22f * s),
-                cornerRadius = CornerRadius(5f * s, 5f * s),
-            )
-            drawRect(color = darkArmor, topLeft = Offset(center.x - 16f * s, center.y - 24f * s + bob), size = Size(32f * s, 10f * s))
-        }
-        "zord_delta_squad" -> {
-            // S.P.D. Badge Chest Number "1" Shield
-            drawRoundRect(
-                color = steel,
-                topLeft = Offset(center.x - 20f * s, center.y - 31f * s + bob),
-                size = Size(40f * s, 26f * s),
-                cornerRadius = CornerRadius(5f * s, 5f * s),
-            )
-            drawRect(color = RangerCrimson, topLeft = Offset(center.x - 4f * s, center.y - 27f * s + bob), size = Size(8f * s, 18f * s))
-        }
-        "zord_shogun_megazord", "combo_shogun_megafalconzord" -> {
-            // Iconic Shogun Megazord crimson-gold samurai breastplate with golden temple kanji seal
-            drawRoundRect(
-                color = if (isHit) Color.White else Color(0xFFC62828),
-                topLeft = Offset(center.x - 28f * s, center.y - 34f * s + bob),
-                size = Size(56f * s, 30f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRoundRect(
-                color = MorphinGold,
-                topLeft = Offset(center.x - 28f * s, center.y - 34f * s + bob),
-                size = Size(56f * s, 30f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-                style = Stroke(width = 2.6f * s),
-            )
-            drawRect(color = MorphinGold, topLeft = Offset(center.x - 12f * s, center.y - 26f * s + bob), size = Size(24f * s, 4f * s))
-            drawRect(color = MorphinGold, topLeft = Offset(center.x - 3f * s, center.y - 30f * s + bob), size = Size(6f * s, 20f * s))
-            if (zordId == "combo_shogun_megafalconzord") {
-                // Docked White Falconzord golden chest emblem & wing lock clamps across Shogun breastplate
-                val falconCrest = Path().apply {
-                    moveTo(center.x - 24f * s, center.y - 32f * s + bob)
-                    lineTo(center.x, center.y - 10f * s + bob)
-                    lineTo(center.x + 24f * s, center.y - 32f * s + bob)
-                    lineTo(center.x + 12f * s, center.y - 32f * s + bob)
-                    lineTo(center.x, center.y - 20f * s + bob)
-                    lineTo(center.x - 12f * s, center.y - 32f * s + bob)
-                    close()
-                }
-                drawPath(falconCrest, color = Color.White)
-                drawPath(falconCrest, color = MorphinGold, style = Stroke(width = 1.8f * s))
-            }
-        }
-        "zord_white_falcon" -> {
-            // Aerodynamic White & Gold Falcon breastplate with crimson Ninja Coin core shield
-            val falconBreast = Path().apply {
-                moveTo(center.x - 28f * s, center.y - 34f * s + bob)
-                lineTo(center.x + 28f * s, center.y - 34f * s + bob)
-                lineTo(center.x + 18f * s, center.y - 8f * s + bob)
-                lineTo(center.x, center.y - 2f * s + bob)
-                lineTo(center.x - 18f * s, center.y - 8f * s + bob)
-                close()
-            }
-            drawPath(falconBreast, color = if (isHit) Color.White else Color(0xFFF8FAFC))
-            drawPath(falconBreast, color = MorphinGold, style = Stroke(width = 2.4f * s))
-            drawRect(color = RangerCrimson, topLeft = Offset(center.x - 14f * s, center.y - 28f * s + bob), size = Size(28f * s, 5f * s))
-        }
-        "combo_mega_dragonzord" -> {
-            // Mega Dragonzord golden Dragon Shield V-plate over Dino chest!
-            val dragonChest = Path().apply {
-                moveTo(center.x - 32f * s, center.y - 35f * s + bob)
-                lineTo(center.x, center.y - 4f * s + bob)
-                lineTo(center.x + 32f * s, center.y - 35f * s + bob)
-                lineTo(center.x + 18f * s, center.y - 35f * s + bob)
-                lineTo(center.x, center.y - 16f * s + bob)
-                lineTo(center.x - 18f * s, center.y - 35f * s + bob)
-                close()
-            }
-            drawPath(dragonChest, color = MorphinGold)
-            drawPath(dragonChest, color = DragonEmerald, style = Stroke(width = 2f * s))
-        }
-        else -> {
-            // Solaris Knight Runic Sun Crest
-            drawCircle(color = ShadowViolet, radius = 15f * s, center = Offset(center.x, center.y - 16f * s + bob))
-            drawCircle(color = MorphinGold, radius = 15f * s, center = Offset(center.x, center.y - 16f * s + bob), style = Stroke(width = 2.4f * s))
-        }
-    }
-
-    // Glowing Reactor Chest Core
-    drawCircle(color = accent.copy(alpha = 0.45f), radius = 12f * s, center = Offset(center.x, center.y - 16f * s + bob))
-    drawCircle(color = MorphinGold, radius = 7.5f * s, center = Offset(center.x, center.y - 16f * s + bob))
-    drawCircle(color = Color.White, radius = 3.5f * s, center = Offset(center.x, center.y - 16f * s + bob))
-
-    // Heavy Pauldrons / Shoulder Armor (Shogun Megazord = White Crane Left + Blue Wolf Right!)
-    val leftPauldronColor = when (zordId) {
-        "zord_dino_megazord" -> darkArmor
-        "combo_mega_dragonzord" -> DragonEmerald
-        "zord_thundersaurus" -> RangerBlue
-        "zord_shogun_megazord", "combo_shogun_megafalconzord", "zord_white_falcon" -> Color(0xFFF3F6FA)
-        else -> accent
-    }
-    val rightPauldronColor = when (zordId) {
-        "zord_dino_megazord" -> darkArmor
-        "combo_mega_dragonzord" -> DragonEmerald
-        "zord_thundersaurus" -> RangerBlue
-        "zord_shogun_megazord", "combo_shogun_megafalconzord" -> RangerBlue
-        "zord_white_falcon" -> Color(0xFFF3F6FA)
-        else -> accent
-    }
-    drawRoundRect(
-        color = if (isHit) Color.White else leftPauldronColor,
-        topLeft = Offset(center.x - 50f * s, center.y - 42f * s + bob),
-        size = Size(19f * s, 30f * s),
-        cornerRadius = CornerRadius(5f * s, 5f * s),
-    )
-    drawRoundRect(
-        color = if (isHit) Color.White else rightPauldronColor,
-        topLeft = Offset(center.x + 31f * s, center.y - 42f * s + bob),
-        size = Size(19f * s, 30f * s),
-        cornerRadius = CornerRadius(5f * s, 5f * s),
-    )
-    drawRect(color = MorphinGold, topLeft = Offset(center.x - 48f * s, center.y - 36f * s + bob), size = Size(15f * s, 4f * s))
-    drawRect(color = MorphinGold, topLeft = Offset(center.x + 33f * s, center.y - 36f * s + bob), size = Size(15f * s, 4f * s))
-
-    // Distinctive Zord Helmet & Crown
-    drawRoundRect(
-        color = when (zordId) {
-            "zord_dino_megazord", "combo_mega_dragonzord" -> darkArmor
-            "zord_shogun_megazord", "combo_shogun_megafalconzord" -> Color(0xFFB71C1C)
-            "zord_white_falcon" -> Color(0xFFF8FAFC)
-            else -> body
-        },
-        topLeft = Offset(center.x - 19f * s, center.y - 64f * s + bob),
-        size = Size(38f * s, 26f * s),
-        cornerRadius = CornerRadius(6f * s, 6f * s),
-    )
-    // Crown Horns / Samurai Kabuto Crest
-    if (zordId == "zord_shogun_megazord" || zordId == "combo_shogun_megafalconzord") {
-        // Grand sweeping Golden Samurai Kabuto Crescent Crest (+ Falcon Wing Crown on combined form)
-        val kabuto = Path().apply {
-            moveTo(center.x - 32f * s, center.y - 80f * s + bob)
-            lineTo(center.x - 10f * s, center.y - 64f * s + bob)
-            lineTo(center.x, center.y - 76f * s + bob)
-            lineTo(center.x + 10f * s, center.y - 64f * s + bob)
-            lineTo(center.x + 32f * s, center.y - 80f * s + bob)
-            lineTo(center.x + 14f * s, center.y - 58f * s + bob)
-            lineTo(center.x - 14f * s, center.y - 58f * s + bob)
-            close()
-        }
-        drawPath(kabuto, color = MorphinGold)
-        drawPath(kabuto, color = Color(0xFFFFF59D), style = Stroke(width = 1.6f * s))
-        if (zordId == "combo_shogun_megafalconzord") {
-            drawCircle(color = Color.White, radius = 5.5f * s, center = Offset(center.x, center.y - 72f * s + bob))
-        }
-    } else if (zordId == "zord_white_falcon") {
-        // Golden Falcon Beak Crest & Swept Wing Visor Crown
-        val beakCrest = Path().apply {
-            moveTo(center.x - 24f * s, center.y - 76f * s + bob)
-            lineTo(center.x, center.y - 62f * s + bob)
-            lineTo(center.x + 24f * s, center.y - 76f * s + bob)
-            lineTo(center.x + 12f * s, center.y - 58f * s + bob)
-            lineTo(center.x, center.y - 52f * s + bob)
-            lineTo(center.x - 12f * s, center.y - 58f * s + bob)
-            close()
-        }
-        drawPath(beakCrest, color = MorphinGold)
-    } else {
-        val leftHorn = Path().apply {
-            moveTo(center.x - 14f * s, center.y - 58f * s + bob)
-            lineTo(center.x - (if (zordId == "zord_dragonzord") 22f else 28f) * s, center.y - 82f * s + bob)
-            lineTo(center.x - 5f * s, center.y - 62f * s + bob)
-            close()
-        }
-        val rightHorn = Path().apply {
-            moveTo(center.x + 14f * s, center.y - 58f * s + bob)
-            lineTo(center.x + (if (zordId == "zord_dragonzord") 22f else 28f) * s, center.y - 82f * s + bob)
-            lineTo(center.x + 5f * s, center.y - 62f * s + bob)
-            close()
-        }
-        drawPath(leftHorn, color = MorphinGold)
-        drawPath(rightHorn, color = MorphinGold)
-    }
-    // Center Forehead Crystal
-    drawCircle(
-        color = when (zordId) {
-            "zord_dragonzord", "zord_shogun_megazord", "combo_shogun_megafalconzord", "zord_white_falcon" -> DangerRed
-            "zord_delta_squad" -> CyberCyan
-            "combo_mega_dragonzord" -> DragonEmerald
-            else -> MorphinGold
-        },
-        radius = 4f * s,
-        center = Offset(center.x, center.y - 60f * s + bob),
-    )
-    // Visor Eyes
-    drawRoundRect(
-        color = when (zordId) {
-            "zord_dragonzord", "zord_shogun_megazord", "combo_shogun_megafalconzord" -> RangerYellow
-            "zord_white_falcon" -> MorphinGold
-            else -> CyberCyan
-        },
-        topLeft = Offset(center.x - 11f * s, center.y - 52f * s + bob),
-        size = Size(22f * s, 6.5f * s),
-        cornerRadius = CornerRadius(3f * s, 3f * s),
-    )
-
-    // Left Arm Shield / Stabilizer
-    when (zordId) {
-        "zord_dino_megazord" -> {
-            // Iconic Mastodon Shield
-            val shield = Path().apply {
-                moveTo(center.x - 58f * s, center.y - 16f * s + bob)
-                lineTo(center.x - 36f * s, center.y - 20f * s + bob)
-                lineTo(center.x - 38f * s, center.y + 12f * s + bob)
-                lineTo(center.x - 50f * s, center.y + 20f * s + bob)
-                lineTo(center.x - 62f * s, center.y + 8f * s + bob)
-                close()
-            }
-            drawPath(shield, color = darkArmor)
-            drawPath(shield, color = MorphinGold, style = Stroke(width = 2.6f * s))
-            drawCircle(color = RangerCrimson, radius = 4.5f * s, center = Offset(center.x - 49f * s, center.y - 2f * s + bob))
-        }
-        "zord_thundersaurus" -> {
-            // Dino Drill Right/Left Arm
-            val drillCone = Path().apply {
-                moveTo(center.x - 44f * s, center.y - 12f * s + bob)
-                lineTo(center.x - 74f * s, center.y - 4f * s + bob)
-                lineTo(center.x - 44f * s, center.y + 6f * s + bob)
-                close()
-            }
-            drawPath(drillCone, color = RangerBlue)
-            drawPath(drillCone, color = Color.White, style = Stroke(width = 1.8f * s))
-        }
-        else -> {
-            drawRoundRect(
-                color = darkArmor,
-                topLeft = Offset(center.x - 52f * s, center.y - 12f * s + bob),
-                size = Size(14f * s, 26f * s),
-                cornerRadius = CornerRadius(5f * s, 5f * s),
-            )
-        }
-    }
-
-    // Right Arm Signature Weapon
-    when (zordId) {
-        "zord_delta_squad" -> {
-            // Twin Delta Judgment Blaster Cannon
-            val muzzleStart = Offset(center.x + 38f * s + swing * 0.35f, center.y - 10f * s + bob)
-            drawRoundRect(
-                color = darkArmor,
-                topLeft = Offset(muzzleStart.x, muzzleStart.y - 8f * s),
-                size = Size(34f * s, 16f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRect(
-                color = CyberCyan,
-                topLeft = Offset(muzzleStart.x + 28f * s, muzzleStart.y - 5f * s),
-                size = Size(8f * s, 10f * s),
-            )
-        }
-        "zord_dragonzord" -> {
-            // Clawed Finger-Missile Gauntlet
-            val hand = Offset(center.x + 44f * s + swing * 0.4f, center.y - 8f * s + bob)
-            drawCircle(color = darkArmor, radius = 11f * s, center = hand)
-            for (finger in -1..1) {
-                drawLine(
-                    color = MorphinGold,
-                    start = Offset(hand.x + 4f * s, hand.y + finger * 5f * s),
-                    end = Offset(hand.x + 24f * s + swing * 0.3f, hand.y + finger * 7f * s),
-                    strokeWidth = 3.5f * s,
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
-        "zord_shogun_megazord", "combo_shogun_megafalconzord" -> {
-            // Blazing Shogun Fire Saber with crimson-gold flame aura (+ White Falcon wing cannons on combined form)!
-            val swordBase = Offset(center.x + 42f * s + swing * 0.4f, center.y - 4f * s + bob)
-            val swordTip = Offset(swordBase.x + 36f * s + swing * 0.55f, swordBase.y - 66f * s)
-            drawLine(color = Color(0xFFFF5722).copy(alpha = 0.65f), start = swordBase, end = swordTip, strokeWidth = 18f * s, cap = StrokeCap.Round)
-            drawLine(color = MorphinGold, start = swordBase, end = swordTip, strokeWidth = 9f * s, cap = StrokeCap.Round)
-            drawLine(color = Color.White, start = swordBase, end = swordTip, strokeWidth = 3.2f * s, cap = StrokeCap.Round)
-            drawLine(
-                color = MorphinGold,
-                start = Offset(swordBase.x - 10f * s, swordBase.y + 4f * s),
-                end = Offset(swordBase.x + 14f * s, swordBase.y - 6f * s),
-                strokeWidth = 7f * s,
-                cap = StrokeCap.Round,
-            )
-        }
-        "zord_white_falcon" -> {
-            // Dual Wingtip Missile Launcher Gauntlet & Golden Talon
-            val hand = Offset(center.x + 42f * s + swing * 0.4f, center.y - 8f * s + bob)
-            drawRoundRect(
-                color = Color.White,
-                topLeft = Offset(hand.x - 4f * s, hand.y - 10f * s),
-                size = Size(26f * s, 18f * s),
-                cornerRadius = CornerRadius(4f * s, 4f * s),
-            )
-            drawRect(color = RangerCrimson, topLeft = Offset(hand.x + 16f * s, hand.y - 7f * s), size = Size(8f * s, 5f * s))
-            drawRect(color = MorphinGold, topLeft = Offset(hand.x + 16f * s, hand.y + 1f * s), size = Size(8f * s, 5f * s))
-        }
-        else -> {
-            // Giant Energized Power Sword / Solaris Spear / Tyranno Blade
-            val swordBase = Offset(center.x + 42f * s + swing * 0.4f, center.y - 4f * s + bob)
-            val swordTip = Offset(swordBase.x + 32f * s + swing * 0.5f, swordBase.y - 60f * s)
-            drawLine(color = MorphinGold.copy(alpha = 0.55f), start = swordBase, end = swordTip, strokeWidth = 15f * s, cap = StrokeCap.Round)
-            drawLine(color = steel, start = swordBase, end = swordTip, strokeWidth = 7f * s, cap = StrokeCap.Round)
-            drawLine(color = Color.White, start = swordBase, end = swordTip, strokeWidth = 2.8f * s, cap = StrokeCap.Round)
-            // Crossguard
-            drawLine(
-                color = MorphinGold,
-                start = Offset(swordBase.x - 8f * s, swordBase.y + 4f * s),
-                end = Offset(swordBase.x + 12f * s, swordBase.y - 6f * s),
-                strokeWidth = 6f * s,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
 }
 
 /**
  * Live animated Zord showcase preview rendered on a holographic Hangar pedestal
- * for Zord Roster & Inspection cards.
+ * for Zord Roster, Collection, Combination previews, Events & Battle Tower cards.
  */
 @Composable
 fun ZordArtPreview(
@@ -1385,76 +842,14 @@ private fun DrawScope.drawGiantKaijuBoss(
     idleWave: Float,
     scale: Float,
 ) {
-    val s = scale * (if (isHit) 1.05f else 1f)
-    val hide = if (isHit) Color.White else unit.primaryColor
-    val spikes = if (isHit) Color.White else Color(0xFF1F1629)
-    val bob = cos(idleWave * PI).toFloat() * 3.5f * s
-    val swipe = if (isAttacking) -22f * s else 0f
-
-    // Jagged Dorsal Spines behind Kaiju
-    for (i in 0..2) {
-        val spY = center.y - 42f * s + i * 20f * s + bob
-        val spine = Path().apply {
-            moveTo(center.x + 24f * s, spY)
-            lineTo(center.x + 52f * s, spY - 12f * s)
-            lineTo(center.x + 28f * s, spY + 14f * s)
-            close()
-        }
-        drawPath(spine, color = RangerCrimson)
-    }
-
-    // Massive Kaiju Legs
-    drawRoundRect(
-        color = spikes,
-        topLeft = Offset(center.x - 32f * s, center.y + 12f * s),
-        size = Size(24f * s, 42f * s),
-        cornerRadius = CornerRadius(8f * s, 8f * s),
+    drawHd2dGiantBossSprite(
+        center = center,
+        unit = unit,
+        isHit = isHit,
+        isAttacking = isAttacking,
+        idleWave = idleWave,
+        scale = scale,
     )
-    drawRoundRect(
-        color = spikes,
-        topLeft = Offset(center.x + 8f * s, center.y + 12f * s),
-        size = Size(24f * s, 42f * s),
-        cornerRadius = CornerRadius(8f * s, 8f * s),
-    )
-
-    // Hulking Kaiju Chest
-    val bodyPath = Path().apply {
-        moveTo(center.x - 42f * s, center.y - 34f * s + bob)
-        lineTo(center.x + 38f * s, center.y - 38f * s + bob)
-        lineTo(center.x + 30f * s, center.y + 18f * s + bob)
-        lineTo(center.x - 30f * s, center.y + 18f * s + bob)
-        close()
-    }
-    drawPath(bodyPath, color = hide)
-    drawPath(bodyPath, color = ObsidianVoid, style = Stroke(width = 2.5f * s))
-
-    // Glowing Magma Core
-    drawCircle(color = DangerRed.copy(alpha = 0.55f), radius = 16f * s, center = Offset(center.x - 4f * s, center.y - 10f * s + bob))
-    drawCircle(color = MorphinGold, radius = 8f * s, center = Offset(center.x - 4f * s, center.y - 10f * s + bob))
-
-    // Monstrous Horned Head
-    val head = Offset(center.x - 8f * s, center.y - 52f * s + bob)
-    drawOval(
-        color = hide,
-        topLeft = Offset(head.x - 22f * s, head.y - 18f * s),
-        size = Size(44f * s, 32f * s),
-    )
-    // Glowing Beast Eyes
-    drawCircle(color = MorphinGold, radius = 4.5f * s, center = Offset(head.x - 11f * s, head.y - 3f * s))
-    drawCircle(color = MorphinGold, radius = 4.5f * s, center = Offset(head.x + 1f * s, head.y - 3f * s))
-
-    // Giant Clawed Fist Swiping Left
-    val clawBase = Offset(center.x - 38f * s + swipe * 0.5f, center.y - 4f * s + bob)
-    drawCircle(color = spikes, radius = 14f * s, center = clawBase)
-    for (c in -1..1) {
-        drawLine(
-            color = MorphinGold,
-            start = Offset(clawBase.x - 8f * s, clawBase.y + c * 6f * s),
-            end = Offset(clawBase.x - 26f * s + swipe * 0.4f, clawBase.y + c * 10f * s),
-            strokeWidth = 4f * s,
-            cap = StrokeCap.Round,
-        )
-    }
 }
 
 private fun DrawScope.drawHitImpactSparks(
@@ -1631,6 +1026,76 @@ private fun DrawScope.drawUnitStatusAuras(
                     end = Offset(center.x + 12f * s, center.y + sink),
                     strokeWidth = 2.4f * s.coerceAtMost(1.5f),
                     cap = StrokeCap.Round,
+                )
+            }
+            StatusEffectType.ACCURACY_DOWN -> {
+                drawCircle(
+                    color = Color(0xFFFF8A65).copy(alpha = 0.72f),
+                    radius = radius * 0.72f,
+                    center = Offset(center.x, center.y - 10f * s),
+                    style = Stroke(width = 2.0f * s.coerceAtMost(1.5f)),
+                )
+            }
+            StatusEffectType.EVASION_UP -> {
+                val shift = (idleWave - 0.5f) * 14f * s
+                drawCircle(
+                    color = CyberCyan.copy(alpha = 0.45f),
+                    radius = radius * 0.90f,
+                    center = Offset(center.x + shift, center.y - 6f * s),
+                    style = Stroke(width = 1.8f * s.coerceAtMost(1.5f)),
+                )
+            }
+            StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.ENERGY_DRAIN -> {
+                val pulse = 0.75f + 0.25f * idleWave
+                drawCircle(
+                    color = Color(0xFF7C4DFF).copy(alpha = 0.55f * pulse),
+                    radius = radius * 0.92f,
+                    center = Offset(center.x, center.y - 6f * s),
+                    style = Stroke(width = 2.4f * s.coerceAtMost(1.5f)),
+                )
+            }
+            StatusEffectType.GRID_SUPPRESSION, StatusEffectType.MORPH_DISRUPTION, StatusEffectType.COMBAT_LOCKDOWN -> {
+                val ringColor = when (status.type) {
+                    StatusEffectType.GRID_SUPPRESSION -> DangerRed
+                    StatusEffectType.MORPH_DISRUPTION -> Color(0xFFE040FB)
+                    else -> Color(0xFFFF5252)
+                }
+                drawCircle(
+                    color = ringColor.copy(alpha = 0.20f),
+                    radius = radius * 1.02f,
+                    center = Offset(center.x, center.y - 6f * s),
+                )
+                drawLine(
+                    color = ringColor.copy(alpha = 0.85f),
+                    start = Offset(center.x - 16f * s, center.y - 18f * s),
+                    end = Offset(center.x + 16f * s, center.y + 10f * s),
+                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = ringColor.copy(alpha = 0.85f),
+                    start = Offset(center.x + 16f * s, center.y - 18f * s),
+                    end = Offset(center.x - 16f * s, center.y + 10f * s),
+                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
+                    cap = StrokeCap.Round,
+                )
+            }
+            StatusEffectType.CORRUPTION -> {
+                val lift = idleWave * 16f * s
+                drawCircle(
+                    color = Color(0xFFAA00FF).copy(alpha = 0.26f),
+                    radius = radius * 0.95f,
+                    center = Offset(center.x, center.y - 6f * s),
+                )
+                drawCircle(
+                    color = Color(0xFFE040FB).copy(alpha = 0.85f),
+                    radius = 4.5f * s.coerceAtMost(1.5f),
+                    center = Offset(center.x - 13f * s, center.y - 4f * s - lift),
+                )
+                drawCircle(
+                    color = DangerRed.copy(alpha = 0.80f),
+                    radius = 3.8f * s.coerceAtMost(1.5f),
+                    center = Offset(center.x + 13f * s, center.y + 2f * s - lift * 0.8f),
                 )
             }
         }
