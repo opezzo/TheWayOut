@@ -31,7 +31,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Canonical visual silhouette classification for all 19 Zords & Megazords.
+ * Canonical visual silhouette classification for all 18 Zords & Megazords.
  * Animal, vehicle, and dinosaur Zords strictly preserve their source-accurate
  * silhouettes and never collapse into generic humanoid robots.
  */
@@ -85,7 +85,6 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     "zord_solaris_titan",
     "zord_shogun_megazord",
     "zord_turbo_megazord",
-    "zord_green_samurai_megazord",
     "combo_mega_dragonzord",
     "combo_shogun_megafalconzord",
     "combo_ninja_thunder_megazord",
@@ -158,7 +157,6 @@ fun DrawScope.drawHd2dZordSprite(
 
         // --- COMBINED MEGAZORDS & RANK-100 COMBINATIONS ---
         "zord_turbo_megazord" -> drawTurboMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
-        "zord_green_samurai_megazord" -> drawGreenSamuraiMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
         "zord_dino_megazord" -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = false, isBracing = isBracing)
         "combo_mega_dragonzord" -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = true, isBracing = isBracing)
         "zord_thundersaurus" -> drawThundersaurusSprite(c, isHit, isAttacking, idleWave, s)
@@ -170,13 +168,50 @@ fun DrawScope.drawHd2dZordSprite(
         else -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = false, isBracing = isBracing)
     }
 
+    // Option B Classic 90s Arcade Pixel VFX Pass (thruster/reactor glints & attack energy sparks)
+    val pxSize = (3.4f * s).coerceAtLeast(2f)
+    val pulseOn = idleWave >= 0.45f
+    if (!isHit && !isStaggered) {
+        // Electric-cyan arcade visor / cockpit sparkle pixel cross
+        val glintX = c.x + (if (isCombinedMegazord) 8f else 6f) * s
+        val glintY = c.y - (if (isCombinedMegazord) 56f else 34f) * s
+        if (pulseOn) {
+            drawRect(Color.White, Offset(glintX, glintY), Size(pxSize, pxSize))
+            drawRect(CyberCyan, Offset(glintX - pxSize, glintY), Size(pxSize, pxSize))
+            drawRect(CyberCyan, Offset(glintX + pxSize, glintY), Size(pxSize, pxSize))
+            drawRect(CyberCyan, Offset(glintX, glintY - pxSize), Size(pxSize, pxSize))
+            drawRect(CyberCyan, Offset(glintX, glintY + pxSize), Size(pxSize, pxSize))
+        }
+        // Subtle pixel thruster exhaust motes beneath aerial/vehicle/mecha Zords
+        val exhaustY = c.y + 42f * s + (idleWave * 6f * s)
+        drawRect(accentColor.copy(alpha = 0.72f), Offset(c.x - 24f * s, exhaustY), Size(pxSize, pxSize))
+        drawRect(MorphinGold.copy(alpha = 0.68f), Offset(c.x + 20f * s, exhaustY - 2f * s), Size(pxSize, pxSize))
+    }
+
+    if (isAttacking) {
+        // Bold 90s arcade pixel cleave/cannon impact burst in front of the Zord!
+        val bx = c.x + 56f * s
+        val by = c.y - 18f * s
+        drawRect(Color.White, Offset(bx - pxSize, by - pxSize), Size(pxSize * 2.4f, pxSize * 2.4f))
+        drawRect(CyberCyan, Offset(bx + pxSize * 1.4f, by - pxSize * 2.2f), Size(pxSize * 1.6f, pxSize * 1.6f))
+        drawRect(MorphinGold, Offset(bx + pxSize * 1.6f, by + pxSize * 1.2f), Size(pxSize * 1.6f, pxSize * 1.6f))
+        drawRect(accentColor, Offset(bx - pxSize * 2.4f, by - pxSize * 2.6f), Size(pxSize * 1.4f, pxSize * 1.4f))
+    }
+
     if (isBracing) {
         drawOval(
-            color = CyberCyan.copy(alpha = 0.22f),
+            color = CyberCyan.copy(alpha = 0.24f),
             topLeft = Offset(c.x - 58f * s, c.y - 68f * s),
             size = Size(116f * s, 124f * s),
-            style = Stroke(width = 3f * s),
+            style = Stroke(width = 3.2f * s),
         )
+        // Crisp Option B arcade pixel barrier corners
+        for (i in 0 until 6) {
+            val a = i * (PI / 3.0) + idleWave * 0.5
+            val sx = c.x + cos(a).toFloat() * 56f * s
+            val sy = c.y - 6f * s + sin(a).toFloat() * 58f * s
+            drawRect(Color.White, Offset(sx - pxSize * 0.5f, sy - pxSize * 0.5f), Size(pxSize, pxSize))
+        }
     }
 }
 
@@ -1160,92 +1195,6 @@ private fun DrawScope.drawSamuraiStarBattleZord(
         start = Offset(center.x + 38f * s + swing * 0.3f, center.y - 8f * s + bob),
         end = Offset(center.x + 68f * s + swing * 0.6f, center.y - 44f * s + bob),
         strokeWidth = 2.6f * s,
-        cap = StrokeCap.Round,
-    )
-}
-
-private fun DrawScope.drawGreenSamuraiMegazordSprite(
-    center: Offset,
-    isHit: Boolean,
-    isAttacking: Boolean,
-    idleWave: Float,
-    s: Float,
-    isBracing: Boolean,
-) {
-    val bob = sin(idleWave * PI).toFloat() * 3.2f * s
-    val swing = if (isAttacking) 24f * s else 0f
-    val emerald = if (isHit) Color.White else Color(0xFF047857)
-    val jade = if (isHit) Color.White else DragonEmerald
-    val gold = if (isHit) Color.White else MorphinGold
-    val obsidian = if (isHit) Color.White else Color(0xFF0F172A)
-
-    // Back-mounted Twin Spinning Shuriken Halo Wings
-    val haloLeft = Offset(center.x - 44f * s, center.y - 42f * s + bob)
-    val haloRight = Offset(center.x + 44f * s, center.y - 42f * s + bob)
-    drawCircle(gold.copy(alpha = 0.85f), 20f * s, haloLeft, style = Stroke(width = 3.5f * s))
-    drawCircle(gold.copy(alpha = 0.85f), 20f * s, haloRight, style = Stroke(width = 3.5f * s))
-    drawCircle(jade.copy(alpha = 0.28f), 16f * s, haloLeft)
-    drawCircle(jade.copy(alpha = 0.28f), 16f * s, haloRight)
-
-    // Heavy Shogun Megazord Greaves & Sabatons
-    drawRoundRect(emerald, Offset(center.x - 32f * s, center.y + 12f * s), Size(24f * s, 44f * s), CornerRadius(6f * s, 6f * s))
-    drawRoundRect(emerald, Offset(center.x + 8f * s, center.y + 12f * s), Size(24f * s, 44f * s), CornerRadius(6f * s, 6f * s))
-    drawRoundRect(gold, Offset(center.x - 36f * s, center.y + 46f * s), Size(30f * s, 12f * s), CornerRadius(4f * s, 4f * s))
-    drawRoundRect(gold, Offset(center.x + 6f * s, center.y + 46f * s), Size(30f * s, 12f * s), CornerRadius(4f * s, 4f * s))
-
-    // Broad Shogun Armored Torso + Gold Samurai Breastplate + Star Reactor
-    drawRoundRect(emerald, Offset(center.x - 40f * s, center.y - 38f * s + bob), Size(80f * s, 54f * s), CornerRadius(10f * s, 10f * s))
-    drawRoundRect(obsidian, Offset(center.x - 30f * s, center.y - 30f * s + bob), Size(60f * s, 32f * s), CornerRadius(6f * s, 6f * s))
-    val chestV = Path().apply {
-        moveTo(center.x - 30f * s, center.y - 30f * s + bob)
-        lineTo(center.x, center.y - 4f * s + bob)
-        lineTo(center.x + 30f * s, center.y - 30f * s + bob)
-        lineTo(center.x + 18f * s, center.y - 30f * s + bob)
-        lineTo(center.x, center.y - 16f * s + bob)
-        lineTo(center.x - 18f * s, center.y - 30f * s + bob)
-        close()
-    }
-    drawPath(chestV, color = gold)
-    drawCircle(jade, 7.5f * s, Offset(center.x, center.y - 16f * s + bob))
-    drawCircle(Color.White, 3.2f * s, Offset(center.x, center.y - 16f * s + bob))
-
-    // Layered Samurai Shoulder Pauldrons
-    drawRoundRect(gold, Offset(center.x - 58f * s, center.y - 42f * s + bob), Size(22f * s, 28f * s), CornerRadius(6f * s, 6f * s))
-    drawRoundRect(gold, Offset(center.x + 36f * s, center.y - 42f * s + bob), Size(22f * s, 28f * s), CornerRadius(6f * s, 6f * s))
-    drawRoundRect(emerald, Offset(center.x - 54f * s, center.y - 34f * s + bob), Size(14f * s, 16f * s), CornerRadius(4f * s, 4f * s))
-    drawRoundRect(emerald, Offset(center.x + 40f * s, center.y - 34f * s + bob), Size(14f * s, 16f * s), CornerRadius(4f * s, 4f * s))
-
-    // Imperial Samurai Shogun Kabuto Helm + Wide Gold Horns
-    drawRoundRect(emerald, Offset(center.x - 18f * s, center.y - 66f * s + bob), Size(36f * s, 26f * s), CornerRadius(7f * s, 7f * s))
-    val horns = Path().apply {
-        moveTo(center.x, center.y - 62f * s + bob)
-        lineTo(center.x - 28f * s, center.y - 84f * s + bob)
-        lineTo(center.x - 8f * s, center.y - 66f * s + bob)
-        lineTo(center.x + 8f * s, center.y - 66f * s + bob)
-        lineTo(center.x + 28f * s, center.y - 84f * s + bob)
-        close()
-    }
-    drawPath(horns, color = gold)
-    drawRoundRect(CyberCyan, Offset(center.x - 12f * s, center.y - 54f * s + bob), Size(24f * s, 7f * s), CornerRadius(3f * s, 3f * s))
-
-    // Left Arm: Shuriken Guard Shield / Offhand Katana
-    val guardShift = if (isBracing) 14f * s else 0f
-    drawRoundRect(obsidian, Offset(center.x - 62f * s + guardShift, center.y - 16f * s + bob), Size(22f * s, 34f * s), CornerRadius(5f * s, 5f * s))
-    drawCircle(gold, 8f * s, Offset(center.x - 51f * s + guardShift, center.y + 1f * s + bob))
-
-    // Right Arm: Twin-Edged Lightning Samurai Greatblade
-    drawLine(
-        color = Color(0xFFF8FAFC),
-        start = Offset(center.x + 40f * s + swing * 0.35f, center.y - 4f * s + bob),
-        end = Offset(center.x + 82f * s + swing * 0.65f, center.y - 58f * s + bob),
-        strokeWidth = 8.5f * s,
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = jade,
-        start = Offset(center.x + 44f * s + swing * 0.35f, center.y - 8f * s + bob),
-        end = Offset(center.x + 80f * s + swing * 0.65f, center.y - 56f * s + bob),
-        strokeWidth = 3.5f * s,
         cap = StrokeCap.Round,
     )
 }

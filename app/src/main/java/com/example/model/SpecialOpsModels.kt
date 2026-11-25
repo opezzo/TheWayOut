@@ -191,8 +191,8 @@ data class SpecialOpsRewardPreview(
  * - Rotates 4 active operations per ISO week out of a curated 12-operation rotating pool
  *   (NOT permanent static missions with featured tags).
  * - Preserves all previously earned Spec Ops Crystals, character/Zord unlocks, and lifetime milestones on weekly reset.
- * - Ninja Storm Green Samurai Ranger (`ninja_green`), Green Samurai Megazord (`zord_green_samurai_megazord`),
- *   and Samurai Star Zord (`zord_samurai_star`) are integrated into Special Ops rewards & Shop.
+ * - Ninja Storm Green Samurai Ranger (`ninja_green`) and his transforming Samurai Star Zord
+ *   (`zord_samurai_star`) are integrated into Special Ops rewards & Shop.
  * - Blue Senturion's Zord (`zord_robo_racer`) is strictly excluded from Special Ops Shop (remains in Expeditions).
  */
 object SpecialOpsCatalog {
@@ -304,7 +304,7 @@ object SpecialOpsCatalog {
             eliteReinforcement = null,
             nightfallEscort = null,
             giantBoss = EnemyTemplate("spec_zurgane_colossus", "Zurgane War Colossus", true, 4150, 268, 128, 98, DragonEmerald, OpponentTier.GIANT_BOSS),
-            rewardShardTargetId = "zord_green_samurai_megazord",
+            rewardShardTargetId = "zord_samurai_star",
             rewardShardAmount = 4,
             isZordShardReward = true,
         ),
@@ -480,7 +480,7 @@ object SpecialOpsCatalog {
             eliteReinforcement = null,
             nightfallEscort = null,
             giantBoss = EnemyTemplate("spec_drakkon_titan", "Grid Colossus Mk-X", true, 4520, 286, 138, 102, ShadowViolet, OpponentTier.GIANT_BOSS),
-            rewardShardTargetId = "zord_green_samurai_megazord",
+            rewardShardTargetId = "zord_samurai_star",
             rewardShardAmount = 4,
             isZordShardReward = true,
         ),
@@ -628,7 +628,7 @@ object SpecialOpsCatalog {
     /**
      * Dedicated Special Ops Shop powered exclusively by Spec Ops Crystals.
      * - Ninja Storm Green Samurai Ranger (`ninja_green`) is directly purchasable as a character unlock + repeatable shards.
-     * - Green Samurai Megazord (`zord_green_samurai_megazord`) & Samurai Star Zord (`zord_samurai_star`) are integrated here.
+     * - Green Samurai's transforming Samurai Star Zord (`zord_samurai_star`) is integrated here.
      * - Blue Senturion's Zord (`zord_robo_racer`) is NOT listed here (kept strictly in Expeditions).
      */
     val shopListings: List<SpecialOpsShopListing> = listOf(
@@ -657,32 +657,6 @@ object SpecialOpsCatalog {
             amount = 10,
             weeklyLimit = 3,
             accentColor = DragonEmerald,
-        ),
-        SpecialOpsShopListing(
-            id = "spec_shop_unlock_green_samurai_megazord",
-            title = "Green Samurai Megazord",
-            subtitle = "MEGAZORD UNLOCK • NINJA STORM",
-            description = "Commission the Green Samurai Megazord into your Zord Hangar. If already assembled, converts into 25 Green Samurai Megazord Shards.",
-            kind = SpecialOpsShopItemKind.ZORD_UNLOCK,
-            crystalCost = 340L,
-            targetId = "zord_green_samurai_megazord",
-            amount = 1,
-            weeklyLimit = 1,
-            isOneTimeLifetimeUnlock = true,
-            duplicateRefundShards = 25,
-            accentColor = MorphinGold,
-        ),
-        SpecialOpsShopListing(
-            id = "spec_shop_shards_green_samurai_megazord",
-            title = "Green Samurai Megazord Shards x10",
-            subtitle = "MEGAZORD SHARDS • 3/WEEK",
-            description = "10 Green Samurai Megazord shards for assembly, Star-Ups, and Prestige.",
-            kind = SpecialOpsShopItemKind.ZORD_SHARDS,
-            crystalCost = 115L,
-            targetId = "zord_green_samurai_megazord",
-            amount = 10,
-            weeklyLimit = 3,
-            accentColor = MorphinGold,
         ),
         SpecialOpsShopListing(
             id = "spec_shop_unlock_samurai_star",

@@ -346,7 +346,7 @@ fun SpecialOpsTabContent(
                                 color = DragonEmerald,
                             )
                             Text(
-                                text = "Exchange Spec Ops Crystals for the Ninja Storm Green Samurai Ranger, Green Samurai Megazord, Samurai Star Zord, and weekly combat supplies. Previously earned Crystals carry over across weekly resets.",
+                                text = "Exchange Spec Ops Crystals for the Ninja Storm Green Samurai Ranger, Samurai Star Zord, and weekly combat supplies. Previously earned Crystals carry over across weekly resets.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                             )

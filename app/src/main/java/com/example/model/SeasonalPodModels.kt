@@ -71,7 +71,6 @@ object LootPodEligibilityPolicy {
             "zord_turbo_megazord",
             "zord_robo_racer",
             "zord_samurai_star",
-            "zord_green_samurai_megazord",
         )
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {

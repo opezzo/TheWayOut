@@ -43,6 +43,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,7 +68,7 @@ class GameplayOverhaulV15UnitTest {
         }
 
         assertNotNull(GameCatalog.getZord("zord_samurai_star"))
-        assertNotNull(GameCatalog.getZord("zord_green_samurai_megazord"))
+        assertNull(GameCatalog.getZord("zord_green_samurai_megazord"))
         GameCatalog.zords.forEach { zord ->
             val stats = ZordNineStatCatalog.baseStatsFor(zord.id)
             CombatStatType.entries.forEach { stat ->
@@ -326,7 +327,10 @@ class GameplayOverhaulV15UnitTest {
         // Dedicated Special Ops Shop contents & strict exclusions
         val listings = SpecialOpsCatalog.shopListings
         assertTrue(listings.any { it.kind == SpecialOpsShopItemKind.RANGER_UNLOCK && it.targetId == "ninja_green" })
-        assertTrue(listings.any { it.kind == SpecialOpsShopItemKind.ZORD_UNLOCK && it.targetId == "zord_green_samurai_megazord" })
+        assertFalse(
+            "Erroneous Green Samurai Megazord must NOT appear in Special Ops Shop",
+            listings.any { it.targetId == "zord_green_samurai_megazord" },
+        )
         assertTrue(listings.any { it.kind == SpecialOpsShopItemKind.ZORD_UNLOCK && it.targetId == "zord_samurai_star" })
 
         // Blue Senturion's Zord MUST remain Expedition-exclusive and NEVER appear in Special Ops Shop
@@ -339,7 +343,7 @@ class GameplayOverhaulV15UnitTest {
     }
 
     // -------------------------------------------------------------------------
-    // 10 & 11. Green Samurai Megazord, No Unapproved Combos & Transformable Zords
+    // 10 & 11. Green Samurai Zord Roster Accuracy, No Unapproved Combos & Transformable Zords
     // -------------------------------------------------------------------------
 
     @Test
@@ -347,14 +351,13 @@ class GameplayOverhaulV15UnitTest {
         val combos = ZordCombinationCatalog.allCombinations
         assertEquals("Only the 3 established Rank-100 combinations must exist", 3, combos.size)
         assertFalse(
-            "Must NOT invent a Crimson Beetle + Navy Beetle + Green Samurai Megazord combination",
+            "Must NOT invent a Crimson Beetle + Navy Beetle + Samurai Star combination",
             combos.any { "zord_green_samurai_megazord" in it.requiredZordIds || "zord_samurai_star" in it.requiredZordIds },
         )
-        // Green Samurai Megazord & Samurai Star Zord are distinct Zord entries
-        val samuraiStar = GameCatalog.getZord("zord_samurai_star")!!
-        val greenSamuraiMegazord = GameCatalog.getZord("zord_green_samurai_megazord")!!
-        assertNotEquals(samuraiStar.id, greenSamuraiMegazord.id)
-        assertNotEquals(samuraiStar.name, greenSamuraiMegazord.name)
+        // Green Samurai Ranger has ONLY his transforming Samurai Star Zord (separate Megazord removed)
+        val samuraiStar = GameCatalog.getZord("zord_samurai_star")
+        assertNotNull("Samurai Star Zord must exist", samuraiStar)
+        assertNull("Erroneous Green Samurai Megazord must be completely removed", GameCatalog.getZord("zord_green_samurai_megazord"))
     }
 
     @Test
@@ -396,12 +399,11 @@ class GameplayOverhaulV15UnitTest {
         assertTrue(ExpeditionCatalog.allExpeditions.all { it.recommendedLevel in 1..100 })
         assertTrue(GameCatalog.missions.all { it.recommendedLevel in 1..100 })
 
-        // Verify Ninja Storm Green Samurai Expedition partnerships exist
+        // Verify Ninja Storm Green Samurai Expedition partnership is ONLY Samurai Star Zord
         val greenZordPartners = ZordPartnershipCatalog.allPartnerships
             .filter { it.designatedRangerId == "ninja_green" }
             .map { it.zordId }
-        assertTrue("zord_samurai_star" in greenZordPartners)
-        assertTrue("zord_green_samurai_megazord" in greenZordPartners)
+        assertEquals(listOf("zord_samurai_star"), greenZordPartners)
     }
 
     // -------------------------------------------------------------------------

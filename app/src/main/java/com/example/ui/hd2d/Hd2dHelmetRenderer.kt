@@ -166,21 +166,28 @@ fun Hd2dRangerHelmetArtwork(
                 )
             }
 
-            // 4. Crisp 24x24 Pixel-Art Ranger Helmet
-            val gridScale = if (compact) 0.84f else 0.64f
+            // 4. Crisp 64x64 Option B Classic 90s Arcade Chibi Sculpted Pixel Helmet
+            val gridScale = if (compact) 0.90f else 0.72f
             val sidePx = min(w, h) * gridScale
             val cell = (sidePx / 24f).coerceAtLeast(1f)
-            val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.6f) else 0f
-            val originX = (w - cell * 24f) / 2f
-            val originY = (h - cell * 24f) * (if (compact) 0.52f else 0.40f) - bobOffsetPx
-
-            drawHd2dHelmetPixels(
-                origin = Offset(originX, originY),
-                cell = cell,
-                style = spec.helmetStyle,
-                palette = effectivePalette,
-                glintProgress = shimmerPhase,
-                suitFormId = spec.suitFormId,
+            val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.55f) else 0f
+            val glintBucket = if (animated && !locked) ((shimmerPhase * 4f).toInt().coerceIn(0, 3)) else 1
+            val helmetKey = "optB_h64:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
+            val helmetBitmap = OptionBSpriteBitmapCache.getOrRender(helmetKey) {
+                OptionBRangerChibiRenderer.renderHelmetPortraitCanvas(
+                    spec = spec,
+                    locked = locked,
+                    glintPhase = glintBucket / 4f,
+                )
+            }
+            drawOptionBPixelBitmap(
+                bitmap = helmetBitmap,
+                center = Offset(
+                    x = w * 0.50f,
+                    y = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
+                ),
+                drawWidthPx = sidePx,
+                drawHeightPx = sidePx,
             )
 
             // 5. Floating HD-2D Pixel Motes (ambient Morphin energy dust)

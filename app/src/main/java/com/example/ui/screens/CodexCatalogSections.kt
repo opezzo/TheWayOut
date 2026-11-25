@@ -919,7 +919,7 @@ fun CodexSystemsGuideTab(
                         trailingBadge = "LIVE SYNC",
                     )
                     Text(
-                        text = "• SPECIAL OPS (${SpecialOpsCatalog.WEEKLY_ACTIVE_MISSION_COUNT} weekly rotating ops from ${SpecialOpsCatalog.allRotatingOperations.size}-op pool): Earns Spec Ops Crystals (separate from Ranger Gems) for Green Samurai Ranger, Green Samurai Megazord, and Samurai Star Zord.\n" +
+                        text = "• SPECIAL OPS (${SpecialOpsCatalog.WEEKLY_ACTIVE_MISSION_COUNT} weekly rotating ops from ${SpecialOpsCatalog.allRotatingOperations.size}-op pool): Earns Spec Ops Crystals (separate from Ranger Gems) for Green Samurai Ranger and Samurai Star Zord.\n" +
                             "• EXPEDITIONS (Turbo Season): Free 500-Level Expedition Pass unlocking Turbo Rangers, Turbo Zords, Blue Senturion, and Expedition-exclusive Robo Racer Zord.\n" +
                             "• BATTLE TOWERS: Standard, Advanced, and Expert climbing tracks awarding Tower Score, Shards, and Rank-100 progression resources.\n" +
                             "• CHARACTER EVENTS & CRYSTAL TRIALS: Featured Ranger/Zord unlock campaigns plus 24 Color Crystal Trials.\n" +

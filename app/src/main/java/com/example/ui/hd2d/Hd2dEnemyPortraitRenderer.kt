@@ -105,53 +105,41 @@ fun Hd2dEnemyPixelPortrait(
             ) {
                 val w = this.size.width
                 val h = this.size.height
-                val cell = (minOf(w, h) / 24f).coerceAtLeast(1f)
-                val ox = (w - cell * 24f) * 0.5f
-                val oy = (h - cell * 24f) * 0.5f
+                val sidePx = minOf(w, h) * 0.90f
 
                 // Arcade portrait backdrop
                 drawRect(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             Color(0xFF0A0D18),
-                            if (discovered) accentColor.copy(alpha = 0.25f) else Color(0xFF171C28),
+                            if (discovered) accentColor.copy(alpha = 0.28f) else Color(0xFF171C28),
                             Color(0xFF05070E),
                         ),
                     ),
                 )
 
-                fun px(x: Int, y: Int, pw: Int = 1, ph: Int = 1, color: Color) {
-                    val effective = if (discovered) color else {
-                        if (color == ArcadePixelOutline) ArcadePixelOutline else Color(0xFF2B3242)
-                    }
-                    drawRect(
-                        color = effective,
-                        topLeft = Offset(ox + x * cell, oy + y * cell),
-                        size = Size(pw * cell + 0.4f, ph * cell + 0.4f),
+                val key = "optB_ep64:${archetype.name}:${if (discovered) 1 else 0}:${accentColor.hashCode()}"
+                val bitmap = OptionBSpriteBitmapCache.getOrRender(key) {
+                    OptionBEnemyRenderer.renderEnemyPortraitCanvas(
+                        enemyKey = enemyKey,
+                        enemyName = enemyName,
+                        accentColor = accentColor,
+                        discovered = discovered,
                     )
                 }
+                drawOptionBPixelBitmap(
+                    bitmap = bitmap,
+                    center = Offset(w * 0.50f, h * 0.52f),
+                    drawWidthPx = sidePx,
+                    drawHeightPx = sidePx,
+                )
 
-                when (archetype) {
-                    EnemyPixelArchetype.LORD_ZEDD -> drawLordZeddPixelPortrait(::px)
-                    EnemyPixelArchetype.GOLDAR -> drawGoldarPixelPortrait(::px)
-                    EnemyPixelArchetype.PUTTY -> drawPuttyPixelPortrait(::px)
-                    EnemyPixelArchetype.TENGA -> drawTengaPixelPortrait(::px)
-                    EnemyPixelArchetype.MESOGOG -> drawMesogogPixelPortrait(::px)
-                    EnemyPixelArchetype.TYRANNODRONE -> drawTyrannodronePixelPortrait(::px)
-                    EnemyPixelArchetype.KRYBOT -> drawKrybotPixelPortrait(::px)
-                    EnemyPixelArchetype.GRUUMM -> drawGruummPixelPortrait(::px)
-                    EnemyPixelArchetype.KELZAK -> drawKelzakPixelPortrait(::px)
-                    EnemyPixelArchetype.PSYCHO -> drawPsychoPixelPortrait(::px, accentColor)
-                    EnemyPixelArchetype.ECLIPTOR -> drawEcliptorPixelPortrait(::px)
-                    EnemyPixelArchetype.DRAKKON -> drawDrakkonPixelPortrait(::px)
-                    EnemyPixelArchetype.MORTO_MYSTIC -> drawMysticBossPixelPortrait(::px, accentColor)
-                    EnemyPixelArchetype.KAIJU_COLOSSUS -> drawColossusPixelPortrait(::px, accentColor)
-                }
-
-                // Glowing eyes remain faintly visible even on undiscovered silhouettes for arcade mystery
+                // Glowing arcade eyes remain faintly visible even on undiscovered silhouettes
                 if (!discovered) {
-                    drawRect(accentColor.copy(alpha = 0.8f), Offset(ox + 8 * cell, oy + 11 * cell), Size(3 * cell, 2 * cell))
-                    drawRect(accentColor.copy(alpha = 0.8f), Offset(ox + 13 * cell, oy + 11 * cell), Size(3 * cell, 2 * cell))
+                    val eyeW = sidePx * 0.14f
+                    val eyeH = sidePx * 0.08f
+                    drawRect(accentColor.copy(alpha = 0.82f), Offset(w * 0.30f, h * 0.48f), Size(eyeW, eyeH))
+                    drawRect(accentColor.copy(alpha = 0.82f), Offset(w * 0.56f, h * 0.48f), Size(eyeW, eyeH))
                 }
             }
         }

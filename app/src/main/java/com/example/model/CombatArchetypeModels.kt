@@ -783,13 +783,6 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.SPEED,
             secondaryPositive = CombatStatType.RANGED_DEFENSE,
         ),
-        // NEW: Green Samurai Megazord (Distinct Megazord)
-        "zord_green_samurai_megazord" to ArchetypeProfile(
-            primary = CombatArchetype.VANGUARD,
-            secondary = CombatArchetype.CONDUIT,
-            primaryPositive = CombatStatType.ATTACK,
-            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
-        ),
         // Established Rank-100 Combinations (strictly preserved)
         "combo_mega_dragonzord" to ArchetypeProfile(
             primary = CombatArchetype.VANGUARD,

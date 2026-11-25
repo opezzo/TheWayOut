@@ -3044,46 +3044,6 @@ object GameCatalog {
                 description = "Transforms into Battle Mode for a blazing emerald cyclone finishing slash!",
             ),
         ),
-        ZordDef(
-            id = "zord_green_samurai_megazord",
-            name = "Green Samurai Megazord",
-            season = RangerSeason.NINJA_STORM,
-            color = Color(0xFF059669),
-            accentColor = MorphinGold,
-            role = "Emerald Samurai Megazord",
-            baseHp = 3640,
-            baseAtk = 364,
-            baseDef = 192,
-            unlockShards = 25,
-            physicalStrike = ZordSkill(
-                name = "Samurai Rotor Blade Cleave",
-                type = ZordAttackType.PHYSICAL_STRIKE,
-                chargeCost = 0,
-                chargeGain = 30,
-                multiplier = 1.16f,
-                breaksGuard = true,
-                description = "Colossal Samurai katana & spinning rotor shield impact (+30 Charge).",
-            ),
-            beamCannon = ZordSkill(
-                name = "Emerald Cyclone Shuriken Storm",
-                type = ZordAttackType.BEAM_CANNON,
-                chargeCost = 40,
-                chargeGain = 0,
-                multiplier = 1.98f,
-                inflictsBurn = true,
-                description = "Launches supercharged emerald Grid shurikens scorching giant targets.",
-            ),
-            finisher = ZordSkill(
-                name = "Samurai Star Cyclone Finisher!",
-                type = ZordAttackType.MEGAZORD_FINISHER,
-                chargeCost = 100,
-                chargeGain = 0,
-                multiplier = 3.48f,
-                breaksGuard = true,
-                inflictsBurn = true,
-                description = "Ignites Super Samurai Cyclone energy for a decisive emerald Megazord execution!",
-            ),
-        ),
     )
 
     val missions: List<MissionDef> = listOf(
@@ -3349,7 +3309,7 @@ object GameCatalog {
         val rarity = when (def.id) {
             "zord_dragonzord", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
             "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle",
-            "zord_samurai_star", "zord_green_samurai_megazord" -> RangerRarity.LEGENDARY
+            "zord_samurai_star" -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

@@ -219,17 +219,6 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.19f,
             accentColor = DragonEmerald,
         ),
-        ZordRangerPartnershipDef(
-            zordId = "zord_green_samurai_megazord",
-            designatedRangerId = "ninja_green",
-            passiveName = "Samurai Shogun Overdrive",
-            rangerBonusSummary = "+26% Ranger Expedition Rating",
-            zordBonusSummary = "+28% Zord Rating & +20% Yield",
-            rangerRatingBonusPct = 0.26f,
-            zordRatingBonusPct = 0.28f,
-            rewardYieldBonusPct = 0.20f,
-            accentColor = MorphinGold,
-        ),
     )
 
     private val byZordId: Map<String, ZordRangerPartnershipDef> = allPartnerships.associateBy { it.zordId }

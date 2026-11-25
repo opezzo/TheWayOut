@@ -2,17 +2,30 @@ package com.example
 
 import com.example.model.BattlePassCatalog
 import com.example.model.GameCatalog
+import com.example.model.LootPodEligibilityPolicy
 import com.example.model.SignatureWeaponCatalog
+import com.example.model.SpecialOpsCatalog
 import com.example.model.StatusEffectType
+import com.example.model.ZordPartnershipCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.Hd2dRangerRegistry
 import com.example.ui.hd2d.Hd2dSignatureWeaponRegistry
+import com.example.ui.hd2d.OPTION_B_CYAN_MID
+import com.example.ui.hd2d.OPTION_B_GOLD_MID
+import com.example.ui.hd2d.OPTION_B_INK_ARGB
+import com.example.ui.hd2d.OptionBEnemyArchetype
+import com.example.ui.hd2d.OptionBEnemyRenderer
+import com.example.ui.hd2d.OptionBRangerChibiRenderer
 import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.hd2d.RangerStatusVisualReaction
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -150,5 +163,128 @@ class RangerAnimationSystemTest {
         assertTrue(
             RangerAnimationCatalog.spriteSheetFor("mmpr_red").sequences[RangerAnimCategory.IDLE]!!.loop,
         )
+    }
+
+    @Test
+    fun optionB96x96RangerChibiAnd64x64HelmetsRasterizeCleanlyForAll41Rangers() {
+        GameCatalog.rangers.forEach { ranger ->
+            val spec = Hd2dRangerRegistry.resolve(ranger.id, ranger)
+            val sheet = RangerAnimationCatalog.spriteSheetFor(ranger.id)
+            val idleFrame = RangerAnimationCatalog.resolveFrame(sheet, RangerAnimCategory.IDLE, 0.25f)
+            val attackFrame = RangerAnimationCatalog.resolveFrame(sheet, RangerAnimCategory.WEAPON_ATTACK, 0.6f)
+
+            val idleCanvas = OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+                spec = spec,
+                frame = idleFrame,
+                category = RangerAnimCategory.IDLE,
+                victoryVariant = sheet.profile.victoryPoseVariant,
+                isHit = false,
+                isAttacking = false,
+                flutterPhase = 1,
+            )
+            assertEquals(96, idleCanvas.width)
+            assertEquals(96, idleCanvas.height)
+            assertTrue(
+                "Expected rich 96x96 pixel coverage for ${ranger.id}, got ${idleCanvas.countOpaquePixels()}",
+                idleCanvas.countOpaquePixels() >= 2200,
+            )
+            assertTrue(
+                "Expected bold Option B ink-black outline pixels for ${ranger.id}",
+                idleCanvas.pixels.any { it == OPTION_B_INK_ARGB },
+            )
+
+            val attackCanvas = OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+                spec = spec,
+                frame = attackFrame,
+                category = RangerAnimCategory.WEAPON_ATTACK,
+                victoryVariant = sheet.profile.victoryPoseVariant,
+                isHit = false,
+                isAttacking = true,
+                flutterPhase = 2,
+            )
+            assertTrue("Attack frame must render cleanly for ${ranger.id}", attackCanvas.countOpaquePixels() >= 2200)
+
+            val helmetCanvas = OptionBRangerChibiRenderer.renderHelmetPortraitCanvas(spec)
+            assertEquals(64, helmetCanvas.width)
+            assertEquals(64, helmetCanvas.height)
+            assertTrue(
+                "Expected rich 64x64 helmet portrait pixels for ${ranger.id}",
+                helmetCanvas.countOpaquePixels() >= 1400,
+            )
+        }
+
+        // Exact Option B benchmark check for MMPR Red (Jason + Power Sword):
+        // verifies bold ink outline, electric-cyan visor shine, and gold Power Coin/crossguard!
+        val mmprRedSpec = Hd2dRangerRegistry.resolve("mmpr_red")
+        val mmprSheet = RangerAnimationCatalog.spriteSheetFor("mmpr_red")
+        val mmprCanvas = OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+            spec = mmprRedSpec,
+            frame = RangerAnimationCatalog.resolveFrame(mmprSheet, RangerAnimCategory.IDLE, 0f),
+            category = RangerAnimCategory.IDLE,
+            victoryVariant = mmprSheet.profile.victoryPoseVariant,
+            isHit = false,
+            isAttacking = false,
+            flutterPhase = 0,
+        )
+        assertTrue("MMPR Red must contain Option B electric-cyan visor reflection", mmprCanvas.pixels.any { it == OPTION_B_CYAN_MID })
+        assertTrue("MMPR Red must contain Option B gold Power Coin / Power Sword crossguard", mmprCanvas.pixels.any { it == OPTION_B_GOLD_MID })
+    }
+
+    @Test
+    fun optionB96x96EnemiesAnd64x64PortraitsRasterizeAcrossAllArchetypes() {
+        val sampleIds = mapOf(
+            OptionBEnemyArchetype.LORD_ZEDD to "lord_zedd",
+            OptionBEnemyArchetype.GOLDAR to "goldar",
+            OptionBEnemyArchetype.PUTTY to "putty_1",
+            OptionBEnemyArchetype.TENGA to "tenga_warrior",
+            OptionBEnemyArchetype.MESOGOG to "mesogog",
+            OptionBEnemyArchetype.TYRANNODRONE to "tyrannodrone",
+            OptionBEnemyArchetype.KRYBOT to "krybot",
+            OptionBEnemyArchetype.GRUUMM to "gruumm",
+            OptionBEnemyArchetype.KELZAK to "kelzak",
+            OptionBEnemyArchetype.PSYCHO to "psycho_red",
+            OptionBEnemyArchetype.ECLIPTOR to "ecliptor",
+            OptionBEnemyArchetype.DRAKKON to "lord_drakkon",
+            OptionBEnemyArchetype.MORTO_MYSTIC to "koragg",
+            OptionBEnemyArchetype.KAIJU_COLOSSUS to "cyclopsis",
+        )
+        sampleIds.forEach { (archetype, key) ->
+            val battleCanvas = OptionBEnemyRenderer.renderEnemyBattleCanvas(
+                enemyKey = key,
+                enemyName = archetype.displayName,
+                primaryColor = RangerCrimson,
+                accentColor = MorphinGold,
+                isBoss = archetype.isBossClass,
+                isHit = false,
+                isAttacking = false,
+                stepFrame = 1,
+            )
+            assertEquals(96, battleCanvas.width)
+            assertTrue("Enemy $archetype must have rich 96x96 coverage", battleCanvas.countOpaquePixels() >= 2000)
+            assertTrue("Enemy $archetype must have ink-black outline", battleCanvas.pixels.any { it == OPTION_B_INK_ARGB })
+
+            val portraitCanvas = OptionBEnemyRenderer.renderEnemyPortraitCanvas(
+                enemyKey = key,
+                enemyName = archetype.displayName,
+                accentColor = MorphinGold,
+                discovered = true,
+            )
+            assertEquals(64, portraitCanvas.width)
+            assertTrue("Enemy portrait $archetype must render cleanly", portraitCanvas.countOpaquePixels() >= 1200)
+        }
+    }
+
+    @Test
+    fun greenSamuraiMegazordIsCompletelyRemovedWhileSamuraiStarRemainsTransformable() {
+        assertNull(GameCatalog.getZord("zord_green_samurai_megazord"))
+        assertFalse(GameCatalog.zords.any { it.id == "zord_green_samurai_megazord" })
+        assertFalse(SpecialOpsCatalog.shopListings.any { it.targetId == "zord_green_samurai_megazord" })
+        assertFalse(SpecialOpsCatalog.allRotatingOperations.any { it.rewardShardTargetId == "zord_green_samurai_megazord" })
+        assertFalse("zord_green_samurai_megazord" in LootPodEligibilityPolicy.excludedEventZordIds)
+        assertFalse(ZordPartnershipCatalog.allPartnerships.any { it.zordId == "zord_green_samurai_megazord" })
+
+        assertNotNull(GameCatalog.getZord("zord_samurai_star"))
+        assertTrue(ZordTransformationCatalog.isTransformable("zord_samurai_star"))
+        assertTrue(ZordPartnershipCatalog.allPartnerships.any { it.zordId == "zord_samurai_star" && it.designatedRangerId == "ninja_green" })
     }
 }

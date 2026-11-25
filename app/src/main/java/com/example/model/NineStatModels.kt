@@ -720,8 +720,6 @@ object ZordNineStatCatalog {
         "zord_navy_beetle" to CombatStats(hp = 3460, speed = 94, accuracy = 104, attack = 326, defense = 192, rangedAttack = 344, rangedDefense = 190, specialAttack = 318, specialDefense = 178),
         // NEW: Ninja Storm Green Samurai's Individual Transformable Zord (Samurai Star Chopper <-> Battle Mode)
         "zord_samurai_star" to CombatStats(hp = 3240, speed = 112, accuracy = 112, attack = 332, defense = 172, rangedAttack = 338, rangedDefense = 176, specialAttack = 340, specialDefense = 178),
-        // NEW: Green Samurai Megazord (Distinct Megazord asset earned/unlocked via Special Ops)
-        "zord_green_samurai_megazord" to CombatStats(hp = 3640, speed = 106, accuracy = 110, attack = 362, defense = 192, rangedAttack = 326, rangedDefense = 188, specialAttack = 364, specialDefense = 196),
 
         // Established Rank-100 Combinations (strictly preserved — NO new unapproved combos!)
         "combo_mega_dragonzord" to CombatStats(hp = 4350, speed = 102, accuracy = 114, attack = 425, defense = 228, rangedAttack = 435, rangedDefense = 222, specialAttack = 445, specialDefense = 226),

@@ -1331,7 +1331,6 @@ object ZordSynergyCatalog {
         "zord_crimson_beetle" to listOf("ninja_crimson"),
         "zord_navy_beetle" to listOf("ninja_navy"),
         "zord_samurai_star" to listOf("ninja_green"),
-        "zord_green_samurai_megazord" to listOf("ninja_green", "ninja_red", "ninja_blue", "ninja_yellow"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
@@ -1341,7 +1340,6 @@ object ZordSynergyCatalog {
         "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102
         "zord_turbo_red_lightning" -> 100
-        "zord_green_samurai_megazord" -> 99
         "zord_turbo_dune_star" -> 98
         "zord_delta_squad" -> 96
         "zord_robo_racer" -> 96

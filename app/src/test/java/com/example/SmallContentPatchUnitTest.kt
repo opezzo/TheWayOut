@@ -306,7 +306,7 @@ class SmallContentPatchUnitTest {
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("zord_shogun_megazord"))
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("combo_shogun_megafalconzord"))
         assertEquals(11, ZordCollectionCatalog.individualZords().size)
-        assertEquals(7, ZordCollectionCatalog.megazords().size)
+        assertEquals(6, ZordCollectionCatalog.megazords().size)
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)

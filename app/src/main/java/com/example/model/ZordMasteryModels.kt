@@ -770,12 +770,6 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_samstar_75", "zord_samurai_star", 2, 75, "Shuriken Rotor Edge", "Sharpens rotor slashes & nose cannon output (+13% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.12f),
             ZordPassiveAbilityDef("zp_samstar_100", "zord_samurai_star", 3, 100, "Samurai Star Overdrive", "Peak single-pilot transforming mastery (+13% HP, +15% ATK, +11% DEF, +15% Finisher).", DragonEmerald, baseHpBonusPct = 0.13f, baseAtkBonusPct = 0.15f, baseDefBonusPct = 0.11f, baseFinisherBonusPct = 0.15f),
         ),
-        "zord_green_samurai_megazord" to listOf(
-            ZordPassiveAbilityDef("zp_gsam_mega_25", "zord_green_samurai_megazord", 0, 25, "Emerald Samurai Crest", "Calibrates cockpit telemetry (+7 SPD, +5 Charge/turn, +8% HP).", DragonEmerald, baseHpBonusPct = 0.08f, baseSpdBonus = 7, baseChargePerTurn = 5),
-            ZordPassiveAbilityDef("zp_gsam_mega_50", "zord_green_samurai_megazord", 1, 50, "Spinning Rotor Fortress", "Deflects incoming Kaiju barrages (+12% DEF, +9% HP).", MorphinGold, baseHpBonusPct = 0.09f, baseDefBonusPct = 0.12f),
-            ZordPassiveAbilityDef("zp_gsam_mega_75", "zord_green_samurai_megazord", 2, 75, "Super Samurai Cyclone Edge", "Amplifies Megablade & Shuriken Storm (+14% ATK, +13% Finisher).", CyberCyan, baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.13f),
-            ZordPassiveAbilityDef("zp_gsam_mega_100", "zord_green_samurai_megazord", 3, 100, "Grand Green Samurai Dominion", "Peak Green Samurai Megazord mastery (+15% HP, +16% ATK, +13% DEF, +16% Finisher).", DragonEmerald, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.16f),
-        ),
     )
 
     fun passivesFor(zordId: String): List<ZordPassiveAbilityDef> =

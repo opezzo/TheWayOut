@@ -9,12 +9,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -26,6 +32,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -34,11 +41,16 @@ import androidx.compose.ui.unit.dp
 import com.example.model.OpponentTier
 import com.example.model.StatusEffectType
 import com.example.ui.hd2d.Hd2dRangerAnimPose
+import com.example.ui.hd2d.OptionBEnemyRenderer
+import com.example.ui.hd2d.OptionBSpriteBitmapCache
 import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
 import com.example.ui.hd2d.drawHd2dZordSprite
+import com.example.ui.hd2d.drawOptionBPixelBitmap
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
@@ -455,6 +467,79 @@ fun DrawScope.drawArticulatedCombatUnit(
     )
 }
 
+private fun DrawScope.drawOptionBEnemyUnitSprite(
+    center: Offset,
+    unit: CombatUnit,
+    tierScale: Float,
+    isBossVisual: Boolean,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    scale: Float,
+) {
+    val s = scale * tierScale * (if (isHit) 1.06f else 1f)
+    val stepFrame = ((idleWave * 4f).toInt()).coerceIn(0, 3)
+    val spriteSizePx = 94f * s
+    val lungePx = if (isAttacking) -10f * s else 0f
+    val hoverPx = if (isBossVisual) sin(idleWave * PI).toFloat() * 3.5f * s else 0f
+    val spriteCenter = Offset(center.x + lungePx, center.y - 4f * s - hoverPx)
+
+    // Menacing Option B Arcade Boss / Elite Backlight Halo
+    val auraColor = when {
+        isHit -> Color.White
+        isBossVisual -> RangerCrimson
+        else -> unit.primaryColor
+    }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                auraColor.copy(alpha = if (isBossVisual) 0.42f else 0.24f),
+                ShadowViolet.copy(alpha = if (isBossVisual) 0.16f else 0.06f),
+                Color.Transparent,
+            ),
+            center = spriteCenter,
+            radius = (if (isBossVisual) 54f else 40f) * s,
+        ),
+        radius = (if (isBossVisual) 54f else 40f) * s,
+        center = spriteCenter,
+    )
+
+    val cacheKey = buildString(64) {
+        append("optB_e96:")
+        append(unit.id)
+        append(':')
+        append(unit.primaryColor.toArgb())
+        append(':')
+        append(if (isBossVisual) 1 else 0)
+        append(':')
+        append(if (isHit) 1 else 0)
+        append(':')
+        append(if (isAttacking) 1 else 0)
+        append(':')
+        append(stepFrame)
+    }
+
+    val bitmap = OptionBSpriteBitmapCache.getOrRender(cacheKey) {
+        OptionBEnemyRenderer.renderEnemyBattleCanvas(
+            enemyKey = unit.id,
+            enemyName = unit.name,
+            primaryColor = unit.primaryColor,
+            accentColor = unit.accentColor,
+            isBoss = isBossVisual,
+            isHit = isHit,
+            isAttacking = isAttacking,
+            stepFrame = stepFrame,
+        )
+    }
+
+    drawOptionBPixelBitmap(
+        bitmap = bitmap,
+        center = spriteCenter,
+        drawWidthPx = spriteSizePx,
+        drawHeightPx = spriteSizePx,
+    )
+}
+
 private fun DrawScope.drawVillainMinion(
     center: Offset,
     unit: CombatUnit,
@@ -463,88 +548,15 @@ private fun DrawScope.drawVillainMinion(
     idleWave: Float,
     scale: Float,
 ) {
-    val s = scale * (if (isHit) 1.07f else 1f)
-    val armor = if (isHit) Color.White else unit.primaryColor
-    val darkSteel = if (isHit) Color.White else Color(0xFF282C36)
-    val bob = cos(idleWave * PI).toFloat() * 3f * s
-    val slashOffset = if (isAttacking) -16f * s else 0f
-
-    // Hunched alien trooper legs
-    drawLine(
-        color = darkSteel,
-        start = Offset(center.x - 8f * s, center.y + 8f * s + bob),
-        end = Offset(center.x - 16f * s, center.y + 36f * s),
-        strokeWidth = 9f * s,
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = darkSteel,
-        start = Offset(center.x + 10f * s, center.y + 8f * s + bob),
-        end = Offset(center.x + 17f * s, center.y + 36f * s),
-        strokeWidth = 9f * s,
-        cap = StrokeCap.Round,
-    )
-
-    // Jagged Armored Torso
-    val torso = Path().apply {
-        moveTo(center.x - 20f * s, center.y - 16f * s + bob)
-        lineTo(center.x + 18f * s, center.y - 19f * s + bob)
-        lineTo(center.x + 13f * s, center.y + 12f * s + bob)
-        lineTo(center.x - 14f * s, center.y + 12f * s + bob)
-        close()
-    }
-    drawPath(torso, color = armor)
-    drawPath(torso, color = ObsidianVoid.copy(alpha = 0.65f), style = Stroke(width = 1.8f * s))
-
-    // Chest Emblem X-Harness
-    drawLine(
-        color = darkSteel,
-        start = Offset(center.x - 14f * s, center.y - 14f * s + bob),
-        end = Offset(center.x + 12f * s, center.y + 8f * s + bob),
-        strokeWidth = 4f * s,
-    )
-    drawLine(
-        color = darkSteel,
-        start = Offset(center.x + 14f * s, center.y - 14f * s + bob),
-        end = Offset(center.x - 12f * s, center.y + 8f * s + bob),
-        strokeWidth = 4f * s,
-    )
-
-    // Spiky Shoulder Plate
-    val spike = Path().apply {
-        moveTo(center.x + 10f * s, center.y - 18f * s + bob)
-        lineTo(center.x + 26f * s, center.y - 28f * s + bob)
-        lineTo(center.x + 22f * s, center.y - 8f * s + bob)
-        close()
-    }
-    drawPath(spike, color = darkSteel)
-
-    // Alien Grunt Helmet + Glowing Red Eyes
-    val head = Offset(center.x - 4f * s, center.y - 27f * s + bob)
-    drawOval(
-        color = armor,
-        topLeft = Offset(head.x - 13f * s, head.y - 12f * s),
-        size = Size(26f * s, 23f * s),
-    )
-    drawCircle(color = DangerRed, radius = 3.2f * s, center = Offset(head.x - 7f * s, head.y - 2f * s))
-    drawCircle(color = DangerRed, radius = 3.2f * s, center = Offset(head.x - 1f * s, head.y - 2f * s))
-
-    // Clawed Blade Arm facing left toward Rangers
-    val clawStart = Offset(center.x - 16f * s, center.y - 8f * s + bob)
-    val clawEnd = Offset(center.x - 36f * s + slashOffset, center.y - 14f * s + bob)
-    drawLine(
-        color = darkSteel,
-        start = clawStart,
-        end = Offset(center.x - 26f * s + slashOffset * 0.5f, center.y - 2f * s + bob),
-        strokeWidth = 8f * s,
-        cap = StrokeCap.Round,
-    )
-    drawLine(
-        color = Color(0xFFFF7043),
-        start = Offset(center.x - 24f * s + slashOffset * 0.5f, center.y - 2f * s + bob),
-        end = clawEnd,
-        strokeWidth = 5f * s,
-        cap = StrokeCap.Round,
+    drawOptionBEnemyUnitSprite(
+        center = center,
+        unit = unit,
+        tierScale = 0.98f,
+        isBossVisual = false,
+        isHit = isHit,
+        isAttacking = isAttacking,
+        idleWave = idleWave,
+        scale = scale,
     )
 }
 
@@ -556,97 +568,16 @@ private fun DrawScope.drawVillainGeneral(
     idleWave: Float,
     scale: Float,
 ) {
-    val s = scale * 1.12f * (if (isHit) 1.06f else 1f)
-    val armor = if (isHit) Color.White else unit.primaryColor
-    val trim = if (isHit) Color.White else MorphinGold
-    val bob = sin(idleWave * PI).toFloat() * 3f * s
-    val swing = if (isAttacking) -22f * s else 0f
-
-    // Sweeping Warlord Wings / Dark Cape
-    val wingFlutter = sin(idleWave * 2.0 * PI).toFloat() * 6f * s
-    val wing = Path().apply {
-        moveTo(center.x + 8f * s, center.y - 16f * s + bob)
-        lineTo(center.x + 38f * s, center.y - 34f * s + wingFlutter)
-        lineTo(center.x + 32f * s, center.y + 18f * s + wingFlutter * 0.5f)
-        lineTo(center.x + 6f * s, center.y + 12f * s + bob)
-        close()
-    }
-    drawPath(wing, color = if (isHit) Color.White else Color(0xFF3A1634).copy(alpha = 0.92f))
-    drawPath(wing, color = trim.copy(alpha = 0.7f), style = Stroke(width = 1.6f * s))
-
-    // Heavy Armored Legs
-    drawLine(
-        color = armor,
-        start = Offset(center.x - 8f * s, center.y + 10f * s + bob),
-        end = Offset(center.x - 16f * s, center.y + 38f * s),
-        strokeWidth = 10f * s,
-        cap = StrokeCap.Round,
+    drawOptionBEnemyUnitSprite(
+        center = center,
+        unit = unit,
+        tierScale = 1.09f,
+        isBossVisual = true,
+        isHit = isHit,
+        isAttacking = isAttacking,
+        idleWave = idleWave,
+        scale = scale,
     )
-    drawLine(
-        color = armor,
-        start = Offset(center.x + 9f * s, center.y + 10f * s + bob),
-        end = Offset(center.x + 16f * s, center.y + 38f * s),
-        strokeWidth = 10f * s,
-        cap = StrokeCap.Round,
-    )
-
-    // Imposing Armored Torso + Gold Pauldrons
-    drawRoundRect(
-        color = armor,
-        topLeft = Offset(center.x - 19f * s, center.y - 20f * s + bob),
-        size = Size(38f * s, 32f * s),
-        cornerRadius = CornerRadius(7f * s, 7f * s),
-    )
-    drawRoundRect(
-        color = trim,
-        topLeft = Offset(center.x - 24f * s, center.y - 22f * s + bob),
-        size = Size(13f * s, 14f * s),
-        cornerRadius = CornerRadius(4f * s, 4f * s),
-    )
-    drawRoundRect(
-        color = trim,
-        topLeft = Offset(center.x + 11f * s, center.y - 22f * s + bob),
-        size = Size(13f * s, 14f * s),
-        cornerRadius = CornerRadius(4f * s, 4f * s),
-    )
-    // Glowing Villain Core
-    drawCircle(color = RangerCrimson, radius = 5.5f * s, center = Offset(center.x, center.y - 6f * s + bob))
-
-    // Horned General Helm
-    val head = Offset(center.x - 2f * s, center.y - 34f * s + bob)
-    drawOval(
-        color = trim,
-        topLeft = Offset(head.x - 14f * s, head.y - 13f * s),
-        size = Size(28f * s, 25f * s),
-    )
-    // Twin Swept Horns
-    val hornL = Path().apply {
-        moveTo(head.x - 10f * s, head.y - 8f * s)
-        lineTo(head.x - 22f * s, head.y - 24f * s)
-        lineTo(head.x - 2f * s, head.y - 12f * s)
-        close()
-    }
-    val hornR = Path().apply {
-        moveTo(head.x + 10f * s, head.y - 8f * s)
-        lineTo(head.x + 22f * s, head.y - 24f * s)
-        lineTo(head.x + 2f * s, head.y - 12f * s)
-        close()
-    }
-    drawPath(hornL, color = Color(0xFF1A1D24))
-    drawPath(hornR, color = Color(0xFF1A1D24))
-    // Glowing Crimson Visor Slit
-    drawRoundRect(
-        color = DangerRed,
-        topLeft = Offset(head.x - 12f * s, head.y - 4f * s),
-        size = Size(16f * s, 5f * s),
-        cornerRadius = CornerRadius(2f * s, 2f * s),
-    )
-
-    // Heavy Broadsword facing left
-    val hand = Offset(center.x - 22f * s + swing * 0.4f, center.y - 2f * s + bob)
-    val tip = Offset(hand.x - 26f * s + swing * 0.5f, hand.y - 28f * s)
-    drawLine(color = RangerCrimson.copy(alpha = 0.5f), start = hand, end = tip, strokeWidth = 10f * s, cap = StrokeCap.Round)
-    drawLine(color = Color(0xFFFFD54F), start = hand, end = tip, strokeWidth = 4.5f * s, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawVillainBossOverlord(
@@ -657,85 +588,15 @@ private fun DrawScope.drawVillainBossOverlord(
     idleWave: Float,
     scale: Float,
 ) {
-    val s = scale * 1.18f * (if (isHit) 1.06f else 1f)
-    val hoverY = sin(idleWave * PI).toFloat() * 5.5f * s
-    val body = if (isHit) Color.White else unit.primaryColor
-    val darkAura = ShadowViolet.copy(alpha = 0.35f)
-
-    // Menacing floating dark energy aura ring behind Boss
-    drawCircle(
-        color = darkAura,
-        radius = 34f * s,
-        center = Offset(center.x, center.y - 8f * s + hoverY),
-    )
-    drawCircle(
-        color = RangerCrimson.copy(alpha = 0.65f),
-        radius = 36f * s,
-        center = Offset(center.x, center.y - 8f * s + hoverY),
-        style = Stroke(width = 2.5f * s),
-    )
-
-    // Flowing Overlord Robe / Cloak
-    val cloak = Path().apply {
-        moveTo(center.x - 16f * s, center.y - 18f * s + hoverY)
-        lineTo(center.x + 18f * s, center.y - 18f * s + hoverY)
-        lineTo(center.x + 26f * s, center.y + 34f * s + hoverY * 0.4f)
-        lineTo(center.x - 22f * s, center.y + 34f * s + hoverY * 0.4f)
-        close()
-    }
-    drawPath(cloak, color = body)
-    drawPath(cloak, color = Color(0xFF1A0F24), style = Stroke(width = 2f * s))
-
-    // Chrome Rib-Plate Armor Accent (Lord Zedd / Overlord aesthetic)
-    for (rib in 0..2) {
-        val ry = center.y - 10f * s + rib * 8f * s + hoverY
-        drawLine(
-            color = Color(0xFFE0E6EE),
-            start = Offset(center.x - 13f * s, ry),
-            end = Offset(center.x + 13f * s, ry),
-            strokeWidth = 3f * s,
-            cap = StrokeCap.Round,
-        )
-    }
-
-    // Crowned Overlord Head + Glowing Visor
-    val head = Offset(center.x - 2f * s, center.y - 32f * s + hoverY)
-    drawCircle(color = Color(0xFFD5DCE6), radius = 14f * s, center = head)
-    val crown = Path().apply {
-        moveTo(head.x - 14f * s, head.y - 8f * s)
-        lineTo(head.x - 18f * s, head.y - 24f * s)
-        lineTo(head.x - 5f * s, head.y - 14f * s)
-        lineTo(head.x, head.y - 28f * s)
-        lineTo(head.x + 6f * s, head.y - 14f * s)
-        lineTo(head.x + 18f * s, head.y - 24f * s)
-        lineTo(head.x + 14f * s, head.y - 8f * s)
-        close()
-    }
-    drawPath(crown, color = MorphinGold)
-    drawRect(
-        color = DangerRed,
-        topLeft = Offset(head.x - 12f * s, head.y - 3f * s),
-        size = Size(16f * s, 5f * s),
-    )
-
-    // Iconic Z-Scepter / Dark Staff
-    val staffX = center.x - 26f * s + if (isAttacking) -16f * s else 0f
-    drawLine(
-        color = Color(0xFFCFD8DC),
-        start = Offset(staffX, center.y + 28f * s + hoverY),
-        end = Offset(staffX - 4f * s, center.y - 34f * s + hoverY),
-        strokeWidth = 4.5f * s,
-        cap = StrokeCap.Round,
-    )
-    drawCircle(
-        color = RangerCrimson.copy(alpha = 0.65f),
-        radius = 11f * s,
-        center = Offset(staffX - 4f * s, center.y - 36f * s + hoverY),
-    )
-    drawCircle(
-        color = MorphinGold,
-        radius = 5.5f * s,
-        center = Offset(staffX - 4f * s, center.y - 36f * s + hoverY),
+    drawOptionBEnemyUnitSprite(
+        center = center,
+        unit = unit,
+        tierScale = 1.18f,
+        isBossVisual = true,
+        isHit = isHit,
+        isAttacking = isAttacking,
+        idleWave = idleWave,
+        scale = scale,
     )
 }
 
@@ -808,10 +669,26 @@ fun ZordArtPreview(
         label = "zordPreviewWave",
     )
 
+    val scope = rememberCoroutineScope()
+    var flourishActive by remember(zordId, formId) { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+
     Canvas(
-        modifier = modifier.semantics {
-            contentDescription = "$zordName animated mecha sprite"
-        },
+        modifier = modifier
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    scope.launch {
+                        flourishActive = true
+                        delay(520)
+                        flourishActive = false
+                    }
+                },
+            )
+            .semantics {
+                contentDescription = "$zordName animated Option B mecha sprite"
+            },
     ) {
         val w = size.width
         val h = size.height
@@ -821,7 +698,7 @@ fun ZordArtPreview(
         // Glowing hangar floor pad
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(accentColor.copy(alpha = 0.36f), Color.Transparent),
+                colors = listOf(accentColor.copy(alpha = if (flourishActive) 0.55f else 0.36f), Color.Transparent),
                 center = Offset(center.x, center.y + 52f * s),
                 radius = 66f * s,
             ),
@@ -829,7 +706,7 @@ fun ZordArtPreview(
             size = Size(132f * s, 28f * s),
         )
         drawOval(
-            color = accentColor.copy(alpha = 0.72f),
+            color = accentColor.copy(alpha = if (flourishActive) 0.95f else 0.72f),
             topLeft = Offset(center.x - 52f * s, center.y + 44f * s),
             size = Size(104f * s, 16f * s),
             style = Stroke(width = 2f * s),
@@ -841,7 +718,7 @@ fun ZordArtPreview(
             primaryColor = primaryColor,
             accentColor = accentColor,
             isHit = false,
-            isAttacking = false,
+            isAttacking = flourishActive,
             idleWave = idleWave,
             scale = s,
             formId = formId,

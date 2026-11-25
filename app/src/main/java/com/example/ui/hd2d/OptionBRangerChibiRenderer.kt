@@ -1,0 +1,853 @@
+package com.example.ui.hd2d
+
+import androidx.compose.ui.graphics.toArgb
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Exact **Option B — Classic 90s Arcade Chibi** 96×96 HD pixel-art Ranger sprite rasterizer
+ * (and 64×64 sculpted helmet portrait rasterizer).
+ *
+ * Faithfully reproduces every artistic hallmark of the approved Option B prototype (`option_b.png`):
+ * - Oversized 3/4-turned sculpted chibi helmet (~48% total height) with 4-tone cel shading,
+ *   sculpted brow/animal eyes/crests, silver toothed jaw trim, glossy curved black visor with
+ *   electric-cyan specular reflection, and silver pixel-shaded mouthpiece with sculpted lips.
+ * - Compact athletic chibi torso (~22% height) with crisp high-res season chest emblem/armor
+ *   and white Morpher belt with metallic silver frame & gold Power Coin buckle.
+ * - Oversized Pocket-Fighter style cuffed white gloved fists (curled fingers & knuckles,
+ *   patterned wrist cuffs — viewer-left gripping full-scale signature weapon, viewer-right raised in guard).
+ * - Wide planted arcade stance legs & chunky flared white cuffed boots with diamond/season trim.
+ * - Crisp 2-pixel ink-black (`#05070C`) morphological outlines separating every anatomical layer.
+ */
+object OptionBRangerChibiRenderer {
+
+    const val SPRITE_SIZE = 96
+    const val PORTRAIT_SIZE = 64
+
+    /**
+     * Renders a full-body 96×96 Option B Classic 90s Arcade Chibi Ranger frame into a pure-Kotlin
+     * [OptionBPixelCanvas] (directly testable on JVM and cached into [ImageBitmap] at runtime).
+     */
+    fun renderRangerSpriteCanvas(
+        spec: Hd2dRangerVisualSpec,
+        frame: AnimFrameSpec,
+        category: RangerAnimCategory,
+        victoryVariant: Hd2dVictoryPoseVariant,
+        isHit: Boolean,
+        isAttacking: Boolean,
+        flutterPhase: Int,
+    ): OptionBPixelCanvas {
+        val canvas = OptionBPixelCanvas(SPRITE_SIZE, SPRITE_SIZE)
+        val isDefeat = category == RangerAnimCategory.DEFEAT
+        val isVictory = category == RangerAnimCategory.VICTORY
+        val isGuard = category == RangerAnimCategory.DEFENSIVE_REACTION
+        val pal = OptionBPackedPalette.from(spec.palette, isHit = isHit, isDefeat = isDefeat)
+
+        // Translate coarse AnimFrameSpec offsets into 96×96 pixel coordinates
+        val bobY = if (isDefeat) 6 else (frame.bodyOffsetY * 2.2f).roundToInt().coerceIn(-6, 5)
+        val leanX = (frame.torsoLeanPx * 2).coerceIn(-6, 6)
+        val headShiftX = leanX + (frame.headTiltPx * 2).coerceIn(-4, 4)
+        val stride = (frame.legStridePx * 2).coerceIn(-4, 6)
+
+        // Reusable temporary layer for crisp per-limb morphological outlining!
+        val layer = OptionBPixelCanvas(SPRITE_SIZE, SPRITE_SIZE)
+
+        // --- LAYER 1: Flowing Cape / Ninja Scarf (behind body) ---
+        if (spec.capeStyle != Hd2dCapeStyle.NONE) {
+            layer.clear()
+            drawCapeLayer(layer, spec.capeStyle, pal, bobY, leanX, flutterPhase)
+            canvas.blitWithOutline(layer, pal.outline, outlineThickness = 1)
+        }
+
+        // --- LAYER 2: Wide Planted Legs & Chunky White Cuffed Arcade Boots (y = 64..92) ---
+        layer.clear()
+        drawLegsAndBootsLayer(layer, spec, pal, bobY, leanX, stride, isDefeat)
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 2)
+
+        // --- LAYER 3: Compact Athletic Chibi Torso, Season Chest Armor & Morpher Belt (y = 46..68) ---
+        layer.clear()
+        drawTorsoAndBeltLayer(layer, spec, pal, bobY, leanX)
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 1)
+
+        // --- LAYER 4: Viewer-Left Weapon Arm + Full-Scale Detailed Signature Pixel Weapon ---
+        val weaponHandX = (25 + leanX + (if (isAttacking) 12 else frame.frontArmDx * 2)).coerceIn(16, 48)
+        val weaponHandY = (60 + bobY + (if (isVictory) -8 else frame.frontArmDy * 2)).coerceIn(44, 72)
+
+        // 4A. Upper weapon arm & forearm sleeve connecting shoulder to gripping fist
+        layer.clear()
+        drawWeaponArmLayer(layer, spec, pal, shoulderX = 39 + leanX, shoulderY = 53 + bobY, handX = weaponHandX, handY = weaponHandY)
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 1)
+
+        // 4B. Full-scale Option B Signature Pixel Weapon (exact option_b.png Power Sword / 42 weapons!)
+        layer.clear()
+        drawOptionBSignatureWeaponLayer(
+            layer = layer,
+            handX = weaponHandX,
+            handY = weaponHandY,
+            weaponStyle = spec.weaponStyle,
+            pal = pal,
+            isAttacking = isAttacking,
+            weaponSwingStep = frame.weaponSwingStep,
+            isDefeat = isDefeat,
+        )
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 1)
+
+        // 4C. Oversized Cuffed White Weapon-Gripping Fist wrapped over the weapon grip!
+        layer.clear()
+        drawGrippingFistLayer(layer, weaponHandX, weaponHandY, spec, pal)
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 1)
+
+        // --- LAYER 5: Raised Viewer-Right Pocket-Fighter Guard Fist (x = 70..87, y = 41..61) ---
+        val guardFistX = when {
+            isGuard -> 63 + leanX
+            isVictory && victoryVariant == Hd2dVictoryPoseVariant.LEADER_SALUTE -> 80 + leanX
+            isAttacking -> 75 + leanX
+            else -> (79 + leanX + frame.backArmDx * 2).coerceIn(66, 85)
+        }
+        val guardFistY = when {
+            isGuard -> 54 + bobY
+            isVictory && victoryVariant == Hd2dVictoryPoseVariant.LEADER_SALUTE -> 38 + bobY
+            isVictory && victoryVariant == Hd2dVictoryPoseVariant.DUAL_STRIKE -> 42 + bobY
+            isDefeat -> 66 + bobY
+            else -> (50 + bobY + frame.backArmDy * 2).coerceIn(38, 64)
+        }
+        layer.clear()
+        drawRaisedGuardArmAndFistLayer(
+            layer = layer,
+            spec = spec,
+            pal = pal,
+            shoulderX = 64 + leanX,
+            shoulderY = 53 + bobY,
+            fistX = guardFistX,
+            fistY = guardFistY,
+        )
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 2)
+
+        // --- LAYER 6: HUGE SCULPTED 3/4 CHIBI HELMET (~48% sprite height, matches option_b.png!) ---
+        layer.clear()
+        drawSculptedOptionBHelmet(
+            layer = layer,
+            cx = 52 + headShiftX,
+            cy = 27 + bobY,
+            rx = 21.5f,
+            ry = 20.5f,
+            spec = spec,
+            pal = pal,
+            glintShift = 0,
+        )
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 2)
+
+        return canvas
+    }
+
+    /**
+     * Renders a crisp 64×64 zoomed **Option B Sculpted Helmet Portrait** using the exact same
+     * helmet geometry so Roster cards, Squad slots, Command screen, Codex, and Battle decks
+     * match the full-body Option B Ranger sprite 1-to-1.
+     */
+    fun renderHelmetPortraitCanvas(
+        spec: Hd2dRangerVisualSpec,
+        locked: Boolean = false,
+        glintPhase: Float = 0.35f,
+    ): OptionBPixelCanvas {
+        val canvas = OptionBPixelCanvas(PORTRAIT_SIZE, PORTRAIT_SIZE)
+        val pal = if (locked) {
+            OptionBPackedPalette(
+                highlight = 0xFF6B7482.toInt(),
+                base = 0xFF424854.toInt(),
+                midShadow = 0xFF282D36.toInt(),
+                deepShadow = 0xFF161920.toInt(),
+                outline = OPTION_B_INK_ARGB,
+                trim = 0xFF848D9B.toInt(),
+                trimHighlight = 0xFF9EA7B5.toInt(),
+                visorDark = OPTION_B_VISOR_BLACK,
+                visorGlint = 0xFF64748B.toInt(),
+                mouthHi = 0xFF9EA7B5.toInt(),
+                mouthMid = 0xFF6B7482.toInt(),
+                mouthShadow = 0xFF3E4552.toInt(),
+                weaponBlade = 0xFF848D9B.toInt(),
+                weaponGlow = 0xFF64748B.toInt(),
+            )
+        } else {
+            OptionBPackedPalette.from(spec.palette)
+        }
+
+        val glintShift = ((glintPhase - 0.35f) * 6f).roundToInt().coerceIn(-3, 3)
+        val layer = OptionBPixelCanvas(PORTRAIT_SIZE, PORTRAIT_SIZE)
+        drawSculptedOptionBHelmet(
+            layer = layer,
+            cx = 32,
+            cy = 33,
+            rx = 23.0f,
+            ry = 22.0f,
+            spec = spec,
+            pal = pal,
+            glintShift = glintShift,
+        )
+        canvas.blitWithOutline(layer, pal.outline, outlineThickness = 2)
+        return canvas
+    }
+
+    // =========================================================================================
+    // LAYER 1: CAPES & SCARVES
+    // =========================================================================================
+    private fun drawCapeLayer(
+        layer: OptionBPixelCanvas,
+        capeStyle: Hd2dCapeStyle,
+        pal: OptionBPackedPalette,
+        bobY: Int,
+        leanX: Int,
+        flutter: Int,
+    ) {
+        val sway = (flutter - 1) * 3
+        when (capeStyle) {
+            Hd2dCapeStyle.NINJA_SCARF -> {
+                val xs = intArrayOf(40 + leanX, 24 + leanX + sway, 14 + leanX + sway, 22 + leanX, 39 + leanX)
+                val ys = intArrayOf(48 + bobY, 47 + bobY + sway / 2, 56 + bobY + sway, 60 + bobY, 55 + bobY)
+                layer.fillPolygon(xs, ys, OPTION_B_WHITE_MID)
+                layer.drawLine(38 + leanX, 50 + bobY, 18 + leanX + sway, 55 + bobY + sway, OPTION_B_WHITE_SHADE, 2)
+            }
+            Hd2dCapeStyle.MYSTIC_CAPE, Hd2dCapeStyle.SOLARIS_CAPE -> {
+                val mainCol = if (capeStyle == Hd2dCapeStyle.SOLARIS_CAPE) pal.trim else OPTION_B_GOLD_MID
+                val hiCol = if (capeStyle == Hd2dCapeStyle.SOLARIS_CAPE) pal.highlight else OPTION_B_GOLD_HI
+                val xs = intArrayOf(38 + leanX, 66 + leanX, 78 + leanX + sway, 68 + leanX + sway, 26 + leanX + sway)
+                val ys = intArrayOf(49 + bobY, 49 + bobY, 84 + bobY, 88 + bobY, 85 + bobY)
+                layer.fillPolygon(xs, ys, mainCol)
+                layer.drawLine(44 + leanX, 53 + bobY, 34 + leanX + sway, 82 + bobY, hiCol, 2)
+                layer.drawLine(60 + leanX, 53 + bobY, 70 + leanX + sway, 82 + bobY, hiCol, 2)
+            }
+            Hd2dCapeStyle.NONE -> {}
+        }
+    }
+
+    // =========================================================================================
+    // LAYER 2: WIDE PLANTED STANCE LEGS & CHUNKY WHITE CUFFED ARCADE BOOTS
+    // =========================================================================================
+    private fun drawLegsAndBootsLayer(
+        layer: OptionBPixelCanvas,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        bobY: Int,
+        leanX: Int,
+        stride: Int,
+        isDefeat: Boolean,
+    ) {
+        val hipY = 66 + bobY
+        val leftHipX = 45 + leanX
+        val rightHipX = 58 + leanX
+        val leftKneeX = (36 + leanX - stride / 2).coerceIn(28, 42)
+        val rightKneeX = (66 + leanX + stride / 2).coerceIn(60, 74)
+        val kneeY = if (isDefeat) 79 else 76 + bobY / 2
+
+        // Muscular chibi thighs connecting pelvis to flared boot cuffs
+        layer.fillShadedCapsule(leftHipX.toFloat(), hipY.toFloat(), leftKneeX.toFloat(), kneeY.toFloat(), 5.6f, pal.base, pal.midShadow, pal.deepShadow)
+        layer.fillShadedCapsule(rightHipX.toFloat(), hipY.toFloat(), rightKneeX.toFloat(), kneeY.toFloat(), 5.6f, pal.highlight, pal.base, pal.midShadow)
+        // Pelvis bridge
+        layer.fillEllipse(51.5f + leanX, hipY.toFloat(), 9.5f, 4.5f, pal.base)
+
+        val cuffPatternCol = if (spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD) OPTION_B_GOLD_MID else pal.base
+        val cuffTrimHi = if (spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD) OPTION_B_GOLD_HI else pal.highlight
+
+        // Left oversized flared white cuffed boot (pointing left-down like option_b.png!)
+        drawChunkyArcadeBoot(
+            layer = layer,
+            topCx = leftKneeX,
+            topY = kneeY - 1,
+            toeDir = -1,
+            cuffPatternCol = cuffPatternCol,
+            cuffTrimHi = cuffTrimHi,
+        )
+        // Right oversized flared white cuffed boot (pointing right-down like option_b.png!)
+        drawChunkyArcadeBoot(
+            layer = layer,
+            topCx = rightKneeX,
+            topY = kneeY - 1,
+            toeDir = 1,
+            cuffPatternCol = cuffPatternCol,
+            cuffTrimHi = cuffTrimHi,
+        )
+    }
+
+    private fun drawChunkyArcadeBoot(
+        layer: OptionBPixelCanvas,
+        topCx: Int,
+        topY: Int,
+        toeDir: Int,
+        cuffPatternCol: Int,
+        cuffTrimHi: Int,
+    ) {
+        val cuffW = 8
+        val ankleY = topY + 10
+        val footY = topY + 15
+        // 1. Flared white boot cuff
+        val cuffXs = intArrayOf(topCx - cuffW, topCx + cuffW, topCx + cuffW - 1, topCx - cuffW + 1)
+        val cuffYs = intArrayOf(topY, topY, ankleY, ankleY)
+        layer.fillPolygon(cuffXs, cuffYs, OPTION_B_WHITE_HI)
+        // Subtle blue-grey shadow on inner cuff edge
+        layer.fillRect(topCx - cuffW + 1, topY + 1, 3, 9, OPTION_B_WHITE_SHADE)
+        // Crisp ink line across top rim of boot cuff
+        layer.drawLine(topCx - cuffW, topY, topCx + cuffW, topY, OPTION_B_INK_ARGB, 1)
+
+        // Iconic MMPR / Arcade repeating diamond band on the white boot cuff!
+        val midCuffY = topY + 5
+        layer.fillDiamond(topCx - 4, midCuffY, 3, 3, cuffPatternCol)
+        layer.fillDiamond(topCx + 3, midCuffY, 3, 3, cuffPatternCol)
+        layer.setPx(topCx - 4, midCuffY - 1, cuffTrimHi)
+        layer.setPx(topCx + 3, midCuffY - 1, cuffTrimHi)
+
+        // 2. Chunky rounded white arcade boot foot & toe dome
+        val toeCx = topCx + toeDir * 5
+        layer.fillEllipse(toeCx.toFloat(), footY.toFloat(), 11.0f, 5.4f, OPTION_B_WHITE_HI)
+        // Lower blue-grey shaded curve & sole shadow
+        layer.fillEllipse(toeCx.toFloat(), (footY + 2).toFloat(), 10.2f, 3.2f, OPTION_B_WHITE_SHADE)
+        layer.fillRect(toeCx - 10, footY + 3, 20, 2, OPTION_B_WHITE_DEEP)
+        // Bright white top-toe highlight
+        layer.fillEllipse((toeCx + toeDir * 2).toFloat(), (footY - 2).toFloat(), 5.5f, 2.0f, OPTION_B_WHITE_HI)
+        // Crisp ankle crease line
+        layer.drawLine(topCx - 6, ankleY, topCx + 6, ankleY, OPTION_B_INK_ARGB, 1)
+    }
+
+    // =========================================================================================
+    // LAYER 3: COMPACT ATHLETIC CHIBI TORSO, SEASON CHEST EMBLEM & MORPHER BELT
+    // =========================================================================================
+    private fun drawTorsoAndBeltLayer(
+        layer: OptionBPixelCanvas,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        bobY: Int,
+        leanX: Int,
+    ) {
+        val cx = 52 + leanX
+        val topY = 46 + bobY
+        val waistY = 65 + bobY
+
+        // Rounded shoulders & athletic V-tapered chibi torso
+        layer.fillShadedDome(cx - 12f, topY + 6f, 7.2f, 6.2f, pal.highlight, pal.base, pal.midShadow, pal.deepShadow)
+        layer.fillShadedDome(cx + 12f, topY + 6f, 7.2f, 6.2f, pal.highlight, pal.base, pal.midShadow, pal.deepShadow)
+
+        val torsoXs = intArrayOf(cx - 15, cx + 15, cx + 11, cx - 11)
+        val torsoYs = intArrayOf(topY + 2, topY + 2, waistY + 2, waistY + 2)
+        layer.fillPolygon(torsoXs, torsoYs, pal.base)
+        // Left-side rib shadow + right-side arcade highlight
+        layer.fillPolygon(
+            intArrayOf(cx - 15, cx - 8, cx - 6, cx - 11),
+            intArrayOf(topY + 2, topY + 2, waistY + 1, waistY + 2),
+            pal.midShadow,
+        )
+        layer.fillPolygon(
+            intArrayOf(cx + 9, cx + 15, cx + 11, cx + 7),
+            intArrayOf(topY + 2, topY + 2, waistY + 1, waistY + 1),
+            pal.highlight,
+        )
+
+        // Crisp High-Res Season Chest Emblem / Armored Shield!
+        val chestY = topY + 9
+        when (spec.chestStyle) {
+            Hd2dChestStyle.MMPR_DIAMOND -> {
+                // EXACT Option B MMPR White Chest Diamonds (center diamond + left/right half diamonds!)
+                layer.fillDiamond(cx, chestY, 7, 6, OPTION_B_WHITE_HI)
+                layer.fillDiamond(cx - 10, chestY, 4, 5, OPTION_B_WHITE_MID)
+                layer.fillDiamond(cx + 10, chestY, 4, 5, OPTION_B_WHITE_HI)
+                // Soft blue-grey cloth fold along lower chest edge
+                layer.drawLine(cx - 5, chestY + 2, cx, chestY + 5, OPTION_B_WHITE_SHADE, 1)
+                layer.drawLine(cx + 5, chestY + 2, cx, chestY + 5, OPTION_B_WHITE_SHADE, 1)
+            }
+            Hd2dChestStyle.DRAGON_SHIELD -> {
+                // Iconic Golden Dragon Shield Harness over shoulders & chest!
+                val shieldXs = intArrayOf(cx - 17, cx + 17, cx + 13, cx, cx - 13)
+                val shieldYs = intArrayOf(topY + 1, topY + 1, chestY + 2, chestY + 8, chestY + 2)
+                layer.fillPolygon(shieldXs, shieldYs, OPTION_B_GOLD_MID)
+                layer.drawLine(cx - 15, topY + 2, cx + 15, topY + 2, OPTION_B_GOLD_HI, 2)
+                layer.drawLine(cx - 12, chestY + 2, cx, chestY + 7, OPTION_B_GOLD_SHADE, 2)
+                layer.drawLine(cx + 12, chestY + 2, cx, chestY + 7, OPTION_B_GOLD_SHADE, 2)
+                layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.WHITE_TIGER_SHIELD -> {
+                val shieldXs = intArrayOf(cx - 16, cx + 16, cx + 12, cx, cx - 12)
+                val shieldYs = intArrayOf(topY + 1, topY + 1, chestY + 2, chestY + 8, chestY + 2)
+                layer.fillPolygon(shieldXs, shieldYs, 0xFF1A1E28.toInt())
+                layer.drawLine(cx - 15, topY + 2, cx + 15, topY + 2, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx - 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx + 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
+                layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.SAMURAI_SHIELD -> {
+                val shieldXs = intArrayOf(cx - 16, cx + 16, cx + 12, cx, cx - 12)
+                val shieldYs = intArrayOf(topY + 1, topY + 1, chestY + 2, chestY + 8, chestY + 2)
+                layer.fillPolygon(shieldXs, shieldYs, OPTION_B_GOLD_MID)
+                layer.fillPolygon(
+                    intArrayOf(cx - 11, cx + 11, cx + 8, cx, cx - 8),
+                    intArrayOf(topY + 3, topY + 3, chestY + 1, chestY + 5, chestY + 1),
+                    0xFF14532D.toInt(),
+                )
+                layer.fillDiamond(cx, chestY, 3, 3, 0xFF69F0AE.toInt())
+            }
+            Hd2dChestStyle.ZEO_KING_SHIELD, Hd2dChestStyle.SOLARIS_PLATE -> {
+                val shieldXs = intArrayOf(cx - 15, cx + 15, cx + 11, cx, cx - 11)
+                val shieldYs = intArrayOf(topY + 1, topY + 1, chestY + 2, chestY + 8, chestY + 2)
+                layer.fillPolygon(shieldXs, shieldYs, OPTION_B_GOLD_MID)
+                layer.fillDiamond(cx, chestY, 5, 4, OPTION_B_GOLD_HI)
+                layer.fillDiamond(cx, chestY, 2, 2, OPTION_B_WHITE_HI)
+            }
+            Hd2dChestStyle.DINO_CHEVRON -> {
+                layer.fillPolygon(
+                    intArrayOf(cx - 12, cx + 12, cx, cx - 8),
+                    intArrayOf(topY + 4, topY + 4, chestY + 6, topY + 4),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.fillDiamond(cx, chestY, 5, 4, pal.trim)
+            }
+            Hd2dChestStyle.SPD_BADGE -> {
+                layer.fillRect(cx - 11, topY + 3, 9, 11, OPTION_B_INK_ARGB)
+                layer.fillRect(cx + 2, topY + 4, 8, 9, OPTION_B_WHITE_HI)
+                layer.fillRect(cx + 4, topY + 6, 4, 5, CyberCyan.toArgb())
+            }
+            Hd2dChestStyle.SHADOW_CHEST -> {
+                layer.fillRect(cx - 11, topY + 3, 22, 10, 0xFF0A1424.toInt())
+                layer.drawLine(cx - 11, topY + 4, cx + 11, topY + 4, CyberCyan.toArgb(), 2)
+                layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_MID)
+            }
+            Hd2dChestStyle.NINJA_SASH -> {
+                layer.drawLine(cx - 11, topY + 3, cx + 10, waistY - 2, OPTION_B_GOLD_MID, 4)
+                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 4.0f, 4.0f, OPTION_B_WHITE_HI)
+                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 2.2f, 2.2f, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.MYSTIC_RUNE -> {
+                layer.drawLine(cx - 9, topY + 5, cx + 9, topY + 5, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx, topY + 4, cx, waistY - 3, OPTION_B_GOLD_MID, 2)
+                layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.IN_SPACE_STRIPES -> {
+                val cols = intArrayOf(
+                    RangerCrimson.toArgb(),
+                    0xFF141822.toInt(),
+                    0xFF2196F3.toInt(),
+                    0xFFFFD54F.toInt(),
+                    0xFFF06292.toInt(),
+                )
+                layer.fillRect(cx - 11, topY + 4, 22, 9, OPTION_B_WHITE_HI)
+                cols.forEachIndexed { idx, col ->
+                    layer.fillRect(cx - 10 + idx * 4, topY + 6, 3, 6, col)
+                }
+            }
+            Hd2dChestStyle.SILVER_SPACE_ARMOR -> {
+                layer.fillRect(cx - 12, topY + 3, 24, 11, OPTION_B_GOLD_MID)
+                layer.fillRect(cx - 9, topY + 5, 18, 7, 0xFF141822.toInt())
+                layer.fillDiamond(cx, chestY, 4, 3, CyberCyan.toArgb())
+            }
+            Hd2dChestStyle.NINJOR_ARMOR -> {
+                layer.fillRect(cx - 13, topY + 3, 26, 11, OPTION_B_GOLD_MID)
+                layer.fillRect(cx - 8, topY + 5, 16, 7, pal.trim)
+                layer.fillDiamond(cx, chestY, 4, 3, CyberCyan.toArgb())
+            }
+            Hd2dChestStyle.AQUITIAN_SHINOBI -> {
+                val wrap = if (spec.rangerId == "alien_white") 0xFF1E2430.toInt() else OPTION_B_WHITE_HI
+                layer.drawLine(cx - 11, topY + 3, cx + 9, waistY - 2, wrap, 4)
+                layer.drawLine(cx + 11, topY + 3, cx - 9, waistY - 2, wrap, 4)
+                layer.fillDiamond(cx, chestY, 3, 3, OPTION_B_GOLD_MID)
+            }
+            Hd2dChestStyle.JUNGLE_WOLF_GI -> {
+                layer.fillPolygon(
+                    intArrayOf(cx - 12, cx + 12, cx + 9, cx - 9),
+                    intArrayOf(topY + 3, topY + 3, waistY - 2, waistY - 2),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.fillDiamond(cx, chestY, 5, 4, 0xFF7C3AED.toInt())
+            }
+        }
+
+        // Alternate Suit Form Overlays (SWAT vest, shoulder spikes)
+        if (spec.hasSwatTacticalVest) {
+            layer.fillRect(cx - 12, topY + 3, 24, 12, 0xFF263238.toInt())
+            layer.fillRect(cx - 10, topY + 5, 20, 8, 0xFF37474F.toInt())
+            layer.fillRect(cx - 3, topY + 7, 6, 4, OPTION_B_GOLD_MID)
+        }
+        if (spec.hasShoulderSpikes) {
+            layer.fillDiamond(cx - 16, topY + 3, 4, 4, OPTION_B_GOLD_HI)
+            layer.fillDiamond(cx + 16, topY + 3, 4, 4, OPTION_B_GOLD_HI)
+        }
+
+        // --- Crisp White Morpher Belt + Silver Frame + Gleaming Gold Power Coin Buckle ---
+        val beltY = waistY - 4
+        layer.fillRect(cx - 12, beltY, 24, 6, OPTION_B_WHITE_HI)
+        layer.fillRect(cx - 12, beltY + 4, 24, 2, OPTION_B_WHITE_SHADE)
+        layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_INK_ARGB, 1)
+        layer.drawLine(cx - 12, beltY + 6, cx + 12, beltY + 6, OPTION_B_INK_ARGB, 1)
+        // Metallic Silver Morpher Buckle
+        layer.fillRoundRect(cx - 6, beltY - 1, 13, 8, 2, OPTION_B_INK_ARGB)
+        layer.fillRoundRect(cx - 5, beltY, 11, 6, 1, OPTION_B_SILVER_HI)
+        layer.fillRect(cx - 4, beltY + 4, 9, 2, OPTION_B_SILVER_SHADE)
+        // Circular Gold Power Coin Emblem inside buckle!
+        layer.fillEllipse(cx + 0.5f, beltY + 3f, 3.0f, 2.8f, OPTION_B_GOLD_MID)
+        layer.fillEllipse(cx.toFloat(), beltY + 2.4f, 1.6f, 1.5f, OPTION_B_GOLD_HI)
+    }
+
+    // =========================================================================================
+    // LAYER 4 & 5: OVERSIZED POCKET-FIGHTER CUFFED WHITE FISTS
+    // =========================================================================================
+    private fun drawWeaponArmLayer(
+        layer: OptionBPixelCanvas,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        shoulderX: Int,
+        shoulderY: Int,
+        handX: Int,
+        handY: Int,
+    ) {
+        val elbowX = (shoulderX + handX) / 2 + 2
+        val elbowY = (shoulderY + handY) / 2 + 3
+        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.5f, pal.highlight, pal.base, pal.deepShadow)
+        // White cuffed gauntlet forearm with diamond cuff pattern
+        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), handX.toFloat(), handY.toFloat(), 4.8f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
+        val cuffCol = if (spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim) OPTION_B_GOLD_MID else pal.base
+        layer.fillDiamond((elbowX + handX) / 2, (elbowY + handY) / 2, 3, 3, cuffCol)
+    }
+
+    private fun drawGrippingFistLayer(
+        layer: OptionBPixelCanvas,
+        handX: Int,
+        handY: Int,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+    ) {
+        // Chunky rounded white arcade glove gripping the weapon hilt (4 stacked knuckles + thumb!)
+        layer.fillEllipse(handX.toFloat(), handY.toFloat(), 6.8f, 6.4f, OPTION_B_WHITE_HI)
+        layer.fillEllipse(handX - 1f, handY + 2f, 6.0f, 4.4f, OPTION_B_WHITE_SHADE)
+        // Individual curled gloved fingers wrapping across hilt
+        for (i in 0..2) {
+            val fy = handY - 3 + i * 3
+            layer.fillEllipse(handX - 1.5f, fy.toFloat(), 3.6f, 1.7f, OPTION_B_WHITE_HI)
+            layer.drawLine(handX - 4, fy + 1, handX + 2, fy + 1, OPTION_B_INK_ARGB, 1)
+        }
+        // Cuff accent rim at wrist
+        val cuffCol = if (spec.hasDragonArmorCuffs) OPTION_B_GOLD_MID else pal.base
+        layer.fillRect(handX + 4, handY - 4, 3, 8, cuffCol)
+    }
+
+    private fun drawRaisedGuardArmAndFistLayer(
+        layer: OptionBPixelCanvas,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        shoulderX: Int,
+        shoulderY: Int,
+        fistX: Int,
+        fistY: Int,
+    ) {
+        val elbowX = (shoulderX + fistX) / 2 + 1
+        val elbowY = maxOf(shoulderY, fistY) + 7
+        // Bicep
+        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.6f, pal.highlight, pal.base, pal.midShadow)
+        // Forearm white cuff with diamond pattern (EXACT match to option_b.png!)
+        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), fistX.toFloat(), fistY.toFloat(), 5.4f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
+        val cuffCol = if (spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim) OPTION_B_GOLD_MID else pal.base
+        val midX = (elbowX + fistX) / 2
+        val midY = (elbowY + fistY) / 2 + 1
+        layer.fillDiamond(midX - 2, midY, 3, 3, cuffCol)
+        layer.fillDiamond(midX + 3, midY, 3, 3, cuffCol)
+
+        // OVERSIZED POCKET-FIGHTER RAISED WHITE FIST (x=70..87, y=41..58 in idle!)
+        layer.fillEllipse(fistX.toFloat(), fistY.toFloat(), 8.2f, 7.6f, OPTION_B_WHITE_HI)
+        // Cool blue-grey lower palm shadow
+        layer.fillEllipse(fistX + 1.2f, fistY + 2.4f, 7.2f, 4.8f, OPTION_B_WHITE_SHADE)
+        // Bright white top-left knuckle ridge
+        layer.fillEllipse(fistX - 2.0f, fistY - 3.2f, 4.8f, 2.4f, OPTION_B_WHITE_HI)
+        // Crisp 1px ink lines defining curled arcade knuckles & tucked thumb!
+        layer.drawLine(fistX - 4, fistY - 4, fistX - 4, fistY + 1, OPTION_B_INK_ARGB, 1)
+        layer.drawLine(fistX - 1, fistY - 5, fistX - 1, fistY + 1, OPTION_B_INK_ARGB, 1)
+        layer.drawLine(fistX + 2, fistY - 4, fistX + 2, fistY + 1, OPTION_B_INK_ARGB, 1)
+        // Curled thumb across palm
+        layer.fillEllipse(fistX - 3.5f, fistY + 1.8f, 3.6f, 2.5f, OPTION_B_WHITE_MID)
+        layer.drawLine(fistX - 6, fistY + 1, fistX + 1, fistY + 2, OPTION_B_INK_ARGB, 1)
+    }
+
+    // =========================================================================================
+    // LAYER 6: HUGE SCULPTED OPTION B HELMET (USED BY BOTH 96×96 SPRITE AND 64×64 PORTRAITS!)
+    // =========================================================================================
+    private fun drawSculptedOptionBHelmet(
+        layer: OptionBPixelCanvas,
+        cx: Int,
+        cy: Int,
+        rx: Float,
+        ry: Float,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        glintShift: Int,
+    ) {
+        val sx = rx / 21.5f
+        val sy = ry / 20.5f
+        fun ox(dx: Float): Int = (cx + dx * sx).roundToInt()
+        fun oy(dy: Float): Int = (cy + dy * sy).roundToInt()
+
+        // 1. Optional Upper Horns / Ears / Crown Silhouettes (drawn behind/merged into dome!)
+        when (spec.helmetStyle) {
+            Hd2dHelmetStyle.SPD_SHADOW, Hd2dHelmetStyle.JUNGLE_WOLF -> {
+                // Tall sculpted wolf ears!
+                layer.fillPolygon(
+                    intArrayOf(ox(-15f), ox(-12f), ox(-5f)),
+                    intArrayOf(oy(-12f), oy(-26f), oy(-17f)),
+                    pal.base,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(5f), ox(12f), ox(15f)),
+                    intArrayOf(oy(-17f), oy(-26f), oy(-12f)),
+                    pal.highlight,
+                )
+            }
+            Hd2dHelmetStyle.NINJA_SAMURAI -> {
+                // Swept Gold Samurai Kabuto Crescent Horns!
+                layer.fillPolygon(
+                    intArrayOf(ox(0f), ox(-18f), ox(-6f), ox(6f), ox(18f)),
+                    intArrayOf(oy(-14f), oy(-25f), oy(-18f), oy(-18f), oy(-25f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(2f), oy(-18f), (3 * sx).roundToInt().coerceAtLeast(2), (3 * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_HI)
+            }
+            Hd2dHelmetStyle.NINJA_BEETLE, Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+                // Sculpted gold rhinoceros/stag beetle horn!
+                layer.fillPolygon(
+                    intArrayOf(ox(-2f), ox(6f), ox(10f), ox(1f)),
+                    intArrayOf(oy(-17f), oy(-26f), oy(-23f), oy(-15f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            Hd2dHelmetStyle.TRICERA_HORNS, Hd2dHelmetStyle.MYSTIC_MINOTAUR -> {
+                val hornCol = if (spec.helmetStyle == Hd2dHelmetStyle.TRICERA_HORNS) OPTION_B_WHITE_HI else OPTION_B_GOLD_HI
+                layer.fillPolygon(intArrayOf(ox(-13f), ox(-17f), ox(-7f)), intArrayOf(oy(-14f), oy(-24f), oy(-18f)), hornCol)
+                layer.fillPolygon(intArrayOf(ox(7f), ox(17f), ox(13f)), intArrayOf(oy(-18f), oy(-24f), oy(-14f)), hornCol)
+            }
+            Hd2dHelmetStyle.ZEO_GOLD, Hd2dHelmetStyle.SOLARIS_SUN -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(-8f), ox(0f), ox(8f), ox(12f)),
+                    intArrayOf(oy(-16f), oy(-23f), oy(-25f), oy(-23f), oy(-16f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            else -> {}
+        }
+
+        // 2. Sculpted 4-Tone Cel-Shaded Rounded Dome (exact Option B cranium + jaw contour!)
+        layer.fillShadedDome(
+            cx = cx.toFloat(),
+            cy = cy - 1.0f * sy,
+            rx = rx,
+            ry = ry * 0.96f,
+            highlightArgb = pal.highlight,
+            baseArgb = pal.base,
+            midShadowArgb = pal.midShadow,
+            deepShadowArgb = pal.deepShadow,
+        )
+        // Tapered lower chin curve for authentic 3/4 chibi helmet silhouette
+        layer.fillShadedDome(
+            cx = cx + 2.0f * sx,
+            cy = cy + 6.5f * sy,
+            rx = rx * 0.78f,
+            ry = ry * 0.68f,
+            highlightArgb = pal.highlight,
+            baseArgb = pal.base,
+            midShadowArgb = pal.midShadow,
+            deepShadowArgb = pal.deepShadow,
+        )
+
+        // Glossy upper-right arcade helmet dome specular crescent
+        layer.fillEllipse(cx + 6.5f * sx, cy - 14.0f * sy, 7.5f * sx, 2.3f * sy, pal.highlight)
+        layer.drawLine(ox(2f), oy(-15.5f), ox(12f), oy(-13.5f), OPTION_B_WHITE_HI, 1)
+
+        // 3. Sculpted Season Forehead / Brow / Animal Details!
+        val hasDinoTeeth = spec.helmetStyle == Hd2dHelmetStyle.TYRANNO_CROWN ||
+            spec.helmetStyle == Hd2dHelmetStyle.DRAGON_CREST ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_TYRANNO ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_BRACHIO ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_DRAGO ||
+            spec.helmetStyle == Hd2dHelmetStyle.TRICERA_HORNS
+
+        when (spec.helmetStyle) {
+            Hd2dHelmetStyle.TYRANNO_CROWN -> {
+                // EXACT Option B MMPR Red Tyranno Brow Ridges, Dark Almond Eyes w/ Cyan Glint, & Nostril Dots!
+                // Left sculpted brow ridge & dark eye socket
+                layer.fillCapsule(ox(-13f).toFloat(), oy(-10.5f).toFloat(), ox(-3.5f).toFloat(), oy(-8.0f).toFloat(), 2.2f * sx, pal.highlight)
+                layer.fillEllipse(ox(-8.0f).toFloat(), oy(-8.5f).toFloat(), 4.2f * sx, 2.4f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-6.5f).toFloat(), oy(-8.8f).toFloat(), 1.5f * sx, 1.3f * sy, OPTION_B_CYAN_MID)
+                // Right sculpted brow ridge (3/4 perspective edge)
+                layer.fillCapsule(ox(12.5f).toFloat(), oy(-11.0f).toFloat(), ox(18.0f).toFloat(), oy(-8.5f).toFloat(), 1.8f * sx, pal.highlight)
+                layer.fillEllipse(ox(15.5f).toFloat(), oy(-9.0f).toFloat(), 2.4f * sx, 1.8f * sy, OPTION_B_INK_ARGB)
+                // Central snout bridge contour & twin pixel nostril dots!
+                layer.drawLine(ox(3f), oy(-11f), ox(6f), oy(-3f), pal.deepShadow, 1)
+                layer.drawLine(ox(12f), oy(-11f), ox(13f), oy(-3f), pal.deepShadow, 1)
+                layer.fillEllipse(ox(6.5f).toFloat(), oy(-3.2f).toFloat(), 1.2f * sx, 1.0f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(11.5f).toFloat(), oy(-3.2f).toFloat(), 1.2f * sx, 1.0f * sy, OPTION_B_INK_ARGB)
+            }
+            Hd2dHelmetStyle.DRAGON_CREST -> {
+                // Gold V-Crest & Emerald Forehead Gem
+                layer.fillPolygon(
+                    intArrayOf(ox(-10f), ox(4f), ox(15f), ox(4f)),
+                    intArrayOf(oy(-11f), oy(-5f), oy(-11f), oy(-15f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(4f), oy(-9.5f), (2.6f * sx).roundToInt().coerceAtLeast(2), (3.2f * sy).roundToInt().coerceAtLeast(2), DragonEmerald.toArgb())
+            }
+            Hd2dHelmetStyle.WHITE_TIGER -> {
+                // Gold Tiger Crown + Crimson Jewel + Black Tiger Cheek Stripes
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(4f), ox(14f), ox(4f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-6f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(4f), oy(-10f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), RangerCrimson.toArgb())
+                layer.drawLine(ox(-17f), oy(0f), ox(-11f), oy(2f), OPTION_B_INK_ARGB, 2)
+                layer.drawLine(ox(-16f), oy(5f), ox(-10f), oy(6f), OPTION_B_INK_ARGB, 2)
+            }
+            Hd2dHelmetStyle.CENTURION_VISOR -> {
+                // Iconic Red & Cyan Police Siren Beacons on forehead!
+                layer.fillRoundRect(ox(-9f), oy(-15f), (8 * sx).roundToInt(), (5 * sy).roundToInt(), 2, RangerCrimson.toArgb())
+                layer.fillRoundRect(ox(4f), oy(-15f), (8 * sx).roundToInt(), (5 * sy).roundToInt(), 2, OPTION_B_CYAN_MID)
+            }
+            Hd2dHelmetStyle.SPD_PATROL, Hd2dHelmetStyle.SPD_ENFORCER, Hd2dHelmetStyle.SPD_RECON -> {
+                layer.fillRoundRect(ox(-6f), oy(-13f), (16 * sx).roundToInt(), (5 * sy).roundToInt(), 2, OPTION_B_WHITE_HI)
+                layer.fillRect(ox(-2f), oy(-12f), (8 * sx).roundToInt(), (3 * sy).roundToInt(), OPTION_B_CYAN_MID)
+            }
+            Hd2dHelmetStyle.ASTRO_SPACE, Hd2dHelmetStyle.ASTRO_RED_VISOR, Hd2dHelmetStyle.ASTRO_LUNAR, Hd2dHelmetStyle.ASTRO_SILVER -> {
+                layer.fillRoundRect(ox(-4f), oy(-12f), (14 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_WHITE_HI)
+                layer.fillRect(ox(1f), oy(-11f), (5 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_GOLD_HI)
+            }
+            Hd2dHelmetStyle.ALIEN_WHITE_CRANE, Hd2dHelmetStyle.ALIEN_RED_APE, Hd2dHelmetStyle.ALIEN_BLUE_WOLF,
+            Hd2dHelmetStyle.ALIEN_YELLOW_BEAR, Hd2dHelmetStyle.ALIEN_BLACK_FROG,
+            -> {
+                val bandCol = if (spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE) OPTION_B_INK_ARGB else OPTION_B_WHITE_HI
+                layer.fillRect(ox(-16f), oy(-9f), (34 * sx).roundToInt(), (4 * sy).roundToInt(), bandCol)
+                layer.fillDiamond(ox(4f), oy(-7f), (3 * sx).roundToInt().coerceAtLeast(2), (3 * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_MID)
+            }
+            Hd2dHelmetStyle.TURBO_RED_LIGHTNING, Hd2dHelmetStyle.TURBO_BLUE_BLASTER, Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
+            Hd2dHelmetStyle.TURBO_YELLOW_STAR, Hd2dHelmetStyle.TURBO_PINK_CHASER,
+            -> {
+                // Twin turbo racing headlights & grille vent on brow
+                layer.fillRoundRect(ox(-10f), oy(-10f), (7 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_WHITE_HI)
+                layer.fillRoundRect(ox(9f), oy(-10f), (7 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_GOLD_HI)
+                layer.fillRect(ox(-1f), oy(-12f), (8 * sx).roundToInt(), (4 * sy).roundToInt(), OPTION_B_SILVER_MID)
+            }
+            else -> {
+                // Sculpted gold/silver forehead emblem
+                layer.fillDiamond(ox(4f), oy(-10f), (4.5f * sx).roundToInt().coerceAtLeast(2), (3.5f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)
+            }
+        }
+
+        // 4. Sweeping Curved Silver Jaw-Teeth Trim (when dino/MMPR) + Glossy Black Visor!
+        val visorLeftX = ox(-14.5f)
+        val visorRightX = ox(19.0f)
+        val visorTopY = oy(-3.5f)
+        val visorBotY = oy(8.5f)
+
+        // Outer silver jaw frame around visor (EXACT option_b.png curved toothed trim!)
+        val trimCol = if (hasDinoTeeth) OPTION_B_SILVER_HI else pal.trimHighlight
+        val trimShade = if (hasDinoTeeth) OPTION_B_SILVER_SHADE else pal.trim
+        val frameXs = intArrayOf(
+            ox(-16.0f), ox(-8.0f), ox(5.0f), ox(18.5f),
+            ox(19.5f), ox(16.0f), ox(4.0f), ox(-10.0f), ox(-16.5f),
+        )
+        val frameYs = intArrayOf(
+            oy(-2.0f), oy(-4.5f), oy(-1.5f), oy(-4.0f),
+            oy(3.5f), oy(9.5f), oy(10.5f), oy(7.5f), oy(2.0f),
+        )
+        layer.fillPolygon(frameXs, frameYs, OPTION_B_INK_ARGB)
+
+        val innerFrameXs = intArrayOf(
+            ox(-14.8f), ox(-7.8f), ox(5.0f), ox(17.5f),
+            ox(18.4f), ox(15.2f), ox(4.0f), ox(-9.2f), ox(-15.2f),
+        )
+        val innerFrameYs = intArrayOf(
+            oy(-1.2f), oy(-3.4f), oy(-0.5f), oy(-2.8f),
+            oy(3.2f), oy(8.4f), oy(9.3f), oy(6.6f), oy(1.8f),
+        )
+        layer.fillPolygon(innerFrameXs, innerFrameYs, trimCol)
+
+        // Glossy curved jet-black visor interior
+        val visorXs = intArrayOf(
+            ox(-11.5f), ox(-5.5f), ox(5.2f), ox(15.8f),
+            ox(16.8f), ox(13.8f), ox(4.2f), ox(-7.8f), ox(-12.2f),
+        )
+        val visorYs = intArrayOf(
+            oy(0.0f), oy(-1.2f), oy(1.2f), oy(-0.8f),
+            oy(3.6f), oy(7.2f), oy(7.9f), oy(5.2f), oy(2.0f),
+        )
+        layer.fillPolygon(visorXs, visorYs, pal.visorDark)
+
+        // Serrated Silver Tyranno Teeth notches biting into the visor rim (exact option_b.png signature!)
+        if (hasDinoTeeth) {
+            for (step in 0..7) {
+                val tx = ox(-11.0f + step * 3.5f)
+                val upperY = oy(-1.0f + (if (step in 2..5) 1.5f else 0.0f))
+                val lowerY = oy(6.4f + (if (step in 2..5) 1.2f else 0.0f))
+                layer.setPx(tx, upperY, OPTION_B_SILVER_HI)
+                layer.setPx(tx + 1, upperY, OPTION_B_SILVER_SHADE)
+                layer.setPx(tx, lowerY, OPTION_B_SILVER_MID)
+                layer.setPx(tx - 1, upperY - 1, trimShade)
+            }
+        }
+
+        // --- OPTION B SIGNATURE ELECTRIC-CYAN VISOR GLOSSY REFLECTION PANEL (right side of visor!) ---
+        val gx = ox(11.0f) + glintShift
+        val glintCol = when (spec.helmetStyle) {
+            Hd2dHelmetStyle.DINO_DRAGO -> 0xFFFF5252.toInt()
+            Hd2dHelmetStyle.NINJOR_TEMPLE -> OPTION_B_GOLD_HI
+            else -> OPTION_B_CYAN_MID
+        }
+        val glintBright = when (spec.helmetStyle) {
+            Hd2dHelmetStyle.DINO_DRAGO -> 0xFFFFCDD2.toInt()
+            Hd2dHelmetStyle.NINJOR_TEMPLE -> OPTION_B_WHITE_HI
+            else -> OPTION_B_CYAN_BRIGHT
+        }
+        // Main sweeping right-side cyan reflection block (matches option_b.png!)
+        val slashXs = intArrayOf(gx - (1.5f * sx).roundToInt(), gx + (3.8f * sx).roundToInt(), gx + (1.8f * sx).roundToInt(), gx - (3.5f * sx).roundToInt())
+        val slashYs = intArrayOf(oy(0.5f), oy(-0.2f), oy(6.6f), oy(7.2f))
+        layer.fillPolygon(slashXs, slashYs, glintCol)
+        // Bright white-cyan highlight core stripe
+        layer.drawLine(gx + (1.5f * sx).roundToInt(), oy(0.5f), gx - (0.5f * sx).roundToInt(), oy(6.2f), glintBright, 2)
+        // Secondary crisp cyan thin accent stripe just left of the main shine
+        layer.drawLine(gx - (4.5f * sx).roundToInt(), oy(1.4f), gx - (6.0f * sx).roundToInt(), oy(6.8f), glintCol, 1)
+        // Crisp black inner visor rim for razor-sharp glossy contrast
+        layer.drawLine(visorLeftX + 2, visorTopY + 3, visorRightX - 3, visorTopY + 3, OPTION_B_INK_ARGB, 1)
+        layer.drawLine(visorLeftX + 5, visorBotY, visorRightX - 4, visorBotY, OPTION_B_INK_ARGB, 1)
+
+        // 5. Sculpted Silver Mouthpiece with Pixel-Shaded Lips & Chin (EXACT match to option_b.png!)
+        val isAlienCloth = spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_RED_APE ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLUE_WOLF ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_YELLOW_BEAR ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLACK_FROG
+        val mHi = if (isAlienCloth) OPTION_B_WHITE_HI else pal.mouthHi
+        val mMid = if (isAlienCloth) OPTION_B_WHITE_MID else pal.mouthMid
+        val mShade = if (isAlienCloth) OPTION_B_WHITE_SHADE else pal.mouthShadow
+
+        val mouthXs = intArrayOf(ox(-2.5f), ox(14.0f), ox(12.2f), ox(6.5f), ox(0.0f))
+        val mouthYs = intArrayOf(oy(10.5f), oy(10.5f), oy(17.5f), oy(19.2f), oy(17.2f))
+        // Crisp 1px black border around mouthpiece shield
+        val mouthBorderXs = intArrayOf(ox(-3.6f), ox(15.0f), ox(13.0f), ox(6.5f), ox(-0.8f))
+        val mouthBorderYs = intArrayOf(oy(9.6f), oy(9.6f), oy(18.4f), oy(20.2f), oy(18.2f))
+        layer.fillPolygon(mouthBorderXs, mouthBorderYs, OPTION_B_INK_ARGB)
+        layer.fillPolygon(mouthXs, mouthYs, mMid)
+        // Right highlight cheek & left shadow contour on mouthpiece
+        layer.fillPolygon(
+            intArrayOf(ox(5.5f), ox(13.5f), ox(11.6f), ox(6.5f)),
+            intArrayOf(oy(11.0f), oy(11.0f), oy(17.0f), oy(18.5f)),
+            mHi,
+        )
+        layer.fillPolygon(
+            intArrayOf(ox(-2.0f), ox(3.5f), ox(4.0f), ox(0.5f)),
+            intArrayOf(oy(11.0f), oy(11.0f), oy(17.5f), oy(17.0f)),
+            mShade,
+        )
+        if (!isAlienCloth) {
+            // Sculpted pixel-art Ranger helmet lips & chin dimple (signature detail of option_b.png!)
+            layer.drawLine(ox(2.2f), oy(14.0f), ox(10.2f), oy(14.0f), OPTION_B_INK_ARGB, 1)
+            layer.drawLine(ox(3.2f), oy(13.0f), ox(9.0f), oy(13.0f), mShade, 1)
+            layer.drawLine(ox(3.8f), oy(15.2f), ox(8.5f), oy(15.2f), OPTION_B_WHITE_HI, 1)
+            layer.drawLine(ox(4.5f), oy(16.6f), ox(8.0f), oy(16.6f), mShade, 1)
+        }
+    }
+}
