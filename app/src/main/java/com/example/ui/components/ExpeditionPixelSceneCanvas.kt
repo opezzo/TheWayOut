@@ -199,6 +199,11 @@ fun ExpeditionPixelSceneCanvas(
                 isDeployed && idleWave > 0.62f -> Hd2dRangerAnimPose.SELECTED
                 else -> Hd2dRangerAnimPose.IDLE
             }
+            val featuredAnimCategory = when {
+                isReadyToClaim -> com.example.ui.hd2d.RangerAnimCategory.VICTORY
+                isDeployed -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
+                else -> com.example.ui.hd2d.RangerAnimCategory.IDLE
+            }
             drawHd2dRangerBattleSprite(
                 center = featuredCenter,
                 rangerId = featuredRangerId,
@@ -206,6 +211,7 @@ fun ExpeditionPixelSceneCanvas(
                 idleWave = idleWave,
                 scale = spriteScale,
                 pose = featuredPose,
+                animCategory = featuredAnimCategory,
             )
 
             // 6. Player-Deployed Assisting Ranger (Side-by-side assisting, never replacing Featured Ranger)
@@ -219,6 +225,11 @@ fun ExpeditionPixelSceneCanvas(
                     idleWave > 0.55f -> Hd2dRangerAnimPose.ATTACK_MELEE
                     else -> Hd2dRangerAnimPose.SELECTED
                 }
+                val deployedAnimCategory = when {
+                    isReadyToClaim -> com.example.ui.hd2d.RangerAnimCategory.VICTORY
+                    idleWave > 0.65f -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
+                    else -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
+                }
                 drawHd2dRangerBattleSprite(
                     center = deployedCenter,
                     rangerId = deployedRangerId,
@@ -227,6 +238,7 @@ fun ExpeditionPixelSceneCanvas(
                     scale = spriteScale * 1.03f,
                     pose = deployedPose,
                     suitFormId = deployedRangerSuitId,
+                    animCategory = deployedAnimCategory,
                 )
 
                 // 7. Deployed Zord Pixel Unit + Partnership Resonance Link

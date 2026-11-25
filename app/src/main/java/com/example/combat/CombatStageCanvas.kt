@@ -612,6 +612,7 @@ fun CombatStageCanvas(
                     val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.78f
                     val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.76f)
                     val unitScale = if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.08f else baseSpriteScale
+                    val isMoving = kotlin.math.abs(pos.x - entry.basePos.x) > 10f && p < 0.25f
                     val rangerPose = when {
                         isHit -> Hd2dRangerAnimPose.HIT
                         isAttacking -> when {
@@ -626,6 +627,21 @@ fun CombatStageCanvas(
                         isActing -> Hd2dRangerAnimPose.SELECTED
                         else -> Hd2dRangerAnimPose.IDLE
                     }
+                    val animCategory = when {
+                        isHit -> com.example.ui.hd2d.RangerAnimCategory.DAMAGE_REACTION
+                        isMoving -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
+                        isAttacking -> when {
+                            vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
+                                vfx?.abilityEffectType == AbilityEffectType.HEAL -> com.example.ui.hd2d.RangerAnimCategory.DEFENSIVE_REACTION
+                            vfx?.kind == VfxKind.WEAPON_ABILITY -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
+                            vfx?.kind == VfxKind.SPECIAL || vfx?.kind == VfxKind.ULTIMATE ||
+                                vfx?.kind == VfxKind.COMBO -> com.example.ui.hd2d.RangerAnimCategory.SIGNATURE_ATTACK
+                            else -> com.example.ui.hd2d.RangerAnimCategory.BASIC_ATTACK
+                        }
+                        isActing -> com.example.ui.hd2d.RangerAnimCategory.SELECTION
+                        else -> com.example.ui.hd2d.RangerAnimCategory.IDLE
+                    }
+                    val animPhase = if (isAttacking || isHit) p else (idlePulse + idx * 0.31f) % 1f
                     if (isAttacking) {
                         drawDashAfterimages(pos, entry.basePos, unit.primaryColor, unit.isZord, scale = unitScale)
                     }
@@ -635,9 +651,10 @@ fun CombatStageCanvas(
                         isActing = isActing,
                         isHit = isHit,
                         isAttacking = isAttacking,
-                        idleWave = (idlePulse + idx * 0.31f) % 1f,
+                        idleWave = animPhase,
                         scaleMultiplier = unitScale,
                         rangerPose = rangerPose,
+                        animCategory = animCategory,
                     )
                 } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn

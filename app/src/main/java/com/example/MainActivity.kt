@@ -247,6 +247,8 @@ private fun RangerSagaShell(
     val completionEvent by combatViewModel.completionEvent.collectAsStateWithLifecycle()
     val lootOutcome by viewModel.lootOutcome.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val rewardNotification by viewModel.rewardNotification.collectAsStateWithLifecycle()
+    val isPurchasingCredExchange by viewModel.isPurchasingCredExchange.collectAsStateWithLifecycle()
     val isRecordingTowerOutcome by viewModel.isRecordingTowerOutcome.collectAsStateWithLifecycle()
     val towerOutcomeError by viewModel.towerOutcomeError.collectAsStateWithLifecycle()
     val selectedTowerId by viewModel.selectedTowerId.collectAsStateWithLifecycle()
@@ -305,12 +307,26 @@ private fun RangerSagaShell(
         deployTransitionTitle = title
     }
 
-    val snackbarHostState = remember { SnackbarHostState() }
+    var activeRewardToast by remember { mutableStateOf<com.example.model.RewardNotificationEvent?>(null) }
     LaunchedEffect(statusBanner) {
         val msg = statusBanner
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            activeRewardToast = com.example.model.RewardNotificationParser.fromBannerMessage(msg)
             viewModel.dismissBanner()
+        }
+    }
+    LaunchedEffect(rewardNotification) {
+        val evt = rewardNotification
+        if (evt != null) {
+            activeRewardToast = evt
+            viewModel.dismissRewardNotification()
+        }
+    }
+    LaunchedEffect(activeRewardToast?.id) {
+        val current = activeRewardToast ?: return@LaunchedEffect
+        delay(current.durationMs)
+        if (activeRewardToast?.id == current.id) {
+            activeRewardToast = null
         }
     }
 
@@ -368,7 +384,6 @@ private fun RangerSagaShell(
 
             Scaffold(
                 containerColor = ObsidianVoid,
-                snackbarHost = { CommandCenterSnackbarHost(hostState = snackbarHostState) },
                 topBar = {
                     val successData = (dashboardState as? UiState.Success)?.data
                     CommandCenterTopHeader(
@@ -509,6 +524,8 @@ private fun RangerSagaShell(
                                             onSetZordForm = viewModel::setZordForm,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
+                                            isPurchasingCredExchange = isPurchasingCredExchange,
+                                            onPurchaseCredExchange = viewModel::purchaseCredResourceExchange,
                                             onOpenCombatCodex = {
                                                 navController.navigate(CodexRoute) { launchSingleTop = true }
                                             },
@@ -786,5 +803,10 @@ private fun RangerSagaShell(
             }
         }
         }
+
+        // Global centered, semi-transparent, non-obstructive Reward Collection overlay
+        com.example.ui.components.GlobalRewardNotificationOverlay(
+            event = activeRewardToast,
+        )
     }
 }

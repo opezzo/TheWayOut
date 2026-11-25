@@ -105,6 +105,8 @@ import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.FormationGridEditor
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
+import com.example.ui.hd2d.Hd2dRangerSpritePreview
+import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -138,6 +140,8 @@ fun RosterScreen(
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
+    isPurchasingCredExchange: Boolean = false,
+    onPurchaseCredExchange: (String, Int) -> Unit = { _, _ -> },
     onOpenCombatCodex: () -> Unit = {},
     onDismissLootOutcome: () -> Unit,
 ) {
@@ -311,6 +315,8 @@ fun RosterScreen(
                 else -> SupplyPodsTab(
                     data = data,
                     onOpenSeasonalPod = onOpenSeasonalPod,
+                    isPurchasingCredExchange = isPurchasingCredExchange,
+                    onPurchaseCredExchange = onPurchaseCredExchange,
                 )
             }
         }
@@ -1290,6 +1296,29 @@ private fun UnlockedRangerGridCard(
                     }
                 }
 
+                // Top-Right Live Option B Chibi Sprite Badge (tap for signature Selection Flourish!)
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, def.color.copy(alpha = 0.72f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(48.dp)
+                        .testTag("roster_live_chibi_${def.id}"),
+                ) {
+                    Hd2dRangerSpritePreview(
+                        rangerId = def.id,
+                        rangerName = def.name,
+                        fallbackDef = def,
+                        suitFormId = equippedSuitId,
+                        animCategory = RangerAnimCategory.IDLE,
+                        interactiveTapFlourish = true,
+                        showPedestal = false,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 // Bottom Overlay: Ranger Name & Role
                 Column(
                     modifier = Modifier
@@ -1747,15 +1776,24 @@ private fun ZordCombinationCard(
 private fun SupplyPodsTab(
     data: GameDashboardData,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit,
+    isPurchasingCredExchange: Boolean,
+    onPurchaseCredExchange: (String, Int) -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
+        item(key = "seasonal_supply_pods") {
             SeasonalSupplyPodsSection(
                 data = data,
                 onOpenSeasonalPod = onOpenSeasonalPod,
+            )
+        }
+        item(key = "credits_resource_exchange") {
+            CredResourceExchangeSection(
+                profile = data.profile,
+                isPurchasing = isPurchasingCredExchange,
+                onPurchaseResource = onPurchaseCredExchange,
             )
         }
     }

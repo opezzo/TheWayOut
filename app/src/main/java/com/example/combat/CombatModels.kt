@@ -229,6 +229,22 @@ enum class VictoryDifficultyTier(val label: String, val showcaseDurationMs: Long
     SPECIAL_TEAM("LEGENDARY TEAM FORMATION", 3200L),
 }
 
+enum class VictoryFormationPattern(val displayTag: String) {
+    MMPR_DIAMOND("DIAMOND VANGUARD"),
+    DINO_CHEVRON("DINO CHEVRON"),
+    SPD_TACTICAL("DELTA TACTICAL LINE"),
+    NINJA_CYCLONE("CYCLONE SHINOBI"),
+    MYSTIC_ARC("ARCANE CREST"),
+    IN_SPACE_WING("ASTRO ORBITAL WING"),
+    ALIEN_WAVE("AQUITAR TIDAL WAVE"),
+    TURBO_GRID("TURBO IGNITION GRID"),
+    NINJOR_AQUITAR_ALLIANCE("TEMPLE & AQUITAR CREST"),
+    SOLO_SPOTLIGHT("HERO SPOTLIGHT"),
+    DUO_CROSS("TWIN CROSS-GUARD"),
+    TRIO_V("TRIAD APEX"),
+    FULL_SQUAD_WEDGE("SENTAI V-WEDGE"),
+}
+
 data class VictoryPresentationSpec(
     val participatingRangerIds: List<String>,
     val participatingNames: List<String>,
@@ -237,6 +253,7 @@ data class VictoryPresentationSpec(
     val difficultyTier: VictoryDifficultyTier,
     val isBossVictory: Boolean,
     val equippedSuits: Map<String, String> = emptyMap(),
+    val formationPattern: VictoryFormationPattern = VictoryFormationPattern.FULL_SQUAD_WEDGE,
 )
 
 data class BattleResultSummary(

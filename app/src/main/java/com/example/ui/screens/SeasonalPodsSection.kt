@@ -464,12 +464,20 @@ fun SeasonalLootOutcomeDialog(
                             "RARE" -> CyberCyan
                             else -> DragonEmerald
                         }
+                        val matchedWeaponRangerId = if (reward.category.contains("WEAPON", ignoreCase = true)) {
+                            com.example.model.SignatureWeaponCatalog.allWeapons.firstOrNull { w ->
+                                reward.label.contains(w.name, ignoreCase = true)
+                            }?.rangerId
+                        } else {
+                            null
+                        }
                         OutcomeRewardRow(
                             icon = icon,
                             label = "${reward.category} • ${reward.rarity.uppercase()}",
                             value = "${reward.amountText} ${reward.label}",
                             accent = accent,
                             rarityAccent = rarityAccent,
+                            weaponRangerId = matchedWeaponRangerId,
                             modifier = Modifier.testTag("loot_reward_item_$idx"),
                         )
                     }
@@ -497,11 +505,15 @@ fun SeasonalLootOutcomeDialog(
                         )
                     }
                     if (!outcome.weaponUpgradeSummary.isNullOrBlank()) {
+                        val legacyWeaponRangerId = com.example.model.SignatureWeaponCatalog.allWeapons.firstOrNull { w ->
+                            outcome.weaponUpgradeSummary.contains(w.name, ignoreCase = true)
+                        }?.rangerId
                         OutcomeRewardRow(
                             icon = Icons.Filled.Upgrade,
                             label = "SIGNATURE WEAPON",
                             value = outcome.weaponUpgradeSummary,
                             accent = RangerCrimson,
+                            weaponRangerId = legacyWeaponRangerId,
                         )
                     }
                     OutcomeRewardRow(
@@ -539,6 +551,7 @@ private fun OutcomeRewardRow(
     value: String,
     accent: Color,
     rarityAccent: Color = accent,
+    weaponRangerId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -552,7 +565,17 @@ private fun OutcomeRewardRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            if (!weaponRangerId.isNullOrBlank()) {
+                com.example.ui.hd2d.Hd2dSignatureWeaponSprite(
+                    rangerId = weaponRangerId,
+                    size = 34.dp,
+                    showArcadeFrame = true,
+                    accentOverride = rarityAccent,
+                    animateGlow = false,
+                )
+            } else {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = rarityAccent, fontWeight = FontWeight.ExtraBold)
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Bold)

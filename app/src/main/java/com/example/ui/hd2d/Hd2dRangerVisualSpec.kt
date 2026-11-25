@@ -128,7 +128,17 @@ enum class Hd2dWeaponStyle {
     TURBO_WIND_FIRE,
     CENTURION_SYNERGIZER,
     HAWK_BLASTER,
+    SONIC_FIN,
     CRIMSON_BLASTER,
+}
+
+enum class Hd2dVictoryPoseVariant {
+    LEADER_SALUTE,
+    GUARD_STANCE,
+    BLASTER_AIM_HIGH,
+    POLEARM_PLANT,
+    DUAL_STRIKE,
+    MARTIAL_CREST,
 }
 
 enum class Hd2dWeaponChoreography {
@@ -168,6 +178,7 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.TURBO_WIND_FIRE,
     Hd2dWeaponStyle.CENTURION_SYNERGIZER,
     Hd2dWeaponStyle.HAWK_BLASTER,
+    Hd2dWeaponStyle.SONIC_FIN,
     Hd2dWeaponStyle.CRIMSON_BLASTER,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
@@ -233,43 +244,44 @@ data class Hd2dRangerVisualSpec(
 )
 
 /**
- * Generates an authentic 16-bit/32-bit HD-2D color ramp from any base suit color,
- * ensuring future Rangers added to [GameCatalog] automatically receive cohesive pixel shading.
+ * Generates an authentic Option B (Classic 90s Arcade Chibi) 3-step cel-pixel color ramp
+ * with vibrant saturated CPS-2/Neo Geo contrast, bold ink-black outlines, and a punchy
+ * electric-cyan arcade visor slash.
  */
 fun buildHd2dPalette(
     baseSuit: Color,
     trimColor: Color = Color.White,
-    visorColor: Color = Color(0xFF0E1522),
+    visorColor: Color = Color(0xFF0A1220),
     weaponGlow: Color = MorphinGold,
     bloomAccent: Color = baseSuit,
 ): Hd2dColorPalette {
     val isDarkSuit = (baseSuit.red * 0.299f + baseSuit.green * 0.587f + baseSuit.blue * 0.114f) < 0.22f
     val highlight = if (isDarkSuit) {
-        lerp(baseSuit, Color(0xFF7B8FA6), 0.45f)
+        lerp(baseSuit, Color(0xFF8AA4C2), 0.50f)
     } else {
-        lerp(baseSuit, Color.White, 0.36f)
+        lerp(baseSuit, Color.White, 0.40f)
     }
     val midShadow = if (isDarkSuit) {
-        lerp(baseSuit, Color(0xFF080A0F), 0.42f)
+        lerp(baseSuit, Color(0xFF070910), 0.45f)
     } else {
-        lerp(baseSuit, Color(0xFF10131C), 0.34f)
+        lerp(baseSuit, Color(0xFF0E1220), 0.36f)
     }
-    val deepShadow = lerp(baseSuit, Color(0xFF06080E), 0.64f)
+    val deepShadow = lerp(baseSuit, Color(0xFF05070D), 0.68f)
 
     return Hd2dColorPalette(
         highlight = highlight,
         base = baseSuit,
         midShadow = midShadow,
         deepShadow = deepShadow,
-        outline = Color(0xFF0A0D14),
+        outline = Color(0xFF06080E),
         trim = trimColor,
-        trimHighlight = lerp(trimColor, Color.White, 0.48f),
-        visorDark = lerp(visorColor, Color(0xFF05080F), 0.45f),
-        visorMid = lerp(visorColor, Color(0xFF284364), 0.35f),
-        visorGlint = Color(0xFFE6F8FF),
-        mouthSilver = Color(0xFFDDE5EE),
-        mouthShadow = Color(0xFF8C9AAD),
-        weaponBlade = Color(0xFFF0F7FF),
+        trimHighlight = lerp(trimColor, Color.White, 0.52f),
+        visorDark = lerp(visorColor, Color(0xFF04070D), 0.52f),
+        visorMid = lerp(visorColor, Color(0xFF1E4C78), 0.45f),
+        visorGlint = Color(0xFF38F6FF),
+        mouthSilver = Color(0xFFE6EEF6),
+        mouthShadow = Color(0xFF7D8FA6),
+        weaponBlade = Color(0xFFF4FAFF),
         weaponGlow = weaponGlow,
         bloomAccent = bloomAccent,
     )
@@ -385,7 +397,7 @@ object Hd2dRangerRegistry {
             helmetStyle = Hd2dHelmetStyle.NINJA_WATER_DOLPHIN,
             chestStyle = Hd2dChestStyle.NINJA_SASH,
             capeStyle = Hd2dCapeStyle.NINJA_SCARF,
-            weaponStyle = Hd2dWeaponStyle.NINJA_KATANA,
+            weaponStyle = Hd2dWeaponStyle.SONIC_FIN,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF0288D1),
                 trimColor = Color(0xFFE0F7FA),

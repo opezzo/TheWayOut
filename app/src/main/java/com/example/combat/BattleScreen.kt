@@ -2742,62 +2742,68 @@ fun BattleResultOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianVoid.copy(alpha = 0.84f)),
+            .background(ObsidianVoid.copy(alpha = 0.86f)),
         contentAlignment = Alignment.Center,
     ) {
         Card(
             colors = CardDefaults.cardColors(containerColor = SteelSurface),
             border = BorderStroke(2.dp, if (summary.victory) MorphinGold else DangerRed),
-            shape = RoundedCornerShape(20.dp),
+            shape = com.example.ui.theme.ArcadePixelShapeMedium,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 520.dp)
-                .padding(horizontal = 14.dp, vertical = 18.dp),
+                .widthIn(max = 480.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         imageVector = if (summary.victory) Icons.Filled.Bolt else Icons.Filled.SportsMma,
                         contentDescription = null,
                         tint = if (summary.victory) MorphinGold else DangerRed,
-                        modifier = Modifier.size(34.dp),
+                        modifier = Modifier.size(26.dp),
                     )
                     Text(
-                        text = summary.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = summary.title.uppercase(),
+                        fontFamily = com.example.ui.theme.PixelifySansFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
                         color = if (summary.victory) MorphinGold else DangerRed,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Text(
                     text = summary.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 if (summary.mode == BattleMode.MISSION && summary.storyDifficulty != StoryDifficulty.NORMAL) {
                     Surface(
                         color = summary.storyDifficulty.accentColor.copy(alpha = 0.16f),
                         border = BorderStroke(1.2.dp, summary.storyDifficulty.accentColor),
-                        shape = RoundedCornerShape(999.dp),
+                        shape = com.example.ui.theme.ArcadePixelShapeSmall,
                         modifier = Modifier.testTag("battle_result_difficulty_badge"),
                     ) {
                         Text(
                             text = "${summary.storyDifficulty.label.uppercase()} DIFFICULTY",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = com.example.ui.theme.PixelifySansFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
                             color = summary.storyDifficulty.accentColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -2806,19 +2812,20 @@ fun BattleResultOverlay(
                     Surface(
                         color = CyberCyan.copy(alpha = 0.14f),
                         border = BorderStroke(1.dp, CyberCyan),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = com.example.ui.theme.ArcadePixelShapeSmall,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("battle_result_codex_discoveries"),
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
                                 text = "COMBAT CODEX • NEW WEAKNESSES CONFIRMED",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = com.example.ui.theme.PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = CyberCyan,
                             )
                             summary.newlyDiscoveredWeaknesses.forEach { entry ->
@@ -2833,7 +2840,7 @@ fun BattleResultOverlay(
                     }
                 }
 
-                // Phase 1.3: Animated Victory Presentation showing ONLY the actual participating Rangers
+                // Compact Rectangular HD-2D Victory Presentation showing ONLY actual participating Rangers
                 if (summary.victory && summary.victoryPresentation != null) {
                     VictoryPresentationCard(
                         spec = summary.victoryPresentation,
@@ -2843,19 +2850,19 @@ fun BattleResultOverlay(
                 if (summary.mode == BattleMode.MISSION && summary.victory && summary.starsEarned > 0) {
                     Surface(
                         color = CommandDeck,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = com.example.ui.theme.ArcadePixelShapeSmall,
                         border = BorderStroke(1.5.dp, MorphinGold),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("battle_result_stars"),
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 (1..3).forEach { starIndex ->
@@ -2864,7 +2871,7 @@ fun BattleResultOverlay(
                                         imageVector = if (earned) Icons.Filled.Star else Icons.Filled.StarBorder,
                                         contentDescription = if (earned) "Star $starIndex earned" else "Star $starIndex unearned",
                                         tint = if (earned) MorphinGold else BorderSteel,
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(26.dp),
                                     )
                                 }
                             }
@@ -2884,18 +2891,19 @@ fun BattleResultOverlay(
 
                 Surface(
                     color = CommandDeck,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = com.example.ui.theme.ArcadePixelShapeSmall,
                     border = BorderStroke(1.dp, BorderSteel),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Text(
                             text = if (summary.victory) "MISSION REWARDS" else "BATTLE DEBRIEF",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = com.example.ui.theme.PixelifySansFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             color = CyberCyan,
                         )
                         if (summary.coinsEarned > 0) RewardLine("Power Coins", "+${summary.coinsEarned}")

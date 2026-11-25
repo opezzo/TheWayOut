@@ -40,7 +40,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +82,9 @@ import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
+import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -215,17 +221,6 @@ fun RangerDetailScreen(
                         suitFormId = equippedSuit?.id,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // Live Animated HD-2D Battle Sprite showcased in the foreground corner
-                    Hd2dRangerSpritePreview(
-                        rangerId = def.id,
-                        rangerName = def.name,
-                        fallbackDef = def,
-                        suitFormId = equippedSuit?.id,
-                        modifier = Modifier
-                            .size(116.dp)
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 12.dp, bottom = 14.dp),
-                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -240,6 +235,59 @@ fun RangerDetailScreen(
                                 ),
                             ),
                     )
+                    // Live Animated Option B Arcade Chibi Battle Sprite (tap to play Selection Flourish!)
+                    var previewAnimCategory by remember(def.id) { mutableStateOf(RangerAnimCategory.IDLE) }
+                    Hd2dRangerSpritePreview(
+                        rangerId = def.id,
+                        rangerName = def.name,
+                        fallbackDef = def,
+                        suitFormId = equippedSuit?.id,
+                        animCategory = previewAnimCategory,
+                        interactiveTapFlourish = true,
+                        modifier = Modifier
+                            .size(122.dp)
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 10.dp, bottom = 14.dp)
+                            .testTag("ranger_detail_live_sprite_${def.id}"),
+                    )
+                    // Compact Option B Animation Pose Preview Strip tucked cleanly along top-right below squad button
+                    val previewChoices = remember {
+                        listOf(
+                            RangerAnimCategory.IDLE,
+                            RangerAnimCategory.SELECTION,
+                            RangerAnimCategory.WEAPON_ATTACK,
+                            RangerAnimCategory.SIGNATURE_ATTACK,
+                            RangerAnimCategory.VICTORY,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 64.dp, end = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        previewChoices.forEach { cat ->
+                            val selected = previewAnimCategory == cat
+                            Surface(
+                                onClick = { previewAnimCategory = cat },
+                                color = if (selected) def.color.copy(alpha = 0.90f) else ObsidianVoid.copy(alpha = 0.80f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) MorphinGold else BorderSteel.copy(alpha = 0.7f),
+                                ),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.testTag("ranger_anim_preview_${cat.name.lowercase()}"),
+                            ) {
+                                Text(
+                                    text = cat.shortBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) Color.White else TextSecondary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
+                    }
 
                     // Top Navigation Row: Back + Squad Action
                     Row(
@@ -1063,21 +1111,13 @@ private fun SignatureWeaponArmoryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        color = weapon.accentColor.copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, weapon.accentColor),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.Build,
-                                contentDescription = weapon.name,
-                                tint = weapon.accentColor,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
+                    Hd2dSignatureWeaponSprite(
+                        rangerId = def.id,
+                        size = 48.dp,
+                        showArcadeFrame = true,
+                        accentOverride = weapon.accentColor,
+                        modifier = Modifier.testTag("signature_weapon_sprite_${def.id}"),
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "SIGNATURE WEAPON • MAX LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK}",

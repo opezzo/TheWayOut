@@ -15,6 +15,7 @@ import com.example.combat.TurnQueueEntry
 import com.example.combat.UltimateCinematicState
 import com.example.combat.VfxKind
 import com.example.combat.VictoryDifficultyTier
+import com.example.combat.VictoryFormationPattern
 import com.example.combat.VictoryPresentationSpec
 import com.example.model.Ability
 import com.example.model.AbilityEffectType
@@ -2911,6 +2912,24 @@ class CombatViewModel : ViewModel() {
                 "${dominantEntry.key.label.uppercase()} FORMATION"
             else -> null
         }
+        val formationPattern = when {
+            hasNinjorAlienAlliance -> VictoryFormationPattern.NINJOR_AQUITAR_ALLIANCE
+            dominantEntry != null && dominantEntry.value.size >= 3 -> when (dominantEntry.key) {
+                com.example.model.RangerSeason.MMPR -> VictoryFormationPattern.MMPR_DIAMOND
+                com.example.model.RangerSeason.DINO_THUNDER -> VictoryFormationPattern.DINO_CHEVRON
+                com.example.model.RangerSeason.SPD -> VictoryFormationPattern.SPD_TACTICAL
+                com.example.model.RangerSeason.NINJA_STORM -> VictoryFormationPattern.NINJA_CYCLONE
+                com.example.model.RangerSeason.MYSTIC_FORCE -> VictoryFormationPattern.MYSTIC_ARC
+                com.example.model.RangerSeason.IN_SPACE -> VictoryFormationPattern.IN_SPACE_WING
+                com.example.model.RangerSeason.ALIEN -> VictoryFormationPattern.ALIEN_WAVE
+                com.example.model.RangerSeason.TURBO -> VictoryFormationPattern.TURBO_GRID
+                else -> VictoryFormationPattern.FULL_SQUAD_WEDGE
+            }
+            cleanIds.size == 1 -> VictoryFormationPattern.SOLO_SPOTLIGHT
+            cleanIds.size == 2 -> VictoryFormationPattern.DUO_CROSS
+            cleanIds.size == 3 -> VictoryFormationPattern.TRIO_V
+            else -> VictoryFormationPattern.FULL_SQUAD_WEDGE
+        }
         val formationLabel = when {
             specialTeamTitle != null -> specialTeamTitle
             cleanIds.size == 1 -> "SOLO HERO SPOTLIGHT"
@@ -2942,6 +2961,7 @@ class CombatViewModel : ViewModel() {
             difficultyTier = difficultyTier,
             isBossVictory = isBoss,
             equippedSuits = equippedSuits,
+            formationPattern = formationPattern,
         )
     }
 

@@ -67,6 +67,7 @@ import com.example.ui.components.ArcadeSectionHeader
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.hd2d.zordVisualFormFor
 import com.example.ui.theme.ArcadeCabinetDark
@@ -368,22 +369,35 @@ private fun CodexRangerEntryCard(
                     shape = ArcadePixelShapeSmall,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier.padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = "SIGNATURE WEAPON: ${weapon.name.uppercase()} (${weapon.archetype})",
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = weapon.accentColor,
+                        Hd2dSignatureWeaponSprite(
+                            rangerId = ranger.id,
+                            size = 42.dp,
+                            showArcadeFrame = true,
+                            accentOverride = weapon.accentColor,
+                            animateGlow = false,
                         )
-                        Text(
-                            text = "${weapon.passiveTitle} — ${weapon.passiveDescription}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "SIGNATURE WEAPON: ${weapon.name.uppercase()} (${weapon.archetype})",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = weapon.accentColor,
+                            )
+                            Text(
+                                text = "${weapon.passiveTitle} — ${weapon.passiveDescription}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
                     }
                 }
                 Row(

@@ -6,6 +6,7 @@ import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.CodexRewardSection
+import com.example.model.CredExchangeReceipt
 import com.example.model.DailyMissionCatalog
 import com.example.model.ExpeditionCompletionReport
 import com.example.model.ExpeditionDifficulty
@@ -247,6 +248,11 @@ interface GameDataRepository {
     ): Result<Int>
 
     suspend fun purchaseCredOffering(profile: PlayerProfile, offeringId: String): Result<String>
+    suspend fun purchaseCredResourceExchange(
+        profile: PlayerProfile,
+        offerId: String,
+        quantity: Int,
+    ): Result<CredExchangeReceipt>
     suspend fun equipRangerSuit(
         profile: PlayerProfile,
         rangerId: String,

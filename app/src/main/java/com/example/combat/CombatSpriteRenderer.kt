@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.example.model.OpponentTier
 import com.example.model.StatusEffectType
 import com.example.ui.hd2d.Hd2dRangerAnimPose
+import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
 import com.example.ui.hd2d.drawHd2dZordSprite
@@ -359,6 +361,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     idleWave: Float,
     scaleMultiplier: Float = 1f,
     rangerPose: Hd2dRangerAnimPose? = null,
+    animCategory: RangerAnimCategory? = null,
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
@@ -373,17 +376,24 @@ fun DrawScope.drawArticulatedCombatUnit(
     )
 
     when (archetype) {
-        CombatSpriteArchetype.RANGER -> drawHd2dRangerBattleSprite(
-            center = center,
-            rangerId = unit.id,
-            isActing = isActing,
-            isHit = isHit,
-            isAttacking = isAttacking,
-            idleWave = idleWave,
-            scale = scaleMultiplier,
-            pose = rangerPose,
-            suitFormId = unit.suitFormId,
-        )
+        CombatSpriteArchetype.RANGER -> {
+            val statusReaction = RangerAnimationCatalog.statusVisualReactionFrom(
+                unit.statuses.map { it.type },
+            )
+            drawHd2dRangerBattleSprite(
+                center = center,
+                rangerId = unit.id,
+                isActing = isActing,
+                isHit = isHit,
+                isAttacking = isAttacking,
+                idleWave = idleWave,
+                scale = scaleMultiplier,
+                pose = rangerPose,
+                suitFormId = unit.suitFormId,
+                animCategory = animCategory,
+                statusReaction = statusReaction,
+            )
+        }
         CombatSpriteArchetype.ALLY_MEGAZORD -> drawHeroicMegazord(
             center = center,
             unit = unit,

@@ -75,6 +75,12 @@ class GameViewModel(
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _rewardNotification = MutableStateFlow<com.example.model.RewardNotificationEvent?>(null)
+    val rewardNotification: StateFlow<com.example.model.RewardNotificationEvent?> = _rewardNotification.asStateFlow()
+
+    private val _isPurchasingCredExchange = MutableStateFlow(false)
+    val isPurchasingCredExchange: StateFlow<Boolean> = _isPurchasingCredExchange.asStateFlow()
+
     private val _lootOutcome = MutableStateFlow<GameRepository.LootBoxOutcome?>(null)
     val lootOutcome: StateFlow<GameRepository.LootBoxOutcome?> = _lootOutcome.asStateFlow()
 
@@ -690,9 +696,41 @@ class GameViewModel(
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.purchaseCredOffering(data.profile, offeringId)
-                .onSuccess { title -> _statusBanner.value = "Cred Offering Acquired: $title!" }
+                .onSuccess { title ->
+                    val offering = BattlePassCatalog.credOfferings.find { it.id == offeringId }
+                    if (offering != null) {
+                        _rewardNotification.value = com.example.model.RewardNotificationParser.fromCredOffering(offering)
+                    } else {
+                        _statusBanner.value = "Cred Offering Acquired: $title!"
+                    }
+                }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Purchase failed" }
         }
+    }
+
+    fun purchaseCredResourceExchange(offerId: String, quantity: Int) {
+        if (_isPurchasingCredExchange.value) return
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        _isPurchasingCredExchange.value = true
+        viewModelScope.launch {
+            try {
+                repository.purchaseCredResourceExchange(data.profile, offerId, quantity)
+                    .onSuccess { receipt ->
+                        _rewardNotification.value = receipt.toNotificationEvent()
+                    }
+                    .onFailure { err ->
+                        _rewardNotification.value = com.example.model.RewardNotificationParser.fromBannerMessage(
+                            err.localizedMessage ?: "Exchange failed",
+                        )
+                    }
+            } finally {
+                _isPurchasingCredExchange.value = false
+            }
+        }
+    }
+
+    fun dismissRewardNotification() {
+        _rewardNotification.value = null
     }
 
     fun equipRangerSuit(rangerId: String, suitFormId: String?) {

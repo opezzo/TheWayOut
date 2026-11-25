@@ -2201,6 +2201,30 @@ class OfflineGameRepository(
         }
     }
 
+    override suspend fun purchaseCredResourceExchange(
+        profile: PlayerProfile,
+        offerId: String,
+        quantity: Int,
+    ): Result<com.example.model.CredExchangeReceipt> = mutateSnapshot { snap ->
+        val applied = com.example.model.CredResourceExchangeCatalog.applyExchange(
+            profile = snap.profile.toDomain(),
+            offerId = offerId,
+            quantity = quantity,
+        ).getOrThrow()
+        val u = applied.updatedProfile
+        val nextDto = snap.profile.copy(
+            gridCreds = u.gridCreds,
+            powerCoins = u.powerCoins,
+            morphinCrystals = u.morphinCrystals,
+            supplyKeys = u.supplyKeys,
+            upgradeCores = u.upgradeCores,
+            zordAlloys = u.zordAlloys,
+            colorGems = u.colorGems,
+            zordMaterials = u.zordMaterials,
+        )
+        snap.copy(profile = nextDto) to applied
+    }
+
     override suspend fun equipRangerSuit(
         profile: PlayerProfile,
         rangerId: String,
