@@ -29,6 +29,7 @@ import com.example.model.ZordPassiveBonus
 
 enum class BattleMode {
     MISSION,
+    SPECIAL_OPS,
     PVP,
     CLAN_RAID,
     BATTLE_TOWER,
@@ -39,6 +40,18 @@ sealed interface BattleLaunchConfig {
         val mission: MissionDef,
         val difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
     ) : BattleLaunchConfig
+    data class SpecialOps(
+        val operation: com.example.model.SpecialOpsMissionDef,
+        val difficulty: com.example.model.SpecialOpsDifficulty,
+        val weekKey: String,
+        val mission: MissionDef,
+        val isFirstClear: Boolean,
+    ) : BattleLaunchConfig {
+        val operationId: String get() = operation.id
+        val isFirstClearEligible: Boolean get() = isFirstClear
+        val specOpsCrystalsReward: Long
+            get() = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
+    }
     data class Pvp(val opponent: PvpProfile) : BattleLaunchConfig
     data class ClanRaid(
         val clanId: String,
@@ -79,6 +92,11 @@ data class CombatUnit(
     val atk: Int,
     val def: Int,
     val spd: Int,
+    val accuracy: Int = 100,
+    val rangedAtk: Int = atk,
+    val rangedDef: Int = def,
+    val specialAtk: Int = atk,
+    val specialDef: Int = def,
     val primaryColor: Color,
     val accentColor: Color,
     val statuses: List<ActiveStatus> = emptyList(),
@@ -102,6 +120,7 @@ data class CombatUnit(
     val critTempBonusPct: Int = 0,
     val barrierShieldHp: Int = 0,
     val suitFormId: String? = null,
+    val zordFormId: String = "",
     // === Combat Overhaul Additions ===
     val weaponLevel: Int = 1,
     val equippedEnhancementIds: List<String> = emptyList(),
@@ -128,6 +147,19 @@ data class CombatUnit(
     val isBracing: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
+
+    val nineStats: com.example.model.CombatStats
+        get() = com.example.model.CombatStats(
+            hp = maxHp,
+            speed = spd,
+            accuracy = accuracy,
+            attack = atk,
+            defense = def,
+            rangedAttack = rangedAtk,
+            rangedDefense = rangedDef,
+            specialAttack = specialAtk,
+            specialDefense = specialDef,
+        )
 }
 
 enum class VfxKind {
@@ -249,6 +281,10 @@ data class BattleResultSummary(
     val newlyDiscoveredWeaknesses: List<String> = emptyList(),
     val codexObservations: Map<String, String> = emptyMap(),
     val bossAdaptationUpdates: Map<String, String> = emptyMap(),
+    val specOpsCrystalsEarned: Long = 0L,
+    val specialOpsOperationId: String? = null,
+    val specialOpsDifficultyKey: String? = null,
+    val specialOpsFirstClear: Boolean = false,
 )
 
 data class TurnQueueEntry(

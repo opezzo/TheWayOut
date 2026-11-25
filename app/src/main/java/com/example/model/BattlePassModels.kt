@@ -435,7 +435,7 @@ object BattlePassCatalog {
         FreePassRankDef(
             rank = 4,
             requiredXp = 400,
-            title = "8x Dino Crimson Shards",
+            title = "8x Dino Red Shards",
             subtitle = "Recruit Dino Thunder Red Ranger",
             category = PassRewardCategory.RANGER_SHARDS,
             shardTargetId = "dino_red",

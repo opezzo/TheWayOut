@@ -36,6 +36,7 @@ service cloud.firestore {
              (!('expeditionGems' in d) || (d.expeditionGems is int && d.expeditionGems >= 0)) &&
              (!('expeditionPassXp' in d) || (d.expeditionPassXp is int && d.expeditionPassXp >= 0)) &&
              (!('activeFormationSlot' in d) || (d.activeFormationSlot is int && d.activeFormationSlot >= 0 && d.activeFormationSlot <= 2)) &&
+             (!('specOpsCrystals' in d) || (d.specOpsCrystals is int && d.specOpsCrystals >= 0)) &&
              d.get('leaderboardOptIn', false) is bool &&
              d.get('activeCombinedZordId', '') is string &&
              d.get('dailyResetKey', '') is string &&
@@ -71,7 +72,13 @@ service cloud.firestore {
              d.get('missionDifficultyClears', []) is list &&
              d.get('codexDiscoveries', {}) is map &&
              d.get('claimedCodexRewards', []) is list &&
-             d.get('bossAdaptationMemory', {}) is map;
+             d.get('bossAdaptationMemory', {}) is map &&
+             d.get('specOpsWeekKey', '') is string &&
+             d.get('specOpsWeeklyClears', {}) is map &&
+             d.get('specOpsDifficultyClears', {}) is map &&
+             d.get('specOpsChallengeProgress', {}) is map &&
+             d.get('specOpsClaimedChallenges', []) is list &&
+             d.get('specOpsShopPurchases', {}) is map;
     }
 
     function isValidPlayerProfileCreate(userId) {
@@ -102,6 +109,9 @@ service cloud.firestore {
                'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
                'missionSelectedDifficulties', 'missionDifficultyClears',
                'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
+               'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
+               'specOpsDifficultyClears', 'specOpsChallengeProgress',
+               'specOpsClaimedChallenges', 'specOpsShopPurchases',
                'createdAt', 'updatedAt'
              ]) &&
              d.userId == userId &&
@@ -152,6 +162,9 @@ service cloud.firestore {
                'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
                'missionSelectedDifficulties', 'missionDifficultyClears',
                'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
+               'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
+               'specOpsDifficultyClears', 'specOpsChallengeProgress',
+               'specOpsClaimedChallenges', 'specOpsShopPurchases',
                'updatedAt'
              ]) &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
@@ -206,6 +219,7 @@ service cloud.firestore {
              (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0 && data.prestigeLevel <= 99)) &&
              (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 12)) &&
              (!('componentLevels' in data) || (data.componentLevels is map && data.componentLevels.size() <= 8)) &&
+             (!('selectedFormId' in data) || (data.selectedFormId is string && data.selectedFormId.size() <= 32)) &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -312,7 +326,7 @@ service cloud.firestore {
                            'userId', 'zordId', 'unlocked', 'shards', 'level', 'reactorTier', 'chassisTier', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'createdAt', 'updatedAt'
+                           'userId', 'zordId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'selectedFormId', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidOwnedZord(incoming(), userId, zordId);
 
@@ -322,7 +336,7 @@ service cloud.firestore {
                          incoming().zordId == existing().zordId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'updatedAt'
+                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'selectedFormId', 'updatedAt'
                          ]);
 
         allow delete: if isValidId(userId) && isValidId(zordId) && isOwner(userId);

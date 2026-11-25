@@ -259,6 +259,47 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       codexDiscoveries: {},
       claimedCodexRewards: [],
       bossAdaptationMemory: {},
+      specOpsCrystals: 240,
+      specOpsWeekKey: "2026-W47",
+      specOpsWeeklyClears: { specop_dark_dimension_rift: 1 },
+      specOpsDifficultyClears: { "2026-W47:specop_dark_dimension_rift:NIGHTFALL": 1 },
+      specOpsChallengeProgress: { "2026-W47:weekly_clears": 1 },
+      specOpsClaimedChallenges: ["2026-W47:weekly_clears"],
+      specOpsShopPurchases: { spec_shop_ninja_green_unlock: 1 },
+    })
+  );
+
+  // Special Ops updates on existing full profile must succeed cleanly and stay under expression limits
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      specOpsCrystals: 480,
+      specOpsWeekKey: "2026-W48",
+      specOpsWeeklyClears: { specop_dark_dimension_rift: 2, specop_quantum_breach: 1 },
+      specOpsDifficultyClears: { "2026-W48:specop_quantum_breach:HEROIC": 1 },
+      specOpsChallengeProgress: { "2026-W48:weekly_clears": 2 },
+      specOpsClaimedChallenges: ["2026-W48:weekly_clears"],
+      specOpsShopPurchases: { spec_shop_green_samurai_megazord: 1 },
+      updatedAt: new Date(Date.now() - 350),
+    })
+  );
+
+  // Reject negative specOpsCrystals and invalid Special Ops map/list types
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      specOpsCrystals: -1,
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      specOpsWeeklyClears: ["not_a_map"],
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      specOpsClaimedChallenges: { not: "a_list" },
+      updatedAt: new Date(Date.now() - 300),
     })
   );
 
@@ -448,6 +489,38 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
         c1: 1, c2: 1, c3: 1, c4: 1, c5: 1, c6: 1, c7: 1, c8: 1, c9: 1,
       },
       updatedAt: new Date(Date.now() - 300),
+    })
+  );
+
+  // Transformable OwnedZord selectedFormId create, update, and validation
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_robo_racer").set({
+      ...validZord(ALICE_UID, "zord_robo_racer", ts),
+      selectedFormId: "battle",
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_robo_racer").update({
+      selectedFormId: "cruiser",
+      updatedAt: new Date(Date.now() - 250),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_samurai_star").set({
+      ...validZord(ALICE_UID, "zord_samurai_star", ts),
+      selectedFormId: "chopper",
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_robo_racer").update({
+      selectedFormId: 42,
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_robo_racer").update({
+      selectedFormId: "form_id_way_too_long_exceeding_32_characters_limit",
+      updatedAt: new Date(Date.now() - 200),
     })
   );
 });

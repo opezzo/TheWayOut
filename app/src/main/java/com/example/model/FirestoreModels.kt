@@ -71,6 +71,13 @@ data class PlayerProfile(
     val codexDiscoveries: Map<String, String> = emptyMap(),
     val claimedCodexRewards: List<String> = emptyList(),
     val bossAdaptationMemory: Map<String, String> = emptyMap(),
+    val specOpsCrystals: Long = 0L,
+    val specOpsWeekKey: String = "",
+    val specOpsWeeklyClears: Map<String, Long> = emptyMap(),
+    val specOpsDifficultyClears: Map<String, Long> = emptyMap(),
+    val specOpsChallengeProgress: Map<String, Long> = emptyMap(),
+    val specOpsClaimedChallenges: List<String> = emptyList(),
+    val specOpsShopPurchases: Map<String, Long> = emptyMap(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -108,6 +115,7 @@ data class OwnedZord(
     val chassisTier: Long = 1L,
     val passiveRanks: Map<String, Long> = emptyMap(),
     val componentLevels: Map<String, Long> = emptyMap(),
+    val selectedFormId: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

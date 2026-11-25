@@ -63,7 +63,25 @@ data class ZordComputedStats(
     val def: Int,
     val spd: Int,
     val power: Int,
-)
+    val accuracy: Int = 104,
+    val rangedAtk: Int = atk,
+    val rangedDef: Int = def,
+    val specialAtk: Int = atk,
+    val specialDef: Int = def,
+) {
+    val nineStats: CombatStats
+        get() = CombatStats(
+            hp = hp,
+            speed = spd,
+            accuracy = accuracy,
+            attack = atk,
+            defense = def,
+            rangedAttack = rangedAtk,
+            rangedDefense = rangedDef,
+            specialAttack = specialAtk,
+            specialDefense = specialDef,
+        )
+}
 
 data class ZordPassiveBonus(
     val zordId: String,
@@ -1312,14 +1330,18 @@ object ZordSynergyCatalog {
         "zord_robo_racer" to listOf("turbo_blue_centurion"),
         "zord_crimson_beetle" to listOf("ninja_crimson"),
         "zord_navy_beetle" to listOf("ninja_navy"),
+        "zord_samurai_star" to listOf("ninja_green"),
+        "zord_green_samurai_megazord" to listOf("ninja_green", "ninja_red", "ninja_blue", "ninja_yellow"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
         "zord_white_falcon" -> 104
+        "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102
         "zord_turbo_red_lightning" -> 100
+        "zord_green_samurai_megazord" -> 99
         "zord_turbo_dune_star" -> 98
         "zord_delta_squad" -> 96
         "zord_robo_racer" -> 96
@@ -1408,25 +1430,22 @@ object ZordSynergyCatalog {
         owned: OwnedZord?,
         passive: ZordPassiveBonus? = null,
     ): ZordComputedStats {
-        val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
-        val reactor = (owned?.reactorTier ?: 1L).toInt()
-        val chassis = (owned?.chassisTier ?: 1L).toInt()
-        val rankScale = ZordMasteryCatalog.rankStatScale(lvl)
-        val zordPassives = ZordMasteryCatalog.evaluatePassives(def.id, owned)
-        val starPrestige = ZordStarAndPrestigeCatalog.evaluateBonuses(def.id, owned)
-        val compBonuses = ZordComponentCatalog.aggregateBonuses(def.id, owned)
-
-        val rawHp = (def.baseHp * (rankScale + (chassis - 1) * 0.14f) * starPrestige.hpMultiplier).roundToInt() + compBonuses.hp
-        val rawAtk = (def.baseAtk * (rankScale * 0.96f + (reactor - 1) * 0.13f) * starPrestige.atkMultiplier).roundToInt() + compBonuses.atk
-        val rawDef = (def.baseDef * (rankScale * 0.90f + (chassis - 1) * 0.11f) * starPrestige.defMultiplier).roundToInt() + compBonuses.def
-        val rawSpd = baseSpeed(def.id) + (reactor - 1) * 2 + (lvl / 4) + starPrestige.spdBonus + compBonuses.spd
-
-        val hp = (rawHp * (1f + (passive?.hpBonusPct ?: 0f) + zordPassives.hpBonusPct)).roundToInt()
-        val atk = (rawAtk * (1f + (passive?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct)).roundToInt()
-        val defVal = (rawDef * (1f + (passive?.defBonusPct ?: 0f) + zordPassives.defBonusPct)).roundToInt()
-        val spd = rawSpd + (passive?.spdBonus ?: 0) + zordPassives.spdBonus
-        val power = (hp * 0.12f + atk * 1.25f + defVal * 1.0f + spd * 0.8f).roundToInt()
-
-        return ZordComputedStats(hp = hp, atk = atk, def = defVal, spd = spd, power = power)
+        val nine = AdditiveStatPipeline.computeZordStats(
+            zordId = def.id,
+            owned = owned,
+            passiveBonus = passive,
+        )
+        return ZordComputedStats(
+            hp = nine.hp,
+            atk = nine.attack,
+            def = nine.defense,
+            spd = nine.speed,
+            power = nine.combatPower,
+            accuracy = nine.accuracy,
+            rangedAtk = nine.rangedAttack,
+            rangedDef = nine.rangedDefense,
+            specialAtk = nine.specialAttack,
+            specialDef = nine.specialDefense,
+        )
     }
 }

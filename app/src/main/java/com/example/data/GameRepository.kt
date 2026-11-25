@@ -42,6 +42,9 @@ import com.example.model.SeasonPassTrackId
 import com.example.model.SeasonalPodCatalog
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.SpecialOpsCatalog
+import com.example.model.SpecialOpsDifficulty
+import com.example.model.SpecialOpsShopItemKind
 import com.example.model.StoryDifficulty
 import com.example.model.StoryDifficultyEngine
 import com.example.model.TacticalGridEngine
@@ -56,6 +59,7 @@ import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
 import com.example.model.ZordStarAndPrestigeCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -4843,6 +4847,410 @@ class GameRepository(
                 if (totalKeys > 0L) add("+$totalKeys Keys")
             }
             Result.success("Claimed ${claimedNow.size} Codex ${section.label} Reward(s): ${parts.joinToString(" • ")}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun setZordForm(
+        owned: OwnedZord,
+        formId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (!owned.unlocked) return Result.failure(IllegalStateException("Unlock this Zord before transforming."))
+        if (!ZordTransformationCatalog.isValidFormFor(owned.zordId, formId)) {
+            return Result.failure(IllegalArgumentException("Invalid transformation mode for ${owned.zordId}."))
+        }
+        val spec = ZordTransformationCatalog.specFor(owned.zordId)
+            ?: return Result.failure(IllegalArgumentException("This Zord does not have alternate transformation forms."))
+        val formDef = spec.formById(formId)
+        val zordRef = db.collection("users").document(uid).collection("zords").document(owned.zordId)
+        return try {
+            zordRef.update(
+                mapOf(
+                    "selectedFormId" to formDef.formId,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("${GameCatalog.getZord(owned.zordId)?.name ?: owned.zordId} transformed to ${formDef.displayName}!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, zordRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordSpecialOpsResult(
+        profile: PlayerProfile,
+        operationId: String,
+        difficulty: SpecialOpsDifficulty,
+        weekKey: String,
+        victory: Boolean,
+        usedZordPhase: Boolean,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val op = SpecialOpsCatalog.operationById(operationId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Special Operation: $operationId"))
+        val userRef = db.collection("users").document(uid)
+        val sameWeek = profile.specOpsWeekKey == weekKey
+        // Weekly rollover resets weekly clear/challenge counters while strictly preserving Spec Ops Crystals & lifetime unlocks!
+        val baseWeeklyClears = if (sameWeek) profile.specOpsWeeklyClears.toMutableMap() else mutableMapOf()
+        val baseDiffClears = if (sameWeek) profile.specOpsDifficultyClears.toMutableMap() else mutableMapOf()
+        val baseChallengeProg = if (sameWeek) profile.specOpsChallengeProgress.toMutableMap() else mutableMapOf()
+        val baseClaimedChallenges = if (sameWeek) profile.specOpsClaimedChallenges else emptyList()
+        val baseShopPurchases = if (sameWeek) {
+            profile.specOpsShopPurchases
+        } else {
+            profile.specOpsShopPurchases.filterKeys { it.startsWith("life_") }
+        }
+
+        return try {
+            val batch = db.batch()
+            if (!victory) {
+                batch.update(
+                    userRef,
+                    mapOf(
+                        "powerCoins" to (profile.powerCoins + 55L),
+                        "passXp" to (profile.passXp + 25L),
+                        "specOpsWeekKey" to weekKey,
+                        "specOpsWeeklyClears" to baseWeeklyClears,
+                        "specOpsDifficultyClears" to baseDiffClears,
+                        "specOpsChallengeProgress" to baseChallengeProg,
+                        "specOpsClaimedChallenges" to baseClaimedChallenges,
+                        "specOpsShopPurchases" to baseShopPurchases,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+                batch.commit().await()
+                return Result.success("Consolation supplies recovered (+55 Coins).")
+            }
+
+            val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operationId, difficulty)
+            val isFirstClear = (baseDiffClears[clearKey] ?: 0L) == 0L
+            val crystalsEarned = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
+            val coinsEarned = difficulty.bonusCoins.toLong()
+            val alloysEarned = difficulty.bonusAlloys.toLong()
+            val coresEarned = difficulty.bonusCores.toLong()
+            val passXpEarned = (110 + difficulty.ordinal * 45).toLong()
+            val shardQty = (op.rewardShardAmount + difficulty.ordinal).toLong()
+
+            baseWeeklyClears[operationId] = (baseWeeklyClears[operationId] ?: 0L) + 1L
+            baseDiffClears[clearKey] = (baseDiffClears[clearKey] ?: 0L) + 1L
+            baseChallengeProg["ops_clears"] = (baseChallengeProg["ops_clears"] ?: 0L) + 1L
+            if (difficulty.ordinal >= SpecialOpsDifficulty.VETERAN.ordinal) {
+                baseChallengeProg["veteran_plus_clears"] = (baseChallengeProg["veteran_plus_clears"] ?: 0L) + 1L
+            }
+            if (difficulty == SpecialOpsDifficulty.NIGHTFALL) {
+                baseChallengeProg["nightfall_clears"] = (baseChallengeProg["nightfall_clears"] ?: 0L) + 1L
+            }
+            if (op.isZordOperation || usedZordPhase) {
+                baseChallengeProg["zord_ops_clears"] = (baseChallengeProg["zord_ops_clears"] ?: 0L) + 1L
+            }
+
+            batch.update(
+                userRef,
+                mapOf(
+                    "specOpsCrystals" to (profile.specOpsCrystals + crystalsEarned),
+                    "powerCoins" to (profile.powerCoins + coinsEarned),
+                    "zordAlloys" to (profile.zordAlloys + alloysEarned),
+                    "upgradeCores" to (profile.upgradeCores + coresEarned),
+                    "passXp" to (profile.passXp + passXpEarned),
+                    "totalBattlesWon" to (profile.totalBattlesWon + 1L),
+                    "specOpsWeekKey" to weekKey,
+                    "specOpsWeeklyClears" to baseWeeklyClears,
+                    "specOpsDifficultyClears" to baseDiffClears,
+                    "specOpsChallengeProgress" to baseChallengeProg,
+                    "specOpsClaimedChallenges" to baseClaimedChallenges,
+                    "specOpsShopPurchases" to baseShopPurchases,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+
+            if (shardQty > 0L && op.rewardShardTargetId.isNotBlank()) {
+                if (op.isZordShardReward) {
+                    val zRef = userRef.collection("zords").document(op.rewardShardTargetId)
+                    val zSnap = zRef.get().await()
+                    if (zSnap.exists()) {
+                        batch.update(zRef, mapOf("shards" to FieldValue.increment(shardQty), "updatedAt" to FieldValue.serverTimestamp()))
+                    } else {
+                        batch.set(
+                            zRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to op.rewardShardTargetId,
+                                "unlocked" to false,
+                                "shards" to shardQty,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "passiveRanks" to emptyMap<String, Long>(),
+                                "componentLevels" to emptyMap<String, Long>(),
+                                "selectedFormId" to "",
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                } else {
+                    val rRef = userRef.collection("rangers").document(op.rewardShardTargetId)
+                    val rSnap = rRef.get().await()
+                    if (rSnap.exists()) {
+                        batch.update(rRef, mapOf("shards" to FieldValue.increment(shardQty), "updatedAt" to FieldValue.serverTimestamp()))
+                    } else {
+                        batch.set(
+                            rRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to op.rewardShardTargetId,
+                                "unlocked" to false,
+                                "shards" to shardQty,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "moveRanks" to emptyMap<String, Long>(),
+                                "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+            }
+            batch.commit().await()
+            val tag = if (isFirstClear) "First Clear" else "Repeat Clear"
+            Result.success("${op.title} ($tag): +$crystalsEarned Spec Ops Crystals • +$coinsEarned Coins")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimSpecialOpsChallenge(
+        profile: PlayerProfile,
+        challengeId: String,
+        weekKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val challenge = SpecialOpsCatalog.weeklyChallengesForWeek(weekKey)
+            .firstOrNull { it.id == challengeId }
+            ?: return Result.failure(IllegalArgumentException("Unknown Special Ops weekly challenge."))
+        val sameWeek = profile.specOpsWeekKey == weekKey
+        val progressMap = if (sameWeek) profile.specOpsChallengeProgress else emptyMap()
+        val claimedList = if (sameWeek) profile.specOpsClaimedChallenges else emptyList()
+        if (challengeId in claimedList) {
+            return Result.failure(IllegalStateException("Weekly challenge already claimed."))
+        }
+        val progress = progressMap[challenge.metricKey] ?: 0L
+        if (progress < challenge.targetCount) {
+            return Result.failure(IllegalStateException("Progress $progress/${challenge.targetCount} — complete more Special Ops first."))
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "specOpsCrystals" to (profile.specOpsCrystals + challenge.rewardCrystals),
+                    "powerCoins" to (profile.powerCoins + challenge.bonusCoins.toLong()),
+                    "specOpsWeekKey" to weekKey,
+                    "specOpsClaimedChallenges" to (claimedList + challengeId).distinct(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("Claimed ${challenge.title}: +${challenge.rewardCrystals} Spec Ops Crystals • +${challenge.bonusCoins} Coins!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun purchaseSpecialOpsShopItem(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        listingId: String,
+        weekKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val listing = SpecialOpsCatalog.shopListingById(listingId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Special Ops Shop item."))
+        val sameWeek = profile.specOpsWeekKey == weekKey
+        val effectivePurchases = if (sameWeek) {
+            profile.specOpsShopPurchases.toMutableMap()
+        } else {
+            profile.specOpsShopPurchases.filterKeys { it.startsWith("life_") }.toMutableMap()
+        }
+        val purchaseKey = SpecialOpsCatalog.shopPurchaseCountKey(listing, weekKey)
+        val currentCount = (effectivePurchases[purchaseKey] ?: 0L).toInt()
+        if (listing.weeklyLimit > 0 && currentCount >= listing.weeklyLimit) {
+            return Result.failure(
+                IllegalStateException(
+                    if (listing.isOneTimeLifetimeUnlock) "Already purchased this one-time unlock." else "Weekly purchase limit reached (${listing.weeklyLimit}/${listing.weeklyLimit}).",
+                ),
+            )
+        }
+        if (profile.specOpsCrystals < listing.crystalCost) {
+            return Result.failure(
+                IllegalStateException("Need ${listing.crystalCost} Spec Ops Crystals (have ${profile.specOpsCrystals})."),
+            )
+        }
+        effectivePurchases[purchaseKey] = (currentCount + 1).toLong()
+        val userRef = db.collection("users").document(uid)
+
+        return try {
+            val batch = db.batch()
+            val profileUpdates = mutableMapOf<String, Any>(
+                "specOpsCrystals" to max(0L, profile.specOpsCrystals - listing.crystalCost),
+                "specOpsWeekKey" to weekKey,
+                "specOpsShopPurchases" to effectivePurchases,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            val summary: String
+            when (listing.kind) {
+                SpecialOpsShopItemKind.RANGER_UNLOCK -> {
+                    val rRef = userRef.collection("rangers").document(listing.targetId)
+                    val rSnap = rRef.get().await()
+                    val alreadyUnlocked = rSnap.exists() && rSnap.getBoolean("unlocked") == true
+                    if (alreadyUnlocked) {
+                        batch.update(rRef, mapOf("shards" to FieldValue.increment(listing.duplicateRefundShards.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                        summary = "${listing.title} already owned — converted into +${listing.duplicateRefundShards} Shards!"
+                    } else if (rSnap.exists()) {
+                        batch.update(rRef, mapOf("unlocked" to true, "level" to max(1L, rSnap.getLong("level") ?: 1L), "stars" to max(1L, rSnap.getLong("stars") ?: 1L), "updatedAt" to FieldValue.serverTimestamp()))
+                        summary = "Recruited ${listing.title} via Special Ops Shop!"
+                    } else {
+                        batch.set(
+                            rRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to listing.targetId,
+                                "unlocked" to true,
+                                "shards" to 0L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "moveRanks" to emptyMap<String, Long>(),
+                                "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                        summary = "Recruited ${listing.title} via Special Ops Shop!"
+                    }
+                }
+                SpecialOpsShopItemKind.RANGER_SHARDS -> {
+                    val rRef = userRef.collection("rangers").document(listing.targetId)
+                    val rSnap = rRef.get().await()
+                    if (rSnap.exists()) {
+                        batch.update(rRef, mapOf("shards" to FieldValue.increment(listing.amount.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                    } else {
+                        batch.set(
+                            rRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to listing.targetId,
+                                "unlocked" to false,
+                                "shards" to listing.amount.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "moveRanks" to emptyMap<String, Long>(),
+                                "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    summary = "Acquired +${listing.amount} ${listing.title}!"
+                }
+                SpecialOpsShopItemKind.ZORD_UNLOCK -> {
+                    val zRef = userRef.collection("zords").document(listing.targetId)
+                    val zSnap = zRef.get().await()
+                    val alreadyUnlocked = zSnap.exists() && zSnap.getBoolean("unlocked") == true
+                    if (alreadyUnlocked) {
+                        batch.update(zRef, mapOf("shards" to FieldValue.increment(listing.duplicateRefundShards.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                        summary = "${listing.title} already assembled — converted into +${listing.duplicateRefundShards} Shards!"
+                    } else if (zSnap.exists()) {
+                        batch.update(zRef, mapOf("unlocked" to true, "level" to max(1L, zSnap.getLong("level") ?: 1L), "stars" to max(1L, zSnap.getLong("stars") ?: 1L), "updatedAt" to FieldValue.serverTimestamp()))
+                        summary = "Commissioned ${listing.title} into your Zord Hangar!"
+                    } else {
+                        batch.set(
+                            zRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to listing.targetId,
+                                "unlocked" to true,
+                                "shards" to 0L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "passiveRanks" to emptyMap<String, Long>(),
+                                "componentLevels" to emptyMap<String, Long>(),
+                                "selectedFormId" to "",
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                        summary = "Commissioned ${listing.title} into your Zord Hangar!"
+                    }
+                }
+                SpecialOpsShopItemKind.ZORD_SHARDS -> {
+                    val zRef = userRef.collection("zords").document(listing.targetId)
+                    val zSnap = zRef.get().await()
+                    if (zSnap.exists()) {
+                        batch.update(zRef, mapOf("shards" to FieldValue.increment(listing.amount.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                    } else {
+                        batch.set(
+                            zRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to listing.targetId,
+                                "unlocked" to false,
+                                "shards" to listing.amount.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "passiveRanks" to emptyMap<String, Long>(),
+                                "componentLevels" to emptyMap<String, Long>(),
+                                "selectedFormId" to "",
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                    summary = "Acquired +${listing.amount} ${listing.title}!"
+                }
+                SpecialOpsShopItemKind.SUPPLY_PACK -> {
+                    when (listing.targetId) {
+                        "upgrade_cores" -> {
+                            profileUpdates["upgradeCores"] = profile.upgradeCores + listing.amount.toLong()
+                            summary = "Acquired +${listing.amount} Tactical Upgrade Cores!"
+                        }
+                        "zord_alloys" -> {
+                            profileUpdates["zordAlloys"] = profile.zordAlloys + listing.amount.toLong()
+                            summary = "Acquired +${listing.amount} Spec Ops Zord Alloys!"
+                        }
+                        else -> {
+                            profileUpdates["powerCoins"] = profile.powerCoins + (listing.amount * 50L)
+                            summary = "Acquired ${listing.title}!"
+                        }
+                    }
+                }
+            }
+            batch.update(userRef, profileUpdates)
+            batch.commit().await()
+            Result.success(summary)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -30,6 +30,7 @@ import com.example.model.SeasonPassTrackId
 import com.example.model.CodexRewardSection
 import com.example.model.CodexSessionState
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.SpecialOpsCatalog
 import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
@@ -1017,6 +1018,37 @@ class GameViewModel(
         }
     }
 
+    fun setZordForm(owned: OwnedZord, formId: String) {
+        viewModelScope.launch {
+            repository.setZordForm(owned, formId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Transformation failed" }
+        }
+    }
+
+    fun claimSpecialOpsChallenge(challengeId: String, weekKey: String = SpecialOpsCatalog.currentWeekKey()) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimSpecialOpsChallenge(data.profile, challengeId, weekKey)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim challenge" }
+        }
+    }
+
+    fun purchaseSpecialOpsShopItem(listingId: String, weekKey: String = SpecialOpsCatalog.currentWeekKey()) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.purchaseSpecialOpsShopItem(
+                profile = data.profile,
+                ownedRangers = data.rangers,
+                ownedZords = data.zords,
+                listingId = listingId,
+                weekKey = weekKey,
+            ).onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Purchase failed" }
+        }
+    }
+
     fun recordBattleOutcome(
         summary: BattleResultSummary,
         cfg: BattleLaunchConfig,
@@ -1063,6 +1095,33 @@ class GameViewModel(
                         if (masteryMessage != null) {
                             _statusBanner.value = masteryMessage
                         }
+                    }
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                        usedZordWin = summary.victory && summary.usedZordPhase,
+                        bossesDefeated = if (summary.victory) summary.bossesDefeatedCount else 0,
+                    )
+                    if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
+                }
+                is BattleLaunchConfig.SpecialOps -> {
+                    repository.recordSpecialOpsResult(
+                        profile = data.profile,
+                        operationId = cfg.operation.id,
+                        difficulty = cfg.difficulty,
+                        weekKey = cfg.weekKey,
+                        victory = summary.victory,
+                        usedZordPhase = summary.usedZordPhase,
+                    ).onSuccess { msg ->
+                        _statusBanner.value = msg
+                    }.onFailure { err ->
+                        _statusBanner.value = err.localizedMessage ?: "Could not record Special Ops result"
                     }
                     repository.recordCombatTelemetry(
                         profile = data.profile,

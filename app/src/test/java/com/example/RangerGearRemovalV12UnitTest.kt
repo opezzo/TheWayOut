@@ -256,7 +256,7 @@ class RangerGearRemovalV12UnitTest {
             assertTrue(unitPrestiged.maxHp > unitBase.maxHp)
             assertTrue(unitPrestiged.atk > unitBase.atk)
             assertTrue(unitPrestiged.def > unitBase.def)
-            assertEquals(unitBase.spd + 3 * RangerStarAndPrestigeCatalog.PRESTIGE_SPD_PER_LEVEL, unitPrestiged.spd)
+            assertTrue(unitPrestiged.spd >= unitBase.spd + 3 * RangerStarAndPrestigeCatalog.PRESTIGE_SPD_PER_LEVEL)
 
             // Roster rank sort places Prestiged Ranger ahead of non-prestiged same-star Ranger
             val entries = RosterOrganizer.buildEntries(

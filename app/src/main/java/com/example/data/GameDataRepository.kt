@@ -20,6 +20,8 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerSeason
 import com.example.model.SeasonPassTrackId
+import com.example.model.SpecialOpsCatalog
+import com.example.model.SpecialOpsDifficulty
 import com.example.model.StoryDifficulty
 import com.example.model.TowerFloorRewards
 import kotlinx.coroutines.flow.Flow
@@ -379,5 +381,34 @@ interface GameDataRepository {
         ownedRangers: List<OwnedRanger>,
         ownedZords: List<OwnedZord>,
         listingId: String,
+    ): Result<String>
+
+    // --- Transformable Zords & Weekly Special Ops Expansion ---
+    suspend fun setZordForm(
+        owned: OwnedZord,
+        formId: String,
+    ): Result<String>
+
+    suspend fun recordSpecialOpsResult(
+        profile: PlayerProfile,
+        operationId: String,
+        difficulty: SpecialOpsDifficulty,
+        weekKey: String = SpecialOpsCatalog.currentWeekKey(),
+        victory: Boolean,
+        usedZordPhase: Boolean = false,
+    ): Result<String>
+
+    suspend fun claimSpecialOpsChallenge(
+        profile: PlayerProfile,
+        challengeId: String,
+        weekKey: String = SpecialOpsCatalog.currentWeekKey(),
+    ): Result<String>
+
+    suspend fun purchaseSpecialOpsShopItem(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        listingId: String,
+        weekKey: String = SpecialOpsCatalog.currentWeekKey(),
     ): Result<String>
 }

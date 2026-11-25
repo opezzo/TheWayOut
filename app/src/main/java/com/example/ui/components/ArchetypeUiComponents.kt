@@ -16,7 +16,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
@@ -38,21 +40,30 @@ import com.example.model.ArchetypeMatchupEngine
 import com.example.model.ArchetypeModifierConfig
 import com.example.model.ArchetypeProfile
 import com.example.model.CombatArchetype
+import com.example.model.CombatStatType
+import com.example.model.CombatStats
 import com.example.model.MatchupResolution
 import com.example.model.MatchupVerdict
 import com.example.model.SupportKind
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.ShadowViolet
 import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.TextSecondary
 
 fun CombatArchetype.iconVector(): ImageVector = when (this) {
     CombatArchetype.VANGUARD -> Icons.Filled.Shield
     CombatArchetype.CONDUIT -> Icons.Filled.Bolt
     CombatArchetype.MARKSMAN -> Icons.Filled.GpsFixed
     CombatArchetype.INFILTRATOR -> Icons.Filled.Visibility
+    CombatArchetype.SENTINEL -> Icons.Filled.Security
+    CombatArchetype.ENGINEER -> Icons.Filled.Build
 }
 
 /**
@@ -265,10 +276,53 @@ fun ArchetypeInspectionCard(
                 }
             }
 
+            // Individualized Additive Stat Alignments (+10%/-8% single, +9%/-7% dual)
+            Spacer(Modifier.height(8.dp))
+            val posPctLabel = if (profile.isDual) 9 else 10
+            val negPctLabel = if (profile.isDual) 7 else 8
+            val posLabels = profile.effectivePositiveAlignments.joinToString(" & ") { "+$posPctLabel% ${it.displayName}" }
+            val negLabels = profile.effectiveNegativeAlignments.joinToString(" & ") { "-$negPctLabel% ${it.displayName}" }
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.72f),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, BorderSteel),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("archetype_stat_alignments"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = if (secondary != null) {
+                            "DUAL-ARCHETYPE ALIGNMENTS (${priority.displayName.uppercase()} / ${secondary.displayName.uppercase()})"
+                        } else {
+                            "ARCHETYPE STAT ALIGNMENTS (${priority.displayName.uppercase()})"
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                    Text(
+                        text = "▲ $posLabels",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = DragonEmerald,
+                    )
+                    Text(
+                        text = "▼ $negLabels",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = DangerRed,
+                    )
+                }
+            }
+
             if (secondary != null) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Dual Archetype: Gains matchup bonuses from BOTH ${priority.displayName} & ${secondary.displayName} (non-stacking); suffers drawbacks ONLY from ${secondary.displayName}.",
+                    text = "Dual Archetype: Gains matchup bonuses from both ${priority.displayName} & ${secondary.displayName}; matchup drawbacks apply exclusively from ${secondary.displayName}.",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
                     color = Color.White.copy(alpha = 0.78f),
                 )
@@ -354,6 +408,96 @@ fun EnemyArchetypePreviewRow(
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.ExtraBold),
                         color = MorphinGold,
                     )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Compact 3x3 Nine-Stat Combat Telemetry Grid displaying all 9 independent stats with
+ * optional archetype alignment indicators (▲ positive / ▼ negative) for 1:1 parity with combat.
+ */
+@Composable
+fun NineStatGridPanel(
+    stats: CombatStats,
+    profile: ArchetypeProfile? = null,
+    modifier: Modifier = Modifier,
+) {
+    val positives = profile?.effectivePositiveAlignments?.toSet().orEmpty()
+    val negatives = profile?.effectiveNegativeAlignments?.toSet().orEmpty()
+    val rows = listOf(
+        listOf(
+            Triple(CombatStatType.HP, stats.hp.toString(), DragonEmerald),
+            Triple(CombatStatType.SPEED, stats.speed.toString(), CyberCyan),
+            Triple(CombatStatType.ACCURACY, stats.accuracy.toString(), MorphinGold),
+        ),
+        listOf(
+            Triple(CombatStatType.ATTACK, stats.attack.toString(), RangerCrimson),
+            Triple(CombatStatType.DEFENSE, stats.defense.toString(), MorphinGold),
+            Triple(CombatStatType.RANGED_ATTACK, stats.rangedAttack.toString(), CyberCyan),
+        ),
+        listOf(
+            Triple(CombatStatType.RANGED_DEFENSE, stats.rangedDefense.toString(), DragonEmerald),
+            Triple(CombatStatType.SPECIAL_ATTACK, stats.specialAttack.toString(), ShadowViolet),
+            Triple(CombatStatType.SPECIAL_DEFENSE, stats.specialDefense.toString(), Color(0xFF90CAF9)),
+        ),
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("nine_stat_grid_panel"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rowItems.forEach { (statType, value, accent) ->
+                    val isPos = statType in positives
+                    val isNeg = statType in negatives
+                    val alignTag = when {
+                        isPos && !isNeg -> "▲"
+                        isNeg && !isPos -> "▼"
+                        else -> ""
+                    }
+                    val borderAccent = when {
+                        isPos && !isNeg -> DragonEmerald.copy(alpha = 0.75f)
+                        isNeg && !isPos -> DangerRed.copy(alpha = 0.70f)
+                        else -> BorderSteel
+                    }
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.dp, borderAccent),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = if (alignTag.isNotEmpty()) "${statType.shortLabel} $alignTag" else statType.shortLabel,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = when {
+                                    isPos && !isNeg -> DragonEmerald
+                                    isNeg && !isPos -> DangerRed
+                                    else -> TextSecondary
+                                },
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -78,6 +78,7 @@ object ZordCollectionCatalog {
         "zord_robo_racer",
         "zord_crimson_beetle",
         "zord_navy_beetle",
+        "zord_samurai_star",
     )
 
     fun categoryFor(zordId: String): ZordCollectionCategory =
@@ -217,17 +218,19 @@ object ZordStarAndPrestigeCatalog {
         val secondary = profile.secondary
 
         fun weightFor(archetype: CombatArchetype): Triple<Float, Float, Float> = when (archetype) {
-            CombatArchetype.VANGUARD -> Triple(1.25f, 1.00f, 1.30f)     // HP, ATK, DEF weights
-            CombatArchetype.MARKSMAN -> Triple(0.85f, 1.35f, 0.85f)
-            CombatArchetype.CONDUIT -> Triple(1.15f, 1.15f, 1.10f)
-            CombatArchetype.INFILTRATOR -> Triple(0.90f, 1.25f, 0.90f)
+            CombatArchetype.VANGUARD -> Triple(1.10f, 1.22f, 1.05f)     // HP, ATK, DEF weights
+            CombatArchetype.MARKSMAN -> Triple(0.90f, 1.28f, 0.90f)
+            CombatArchetype.CONDUIT -> Triple(1.05f, 1.20f, 1.00f)
+            CombatArchetype.INFILTRATOR -> Triple(0.92f, 1.20f, 0.92f)
+            CombatArchetype.SENTINEL -> Triple(1.18f, 0.96f, 1.32f)
+            CombatArchetype.ENGINEER -> Triple(1.28f, 0.95f, 1.20f)
         }
 
         val (pHp, pAtk, pDef) = weightFor(primary)
         val (sHp, sAtk, sDef) = if (secondary != null) weightFor(secondary) else Triple(pHp, pAtk, pDef)
-        val wHp = pHp * 0.70f + sHp * 0.30f
-        val wAtk = pAtk * 0.70f + sAtk * 0.30f
-        val wDef = pDef * 0.70f + sDef * 0.30f
+        val wHp = pHp * 0.55f + sHp * 0.45f
+        val wAtk = pAtk * 0.55f + sAtk * 0.45f
+        val wDef = pDef * 0.55f + sDef * 0.45f
 
         val starStep = (stars - 1).coerceAtLeast(0)
         val baseStarPct = starStep * 0.07f
@@ -239,6 +242,8 @@ object ZordStarAndPrestigeCatalog {
             CombatArchetype.MARKSMAN -> starStep * 2 + prestige * 5
             CombatArchetype.CONDUIT -> starStep * 2 + prestige * 4
             CombatArchetype.VANGUARD -> starStep * 1 + prestige * 3
+            CombatArchetype.SENTINEL -> starStep * 1 + prestige * 2
+            CombatArchetype.ENGINEER -> starStep * 1 + prestige * 3
         }
 
         return ZordStarPrestigeBonuses(
@@ -759,6 +764,18 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_nbeetle_75", "zord_navy_beetle", 2, 75, "Twin Turret Siege Targeting", "Lock-on artillery calibration (+12% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.12f, baseFinisherBonusPct = 0.12f),
             ZordPassiveAbilityDef("zp_nbeetle_100", "zord_navy_beetle", 3, 100, "Navy Beetlezord Sovereign", "Peak Thunder Academy heavy siege core (+15% HP, +14% ATK, +14% DEF, +15% Finisher).", RangerBlue, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.14f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.15f),
         ),
+        "zord_samurai_star" to listOf(
+            ZordPassiveAbilityDef("zp_samstar_25", "zord_samurai_star", 0, 25, "High-RPM Chopper Turbine", "Accelerates aerial pursuit & charge cycling (+8 SPD, +5 Charge/turn).", DragonEmerald, baseSpdBonus = 8, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_samstar_50", "zord_samurai_star", 1, 50, "Dual-Form Servo Lock", "Reinforces transformation actuators (+10% HP, +10% DEF).", CyberCyan, baseHpBonusPct = 0.10f, baseDefBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_samstar_75", "zord_samurai_star", 2, 75, "Shuriken Rotor Edge", "Sharpens rotor slashes & nose cannon output (+13% ATK, +12% Finisher).", MorphinGold, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_samstar_100", "zord_samurai_star", 3, 100, "Samurai Star Overdrive", "Peak single-pilot transforming mastery (+13% HP, +15% ATK, +11% DEF, +15% Finisher).", DragonEmerald, baseHpBonusPct = 0.13f, baseAtkBonusPct = 0.15f, baseDefBonusPct = 0.11f, baseFinisherBonusPct = 0.15f),
+        ),
+        "zord_green_samurai_megazord" to listOf(
+            ZordPassiveAbilityDef("zp_gsam_mega_25", "zord_green_samurai_megazord", 0, 25, "Emerald Samurai Crest", "Calibrates cockpit telemetry (+7 SPD, +5 Charge/turn, +8% HP).", DragonEmerald, baseHpBonusPct = 0.08f, baseSpdBonus = 7, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_gsam_mega_50", "zord_green_samurai_megazord", 1, 50, "Spinning Rotor Fortress", "Deflects incoming Kaiju barrages (+12% DEF, +9% HP).", MorphinGold, baseHpBonusPct = 0.09f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_gsam_mega_75", "zord_green_samurai_megazord", 2, 75, "Super Samurai Cyclone Edge", "Amplifies Megablade & Shuriken Storm (+14% ATK, +13% Finisher).", CyberCyan, baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.13f),
+            ZordPassiveAbilityDef("zp_gsam_mega_100", "zord_green_samurai_megazord", 3, 100, "Grand Green Samurai Dominion", "Peak Green Samurai Megazord mastery (+15% HP, +16% ATK, +13% DEF, +16% Finisher).", DragonEmerald, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.16f),
+        ),
     )
 
     fun passivesFor(zordId: String): List<ZordPassiveAbilityDef> =
@@ -995,7 +1012,10 @@ object ZordCombinationCatalog {
         val byId = ownedZords.associateBy { it.zordId }
         return combo.requiredZordIds.all { reqId ->
             val owned = byId[reqId]
-            owned != null && owned.unlocked && owned.level >= combo.requiredRank.toLong()
+            owned != null &&
+                owned.unlocked &&
+                owned.level >= combo.requiredRank.toLong() &&
+                ZordTransformationCatalog.isFormCompatibleForCombination(reqId, owned)
         }
     }
 
@@ -1020,13 +1040,29 @@ object ZordCombinationCatalog {
         val avgHp = if (componentStats.isNotEmpty()) componentStats.map { it.hp }.average().roundToInt() else 5200
         val avgAtk = if (componentStats.isNotEmpty()) componentStats.map { it.atk }.average().roundToInt() else 700
         val avgDef = if (componentStats.isNotEmpty()) componentStats.map { it.def }.average().roundToInt() else 340
+        val avgAcc = if (componentStats.isNotEmpty()) componentStats.map { it.accuracy }.average().roundToInt() else 104
+        val avgRangedAtk = if (componentStats.isNotEmpty()) componentStats.map { it.rangedAtk }.average().roundToInt() else 620
+        val avgRangedDef = if (componentStats.isNotEmpty()) componentStats.map { it.rangedDef }.average().roundToInt() else 310
+        val avgSpecialAtk = if (componentStats.isNotEmpty()) componentStats.map { it.specialAtk }.average().roundToInt() else 680
+        val avgSpecialDef = if (componentStats.isNotEmpty()) componentStats.map { it.specialDef }.average().roundToInt() else 330
         val maxSpd = componentStats.maxOfOrNull { it.spd } ?: 95
 
-        val finalHp = (avgHp * combo.combinedHpMultiplier).roundToInt()
-        val finalAtk = (avgAtk * combo.combinedAtkMultiplier).roundToInt()
-        val finalDef = (avgDef * combo.combinedDefMultiplier).roundToInt()
-        val finalSpd = maxSpd + combo.bonusSpd
-        val finalPower = (finalHp * 0.12f + finalAtk * 1.25f + finalDef * 1.0f + finalSpd * 0.8f).roundToInt()
+        // Additive combination bonus percentages (exact parity with Nine-Stat Additive Pipeline)
+        val hpBonus = (combo.combinedHpMultiplier - 1f).coerceAtLeast(0f)
+        val atkBonus = (combo.combinedAtkMultiplier - 1f).coerceAtLeast(0f)
+        val defBonus = (combo.combinedDefMultiplier - 1f).coerceAtLeast(0f)
+        val finalStats = CombatStats(
+            hp = (avgHp * (1f + hpBonus)).roundToInt(),
+            speed = maxSpd + combo.bonusSpd,
+            accuracy = avgAcc + 6,
+            attack = (avgAtk * (1f + atkBonus)).roundToInt(),
+            defense = (avgDef * (1f + defBonus)).roundToInt(),
+            rangedAttack = (avgRangedAtk * (1f + atkBonus)).roundToInt(),
+            rangedDefense = (avgRangedDef * (1f + defBonus)).roundToInt(),
+            specialAttack = (avgSpecialAtk * (1f + atkBonus + 0.04f)).roundToInt(),
+            specialDefense = (avgSpecialDef * (1f + defBonus + 0.04f)).roundToInt(),
+        )
+        val finalPower = finalStats.combatPower
 
         val syntheticDef = ZordDef(
             id = combo.id,
@@ -1035,19 +1071,24 @@ object ZordCombinationCatalog {
             color = combo.primaryColor,
             accentColor = combo.accentColor,
             role = combo.role,
-            baseHp = finalHp,
-            baseAtk = finalAtk,
-            baseDef = finalDef,
+            baseHp = finalStats.hp,
+            baseAtk = finalStats.attack,
+            baseDef = finalStats.defense,
             unlockShards = 0,
             physicalStrike = combo.physicalStrike,
             beamCannon = combo.beamCannon,
             finisher = combo.finisher,
         )
         return syntheticDef to ZordComputedStats(
-            hp = finalHp,
-            atk = finalAtk,
-            def = finalDef,
-            spd = finalSpd,
+            hp = finalStats.hp,
+            atk = finalStats.attack,
+            def = finalStats.defense,
+            spd = finalStats.speed,
+            accuracy = finalStats.accuracy,
+            rangedAtk = finalStats.rangedAttack,
+            rangedDef = finalStats.rangedDefense,
+            specialAtk = finalStats.specialAttack,
+            specialDef = finalStats.specialDefense,
             power = finalPower,
         )
     }

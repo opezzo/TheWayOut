@@ -2871,6 +2871,10 @@ fun BattleResultOverlay(
                         )
                         if (summary.coinsEarned > 0) RewardLine("Power Coins", "+${summary.coinsEarned}")
                         if (summary.crystalsEarned > 0) RewardLine("Morphin Crystals", "+${summary.crystalsEarned}")
+                        if (summary.specOpsCrystalsEarned > 0L) {
+                            val clearTag = if (summary.specialOpsFirstClear) " (First Clear)" else ""
+                            RewardLine("Spec Ops Crystals$clearTag", "+${summary.specOpsCrystalsEarned}")
+                        }
                         if (summary.keysEarned > 0) RewardLine("Supply Keys", "+${summary.keysEarned}")
                         if (summary.alloysEarned > 0) RewardLine("Zord X-A Alloys", "+${summary.alloysEarned}")
                         if (summary.materialXEarned > 0 || summary.materialYEarned > 0 || summary.materialZEarned > 0) {

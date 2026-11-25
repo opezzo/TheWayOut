@@ -83,6 +83,7 @@ data class CampaignMissionDef(
     val firstThreeStarCoins: Int = 180,
     val firstThreeStarCrystals: Int = 25,
     val firstThreeStarShards: Int = 4,
+    val recommendedLevel: Int = ((recommendedPower - 360).coerceAtLeast(0) / 24 + 1).coerceIn(1, 100),
 ) {
     val allDisplayedOpponents: List<CampaignOpponentDef>
         get() = if (giantBoss != null) opponents + giantBoss else opponents
@@ -102,6 +103,7 @@ data class CampaignMissionDef(
         isEvent = false,
         isZordMission = isZordMission,
         recommendedPower = recommendedPower,
+        recommendedLevel = recommendedLevel,
         enemies = opponents.map { it.toEnemyTemplate() },
         giantBoss = giantBoss?.toEnemyTemplate(),
         rewardCoins = rewardCoins,
@@ -153,7 +155,8 @@ object CampaignCatalog {
                     missionIndex = 0,
                     title = "Youth Center Ambush",
                     subtitle = "Repel Rita's Putty Patroller scouting squad disrupting the city relay.",
-                    recommendedPower = 260,
+                    recommendedPower = 400,
+                    recommendedLevel = 1,
                     opponents = listOf(
                         CampaignOpponentDef("putty_scout_a", "Putty Patroller", OpponentTier.MINOR, "Rita's Armada", 480, 74, 34, 82, Color(0xFF7D8597)),
                         CampaignOpponentDef("putty_scout_b", "Putty Patroller", OpponentTier.MINOR, "Rita's Armada", 480, 76, 36, 84, Color(0xFF8D99AE)),
@@ -177,7 +180,8 @@ object CampaignCatalog {
                     missionIndex = 1,
                     title = "Park Relay Outpost",
                     subtitle = "Winged Tengas flank Eye Guy as he drains power from the Morphin Grid pylon.",
-                    recommendedPower = 310,
+                    recommendedPower = 460,
+                    recommendedLevel = 3,
                     opponents = listOf(
                         CampaignOpponentDef("tenga_flanker", "Tenga Warrior", OpponentTier.MINOR, "Rita's Armada", 540, 92, 42, 96, Color(0xFF5A189A)),
                         CampaignOpponentDef("putty_guard", "Putty Guard", OpponentTier.MINOR, "Rita's Armada", 580, 82, 52, 78, Color(0xFF7D8597)),
@@ -201,7 +205,8 @@ object CampaignCatalog {
                     missionIndex = 2,
                     title = "Goldar's Dark Spire",
                     subtitle = "Defeat Snizzard and Goldar, then summon the Megazord when Rita makes Goldar grow!",
-                    recommendedPower = 380,
+                    recommendedPower = 540,
+                    recommendedLevel = 6,
                     opponents = listOf(
                         CampaignOpponentDef("tenga_sentinel", "Tenga Sentinel", OpponentTier.MINOR, "Rita's Armada", 580, 96, 46, 98, Color(0xFF7B2CBF)),
                         CampaignOpponentDef("major_snizzard", "Snizzard", OpponentTier.MAJOR, "Rita's Armada", 880, 122, 62, 95, Color(0xFF2B9348)),
@@ -290,7 +295,8 @@ object CampaignCatalog {
                     missionIndex = 0,
                     title = "Z-Putty Vanguard",
                     subtitle = "Armored Z-Putties guard the moon-gate teleporter with a heavy Vanguard Captain.",
-                    recommendedPower = 430,
+                    recommendedPower = 620,
+                    recommendedLevel = 9,
                     opponents = listOf(
                         CampaignOpponentDef("zputty_a", "Z-Putty Patroller", OpponentTier.MINOR, "Zedd's Empire", 660, 102, 54, 90, Color(0xFF9E2A2B)),
                         CampaignOpponentDef("zputty_b", "Z-Putty Striker", OpponentTier.MINOR, "Zedd's Empire", 690, 108, 52, 94, Color(0xFF8D99AE)),
@@ -314,7 +320,8 @@ object CampaignCatalog {
                     missionIndex = 1,
                     title = "Pirantishead Ambush",
                     subtitle = "Pirantishead's flute jams Zord frequencies while Saliguana torches the perimeter.",
-                    recommendedPower = 490,
+                    recommendedPower = 700,
+                    recommendedLevel = 12,
                     opponents = listOf(
                         CampaignOpponentDef("zputty_shield", "Z-Putty Shielder", OpponentTier.MINOR, "Zedd's Empire", 740, 106, 68, 86, Color(0xFF6C757D)),
                         CampaignOpponentDef("major_pirantishead", "Pirantishead", OpponentTier.MAJOR, "Zedd's Empire", 1120, 142, 72, 104, Color(0xFF0096C7)),
@@ -338,7 +345,8 @@ object CampaignCatalog {
                     missionIndex = 2,
                     title = "Throne of Lord Zedd",
                     subtitle = "Battle Scorpina and Lord Zedd before Serpentera rises in Megazord combat!",
-                    recommendedPower = 560,
+                    recommendedPower = 800,
+                    recommendedLevel = 16,
                     opponents = listOf(
                         CampaignOpponentDef("zputty_elite", "Z-Putty Elite", OpponentTier.MINOR, "Zedd's Empire", 760, 114, 62, 96, Color(0xFF9E2A2B)),
                         CampaignOpponentDef("major_scorpina", "Scorpina", OpponentTier.MAJOR, "Zedd's Empire", 1160, 152, 76, 110, Color(0xFFCA6702)),
@@ -427,7 +435,8 @@ object CampaignCatalog {
                     missionIndex = 0,
                     title = "Reefside Rift Patrol",
                     subtitle = "Clear Tyrannodrone packs backed by a Blue-Head Krybot field commander.",
-                    recommendedPower = 610,
+                    recommendedPower = 900,
+                    recommendedLevel = 20,
                     opponents = listOf(
                         CampaignOpponentDef("tyrannodrone_a", "Tyrannodrone", OpponentTier.MINOR, "Mesogog Lab", 820, 124, 62, 102, Color(0xFF4F5D75)),
                         CampaignOpponentDef("tyrannodrone_b", "Tyrannodrone", OpponentTier.MINOR, "Mesogog Lab", 840, 126, 64, 104, Color(0xFF3D5A80)),
@@ -451,7 +460,8 @@ object CampaignCatalog {
                     missionIndex = 1,
                     title = "Newtech City Lockdown",
                     subtitle = "Zeltrax leads an armored Krybot strike force straight toward S.P.D. Delta Base.",
-                    recommendedPower = 690,
+                    recommendedPower = 1010,
+                    recommendedLevel = 24,
                     opponents = listOf(
                         CampaignOpponentDef("krybot_trooper", "Krybot Trooper", OpponentTier.MINOR, "Troobian Armada", 880, 132, 68, 104, Color(0xFF495057)),
                         CampaignOpponentDef("major_orange_krybot", "Orange-Head Krybot", OpponentTier.MAJOR, "Troobian Armada", 1280, 162, 84, 106, Color(0xFFF77F00)),
@@ -475,7 +485,8 @@ object CampaignCatalog {
                     missionIndex = 2,
                     title = "Troobian Flagship Bridge",
                     subtitle = "Storm the orbital bridge against Emperor Gruumm and his Omni-Magnificence mech!",
-                    recommendedPower = 780,
+                    recommendedPower = 1130,
+                    recommendedLevel = 28,
                     opponents = listOf(
                         CampaignOpponentDef("krybot_elite", "Krybot Commando", OpponentTier.MINOR, "Troobian Armada", 920, 138, 72, 106, Color(0xFF5C677D)),
                         CampaignOpponentDef("major_morgana", "Morgana", OpponentTier.MAJOR, "Troobian Armada", 1360, 168, 86, 112, Color(0xFF9D4EDD)),
@@ -564,7 +575,8 @@ object CampaignCatalog {
                     missionIndex = 0,
                     title = "Ranger Sentry Perimeter",
                     subtitle = "Break through Drakkon's militarized Mastodon and Tyrannosaurus Ranger Sentries.",
-                    recommendedPower = 850,
+                    recommendedPower = 1260,
+                    recommendedLevel = 33,
                     opponents = listOf(
                         CampaignOpponentDef("sentry_mastodon", "Mastodon Sentry", OpponentTier.MINOR, "Drakkon Regime", 1040, 152, 82, 108, Color(0xFF343A40)),
                         CampaignOpponentDef("major_sentry_tyranno", "Tyrannosaurus Sentry", OpponentTier.MAJOR, "Drakkon Regime", 1480, 182, 92, 114, Color(0xFFBA181B)),
@@ -588,7 +600,8 @@ object CampaignCatalog {
                     missionIndex = 1,
                     title = "Coinless Vault Breach",
                     subtitle = "Psycho Red and Finster-5 unleash corrupted Morphin energy inside the Grid Foundry.",
-                    recommendedPower = 940,
+                    recommendedPower = 1400,
+                    recommendedLevel = 38,
                     opponents = listOf(
                         CampaignOpponentDef("sentry_pterodactyl", "Pterodactyl Sentry", OpponentTier.MINOR, "Drakkon Regime", 1080, 160, 84, 118, Color(0xFFD63384)),
                         CampaignOpponentDef("major_finster5", "Finster-5", OpponentTier.MAJOR, "Drakkon Regime", 1540, 184, 96, 110, Color(0xFF6F42C1)),
@@ -612,7 +625,8 @@ object CampaignCatalog {
                     missionIndex = 2,
                     title = "Heart of the Morphin Grid",
                     subtitle = "Confront Ranger Slayer and Lord Drakkon, then shatter the Grid Colossus Mk-X!",
-                    recommendedPower = 1050,
+                    recommendedPower = 1580,
+                    recommendedLevel = 44,
                     opponents = listOf(
                         CampaignOpponentDef("major_drakkon_guard", "Black Dragon Guard", OpponentTier.MAJOR, "Drakkon Regime", 1580, 192, 98, 114, Color(0xFF212529)),
                         CampaignOpponentDef("major_ranger_slayer", "Ranger Slayer", OpponentTier.MAJOR, "Drakkon Regime", 1680, 204, 96, 124, Color(0xFFE056FD)),

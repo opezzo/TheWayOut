@@ -45,6 +45,13 @@
         "equippedAbilityVfxId": { "type": "string" },
         "friendUids": { "type": "array" },
         "leaderboardOptIn": { "type": "boolean" },
+        "specOpsCrystals": { "type": "integer" },
+        "specOpsWeekKey": { "type": "string" },
+        "specOpsWeeklyClears": { "type": "object" },
+        "specOpsDifficultyClears": { "type": "object" },
+        "specOpsChallengeProgress": { "type": "object" },
+        "specOpsClaimedChallenges": { "type": "array" },
+        "specOpsShopPurchases": { "type": "object" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
       },
@@ -85,6 +92,7 @@
         "reactorTier": { "type": "integer" },
         "chassisTier": { "type": "integer" },
         "passiveRanks": { "type": "object" },
+        "selectedFormId": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

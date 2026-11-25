@@ -172,6 +172,8 @@ object UltimateEnergyEngine {
             CombatArchetype.VANGUARD -> if (move.teamBarrierPercent > 0f || move.style == MoveStyle.MELEE) 2 else 1
             CombatArchetype.MARKSMAN -> if (move.style == MoveStyle.RANGED) 2 else 1
             CombatArchetype.INFILTRATOR -> if (move.hitCount >= 3 || statusAppliedCount > 0) 3 else 1
+            CombatArchetype.SENTINEL -> if (move.teamBarrierPercent > 0f || move.isSupport) 3 else 1
+            CombatArchetype.ENGINEER -> if (move.isSupport || move.teamEpBonus > 0 || move.cleanseTeamDebuffs) 3 else 1
         }
         val decay = if (move.epCost == 0 && !move.isGridPower && !move.isSupport) {
             antiFarmMultiplier(consecutiveSameBasicUses)
@@ -203,7 +205,7 @@ object UltimateEnergyEngine {
     ): Int {
         if (damageTaken <= 0 || maxHp <= 0) return 0
         // Hard per-round cap prevents face-tanking from ever out-earning tactical play
-        val roundCap = if (archetype == CombatArchetype.VANGUARD) 10 else 7
+        val roundCap = if (archetype == CombatArchetype.VANGUARD || archetype == CombatArchetype.SENTINEL) 10 else 7
         val remaining = (roundCap - alreadyGainedFromHitsThisRound).coerceAtLeast(0)
         if (remaining <= 0) return 0
         val hpFrac = (damageTaken.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
@@ -550,6 +552,30 @@ object WeaponOverhaulCatalog {
                 multiplierBonus = 0.36f,
                 extraHits = 2,
                 extraCritPct = 15,
+                extraUltEnergy = 4,
+            )
+            CombatArchetype.SENTINEL -> WeaponMoveEnhancementDef(
+                id = "enh_${rangerId}_40",
+                rangerId = rangerId,
+                targetMoveSlot = 2,
+                unlockWeaponLevel = 40,
+                title = "${weapon.name}: Aegis Fortress Core",
+                summary = "Enhances ${m2?.name ?: "Grid Power"}: +30% dmg, +14% Squad Barrier & Cleanse.",
+                multiplierBonus = 0.30f,
+                extraTeamBarrierPct = 0.14f,
+                addsCleanse = true,
+                extraUltEnergy = 4,
+            )
+            CombatArchetype.ENGINEER -> WeaponMoveEnhancementDef(
+                id = "enh_${rangerId}_40",
+                rangerId = rangerId,
+                targetMoveSlot = 2,
+                unlockWeaponLevel = 40,
+                title = "${weapon.name}: Grid Tech Overclock",
+                summary = "Enhances ${m2?.name ?: "Grid Power"}: +32% dmg, +12 Team EP & +10% Squad Barrier.",
+                multiplierBonus = 0.32f,
+                extraTeamEpBonus = 12,
+                extraTeamBarrierPct = 0.10f,
                 extraUltEnergy = 4,
             )
         }

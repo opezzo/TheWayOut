@@ -54,7 +54,9 @@ import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.NineStatGridPanel
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -84,6 +86,7 @@ fun ZordHangarCard(
     onEquip: () -> Unit,
     onAction: (String) -> Unit,
     onUpgradePassive: (Int) -> Unit = {},
+    onToggleForm: ((String) -> Unit)? = null,
 ) {
     val unlocked = owned?.unlocked == true
     val shards = (owned?.shards ?: 0L).toInt()
@@ -120,6 +123,10 @@ fun ZordHangarCard(
     }
     val prestigeCoinCost = remember(starPrestigeBonus.prestigeLevel) {
         ZordStarAndPrestigeCatalog.prestigeCoinCost(starPrestigeBonus.prestigeLevel)
+    }
+    val transformSpec = remember(def.id) { ZordTransformationCatalog.specFor(def.id) }
+    val activeForm = remember(def.id, owned?.selectedFormId) {
+        ZordTransformationCatalog.activeFormFor(def.id, owned)
     }
 
     Card(
@@ -160,6 +167,7 @@ fun ZordHangarCard(
                         zordName = def.name,
                         primaryColor = def.color,
                         accentColor = def.accentColor,
+                        formId = owned?.selectedFormId.orEmpty(),
                         modifier = Modifier.size(88.dp),
                     )
                 }
@@ -286,16 +294,65 @@ fun ZordHangarCard(
                 )
             }
 
-            // Full Zord Stat Breakdown (mirroring Ranger Dossier stats)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ZordStatTile("HP", stats.hp.toString(), DragonEmerald, Modifier.weight(1f))
-                ZordStatTile("ATK", stats.atk.toString(), RangerCrimson, Modifier.weight(1f))
-                ZordStatTile("DEF", stats.def.toString(), MorphinGold, Modifier.weight(1f))
-                ZordStatTile("SPD", stats.spd.toString(), CyberCyan, Modifier.weight(1f))
+            // Pre-Deployment Transformation Toggle directly on Transformable Zord Cards
+            if (transformSpec != null && activeForm != null) {
+                val nextForm = transformSpec.nextFormAfter(activeForm.formId)
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.2.dp, activeForm.accentColor.copy(alpha = 0.8f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("zord_transform_panel_${def.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "ACTIVE FORM: ${activeForm.displayName.uppercase()}",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = activeForm.accentColor,
+                            )
+                            Text(
+                                text = "${activeForm.statSummary} • Shared Progression",
+                                fontSize = 9.sp,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (unlocked && onToggleForm != null) {
+                            OutlinedButton(
+                                onClick = { onToggleForm(nextForm.formId) },
+                                border = BorderStroke(1.2.dp, nextForm.accentColor),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("zord_transform_toggle_${def.id}"),
+                            ) {
+                                Text(
+                                    text = "→ ${nextForm.shortLabel.uppercase()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = nextForm.accentColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                }
             }
+
+            // Full 9-Stat Zord Telemetry Breakdown (1:1 parity with Nine-Stat Combat Engine)
+            NineStatGridPanel(
+                stats = stats.nineStats,
+                profile = zordArchetype,
+            )
 
             // Pilot & Team Passive Bonus Telemetry Box
             Surface(

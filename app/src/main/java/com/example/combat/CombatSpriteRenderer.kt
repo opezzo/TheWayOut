@@ -746,6 +746,7 @@ private fun DrawScope.drawHeroicMegazord(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        formId = unit.zordFormId,
     )
 }
 
@@ -758,6 +759,7 @@ internal fun DrawScope.drawDetailedZordById(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    formId: String = "",
 ) {
     drawHd2dZordSprite(
         center = center,
@@ -768,6 +770,7 @@ internal fun DrawScope.drawDetailedZordById(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        formId = formId,
     )
 }
 
@@ -782,6 +785,7 @@ fun ZordArtPreview(
     primaryColor: Color,
     accentColor: Color,
     modifier: Modifier = Modifier,
+    formId: String = "",
 ) {
     val infinite = rememberInfiniteTransition(label = "zordPreview_$zordId")
     val idleWave by infinite.animateFloat(
@@ -830,6 +834,7 @@ fun ZordArtPreview(
             isAttacking = false,
             idleWave = idleWave,
             scale = s,
+            formId = formId,
         )
     }
 }

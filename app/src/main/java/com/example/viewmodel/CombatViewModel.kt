@@ -77,8 +77,21 @@ import com.example.model.ZordComponentCatalog
 import com.example.model.ZordComputedStats
 import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
+import com.example.model.AdditiveStatModifiers
+import com.example.model.AdditiveStatPipeline
+import com.example.model.CombatStats
+import com.example.model.DamageCategory
+import com.example.model.DamageFormulaEngine
+import com.example.model.EnemyNineStatResolver
+import com.example.model.EnemyTemplate
+import com.example.model.RangerNineStatCatalog
+import com.example.model.SpecialOpsCatalog
+import com.example.model.SpecialOpsDifficulty
+import com.example.model.SpecialOpsMissionDef
+import com.example.model.ZordNineStatCatalog
 import com.example.model.ZordPassiveBonus
 import com.example.model.ZordSynergyCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerCrimson
@@ -358,21 +371,23 @@ class CombatViewModel : ViewModel() {
         ArchetypeMatchupEngine.evaluate(attacker.archetypeProfile, defender.archetypeProfile)
 
     /**
-     * Convenience overload calculating damage directly from [CombatUnit] instances, their active statuses,
-     * and the universal archetype matchup modifiers (applied identically to player, enemy, and boss attacks).
+     * Convenience overload calculating damage directly from [CombatUnit] instances using the
+     * Nine-Stat System's three independent damage categories ([DamageCategory.MELEE],
+     * [DamageCategory.RANGED], [DamageCategory.SPECIAL_GRID]) and strictly additive modifiers.
      */
     fun calculateDamage(
         attacker: CombatUnit,
         target: CombatUnit,
         skillMultiplier: Float = 1.0f,
         isCrit: Boolean = false,
-        critMultiplier: Float = 1.45f,
+        critMultiplier: Float = 1.40f,
         defenseMitigationFactor: Float = 0.42f,
-        minimumDamage: Int = 35,
+        minimumDamage: Int = 28,
         useArchetypeMatchup: Boolean = true,
+        damageCategory: DamageCategory = DamageCategory.MELEE,
+        additiveExtraDamageDelta: Float = 0f,
     ): Int {
         val armorBreakStatus = target.statuses.firstOrNull { it.type == StatusEffectType.ARMOR_BREAK }
-        val hasArmorBreak = armorBreakStatus != null
         val hasShield = target.statuses.any { it.type == StatusEffectType.SHIELD }
         val hasAtkUp = attacker.statuses.any { it.type == StatusEffectType.ATK_UP }
         val weakenStatus = attacker.statuses.firstOrNull { it.type == StatusEffectType.WEAKEN }
@@ -380,50 +395,55 @@ class CombatViewModel : ViewModel() {
         val hasDefUp = target.statuses.any { it.type == StatusEffectType.DEF_UP }
 
         // Resistance scales debuff effectiveness (potency), NEVER duration.
-        val weakenPenalty = weakenStatus?.let { (0.25f * it.effectiveness).coerceIn(0.10f, 0.35f) } ?: 0f
+        // Strictly additive offense modifier sum (never multiplicative stacking).
+        val weakenPenalty = weakenStatus?.let { (0.22f * it.effectiveness).coerceIn(0.08f, 0.32f) } ?: 0f
         val morphPenalty = if (hasMorphDisrupt) 0.14f else 0f
-        val atkStatusScale = (if (hasAtkUp) 1.25f else 1.0f) * (1f - weakenPenalty - morphPenalty).coerceAtLeast(0.55f)
-        val effectiveAtk = (attacker.atk * atkStatusScale).roundToInt().coerceAtLeast(1)
+        val additiveOffenseDelta = (if (hasAtkUp) 0.22f else 0f) - weakenPenalty - morphPenalty
 
-        val armorShred = armorBreakStatus?.let { (0.40f * it.effectiveness).coerceIn(0.18f, 0.55f) } ?: 0f
-        val guardScale = if (target.isGuarding) 1.32f else 1.0f
-        val defStatusScale = (if (hasDefUp) 1.25f else 1.0f) *
-            guardScale *
-            (1f - armorShred) *
-            (1f - attacker.armorPiercePct).coerceIn(0.40f, 1.0f)
-        val effectiveTargetDef = (target.def * defStatusScale).roundToInt().coerceAtLeast(0)
-        val boostedMultiplier = skillMultiplier * (1f + attacker.bonusDamagePct)
+        // Strictly additive defense modifier sum (never multiplicative stacking).
+        val armorShred = armorBreakStatus?.let { (0.35f * it.effectiveness).coerceIn(0.15f, 0.48f) } ?: 0f
+        val guardDelta = if (target.isGuarding) 0.28f else 0f
+        val additiveDefenseDelta = (if (hasDefUp) 0.22f else 0f) + guardDelta - armorShred - attacker.armorPiercePct
 
-        val baseDmg = calculateDamage(
-            attackerAtk = effectiveAtk,
-            targetDef = effectiveTargetDef,
-            skillMultiplier = boostedMultiplier,
+        val matchupDelta = if (useArchetypeMatchup) {
+            evaluateUnitMatchup(attacker, target).additiveDamageDelta
+        } else {
+            0f
+        }
+        val shieldDelta = if (hasShield) -0.30f else 0f
+        val extraCritDelta = if (isCrit) {
+            val baseCrit = DamageFormulaEngine.configFor(damageCategory).critBonusPct
+            ((critMultiplier - 1f).coerceAtLeast(0.25f) - baseCrit).coerceAtLeast(0f)
+        } else 0f
+        val totalAdditiveDamageDelta = attacker.bonusDamagePct + matchupDelta + shieldDelta + additiveExtraDamageDelta + extraCritDelta
+
+        return DamageFormulaEngine.calculateDamage(
+            category = damageCategory,
+            attackerStats = attacker.nineStats,
+            defenderStats = target.nineStats,
+            skillMultiplier = skillMultiplier,
+            additiveOffenseDeltaPct = additiveOffenseDelta,
+            additiveDefenseDeltaPct = additiveDefenseDelta,
+            additiveDamageDeltaPct = totalAdditiveDamageDelta,
             isCrit = isCrit,
-            critMultiplier = critMultiplier,
-            defenseMitigationFactor = defenseMitigationFactor,
-            targetHasArmorBreak = false, // already scaled by effectiveness above!
-            targetHasShield = hasShield,
-            minimumDamage = minimumDamage,
-        )
-        if (!useArchetypeMatchup) return baseDmg
-        val matchup = evaluateUnitMatchup(attacker, target)
-        return max(1, (baseDmg * matchup.combinedDamageMultiplier).roundToInt())
+        ).coerceAtLeast(minimumDamage)
     }
 
     private fun rollAttackHit(attacker: CombatUnit, target: CombatUnit, matchup: MatchupResolution): Boolean {
-        val baseAccuracy = 92
         val accDownStatus = attacker.statuses.firstOrNull { it.type == StatusEffectType.ACCURACY_DOWN }
-        val accPenalty = accDownStatus?.let { (18f * it.effectiveness).roundToInt() } ?: 0
-        val evasionStatusBonus = if (target.statuses.any { it.type == StatusEffectType.EVASION_UP }) 16 else 0
-        val effectiveAccuracy = (
-            baseAccuracy +
-                matchup.accuracyDeltaPct +
-                attacker.accuracyBuffPct -
-                accPenalty -
-                target.evasionBuffPct -
-                evasionStatusBonus
-            ).coerceIn(58, 100)
-        return (0..99).random() < effectiveAccuracy
+        val accPenalty = accDownStatus?.let { (16f * it.effectiveness).roundToInt() } ?: 0
+        val evasionStatusBonus = if (target.statuses.any { it.type == StatusEffectType.EVASION_UP }) 14 else 0
+        val additiveHitDelta = matchup.accuracyDeltaPct +
+            attacker.accuracyBuffPct -
+            accPenalty -
+            target.evasionBuffPct -
+            evasionStatusBonus
+        val effectiveHitChance = DamageFormulaEngine.computeHitProbability(
+            attackerAccuracy = attacker.accuracy,
+            defenderSpeed = target.spd,
+            additiveHitDeltaPct = additiveHitDelta / 100f,
+        )
+        return (0..99).random() < (effectiveHitChance * 100f).roundToInt()
     }
 
     private fun rollStatusInflict(matchup: MatchupResolution, baseChancePct: Int = 88): Boolean {
@@ -542,26 +562,13 @@ class CombatViewModel : ViewModel() {
                 inZordPhase = true,
                 allies = listOf(activeZord),
                 enemies = listOf(
-                    CombatUnit(
-                        id = boss.id,
-                        name = boss.name,
-                        isAlly = false,
-                        isZord = false,
-                        isGiant = true,
-                        hp = boss.hp,
-                        maxHp = boss.hp,
-                        ep = 0,
-                        maxEp = 100,
-                        atk = boss.atk,
-                        def = boss.def,
-                        spd = boss.spd,
-                        primaryColor = boss.color,
-                        accentColor = MorphinGold,
-                        enemyTier = boss.tier,
-                        enemyVisualTier = EnemyVisualTier.BOSS,
-                        codexKey = bossCodexKey,
+                    buildEnemyUnit(
+                        enemy = boss,
                         gridSlot = 1,
-                        archetypeProfile = ArchetypeCatalog.profileForEnemy(boss.id, boss.name, boss.tier),
+                        isGiant = true,
+                        codexKey = bossCodexKey,
+                        accentColor = MorphinGold,
+                        visualTier = EnemyVisualTier.BOSS,
                     ),
                 ),
                 activeCombo = activeCombo,
@@ -583,26 +590,13 @@ class CombatViewModel : ViewModel() {
                 val codexKey = CombatCodexCatalog.normalizeCodexKey(e.id, e.name)
                 recordEnemyCodexEvent(codexKey, encounterInc = 1)
                 val visualTier = EnemyVisualTier.fromOpponentTier(e.tier, e.id)
-                CombatUnit(
-                    id = e.id,
-                    name = e.name,
-                    isAlly = false,
-                    isZord = false,
-                    isGiant = false,
-                    hp = e.hp,
-                    maxHp = e.hp,
-                    ep = 0,
-                    maxEp = 100,
-                    atk = e.atk,
-                    def = e.def,
-                    spd = e.spd,
-                    primaryColor = e.color,
-                    accentColor = visualTier.accentColor,
-                    enemyTier = e.tier,
-                    enemyVisualTier = visualTier,
-                    codexKey = codexKey,
+                buildEnemyUnit(
+                    enemy = e,
                     gridSlot = enemySlots.getOrElse(idx) { idx },
-                    archetypeProfile = ArchetypeCatalog.profileForEnemy(e.id, e.name, e.tier),
+                    isGiant = false,
+                    codexKey = codexKey,
+                    accentColor = visualTier.accentColor,
+                    visualTier = visualTier,
                 )
             }
             val passiveNote = if (synergy.activePassives.isNotEmpty()) {
@@ -627,6 +621,149 @@ class CombatViewModel : ViewModel() {
                 combatLog = listOf("IT'S MORPHIN TIME!$diffTag ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote"),
             )
         }
+    }
+
+    /**
+     * Launches a weekly rotating Special Ops mission (Destiny Nightfall-inspired high-challenge mode)
+     * with strictly non-player-scaled 9-stat encounter balance and Spec Ops Crystal rewards.
+     */
+    fun startSpecialOpsBattle(
+        operation: SpecialOpsMissionDef,
+        difficulty: SpecialOpsDifficulty,
+        weekKey: String,
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+    ) {
+        val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operation.id, difficulty)
+        val isFirstClear = (profile.specOpsDifficultyClears[clearKey] ?: 0L) == 0L
+        val playableMission = SpecialOpsCatalog.buildPlayableMission(operation, difficulty, weekKey)
+        activeBattleConfig = BattleLaunchConfig.SpecialOps(
+            operation = operation,
+            difficulty = difficulty,
+            weekKey = weekKey,
+            mission = playableMission,
+            isFirstClear = isFirstClear,
+        )
+        activeZordId = profile.activeZordId
+        activeCombinedZordId = profile.activeCombinedZordId
+        activeOwnedZords = ownedZords
+        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
+        rangerPhaseSurviving = null
+        rangerPhaseTotal = null
+        rangerPhaseAvgHp = null
+        activeTowerFirstClearEligible = false
+        resetBattleTelemetry(
+            existingCodex = profile.codexDiscoveries,
+            bossMemory = profile.bossAdaptationMemory,
+        )
+        _completionEvent.value = null
+
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        activeSquadIds = cleanSquadIds
+        activeEquippedSuits = profile.equippedSuits
+        val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
+        val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
+        val squadRangers = cleanSquadIds.map { id ->
+            buildRangerUnit(
+                rangerId = id,
+                owned = ownedRangers.find { it.rangerId == id },
+                isAlly = true,
+                gridSlot = formationMap[id] ?: 0,
+                synergy = synergy,
+                suitFormId = profile.equippedSuits[id],
+            )
+        }
+        val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
+            zordId = profile.activeZordId,
+            combinedZordId = profile.activeCombinedZordId,
+            ownedZords = ownedZords,
+            squadIds = cleanSquadIds,
+        )
+        activeDeployedZordDef = deployedZordDef
+        val mappedStoryDiff = when (difficulty) {
+            SpecialOpsDifficulty.OPERATIVE -> StoryDifficulty.NORMAL
+            SpecialOpsDifficulty.VETERAN -> StoryDifficulty.HARD
+            SpecialOpsDifficulty.HEROIC -> StoryDifficulty.EXPERT
+            SpecialOpsDifficulty.NIGHTFALL -> StoryDifficulty.NIGHTMARE
+        }
+
+        if (playableMission.isZordMission && playableMission.giantBoss != null) {
+            val boss = playableMission.giantBoss
+            val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
+            recordEnemyCodexEvent(bossCodexKey, encounterInc = 1)
+            val initialTelegraph = ZordBehaviorMatrix.nextEnemyBehavior(boss.id, 1, mappedStoryDiff)
+            val initialHazard = ZordArenaHazardCatalog.activeHazardForTurn(mappedStoryDiff, 1)
+            _battleState.value = BattleState(
+                mode = BattleMode.SPECIAL_OPS,
+                title = "${operation.title} [${difficulty.label.uppercase()}]",
+                inZordPhase = true,
+                allies = listOf(activeZord),
+                enemies = listOf(
+                    buildEnemyUnit(
+                        enemy = boss,
+                        gridSlot = 1,
+                        isGiant = true,
+                        codexKey = bossCodexKey,
+                        accentColor = MorphinGold,
+                        visualTier = EnemyVisualTier.BOSS,
+                    ),
+                ),
+                activeCombo = synergy.primaryCombo,
+                activePassives = synergy.activePassives,
+                zordPassive = zordPassive,
+                activeZordId = deployedZordDef.id,
+                enemyZordId = boss.id,
+                participatingSquadIds = cleanSquadIds,
+                equippedZordCosmeticId = profile.equippedZordCosmeticId,
+                equippedAbilityVfxId = profile.equippedAbilityVfxId,
+                storyDifficulty = mappedStoryDiff,
+                knownCodexDiscoveries = profile.codexDiscoveries,
+                enemyTelegraphedBehavior = initialTelegraph,
+                activeArenaHazard = initialHazard,
+                combatLog = listOf(
+                    "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label}) • ${activeZord.name} intercepts ${boss.name}!",
+                ),
+            )
+            return
+        }
+
+        val cappedEnemies = playableMission.enemies.take(TacticalGridEngine.TOTAL_SLOTS)
+        val enemySlots = TacticalGridEngine.assignEnemySlots(cappedEnemies.size)
+        val enemyUnits = cappedEnemies.mapIndexed { idx, e ->
+            val codexKey = CombatCodexCatalog.normalizeCodexKey(e.id, e.name)
+            recordEnemyCodexEvent(codexKey, encounterInc = 1)
+            val visualTier = EnemyVisualTier.fromOpponentTier(e.tier, e.id)
+            buildEnemyUnit(
+                enemy = e,
+                gridSlot = enemySlots.getOrElse(idx) { idx },
+                isGiant = false,
+                codexKey = codexKey,
+                accentColor = visualTier.accentColor,
+                visualTier = visualTier,
+            )
+        }
+        _battleState.value = BattleState(
+            mode = BattleMode.SPECIAL_OPS,
+            title = "${operation.title} [${difficulty.label.uppercase()}]",
+            inZordPhase = false,
+            allies = squadRangers,
+            enemies = enemyUnits,
+            activeCombo = synergy.primaryCombo,
+            activePassives = synergy.activePassives,
+            zordPassive = zordPassive,
+            activeZordId = deployedZordDef.id,
+            enemyZordId = playableMission.giantBoss?.id,
+            participatingSquadIds = cleanSquadIds,
+            equippedZordCosmeticId = profile.equippedZordCosmeticId,
+            equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            storyDifficulty = mappedStoryDiff,
+            knownCodexDiscoveries = profile.codexDiscoveries,
+            combatLog = listOf(
+                "SPECIAL OPS DEPLOYED! ${operation.codeName} (${difficulty.label}) • Hazard: ${operation.hazardTitle}",
+            ),
+        )
     }
 
     fun startBattleTowerFloor(
@@ -675,24 +812,15 @@ class CombatViewModel : ViewModel() {
         val cappedEnemies = cfg.mission.enemies.take(TacticalGridEngine.TOTAL_SLOTS)
         val enemySlots = TacticalGridEngine.assignEnemySlots(cappedEnemies.size)
         val enemyUnits = cappedEnemies.mapIndexed { idx, e ->
-            CombatUnit(
-                id = e.id,
-                name = e.name,
-                isAlly = false,
-                isZord = false,
-                isGiant = false,
-                hp = e.hp,
-                maxHp = e.hp,
-                ep = 0,
-                maxEp = 100,
-                atk = e.atk,
-                def = e.def,
-                spd = e.spd,
-                primaryColor = e.color,
-                accentColor = Color.White,
-                enemyTier = e.tier,
+            val codexKey = CombatCodexCatalog.normalizeCodexKey(e.id, e.name)
+            val visualTier = EnemyVisualTier.fromOpponentTier(e.tier, e.id)
+            buildEnemyUnit(
+                enemy = e,
                 gridSlot = enemySlots.getOrElse(idx) { idx },
-                archetypeProfile = ArchetypeCatalog.profileForEnemy(e.id, e.name, e.tier),
+                isGiant = false,
+                codexKey = codexKey,
+                accentColor = visualTier.accentColor,
+                visualTier = visualTier,
             )
         }
         val modNote = if (cfg.activeModifierIds.isNotEmpty()) {
@@ -754,25 +882,35 @@ class CombatViewModel : ViewModel() {
                 )
             }
 
-        val scale = (opponent.level.toInt().coerceAtLeast(1) - 1) * 0.08f + 1f
+        val rivalLvl = opponent.level.toInt().coerceAtLeast(1)
         val rivalIds = opponent.squadIds.ifEmpty { listOf("mmpr_red", "spd_shadow") }.take(TacticalGridEngine.TOTAL_SLOTS)
         val enemySlots = TacticalGridEngine.assignEnemySlots(rivalIds.size)
         val enemies = rivalIds.mapIndexed { idx, rid ->
             val def = GameCatalog.getRanger(rid) ?: GameCatalog.rangers.first()
-            val hp = (def.baseHp * scale).roundToInt()
+            val rivalStats = AdditiveStatPipeline.computeRangerStats(
+                rangerDef = def,
+                owned = OwnedRanger(rangerId = def.id, unlocked = true, level = rivalLvl.toLong(), stars = 2L, weaponRank = 3L),
+                synergy = null,
+                suitFormId = null,
+            )
             CombatUnit(
                 id = "pvp_${def.id}_${opponent.userId.take(4)}_$idx",
                 name = "${def.name} (Rival)",
                 isAlly = false,
                 isZord = false,
                 isGiant = false,
-                hp = hp,
-                maxHp = hp,
+                hp = rivalStats.hp,
+                maxHp = rivalStats.hp,
                 ep = 30,
                 maxEp = 100,
-                atk = (def.baseAtk * scale).roundToInt(),
-                def = (def.baseDef * scale).roundToInt(),
-                spd = def.baseSpd,
+                atk = rivalStats.attack,
+                def = rivalStats.defense,
+                spd = rivalStats.speed,
+                accuracy = rivalStats.accuracy,
+                rangedAtk = rivalStats.rangedAttack,
+                rangedDef = rivalStats.rangedDefense,
+                specialAtk = rivalStats.specialAttack,
+                specialDef = rivalStats.specialDefense,
                 primaryColor = def.color,
                 accentColor = def.visorColor,
                 gridSlot = enemySlots.getOrElse(idx) { idx },
@@ -828,7 +966,19 @@ class CombatViewModel : ViewModel() {
         )
         activeDeployedZordDef = deployedZordDef
         val bossHp = clan.raidBossHp.toInt().coerceAtLeast(100)
-        val bossAtk = 180 + (clan.raidBossLevel.toInt() - 1) * 28
+        val bossAtk = 205 + (clan.raidBossLevel.toInt() - 1) * 30
+        val raidTemplate = EnemyTemplate(
+            id = "clan_raid_boss",
+            name = clan.raidBossName,
+            isGiant = true,
+            hp = bossHp,
+            atk = bossAtk,
+            def = 105,
+            spd = 92,
+            color = RangerCrimson,
+            tier = OpponentTier.GIANT_BOSS,
+        )
+        val raidStats = AdditiveStatPipeline.computeEnemyStats(raidTemplate)
         _battleState.value = BattleState(
             mode = BattleMode.CLAN_RAID,
             title = "Clan Raid: ${clan.raidBossName}",
@@ -845,9 +995,14 @@ class CombatViewModel : ViewModel() {
                     maxHp = clan.raidBossMaxHp.toInt().coerceAtLeast(bossHp),
                     ep = 0,
                     maxEp = 100,
-                    atk = bossAtk,
-                    def = 85,
-                    spd = 92,
+                    atk = raidStats.attack,
+                    def = raidStats.defense,
+                    spd = raidStats.speed,
+                    accuracy = raidStats.accuracy,
+                    rangedAtk = raidStats.rangedAttack,
+                    rangedDef = raidStats.rangedDefense,
+                    specialAtk = raidStats.specialAttack,
+                    specialDef = raidStats.specialDefense,
                     primaryColor = RangerCrimson,
                     accentColor = MorphinGold,
                     enemyTier = OpponentTier.GIANT_BOSS,
@@ -1064,7 +1219,7 @@ class CombatViewModel : ViewModel() {
                             archetype = attacker.archetypeProfile.primary,
                         ),
                     )
-                    delay(920L)
+                    delay(1120L)
                     advanceAfterPlayerAction()
                     return@launch
                 } else {
@@ -1103,10 +1258,11 @@ class CombatViewModel : ViewModel() {
                         val disruptDmg = calculateDamage(
                             attacker = attacker,
                             target = e,
-                            skillMultiplier = move.multiplier * bonus.totalPotencyMultiplier,
+                            skillMultiplier = move.multiplier,
                             isCrit = false,
-                            defenseMitigationFactor = 0.35f,
-                            minimumDamage = 30,
+                            minimumDamage = 26,
+                            damageCategory = DamageCategory.SPECIAL_GRID,
+                            additiveExtraDamageDelta = (bonus.totalPotencyMultiplier - 1f),
                         )
                         dmgMap[e.id] = disruptDmg
                         perHitMap[e.id] = listOf(disruptDmg)
@@ -1161,7 +1317,7 @@ class CombatViewModel : ViewModel() {
                             archetype = attacker.archetypeProfile.primary,
                         ),
                     )
-                    delay(920L)
+                    delay(1120L)
                     advanceAfterPlayerAction()
                     return@launch
                 }
@@ -1203,14 +1359,16 @@ class CombatViewModel : ViewModel() {
                 val critChance = (22 + attacker.critBonusPct + attacker.critTempBonusPct + move.critBonusPct + matchup.critChanceDeltaPct).coerceIn(5, 80)
                 val isCrit = (0..99).random() < critChance
                 if (isCrit) critHit = true
+                val moveDamageCategory = DamageFormulaEngine.categoryForRangerMove(move)
                 val totalTargetDmg = calculateDamage(
                     attacker = effectiveAttacker,
                     target = e,
-                    skillMultiplier = effectiveMultiplier,
+                    skillMultiplier = move.multiplier,
                     isCrit = isCrit,
-                    critMultiplier = 1.45f,
-                    defenseMitigationFactor = 0.42f,
-                    minimumDamage = 35,
+                    critMultiplier = 1.40f,
+                    minimumDamage = 28,
+                    damageCategory = moveDamageCategory,
+                    additiveExtraDamageDelta = (MoveProgressionCatalog.rankMultiplier(moveRank) - 1f),
                 )
                 val hits = TacticalGridEngine.splitMultiHitDamage(totalTargetDmg, move.hitCount)
                 val resolvedDmg = hits.sum()
@@ -1424,7 +1582,7 @@ class CombatViewModel : ViewModel() {
                     evadedTargetIds = evadedIds,
                 ),
             )
-            delay(if (move.isGridPower) 1150L else if (move.hitCount > 1) 900L else 760L)
+            delay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
             advanceAfterPlayerAction()
         }
     }
@@ -1465,12 +1623,15 @@ class CombatViewModel : ViewModel() {
                     val e = enemies[eIdx]
                     val matchup = evaluateUnitMatchup(attacker, e)
                     val isCrit = (0..99).random() < (28 + attacker.critBonusPct + matchup.critChanceDeltaPct).coerceIn(10, 80)
+                    val weaponCategory = DamageFormulaEngine.categoryForWeaponAbility(ability)
                     val dmg = calculateDamage(
                         attacker = attacker,
                         target = e,
-                        skillMultiplier = scaledMult,
+                        skillMultiplier = ability.multiplier,
                         isCrit = isCrit,
-                        minimumDamage = 55,
+                        minimumDamage = 45,
+                        damageCategory = weaponCategory,
+                        additiveExtraDamageDelta = (ability.potencyScale(attacker.weaponLevel) - 1f),
                     )
                     val hits = TacticalGridEngine.splitMultiHitDamage(dmg, ability.hitCount)
                     val total = hits.sum()
@@ -1593,7 +1754,7 @@ class CombatViewModel : ViewModel() {
                     archetype = attacker.archetypeProfile.primary,
                 ),
             )
-            delay(1080L)
+            delay(1280L)
             advanceAfterPlayerAction()
         }
     }
@@ -1630,7 +1791,7 @@ class CombatViewModel : ViewModel() {
                     suitFormId = attacker.suitFormId,
                 ),
             )
-            delay(1650L)
+            delay(1920L)
 
             val postCinematic = _battleState.value ?: return@launch
             val enemies = postCinematic.enemies.toMutableList()
@@ -1644,7 +1805,7 @@ class CombatViewModel : ViewModel() {
             var landedStatus = false
 
             if (ult.multiplier > 0f && targets.isNotEmpty()) {
-                val ultAttacker = attacker.copy(armorPiercePct = (attacker.armorPiercePct + 0.25f).coerceAtMost(0.75f))
+                val ultAttacker = attacker.copy(armorPiercePct = (attacker.armorPiercePct + 0.20f).coerceAtMost(0.60f))
                 targets.forEach { eIdx ->
                     val e = enemies[eIdx]
                     val dmg = calculateDamage(
@@ -1652,9 +1813,9 @@ class CombatViewModel : ViewModel() {
                         target = e,
                         skillMultiplier = ult.multiplier,
                         isCrit = true,
-                        critMultiplier = 1.50f,
-                        defenseMitigationFactor = 0.30f,
-                        minimumDamage = 180,
+                        critMultiplier = 1.42f,
+                        minimumDamage = 140,
+                        damageCategory = DamageCategory.SPECIAL_GRID,
                     )
                     val hits = TacticalGridEngine.splitMultiHitDamage(dmg, ult.hitCount)
                     val total = hits.sum()
@@ -1761,7 +1922,7 @@ class CombatViewModel : ViewModel() {
                     archetype = attacker.archetypeProfile.primary,
                 ),
             )
-            delay(1250L)
+            delay(1480L)
             advanceAfterPlayerAction()
         }
     }
@@ -1813,23 +1974,27 @@ class CombatViewModel : ViewModel() {
             )
             if (targets.isEmpty()) return@launch
 
-            val avgAtk = allies.filter { it.isAlive }.map { it.atk }.average().toInt().coerceAtLeast(attacker.atk)
+            val aliveAllies = allies.filter { it.isAlive }
+            val avgSpecialAtk = aliveAllies.map { it.specialAtk }.average().toInt().coerceAtLeast(attacker.specialAtk)
+            val avgPeakStats = attacker.nineStats.copy(specialAttack = avgSpecialAtk)
             val dmgMap = mutableMapOf<String, Int>()
             val perHitMap = mutableMapOf<String, List<Int>>()
             var discoveredBanner: String? = null
 
             targets.forEach { eIdx ->
                 val e = enemies[eIdx]
-                val dmg = calculateDamage(
-                    attackerAtk = avgAtk,
-                    targetDef = e.def,
-                    skillMultiplier = combo.multiplier * comboDecayScale,
+                val hasBreak = e.statuses.any { it.type == StatusEffectType.ARMOR_BREAK }
+                val hasShield = e.statuses.any { it.type == StatusEffectType.SHIELD }
+                val dmg = DamageFormulaEngine.calculateDamage(
+                    category = DamageCategory.SPECIAL_GRID,
+                    attackerStats = avgPeakStats,
+                    defenderStats = e.nineStats,
+                    skillMultiplier = combo.multiplier,
+                    additiveOffenseDeltaPct = 0f,
+                    additiveDefenseDeltaPct = if (hasBreak) -0.32f else 0f,
+                    additiveDamageDeltaPct = (comboDecayScale - 1f) + (if (hasShield) -0.30f else 0f),
                     isCrit = false,
-                    defenseMitigationFactor = 0.30f,
-                    targetHasArmorBreak = e.statuses.any { it.type == StatusEffectType.ARMOR_BREAK },
-                    targetHasShield = e.statuses.any { it.type == StatusEffectType.SHIELD },
-                    minimumDamage = 110,
-                )
+                ).coerceAtLeast(95)
                 val hits = TacticalGridEngine.splitMultiHitDamage(dmg, combo.hitCount)
                 val resolvedDmg = hits.sum()
                 dmgMap[e.id] = resolvedDmg
@@ -1903,7 +2068,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = true,
                 ),
             )
-            delay(1420L)
+            delay(1680L)
             advanceAfterPlayerAction()
         }
     }
@@ -1913,6 +2078,7 @@ class CombatViewModel : ViewModel() {
         if (!state.isPlayerTurn || state.isAnimating || state.zordGauge < 100 || state.mode != BattleMode.PVP) return
         val zordDef = GameCatalog.getZord(state.activeZordId) ?: GameCatalog.zords.first()
         val attacker = state.allies.getOrNull(state.activeAllyIndex) ?: return
+        val zordBaseStats = ZordNineStatCatalog.baseStatsFor(zordDef.id)
 
         viewModelScope.launch {
             val enemies = state.enemies.toMutableList()
@@ -1920,16 +2086,17 @@ class CombatViewModel : ViewModel() {
             val aliveTargets = enemies.indices.filter { enemies[it].isAlive }
             aliveTargets.forEach { eIdx ->
                 val e = enemies[eIdx]
-                val dmg = calculateDamage(
-                    attackerAtk = zordDef.baseAtk,
-                    targetDef = e.def,
-                    skillMultiplier = 0.9f,
+                val hasBreak = e.statuses.any { it.type == StatusEffectType.ARMOR_BREAK }
+                val hasShield = e.statuses.any { it.type == StatusEffectType.SHIELD }
+                val dmg = DamageFormulaEngine.calculateDamage(
+                    category = DamageCategory.SPECIAL_GRID,
+                    attackerStats = zordBaseStats,
+                    defenderStats = e.nineStats,
+                    skillMultiplier = 0.85f,
+                    additiveDefenseDeltaPct = if (hasBreak) -0.30f else 0f,
+                    additiveDamageDeltaPct = if (hasShield) -0.30f else 0f,
                     isCrit = false,
-                    defenseMitigationFactor = 0.25f,
-                    targetHasArmorBreak = e.statuses.any { it.type == StatusEffectType.ARMOR_BREAK },
-                    targetHasShield = e.statuses.any { it.type == StatusEffectType.SHIELD },
-                    minimumDamage = 140,
-                )
+                ).coerceAtLeast(120)
                 dmgMap[e.id] = dmg
                 enemies[eIdx] = e.copy(
                     hp = max(0, e.hp - dmg),
@@ -1954,7 +2121,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = true,
                 ),
             )
-            delay(1050L)
+            delay(1260L)
             advanceAfterPlayerAction()
         }
     }
@@ -2133,23 +2300,31 @@ class CombatViewModel : ViewModel() {
             var bossIsStaggered = boss.isStaggered
 
             if (!isDefenseMove) {
-                val critChance = (22 + archetypeMatchup.critChanceDeltaPct + if (rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE) 12 else 0).coerceIn(10, 80)
+                val critChance = (20 + archetypeMatchup.critChanceDeltaPct + if (rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE) 12 else 0).coerceIn(10, 75)
                 val isCrit = isFinisher || (0..99).random() < critChance
-                val effectiveDef = if (breaksGuard) (boss.def * 0.55f).roundToInt() else boss.def
-                val finisherBoost = if (isFinisher) (1f + zordUnit.zordFinisherBonusPct) else 1f
-                val staggerBonusMult = if (boss.isStaggered) 1.30f else 1.0f
-                val baseDmg = calculateDamage(
-                    attackerAtk = zordUnit.atk,
-                    targetDef = effectiveDef,
-                    skillMultiplier = skillMult * finisherBoost * rpsOutcome.damageMultiplier * componentScale * specBonus * staggerBonusMult,
+                val zordDamageCategory = DamageFormulaEngine.categoryForZordAction(actionKey)
+                // Strictly additive Zord damage modifier sum (no multiplicative stacking!)
+                val additiveZordDamageDelta =
+                    (if (isFinisher) zordUnit.zordFinisherBonusPct else 0f) +
+                        (rpsOutcome.damageMultiplier - 1f) +
+                        (componentScale - 1f) +
+                        (specBonus - 1f) +
+                        (if (boss.isStaggered) 0.28f else 0f) +
+                        archetypeMatchup.additiveDamageDelta +
+                        (if (boss.statuses.any { it.type == StatusEffectType.SHIELD }) -0.30f else 0f)
+                val additiveBossDefDelta =
+                    (if (breaksGuard) -0.38f else 0f) +
+                        (if (boss.statuses.any { it.type == StatusEffectType.ARMOR_BREAK }) -0.32f else 0f)
+                finalDmg = DamageFormulaEngine.calculateDamage(
+                    category = zordDamageCategory,
+                    attackerStats = zordUnit.nineStats,
+                    defenderStats = boss.nineStats,
+                    skillMultiplier = skillMult,
+                    additiveOffenseDeltaPct = 0f,
+                    additiveDefenseDeltaPct = additiveBossDefDelta,
+                    additiveDamageDeltaPct = additiveZordDamageDelta,
                     isCrit = isCrit,
-                    critMultiplier = 1.35f,
-                    defenseMitigationFactor = 0.35f,
-                    targetHasArmorBreak = boss.statuses.any { it.type == StatusEffectType.ARMOR_BREAK },
-                    targetHasShield = boss.statuses.any { it.type == StatusEffectType.SHIELD },
-                    minimumDamage = 95,
-                )
-                finalDmg = max(1, (baseDmg * archetypeMatchup.combinedDamageMultiplier).roundToInt())
+                ).coerceAtLeast(85)
                 if (inflictsBurn && rollStatusInflict(archetypeMatchup)) {
                     newStatuses.removeAll { it.type == StatusEffectType.BURN }
                     newStatuses.add(ActiveStatus(StatusEffectType.BURN, 2))
@@ -2239,12 +2414,12 @@ class CombatViewModel : ViewModel() {
                     archetype = zordUnit.archetypeProfile.primary,
                 ),
             )
-            // Heavier colossal animation cadence for Megazords and Finishers
+            // Deliberate colossal animation cadence for Megazords and Finishers
             delay(
                 when {
-                    isFinisher -> 1520L
-                    profile.isMegazord -> 1180L
-                    else -> 980L
+                    isFinisher -> 1820L
+                    profile.isMegazord -> 1420L
+                    else -> 1180L
                 },
             )
             advanceAfterPlayerAction()
@@ -2314,7 +2489,7 @@ class CombatViewModel : ViewModel() {
                     archetype = triggeredAlert.newProfile.primary,
                 ),
             )
-            delay(1150L)
+            delay(1380L)
         }
     }
 
@@ -2324,7 +2499,12 @@ class CombatViewModel : ViewModel() {
 
         if (state.enemies.none { it.isAlive }) {
             val cfg = activeBattleConfig
-            if (!state.inZordPhase && cfg is BattleLaunchConfig.Mission && cfg.mission.giantBoss != null) {
+            val pendingGiantBoss = when (cfg) {
+                is BattleLaunchConfig.Mission -> cfg.mission.giantBoss
+                is BattleLaunchConfig.SpecialOps -> cfg.mission.giantBoss
+                else -> null
+            }
+            if (!state.inZordPhase && pendingGiantBoss != null) {
                 rangerPhaseTotal = state.allies.size
                 rangerPhaseSurviving = state.allies.count { it.isAlive }
                 rangerPhaseAvgHp = if (state.allies.isNotEmpty()) {
@@ -2337,28 +2517,19 @@ class CombatViewModel : ViewModel() {
                     squadIds = activeSquadIds,
                 )
                 activeDeployedZordDef = deployedZordDef
-                val boss = cfg.mission.giantBoss
+                val boss = pendingGiantBoss
+                val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
                 _battleState.value = state.copy(
                     inZordPhase = true,
                     allies = listOf(activeZord),
                     enemies = listOf(
-                        CombatUnit(
-                            id = boss.id,
-                            name = boss.name,
-                            isAlly = false,
-                            isZord = false,
+                        buildEnemyUnit(
+                            enemy = boss,
+                            gridSlot = 1,
                             isGiant = true,
-                            hp = boss.hp,
-                            maxHp = boss.hp,
-                            ep = 0,
-                            maxEp = 100,
-                            atk = boss.atk,
-                            def = boss.def,
-                            spd = boss.spd,
-                            primaryColor = boss.color,
+                            codexKey = bossCodexKey,
                             accentColor = MorphinGold,
-                            enemyTier = boss.tier,
-                            archetypeProfile = ArchetypeCatalog.profileForEnemy(boss.id, boss.name, boss.tier),
+                            visualTier = EnemyVisualTier.BOSS,
                         ),
                     ),
                     zordPassive = zordPassive,
@@ -2396,29 +2567,20 @@ class CombatViewModel : ViewModel() {
                 )
                 activeDeployedZordDef = deployedZordDef
                 val hiddenBoss = BattleTowerCatalog.buildExpertHiddenZordBoss(cfg.activeModifierIds)
+                val hiddenCodexKey = CombatCodexCatalog.normalizeCodexKey(hiddenBoss.id, hiddenBoss.name)
                 _battleState.value = state.copy(
                     inZordPhase = true,
                     isExpertHiddenZordPhase = true,
                     hiddenZordTriggered = true,
                     allies = listOf(activeZord),
                     enemies = listOf(
-                        CombatUnit(
-                            id = hiddenBoss.id,
-                            name = hiddenBoss.name,
-                            isAlly = false,
-                            isZord = false,
+                        buildEnemyUnit(
+                            enemy = hiddenBoss,
+                            gridSlot = 1,
                             isGiant = true,
-                            hp = hiddenBoss.hp,
-                            maxHp = hiddenBoss.hp,
-                            ep = 0,
-                            maxEp = 100,
-                            atk = hiddenBoss.atk,
-                            def = hiddenBoss.def,
-                            spd = hiddenBoss.spd,
-                            primaryColor = hiddenBoss.color,
+                            codexKey = hiddenCodexKey,
                             accentColor = MorphinGold,
-                            enemyTier = hiddenBoss.tier,
-                            archetypeProfile = ArchetypeCatalog.profileForEnemy(hiddenBoss.id, hiddenBoss.name, hiddenBoss.tier),
+                            visualTier = EnemyVisualTier.BOSS,
                         ),
                     ),
                     zordPassive = zordPassive,
@@ -2551,19 +2713,23 @@ class CombatViewModel : ViewModel() {
                 BehaviorMatchupOutcome.NEUTRAL
             }
             val enemyHit = if (current.inZordPhase) true else rollAttackHit(enemyAttacker, target, matchup)
-            val enemyCritChance = (12 + matchup.critChanceDeltaPct).coerceIn(4, 40)
+            val enemyCritChance = (14 + matchup.critChanceDeltaPct).coerceIn(5, 42)
             val isEnemyCrit = enemyHit && (0..99).random() < enemyCritChance
-            val zordIncomingScale = if (current.inZordPhase) {
-                rpsOutcome.incomingDamageMultiplier * (if (target.isBracing) 0.55f else 1.0f)
-            } else 1.0f
+            val enemyCategory = EnemyNineStatResolver.attackCategoryForEnemy(enemyAttacker.id, enemyAttacker.name)
+            // Strictly additive incoming damage adjustment for Zord stances & bracing
+            val additiveZordIncomingDelta = if (current.inZordPhase) {
+                (rpsOutcome.incomingDamageMultiplier - 1f) + (if (target.isBracing) -0.40f else 0f)
+            } else 0f
             val finalDmg = if (enemyHit) {
                 calculateDamage(
                     attacker = enemyAttacker,
                     target = target,
-                    skillMultiplier = 0.95f * zordIncomingScale,
+                    skillMultiplier = 1.02f,
                     isCrit = isEnemyCrit,
-                    defenseMitigationFactor = 0.35f,
-                    minimumDamage = 25,
+                    critMultiplier = 1.38f,
+                    minimumDamage = 26,
+                    damageCategory = enemyCategory,
+                    additiveExtraDamageDelta = additiveZordIncomingDelta,
                 )
             } else {
                 0
@@ -2620,7 +2786,7 @@ class CombatViewModel : ViewModel() {
                 ),
             )
             _battleState.value = current
-            delay(if (current.inZordPhase) 980L else 780L)
+            delay(if (current.inZordPhase) 1180L else 960L)
         }
 
         // Difficulty-gated environmental hazards in Zord phase (NEVER active on StoryDifficulty.NORMAL)
@@ -2755,12 +2921,13 @@ class CombatViewModel : ViewModel() {
         val isBoss = when (cfg) {
             is BattleLaunchConfig.Mission -> cfg.mission.giantBoss != null ||
                 cfg.mission.enemies.any { it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS }
+            is BattleLaunchConfig.SpecialOps -> true
             is BattleLaunchConfig.BattleTower -> cfg.floor == cfg.towerId.maxFloor || cfg.floor % 10 == 0
             is BattleLaunchConfig.ClanRaid -> true
             is BattleLaunchConfig.Pvp -> false
         }
         val isElite = cfg is BattleLaunchConfig.Mission &&
-            (cfg.mission.recommendedPower >= 400 || cfg.mission.enemies.any { it.tier == OpponentTier.MAJOR })
+            (cfg.mission.recommendedPower >= 900 || cfg.mission.enemies.any { it.tier == OpponentTier.MAJOR })
         val difficultyTier = when {
             specialTeamTitle != null -> VictoryDifficultyTier.SPECIAL_TEAM
             isBoss -> VictoryDifficultyTier.BOSS
@@ -2868,6 +3035,61 @@ class CombatViewModel : ViewModel() {
                         passXpEarned = 20,
                         starsEarned = 0,
                         starCriteriaText = CampaignCatalog.starCriteriaSummary(0),
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                    )
+                }
+            }
+            is BattleLaunchConfig.SpecialOps -> {
+                val crystalsEarned = if (cfg.isFirstClear) {
+                    cfg.difficulty.firstClearCrystals
+                } else {
+                    cfg.difficulty.repeatClearCrystals
+                }
+                val shardCount = cfg.operation.rewardShardAmount + cfg.difficulty.ordinal
+                val shardTargetName = if (cfg.operation.isZordShardReward) {
+                    GameCatalog.getZord(cfg.operation.rewardShardTargetId)?.name
+                } else {
+                    GameCatalog.getRanger(cfg.operation.rewardShardTargetId)?.name
+                }
+                if (victory) {
+                    BattleResultSummary(
+                        victory = true,
+                        mode = BattleMode.SPECIAL_OPS,
+                        title = if (cfg.isFirstClear) "SPEC OPS FIRST CLEAR!" else "SPEC OPS CLEARED!",
+                        subtitle = "${cfg.operation.title} • ${cfg.difficulty.label} (${cfg.weekKey})",
+                        coinsEarned = cfg.difficulty.bonusCoins,
+                        alloysEarned = cfg.difficulty.bonusAlloys,
+                        coresEarned = cfg.difficulty.bonusCores,
+                        passXpEarned = 110 + cfg.difficulty.ordinal * 45,
+                        playerXpEarned = 145,
+                        shardTargetName = shardTargetName,
+                        shardAmount = shardCount,
+                        specOpsCrystalsEarned = crystalsEarned,
+                        specialOpsOperationId = cfg.operation.id,
+                        specialOpsDifficultyKey = cfg.difficulty.key,
+                        specialOpsFirstClear = cfg.isFirstClear,
+                        victoryPresentation = victoryPresentation,
+                        unitedAttacksUsed = battleUnitedAttacksUsed,
+                        specialAttacksUsed = battleSpecialAttacksUsed,
+                        statusAppliedCount = battleStatusAppliedCount,
+                        supportMovesUsed = battleSupportMovesUsed,
+                        hadActiveSynergy = hadSynergy,
+                        usedZordPhase = usedZord,
+                        bossesDefeatedCount = bossesKilled.coerceAtLeast(1),
+                    )
+                } else {
+                    BattleResultSummary(
+                        victory = false,
+                        mode = BattleMode.SPECIAL_OPS,
+                        title = "SPECIAL OPS FAILED",
+                        subtitle = "${cfg.operation.title} (${cfg.difficulty.label}) — Adjust archetype counters & try again!",
+                        coinsEarned = 55,
+                        passXpEarned = 25,
+                        specialOpsOperationId = cfg.operation.id,
+                        specialOpsDifficultyKey = cfg.difficulty.key,
                         unitedAttacksUsed = battleUnitedAttacksUsed,
                         specialAttacksUsed = battleSpecialAttacksUsed,
                         statusAppliedCount = battleStatusAppliedCount,
@@ -3043,6 +3265,43 @@ class CombatViewModel : ViewModel() {
         return enemies.indexOfFirst { it.isAlive }.coerceAtLeast(0)
     }
 
+    private fun buildEnemyUnit(
+        enemy: EnemyTemplate,
+        gridSlot: Int,
+        isGiant: Boolean,
+        codexKey: String,
+        accentColor: Color,
+        visualTier: EnemyVisualTier,
+    ): CombatUnit {
+        val stats = AdditiveStatPipeline.computeEnemyStats(enemy)
+        return CombatUnit(
+            id = enemy.id,
+            name = enemy.name,
+            isAlly = false,
+            isZord = false,
+            isGiant = isGiant,
+            hp = stats.hp,
+            maxHp = stats.hp,
+            ep = 0,
+            maxEp = 100,
+            atk = stats.attack,
+            def = stats.defense,
+            spd = stats.speed,
+            accuracy = stats.accuracy,
+            rangedAtk = stats.rangedAttack,
+            rangedDef = stats.rangedDefense,
+            specialAtk = stats.specialAttack,
+            specialDef = stats.specialDefense,
+            primaryColor = enemy.color,
+            accentColor = accentColor,
+            enemyTier = enemy.tier,
+            enemyVisualTier = visualTier,
+            codexKey = codexKey,
+            gridSlot = gridSlot,
+            archetypeProfile = ArchetypeCatalog.profileForEnemy(enemy.id, enemy.name, enemy.tier),
+        )
+    }
+
     private fun buildRangerUnit(
         rangerId: String,
         owned: OwnedRanger?,
@@ -3058,17 +3317,15 @@ class CombatViewModel : ViewModel() {
         val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
         val weaponStats = SignatureWeaponCatalog.computeStats(SignatureWeaponCatalog.weaponFor(def.id), weaponRank)
         val mastery = RangerMasteryCatalog.evaluate(def.id, lvl)
-        val mult = 1f + (lvl - 1) * 0.08f + starPrestige.totalStatBonusPct
 
-        val baseHp = (def.baseHp * mult).roundToInt() + weaponStats.hpBonus
-        val baseAtk = (def.baseAtk * mult).roundToInt() + weaponStats.atkBonus
-        val baseDef = (def.baseDef * mult).roundToInt() + weaponStats.defBonus
-        val baseSpd = def.baseSpd + weaponStats.spdBonus + mastery.totalSpdBonus + starPrestige.prestigeSpdBonus
+        // Single unified additive 9-stat calculation pipeline (1:1 parity with Ranger Detail UI)
+        val computedStats = AdditiveStatPipeline.computeRangerStats(
+            rangerDef = def,
+            owned = owned,
+            synergy = synergy,
+            suitFormId = suitFormId,
+        )
 
-        val hp = (baseHp * (1f + (synergy?.totalHpBonusPct ?: 0f) + mastery.totalHpBonusPct)).roundToInt()
-        val atk = (baseAtk * (1f + (synergy?.totalAtkBonusPct ?: 0f) + mastery.totalAtkBonusPct)).roundToInt()
-        val defVal = (baseDef * (1f + (synergy?.totalDefBonusPct ?: 0f) + mastery.totalDefBonusPct)).roundToInt()
-        val spd = baseSpd + (synergy?.totalSpdBonus ?: 0)
         val startEp = (30 + weaponStats.startEpBonus + (synergy?.totalStartEpBonus ?: 0) + mastery.totalStartEpBonus).coerceIn(0, 100)
         val critBonus = weaponStats.critBonusPercent + (synergy?.totalCritBonusPct ?: 0) + mastery.totalCritBonusPct
         val openingStatuses = if (mastery.grantOpeningShield) {
@@ -3098,13 +3355,18 @@ class CombatViewModel : ViewModel() {
             isAlly = isAlly,
             isZord = false,
             isGiant = false,
-            hp = hp,
-            maxHp = hp,
+            hp = computedStats.hp,
+            maxHp = computedStats.hp,
             ep = startEp,
             maxEp = 100,
-            atk = atk,
-            def = defVal,
-            spd = spd,
+            atk = computedStats.attack,
+            def = computedStats.defense,
+            spd = computedStats.speed,
+            accuracy = computedStats.accuracy,
+            rangedAtk = computedStats.rangedAttack,
+            rangedDef = computedStats.rangedDefense,
+            specialAtk = computedStats.specialAttack,
+            specialDef = computedStats.specialDefense,
             primaryColor = def.color,
             accentColor = def.visorColor,
             statuses = openingStatuses,
@@ -3169,6 +3431,11 @@ class CombatViewModel : ViewModel() {
                 atk = combinedStats.atk,
                 def = combinedStats.def,
                 spd = combinedStats.spd,
+                accuracy = combinedStats.accuracy,
+                rangedAtk = combinedStats.rangedAtk,
+                rangedDef = combinedStats.rangedDef,
+                specialAtk = combinedStats.specialAtk,
+                specialDef = combinedStats.specialDef,
                 primaryColor = syntheticDef.color,
                 accentColor = syntheticDef.accentColor,
                 season = syntheticDef.season,
@@ -3202,9 +3469,10 @@ class CombatViewModel : ViewModel() {
         val computed = ZordSynergyCatalog.computeStats(def, owned, passive)
         val passiveTotals = ZordMasteryCatalog.evaluatePassives(def.id, owned)
         val combatProfile = ZordCombatReworkCatalog.profileFor(def.id)
+        val activeForm = ZordTransformationCatalog.activeFormFor(def.id, owned)
         return CombatUnit(
             id = def.id,
-            name = def.name,
+            name = activeForm?.let { "${def.name} (${it.shortLabel})" } ?: def.name,
             isAlly = isAlly,
             isZord = true,
             isGiant = true,
@@ -3215,6 +3483,11 @@ class CombatViewModel : ViewModel() {
             atk = computed.atk,
             def = computed.def,
             spd = computed.spd,
+            accuracy = computed.accuracy,
+            rangedAtk = computed.rangedAtk,
+            rangedDef = computed.rangedDef,
+            specialAtk = computed.specialAtk,
+            specialDef = computed.specialDef,
             primaryColor = def.color,
             accentColor = def.accentColor,
             season = def.season,
@@ -3225,6 +3498,7 @@ class CombatViewModel : ViewModel() {
             allowedBehaviors = combatProfile.allowedBehaviors,
             activeBehavior = combatProfile.defaultBehavior,
             battleComponents = ZordComponentCatalog.freshBattleComponents(def.id),
+            zordFormId = activeForm?.formId.orEmpty(),
         )
     }
 }

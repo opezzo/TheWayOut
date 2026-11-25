@@ -83,6 +83,7 @@ import com.example.model.ExpeditionEngine
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.OwnedRanger
+import com.example.model.OwnedZord
 import com.example.model.RangerDef
 import com.example.model.RangerSeason
 import com.example.model.RangerStarAndPrestigeCatalog
@@ -134,6 +135,7 @@ fun RosterScreen(
     onUpgradeZordComponent: (String, String) -> Unit = { _, _ -> },
     onUpgradeZordPassive: (String, Int) -> Unit = { _, _ -> },
     onSetActiveCombinedZord: (String) -> Unit = {},
+    onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     onOpenCombatCodex: () -> Unit = {},
@@ -304,6 +306,7 @@ fun RosterScreen(
                     onUpgradeZordComponent = onUpgradeZordComponent,
                     onUpgradeZordPassive = onUpgradeZordPassive,
                     onSetActiveCombinedZord = onSetActiveCombinedZord,
+                    onSetZordForm = onSetZordForm,
                 )
                 else -> SupplyPodsTab(
                     data = data,
@@ -1528,6 +1531,7 @@ private fun ZordsHangarList(
     onUpgradeZordComponent: (String, String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onUpgradeZordPassive: (String, Int) -> Unit,
     onSetActiveCombinedZord: (String) -> Unit,
+    onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
 ) {
     ZordOverhaulScreen(
         data = data,
@@ -1535,6 +1539,7 @@ private fun ZordsHangarList(
         onSetActiveCombinedZord = onSetActiveCombinedZord,
         onUpgradeZord = onUpgradeZord,
         onUpgradeZordComponent = onUpgradeZordComponent,
+        onSetZordForm = onSetZordForm,
     )
 }
 

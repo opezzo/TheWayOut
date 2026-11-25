@@ -305,8 +305,9 @@ object BattleTowerCatalog {
     ): MissionDef {
         val clampedFloor = floor.coerceIn(1, towerId.maxFloor)
         val mods = clampModifiers(activeModifierIds).mapNotNull { modifierById(it) }
-        val hpMult = mods.fold(1.0f) { acc, m -> acc * m.enemyHpMultiplier }.coerceAtMost(2.5f)
-        val atkMult = mods.fold(1.0f) { acc, m -> acc * m.enemyAtkMultiplier }.coerceAtMost(2.0f)
+        // Strictly additive modifier stacking (no multiplicative compounding)
+        val hpMult = (1.0f + mods.sumOf { (it.enemyHpMultiplier - 1f).toDouble() }.toFloat()).coerceAtMost(2.5f)
+        val atkMult = (1.0f + mods.sumOf { (it.enemyAtkMultiplier - 1f).toDouble() }.toFloat()).coerceAtMost(2.0f)
         val spdBonus = mods.sumOf { it.enemySpdBonus }
 
         val diffScale = when (towerId) {
@@ -409,13 +410,25 @@ object BattleTowerCatalog {
             hiddenZordCleared = false,
         )
 
+        val recPowerBase = when (towerId) {
+            BattleTowerId.STANDARD -> 520f
+            BattleTowerId.ADVANCED -> 640f
+            BattleTowerId.EXPERT_LORD_ZEDD -> 780f
+        }
+        val recLevel = when (towerId) {
+            BattleTowerId.STANDARD -> (6 + clampedFloor * 0.45f).roundToInt()
+            BattleTowerId.ADVANCED -> (18 + clampedFloor * 0.60f).roundToInt()
+            BattleTowerId.EXPERT_LORD_ZEDD -> (35 + clampedFloor * 1.10f).roundToInt()
+        }.coerceIn(1, 100)
+
         return MissionDef(
             id = "tower_${towerId.key}_f$clampedFloor",
             title = "${towerId.title} • Floor $clampedFloor",
             subtitle = if (isFinalBossFloor) "APEX FLOOR $clampedFloor BOSS" else "Floor $clampedFloor / ${towerId.maxFloor}",
             isEvent = true,
             isZordMission = false,
-            recommendedPower = (420 * diffScale).roundToInt(),
+            recommendedPower = (recPowerBase * diffScale).roundToInt(),
+            recommendedLevel = recLevel,
             enemies = enemies,
             giantBoss = null,
             rewardCoins = previewRewards.coins,
@@ -438,8 +451,8 @@ object BattleTowerCatalog {
      */
     fun buildExpertHiddenZordBoss(activeModifierIds: List<String>): EnemyTemplate {
         val mods = clampModifiers(activeModifierIds).mapNotNull { modifierById(it) }
-        val hpMult = mods.fold(1.0f) { acc, m -> acc * m.enemyHpMultiplier }.coerceAtMost(2.5f)
-        val atkMult = mods.fold(1.0f) { acc, m -> acc * m.enemyAtkMultiplier }.coerceAtMost(2.0f)
+        val hpMult = (1.0f + mods.sumOf { (it.enemyHpMultiplier - 1f).toDouble() }.toFloat()).coerceAtMost(2.5f)
+        val atkMult = (1.0f + mods.sumOf { (it.enemyAtkMultiplier - 1f).toDouble() }.toFloat()).coerceAtMost(2.0f)
         return EnemyTemplate(
             id = EXPERT_HIDDEN_ZORD_BOSS_ID,
             name = EXPERT_HIDDEN_ZORD_BOSS_NAME,

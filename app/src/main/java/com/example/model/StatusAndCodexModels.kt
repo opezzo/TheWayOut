@@ -297,26 +297,28 @@ object StoryDifficultyEngine {
     }
 
     /**
-     * Hybrid Enemy Scaling formula:
-     *   finalStat = baseStat * difficultyBaseline * missionAdjustment * enemyRoleAdjustment
+     * Additive Static Enemy Scaling formula:
+     *   finalStat = baseStat * (1 + difficultyDelta + missionDelta + roleDelta + tierDelta)
      * Strictly uses static mission/enemy properties and difficulty tier — ZERO player stat inputs.
      */
-    private fun missionAdjustmentFor(missionId: String): Float = when {
-        missionId.contains("ch1") -> 1.00f
-        missionId.contains("ch2") -> 1.05f
-        missionId.contains("ch3") -> 1.10f
-        missionId.contains("ch4") -> 1.16f
-        else -> 1.06f
+    private fun missionDeltaFor(missionId: String): Float = when {
+        missionId.contains("ch1") -> 0.00f
+        missionId.contains("ch2") -> 0.06f
+        missionId.contains("ch3") -> 0.12f
+        missionId.contains("ch4") -> 0.18f
+        else -> 0.08f
     }
 
-    private fun roleAdjustmentFor(enemy: EnemyTemplate): Triple<Float, Float, Float> {
-        // Returns (hpRoleMult, atkRoleMult, defRoleMult)
+    private fun roleDeltaFor(enemy: EnemyTemplate): Triple<Float, Float, Float> {
+        // Returns additive (hpDelta, offenseDelta, defenseDelta)
         val role = ArchetypeCatalog.profileForEnemy(enemy.id, enemy.name, enemy.tier).primary
         return when (role) {
-            CombatArchetype.VANGUARD -> Triple(1.10f, 0.98f, 1.12f)
-            CombatArchetype.CONDUIT -> Triple(1.02f, 1.06f, 1.04f)
-            CombatArchetype.MARKSMAN -> Triple(0.95f, 1.12f, 0.96f)
-            CombatArchetype.INFILTRATOR -> Triple(0.96f, 1.10f, 0.98f)
+            CombatArchetype.VANGUARD -> Triple(0.06f, 0.08f, 0.04f)
+            CombatArchetype.CONDUIT -> Triple(0.02f, 0.08f, 0.02f)
+            CombatArchetype.MARKSMAN -> Triple(-0.04f, 0.10f, -0.02f)
+            CombatArchetype.INFILTRATOR -> Triple(-0.04f, 0.08f, -0.02f)
+            CombatArchetype.SENTINEL -> Triple(0.10f, 0.00f, 0.12f)
+            CombatArchetype.ENGINEER -> Triple(0.12f, 0.02f, 0.10f)
         }
     }
 
@@ -326,14 +328,18 @@ object StoryDifficultyEngine {
         difficulty: StoryDifficulty,
     ): EnemyTemplate {
         if (difficulty == StoryDifficulty.NORMAL) return enemy
-        val missionAdj = missionAdjustmentFor(missionId)
-        val (hpRole, atkRole, defRole) = roleAdjustmentFor(enemy)
-        val tierGuard = if (enemy.tier == OpponentTier.BOSS || enemy.tier == OpponentTier.GIANT_BOSS) 0.96f else 1.0f
+        val missionDelta = missionDeltaFor(missionId)
+        val (hpRoleDelta, atkRoleDelta, defRoleDelta) = roleDeltaFor(enemy)
+        val tierDelta = if (enemy.tier == OpponentTier.BOSS || enemy.tier == OpponentTier.GIANT_BOSS) -0.04f else 0.0f
+        val hpTotal = (1f + (difficulty.hpBaseline - 1f) + missionDelta + hpRoleDelta + tierDelta).coerceAtLeast(1.05f)
+        val atkTotal = (1f + (difficulty.atkBaseline - 1f) + missionDelta + atkRoleDelta).coerceAtLeast(1.05f)
+        val defTotal = (1f + (difficulty.defBaseline - 1f) + missionDelta + defRoleDelta).coerceAtLeast(1.05f)
+        val spdTotal = (1f + (difficulty.spdBaseline - 1f)).coerceAtLeast(1.0f)
         return enemy.copy(
-            hp = (enemy.hp * difficulty.hpBaseline * missionAdj * hpRole * tierGuard).roundToInt().coerceAtLeast(enemy.hp + 1),
-            atk = (enemy.atk * difficulty.atkBaseline * missionAdj * atkRole).roundToInt().coerceAtLeast(enemy.atk + 1),
-            def = (enemy.def * difficulty.defBaseline * missionAdj * defRole).roundToInt().coerceAtLeast(enemy.def + 1),
-            spd = (enemy.spd * difficulty.spdBaseline).roundToInt().coerceAtLeast(enemy.spd),
+            hp = (enemy.hp * hpTotal).roundToInt().coerceAtLeast(enemy.hp + 1),
+            atk = (enemy.atk * atkTotal).roundToInt().coerceAtLeast(enemy.atk + 1),
+            def = (enemy.def * defTotal).roundToInt().coerceAtLeast(enemy.def + 1),
+            spd = (enemy.spd * spdTotal).roundToInt().coerceAtLeast(enemy.spd),
         )
     }
 
@@ -401,8 +407,15 @@ object StoryDifficultyEngine {
             alreadyClearedDifficulty = true,
         )
 
+        val levelOffset = when (difficulty) {
+            StoryDifficulty.NORMAL -> 0
+            StoryDifficulty.HARD -> 8
+            StoryDifficulty.EXPERT -> 16
+            StoryDifficulty.NIGHTMARE -> 26
+        }
         return baseMission.copy(
             recommendedPower = (baseMission.recommendedPower * difficulty.powerMultiplier).roundToInt(),
+            recommendedLevel = (baseMission.recommendedLevel + levelOffset).coerceIn(1, 100),
             enemies = formationEnemies,
             giantBoss = scaledGiantBoss,
             rewardCoins = preview.coins,

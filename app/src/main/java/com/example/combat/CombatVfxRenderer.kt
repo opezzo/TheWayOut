@@ -359,6 +359,52 @@ private fun DrawScope.drawArchetypeVfxLayer(
                 )
             }
         }
+        CombatArchetype.SENTINEL -> {
+            // Fortified dual-layered cobalt Aegis barrier rings + impact shield pulse
+            val shieldR = 30f + p * 36f
+            drawCircle(
+                color = archColor.copy(alpha = 0.72f * fadeOut),
+                radius = shieldR,
+                center = origin,
+                style = Stroke(width = 5f),
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.45f * fadeOut),
+                radius = shieldR * 0.76f,
+                center = origin,
+                style = Stroke(width = 2.4f),
+            )
+            targets.forEach { t ->
+                val pulseR = 22f + p * 34f
+                drawCircle(
+                    color = archColor.copy(alpha = 0.68f * fadeOut),
+                    radius = pulseR,
+                    center = t,
+                    style = Stroke(width = 3.8f),
+                )
+            }
+        }
+        CombatArchetype.ENGINEER -> {
+            // Tactical gold calibration matrix & ballistic dampener diamond around caster & targets
+            val hexR = 28f + p * 26f
+            drawCircle(
+                color = archColor.copy(alpha = 0.64f * fadeOut),
+                radius = hexR,
+                center = origin,
+                style = Stroke(width = 3.2f),
+            )
+            targets.forEach { t ->
+                val d = 28f + (1f - p) * 14f
+                val diamond = Path().apply {
+                    moveTo(t.x, t.y - d)
+                    lineTo(t.x + d, t.y)
+                    lineTo(t.x, t.y + d)
+                    lineTo(t.x - d, t.y)
+                    close()
+                }
+                drawPath(diamond, color = archColor.copy(alpha = 0.74f * fadeOut), style = Stroke(width = 3.4f))
+            }
+        }
     }
 }
 

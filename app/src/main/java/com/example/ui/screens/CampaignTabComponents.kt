@@ -719,7 +719,7 @@ internal fun CampaignMissionCard(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "REC PWR ${scaledMission.recommendedPower}",
+                    text = "REC LV ${scaledMission.recommendedLevel} • PWR ${scaledMission.recommendedPower}",
                     style = MaterialTheme.typography.labelSmall,
                     color = selectedDifficulty.accentColor,
                     fontWeight = FontWeight.ExtraBold,

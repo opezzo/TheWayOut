@@ -475,6 +475,7 @@ private fun RangerSagaShell(
                                             onUpgradeZordComponent = viewModel::upgradeZordComponent,
                                             onUpgradeZordPassive = viewModel::upgradeZordPassive,
                                             onSetActiveCombinedZord = viewModel::setActiveCombinedZord,
+                                            onSetZordForm = viewModel::setZordForm,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
                                             onOpenCombatCodex = {
@@ -528,6 +529,23 @@ private fun RangerSagaShell(
                                             onClaimDailyMission = viewModel::claimDailyMission,
                                             onClaimDailyBonusCrate = viewModel::claimDailyBonusCrate,
                                             onClaimAllDailyRewards = viewModel::claimAllDailyRewards,
+                                            onLaunchSpecialOps = { op, difficulty ->
+                                                triggerDeployOverlay("${op.title} (${difficulty.label})")
+                                                combatViewModel.startSpecialOpsBattle(
+                                                    operation = op,
+                                                    difficulty = difficulty,
+                                                    weekKey = com.example.model.SpecialOpsCatalog.currentWeekKey(),
+                                                    profile = data.profile,
+                                                    ownedRangers = data.rangers,
+                                                    ownedZords = data.zords,
+                                                )
+                                            },
+                                            onClaimSpecialOpsChallenge = { challengeId ->
+                                                viewModel.claimSpecialOpsChallenge(challengeId)
+                                            },
+                                            onPurchaseSpecialOpsShopItem = { listingId ->
+                                                viewModel.purchaseSpecialOpsShopItem(listingId)
+                                            },
                                         )
                                     }
                                     composable<EventsRoute> {

@@ -208,6 +208,28 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.18f,
             accentColor = RangerBlue,
         ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_samurai_star",
+            designatedRangerId = "ninja_green",
+            passiveName = "Samurai Star Chopper Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Zord Rating & +19% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.19f,
+            accentColor = DragonEmerald,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_green_samurai_megazord",
+            designatedRangerId = "ninja_green",
+            passiveName = "Samurai Shogun Overdrive",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Zord Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = MorphinGold,
+        ),
     )
 
     private val byZordId: Map<String, ZordRangerPartnershipDef> = allPartnerships.associateBy { it.zordId }
@@ -340,7 +362,10 @@ data class ExpeditionDef(
     val guaranteedFirstClearRangerId: String? = null,
     val unlockChallengeId: String? = null,
     val active: Boolean = true,
-)
+) {
+    val recommendedLevel: Int
+        get() = ((baseTargetPower - 700).coerceAtLeast(0) / 40 + 4).coerceIn(1, 100)
+}
 
 @Serializable
 data class ActiveExpeditionDeployment(
@@ -497,7 +522,7 @@ object ExpeditionCatalog {
             featuredRangerId = "mmpr_red",
             biome = ExpeditionBiome.ANGEL_GROVE_HIGHWAY,
             accentColor = DragonEmerald,
-            baseTargetPower = 650,
+            baseTargetPower = 780,
             baseExpeditionGems = 38,
             basePowerCoins = 220,
             baseMorphinCrystals = 18,
@@ -518,7 +543,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_red",
             biome = ExpeditionBiome.TURBO_SPEEDWAY,
             accentColor = RangerCrimson,
-            baseTargetPower = 820,
+            baseTargetPower = 960,
             baseExpeditionGems = 65,
             basePowerCoins = 340,
             baseMorphinCrystals = 28,
@@ -537,7 +562,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_blue",
             biome = ExpeditionBiome.MOUNTAIN_CANYON,
             accentColor = RangerBlue,
-            baseTargetPower = 900,
+            baseTargetPower = 1080,
             baseExpeditionGems = 70,
             basePowerCoins = 360,
             baseMorphinCrystals = 30,
@@ -556,7 +581,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_green",
             biome = ExpeditionBiome.DESERT_FOUNDRY,
             accentColor = DragonEmerald,
-            baseTargetPower = 980,
+            baseTargetPower = 1200,
             baseExpeditionGems = 75,
             basePowerCoins = 390,
             baseMorphinCrystals = 32,
@@ -575,7 +600,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_yellow",
             biome = ExpeditionBiome.STARLIGHT_DUNES,
             accentColor = RangerYellow,
-            baseTargetPower = 1060,
+            baseTargetPower = 1320,
             baseExpeditionGems = 80,
             basePowerCoins = 420,
             baseMorphinCrystals = 36,
@@ -594,7 +619,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_pink",
             biome = ExpeditionBiome.COASTAL_WIND_CLIFFS,
             accentColor = Color(0xFFEC4899),
-            baseTargetPower = 1140,
+            baseTargetPower = 1440,
             baseExpeditionGems = 85,
             basePowerCoins = 450,
             baseMorphinCrystals = 40,
@@ -614,7 +639,7 @@ object ExpeditionCatalog {
             featuredRangerId = "turbo_blue_centurion",
             biome = ExpeditionBiome.SUBCRAFT_VAULT,
             accentColor = CyberCyan,
-            baseTargetPower = 1650,
+            baseTargetPower = 2050,
             baseExpeditionGems = 165,
             basePowerCoins = 800,
             baseMorphinCrystals = 75,

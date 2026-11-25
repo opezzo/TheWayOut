@@ -58,11 +58,13 @@ class MajorExpansionUnitTest {
     fun archetypeWheelAndFiveCombatModifiersAreBalancedAndSymmetric() {
         val cfg = ArchetypeMatchupEngine.defaultConfig
 
-        // Verify exact 4-archetype cycle: Vanguard > Conduit > Marksman > Infiltrator > Vanguard
+        // Verify exact 6-archetype cycle: Vanguard > Conduit > Sentinel > Marksman > Infiltrator > Engineer > Vanguard
         assertEquals(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD.strongAgainst)
-        assertEquals(CombatArchetype.MARKSMAN, CombatArchetype.CONDUIT.strongAgainst)
+        assertEquals(CombatArchetype.SENTINEL, CombatArchetype.CONDUIT.strongAgainst)
+        assertEquals(CombatArchetype.MARKSMAN, CombatArchetype.SENTINEL.strongAgainst)
         assertEquals(CombatArchetype.INFILTRATOR, CombatArchetype.MARKSMAN.strongAgainst)
-        assertEquals(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR.strongAgainst)
+        assertEquals(CombatArchetype.ENGINEER, CombatArchetype.INFILTRATOR.strongAgainst)
+        assertEquals(CombatArchetype.VANGUARD, CombatArchetype.ENGINEER.strongAgainst)
 
         // Verify all 5 configurable combat modifiers on Advantage
         val adv = ArchetypeMatchupEngine.evaluate(
@@ -96,29 +98,29 @@ class MajorExpansionUnitTest {
         val cndPrimaryVgdSecondary = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD)
         assertNotEquals(vgdPrimaryCndSecondary.compactLabel, cndPrimaryVgdSecondary.compactLabel)
 
-        // 1. Dual-archetype gains offensive advantage from BOTH Primary and Secondary!
-        // Vanguard/Conduit attacking Marksman: Secondary Conduit beats Marksman -> ADVANTAGE!
+        // 1. Dual-archetype gains offensive advantage from BOTH Primary and Secondary equally!
+        // Vanguard/Conduit attacking Sentinel: Conduit beats Sentinel -> ADVANTAGE!
         val secondaryBonus = ArchetypeMatchupEngine.evaluate(
             attacker = vgdPrimaryCndSecondary,
-            defender = ArchetypeProfile(CombatArchetype.MARKSMAN),
+            defender = ArchetypeProfile(CombatArchetype.SENTINEL),
         )
         assertEquals(MatchupVerdict.ADVANTAGE, secondaryBonus.verdict)
         assertEquals(1.10f, secondaryBonus.damageDealtMultiplier, 0.0001f)
         assertEquals(5, secondaryBonus.critChanceDeltaPct)
 
-        // Primary bonus also applies cleanly (Conduit/Vanguard attacking Marksman -> ADVANTAGE!)
+        // Conduit/Vanguard attacking Sentinel -> ADVANTAGE!
         val priorityBonus = ArchetypeMatchupEngine.evaluate(
             attacker = cndPrimaryVgdSecondary,
-            defender = ArchetypeProfile(CombatArchetype.MARKSMAN),
+            defender = ArchetypeProfile(CombatArchetype.SENTINEL),
         )
         assertEquals(MatchupVerdict.ADVANTAGE, priorityBonus.verdict)
         assertEquals(1.10f, priorityBonus.damageDealtMultiplier, 0.0001f)
 
-        // 2. Primary archetype carries NO drawbacks on dual-archetype units; ONLY Secondary carries drawbacks!
-        // Vanguard/Conduit attacking Infiltrator: Infiltrator normally beats Vanguard, but Vanguard is Primary -> NEUTRAL!
+        // 2. Primary archetype carries NO matchup drawbacks on dual-archetype units; ONLY Secondary carries drawbacks!
+        // Vanguard/Conduit attacking Engineer: Engineer normally beats Vanguard, but Vanguard is Primary -> NEUTRAL!
         val noPrimaryDrawback = ArchetypeMatchupEngine.evaluate(
             attacker = vgdPrimaryCndSecondary,
-            defender = ArchetypeProfile(CombatArchetype.INFILTRATOR),
+            defender = ArchetypeProfile(CombatArchetype.ENGINEER),
         )
         assertEquals(MatchupVerdict.NEUTRAL, noPrimaryDrawback.verdict)
         assertEquals(1.0f, noPrimaryDrawback.damageDealtMultiplier, 0.0001f)
@@ -134,7 +136,7 @@ class MajorExpansionUnitTest {
         // 3. Zero duplicate stacking: bonuses/penalties never double-stack beyond single-tier +-10% / +-5%
         val singleStack = ArchetypeMatchupEngine.evaluate(
             attacker = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
-            defender = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.VANGUARD),
+            defender = ArchetypeProfile(CombatArchetype.ENGINEER, CombatArchetype.VANGUARD),
         )
         assertEquals(0.90f, singleStack.damageDealtMultiplier, 0.0001f)
         assertEquals(-5, singleStack.accuracyDeltaPct)

@@ -39,15 +39,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
+import com.example.model.SpecialOpsDifficulty
+import com.example.model.SpecialOpsMissionDef
 import com.example.model.StoryDifficulty
 import com.example.ui.theme.CommandDeck
-import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
-import com.example.ui.theme.RangerCrimson
-import com.example.ui.theme.SteelSurface
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
 
 @Composable
@@ -60,6 +57,9 @@ fun BattleHubScreen(
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
+    onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
+    onClaimSpecialOpsChallenge: (String) -> Unit = {},
+    onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
 
@@ -98,91 +98,13 @@ fun BattleHubScreen(
                 onClaimDailyBonusCrate = onClaimDailyBonusCrate,
                 onClaimAllDailyRewards = onClaimAllDailyRewards,
             )
-            else -> LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(GameCatalog.missions, key = { it.id }) { mission ->
-                    MissionCard(mission = mission, onDeploy = { onLaunchMission(mission, StoryDifficulty.NORMAL) })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MissionCard(
-    mission: MissionDef,
-    onDeploy: () -> Unit,
-) {
-    val accent = when {
-        mission.isEvent -> RangerCrimson
-        mission.isZordMission -> MorphinGold
-        else -> DragonEmerald
-    }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.7f)),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Surface(color = accent.copy(alpha = 0.2f), shape = RoundedCornerShape(6.dp)) {
-                    Text(
-                        text = when {
-                            mission.isEvent -> "SPECIAL OPS"
-                            mission.isZordMission -> "ZORD MISSION"
-                            else -> "STORY CHAPTER"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-                Text(
-                    text = "REC PWR ${mission.recommendedPower}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MorphinGold,
-                )
-            }
-            Text(mission.title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-            Text(mission.subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-
-            val rewardTarget = if (mission.isZordShardReward) {
-                GameCatalog.getZord(mission.rewardShardTargetId)?.name ?: "Zord"
-            } else {
-                GameCatalog.getRanger(mission.rewardShardTargetId)?.name ?: "Ranger"
-            }
-            Text(
-                text = "Rewards: ${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardShardAmount}x $rewardTarget Shards",
-                style = MaterialTheme.typography.labelSmall,
-                color = DragonEmerald,
+            else -> SpecialOpsTabContent(
+                data = data,
+                onLaunchSpecialOps = onLaunchSpecialOps,
+                onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
+                onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
+                onLaunchLegacyMission = onLaunchMission,
             )
-
-            Button(
-                onClick = onDeploy,
-                colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .testTag("launch_mission_${mission.id}"),
-            ) {
-                Icon(if (mission.isZordMission) Icons.Filled.Shield else Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (mission.isZordMission) "DEPLOY MEGAZORD" else "START BATTLE",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
         }
     }
 }

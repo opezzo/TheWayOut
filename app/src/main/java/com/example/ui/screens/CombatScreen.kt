@@ -53,6 +53,8 @@ import com.example.model.AttackCategory
 import com.example.model.MegazordActionCategory
 import com.example.model.MissionDef
 import com.example.model.MoveRange
+import com.example.model.SpecialOpsDifficulty
+import com.example.model.SpecialOpsMissionDef
 import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.model.SupportKind
@@ -87,6 +89,9 @@ fun CombatScreen(
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
+    onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
+    onClaimSpecialOpsChallenge: (String) -> Unit = {},
+    onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
 ) {
     BattleHubScreen(
         data = data,
@@ -97,6 +102,9 @@ fun CombatScreen(
         onClaimDailyMission = onClaimDailyMission,
         onClaimDailyBonusCrate = onClaimDailyBonusCrate,
         onClaimAllDailyRewards = onClaimAllDailyRewards,
+        onLaunchSpecialOps = onLaunchSpecialOps,
+        onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
+        onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
     )
 }
 

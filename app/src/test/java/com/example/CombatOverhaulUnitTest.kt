@@ -86,17 +86,17 @@ class CombatOverhaulUnitTest {
         assertEquals(MatchupVerdict.ADVANTAGE, primaryAdv.verdict)
         assertEquals(1.10f, primaryAdv.damageDealtMultiplier, 0.0001f)
 
-        // Secondary bonus: Conduit beats Marksman
-        val secondaryAdv = ArchetypeMatchupEngine.evaluate(dual, ArchetypeProfile(CombatArchetype.MARKSMAN))
+        // Secondary bonus: Conduit beats Sentinel
+        val secondaryAdv = ArchetypeMatchupEngine.evaluate(dual, ArchetypeProfile(CombatArchetype.SENTINEL))
         assertEquals(MatchupVerdict.ADVANTAGE, secondaryAdv.verdict)
         assertEquals(1.10f, secondaryAdv.damageDealtMultiplier, 0.0001f)
 
-        // Primary has NO drawback: Infiltrator beats Vanguard, but Vanguard is Primary -> NEUTRAL
-        val noPrimaryDrawback = ArchetypeMatchupEngine.evaluate(dual, ArchetypeProfile(CombatArchetype.INFILTRATOR))
+        // Primary has NO drawback: Engineer beats Vanguard, but Vanguard is Primary -> NEUTRAL
+        val noPrimaryDrawback = ArchetypeMatchupEngine.evaluate(dual, ArchetypeProfile(CombatArchetype.ENGINEER))
         assertEquals(MatchupVerdict.NEUTRAL, noPrimaryDrawback.verdict)
         assertEquals(1.00f, noPrimaryDrawback.damageDealtMultiplier, 0.0001f)
 
-        // Secondary DOES carry drawback: Vanguard beats Conduit (Secondary) -> DISADVANTAGE
+        // Secondary DOES carry drawback exclusively: Vanguard beats Conduit (Secondary) -> DISADVANTAGE
         val secondaryDrawback = ArchetypeMatchupEngine.evaluate(dual, ArchetypeProfile(CombatArchetype.VANGUARD))
         assertEquals(MatchupVerdict.DISADVANTAGE, secondaryDrawback.verdict)
         assertEquals(0.90f, secondaryDrawback.damageDealtMultiplier, 0.0001f)

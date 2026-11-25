@@ -555,6 +555,15 @@ private fun ExpandableResourceDrawer(
                     .weight(1f)
                     .testTag("top_bar_expedition_gems_button"),
             )
+            DrawerMaterialPill(
+                icon = Icons.Filled.Diamond,
+                label = "SPEC OPS",
+                value = profile.specOpsCrystals.toString(),
+                accent = ShadowViolet,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("top_bar_spec_ops_crystals_readout"),
+            )
         }
 
         // Section 3: Grid Supply Vault Inventory (kept distinct from Ranger Color Crystals)
@@ -580,6 +589,8 @@ private fun ExpandableResourceDrawer(
             Triple(Icons.Filled.Shield, "MAT Y", (profile.zordMaterials["y"] ?: 0L).toString() to DragonEmerald),
             Triple(Icons.Filled.Shield, "MAT Z", (profile.zordMaterials["z"] ?: 0L).toString() to ShadowViolet),
             Triple(Icons.Filled.Explore, "EXP GEMS", profile.expeditionGems.toString() to RangerCrimson),
+            Triple(Icons.Filled.Diamond, "SPEC OPS", inventory.currencyBalance(CurrencyType.SPEC_OPS_CRYSTALS).toString() to ShadowViolet),
+            Triple(Icons.Filled.Build, "CORES", inventory.currencyBalance(CurrencyType.UPGRADE_CORES).toString() to CyberCyan),
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(5.dp),

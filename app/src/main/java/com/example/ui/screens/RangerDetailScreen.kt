@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.example.combat.RetroAbilityIconBadge
 import com.example.model.Ability
 import com.example.model.AbilityEffectType
+import com.example.model.AdditiveStatPipeline
 import com.example.model.AttackCategory
 import com.example.model.BattlePassCatalog
 import com.example.model.GameCatalog
@@ -74,6 +75,7 @@ import com.example.model.WeaponOverhaulCatalog
 import com.example.model.WeaponUpgradeCost
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeInspectionCard
+import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
@@ -172,14 +174,14 @@ fun RangerDetailScreen(
         RangerMasteryCatalog.evaluate(def.id, level)
     }
 
-    val scaleMult = 1f + (level - 1) * 0.08f + starPrestige.totalStatBonusPct
-    val hpMult = (1f + (equippedSuit?.hpBonusPercent ?: 0) / 100f) * (1f + mastery.totalHpBonusPct)
-    val atkMult = (1f + (equippedSuit?.atkBonusPercent ?: 0) / 100f) * (1f + mastery.totalAtkBonusPct)
-    val defMult = (1f + (equippedSuit?.defBonusPercent ?: 0) / 100f) * (1f + mastery.totalDefBonusPct)
-    val scaledHp = (firestoreRanger.stats.hp * scaleMult * hpMult).roundToInt() + weaponStats.hpBonus
-    val scaledAtk = (firestoreRanger.stats.attack * scaleMult * atkMult).roundToInt() + weaponStats.atkBonus
-    val scaledDef = (firestoreRanger.stats.defense * scaleMult * defMult).roundToInt() + weaponStats.defBonus
-    val scaledSpd = firestoreRanger.stats.speed.toInt() + starPrestige.prestigeSpdBonus + (equippedSuit?.spdBonus ?: 0) + weaponStats.spdBonus + mastery.totalSpdBonus
+    val computedStats = remember(def.id, owned, equippedSuit?.id) {
+        AdditiveStatPipeline.computeRangerStats(
+            rangerDef = def,
+            owned = owned,
+            synergy = null,
+            suitFormId = equippedSuit?.id,
+        )
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -369,15 +371,10 @@ fun RangerDetailScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        StatMetricBox("HP", scaledHp.toString(), DragonEmerald, Modifier.weight(1f))
-                        StatMetricBox("ATK", scaledAtk.toString(), RangerCrimson, Modifier.weight(1f))
-                        StatMetricBox("DEF", scaledDef.toString(), MorphinGold, Modifier.weight(1f))
-                        StatMetricBox("SPD", scaledSpd.toString(), CyberCyan, Modifier.weight(1f))
-                    }
+                    NineStatGridPanel(
+                        stats = computedStats,
+                        profile = def.archetypeProfile,
+                    )
 
                     if (!unlocked && isEventExclusive) {
                         Surface(
@@ -790,6 +787,7 @@ fun RangerDetailScreen(
 
         // 5. 3-Core-Move Tactical Kit (2 Core Moves + Unique Grid Power) & Color Crystal Ranks
         item {
+            val scaleMult = 1f + (level - 1) * 0.052f
             RangerMoveUpgradeSection(
                 def = def,
                 owned = owned,

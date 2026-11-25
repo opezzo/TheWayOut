@@ -68,7 +68,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Material Event • Power Coin Vault Defense",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 320,
+                recommendedPower = 520,
+                recommendedLevel = 6,
                 enemies = listOf(
                     EnemyTemplate("mf_coin_1", "Vault Putty Guard", false, 520, 74, 34, 84, MorphinGold, OpponentTier.MINOR),
                     EnemyTemplate("mf_coin_2", "Gilded Cogsman", false, 640, 86, 44, 90, MorphinGold, OpponentTier.MAJOR),
@@ -99,7 +100,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Material Event • Upgrade Core Refinery",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 390,
+                recommendedPower = 650,
+                recommendedLevel = 11,
                 enemies = listOf(
                     EnemyTemplate("mf_core_1", "Foundry Krybot A", false, 600, 84, 42, 88, CyberCyan, OpponentTier.MINOR),
                     EnemyTemplate("mf_core_2", "Core Sentinel", false, 780, 96, 52, 92, RangerBlue, OpponentTier.MAJOR),
@@ -131,7 +133,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Material Event • XAZord Crystal Extraction",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 480,
+                recommendedPower = 790,
+                recommendedLevel = 16,
                 enemies = listOf(
                     EnemyTemplate("mf_xaz_1", "Quarry Tyrannodrone", false, 700, 92, 48, 88, DragonEmerald, OpponentTier.MINOR),
                     EnemyTemplate("mf_xaz_2", "XAZord Colossus Drone", false, 920, 108, 58, 94, MorphinGold, OpponentTier.MAJOR),
@@ -163,7 +166,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Material Event • Supply Pod Convoy Recovery",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 540,
+                recommendedPower = 900,
+                recommendedLevel = 20,
                 enemies = listOf(
                     EnemyTemplate("mf_sup_1", "Dark Quantron A", false, 760, 98, 50, 92, ShadowViolet, OpponentTier.MAJOR),
                     EnemyTemplate("mf_sup_2", "Convoy Raider Boss", false, 1020, 114, 62, 96, RangerCrimson, OpponentTier.BOSS),
@@ -205,7 +209,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Post-Event Farm • In Space Silver Crystal Reserve",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 480,
+                recommendedPower = 820,
+                recommendedLevel = 17,
                 enemies = listOf(
                     EnemyTemplate("pe_sv_1", "Quantron Interceptor", false, 650, 90, 46, 92, CyberCyan, OpponentTier.MINOR),
                     EnemyTemplate("pe_sv_2", "Psycho Silver Echo", false, 980, 114, 58, 102, Color(0xFFE2E8F0), OpponentTier.BOSS),
@@ -244,7 +249,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Post-Event Farm • Ninjor Sacred Crystal Reserve",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 560,
+                recommendedPower = 940,
+                recommendedLevel = 21,
                 enemies = listOf(
                     EnemyTemplate("pe_nj_1", "Tengu Temple Guard", false, 720, 96, 48, 94, CyberCyan, OpponentTier.MINOR),
                     EnemyTemplate("pe_nj_2", "Rito Shadow General", false, 1080, 118, 60, 98, RangerCrimson, OpponentTier.BOSS),
@@ -283,7 +289,8 @@ object MaterialFarmingCatalog {
                 subtitle = "Post-Event Farm • MMPR Pink Crystal Reserve",
                 isEvent = true,
                 isZordMission = false,
-                recommendedPower = 450,
+                recommendedPower = 760,
+                recommendedLevel = 15,
                 enemies = listOf(
                     EnemyTemplate("pe_pk_1", "Tenga Sky Sentry", false, 630, 88, 44, 96, ShadowViolet, OpponentTier.MINOR),
                     EnemyTemplate("pe_pk_2", "Grumble Bee Elite", false, 960, 112, 54, 104, MorphinGold, OpponentTier.BOSS),

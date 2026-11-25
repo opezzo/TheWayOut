@@ -297,6 +297,7 @@ data class MissionDef(
     val rewardGemAmount: Int = 0,
     val bonusLowerTierGemAmount: Int = 0,
     val rewardCores: Int = 2,
+    val recommendedLevel: Int = ((recommendedPower - 360).coerceAtLeast(0) / 24 + 1).coerceIn(1, 100),
 ) {
     val stageCode: String get() = title.substringBefore(":", id).trim()
     val bossName: String get() = giantBoss?.name ?: enemies.lastOrNull()?.name ?: "Command Boss"
@@ -508,7 +509,7 @@ object GameCatalog {
         // 2. Dino Thunder (2 Rangers)
         RangerDef(
             id = "dino_red",
-            name = "Dino Crimson",
+            name = "Dino Red",
             title = "Dino Thunder Red",
             season = RangerSeason.DINO_THUNDER,
             color = Color(0xFFD90429),
@@ -593,7 +594,7 @@ object GameCatalog {
         ),
         RangerDef(
             id = "dino_yellow",
-            name = "Yellow Ptera",
+            name = "Dino Yellow",
             title = "Dino Thunder Yellow",
             season = RangerSeason.DINO_THUNDER,
             color = Color(0xFFFFD60A),
@@ -3003,6 +3004,86 @@ object GameCatalog {
                 description = "Locks twin stag pincers and discharges a colossal cobalt lightning storm!",
             ),
         ),
+        ZordDef(
+            id = "zord_samurai_star",
+            name = "Samurai Star Zord",
+            season = RangerSeason.NINJA_STORM,
+            color = DragonEmerald,
+            accentColor = MorphinGold,
+            role = "Transformable Samurai Zord",
+            baseHp = 3240,
+            baseAtk = 338,
+            baseDef = 172,
+            unlockShards = 20,
+            physicalStrike = ZordSkill(
+                name = "Samurai Rotor Slash",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 30,
+                multiplier = 1.14f,
+                breaksGuard = true,
+                description = "High-RPM emerald rotor blade cleave shattering enemy guard (+30 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Samurai Star Chopper Barrage",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.94f,
+                inflictsBurn = true,
+                description = "Twin emerald nose cannons & spinning shuriken-rotor volley.",
+            ),
+            finisher = ZordSkill(
+                name = "Samurai Star Cyclone Strike!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.38f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Transforms into Battle Mode for a blazing emerald cyclone finishing slash!",
+            ),
+        ),
+        ZordDef(
+            id = "zord_green_samurai_megazord",
+            name = "Green Samurai Megazord",
+            season = RangerSeason.NINJA_STORM,
+            color = Color(0xFF059669),
+            accentColor = MorphinGold,
+            role = "Emerald Samurai Megazord",
+            baseHp = 3640,
+            baseAtk = 364,
+            baseDef = 192,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Samurai Rotor Blade Cleave",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 30,
+                multiplier = 1.16f,
+                breaksGuard = true,
+                description = "Colossal Samurai katana & spinning rotor shield impact (+30 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Emerald Cyclone Shuriken Storm",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.98f,
+                inflictsBurn = true,
+                description = "Launches supercharged emerald Grid shurikens scorching giant targets.",
+            ),
+            finisher = ZordSkill(
+                name = "Samurai Star Cyclone Finisher!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.48f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Ignites Super Samurai Cyclone energy for a decisive emerald Megazord execution!",
+            ),
+        ),
     )
 
     val missions: List<MissionDef> = listOf(
@@ -3012,7 +3093,8 @@ object GameCatalog {
             subtitle = "Story Ch. 1 • Ranger Squad Skirmish",
             isEvent = false,
             isZordMission = false,
-            recommendedPower = 260,
+            recommendedPower = 400,
+            recommendedLevel = 1,
             enemies = listOf(
                 EnemyTemplate("putty_1", "Putty Patrol A", false, 520, 72, 30, 82, Color(0xFF8D99AE)),
                 EnemyTemplate("putty_2", "Putty Patrol B", false, 520, 72, 30, 78, Color(0xFF8D99AE)),
@@ -3032,7 +3114,8 @@ object GameCatalog {
             subtitle = "Story Ch. 2 • Ranger + Megazord Phase",
             isEvent = false,
             isZordMission = false,
-            recommendedPower = 380,
+            recommendedPower = 560,
+            recommendedLevel = 7,
             enemies = listOf(
                 EnemyTemplate("tengu_1", "Tengu Warrior", false, 680, 88, 38, 95, Color(0xFF5E60CE)),
                 EnemyTemplate("goldar_small", "Goldar", false, 940, 108, 48, 90, MorphinGold),
@@ -3052,7 +3135,8 @@ object GameCatalog {
             subtitle = "Special Zord Mission • Pure Mecha Combat",
             isEvent = false,
             isZordMission = true,
-            recommendedPower = 320,
+            recommendedPower = 1850,
+            recommendedLevel = 10,
             enemies = emptyList(),
             giantBoss = EnemyTemplate("cyclopsis", "Cyclopsis Dreadnought", true, 3100, 210, 95, 85, RangerCrimson),
             rewardCoins = 300,
@@ -3070,7 +3154,8 @@ object GameCatalog {
             subtitle = "Limited Event • Unlock Green & Dragonzord Shards",
             isEvent = true,
             isZordMission = false,
-            recommendedPower = 430,
+            recommendedPower = 740,
+            recommendedLevel = 14,
             enemies = listOf(
                 EnemyTemplate("tyrannodrone_1", "Tyrannodrone", false, 780, 96, 42, 92, Color(0xFF4CC9F0)),
                 EnemyTemplate("zeltrax", "Dark Zeltrax", false, 1080, 118, 52, 98, Color(0xFF7209B7)),
@@ -3091,7 +3176,8 @@ object GameCatalog {
             subtitle = "Elite Event • SPD & Mystic Shards",
             isEvent = true,
             isZordMission = true,
-            recommendedPower = 500,
+            recommendedPower = 2350,
+            recommendedLevel = 18,
             enemies = emptyList(),
             giantBoss = EnemyTemplate("drakkon_titan", "Grid Colossus Mk-X", true, 3900, 240, 110, 96, ShadowViolet),
             rewardCoins = 550,
@@ -3111,7 +3197,7 @@ object GameCatalog {
             1 -> PassTierDef(1, xpNeeded, "250 Coins", "2x Supply Keys", freeCoins = 250, eliteKeys = 2)
             2 -> PassTierDef(2, xpNeeded, "1x Supply Key", "6x Red Tyranno Shards", freeKeys = 1, eliteShardTargetId = "mmpr_red", eliteShardAmount = 6)
             3 -> PassTierDef(3, xpNeeded, "3x Upgrade Cores", "60 Crystals", freeCores = 3, eliteCrystals = 60)
-            4 -> PassTierDef(4, xpNeeded, "4x Dino Crimson Shards", "4x Zord Alloys", freeShardTargetId = "dino_red", freeShardAmount = 4, eliteAlloys = 4)
+            4 -> PassTierDef(4, xpNeeded, "4x Dino Red Shards", "4x Zord Alloys", freeShardTargetId = "dino_red", freeShardAmount = 4, eliteAlloys = 4)
             5 -> PassTierDef(5, xpNeeded, "50 Crystals", "10x Dragonzord Shards", freeCrystals = 50, eliteShardTargetId = "zord_dragonzord", eliteShardAmount = 10, eliteIsZordShard = true)
             6 -> PassTierDef(6, xpNeeded, "400 Coins", "6x SPD Shadow Shards", freeCoins = 400, eliteShardTargetId = "spd_shadow", eliteShardAmount = 6)
             7 -> PassTierDef(7, xpNeeded, "3x Zord Alloys", "2x Supply Keys", freeAlloys = 3, eliteKeys = 2)
@@ -3134,18 +3220,9 @@ object GameCatalog {
     }
 
     fun computeRangerPower(def: RangerDef, owned: OwnedRanger?): Int {
-        val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
-        val stars = (owned?.stars ?: 1L).toInt().coerceIn(1, RangerStarAndPrestigeCatalog.MAX_STARS)
-        val prestige = (owned?.prestigeLevel ?: 0L).toInt().coerceAtLeast(0)
-        val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
+        val stats = AdditiveStatPipeline.computeRangerStats(def.id, owned)
         val moveRanksTotal = owned?.moveRanks?.values?.sumOf { (it.toInt() - 1).coerceAtLeast(0) } ?: 0
-        val mult = 1f + (lvl - 1) * 0.055f + (stars - 1) * 0.14f + prestige * 0.28f
-        val effectiveBaseSpd = def.baseSpd + prestige * RangerStarAndPrestigeCatalog.PRESTIGE_SPD_PER_LEVEL
-        val basePower = ((def.baseHp * 0.24f + def.baseAtk * 1.55f + def.baseDef * 1.1f + effectiveBaseSpd * 0.45f) * mult).toInt()
-        val weaponStats = SignatureWeaponCatalog.computeStats(SignatureWeaponCatalog.weaponFor(def.id), weaponRank)
-        val mastery = RangerMasteryCatalog.evaluate(def.id, lvl)
-        val masteryPower = RangerMasteryCatalog.powerContribution(def, mastery)
-        return basePower + masteryPower + weaponStats.powerContribution + moveRanksTotal * 12
+        return stats.combatPower + moveRanksTotal * 10
     }
 
     fun computeZordPower(def: ZordDef, owned: OwnedZord?): Int {
@@ -3167,6 +3244,8 @@ object GameCatalog {
             CombatArchetype.MARKSMAN -> 20L
             CombatArchetype.CONDUIT -> 18L
             CombatArchetype.VANGUARD -> 16L
+            CombatArchetype.SENTINEL -> 14L
+            CombatArchetype.ENGINEER -> 15L
         }
         val pairCombo = comboAttacks.firstOrNull { it.rangerAId == def.id || it.rangerBId == def.id }
         val partnerId = pairCombo?.let { if (it.rangerAId == def.id) it.rangerBId else it.rangerAId }
@@ -3269,7 +3348,8 @@ object GameCatalog {
     fun toFirestoreZord(def: ZordDef): Zord {
         val rarity = when (def.id) {
             "zord_dragonzord", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
-            "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle" -> RangerRarity.LEGENDARY
+            "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle",
+            "zord_samurai_star", "zord_green_samurai_megazord" -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

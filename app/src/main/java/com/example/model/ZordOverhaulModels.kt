@@ -423,6 +423,19 @@ object ZordCombatReworkCatalog {
             signatureDesc = "Fires an intergalactic containment beam from the oversized Robo Blaster.",
             signatureMult = 2.16f,
         ),
+        buildIndividual(
+            zordId = "zord_samurai_star",
+            behaviorA = ZordCombatBehavior.ASSAULT,
+            behaviorB = ZordCombatBehavior.DISRUPT,
+            missingReason = "Lacks Guard: single-pilot transforming Samurai Star prioritizes aerial velocity and rotor disruption.",
+            primaryName = "Samurai Rotor Slash",
+            primaryDesc = "High-RPM emerald rotor blade strike slicing giant enemy plating.",
+            primaryMult = 1.16f,
+            primaryBreaksGuard = true,
+            signatureName = "Samurai Star Chopper Barrage",
+            signatureDesc = "Unleashes spinning shuriken-rotor fire and twin emerald nose lasers.",
+            signatureMult = 2.20f,
+        ),
 
         // === 6 BASE MEGAZORDS & 3 RANK-100 COMBINATIONS (All 3 Behaviors, 4-Category Menu, Cap = 120 Energy) ===
         buildMegazord(
@@ -514,6 +527,21 @@ object ZordCombatReworkCatalog {
             finisherName = "Turbo Megazord Spinout!",
             finisherDesc = "Executes the legendary 360-degree high-speed Turbo Saber Spinout!",
             finisherMult = 3.60f,
+        ),
+        buildMegazord(
+            zordId = "zord_green_samurai_megazord",
+            specialization = ZordCombatBehavior.DISRUPT,
+            physicalName = "Samurai Rotor Blade Cleave",
+            physicalDesc = "High-torque emerald Samurai saber & spinning rotor shield strike.",
+            physicalMult = 1.32f,
+            specialName = "Emerald Cyclone Shuriken Storm",
+            specialDesc = "Unleashes a tempest of razor emerald energy shurikens inflicting Burn.",
+            specialMult = 2.24f,
+            defenseName = "Samurai Star Rotor Aegis",
+            defenseDesc = "Spins the emerald rotor shield at full speed (+24% Shield & cools stressed components).",
+            finisherName = "Samurai Star Cyclone Finisher!",
+            finisherDesc = "Channels Super Samurai Grid energy into a colossal spinning emerald cyclone slash!",
+            finisherMult = 3.64f,
         ),
         buildMegazord(
             zordId = "combo_mega_dragonzord",
@@ -766,6 +794,18 @@ object ZordComponentCatalog {
             comp("zord_turbo_megazord", "tireshield", "Turbo Tire Shield", "Gyro Defense", "Spinning spoked tire shield deflecting colossal impacts.", ZordComponentVisualCategory.WHEELS_MOBILITY, ZordMaterialId.Y, ZordMaterialId.X_A, 84, 9, 14, 1),
             comp("zord_turbo_megazord", "saber", "Turbo Spinning Saber", "Spinout Blade", "High-RPM energized saber built for the Turbo Spinout!", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 36, 22, 5, 1),
             comp("zord_turbo_megazord", "boots", "Turbo Car-Nose Leg Clamps", "All-Terrain Base", "Desert Thunder & Dune Star/Wind Chaser combined leg frame.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.X, ZordMaterialId.Y, 60, 12, 10, 1),
+        ),
+        "zord_samurai_star" to listOf(
+            comp("zord_samurai_star", "rotors", "Emerald Shuriken Rotors", "Flight & Blade", "Dual-purpose helicopter blades & spinning Battle Mode shield.", ZordComponentVisualCategory.PROPULSION_WINGS, ZordMaterialId.X, ZordMaterialId.X_A, 46, 17, 6, 3),
+            comp("zord_samurai_star", "cockpit", "Samurai Amulet Core", "Transform Drive", "Instantaneous Chopper-to-Battle Mode transformation actuator.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 56, 16, 8, 2),
+            comp("zord_samurai_star", "lasers", "Twin Nose Laser Cannons", "Aerial Ordnance", "High-accuracy emerald nose blasters for Chopper Mode strafing.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 32, 19, 5, 1),
+            comp("zord_samurai_star", "plating", "Green Samurai Lamellar Armor", "Agile Hull", "Segmented emerald-gold armor engineered for fast transformations.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 74, 9, 12, 1),
+        ),
+        "zord_green_samurai_megazord" to listOf(
+            comp("zord_green_samurai_megazord", "reactor", "Super Samurai Cyclone Core", "Megazord Reactor", "120-cap emerald cyclone powerplant fueling Megazord finishers.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 68, 18, 9, 2),
+            comp("zord_green_samurai_megazord", "rotorshield", "Colossal Rotor Shield Arm", "Spinning Aegis", "Giant spinning blade-shield deflecting Kaiju assaults.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 88, 10, 14, 1),
+            comp("zord_green_samurai_megazord", "katana", "Samurai Cyclone Megablade", "Finisher Blade", "Master-forged emerald Megazord katana channeling Grid lightning.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 38, 23, 5, 1),
+            comp("zord_green_samurai_megazord", "crest", "Golden Samurai Kabuto Optics", "Precision Crest", "Reinforced horned Samurai helm sharpening target acquisition.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 48, 14, 7, 2),
         ),
     )
 

@@ -14,6 +14,7 @@ enum class CurrencyType(val key: String, val label: String) {
     SUPPLY_KEYS("supplyKeys", "Supply Keys"),
     UPGRADE_CORES("upgradeCores", "Upgrade Cores"),
     ZORD_ALLOYS("zordAlloys", "Zord Alloys"),
+    SPEC_OPS_CRYSTALS("specOpsCrystals", "Spec Ops Crystals"),
 }
 
 @Keep
@@ -53,6 +54,7 @@ data class PlayerInventory(
             CurrencyType.SUPPLY_KEYS.key to 3L,
             CurrencyType.UPGRADE_CORES.key to 6L,
             CurrencyType.ZORD_ALLOYS.key to 4L,
+            CurrencyType.SPEC_OPS_CRYSTALS.key to 0L,
         )
 
         fun fromDashboardState(
@@ -70,6 +72,7 @@ data class PlayerInventory(
                 CurrencyType.SUPPLY_KEYS.key to profile.supplyKeys,
                 CurrencyType.UPGRADE_CORES.key to profile.upgradeCores,
                 CurrencyType.ZORD_ALLOYS.key to profile.zordAlloys,
+                CurrencyType.SPEC_OPS_CRYSTALS.key to profile.specOpsCrystals,
             ),
         )
     }

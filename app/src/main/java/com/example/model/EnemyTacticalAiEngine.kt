@@ -214,8 +214,8 @@ object EnemyTacticalAiEngine {
             it.id != actor.id &&
                 (it.archetypeProfile.primary == CombatArchetype.MARKSMAN || it.archetypeProfile.primary == CombatArchetype.CONDUIT)
         }
-        if (role == CombatArchetype.VANGUARD &&
-            actor.hpRatio < 0.38f &&
+        if ((role == CombatArchetype.VANGUARD || role == CombatArchetype.SENTINEL) &&
+            actor.hpRatio < 0.42f &&
             !actor.isGuarding &&
             hasFragileTeammate &&
             (difficulty != StoryDifficulty.NORMAL || actor.visualTier != EnemyVisualTier.STANDARD)
@@ -316,6 +316,8 @@ object EnemyTacticalAiEngine {
                 CombatArchetype.VANGUARD -> if (status == StatusEffectType.ARMOR_BREAK || status == StatusEffectType.SHIELD) score += 8
                 CombatArchetype.MARKSMAN -> if (abil.multiplier >= 1.15f) score += 8
                 CombatArchetype.INFILTRATOR -> if (status == StatusEffectType.POISON || status == StatusEffectType.CORRUPTION || status == StatusEffectType.COMBAT_LOCKDOWN) score += 8
+                CombatArchetype.SENTINEL -> if (status == StatusEffectType.SHIELD || status == StatusEffectType.DEF_UP || status == StatusEffectType.WEAKEN) score += 10
+                CombatArchetype.ENGINEER -> if (status == StatusEffectType.ENERGY_DISRUPTION || status == StatusEffectType.ACCURACY_DOWN || abil.epDrainAmount > 0) score += 10
             }
             score
         }
@@ -381,6 +383,19 @@ object EnemyTacticalAiEngine {
                         target.archetypeProfile.primary == CombatArchetype.MARKSMAN
                     ) score += 14f
                     score += (1f - target.hpRatio) * 22f
+                }
+                CombatArchetype.SENTINEL -> {
+                    // Anchors against frontline Vanguards and high-attack threats
+                    if (target.archetypeProfile.primary == CombatArchetype.VANGUARD ||
+                        target.archetypeProfile.primary == CombatArchetype.MARKSMAN
+                    ) score += 14f
+                    if (target.hasShieldOrBuff) score += 10f
+                }
+                CombatArchetype.ENGINEER -> {
+                    // Disrupts high-EP casters and shielded priority units
+                    score += (target.ep * 0.22f)
+                    if (target.hasShieldOrBuff) score += 14f
+                    if (target.archetypeProfile.primary == CombatArchetype.VANGUARD) score += 10f
                 }
             }
 

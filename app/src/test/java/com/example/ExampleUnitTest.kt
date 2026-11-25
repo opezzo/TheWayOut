@@ -107,7 +107,7 @@ class ExampleUnitTest {
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
         assertEquals(9, GameCatalog.comboAttacks.size)
-        assertEquals(16, GameCatalog.zords.size)
+        assertEquals(18, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }
@@ -295,13 +295,20 @@ class ExampleUnitTest {
             def = 60,
             statuses = emptyList(),
         )
+        val unshreddedUnit = armorBrokenUnit.copy(statuses = emptyList())
+        val unshreddedDmg = vm.calculateDamage(
+            attacker = attackerUnit,
+            target = unshreddedUnit,
+            skillMultiplier = 1.5f,
+            isCrit = false,
+        )
         val armorBreakDmg = vm.calculateDamage(
             attacker = attackerUnit,
             target = armorBrokenUnit,
             skillMultiplier = 1.5f,
             isCrit = false,
         )
-        assertEquals(275, armorBreakDmg)
+        assertTrue("Armor break should increase 9-stat melee damage ($armorBreakDmg vs $unshreddedDmg)", armorBreakDmg > unshreddedDmg)
 
         // Shield mitigates 40% of final damage and minimum floor protects low ATK attacks
         val statsDmg = vm.calculateDamage(

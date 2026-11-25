@@ -86,7 +86,9 @@ import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
 import com.example.model.ZordSynergyCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
+import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dZordComponentArtwork
 import com.example.ui.theme.BorderSteel
@@ -120,6 +122,7 @@ fun ZordOverhaulScreen(
     onSetActiveCombinedZord: (String) -> Unit,
     onUpgradeZord: (String, String) -> Unit,
     onUpgradeZordComponent: (String, String) -> Unit = { _, _ -> },
+    onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
 ) {
     var selectedZordId by rememberSaveable {
         mutableStateOf(
@@ -410,6 +413,9 @@ fun ZordOverhaulScreen(
                         },
                         onAction = { mode -> onUpgradeZord(selectedDef.id, mode) },
                         onUpgradePassive = {},
+                        onToggleForm = if (selectedOwned != null) {
+                            { nextFormId -> onSetZordForm(selectedOwned, nextFormId) }
+                        } else null,
                     )
                 }
             }
@@ -447,6 +453,13 @@ fun ZordOverhaulScreen(
                                     )
                                 }
                             }
+                            val nineStatsComputed = remember(selectedDef, selectedOwned, cockpitPassive) {
+                                ZordSynergyCatalog.computeStats(selectedDef, selectedOwned, cockpitPassive)
+                            }
+                            NineStatGridPanel(
+                                stats = nineStatsComputed.nineStats,
+                                profile = ArchetypeCatalog.profileForZord(selectedDef.id),
+                            )
                             detailed.metrics.forEach { metric ->
                                 Surface(
                                     color = CommandDeck,
@@ -1397,6 +1410,7 @@ private fun ZordCollectionSelectorChip(
                 zordName = def.name,
                 primaryColor = def.color,
                 accentColor = def.accentColor,
+                formId = owned?.selectedFormId.orEmpty(),
                 modifier = Modifier.size(36.dp),
             )
             Column {
@@ -1462,6 +1476,7 @@ private fun ZordOverviewPanel(
                     zordName = def.name,
                     primaryColor = def.color,
                     accentColor = def.accentColor,
+                    formId = owned?.selectedFormId.orEmpty(),
                     modifier = Modifier.size(84.dp),
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

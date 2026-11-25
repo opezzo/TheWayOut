@@ -42,6 +42,9 @@ import com.example.model.SeasonPassTrackId
 import com.example.model.SeasonalPodCatalog
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.SpecialOpsCatalog
+import com.example.model.SpecialOpsDifficulty
+import com.example.model.SpecialOpsShopItemKind
 import com.example.model.StoryDifficulty
 import com.example.model.StoryDifficultyEngine
 import com.example.model.TacticalGridEngine
@@ -56,6 +59,7 @@ import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
 import com.example.model.ZordStarAndPrestigeCatalog
+import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
 import com.google.firebase.Timestamp
 import kotlinx.coroutines.flow.Flow
@@ -177,6 +181,13 @@ private data class OfflineProfileDto(
     val codexDiscoveries: Map<String, String> = emptyMap(),
     val claimedCodexRewards: List<String> = emptyList(),
     val bossAdaptationMemory: Map<String, String> = emptyMap(),
+    val specOpsCrystals: Long = 0L,
+    val specOpsWeekKey: String = "",
+    val specOpsWeeklyClears: Map<String, Long> = emptyMap(),
+    val specOpsDifficultyClears: Map<String, Long> = emptyMap(),
+    val specOpsChallengeProgress: Map<String, Long> = emptyMap(),
+    val specOpsClaimedChallenges: List<String> = emptyList(),
+    val specOpsShopPurchases: Map<String, Long> = emptyMap(),
 )
 
 @Serializable
@@ -204,6 +215,7 @@ private data class OfflineZordDto(
     val chassisTier: Long = 1L,
     val passiveRanks: Map<String, Long> = emptyMap(),
     val componentLevels: Map<String, Long> = emptyMap(),
+    val selectedFormId: String = "",
 )
 
 @Serializable
@@ -3110,6 +3122,13 @@ class OfflineGameRepository(
         codexDiscoveries = codexDiscoveries,
         claimedCodexRewards = claimedCodexRewards,
         bossAdaptationMemory = bossAdaptationMemory,
+        specOpsCrystals = specOpsCrystals,
+        specOpsWeekKey = specOpsWeekKey,
+        specOpsWeeklyClears = specOpsWeeklyClears,
+        specOpsDifficultyClears = specOpsDifficultyClears,
+        specOpsChallengeProgress = specOpsChallengeProgress,
+        specOpsClaimedChallenges = specOpsClaimedChallenges,
+        specOpsShopPurchases = specOpsShopPurchases,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(
@@ -3296,6 +3315,239 @@ class OfflineGameRepository(
             "Claimed ${claimedNow.size} Codex ${section.label} Reward(s): ${parts.joinToString(" • ")}"
     }
 
+    override suspend fun setZordForm(
+        owned: OwnedZord,
+        formId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val existing = snap.zords.find { it.zordId == owned.zordId }
+            ?: throw IllegalStateException("Zord not found.")
+        if (!existing.unlocked) throw IllegalStateException("Unlock this Zord before transforming.")
+        if (!ZordTransformationCatalog.isValidFormFor(owned.zordId, formId)) {
+            throw IllegalArgumentException("Invalid transformation mode for ${owned.zordId}.")
+        }
+        val spec = ZordTransformationCatalog.specFor(owned.zordId)
+            ?: throw IllegalArgumentException("This Zord does not have alternate transformation forms.")
+        val formDef = spec.formById(formId)
+        val nextZords = updateOrAddZord(snap.zords, owned.zordId) {
+            it.copy(selectedFormId = formDef.formId)
+        }
+        snap.copy(zords = nextZords) to
+            "${GameCatalog.getZord(owned.zordId)?.name ?: owned.zordId} transformed to ${formDef.displayName}!"
+    }
+
+    override suspend fun recordSpecialOpsResult(
+        profile: PlayerProfile,
+        operationId: String,
+        difficulty: SpecialOpsDifficulty,
+        weekKey: String,
+        victory: Boolean,
+        usedZordPhase: Boolean,
+    ): Result<String> = mutateSnapshot { snap ->
+        val op = SpecialOpsCatalog.operationById(operationId)
+            ?: throw IllegalArgumentException("Unknown Special Operation: $operationId")
+        val p = snap.profile
+        val sameWeek = p.specOpsWeekKey == weekKey
+        val weeklyClears = if (sameWeek) p.specOpsWeeklyClears.toMutableMap() else mutableMapOf()
+        val diffClears = if (sameWeek) p.specOpsDifficultyClears.toMutableMap() else mutableMapOf()
+        val challengeProg = if (sameWeek) p.specOpsChallengeProgress.toMutableMap() else mutableMapOf()
+        val claimedChallenges = if (sameWeek) p.specOpsClaimedChallenges else emptyList()
+        val shopPurchases = if (sameWeek) {
+            p.specOpsShopPurchases
+        } else {
+            p.specOpsShopPurchases.filterKeys { it.startsWith("life_") }
+        }
+
+        if (!victory) {
+            val nextP = p.copy(
+                powerCoins = p.powerCoins + 55L,
+                passXp = p.passXp + 25L,
+                specOpsWeekKey = weekKey,
+                specOpsWeeklyClears = weeklyClears,
+                specOpsDifficultyClears = diffClears,
+                specOpsChallengeProgress = challengeProg,
+                specOpsClaimedChallenges = claimedChallenges,
+                specOpsShopPurchases = shopPurchases,
+            )
+            return@mutateSnapshot snap.copy(profile = nextP) to "Consolation supplies recovered (+55 Coins)."
+        }
+
+        val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operationId, difficulty)
+        val isFirstClear = (diffClears[clearKey] ?: 0L) == 0L
+        val crystalsEarned = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
+        val coinsEarned = difficulty.bonusCoins.toLong()
+        val alloysEarned = difficulty.bonusAlloys.toLong()
+        val coresEarned = difficulty.bonusCores.toLong()
+        val passXpEarned = (110 + difficulty.ordinal * 45).toLong()
+        val shardQty = (op.rewardShardAmount + difficulty.ordinal).toLong()
+
+        weeklyClears[operationId] = (weeklyClears[operationId] ?: 0L) + 1L
+        diffClears[clearKey] = (diffClears[clearKey] ?: 0L) + 1L
+        challengeProg["ops_clears"] = (challengeProg["ops_clears"] ?: 0L) + 1L
+        if (difficulty.ordinal >= SpecialOpsDifficulty.VETERAN.ordinal) {
+            challengeProg["veteran_plus_clears"] = (challengeProg["veteran_plus_clears"] ?: 0L) + 1L
+        }
+        if (difficulty == SpecialOpsDifficulty.NIGHTFALL) {
+            challengeProg["nightfall_clears"] = (challengeProg["nightfall_clears"] ?: 0L) + 1L
+        }
+        if (op.isZordOperation || usedZordPhase) {
+            challengeProg["zord_ops_clears"] = (challengeProg["zord_ops_clears"] ?: 0L) + 1L
+        }
+
+        val nextP = p.copy(
+            specOpsCrystals = p.specOpsCrystals + crystalsEarned,
+            powerCoins = p.powerCoins + coinsEarned,
+            zordAlloys = p.zordAlloys + alloysEarned,
+            upgradeCores = p.upgradeCores + coresEarned,
+            passXp = p.passXp + passXpEarned,
+            totalBattlesWon = p.totalBattlesWon + 1L,
+            specOpsWeekKey = weekKey,
+            specOpsWeeklyClears = weeklyClears,
+            specOpsDifficultyClears = diffClears,
+            specOpsChallengeProgress = challengeProg,
+            specOpsClaimedChallenges = claimedChallenges,
+            specOpsShopPurchases = shopPurchases,
+        )
+        var nextRangers = snap.rangers
+        var nextZords = snap.zords
+        if (shardQty > 0L && op.rewardShardTargetId.isNotBlank()) {
+            if (op.isZordShardReward) {
+                nextZords = updateOrAddZord(nextZords, op.rewardShardTargetId) { it.copy(shards = it.shards + shardQty) }
+            } else {
+                nextRangers = updateOrAddRanger(nextRangers, op.rewardShardTargetId) { it.copy(shards = it.shards + shardQty) }
+            }
+        }
+        val tag = if (isFirstClear) "First Clear" else "Repeat Clear"
+        snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to
+            "${op.title} ($tag): +$crystalsEarned Spec Ops Crystals • +$coinsEarned Coins"
+    }
+
+    override suspend fun claimSpecialOpsChallenge(
+        profile: PlayerProfile,
+        challengeId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val challenge = SpecialOpsCatalog.weeklyChallengesForWeek(weekKey)
+            .firstOrNull { it.id == challengeId }
+            ?: throw IllegalArgumentException("Unknown Special Ops weekly challenge.")
+        val p = snap.profile
+        val sameWeek = p.specOpsWeekKey == weekKey
+        val progressMap = if (sameWeek) p.specOpsChallengeProgress else emptyMap()
+        val claimedList = if (sameWeek) p.specOpsClaimedChallenges else emptyList()
+        if (challengeId in claimedList) {
+            throw IllegalStateException("Weekly challenge already claimed.")
+        }
+        val progress = progressMap[challenge.metricKey] ?: 0L
+        if (progress < challenge.targetCount) {
+            throw IllegalStateException("Progress $progress/${challenge.targetCount} — complete more Special Ops first.")
+        }
+        val nextP = p.copy(
+            specOpsCrystals = p.specOpsCrystals + challenge.rewardCrystals,
+            powerCoins = p.powerCoins + challenge.bonusCoins.toLong(),
+            specOpsWeekKey = weekKey,
+            specOpsClaimedChallenges = (claimedList + challengeId).distinct(),
+        )
+        snap.copy(profile = nextP) to
+            "Claimed ${challenge.title}: +${challenge.rewardCrystals} Spec Ops Crystals • +${challenge.bonusCoins} Coins!"
+    }
+
+    override suspend fun purchaseSpecialOpsShopItem(
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        listingId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val listing = SpecialOpsCatalog.shopListingById(listingId)
+            ?: throw IllegalArgumentException("Unknown Special Ops Shop item.")
+        val p = snap.profile
+        val sameWeek = p.specOpsWeekKey == weekKey
+        val purchases = if (sameWeek) {
+            p.specOpsShopPurchases.toMutableMap()
+        } else {
+            p.specOpsShopPurchases.filterKeys { it.startsWith("life_") }.toMutableMap()
+        }
+        val purchaseKey = SpecialOpsCatalog.shopPurchaseCountKey(listing, weekKey)
+        val currentCount = (purchases[purchaseKey] ?: 0L).toInt()
+        if (listing.weeklyLimit > 0 && currentCount >= listing.weeklyLimit) {
+            throw IllegalStateException(
+                if (listing.isOneTimeLifetimeUnlock) "Already purchased this one-time unlock." else "Weekly purchase limit reached (${listing.weeklyLimit}/${listing.weeklyLimit}).",
+            )
+        }
+        if (p.specOpsCrystals < listing.crystalCost) {
+            throw IllegalStateException("Need ${listing.crystalCost} Spec Ops Crystals (have ${p.specOpsCrystals}).")
+        }
+        purchases[purchaseKey] = (currentCount + 1).toLong()
+
+        var nextP = p.copy(
+            specOpsCrystals = max(0L, p.specOpsCrystals - listing.crystalCost),
+            specOpsWeekKey = weekKey,
+            specOpsShopPurchases = purchases,
+        )
+        var nextRangers = snap.rangers
+        var nextZords = snap.zords
+        val summary: String
+
+        when (listing.kind) {
+            SpecialOpsShopItemKind.RANGER_UNLOCK -> {
+                val existing = nextRangers.find { it.rangerId == listing.targetId }
+                if (existing != null && existing.unlocked) {
+                    nextRangers = updateOrAddRanger(nextRangers, listing.targetId) {
+                        it.copy(shards = it.shards + listing.duplicateRefundShards.toLong())
+                    }
+                    summary = "${listing.title} already owned — converted into +${listing.duplicateRefundShards} Shards!"
+                } else {
+                    nextRangers = updateOrAddRanger(nextRangers, listing.targetId) {
+                        it.copy(unlocked = true, level = max(1L, it.level), stars = max(1L, it.stars))
+                    }
+                    summary = "Recruited ${listing.title} via Special Ops Shop!"
+                }
+            }
+            SpecialOpsShopItemKind.RANGER_SHARDS -> {
+                nextRangers = updateOrAddRanger(nextRangers, listing.targetId) {
+                    it.copy(shards = it.shards + listing.amount.toLong())
+                }
+                summary = "Acquired +${listing.amount} ${listing.title}!"
+            }
+            SpecialOpsShopItemKind.ZORD_UNLOCK -> {
+                val existing = nextZords.find { it.zordId == listing.targetId }
+                if (existing != null && existing.unlocked) {
+                    nextZords = updateOrAddZord(nextZords, listing.targetId) {
+                        it.copy(shards = it.shards + listing.duplicateRefundShards.toLong())
+                    }
+                    summary = "${listing.title} already assembled — converted into +${listing.duplicateRefundShards} Shards!"
+                } else {
+                    nextZords = updateOrAddZord(nextZords, listing.targetId) {
+                        it.copy(unlocked = true, level = max(1L, it.level), stars = max(1L, it.stars))
+                    }
+                    summary = "Commissioned ${listing.title} into your Zord Hangar!"
+                }
+            }
+            SpecialOpsShopItemKind.ZORD_SHARDS -> {
+                nextZords = updateOrAddZord(nextZords, listing.targetId) {
+                    it.copy(shards = it.shards + listing.amount.toLong())
+                }
+                summary = "Acquired +${listing.amount} ${listing.title}!"
+            }
+            SpecialOpsShopItemKind.SUPPLY_PACK -> {
+                when (listing.targetId) {
+                    "upgrade_cores" -> {
+                        nextP = nextP.copy(upgradeCores = nextP.upgradeCores + listing.amount.toLong())
+                        summary = "Acquired +${listing.amount} Tactical Upgrade Cores!"
+                    }
+                    "zord_alloys" -> {
+                        nextP = nextP.copy(zordAlloys = nextP.zordAlloys + listing.amount.toLong())
+                        summary = "Acquired +${listing.amount} Spec Ops Zord Alloys!"
+                    }
+                    else -> {
+                        nextP = nextP.copy(powerCoins = nextP.powerCoins + listing.amount * 50L)
+                        summary = "Acquired ${listing.title}!"
+                    }
+                }
+            }
+        }
+        snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to summary
+    }
+
     private fun OfflineZordDto.toDomain(): OwnedZord = OwnedZord(
         id = zordId,
         userId = OFFLINE_USER_ID,
@@ -3309,6 +3561,7 @@ class OfflineGameRepository(
         chassisTier = chassisTier,
         passiveRanks = passiveRanks,
         componentLevels = componentLevels,
+        selectedFormId = selectedFormId,
     )
 
     private fun OfflinePvpLogDto.toDomain(): PvpLog = PvpLog(

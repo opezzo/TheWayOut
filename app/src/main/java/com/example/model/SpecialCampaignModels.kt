@@ -120,7 +120,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 0,
                 title = "Cryo-Bay Orbital Breach",
                 subtitle = "Intercept Astronema's Quantron boarding squad and Craterite Swarm outside the Cryo Vault.",
-                recommendedPower = 280,
+                recommendedPower = 510,
+                recommendedLevel = 6,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_a",
@@ -174,7 +175,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 1,
                 title = "Galactic Rover Intercept",
                 subtitle = "Clash with Darkonda and Ecliptor (Special Archetype Shift Boss) across the KO-35 hangar deck.",
-                recommendedPower = 370,
+                recommendedPower = 670,
+                recommendedLevel = 12,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_guard",
@@ -228,7 +230,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 2,
                 title = "Psycho Silver Showdown",
                 subtitle = "Defeat Astronema & Psycho Silver Replicant (Multi-Phase Boss), then crush the Silver Fortress Titan to unlock base In Space Silver!",
-                recommendedPower = 460,
+                recommendedPower = 840,
+                recommendedLevel = 18,
                 opponents = listOf(
                     CampaignOpponentDef(
                         id = "sp_quantron_elite",
@@ -361,7 +364,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 0,
                 title = "Desert of Despair Ambush",
                 subtitle = "Break through a 4-unit Tenga Warrior scouting formation guarding the Temple approach.",
-                recommendedPower = 280,
+                recommendedPower = 520,
+                recommendedLevel = 6,
                 opponents = listOf(
                     CampaignOpponentDef("nj_tenga_a", "Tenga Claw", OpponentTier.MINOR, "Tenga Legion", 480, 74, 34, 88, Color(0xFF4C1D95)),
                     CampaignOpponentDef("nj_tenga_b", "Tenga Talon", OpponentTier.MINOR, "Tenga Legion", 500, 78, 36, 90, Color(0xFF5B21B6)),
@@ -386,7 +390,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 1,
                 title = "Rito Revolto's Siege",
                 subtitle = "Defeat Rito Revolto, Goldar, and a 5-unit ambush before they breach the Temple gates.",
-                recommendedPower = 380,
+                recommendedPower = 690,
+                recommendedLevel = 13,
                 opponents = listOf(
                     CampaignOpponentDef("nj_tenga_guard_1", "Tenga Bulwark", OpponentTier.MINOR, "Tenga Legion", 580, 88, 44, 90, Color(0xFF5B21B6)),
                     CampaignOpponentDef("nj_major_goldar", "Goldar", OpponentTier.MAJOR, "Moon Palace", 960, 124, 62, 98, MorphinGold),
@@ -412,7 +417,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 2,
                 title = "Trial of the Temple Guardian",
                 subtitle = "Clear Master Vile's full 6-unit Dark Vanguard & Giant Rito Colossus to unlock base Ninjor!",
-                recommendedPower = 480,
+                recommendedPower = 880,
+                recommendedLevel = 19,
                 opponents = listOf(
                     CampaignOpponentDef("nj_vanguard_a", "Tenga Sentinel A", OpponentTier.MINOR, "Tenga Legion", 600, 96, 48, 94, Color(0xFF5B21B6)),
                     CampaignOpponentDef("nj_boss_vile", "Master Vile", OpponentTier.BOSS, "Dark Temple", 1460, 162, 82, 110, RangerCrimson),
@@ -518,7 +524,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 0,
                 title = "Youth Center Rooftop Ambush",
                 subtitle = "Repel Z-Putty Patrollers and Tengu sky-raiders descending on Angel Grove.",
-                recommendedPower = 270,
+                recommendedPower = 490,
+                recommendedLevel = 5,
                 opponents = listOf(
                     CampaignOpponentDef("pk_putty_a", "Z-Putty Vanguard", OpponentTier.MINOR, "Moon Palace", 490, 75, 35, 88, Color(0xFF94A3B8)),
                     CampaignOpponentDef("pk_tengu_a", "Tengu Sky Raider", OpponentTier.MINOR, "Moon Palace", 500, 80, 36, 94, Color(0xFF7C3AED)),
@@ -542,7 +549,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 1,
                 title = "Volcanic Canyon Intercept",
                 subtitle = "Break through Scorpina and Goldar's aerial formation guarding the Power Bow shrine.",
-                recommendedPower = 365,
+                recommendedPower = 650,
+                recommendedLevel = 11,
                 opponents = listOf(
                     CampaignOpponentDef("pk_tengu_guard", "Tengu dive-bomber", OpponentTier.MINOR, "Moon Palace", 600, 90, 44, 96, Color(0xFF6D28D9)),
                     CampaignOpponentDef("pk_scorpina", "Scorpina", OpponentTier.MAJOR, "Moon Palace", 940, 122, 60, 104, Color(0xFFF59E0B)),
@@ -566,7 +574,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 2,
                 title = "Pterodactyl Power Bow Trial",
                 subtitle = "Defeat Lord Zedd and the Giant Terror Blossom Colossus to unlock base Pink Pterodactyl Ranger!",
-                recommendedPower = 455,
+                recommendedPower = 820,
+                recommendedLevel = 17,
                 opponents = listOf(
                     CampaignOpponentDef("pk_tengu_elite", "Tengu Royal Guard", OpponentTier.MINOR, "Moon Palace", 640, 96, 48, 98, Color(0xFF7C3AED)),
                     CampaignOpponentDef("pk_terror_blossom", "Terror Blossom", OpponentTier.MAJOR, "Moon Palace", 1060, 136, 66, 106, Color(0xFFEC4899)),
@@ -669,7 +678,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 0,
                 title = "Cloud Temple Perimeter",
                 subtitle = "Clear Tenga Sky-Sentinels guarding the ancient Falcon hangar crest.",
-                recommendedPower = 290,
+                recommendedPower = 540,
+                recommendedLevel = 7,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_1", "Tenga Sky Claw", OpponentTier.MINOR, "Tenga Legion", 510, 78, 36, 92, Color(0xFF5B21B6)),
                     CampaignOpponentDef("wf_tenga_2", "Tenga Storm Wing", OpponentTier.MINOR, "Tenga Legion", 530, 82, 38, 96, Color(0xFF6D28D9)),
@@ -693,7 +703,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 1,
                 title = "Aerial Citadel Breach",
                 subtitle = "Defeat Rito Revolto and the Centiback Sky Commander to unseal the Falconzord Bay.",
-                recommendedPower = 385,
+                recommendedPower = 710,
+                recommendedLevel = 13,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_vanguard", "Tenga Sky Bulwark", OpponentTier.MINOR, "Tenga Legion", 620, 92, 46, 96, Color(0xFF4C1D95)),
                     CampaignOpponentDef("wf_centiback", "Centiback Commander", OpponentTier.MAJOR, "Dark Armada", 960, 124, 62, 102, Color(0xFF0EA5E9)),
@@ -717,7 +728,8 @@ object SpecialCampaignCatalog {
                 missionIndex = 2,
                 title = "Awakening of the White Falconzord",
                 subtitle = "Defeat Master Vile & Giant Globbor Sky-Titan to directly unlock the White Falconzord (Lv. 1 • 1★)!",
-                recommendedPower = 475,
+                recommendedPower = 880,
+                recommendedLevel = 19,
                 opponents = listOf(
                     CampaignOpponentDef("wf_tenga_elite", "Tenga Apex Wing", OpponentTier.MINOR, "Tenga Legion", 660, 98, 50, 100, Color(0xFF7C3AED)),
                     CampaignOpponentDef("wf_globbor_core", "Globbor Vanguard", OpponentTier.MAJOR, "Dark Armada", 1090, 140, 68, 106, CyberCyan),
@@ -794,7 +806,8 @@ object SpecialCampaignCatalog {
         missionIndex = 3,
         title = "Repeatable: Falcon Pinion Shard Trial",
         subtitle = "Unlocked after WF-3! Replay anytime to farm +8 White Falconzord Shards per clear for 5-Star & Prestige upgrades.",
-        recommendedPower = 480,
+        recommendedPower = 900,
+        recommendedLevel = 20,
         opponents = listOf(
             CampaignOpponentDef("wff_tenga_a", "Tenga Sky Sentinel", OpponentTier.MINOR, "Tenga Legion", 640, 96, 48, 100, Color(0xFF6D28D9)),
             CampaignOpponentDef("wff_rito_guard", "Rito Sky Enforcer", OpponentTier.MAJOR, "Moon Palace", 1040, 134, 64, 104, Color(0xFFE2E8F0)),

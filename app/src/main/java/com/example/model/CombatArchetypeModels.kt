@@ -8,11 +8,19 @@ import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
 
 /**
- * Universal four-archetype tactical combat system applied across all Rangers,
+ * Six-archetype tactical combat system applied across all Rangers, Zords, Megazords,
  * standard enemies, elites, and bosses.
  *
- * Matchup Wheel:
- *   VANGUARD > CONDUIT > MARKSMAN > INFILTRATOR > VANGUARD
+ * Established Archetype Stat Alignments (additive):
+ * - VANGUARD:    +Attack, +Special Attack, -Ranged Defense
+ * - CONDUIT:     +Special Attack, +Accuracy, -Defense
+ * - MARKSMAN:    +Ranged Attack, +Attack, -HP
+ * - INFILTRATOR: +Speed, +Accuracy, -Special Defense
+ * - SENTINEL:    +Defense, +Special Defense, -Speed
+ * - ENGINEER:    +HP, +Ranged Defense, -Attack
+ *
+ * Six-Node Matchup Wheel:
+ *   VANGUARD > CONDUIT > SENTINEL > MARKSMAN > INFILTRATOR > ENGINEER > VANGUARD
  */
 enum class CombatArchetype(
     val displayName: String,
@@ -20,79 +28,174 @@ enum class CombatArchetype(
     val roleSummary: String,
     val identityDescription: String,
     val color: Color,
+    val positiveAlignment1: CombatStatType,
+    val positiveAlignment2: CombatStatType,
+    val negativeAlignment: CombatStatType,
 ) {
     VANGUARD(
         displayName = "Vanguard",
         shortCode = "VGD",
-        roleSummary = "Frontline • Melee • Resilience",
-        identityDescription = "Heavy close-range combatants excelling at frontline defense, barrier reinforcement, and overpowering Conduit energy casters.",
+        roleSummary = "Melee • Grid Strike • Frontline",
+        identityDescription = "Aggressive frontline combatants uniting melee dominance with surging Grid-powered strikes, trading away Ranged Defense.",
         color = Color(0xFFFF6B35),
+        positiveAlignment1 = CombatStatType.ATTACK,
+        positiveAlignment2 = CombatStatType.SPECIAL_ATTACK,
+        negativeAlignment = CombatStatType.RANGED_DEFENSE,
     ),
     CONDUIT(
         displayName = "Conduit",
         shortCode = "CND",
-        roleSummary = "Energy • Specials • Power",
-        identityDescription = "Morphin Grid channelers specializing in elemental bursts, EP amplification, and overwhelming Marksman gunners.",
+        roleSummary = "Special • Precision • Grid Power",
+        identityDescription = "Morphin Grid channelers amplifying Special Attack and targeting Accuracy while leaving Melee Defense exposed.",
         color = ShadowViolet,
+        positiveAlignment1 = CombatStatType.SPECIAL_ATTACK,
+        positiveAlignment2 = CombatStatType.ACCURACY,
+        negativeAlignment = CombatStatType.DEFENSE,
     ),
     MARKSMAN(
         displayName = "Marksman",
         shortCode = "MRK",
-        roleSummary = "Ranged • Precision • Accuracy",
-        identityDescription = "Sharpshooting blasters and long-range tacticians with lock-on accuracy that neutralize elusive Infiltrators.",
+        roleSummary = "Ranged • Firepower • Finishers",
+        identityDescription = "High-output sharpshooters combining lethal Ranged Attack and physical strike pressure at the cost of total HP.",
         color = CyberCyan,
+        positiveAlignment1 = CombatStatType.RANGED_ATTACK,
+        positiveAlignment2 = CombatStatType.ATTACK,
+        negativeAlignment = CombatStatType.HP,
     ),
     INFILTRATOR(
         displayName = "Infiltrator",
         shortCode = "INF",
-        roleSummary = "Speed • Crit • Disruption",
-        identityDescription = "High-tempo ambush fighters built around speed, critical strikes, evasion, and dismantling heavy Vanguard frontlines.",
+        roleSummary = "Speed • Accuracy • Disruption",
+        identityDescription = "High-tempo ambush specialists leveraging superior Speed and pinpoint Accuracy while vulnerable to Special/Grid bursts.",
         color = DragonEmerald,
+        positiveAlignment1 = CombatStatType.SPEED,
+        positiveAlignment2 = CombatStatType.ACCURACY,
+        negativeAlignment = CombatStatType.SPECIAL_DEFENSE,
+    ),
+    SENTINEL(
+        displayName = "Sentinel",
+        shortCode = "SNT",
+        roleSummary = "Armor • Grid Ward • Bastion",
+        identityDescription = "Unbreakable defensive anchors fortifying both Melee Defense and Special Defense at the expense of turn Speed.",
+        color = Color(0xFF3B82F6),
+        positiveAlignment1 = CombatStatType.DEFENSE,
+        positiveAlignment2 = CombatStatType.SPECIAL_DEFENSE,
+        negativeAlignment = CombatStatType.SPEED,
+    ),
+    ENGINEER(
+        displayName = "Engineer",
+        shortCode = "ENG",
+        roleSummary = "Vitality • Ballistic Ward • Tech",
+        identityDescription = "Tactical field specialists reinforcing total HP and Ranged Defense plating while trading away raw Melee Attack.",
+        color = MorphinGold,
+        positiveAlignment1 = CombatStatType.HP,
+        positiveAlignment2 = CombatStatType.RANGED_DEFENSE,
+        negativeAlignment = CombatStatType.ATTACK,
     );
 
-    /** The single archetype this archetype holds tactical advantage over on the wheel. */
+    val positiveAlignments: List<CombatStatType>
+        get() = listOf(positiveAlignment1, positiveAlignment2)
+
+    /** The archetype this archetype holds tactical advantage over on the six-node wheel. */
     val strongAgainst: CombatArchetype
         get() = when (this) {
             VANGUARD -> CONDUIT
-            CONDUIT -> MARKSMAN
+            CONDUIT -> SENTINEL
+            SENTINEL -> MARKSMAN
             MARKSMAN -> INFILTRATOR
-            INFILTRATOR -> VANGUARD
+            INFILTRATOR -> ENGINEER
+            ENGINEER -> VANGUARD
         }
 
-    /** The single archetype that counters this archetype on the wheel. */
+    /** The archetype that counters this archetype on the six-node wheel. */
     val weakAgainst: CombatArchetype
         get() = when (this) {
-            VANGUARD -> INFILTRATOR
+            VANGUARD -> ENGINEER
             CONDUIT -> VANGUARD
-            MARKSMAN -> CONDUIT
+            SENTINEL -> CONDUIT
+            MARKSMAN -> SENTINEL
             INFILTRATOR -> MARKSMAN
+            ENGINEER -> INFILTRATOR
         }
 
     fun beats(other: CombatArchetype): Boolean = strongAgainst == other
 }
 
 /**
- * Ordered archetype assignment for any Ranger or enemy.
+ * Archetype assignment for any Ranger, Zord, Megazord, or Enemy.
  *
- * Dual-archetype combat rules:
- * - Single-archetype units: receive standard bonuses & drawbacks from [primary].
- * - Dual-archetype units ([secondary] != null):
- *   • Receive matchup bonuses from BOTH [primary] and [secondary] (capped to single-tier; never double-stacked).
- *   • Receive matchup drawbacks ONLY from [secondary] ([primary] provides NO drawbacks).
+ * Stat Alignment Rules (Additive):
+ * - Single-archetype unit:
+ *   • Receives BOTH positive alignments from [primary] (+10% each, additive).
+ *   • Receives the fixed negative alignment from [primary] (-8%, additive).
+ * - Dual-archetype unit ([secondary] != null):
+ *   • Receives EXACTLY TWO positive alignments: one individually chosen from [primary]'s two positives
+ *     ([primaryPositive]) and one individually chosen from [secondary]'s two positives ([secondaryPositive]) (+9% each, additive).
+ *   • Receives BOTH fixed negative alignments: [primary.negativeAlignment] and [secondary.negativeAlignment] (-7% each, additive).
+ *   • Both archetypes are displayed equally across cards, roster, and inspection views.
  */
 data class ArchetypeProfile(
     val primary: CombatArchetype,
     val secondary: CombatArchetype? = null,
+    val primaryPositive: CombatStatType? = null,
+    val secondaryPositive: CombatStatType? = null,
 ) {
     init {
         require(secondary == null || secondary != primary) {
             "Secondary archetype must differ from primary archetype ($primary)"
+        }
+        if (secondary != null) {
+            val chosenPrimary = primaryPositive ?: primary.positiveAlignment1
+            val chosenSecondary = secondaryPositive ?: secondary.positiveAlignment1
+            require(chosenPrimary in primary.positiveAlignments) {
+                "Primary positive alignment $chosenPrimary must be one of ${primary.positiveAlignments} for $primary"
+            }
+            require(chosenSecondary in secondary.positiveAlignments) {
+                "Secondary positive alignment $chosenSecondary must be one of ${secondary.positiveAlignments} for $secondary"
+            }
         }
     }
 
     val isDual: Boolean get() = secondary != null
 
     val priority: CombatArchetype get() = primary
+
+    /** Exact positive stat alignments active for this unit (always 2 stats). */
+    val effectivePositiveAlignments: List<CombatStatType>
+        get() = if (secondary != null) {
+            listOf(
+                primaryPositive ?: primary.positiveAlignment1,
+                secondaryPositive ?: secondary.positiveAlignment1,
+            )
+        } else {
+            primary.positiveAlignments
+        }
+
+    /** Exact negative stat alignments active for this unit (1 for single, 2 for dual). */
+    val effectiveNegativeAlignments: List<CombatStatType>
+        get() = if (secondary != null) {
+            listOf(primary.negativeAlignment, secondary.negativeAlignment)
+        } else {
+            listOf(primary.negativeAlignment)
+        }
+
+    /**
+     * Pure additive stat modifiers from this archetype profile's positive & negative alignments.
+     * Single-archetype: +10% x2 positives, -8% x1 negative.
+     * Dual-archetype:   +9% x2 individualized positives, -7% x2 fixed negatives.
+     */
+    fun statAlignmentModifiers(): AdditiveStatModifiers {
+        var mods = AdditiveStatModifiers.ZERO
+        val posDelta = if (isDual) DUAL_POSITIVE_PCT else SINGLE_POSITIVE_PCT
+        val negDelta = if (isDual) DUAL_NEGATIVE_PCT else SINGLE_NEGATIVE_PCT
+        effectivePositiveAlignments.forEach { stat ->
+            mods += AdditiveStatModifiers.singlePct(stat, posDelta)
+        }
+        effectiveNegativeAlignments.forEach { stat ->
+            mods += AdditiveStatModifiers.singlePct(stat, negDelta)
+        }
+        return mods
+    }
 
     fun summaryLabel(): String = compactLabel
 
@@ -112,30 +215,35 @@ data class ArchetypeProfile(
 
     val orderedSummary: String
         get() = if (secondary != null) {
-            "Dual Archetype: ${primary.displayName} & ${secondary.displayName} (Bonuses from Both • Drawbacks from ${secondary.displayName} Only)"
+            val posText = effectivePositiveAlignments.joinToString(" & ") { "+${it.shortLabel}" }
+            val negText = effectiveNegativeAlignments.joinToString(" & ") { "-${it.shortLabel}" }
+            "Dual Archetype: ${primary.displayName} & ${secondary.displayName} ($posText • $negText)"
         } else {
-            "Single Archetype: ${primary.displayName}"
+            val posText = effectivePositiveAlignments.joinToString(" & ") { "+${it.shortLabel}" }
+            val negText = "-${primary.negativeAlignment.shortLabel}"
+            "Single Archetype: ${primary.displayName} ($posText • $negText)"
         }
 
-    /** Archetype(s) this profile holds offensive advantage over (both Primary & Secondary for dual-archetype). */
+    /** Archetype(s) this profile holds offensive advantage over. */
     val advantagesAgainst: List<CombatArchetype>
         get() = listOfNotNull(primary.strongAgainst, secondary?.strongAgainst).distinct()
 
-    /** Archetype(s) that counter this profile (Secondary ONLY for dual-archetype; Primary for single-archetype). */
+    /** Archetype that counters this profile (single -> primary; dual -> secondary exclusively). */
     val weaknessesAgainst: List<CombatArchetype>
-        get() = if (secondary != null) {
-            listOf(secondary.weakAgainst)
-        } else {
-            listOf(primary.weakAgainst)
-        }
+        get() = listOf(drawbackArchetype.weakAgainst)
 
-    /** Archetypes that can grant offensive matchup bonuses for this profile. */
     val bonusArchetypes: List<CombatArchetype>
         get() = listOfNotNull(primary, secondary)
 
-    /** The single archetype through which this profile can suffer matchup drawbacks. */
     val drawbackArchetype: CombatArchetype
         get() = secondary ?: primary
+
+    companion object {
+        const val SINGLE_POSITIVE_PCT: Float = 0.10f
+        const val SINGLE_NEGATIVE_PCT: Float = -0.08f
+        const val DUAL_POSITIVE_PCT: Float = 0.09f
+        const val DUAL_NEGATIVE_PCT: Float = -0.07f
+    }
 }
 
 enum class MatchupVerdict(
@@ -150,20 +258,19 @@ enum class MatchupVerdict(
 }
 
 /**
- * Configurable combat modifier tuning for the archetype system.
- * Kept centralized so balance updates adjust player, enemies, and bosses simultaneously.
+ * Centralized additive combat modifier tuning for the six-archetype matchup wheel.
  */
 data class ArchetypeModifierConfig(
-    val advantageDamageDealtDelta: Float = 0.10f,          // +10% damage dealt
-    val disadvantageDamageDealtDelta: Float = -0.10f,      // -10% damage dealt
-    val advantageAccuracyDeltaPct: Int = 5,                // +5% accuracy
-    val disadvantageAccuracyDeltaPct: Int = -5,            // -5% accuracy
+    val advantageDamageDealtDelta: Float = 0.10f,          // +10% additive damage dealt
+    val disadvantageDamageDealtDelta: Float = -0.10f,      // -10% additive damage dealt
+    val advantageAccuracyDeltaPct: Int = 5,                // +5% additive hit probability
+    val disadvantageAccuracyDeltaPct: Int = -5,            // -5% additive hit probability
     val advantageCritChanceDeltaPct: Int = 5,              // +5pp crit chance
     val disadvantageCritChanceDeltaPct: Int = -5,          // -5pp crit chance
     val advantageStatusChanceDeltaPct: Int = 5,            // +5pp status application chance
     val disadvantageStatusChanceDeltaPct: Int = -5,        // -5pp status application chance
-    val advantageDamageReceivedDelta: Float = -0.05f,      // -5% damage taken when resisting
-    val disadvantageDamageReceivedDelta: Float = 0.05f,    // +5% damage taken when countered
+    val advantageDamageReceivedDelta: Float = -0.05f,      // -5% additive damage taken when resisting
+    val disadvantageDamageReceivedDelta: Float = 0.05f,    // +5% additive damage taken when countered
 )
 
 data class MatchupResolution(
@@ -177,21 +284,24 @@ data class MatchupResolution(
     val statusChanceDeltaPct: Int,
     val reasonLabel: String,
 ) {
+    /** Pure additive damage delta (e.g., +0.15f for advantage, -0.15f for disadvantage, 0f for neutral/mixed). */
+    val additiveDamageDelta: Float
+        get() = (damageDealtMultiplier - 1f) + (damageReceivedMultiplier - 1f)
+
     val combinedDamageMultiplier: Float
-        get() = damageDealtMultiplier * damageReceivedMultiplier
+        get() = (1f + additiveDamageDelta).coerceIn(0.70f, 1.30f)
 
     val conciseModifierText: String
         get() = when (verdict) {
             MatchupVerdict.ADVANTAGE -> "+10% DMG • +5% ACC/CRIT/FX"
             MatchupVerdict.DISADVANTAGE -> "-10% DMG • -5% ACC/CRIT/FX"
-            MatchupVerdict.MIXED -> "PRIORITY ADV vs SECONDARY DIS"
+            MatchupVerdict.MIXED -> "CONTESTED MATCHUP"
             MatchupVerdict.NEUTRAL -> "NEUTRAL MATCHUP"
         }
 }
 
 /**
- * Layer 2 Archetype Support Enhancement (cleanly additive alongside Layer 1 base support
- * and Layer 3 team-alignment rank affixes — never multiplies them).
+ * Layer 2 Archetype Support Enhancement (strictly additive alongside Layer 1 & Layer 3).
  */
 data class SupportArchetypeEnhancement(
     val archetype: CombatArchetype,
@@ -211,10 +321,6 @@ enum class BossTransitionTrigger {
     SCRIPTED_EVENT,
 }
 
-/**
- * Defines a Boss Archetype Phase Transition for curated special bosses ONLY.
- * Ordinary enemies and non-designated bosses never shift archetypes.
- */
 data class BossPhaseTransitionDef(
     val phaseIndex: Int,
     val trigger: BossTransitionTrigger,
@@ -227,33 +333,30 @@ data class BossPhaseTransitionDef(
 )
 
 /**
- * Single centralized engine evaluating all archetype matchups and Layer 2 support bonuses
- * identically for player Rangers, standard enemies, elites, and bosses.
+ * Single centralized engine evaluating all six-archetype matchups and Layer 2 support bonuses
+ * identically for player Rangers, Zords, standard enemies, elites, and bosses.
  */
 object ArchetypeMatchupEngine {
 
     val defaultConfig = ArchetypeModifierConfig()
 
-    /**
-     * Evaluates an attack from [attacker] onto [defender] using the updated Dual-Archetype rules:
-     * - Single-archetype units use [primary] for both bonuses and drawbacks.
-     * - Dual-archetype units receive matchup bonuses from BOTH [primary] and [secondary],
-     *   while suffering drawbacks ONLY from [secondary] ([primary] carries NO drawbacks).
-     * - Duplicate bonuses and duplicate penalties are strictly prevented (capped to single tier).
-     */
     fun evaluate(
         attacker: ArchetypeProfile,
         defender: ArchetypeProfile,
         config: ArchetypeModifierConfig = defaultConfig,
     ): MatchupResolution {
-        val defenderVulnerable = defender.drawbackArchetype
-        val attackerVulnerable = attacker.drawbackArchetype
+        val defenderVulnerable = listOf(defender.drawbackArchetype)
+        val attackerVulnerable = listOf(attacker.drawbackArchetype)
 
-        val winningAttackerArchetype = attacker.bonusArchetypes.firstOrNull { it.beats(defenderVulnerable) }
-        val attackerAdv = winningAttackerArchetype != null
+        val winningPair = attacker.bonusArchetypes.firstNotNullOfOrNull { a ->
+            defenderVulnerable.firstOrNull { d -> a.beats(d) }?.let { d -> a to d }
+        }
+        val attackerAdv = winningPair != null
 
-        val counteringDefenderArchetype = defender.bonusArchetypes.firstOrNull { it.beats(attackerVulnerable) }
-        val attackerDis = counteringDefenderArchetype != null
+        val counteringPair = defender.bonusArchetypes.firstNotNullOfOrNull { d ->
+            attackerVulnerable.firstOrNull { a -> d.beats(a) }?.let { a -> d to a }
+        }
+        val attackerDis = counteringPair != null
 
         val verdict = when {
             attackerAdv && attackerDis -> MatchupVerdict.MIXED
@@ -262,7 +365,7 @@ object ArchetypeMatchupEngine {
             else -> MatchupVerdict.NEUTRAL
         }
 
-        // Strict non-stacking single-tier modifiers: advantage & disadvantage offset cleanly when both occur in MIXED
+        // Strict non-stacking single-tier additive modifiers
         val dmgDealtDelta = (if (attackerAdv) config.advantageDamageDealtDelta else 0f) +
             (if (attackerDis) config.disadvantageDamageDealtDelta else 0f)
         val dmgReceivedDelta = (if (attackerAdv) config.disadvantageDamageReceivedDelta else 0f) +
@@ -275,9 +378,9 @@ object ArchetypeMatchupEngine {
             (if (attackerDis) config.disadvantageStatusChanceDeltaPct else 0)
 
         val reason = when (verdict) {
-            MatchupVerdict.ADVANTAGE -> "${winningAttackerArchetype!!.displayName} > ${defenderVulnerable.displayName}"
-            MatchupVerdict.DISADVANTAGE -> "${attackerVulnerable.displayName} < ${counteringDefenderArchetype!!.displayName}"
-            MatchupVerdict.MIXED -> "${winningAttackerArchetype!!.shortCode} ADV vs ${counteringDefenderArchetype!!.shortCode} Counter"
+            MatchupVerdict.ADVANTAGE -> "${winningPair!!.first.displayName} > ${winningPair.second.displayName}"
+            MatchupVerdict.DISADVANTAGE -> "${counteringPair!!.second.displayName} < ${counteringPair.first.displayName}"
+            MatchupVerdict.MIXED -> "${winningPair!!.first.shortCode} ADV vs ${counteringPair!!.first.shortCode} Counter"
             MatchupVerdict.NEUTRAL -> "${attacker.compactLabel} vs ${defender.compactLabel}"
         }
 
@@ -294,10 +397,6 @@ object ArchetypeMatchupEngine {
         )
     }
 
-    /**
-     * Layer 2 Support Archetype Enhancement — keyed strictly off the caster's Priority archetype.
-     * Additive to Layer 1 universal base effects and Layer 3 rank-unlocked team affixes.
-     */
     fun evaluateSupportArchetypeLayer(
         casterProfile: ArchetypeProfile,
         supportKind: SupportKind,
@@ -365,111 +464,362 @@ object ArchetypeMatchupEngine {
                     evasionDeltaPct = -10,
                 )
             }
+            CombatArchetype.SENTINEL -> if (supportKind == SupportKind.ALLY_BUFF) {
+                SupportArchetypeEnhancement(
+                    archetype = CombatArchetype.SENTINEL,
+                    badgeTitle = "Sentinel Aegis",
+                    description = "Fortifies allies with +11% Max HP Grid Barrier.",
+                    bonusShieldPercent = 0.11f,
+                )
+            } else {
+                SupportArchetypeEnhancement(
+                    archetype = CombatArchetype.SENTINEL,
+                    badgeTitle = "Sentinel Lockdown",
+                    description = "Fractures enemy posture with Armor Break & -8% Accuracy.",
+                    bonusArmorBreak = true,
+                    accuracyDeltaPct = -8,
+                )
+            }
+            CombatArchetype.ENGINEER -> if (supportKind == SupportKind.ALLY_BUFF) {
+                SupportArchetypeEnhancement(
+                    archetype = CombatArchetype.ENGINEER,
+                    badgeTitle = "Engineer Overclock",
+                    description = "Routes +8 EP and +6% Barrier reinforcement to allies.",
+                    bonusShieldPercent = 0.06f,
+                    bonusEpTransfer = 8,
+                )
+            } else {
+                SupportArchetypeEnhancement(
+                    archetype = CombatArchetype.ENGINEER,
+                    badgeTitle = "Engineer Countermeasure",
+                    description = "Jams enemy optics (-10% Accuracy) and siphons 8 EP.",
+                    accuracyDeltaPct = -10,
+                    bonusEpTransfer = -8,
+                )
+            }
         }
     }
 }
 
 /**
- * Authoritative Archetype assignments for all playable Rangers (existing + expansion + Alien team),
- * Zords, standard enemies, elites, bosses, and curated Special Boss Phase Transitions.
+ * Audit flag for manual review of existing Ranger archetype assignments
+ * (preserving existing assignments rather than auto-rewriting them).
+ */
+data class ArchetypeAuditFlag(
+    val rangerId: String,
+    val currentProfile: ArchetypeProfile,
+    val suggestedReviewNote: String,
+)
+
+/**
+ * Authoritative Archetype assignments for all 41 playable Rangers, all 18 Zords/Megazords,
+ * 3 Rank-100 combinations, enemies, elites, bosses, and curated Boss Phase Transitions.
+ *
+ * Dual-archetype Rangers have individually configured positive alignments (1 from primary,
+ * 1 from secondary) reflecting each Ranger's unique personality, abilities, and combat role.
  */
 object ArchetypeCatalog {
 
     private val rangerProfiles: Map<String, ArchetypeProfile> = mapOf(
-        // Mighty Morphin Power Rangers
+        // ==================== MIGHTY MORPHIN POWER RANGERS ====================
         "mmpr_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "mmpr_green" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
-        "mmpr_blue" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        "mmpr_white" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
-        "mmpr_ninjor" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+        // Tommy (MMPR Green): Conduit/Vanguard -> +Special Attack (Dragon Dagger Grid energy) & +Attack (close-quarters martial arts)
+        "mmpr_green" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.ATTACK,
+        ),
+        // Billy Cranston (MMPR Blue): Approved revision -> Engineer
+        "mmpr_blue" to ArchetypeProfile(CombatArchetype.ENGINEER),
+        // Tommy (MMPR White): Vanguard/Conduit -> +Attack (Saba swordplay) & +Accuracy (disciplined leadership precision)
+        "mmpr_white" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.ACCURACY,
+        ),
+        // Ninjor: Infiltrator/Conduit -> +Speed (stealth ninja tempo) & +Special Attack (ancient temple magic/Battle Mode)
+        "mmpr_ninjor" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
+        "mmpr_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
 
-        // Dino Thunder
+        // ==================== DINO THUNDER ====================
         "dino_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "dino_black" to ArchetypeProfile(CombatArchetype.CONDUIT),
+        // Dr. Tommy Oliver (Dino Thunder Black): Approved revision -> Sentinel/Conduit (+Special Defense & +Special Attack)
+        "dino_black" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPECIAL_DEFENSE,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
         "dino_yellow" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
-        "dino_white" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.VANGUARD),
+        // Trent (Dino White): Infiltrator/Vanguard -> +Speed (super-speed camouflage ambush) & +Attack (Drago Sword slash)
+        "dino_white" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.ATTACK,
+        ),
 
-        // S.P.D.
+        // ==================== S.P.D. ====================
         "spd_red" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        "spd_shadow" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
-        "spd_blue" to ArchetypeProfile(CombatArchetype.VANGUARD),
+        // Anubis Cruger (SPD Shadow): Vanguard/Infiltrator -> +Attack (Shadow Saber mastery) & +Accuracy (unerring veteran precision)
+        "spd_shadow" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.ACCURACY,
+        ),
+        // Sky Tate (S.P.D. Blue): Approved revision -> Sentinel
+        "spd_blue" to ArchetypeProfile(CombatArchetype.SENTINEL),
         "spd_green" to ArchetypeProfile(CombatArchetype.CONDUIT),
 
-        // Ninja Storm
+        // ==================== NINJA STORM ====================
         "ninja_red" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "ninja_blue" to ArchetypeProfile(CombatArchetype.CONDUIT),
-        "ninja_yellow" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "ninja_crimson" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+        // Dustin Brooks (Ninja Storm Yellow): Approved revision -> Sentinel
+        "ninja_yellow" to ArchetypeProfile(CombatArchetype.SENTINEL),
+        // Hunter (Crimson Thunder): Vanguard/Infiltrator -> +Attack (ferocious frontal blitz) & +Speed (relentless thunder tempo)
+        "ninja_crimson" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
         "ninja_navy" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "ninja_green" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.INFILTRATOR),
+        // Cam (Green Samurai): Conduit/Infiltrator -> +Special Attack (Samurai Amulet & Lightning Riff) & +Speed (Super Samurai Mode)
+        "ninja_green" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
 
-        // Mystic Force
+        // ==================== MYSTIC FORCE ====================
         "mystic_red" to ArchetypeProfile(CombatArchetype.CONDUIT),
-        "mystic_gold" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.MARKSMAN),
+        // Daggeron (Solaris Knight): Conduit/Marksman -> +Special Attack (ancient solar magic) & +Ranged Attack (Laser Lamp)
+        "mystic_gold" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
         "mystic_green" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "mystic_blue" to ArchetypeProfile(CombatArchetype.CONDUIT),
 
-        // Power Rangers In Space
+        // ==================== POWER RANGERS IN SPACE ====================
         "in_space_blue" to ArchetypeProfile(CombatArchetype.MARKSMAN),
         "in_space_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "in_space_black" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "in_space_silver" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+        // Zhane (Space Silver): Infiltrator/Conduit -> +Accuracy (Silverizer trick-shot finesse) & +Special Attack (KO-35 energy bursts)
+        "in_space_silver" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ACCURACY,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
 
-        // Alien Rangers of Aquitar (official team name: "Alien")
-        "alien_white" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        // ==================== ALIEN RANGERS OF AQUITAR ====================
+        // Delphine (Alien White): Vanguard/Conduit -> +Special Attack (hydro-wave leadership) & +Accuracy (tactical precision)
+        "alien_white" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.ACCURACY,
+        ),
         "alien_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "alien_blue" to ArchetypeProfile(CombatArchetype.CONDUIT),
         "alien_yellow" to ArchetypeProfile(CombatArchetype.MARKSMAN),
         "alien_black" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
 
-        // Jungle Fury & Zeo Battle Tower Champions
-        "jungle_purple" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
-        "zeo_gold" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
+        // ==================== JUNGLE FURY & ZEO ====================
+        // RJ (Jungle Purple): Infiltrator/Conduit -> +Speed (Muay Thai fluidity) & +Accuracy (measured Pai Zhuq strikes)
+        "jungle_purple" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.ACCURACY,
+        ),
+        // Zeo Gold: Conduit/Vanguard -> +Accuracy (Triforian cosmic lock) & +Special Attack (Golden Power Staff energy)
+        "zeo_gold" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.ACCURACY,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
 
-        // MMPR Event Ranger
-        "mmpr_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-
-        // Power Rangers Turbo (Expedition Season + Blue Centurion)
+        // ==================== POWER RANGERS TURBO ====================
         "turbo_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "turbo_blue" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "turbo_green" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "turbo_yellow" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "turbo_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        "turbo_blue_centurion" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN),
+        // Blue Senturion: Approved revision -> Sentinel/Marksman (+Defense & +Ranged Attack)
+        "turbo_blue_centurion" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+    )
+
+    /**
+     * Completed manual review audit log reflecting the approved Ranger archetype classifications.
+     */
+    val manualReviewAuditFlags: List<ArchetypeAuditFlag> = listOf(
+        ArchetypeAuditFlag(
+            rangerId = "mmpr_blue",
+            currentProfile = rangerProfiles.getValue("mmpr_blue"),
+            suggestedReviewNote = "Approved & applied: Billy Cranston revised to Engineer.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "spd_blue",
+            currentProfile = rangerProfiles.getValue("spd_blue"),
+            suggestedReviewNote = "Approved & applied: Sky Tate revised to Sentinel.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "dino_black",
+            currentProfile = rangerProfiles.getValue("dino_black"),
+            suggestedReviewNote = "Approved & applied: Dr. Tommy Oliver revised to Sentinel / Conduit.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "turbo_blue_centurion",
+            currentProfile = rangerProfiles.getValue("turbo_blue_centurion"),
+            suggestedReviewNote = "Approved & applied: Blue Senturion revised to Sentinel / Marksman.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "ninja_yellow",
+            currentProfile = rangerProfiles.getValue("ninja_yellow"),
+            suggestedReviewNote = "Approved & applied: Dustin Brooks revised to Sentinel.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "alien_blue",
+            currentProfile = rangerProfiles.getValue("alien_blue"),
+            suggestedReviewNote = "Approved & retained: Cestro remains Conduit.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "turbo_green",
+            currentProfile = rangerProfiles.getValue("turbo_green"),
+            suggestedReviewNote = "Approved & retained: Turbo Green remains Vanguard.",
+        ),
+        ArchetypeAuditFlag(
+            rangerId = "ninja_green",
+            currentProfile = rangerProfiles.getValue("ninja_green"),
+            suggestedReviewNote = "Approved & retained: Cam Watanabe remains Conduit / Infiltrator.",
+        ),
     )
 
     private val zordProfiles: Map<String, ArchetypeProfile> = mapOf(
         "zord_dino_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "zord_dragonzord" to ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.CONDUIT),
+        "zord_dragonzord" to ArchetypeProfile(
+            primary = CombatArchetype.MARKSMAN,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.RANGED_ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
         "zord_thundersaurus" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "zord_delta_squad" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        "zord_solaris_titan" to ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
-        "zord_shogun_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
-        "zord_white_falcon" to ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+        "zord_solaris_titan" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.SENTINEL,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_DEFENSE,
+        ),
+        "zord_shogun_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.ATTACK,
+        ),
+        "zord_white_falcon" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
         "zord_turbo_red_lightning" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "zord_turbo_mountain_blaster" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        "zord_turbo_desert_thunder" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "zord_turbo_desert_thunder" to ArchetypeProfile(
+            primary = CombatArchetype.ENGINEER,
+            secondary = CombatArchetype.SENTINEL,
+            primaryPositive = CombatStatType.HP,
+            secondaryPositive = CombatStatType.DEFENSE,
+        ),
         "zord_turbo_dune_star" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "zord_turbo_wind_chaser" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        "zord_turbo_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
-        "zord_robo_racer" to ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.VANGUARD),
-        "zord_crimson_beetle" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
-        "zord_navy_beetle" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN),
-        "combo_mega_dragonzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
-        "combo_shogun_megafalconzord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
-        "combo_ninja_thunder_megazord" to ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+        "zord_turbo_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
+        "zord_robo_racer" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        "zord_crimson_beetle" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
+        "zord_navy_beetle" to ArchetypeProfile(
+            primary = CombatArchetype.ENGINEER,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.RANGED_DEFENSE,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        // NEW: Green Samurai's Individual Transformable Zord
+        "zord_samurai_star" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.ENGINEER,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.RANGED_DEFENSE,
+        ),
+        // NEW: Green Samurai Megazord (Distinct Megazord)
+        "zord_green_samurai_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
+        // Established Rank-100 Combinations (strictly preserved)
+        "combo_mega_dragonzord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
+        "combo_shogun_megafalconzord" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
+        "combo_ninja_thunder_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
     )
 
-    /** Curated Special Bosses that execute Archetype Phase Transitions mid-battle. */
     private val specialBossTransitions: Map<String, List<BossPhaseTransitionDef>> = mapOf(
         "lord_zedd" to listOf(
             BossPhaseTransitionDef(
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.HEALTH_THRESHOLD,
                 hpThresholdFraction = 0.55f,
-                newProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+                newProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT, CombatStatType.ATTACK, CombatStatType.SPECIAL_ATTACK),
                 phaseTitle = "Z-STAFF OVERDRIVE",
-                announcement = "Lord Zedd shifts archetype order to VANGUARD–CONDUIT!",
+                announcement = "Lord Zedd shifts archetype to VANGUARD / CONDUIT!",
                 vfxAccentColor = RangerCrimson,
             ),
         ),
@@ -478,9 +828,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.HEALTH_THRESHOLD,
                 hpThresholdFraction = 0.50f,
-                newProfile = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT),
+                newProfile = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT, CombatStatType.SPEED, CombatStatType.SPECIAL_ATTACK),
                 phaseTitle = "MUTAGEN APEX SHIFT",
-                announcement = "Mesogog mutates archetype order to INFILTRATOR–CONDUIT!",
+                announcement = "Mesogog mutates archetype to INFILTRATOR / CONDUIT!",
                 vfxAccentColor = DragonEmerald,
             ),
         ),
@@ -489,9 +839,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.SCRIPTED_TURN,
                 triggerTurnNumber = 3,
-                newProfile = ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.VANGUARD),
+                newProfile = ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.VANGUARD, CombatStatType.RANGED_ATTACK, CombatStatType.ATTACK),
                 phaseTitle = "TROOBIAN ARTILLERY SHIFT",
-                announcement = "Emperor Gruumm switches to MARKSMAN–VANGUARD barrage protocol!",
+                announcement = "Emperor Gruumm switches to MARKSMAN / VANGUARD barrage protocol!",
                 vfxAccentColor = CyberCyan,
             ),
         ),
@@ -500,9 +850,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.HEALTH_THRESHOLD,
                 hpThresholdFraction = 0.55f,
-                newProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+                newProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR, CombatStatType.ATTACK, CombatStatType.SPEED),
                 phaseTitle = "DARK SPECTER STANCE",
-                announcement = "Psycho Silver Replicant shifts to VANGUARD–INFILTRATOR!",
+                announcement = "Psycho Silver Replicant shifts to VANGUARD / INFILTRATOR!",
                 vfxAccentColor = MorphinGold,
             ),
         ),
@@ -511,9 +861,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.SCRIPTED_TURN,
                 triggerTurnNumber = 3,
-                newProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD),
+                newProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.SENTINEL, CombatStatType.SPECIAL_ATTACK, CombatStatType.DEFENSE),
                 phaseTitle = "DARK SABER RESONANCE",
-                announcement = "Ecliptor channels Dark Specter energy — shifting to CONDUIT–VANGUARD!",
+                announcement = "Ecliptor channels Dark Specter energy — shifting to CONDUIT / SENTINEL!",
                 vfxAccentColor = ShadowViolet,
             ),
         ),
@@ -522,9 +872,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.HEALTH_THRESHOLD,
                 hpThresholdFraction = 0.60f,
-                newProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.MARKSMAN),
+                newProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.MARKSMAN, CombatStatType.SPECIAL_ATTACK, CombatStatType.RANGED_ATTACK),
                 phaseTitle = "SHATTERED GRID OVERCLOCK",
-                announcement = "Grid Colossus Mk-X shifts archetype order to CONDUIT–MARKSMAN!",
+                announcement = "Grid Colossus Mk-X shifts archetype to CONDUIT / MARKSMAN!",
                 vfxAccentColor = ShadowViolet,
             ),
         ),
@@ -533,9 +883,9 @@ object ArchetypeCatalog {
                 phaseIndex = 1,
                 trigger = BossTransitionTrigger.HEALTH_THRESHOLD,
                 hpThresholdFraction = 0.50f,
-                newProfile = ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.CONDUIT),
+                newProfile = ArchetypeProfile(CombatArchetype.MARKSMAN, CombatArchetype.CONDUIT, CombatStatType.RANGED_ATTACK, CombatStatType.SPECIAL_ATTACK),
                 phaseTitle = "ORB OF DOOM ALIGNMENT",
-                announcement = "Master Vile shifts archetype order to MARKSMAN–CONDUIT!",
+                announcement = "Master Vile shifts archetype to MARKSMAN / CONDUIT!",
                 vfxAccentColor = ShadowViolet,
             ),
         ),
@@ -549,10 +899,6 @@ object ArchetypeCatalog {
         return zordProfiles[zordId] ?: ArchetypeProfile(CombatArchetype.VANGUARD)
     }
 
-    /**
-     * Resolves deterministic archetype profiles for any enemy template ID / name / tier.
-     * Special bosses and major commanders can carry ordered dual-archetypes.
-     */
     fun profileForEnemy(
         enemyId: String,
         enemyName: String = "",
@@ -560,14 +906,18 @@ object ArchetypeCatalog {
     ): ArchetypeProfile {
         val key = "${enemyId.lowercase()} ${enemyName.lowercase()}"
         return when {
-            "lord_zedd" in key || "zedd" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD)
-            "mesogog" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.INFILTRATOR)
-            "gruumm" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN)
-            "psycho_silver" in key || "psycho silver" in key -> ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT)
-            "ecliptor" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR)
-            "drakkon" in key || "colossus" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT)
-            "master_vile" in key || "vile" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.MARKSMAN)
-            "rito" in key || "goldar" in key || "cyclopsis" in key -> ArchetypeProfile(CombatArchetype.VANGUARD)
+            "lord_zedd" in key || "zedd" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.VANGUARD, CombatStatType.SPECIAL_ATTACK, CombatStatType.ATTACK)
+            "mesogog" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.INFILTRATOR, CombatStatType.SPECIAL_ATTACK, CombatStatType.SPEED)
+            "gruumm" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.MARKSMAN, CombatStatType.ATTACK, CombatStatType.RANGED_ATTACK)
+            "psycho_silver" in key || "psycho silver" in key -> ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.CONDUIT, CombatStatType.SPEED, CombatStatType.SPECIAL_ATTACK)
+            "ecliptor" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR, CombatStatType.ATTACK, CombatStatType.ACCURACY)
+            "drakkon" in key || "colossus" in key -> ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT, CombatStatType.ATTACK, CombatStatType.SPECIAL_ATTACK)
+            "master_vile" in key || "vile" in key -> ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.MARKSMAN, CombatStatType.SPECIAL_ATTACK, CombatStatType.RANGED_ATTACK)
+            "sentinel" in key || "warden" in key || "bulwark" in key || "aegis" in key || "fortress" in key || "goldar" in key ->
+                ArchetypeProfile(CombatArchetype.SENTINEL)
+            "engineer" in key || "drone" in key || "mech" in key || "turret" in key || "rig" in key || "cyclopsis" in key || "finster" in key || "zurgane" in key ->
+                ArchetypeProfile(CombatArchetype.ENGINEER)
+            "rito" in key || "lothor" in key || "motodrone" in key -> ArchetypeProfile(CombatArchetype.VANGUARD)
             "quantron" in key || "krybot" in key || "blaster" in key || "sniper" in key || "cannon" in key || "laser" in key ->
                 ArchetypeProfile(CombatArchetype.MARKSMAN)
             "tengu" in key || "kelzak" in key || "zeltrax" in key || "shadow" in key || "ninja" in key || "psycho" in key ->
@@ -575,16 +925,12 @@ object ArchetypeCatalog {
             "rita" in key || "mystic" in key || "koragg" in key || "morticon" in key || "hydro" in key || "sorcer" in key || "mage" in key ->
                 ArchetypeProfile(CombatArchetype.CONDUIT)
             tier == OpponentTier.BOSS -> ArchetypeProfile(CombatArchetype.CONDUIT)
-            tier == OpponentTier.GIANT_BOSS -> ArchetypeProfile(CombatArchetype.VANGUARD)
+            tier == OpponentTier.GIANT_BOSS -> ArchetypeProfile(CombatArchetype.SENTINEL)
             tier == OpponentTier.MAJOR -> ArchetypeProfile(CombatArchetype.MARKSMAN)
             else -> ArchetypeProfile(CombatArchetype.VANGUARD)
         }
     }
 
-    /**
-     * Returns Boss Archetype Phase Transitions ONLY for curated special bosses.
-     * Ordinary bosses (e.g., Goldar, Giant Goldar Titan, Cyclopsis) return an empty list.
-     */
     fun phaseTransitionsForBoss(enemyId: String, enemyName: String = ""): List<BossPhaseTransitionDef> {
         val key = "${enemyId.lowercase()} ${enemyName.lowercase()}"
         return when {
