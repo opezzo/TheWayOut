@@ -3,14 +3,17 @@ package com.example
 import com.example.model.BattlePassCatalog
 import com.example.model.GameCatalog
 import com.example.model.LootPodEligibilityPolicy
+import com.example.model.RangerMoveCatalog
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SpecialOpsCatalog
 import com.example.model.StatusEffectType
 import com.example.model.ZordPartnershipCatalog
 import com.example.model.ZordTransformationCatalog
+import com.example.ui.hd2d.ApprovedRangerArtworkRegistry
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.Hd2dRangerRegistry
 import com.example.ui.hd2d.Hd2dSignatureWeaponRegistry
+import com.example.ui.hd2d.RangerArtworkApprovalStatus
 import com.example.ui.hd2d.OPTION_B_CYAN_MID
 import com.example.ui.hd2d.OPTION_B_GOLD_MID
 import com.example.ui.hd2d.OPTION_B_INK_ARGB
@@ -286,5 +289,69 @@ class RangerAnimationSystemTest {
         assertNotNull(GameCatalog.getZord("zord_samurai_star"))
         assertTrue(ZordTransformationCatalog.isTransformable("zord_samurai_star"))
         assertTrue(ZordPartnershipCatalog.allPartnerships.any { it.zordId == "zord_samurai_star" && it.designatedRangerId == "ninja_green" })
+    }
+
+    @Test
+    fun approvedOptionBAssetsAreLockedAndUnapprovedRangersRemainExcluded() {
+        val expectedLocked = mapOf(
+            "mmpr_red" to Triple("wpn_mmpr_red", "prototypes/option_b.png", "020293f71b52d29e01e1eae8e86682fb"),
+            "mmpr_green" to Triple("wpn_mmpr_green", "gallery/mmpr_green/option_b.png", "cae46b2bb2f77326a1be817b1bc2de54"),
+            "mmpr_blue" to Triple("wpn_mmpr_blue", "gallery/mmpr_blue/option_b.png", "72b0752c5c5f8044718628be98c79230"),
+            "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "a5b1ef665d2736238934f1377a359b28"),
+            "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "f237c4c242f8f70e608953d692b78e2c"),
+            "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "3728af6a580d18d8c7542be85d0bde11"),
+            "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "b433a852beb60d28dab4fe84d487e329"),
+            "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "e30c354b640e1e97916810d557383530"),
+        )
+
+        assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
+        expectedLocked.forEach { (rangerId, expected) ->
+            assertTrue("$rangerId should be locked approved", ApprovedRangerArtworkRegistry.isLockedApproved(rangerId))
+            val spec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId)
+            assertNotNull("Spec missing for $rangerId", spec)
+            assertEquals(expected.first, spec!!.weaponId)
+            assertEquals(expected.second, spec.sourceArtifactFile)
+            assertEquals(expected.third, spec.sourceMd5)
+            assertEquals(RangerArtworkApprovalStatus.APPROVED_LOCKED, spec.status)
+            assertEquals(1024, spec.spriteWidthPx)
+            assertEquals(1024, spec.spriteHeightPx)
+            assertTrue("Helmet crop x out of bounds for $rangerId", spec.helmetSrcOffset.x >= 0)
+            assertTrue("Helmet crop y out of bounds for $rangerId", spec.helmetSrcOffset.y >= 0)
+            assertTrue("Helmet crop width must be positive for $rangerId", spec.helmetSrcSize.width > 0)
+            assertTrue("Helmet crop height must be positive for $rangerId", spec.helmetSrcSize.height > 0)
+            assertTrue(
+                "Helmet crop exceeds sprite width for $rangerId",
+                spec.helmetSrcOffset.x + spec.helmetSrcSize.width <= spec.spriteWidthPx,
+            )
+            assertTrue(
+                "Helmet crop exceeds sprite height for $rangerId",
+                spec.helmetSrcOffset.y + spec.helmetSrcSize.height <= spec.spriteHeightPx,
+            )
+            assertNotNull("Weapon spec missing for $rangerId", ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId))
+            assertTrue(
+                "Weapon style missing in Hd2dSignatureWeaponRegistry for $rangerId",
+                Hd2dSignatureWeaponRegistry.hasExplicitSprite(rangerId),
+            )
+            val catalogWeapon = SignatureWeaponCatalog.weaponFor(rangerId)
+            assertNotNull("Missing SignatureWeaponCatalog entry for $rangerId", catalogWeapon)
+            assertEquals("Weapon ID mismatch for $rangerId", spec.weaponId, catalogWeapon!!.id)
+            assertTrue(
+                "Expected at least 3 signature moves for $rangerId",
+                RangerMoveCatalog.movesFor(rangerId).size >= 3,
+            )
+            BattlePassCatalog.suitsForRanger(rangerId).forEach { suit ->
+                val suitSpec = Hd2dRangerRegistry.resolve(rangerId, suitFormId = suit.id)
+                assertEquals(suit.id, suitSpec.suitFormId)
+            }
+        }
+
+        // Alternate suit forms must not be overwritten by the standard locked PNG
+        assertNull(ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_dragon_shield"))
+
+        // Flagged for accuracy review & unapproved Rangers must NOT be marked approved in production
+        listOf("dino_red", "dino_black", "dino_yellow", "spd_red", "spd_blue", "spd_shadow").forEach { unapprovedId ->
+            assertFalse("$unapprovedId must not be locked approved yet", ApprovedRangerArtworkRegistry.isLockedApproved(unapprovedId))
+            assertNull(ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId))
+        }
     }
 }

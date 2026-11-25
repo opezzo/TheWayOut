@@ -484,7 +484,7 @@ object Hd2dRangerRegistry {
             weaponStyle = Hd2dWeaponStyle.TEMPLE_NINJA_SWORD,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF1565C0),
-                trimColor = Color(0xFFD32F2F),
+                trimColor = MorphinGold,
                 visorColor = Color(0xFF0A1424),
                 weaponGlow = MorphinGold,
                 bloomAccent = CyberCyan,

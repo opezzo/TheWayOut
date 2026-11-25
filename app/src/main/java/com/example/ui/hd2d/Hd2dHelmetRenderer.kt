@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,8 +55,13 @@ fun Hd2dRangerHelmetArtwork(
     suitFormId: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val spec = remember(rangerId, fallbackDef, suitFormId) {
         Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
+    }
+    val approvedSpec = remember(rangerId, suitFormId) {
+        ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
     }
 
     val shimmerPhase: Float
@@ -166,29 +172,44 @@ fun Hd2dRangerHelmetArtwork(
                 )
             }
 
-            // 4. Crisp 64x64 Option B Classic 90s Arcade Chibi Sculpted Pixel Helmet
+            // 4. Exact Locked Approved Helmet Crop (e.g. MMPR Jason Option B) or 64x64 Option B Fallback
             val gridScale = if (compact) 0.90f else 0.72f
             val sidePx = min(w, h) * gridScale
             val cell = (sidePx / 24f).coerceAtLeast(1f)
             val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.55f) else 0f
-            val glintBucket = if (animated && !locked) ((shimmerPhase * 4f).toInt().coerceIn(0, 3)) else 1
-            val helmetKey = "optB_h64:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
-            val helmetBitmap = OptionBSpriteBitmapCache.getOrRender(helmetKey) {
-                OptionBRangerChibiRenderer.renderHelmetPortraitCanvas(
-                    spec = spec,
-                    locked = locked,
-                    glintPhase = glintBucket / 4f,
+            val approvedBitmap = approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+            if (approvedSpec != null && approvedBitmap != null) {
+                drawApprovedPixelAsset(
+                    bitmap = approvedBitmap,
+                    centerX = w * 0.50f,
+                    centerY = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
+                    drawWidthPx = sidePx * 1.06f,
+                    drawHeightPx = sidePx * 1.06f,
+                    srcOffset = approvedSpec.helmetSrcOffset,
+                    srcSize = approvedSpec.helmetSrcSize,
+                    alpha = if (locked) 0.62f else 1f,
+                    colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
+                )
+            } else {
+                val glintBucket = if (animated && !locked) ((shimmerPhase * 4f).toInt().coerceIn(0, 3)) else 1
+                val helmetKey = "optB_h64:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
+                val helmetBitmap = OptionBSpriteBitmapCache.getOrRender(helmetKey) {
+                    OptionBRangerChibiRenderer.renderHelmetPortraitCanvas(
+                        spec = spec,
+                        locked = locked,
+                        glintPhase = glintBucket / 4f,
+                    )
+                }
+                drawOptionBPixelBitmap(
+                    bitmap = helmetBitmap,
+                    center = Offset(
+                        x = w * 0.50f,
+                        y = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
+                    ),
+                    drawWidthPx = sidePx,
+                    drawHeightPx = sidePx,
                 )
             }
-            drawOptionBPixelBitmap(
-                bitmap = helmetBitmap,
-                center = Offset(
-                    x = w * 0.50f,
-                    y = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
-                ),
-                drawWidthPx = sidePx,
-                drawHeightPx = sidePx,
-            )
 
             // 5. Floating HD-2D Pixel Motes (ambient Morphin energy dust)
             if (!compact && !locked) {

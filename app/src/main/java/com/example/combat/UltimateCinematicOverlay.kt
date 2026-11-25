@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.UltimateCinematicStyle
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
+import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.theme.MorphinGold
 import kotlin.math.PI
 import kotlin.math.cos
@@ -173,6 +174,8 @@ fun UltimateCinematicOverlay(
                     rangerId = cinematic.rangerId,
                     rangerName = cinematic.rangerName,
                     suitFormId = cinematic.suitFormId,
+                    animCategory = RangerAnimCategory.SIGNATURE_ATTACK,
+                    interactiveTapFlourish = false,
                     modifier = Modifier.size(210.dp),
                 )
             }

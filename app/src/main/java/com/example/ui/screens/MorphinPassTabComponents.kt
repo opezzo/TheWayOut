@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,14 +43,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.BattlePassCatalog
 import com.example.model.CredOfferingDef
 import com.example.model.FreePassRankDef
+import com.example.model.GameCatalog
 import com.example.model.PassActProgress
 import com.example.model.PassRewardCategory
 import com.example.model.PlayerProfile
 import com.example.model.PrestigeCredStatus
+import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ZordPixelPortraitThumbnail
+import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
@@ -86,6 +92,77 @@ internal fun categoryIcon(category: PassRewardCategory): ImageVector = when (cat
     PassRewardCategory.ZORD_MATERIALS -> Icons.Filled.Shield
     PassRewardCategory.CRYSTALS -> Icons.Filled.AutoAwesome
     PassRewardCategory.COSMETICS -> Icons.Filled.Stars
+}
+
+@Composable
+internal fun PassRewardThumbnail(
+    category: PassRewardCategory,
+    accent: Color,
+    size: Dp = 46.dp,
+    unlockRangerId: String? = null,
+    shardTargetId: String? = null,
+    isZordShard: Boolean = false,
+    suitFormId: String? = null,
+) {
+    val suitDef = suitFormId?.let { BattlePassCatalog.getSuitForm(it) }
+    val targetRangerId = unlockRangerId ?: shardTargetId?.takeIf { !isZordShard }
+    val rangerDef = targetRangerId?.let { GameCatalog.getRanger(it) }
+    val zordDef = shardTargetId?.takeIf { isZordShard }?.let { GameCatalog.getZord(it) }
+
+    when {
+        suitDef != null -> {
+            Surface(
+                color = ObsidianVoid,
+                border = BorderStroke(1.dp, suitDef.trimAccent.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(size),
+            ) {
+                Hd2dRangerSpritePreview(
+                    rangerId = suitDef.rangerId,
+                    rangerName = suitDef.name,
+                    suitFormId = suitDef.id,
+                    interactiveTapFlourish = false,
+                    showPedestal = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        rangerDef != null -> {
+            RangerPortraitThumbnail(
+                rangerId = rangerDef.id,
+                rangerName = rangerDef.name,
+                accentColor = rangerDef.color,
+                size = size,
+                fallbackDef = rangerDef,
+            )
+        }
+        zordDef != null -> {
+            ZordPixelPortraitThumbnail(
+                zordId = zordDef.id,
+                zordName = zordDef.name,
+                primaryColor = zordDef.color,
+                accentColor = zordDef.accentColor,
+                size = size,
+            )
+        }
+        else -> {
+            Surface(
+                color = accent.copy(alpha = 0.15f),
+                border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(size),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = categoryIcon(category),
+                        contentDescription = category.label,
+                        tint = accent,
+                        modifier = Modifier.size(size * 0.5f),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -171,21 +248,15 @@ fun FreePassRankCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Surface(
-                    color = accent.copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = categoryIcon(rankDef.category),
-                            contentDescription = rankDef.category.label,
-                            tint = accent,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
+                PassRewardThumbnail(
+                    category = rankDef.category,
+                    accent = accent,
+                    size = 44.dp,
+                    unlockRangerId = rankDef.unlockRangerId,
+                    shardTargetId = rankDef.shardTargetId,
+                    isZordShard = rankDef.isZordShard,
+                    suitFormId = rankDef.suitFormId,
+                )
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -597,20 +668,14 @@ fun CredOfferingCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = categoryIcon(offering.category),
-                        contentDescription = offering.title,
-                        tint = accent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                PassRewardThumbnail(
+                    category = offering.category,
+                    accent = accent,
+                    size = 42.dp,
+                    shardTargetId = offering.shardTargetId,
+                    isZordShard = offering.isZordShard,
+                    suitFormId = offering.suitFormId,
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = offering.title,

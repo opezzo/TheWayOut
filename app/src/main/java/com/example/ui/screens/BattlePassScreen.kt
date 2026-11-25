@@ -968,21 +968,15 @@ private fun TierMilestoneCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Surface(
-                    color = ObsidianVoid,
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.7f)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(46.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = categoryIcon(rankDef.category),
-                            contentDescription = rankDef.category.label,
-                            tint = accent,
-                            modifier = Modifier.size(23.dp),
-                        )
-                    }
-                }
+                PassRewardThumbnail(
+                    category = rankDef.category,
+                    accent = accent,
+                    size = 46.dp,
+                    unlockRangerId = rankDef.unlockRangerId,
+                    shardTargetId = rankDef.shardTargetId,
+                    isZordShard = rankDef.isZordShard,
+                    suitFormId = rankDef.suitFormId,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp),

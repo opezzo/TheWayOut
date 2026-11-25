@@ -102,6 +102,7 @@ import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordCombinationDef
 import com.example.model.ZordMasteryCatalog
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.EquippedZordBackdropAnimation
 import com.example.ui.components.FormationGridEditor
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
@@ -220,8 +221,9 @@ fun RosterScreen(
                 )
             }
 
-            // Synchronized Combat Codex Access Point #2 (Collection / Roster)
-            Surface(
+            // Synchronized Combat Codex Access Point #2 (hidden on Formations to keep fighting-game stage scroll-free)
+            if (selectedSubTab != 1) {
+                Surface(
                 onClick = onOpenCombatCodex,
                 color = SteelSurface,
                 border = BorderStroke(
@@ -287,6 +289,7 @@ fun RosterScreen(
                     }
                 }
             }
+            }
 
             when (selectedSubTab) {
                 0 -> RangersTabList(
@@ -302,6 +305,7 @@ fun RosterScreen(
                     onSaveFormation = onSaveFormation,
                     onSaveFormationSlot = onSaveFormationSlot,
                     onSwitchFormationSlot = onSwitchFormationSlot,
+                    onInspectRanger = onSelectRanger,
                 )
                 2 -> ZordsHangarList(
                     data = data,
@@ -373,6 +377,19 @@ private fun RangersTabList(
             RosterDisplayDensity.STANDARD -> 11.dp
             RosterDisplayDensity.DETAILED -> 10.dp
         }
+
+        EquippedZordBackdropAnimation(
+            activeZordId = data.profile.activeZordId,
+            activeCombinedZordId = data.profile.activeCombinedZordId,
+            ownedZords = data.zords,
+            spotlightColor = CyberCyan,
+            dimAlpha = 0.58f,
+            zordAlpha = 0.56f,
+            alignmentBiasX = 0.50f,
+            alignmentBiasY = 0.42f,
+            showWatermarkChip = false,
+            modifier = Modifier.fillMaxSize(),
+        )
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columnCount),
@@ -966,7 +983,7 @@ private fun CompactRangerGridCard(
 
     Card(
         onClick = if (canUnlock) onUnlock else onInspect,
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
         border = BorderStroke(
             width = if (entry.inSquad) 1.8.dp else 1.dp,
             color = when {
@@ -1084,7 +1101,7 @@ private fun DetailedRangerRowCard(
 
     Card(
         onClick = onInspect,
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
         border = BorderStroke(
             width = if (entry.inSquad) 1.8.dp else 1.dp,
             color = if (entry.inSquad) MorphinGold else def.color.copy(alpha = 0.6f),
@@ -1229,7 +1246,7 @@ private fun UnlockedRangerGridCard(
 
     Card(
         onClick = onInspect,
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
         border = BorderStroke(
             width = if (inSquad) 2.dp else 1.2.dp,
             color = if (inSquad) MorphinGold else def.color.copy(alpha = 0.55f),
@@ -1431,7 +1448,7 @@ private fun LockedRangerRowCard(
 
     Card(
         onClick = onInspect,
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
         border = BorderStroke(1.dp, if (isEventExclusive) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier

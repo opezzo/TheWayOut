@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -126,8 +127,11 @@ fun Hd2dSignatureWeaponSprite(
     accentOverride: Color? = null,
     animateGlow: Boolean = true,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val weaponDef = remember(rangerId) { SignatureWeaponCatalog.weaponFor(rangerId) }
     val weaponStyle = remember(rangerId) { Hd2dSignatureWeaponRegistry.styleForRanger(rangerId) }
+    val approvedWeaponSpec = remember(rangerId) { ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId) }
     val accent = accentOverride ?: weaponDef.accentColor
 
     val glowPhase = if (animateGlow) {
@@ -154,13 +158,40 @@ fun Hd2dSignatureWeaponSprite(
         ) {
             val side = minOf(this.size.width, this.size.height)
             val origin = Offset((this.size.width - side) / 2f, (this.size.height - side) / 2f)
-            drawSignatureWeaponSprite(
-                style = weaponStyle,
-                accentColor = accent,
-                topLeft = origin,
-                sizePx = side,
-                glowPhase = glowPhase,
-            )
+            val approvedWeaponBitmap = approvedWeaponSpec?.let {
+                ApprovedRangerBitmapStore.loadDrawable(it.weaponDrawableRes)
+            }
+            if (approvedWeaponBitmap != null) {
+                val pulse = 0.5f + 0.5f * sin(glowPhase)
+                val center = Offset(origin.x + side * 0.5f, origin.y + side * 0.5f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accent.copy(alpha = 0.24f + 0.12f * pulse),
+                            Color.Transparent,
+                        ),
+                        center = center,
+                        radius = side * 0.48f,
+                    ),
+                    radius = side * 0.48f,
+                    center = center,
+                )
+                drawApprovedPixelAsset(
+                    bitmap = approvedWeaponBitmap,
+                    centerX = center.x,
+                    centerY = center.y,
+                    drawWidthPx = side * 0.96f,
+                    drawHeightPx = side * 0.96f,
+                )
+            } else {
+                drawSignatureWeaponSprite(
+                    style = weaponStyle,
+                    accentColor = accent,
+                    topLeft = origin,
+                    sizePx = side,
+                    glowPhase = glowPhase,
+                )
+            }
         }
     }
 

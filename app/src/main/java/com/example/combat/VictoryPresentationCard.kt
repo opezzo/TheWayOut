@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.GameCatalog
+import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.Hd2dSignatureWeaponRegistry
 import com.example.ui.hd2d.Hd2dVictoryPoseVariant
@@ -233,6 +235,8 @@ fun VictoryPresentationCard(
     spec: VictoryPresentationSpec,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val rangerIds = remember(spec.participatingRangerIds) {
         spec.participatingRangerIds.distinct().ifEmpty { listOf("mmpr_red") }
     }

@@ -58,6 +58,7 @@ import com.example.data.GameRepository
 import com.example.data.OfflineGameRepository
 import com.example.data.SharedPreferencesOfflineStorage
 import com.example.ui.components.CommandCenterBottomNavBar
+import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.components.CommandCenterErrorPanel
 import com.example.ui.components.CommandCenterNavRail
 import com.example.ui.components.CommandCenterSnackbarHost
@@ -133,6 +134,7 @@ private data class ShellNavItem(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ApprovedRangerBitmapStore.init(applicationContext)
         configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {

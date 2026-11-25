@@ -19,9 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.model.RangerDef
@@ -134,49 +138,115 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         center = Offset(spriteCenter.x, spriteCenter.y - 2f * scale),
     )
 
-    // 2. Render & Cache Exact 96×96 Option B Classic 90s Arcade Chibi Pixel Sprite!
-    val bobBucket = (frame.bodyOffsetY * 2f).roundToInt().coerceIn(-3, 3)
-    val cacheKey = buildString(64) {
-        append("optB_r96:")
-        append(spec.rangerId)
-        append(':')
-        append(spec.suitFormId ?: "std")
-        append(':')
-        append(resolvedCategory.ordinal)
-        append(':')
-        append(frame.frameIndex)
-        append(':')
-        append(bobBucket)
-        append(':')
-        append(if (effectiveHit) 1 else 0)
-        append(':')
-        append(if (effectiveAttacking) 1 else 0)
-        append(':')
-        append(if (spec.capeStyle != Hd2dCapeStyle.NONE) flutterFrame else 0)
-        if (effectiveVictory) {
-            append(':')
-            append(resolvedVictoryVariant.ordinal)
-        }
-    }
+    // 2. Render Exact Locked Approved PNG (e.g. MMPR Jason Option B) when available,
+    //    preserving full 11-category animation kinematics, hit flash, victory pose, and VFX.
+    //    Unapproved Rangers continue using the Option B procedural fallback until approved.
+    val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
+    val approvedBitmap = approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
 
-    val spriteBitmap = OptionBSpriteBitmapCache.getOrRender(cacheKey) {
-        OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
-            spec = spec,
-            frame = frame,
-            category = resolvedCategory,
-            victoryVariant = resolvedVictoryVariant,
-            isHit = effectiveHit,
-            isAttacking = effectiveAttacking,
-            flutterPhase = flutterFrame,
+    if (approvedBitmap != null) {
+        val isMoving = resolvedCategory == RangerAnimCategory.MOVEMENT
+        val victoryBob = if (effectiveVictory) (frame.bodyOffsetY * 0.020f) else 0f
+        val victoryTilt = if (effectiveVictory) {
+            when (resolvedVictoryVariant) {
+                Hd2dVictoryPoseVariant.LEADER_SALUTE -> -4.5f
+                Hd2dVictoryPoseVariant.BLASTER_AIM_HIGH -> -2.5f
+                Hd2dVictoryPoseVariant.POLEARM_PLANT -> 2.0f
+                Hd2dVictoryPoseVariant.DUAL_STRIKE -> 4.0f
+                Hd2dVictoryPoseVariant.GUARD_STANCE -> -1.5f
+                Hd2dVictoryPoseVariant.MARTIAL_CREST -> -3.5f
+            } + frame.bodyOffsetY * -0.9f
+        } else 0f
+        val animScaleX = when {
+            effectiveAttacking -> 1.08f
+            effectiveVictory -> 1.05f - victoryBob
+            isMoving -> 1.02f + (frame.bodyOffsetY * -0.02f)
+            effectiveGuard -> 0.96f
+            effectiveDefeat -> 0.94f
+            else -> 1f + (frame.bodyOffsetY * -0.015f)
+        }
+        val animScaleY = when {
+            effectiveAttacking -> 0.96f
+            effectiveVictory -> 1.05f + victoryBob
+            isMoving -> 0.99f + (frame.bodyOffsetY * 0.024f)
+            effectiveGuard -> 0.96f
+            effectiveDefeat -> 0.88f
+            else -> 1f + (frame.bodyOffsetY * 0.018f)
+        }
+        val animRotationDeg = when {
+            effectiveHit -> -8f
+            effectiveAttacking -> 7f + frame.weaponSwingStep * 4.5f
+            effectiveVictory -> victoryTilt
+            isMoving -> 4.5f + frame.torsoLeanPx * 2.5f
+            effectiveDefeat -> -12f
+            effectiveSelected -> 4f * frame.bodyOffsetX
+            else -> frame.torsoLeanPx * 2.2f
+        }
+        val assetFilter = when {
+            effectiveHit -> ColorFilter.tint(Color.White.copy(alpha = 0.55f), BlendMode.SrcAtop)
+            effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
+            else -> null
+        }
+        val assetAlpha = if (effectiveDefeat) 0.72f else 1f
+        val approvedDrawSize = spriteSizePx * 1.06f
+        withTransform({
+            rotate(degrees = animRotationDeg, pivot = spriteCenter)
+            scale(scaleX = animScaleX, scaleY = animScaleY, pivot = spriteCenter)
+        }) {
+            drawApprovedPixelAsset(
+                bitmap = approvedBitmap,
+                centerX = spriteCenter.x,
+                centerY = spriteCenter.y,
+                drawWidthPx = approvedDrawSize,
+                drawHeightPx = approvedDrawSize,
+                alpha = assetAlpha,
+                colorFilter = assetFilter,
+            )
+        }
+    } else {
+        val bobBucket = (frame.bodyOffsetY * 2f).roundToInt().coerceIn(-3, 3)
+        val cacheKey = buildString(64) {
+            append("optB_r96:")
+            append(spec.rangerId)
+            append(':')
+            append(spec.suitFormId ?: "std")
+            append(':')
+            append(resolvedCategory.ordinal)
+            append(':')
+            append(frame.frameIndex)
+            append(':')
+            append(bobBucket)
+            append(':')
+            append(if (effectiveHit) 1 else 0)
+            append(':')
+            append(if (effectiveAttacking) 1 else 0)
+            append(':')
+            append(if (spec.capeStyle != Hd2dCapeStyle.NONE) flutterFrame else 0)
+            if (effectiveVictory) {
+                append(':')
+                append(resolvedVictoryVariant.ordinal)
+            }
+        }
+
+        val spriteBitmap = OptionBSpriteBitmapCache.getOrRender(cacheKey) {
+            OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+                spec = spec,
+                frame = frame,
+                category = resolvedCategory,
+                victoryVariant = resolvedVictoryVariant,
+                isHit = effectiveHit,
+                isAttacking = effectiveAttacking,
+                flutterPhase = flutterFrame,
+            )
+        }
+
+        drawOptionBPixelBitmap(
+            bitmap = spriteBitmap,
+            center = spriteCenter,
+            drawWidthPx = spriteSizePx,
+            drawHeightPx = spriteSizePx,
         )
     }
-
-    drawOptionBPixelBitmap(
-        bitmap = spriteBitmap,
-        center = spriteCenter,
-        drawWidthPx = spriteSizePx,
-        drawHeightPx = spriteSizePx,
-    )
 
     // 3. Decoupled Reusable Option B Pixel VFX & Status Visual Reactions aligned to sprite bounds
     val vfxCell = spriteSizePx / 28f
@@ -221,6 +291,8 @@ fun Hd2dRangerSpritePreview(
     showPedestal: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val sheet = remember(rangerId) { RangerAnimationCatalog.spriteSheetFor(rangerId) }
     val cycleMs = remember(rangerId, animCategory) {
         (sheet.sequences[animCategory]?.totalDurationMs ?: 1050).coerceIn(550, 1800)

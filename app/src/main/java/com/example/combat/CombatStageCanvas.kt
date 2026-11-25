@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -81,6 +82,7 @@ import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombatBehavior
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
@@ -105,6 +107,8 @@ fun CombatStageCanvas(
     isHitStopped: Boolean = false,
     onSelectAlly: (Int) -> Unit = {},
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val vfxProgress = remember { Animatable(0f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "stageAnimations")

@@ -29,12 +29,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ExpeditionBiome
 import com.example.model.GameCatalog
+import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
 import com.example.ui.theme.CyberCyan
@@ -67,6 +69,8 @@ fun ExpeditionPixelSceneCanvas(
     isReadyToClaim: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
     val isDeployed = !deployedRangerId.isNullOrBlank()
     val featuredDef = remember(featuredRangerId) { GameCatalog.getRanger(featuredRangerId) }
     val deployedDef = remember(deployedRangerId) { deployedRangerId?.let { GameCatalog.getRanger(it) } }
