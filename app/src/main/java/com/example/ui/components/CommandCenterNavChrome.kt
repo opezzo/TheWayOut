@@ -92,6 +92,10 @@ import com.example.model.PlayerInventory
 import com.example.model.PlayerProfile
 import com.example.model.SavedFormationManager
 import com.example.model.SignatureWeaponCatalog
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePixelOutline
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CommandYellowDim
@@ -103,6 +107,7 @@ import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.ShadowViolet
@@ -158,11 +163,11 @@ fun CommandCenterTopHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             val isCompactWidth = maxWidth < 480.dp
             if (isCompactWidth) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -347,8 +352,8 @@ private fun ResourceDrawerToggleButton(
     Surface(
         onClick = onClick,
         color = if (expanded) CommandYellowDim else MetallicAlloy,
-        border = BorderStroke(1.dp, if (expanded) MorphinGold else MetallicChrome),
-        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.5.dp, if (expanded) ArcadeNeonGold else MetallicChrome),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .heightIn(min = 48.dp)
             .testTag("top_bar_expand_resources_button"),
@@ -775,7 +780,7 @@ private fun CommandBrandPlate(
     Row(
         modifier = if (onClick != null) {
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(ArcadePixelShapeSmall)
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(end = 4.dp)
                 .testTag("top_bar_profile_button")
@@ -783,13 +788,13 @@ private fun CommandBrandPlate(
             Modifier
         },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Surface(
             color = ObsidianVoid,
-            border = BorderStroke(1.5.dp, if (isOfflineMode) CyberCyan else MorphinGold),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.size(34.dp),
+            border = BorderStroke(1.5.dp, if (isOfflineMode) ArcadeNeonCyan else ArcadeNeonGold),
+            shape = ArcadePixelShapeSmall,
+            modifier = Modifier.size(32.dp),
         ) {
             Box(
                 modifier = Modifier.background(
@@ -845,28 +850,29 @@ private fun CommandOfflineSignInButton(onSignIn: () -> Unit) {
     Surface(
         onClick = onSignIn,
         color = MetallicAlloy,
-        border = BorderStroke(1.2.dp, CyberCyan),
-        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.5.dp, ArcadeNeonCyan),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .heightIn(min = 48.dp)
             .testTag("offline_sign_in_button"),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Login,
                 contentDescription = "Sign in with Google",
-                tint = CyberCyan,
-                modifier = Modifier.size(18.dp),
+                tint = ArcadeNeonCyan,
+                modifier = Modifier.size(17.dp),
             )
             Text(
                 text = "SIGN IN",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = CyberCyan,
+                fontFamily = PixelifySansFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = ArcadeNeonCyan,
             )
         }
     }
@@ -877,8 +883,8 @@ private fun CommandSignOutButton(onSignOut: () -> Unit) {
     Surface(
         onClick = onSignOut,
         color = MetallicAlloy,
-        border = BorderStroke(1.dp, MetallicChrome),
-        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.5.dp, MetallicChrome),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .size(48.dp)
             .testTag("sign_out_button"),
@@ -887,8 +893,8 @@ private fun CommandSignOutButton(onSignOut: () -> Unit) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Logout,
                 contentDescription = "Sign out",
-                tint = MorphinGold,
-                modifier = Modifier.size(20.dp),
+                tint = ArcadeNeonGold,
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -904,24 +910,24 @@ private fun CommandCurrencyReadout(
     modifier: Modifier = Modifier,
 ) {
     val border = BorderStroke(
-        width = 1.dp,
-        color = if (onClick != null) MorphinGold.copy(alpha = 0.75f) else MetallicChrome.copy(alpha = 0.65f),
+        width = 1.5.dp,
+        color = if (onClick != null) ArcadeNeonGold.copy(alpha = 0.80f) else MetallicChrome.copy(alpha = 0.65f),
     )
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            color = ObsidianVoid.copy(alpha = 0.92f),
+            color = ObsidianVoid.copy(alpha = 0.94f),
             border = border,
-            shape = RoundedCornerShape(8.dp),
+            shape = ArcadePixelShapeSmall,
             modifier = modifier,
         ) {
             CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
         }
     } else {
         Surface(
-            color = ObsidianVoid.copy(alpha = 0.92f),
+            color = ObsidianVoid.copy(alpha = 0.94f),
             border = border,
-            shape = RoundedCornerShape(8.dp),
+            shape = ArcadePixelShapeSmall,
             modifier = modifier,
         ) {
             CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
@@ -939,7 +945,7 @@ private fun CurrencyReadoutRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .padding(horizontal = 5.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -947,12 +953,13 @@ private fun CurrencyReadoutRow(
             imageVector = icon,
             contentDescription = label,
             tint = accent,
-            modifier = Modifier.size(13.dp),
+            modifier = Modifier.size(12.dp),
         )
         Spacer(modifier = Modifier.width(3.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.ExtraBold,
             color = TextPrimary,
             maxLines = 1,
@@ -969,29 +976,30 @@ private fun CommandCodexHeaderButton(
 ) {
     Surface(
         onClick = onClick,
-        color = if (active) CyberCyan.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.2.dp, if (active) CyberCyan else CyberCyan.copy(alpha = 0.6f)),
-        shape = RoundedCornerShape(10.dp),
+        color = if (active) ArcadeNeonCyan.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.5.dp, if (active) ArcadeNeonCyan else ArcadeNeonCyan.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
-            .heightIn(min = 42.dp)
+            .heightIn(min = 48.dp)
             .testTag("main_nav_open_combat_codex_button"),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.MenuBook,
                 contentDescription = "Open Combat Codex",
-                tint = CyberCyan,
-                modifier = Modifier.size(16.dp),
+                tint = ArcadeNeonCyan,
+                modifier = Modifier.size(15.dp),
             )
             Text(
                 text = "CODEX",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (active) TextPrimary else CyberCyan,
-                fontWeight = FontWeight.ExtraBold,
+                fontFamily = PixelifySansFamily,
+                fontSize = 11.sp,
+                color = if (active) TextPrimary else ArcadeNeonCyan,
+                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -1138,64 +1146,64 @@ private fun CommandConsoleNavKey(
         label = "navKeyTint",
     )
 
-    val shape = RoundedCornerShape(10.dp)
+    val shape = ArcadePixelShapeSmall
     val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = 50.dp)
             .clip(shape)
             .background(
                 brush = Brush.verticalGradient(
                     colors = if (item.selected) {
-                        listOf(containerColor, ObsidianVoid.copy(alpha = 0.92f))
+                        listOf(containerColor, ObsidianVoid.copy(alpha = 0.94f))
                     } else {
                         listOf(containerColor, CommandDeck)
                     },
                 ),
             )
             .border(
-                width = if (item.selected) 1.5.dp else 1.dp,
+                width = if (item.selected) 2.dp else 1.dp,
                 color = borderColor,
                 shape = shape,
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(color = MorphinGold),
+                indication = ripple(color = ArcadeNeonGold),
                 role = Role.Tab,
                 onClick = item.onClick,
             )
-            .padding(horizontal = if (dense) 2.dp else 4.dp, vertical = 6.dp)
+            .padding(horizontal = if (dense) 2.dp else 4.dp, vertical = 5.dp)
             .testTag("nav_tab_${item.tag}"),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            // Classic 90s Command Center backlit status LED bar above active icon
+            // Classic 90s Arcade cabinet backlit status LED strip
             Box(
                 modifier = Modifier
-                    .width(if (item.selected) 20.dp else 10.dp)
+                    .width(if (item.selected) 22.dp else 10.dp)
                     .height(2.5.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(if (item.selected) MorphinGold else MetallicChrome.copy(alpha = 0.45f)),
+                    .background(if (item.selected) ArcadeNeonGold else MetallicChrome.copy(alpha = 0.45f)),
             )
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.label,
                 tint = contentTint,
-                modifier = Modifier.size(if (ultraDense) 19.dp else if (dense) 20.dp else 21.dp),
+                modifier = Modifier.size(if (ultraDense) 18.dp else if (dense) 19.dp else 20.dp),
             )
             Text(
                 text = item.label.uppercase(),
-                fontSize = if (ultraDense) 7.5.sp else if (dense) 8.sp else 9.sp,
-                fontWeight = if (item.selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                fontFamily = PixelifySansFamily,
+                fontSize = if (ultraDense) 8.sp else if (dense) 8.5.sp else 9.5.sp,
+                fontWeight = if (item.selected) FontWeight.Bold else FontWeight.SemiBold,
                 color = contentTint,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
-                letterSpacing = if (ultraDense) 0.sp else if (dense) 0.15.sp else 0.4.sp,
+                letterSpacing = if (ultraDense) 0.sp else 0.2.sp,
             )
         }
     }
@@ -1210,18 +1218,18 @@ fun CommandCenterSnackbarHost(hostState: SnackbarHostState) {
         Snackbar(
             snackbarData = data,
             containerColor = MetallicGunmetal,
-            contentColor = MorphinGold,
+            contentColor = ArcadeNeonGold,
             actionColor = RangerYellow,
-            shape = RoundedCornerShape(10.dp),
+            shape = ArcadePixelShapeSmall,
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 6.dp)
-                .border(1.dp, MetallicChrome, RoundedCornerShape(10.dp)),
+                .border(2.dp, ArcadeNeonGold, ArcadePixelShapeSmall),
         )
     }
 }
 
 /**
- * Command Center themed sync error panel matching the black, yellow, and metallic gray console theme.
+ * Command Center themed sync error panel matching the 1990s arcade console theme.
  */
 @Composable
 fun CommandCenterErrorPanel(
@@ -1232,8 +1240,8 @@ fun CommandCenterErrorPanel(
 ) {
     Surface(
         color = MetallicGunmetal,
-        border = BorderStroke(1.5.dp, MorphinGold.copy(alpha = 0.8f)),
-        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(2.dp, ArcadeNeonGold.copy(alpha = 0.9f)),
+        shape = ArcadePixelShapeSmall,
         modifier = modifier
             .padding(24.dp)
             .fillMaxWidth(),

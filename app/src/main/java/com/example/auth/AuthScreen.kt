@@ -12,13 +12,14 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
@@ -28,13 +29,10 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsMma
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,13 +54,23 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ArcadePixelPanel
+import com.example.ui.components.ArcadeScanlineOverlay
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
+import com.example.ui.theme.PressStart2PFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextPrimary
@@ -102,12 +110,12 @@ fun AuthScreen(
             .background(ObsidianVoid),
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_hero_command_center),
-            contentDescription = "Command Center backdrop",
+            painter = painterResource(id = R.drawable.img_pixel_title_command_center),
+            contentDescription = "Command Center HD pixel-art backdrop",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(0.38f),
+                .alpha(0.45f),
         )
         Box(
             modifier = Modifier
@@ -115,60 +123,75 @@ fun AuthScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.65f),
+                            ObsidianVoid.copy(alpha = 0.68f),
                             ObsidianVoid.copy(alpha = 0.88f),
                             ObsidianVoid,
                         ),
                     ),
                 ),
         )
+        ArcadeScanlineOverlay(lineAlpha = 0.08f, spacingDp = 4.dp)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp)
+                .padding(horizontal = 20.dp, vertical = 18.dp)
                 .widthIn(max = 520.dp)
                 .align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = SteelSurface.copy(alpha = 0.9f),
-                    border = BorderStroke(2.dp, MorphinGold),
-                    modifier = Modifier.size(84.dp),
+                ArcadePixelPanel(
+                    borderColor = ArcadeNeonGold,
+                    backgroundColor = SteelSurface.copy(alpha = 0.92f),
+                    modifier = Modifier.size(76.dp),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Bolt,
                             contentDescription = "Morphin Grid Crest",
-                            tint = MorphinGold,
-                            modifier = Modifier.size(48.dp),
+                            tint = ArcadeNeonGold,
+                            modifier = Modifier.size(44.dp),
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(18.dp))
-                Text(
-                    text = "RANGER SAGA",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = TextPrimary,
-                    textAlign = TextAlign.Center,
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "RANGER SAGA",
+                        fontFamily = PressStart2PFamily,
+                        fontSize = 22.sp,
+                        letterSpacing = 1.4.sp,
+                        color = RangerCrimson,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.offset(x = 2.dp, y = 3.dp),
+                    )
+                    Text(
+                        text = "RANGER SAGA",
+                        fontFamily = PressStart2PFamily,
+                        fontSize = 22.sp,
+                        letterSpacing = 1.4.sp,
+                        color = ArcadeNeonGold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                ArcadePixelBadge(
+                    text = "1990s HD PIXEL-ART MORPHIN GRID RPG",
+                    accent = DragonEmerald,
+                    fontSize = 10.sp,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "TURN-BASED MORPHIN GRID RPG",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = DragonEmerald,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(
-                    text = "Assemble Rangers across eras, unleash signature Pair Combos, pilot Megazords, and coordinate Clan Zord Raids.",
+                    text = "Assemble Rangers across eras, unleash signature Pair Combos, pilot Megazords, and conquer Battle Towers & Special Ops.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -177,25 +200,25 @@ fun AuthScreen(
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FeatureBadgeRow(
                     icon = Icons.Filled.SportsMma,
                     tint = RangerCrimson,
-                    title = "Tactical Turn-Based & Combo Attacks",
-                    subtitle = "Physical, Melee, Special & 5 Pair Combo Finishers",
+                    title = "9-Stat Tactical Combat & 6 Archetypes",
+                    subtitle = "Melee, Ranged, Special/Grid & Signature Pair Combos",
                 )
                 FeatureBadgeRow(
                     icon = Icons.Filled.Shield,
                     tint = MorphinGold,
-                    title = "Collectible Zords & Kaiju Encounters",
-                    subtitle = "Pilot Zords with Physical Strikes, Beam Cannons & Finishers",
+                    title = "Collectible Zords & Rank-100 Megazords",
+                    subtitle = "Transformable Zords, Beam Cannons & Kaiju Finishers",
                 )
                 FeatureBadgeRow(
                     icon = Icons.Filled.Groups,
                     tint = DragonEmerald,
-                    title = "Character Events, Clans & Morphin Pass",
-                    subtitle = "Unlock seasonal Rangers, Clan Zord Raids & Supply Pods",
+                    title = "Events, Expeditions, Towers & Pass",
+                    subtitle = "Cloud sync & Global/Friends Leaderboards via Google Sign-In",
                 )
             }
 
@@ -204,9 +227,9 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (errorMessage != null) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = RangerCrimson.copy(alpha = 0.2f)),
-                        border = BorderStroke(1.dp, RangerCrimson),
+                    ArcadePixelPanel(
+                        borderColor = RangerCrimson,
+                        backgroundColor = RangerCrimson.copy(alpha = 0.22f),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp),
@@ -246,10 +269,11 @@ fun AuthScreen(
                         containerColor = RangerCrimson,
                         contentColor = Color.White,
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(2.dp, ArcadeNeonGold),
+                    shape = ArcadePixelShapeSmall,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .heightIn(min = 54.dp)
                         .testTag("google_sign_in_button"),
                 ) {
                     if (isLoading || isAutoChecking) {
@@ -266,8 +290,10 @@ fun AuthScreen(
                         )
                         Text(
                             text = "SIGN IN WITH GOOGLE TO MORPH",
-                            style = MaterialTheme.typography.labelLarge,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
                         )
                     }
                 }
@@ -276,15 +302,15 @@ fun AuthScreen(
                 OutlinedButton(
                     onClick = onPlayOffline,
                     enabled = !isLoading,
-                    border = BorderStroke(1.5.dp, CyberCyan),
+                    border = BorderStroke(2.dp, ArcadeNeonCyan),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = SteelSurface.copy(alpha = 0.85f),
-                        contentColor = CyberCyan,
+                        containerColor = ArcadePanelDeep.copy(alpha = 0.90f),
+                        contentColor = ArcadeNeonCyan,
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = ArcadePixelShapeSmall,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("play_offline_button"),
                 ) {
                     Icon(
@@ -293,15 +319,17 @@ fun AuthScreen(
                         modifier = Modifier.padding(end = 8.dp),
                     )
                     Text(
-                        text = "PLAY OFFLINE (NO SIGN-IN)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "PLAY OFFLINE (LOCAL SAVE)",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.8.sp,
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Offline mode saves Campaign, Character Events, Battle Pass & Roster progress locally on this device. Sign in anytime for Cloud Sync & Clans.",
+                    text = "Offline mode saves Campaign, Character Events, Battle Pass & Roster progress locally on this device. Sign in anytime for Cloud Sync & Leaderboards.",
                     style = MaterialTheme.typography.labelSmall,
                     color = TextSecondary,
                     textAlign = TextAlign.Center,
@@ -318,29 +346,38 @@ private fun FeatureBadgeRow(
     title: String,
     subtitle: String,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.85f)),
-        border = BorderStroke(1.dp, BorderSteel),
-        shape = RoundedCornerShape(12.dp),
+    ArcadePixelPanel(
+        borderColor = tint.copy(alpha = 0.72f),
+        backgroundColor = ArcadePanelDeep.copy(alpha = 0.90f),
+        showCornerRivets = false,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = tint.copy(alpha = 0.16f),
-                modifier = Modifier.size(40.dp),
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .background(tint.copy(alpha = 0.18f), ArcadePixelShapeSmall),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-                }
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
             }
             Column {
-                Text(text = title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                Text(
+                    text = title.uppercase(),
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
             }
         }
     }

@@ -830,7 +830,7 @@ class ExampleUnitTest {
 
         val eventDef = SpecialCampaignCatalog.inSpaceSilverEvent
         assertTrue(eventDef in SpecialCampaignCatalog.eventCampaigns)
-        assertEquals(R.drawable.img_event_in_space_silver_banner, eventDef.bannerRes)
+        assertEquals(R.drawable.img_pixel_events_banner, eventDef.bannerRes)
         assertEquals(BaseCharacterUnlockSpec(level = 1L, stars = 1L, startingShards = 0L), eventDef.baseUnlockSpec)
         assertEquals(eventDef, SpecialCampaignCatalog.findEventByFinalMissionId(SpecialCampaignCatalog.FINAL_UNLOCK_MISSION_ID))
         assertTrue(SpecialCampaignCatalog.FEATURED_RANGER_ID in SpecialCampaignCatalog.eventRangerIds)
@@ -1147,7 +1147,7 @@ class ExampleUnitTest {
 
         val ninjorEvent = SpecialCampaignCatalog.ninjorEvent
         assertTrue(ninjorEvent in SpecialCampaignCatalog.eventCampaigns)
-        assertEquals(R.drawable.img_event_ninjor_banner, ninjorEvent.bannerRes)
+        assertEquals(R.drawable.img_pixel_command_backdrop, ninjorEvent.bannerRes)
         assertEquals(3, ninjorEvent.chapter.missions.size)
 
         // Clearing Ninjor's final event stage unlocks strict Base Character (Lv.1 • 1★ • P0 • 0 shards)

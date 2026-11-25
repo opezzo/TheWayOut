@@ -1264,7 +1264,10 @@ enum class CodexCompletionFilter(val label: String) {
 }
 
 enum class CodexTab(val label: String) {
-    DOSSIERS("Dossiers"),
+    DOSSIERS("Enemies"),
+    RANGERS("Rangers"),
+    ZORDS("Zords"),
+    SYSTEMS("Systems"),
     FACTIONS("Factions"),
     MILESTONES("Milestones"),
 }

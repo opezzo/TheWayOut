@@ -48,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,10 +89,14 @@ fun LeaderboardScreen(
     onSetOptIn: (Boolean) -> Unit,
     onAddFriendUid: (String) -> Unit,
     onRemoveFriendUid: (String) -> Unit,
+    initialScope: LeaderboardScope = LeaderboardScope.GLOBAL,
 ) {
     BackHandler { onBack() }
 
-    var scope by rememberSaveable { mutableStateOf(LeaderboardScope.GLOBAL) }
+    var scope by rememberSaveable { mutableStateOf(initialScope) }
+    LaunchedEffect(initialScope) {
+        scope = initialScope
+    }
     var category by rememberSaveable { mutableStateOf(LeaderboardCategory.BATTLE_TOWER_SCORE) }
     var friendInput by rememberSaveable { mutableStateOf("") }
 

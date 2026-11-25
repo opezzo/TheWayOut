@@ -45,6 +45,7 @@ import com.example.model.CombatStats
 import com.example.model.MatchupResolution
 import com.example.model.MatchupVerdict
 import com.example.model.SupportKind
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -52,6 +53,7 @@ import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
 import com.example.ui.theme.SteelSurface
@@ -107,8 +109,8 @@ fun ArchetypePill(
     val bgColor = archetype.color.copy(alpha = 0.22f)
     Surface(
         color = bgColor,
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, borderColor),
+        shape = ArcadePixelShapeSmall,
+        border = BorderStroke(1.5.dp, borderColor),
     ) {
         Row(
             modifier = Modifier.padding(
@@ -168,8 +170,8 @@ fun ArchetypeMatchupChip(
     Surface(
         modifier = modifier.testTag("archetype_matchup_chip"),
         color = bg,
-        shape = RoundedCornerShape(6.dp),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+        shape = ArcadePixelShapeSmall,
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.85f)),
     ) {
         Text(
             text = label,
@@ -207,8 +209,8 @@ fun ArchetypeInspectionCard(
             .fillMaxWidth()
             .testTag("archetype_inspection_card"),
         color = SteelSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, priority.color.copy(alpha = 0.55f)),
+        shape = ArcadePixelShapeSmall,
+        border = BorderStroke(1.5.dp, priority.color.copy(alpha = 0.72f)),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -470,8 +472,8 @@ fun NineStatGridPanel(
                     }
                     Surface(
                         color = CommandDeck,
-                        border = BorderStroke(1.dp, borderAccent),
-                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.5.dp, borderAccent),
+                        shape = ArcadePixelShapeSmall,
                         modifier = Modifier.weight(1f),
                     ) {
                         Column(

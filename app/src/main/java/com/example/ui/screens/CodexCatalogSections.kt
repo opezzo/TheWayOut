@@ -1,0 +1,1014 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.ArchetypeCatalog
+import com.example.model.CombatArchetype
+import com.example.model.CombatStatType
+import com.example.model.ExpeditionShopCatalog
+import com.example.model.GameCatalog
+import com.example.model.OwnedZord
+import com.example.model.RangerDef
+import com.example.model.RangerNineStatCatalog
+import com.example.model.RangerSeason
+import com.example.model.SignatureWeaponCatalog
+import com.example.model.SpecialCampaignCatalog
+import com.example.model.SpecialOpsCatalog
+import com.example.model.StatusEffectType
+import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordCombinationDef
+import com.example.model.ZordDef
+import com.example.model.ZordNineStatCatalog
+import com.example.model.ZordTransformationCatalog
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ArcadePixelPanel
+import com.example.ui.components.ArcadeSectionHeader
+import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.NineStatGridPanel
+import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ZordPixelPortraitThumbnail
+import com.example.ui.hd2d.zordVisualFormFor
+import com.example.ui.theme.ArcadeCabinetDark
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonEmerald
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadeNeonMagenta
+import com.example.ui.theme.ArcadeNeonOrange
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeSmall
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+import com.example.viewmodel.GameDashboardData
+
+/**
+ * Live-synchronized Ranger Codex tab reading directly from [GameCatalog.rangers],
+ * [ArchetypeCatalog], [RangerNineStatCatalog], and [SignatureWeaponCatalog].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CodexRangersTab(
+    data: GameDashboardData,
+    modifier: Modifier = Modifier,
+) {
+    var query by remember { mutableStateOf("") }
+    var archetypeFilter by remember { mutableStateOf<CombatArchetype?>(null) }
+    var seasonFilter by remember { mutableStateOf<RangerSeason?>(null) }
+    var expandedRangerId by remember { mutableStateOf<String?>(null) }
+
+    val allRangers = remember { GameCatalog.rangers }
+    val ownedById = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
+
+    val filtered = remember(allRangers, query, archetypeFilter, seasonFilter) {
+        val q = query.trim().lowercase()
+        allRangers.filter { ranger ->
+            val profile = ArchetypeCatalog.profileForRanger(ranger.id)
+            val matchesQuery = q.isEmpty() ||
+                ranger.name.lowercase().contains(q) ||
+                ranger.title.lowercase().contains(q) ||
+                ranger.season.label.lowercase().contains(q) ||
+                profile.summaryLabel().lowercase().contains(q)
+            val matchesArch = archetypeFilter == null ||
+                profile.primary == archetypeFilter ||
+                profile.secondary == archetypeFilter
+            val matchesSeason = seasonFilter == null || seasonFilter in ranger.allSeasons
+            matchesQuery && matchesArch && matchesSeason
+        }
+    }
+
+    val unlockedCount = remember(allRangers, ownedById) {
+        allRangers.count { ownedById[it.id]?.unlocked == true }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("codex_rangers_tab"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "LIVE RANGER ARCHIVE • ${filtered.size}/${allRangers.size}",
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ArcadeNeonCyan,
+                )
+                ArcadePixelBadge(
+                    text = "$unlockedCount/${allRangers.size} RECRUITED",
+                    accent = ArcadeNeonGold,
+                )
+            }
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = {
+                    Text(
+                        text = "Search Ranger, title, season, or archetype...",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ArcadeNeonCyan) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Clear search", tint = TextSecondary)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = ArcadePixelShapeSmall,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ArcadeNeonCyan,
+                    unfocusedBorderColor = BorderSteel,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("codex_rangers_search"),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CodexCompactArcadeChip(
+                    label = "ALL ROLES",
+                    selected = archetypeFilter == null,
+                    accent = ArcadeNeonCyan,
+                    onClick = { archetypeFilter = null },
+                )
+                CombatArchetype.entries.forEach { arch ->
+                    CodexCompactArcadeChip(
+                        label = arch.displayName.uppercase(),
+                        selected = archetypeFilter == arch,
+                        accent = arch.color,
+                        onClick = { archetypeFilter = if (archetypeFilter == arch) null else arch },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                CodexCompactArcadeChip(
+                    label = "ALL SEASONS",
+                    selected = seasonFilter == null,
+                    accent = ArcadeNeonGold,
+                    onClick = { seasonFilter = null },
+                )
+                RangerSeason.entries.forEach { season ->
+                    CodexCompactArcadeChip(
+                        label = season.badgeCode,
+                        selected = seasonFilter == season,
+                        accent = season.accent,
+                        onClick = { seasonFilter = if (seasonFilter == season) null else season },
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("codex_rangers_list"),
+        ) {
+            items(filtered, key = { it.id }) { ranger ->
+                val owned = ownedById[ranger.id]
+                val unlocked = owned?.unlocked == true
+                val expanded = expandedRangerId == ranger.id
+                CodexRangerEntryCard(
+                    ranger = ranger,
+                    unlocked = unlocked,
+                    level = (owned?.level ?: 1L).toInt(),
+                    stars = (owned?.stars ?: 1L).toInt(),
+                    expanded = expanded,
+                    onToggleExpand = {
+                        expandedRangerId = if (expanded) null else ranger.id
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexRangerEntryCard(
+    ranger: RangerDef,
+    unlocked: Boolean,
+    level: Int,
+    stars: Int,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+) {
+    val archetypeProfile = remember(ranger.id) { ArchetypeCatalog.profileForRanger(ranger.id) }
+    val baseNineStats = remember(ranger.id) { RangerNineStatCatalog.baseStatsFor(ranger.id) }
+    val weapon = remember(ranger.id) { SignatureWeaponCatalog.weaponFor(ranger.id) }
+    val unlockSource = remember(ranger.id) { resolveRangerUnlockSource(ranger.id) }
+
+    ArcadePixelPanel(
+        borderColor = if (unlocked) ranger.color else BorderSteel,
+        backgroundColor = ArcadePanelDeep,
+        onClick = onToggleExpand,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("codex_ranger_${ranger.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                RangerPortraitThumbnail(
+                    rangerId = ranger.id,
+                    rangerName = ranger.name,
+                    accentColor = if (unlocked) ranger.color else BorderSteel,
+                    size = 54.dp,
+                    locked = !unlocked,
+                    fallbackDef = ranger,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = ranger.name,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        ArcadePixelBadge(
+                            text = ranger.season.badgeCode,
+                            accent = ranger.season.accent,
+                        )
+                    }
+                    Text(
+                        text = ranger.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ArchetypeBadgeRow(profile = archetypeProfile, compact = true)
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ArcadePixelBadge(
+                        text = if (unlocked) "LV.$level • ${stars}★" else "LOCKED",
+                        accent = if (unlocked) SuccessGreen else TextMuted,
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (expanded) "Collapse Ranger details" else "Expand Ranger details",
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "SOURCE: $unlockSource",
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ArcadeNeonGold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (expanded) {
+                NineStatGridPanel(
+                    stats = baseNineStats,
+                    profile = archetypeProfile,
+                )
+                Surface(
+                    color = ArcadeCabinetDark,
+                    border = BorderStroke(1.dp, weapon.accentColor.copy(alpha = 0.7f)),
+                    shape = ArcadePixelShapeSmall,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = "SIGNATURE WEAPON: ${weapon.name.uppercase()} (${weapon.archetype})",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = weapon.accentColor,
+                        )
+                        Text(
+                            text = "${weapon.passiveTitle} — ${weapon.passiveDescription}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CodexMovePill("PHYSICAL", ranger.physical.name, CyberCyan, Modifier.weight(1f))
+                    CodexMovePill("MELEE", ranger.melee.name, ArcadeNeonOrange, Modifier.weight(1f))
+                    CodexMovePill("SPECIAL", ranger.special.name, ArcadeNeonGold, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Live-synchronized Zord & Rank-100 Megazord Combination Codex tab.
+ * Reads strictly from [GameCatalog.zords], [ZordCombinationCatalog.allCombinations],
+ * [ZordTransformationCatalog], and [ZordNineStatCatalog].
+ */
+@Composable
+fun CodexZordsTab(
+    data: GameDashboardData,
+    modifier: Modifier = Modifier,
+) {
+    var expandedZordId by remember { mutableStateOf<String?>(null) }
+    val previewFormIds = remember { mutableStateMapOf<String, String>() }
+
+    val allZords = remember { GameCatalog.zords }
+    val ownedZordsById = remember(data.zords) { data.zords.associateBy { it.zordId } }
+    val combinations = remember { ZordCombinationCatalog.allCombinations }
+    val unlockedCount = remember(allZords, ownedZordsById) {
+        allZords.count { ownedZordsById[it.id]?.unlocked == true }
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("codex_zords_tab"),
+    ) {
+        item {
+            ArcadeSectionHeader(
+                title = "INDIVIDUAL ZORDS & MEGAZORDS",
+                accent = ArcadeNeonCyan,
+                trailingBadge = "$unlockedCount/${allZords.size} ASSEMBLED",
+            )
+        }
+
+        items(allZords, key = { it.id }) { zord ->
+            val owned = ownedZordsById[zord.id]
+            val unlocked = owned?.unlocked == true
+            val transformSpec = remember(zord.id) { ZordTransformationCatalog.specFor(zord.id) }
+            val activeFormId = previewFormIds[zord.id]
+                ?: owned?.selectedFormId?.takeIf { it.isNotBlank() }
+                ?: transformSpec?.defaultFormId.orEmpty()
+            val activeForm = transformSpec?.resolveForm(activeFormId)
+            val expanded = expandedZordId == zord.id
+
+            CodexZordEntryCard(
+                zord = zord,
+                unlocked = unlocked,
+                rank = (owned?.level ?: 1L).toInt(),
+                activeFormId = activeFormId,
+                activeFormLabel = activeForm?.displayName,
+                activeFormSummary = activeForm?.statSummaryText,
+                canToggleForm = transformSpec != null,
+                expanded = expanded,
+                onToggleForm = {
+                    if (transformSpec != null) {
+                        previewFormIds[zord.id] = transformSpec.nextFormAfter(activeFormId).formId
+                    }
+                },
+                onToggleExpand = {
+                    expandedZordId = if (expanded) null else zord.id
+                },
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.size(4.dp))
+            ArcadeSectionHeader(
+                title = "ESTABLISHED RANK-100 COMBINATIONS",
+                accent = ArcadeNeonGold,
+                trailingBadge = "${combinations.size} VERIFIED",
+            )
+        }
+
+        items(combinations, key = { it.id }) { combo ->
+            CodexCombinationCard(combo = combo, ownedZordsById = ownedZordsById)
+        }
+    }
+}
+
+@Composable
+private fun CodexZordEntryCard(
+    zord: ZordDef,
+    unlocked: Boolean,
+    rank: Int,
+    activeFormId: String,
+    activeFormLabel: String?,
+    activeFormSummary: String?,
+    canToggleForm: Boolean,
+    expanded: Boolean,
+    onToggleForm: () -> Unit,
+    onToggleExpand: () -> Unit,
+) {
+    val archetype = remember(zord.id) { ArchetypeCatalog.profileForZord(zord.id) }
+    val baseStats = remember(zord.id) { ZordNineStatCatalog.baseStatsFor(zord.id) }
+    val visualForm = remember(zord.id) { zordVisualFormFor(zord.id) }
+    val unlockSource = remember(zord.id) { resolveZordUnlockSource(zord.id) }
+    val isMegazord = zord.name.contains("Megazord", ignoreCase = true)
+
+    ArcadePixelPanel(
+        borderColor = if (isMegazord) ArcadeNeonGold else zord.color,
+        backgroundColor = ArcadePanelDeep,
+        onClick = onToggleExpand,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("codex_zord_${zord.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ZordPixelPortraitThumbnail(
+                    zordId = zord.id,
+                    zordName = zord.name,
+                    primaryColor = zord.color,
+                    accentColor = if (isMegazord) ArcadeNeonGold else zord.accentColor,
+                    formId = activeFormId,
+                    size = if (isMegazord) 64.dp else 56.dp,
+                    locked = !unlocked,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = zord.name,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        ArcadePixelBadge(
+                            text = zord.season.badgeCode,
+                            accent = zord.season.accent,
+                        )
+                    }
+                    Text(
+                        text = "${visualForm.name.replace('_', ' ')} • ${zord.role}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    ArchetypeBadgeRow(profile = archetype, compact = true)
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ArcadePixelBadge(
+                        text = if (unlocked) "RANK $rank" else "LOCKED",
+                        accent = if (unlocked) SuccessGreen else TextMuted,
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = if (expanded) "Collapse Zord details" else "Expand Zord details",
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Text(
+                text = "SOURCE: $unlockSource",
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ArcadeNeonGold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            if (canToggleForm && activeFormLabel != null) {
+                Surface(
+                    onClick = onToggleForm,
+                    color = ArcadeCabinetDark,
+                    border = BorderStroke(1.dp, ArcadeNeonCyan.copy(alpha = 0.8f)),
+                    shape = ArcadePixelShapeSmall,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("codex_zord_transform_${zord.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SwapHoriz,
+                            contentDescription = "Preview alternate Zord form",
+                            tint = ArcadeNeonCyan,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "TRANSFORMABLE FORM: ${activeFormLabel.uppercase()}",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcadeNeonCyan,
+                            )
+                            if (!activeFormSummary.isNullOrBlank()) {
+                                Text(
+                                    text = "$activeFormSummary • Tap to preview alternate form",
+                                    fontSize = 9.sp,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (expanded) {
+                NineStatGridPanel(stats = baseStats, profile = archetype)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CodexMovePill("STRIKE", zord.physicalStrike.name, DragonEmerald, Modifier.weight(1f))
+                    CodexMovePill("BEAM", zord.beamCannon.name, CyberCyan, Modifier.weight(1f))
+                    CodexMovePill("FINISHER", zord.finisher.name, MorphinGold, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexCombinationCard(
+    combo: ZordCombinationDef,
+    ownedZordsById: Map<String, OwnedZord>,
+) {
+    val reqNames = remember(combo.id) {
+        combo.requiredZordIds.map { id -> GameCatalog.getZord(id)?.name ?: id }
+    }
+    val isReady = remember(combo.id, ownedZordsById) {
+        combo.requiredZordIds.all { reqId ->
+            val owned = ownedZordsById[reqId]
+            owned?.unlocked == true && owned.level >= combo.requiredRank
+        }
+    }
+
+    ArcadePixelPanel(
+        borderColor = if (isReady) SuccessGreen else ArcadeNeonGold,
+        backgroundColor = ArcadePanelDeep,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("codex_combo_${combo.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ZordPixelPortraitThumbnail(
+                    zordId = combo.id,
+                    zordName = combo.name,
+                    primaryColor = combo.primaryColor,
+                    accentColor = combo.accentColor,
+                    size = 64.dp,
+                    locked = false,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = combo.name.uppercase(),
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcadeNeonGold,
+                    )
+                    Text(
+                        text = combo.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "REQUIRES: ${reqNames.joinToString(" + ")} (Rank ${combo.requiredRank})",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isReady) SuccessGreen else ArcadeNeonCyan,
+                    )
+                }
+            }
+            Text(
+                text = combo.loreNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary,
+            )
+            Text(
+                text = "FINISHER: ${combo.finisher.name} (${combo.finisher.multiplier}x) • HP x${combo.combinedHpMultiplier} • ATK x${combo.combinedAtkMultiplier} • DEF x${combo.combinedDefMultiplier}",
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = ArcadeNeonEmerald,
+            )
+        }
+    }
+}
+
+/**
+ * Live-synchronized Combat & Gameplay Systems Guide tab reflecting the exact
+ * Nine-Stat system, Six-Archetype wheel, Dual-Archetype secondary-only drawbacks,
+ * Status Effects, Special Ops, Expeditions, Events, and Battle Towers.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CodexSystemsGuideTab(
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("codex_systems_tab"),
+    ) {
+        // 1. Nine-Stat Combat System
+        item {
+            ArcadePixelPanel(
+                borderColor = ArcadeNeonCyan,
+                backgroundColor = ArcadePanelDeep,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    ArcadeSectionHeader(
+                        title = "NINE-STAT COMBAT ENGINE",
+                        accent = ArcadeNeonCyan,
+                        trailingBadge = "3 DAMAGE TYPES",
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        CombatStatType.entries.forEach { stat ->
+                            ArcadePixelBadge(
+                                text = "${stat.shortLabel} • ${stat.displayName.uppercase()}",
+                                accent = ArcadeNeonCyan,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "• MELEE DAMAGE: Attack (ATK) vs Defense (DEF)\n" +
+                            "• RANGED DAMAGE: Ranged Attack (R-ATK) vs Ranged Defense (R-DEF)\n" +
+                            "• SPECIAL / GRID DAMAGE: Special Attack (S-ATK) vs Special Defense (S-DEF)\n" +
+                            "• ACCURACY (ACC): Governs hit probability cleanly without inflating raw damage.\n" +
+                            "• SPEED (SPD): Governs combat tempo and turn-order queue priority.\n" +
+                            "• ADDITIVE MODIFIERS: Archetypes, passives, buffs, and form shifts stack additively.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+
+        // 2. Six-Archetype Wheel & Dual-Archetype Rule
+        item {
+            ArcadePixelPanel(
+                borderColor = ArcadeNeonGold,
+                backgroundColor = ArcadePanelDeep,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ArcadeSectionHeader(
+                        title = "SIX-ARCHETYPE WHEEL",
+                        accent = ArcadeNeonGold,
+                        trailingBadge = "VGD>CND>SNT>MRK>INF>ENG",
+                    )
+                    Surface(
+                        color = ArcadeCabinetDark,
+                        border = BorderStroke(1.dp, ArcadeNeonGold.copy(alpha = 0.7f)),
+                        shape = ArcadePixelShapeSmall,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "DUAL-ARCHETYPE RULE: Single-archetype units receive only their primary archetype's bonuses and drawback. Dual-archetype units gain bonuses from BOTH archetypes and receive drawbacks EXCLUSIVELY from their secondary archetype.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ArcadeNeonGold,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(8.dp),
+                        )
+                    }
+                    CombatArchetype.entries.forEach { arch ->
+                        Surface(
+                            color = ArcadeCabinetDark,
+                            border = BorderStroke(1.dp, arch.color.copy(alpha = 0.7f)),
+                            shape = ArcadePixelShapeSmall,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "${arch.displayName.uppercase()} [${arch.shortCode}]",
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = arch.color,
+                                    )
+                                    Text(
+                                        text = "BEATS ${arch.strongAgainst.shortCode} • WEAK TO ${arch.weakAgainst.shortCode}",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                Text(
+                                    text = "+${arch.positiveAlignment1.shortLabel}, +${arch.positiveAlignment2.shortLabel}  |  -${arch.negativeAlignment.shortLabel}  •  ${arch.roleSummary}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Status Effects & Qualitative Resistances
+        item {
+            ArcadePixelPanel(
+                borderColor = ArcadeNeonMagenta,
+                backgroundColor = ArcadePanelDeep,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    ArcadeSectionHeader(
+                        title = "STATUS EFFECTS & RESISTANCES",
+                        accent = ArcadeNeonMagenta,
+                        trailingBadge = "LOW TO VERY HIGH",
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StatusEffectType.entries.forEach { effect ->
+                            val effectAccent = when {
+                                effect.isBeneficial -> ArcadeNeonEmerald
+                                effect.isEnemyExclusive -> ArcadeNeonMagenta
+                                else -> ArcadeNeonOrange
+                            }
+                            ArcadePixelBadge(
+                                text = effect.label.uppercase(),
+                                accent = effectAccent,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Enemy dossiers display qualitative resistance ratings (Low to Very High) rather than raw percentages. Hidden weaknesses remain masked until you trigger and confirm them in battle.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
+
+        // 4. Active Game Modes & Currencies
+        item {
+            ArcadePixelPanel(
+                borderColor = ArcadeNeonEmerald,
+                backgroundColor = ArcadePanelDeep,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    ArcadeSectionHeader(
+                        title = "MODES, PASSES & CURRENCIES",
+                        accent = ArcadeNeonEmerald,
+                        trailingBadge = "LIVE SYNC",
+                    )
+                    Text(
+                        text = "• SPECIAL OPS (${SpecialOpsCatalog.WEEKLY_ACTIVE_MISSION_COUNT} weekly rotating ops from ${SpecialOpsCatalog.allRotatingOperations.size}-op pool): Earns Spec Ops Crystals (separate from Ranger Gems) for Green Samurai Ranger, Green Samurai Megazord, and Samurai Star Zord.\n" +
+                            "• EXPEDITIONS (Turbo Season): Free 500-Level Expedition Pass unlocking Turbo Rangers, Turbo Zords, Blue Senturion, and Expedition-exclusive Robo Racer Zord.\n" +
+                            "• BATTLE TOWERS: Standard, Advanced, and Expert climbing tracks awarding Tower Score, Shards, and Rank-100 progression resources.\n" +
+                            "• CHARACTER EVENTS & CRYSTAL TRIALS: Featured Ranger/Zord unlock campaigns plus 24 Color Crystal Trials.\n" +
+                            "• RANGER GEMS: Preserved across Supply Vault, Shop, and progression tracks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexCompactArcadeChip(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = if (selected) accent.copy(alpha = 0.24f) else ArcadeCabinetDark,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) accent else BorderSteel),
+        shape = ArcadePixelShapeSmall,
+        modifier = Modifier.heightIn(min = 34.dp),
+    ) {
+        Text(
+            text = label,
+            fontFamily = PixelifySansFamily,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) accent else TextSecondary,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun CodexMovePill(
+    tag: String,
+    moveName: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = ObsidianVoid,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(1.dp),
+        ) {
+            Text(
+                text = tag,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+            )
+            Text(
+                text = moveName,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+private fun resolveRangerUnlockSource(rangerId: String): String {
+    if (SpecialOpsCatalog.shopListings.any { it.targetId == rangerId }) {
+        return "Special Ops Shop (Spec Ops Crystals)"
+    }
+    SpecialCampaignCatalog.eventCampaigns.firstOrNull { it.featuredRangerId == rangerId }?.let {
+        return "Character Event • ${it.chapter.title}"
+    }
+    ExpeditionShopCatalog.allListings.firstOrNull { !it.isZord && it.targetId == rangerId }?.let { listing ->
+        return if (listing.requiresPassLevel500) {
+            "Expedition Pass Lv. 500 & Expedition Shop"
+        } else {
+            "Turbo Expeditions & Expedition Shop"
+        }
+    }
+    return "Supply Vault Pods, Story Campaign & Shard Missions"
+}
+
+private fun resolveZordUnlockSource(zordId: String): String {
+    if (zordId == "zord_robo_racer") {
+        return "Expedition Exclusive (Pass Lv. 500 & Expedition Shop)"
+    }
+    if (SpecialOpsCatalog.shopListings.any { it.targetId == zordId }) {
+        return "Special Ops Shop (Spec Ops Crystals)"
+    }
+    if (zordId == SpecialCampaignCatalog.WHITE_FALCON_ZORD_ID) {
+        return "Zord Unlock Event • White Falconzord Campaign"
+    }
+    if (ExpeditionShopCatalog.allListings.any { it.isZord && it.targetId == zordId }) {
+        return "Turbo Expeditions & Expedition Shop"
+    }
+    return "Zord Hangar Shards, Story Bosses & Battle Towers"
+}

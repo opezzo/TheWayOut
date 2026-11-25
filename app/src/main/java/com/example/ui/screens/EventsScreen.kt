@@ -288,10 +288,10 @@ private fun EventsHubHeroBanner(
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
         border = BorderStroke(
-            width = 1.5.dp,
+            width = 2.dp,
             brush = Brush.horizontalGradient(listOf(MorphinGold, MetallicChrome, CyberCyan)),
         ),
-        shape = RoundedCornerShape(18.dp),
+        shape = com.example.ui.theme.ArcadePixelShapeSmall,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("events_hub_banner_card"),
@@ -303,8 +303,8 @@ private fun EventsHubHeroBanner(
                     .aspectRatio(16f / 9f),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_events_hub_banner),
-                    contentDescription = "Command Center Character Unlock Events hub banner",
+                    painter = painterResource(id = R.drawable.img_pixel_events_banner),
+                    contentDescription = "Command Center HD pixel-art events hub banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )

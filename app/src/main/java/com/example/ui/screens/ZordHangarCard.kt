@@ -55,14 +55,21 @@ import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.model.ZordTransformationCatalog
+import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.NineStatGridPanel
+import com.example.ui.theme.ArcadeCabinetDark
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeMedium
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.SuccessGreen
@@ -129,10 +136,11 @@ fun ZordHangarCard(
         ZordTransformationCatalog.activeFormFor(def.id, owned)
     }
 
+    val isMegazord = def.name.contains("Megazord", ignoreCase = true)
     Card(
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(if (isActive) 2.dp else 1.2.dp, if (isActive) MorphinGold else def.color.copy(alpha = 0.6f)),
-        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
+        border = BorderStroke(if (isActive) 2.5.dp else 1.5.dp, if (isActive) ArcadeNeonGold else def.color.copy(alpha = 0.78f)),
+        shape = ArcadePixelShapeMedium,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("zord_hangar_card_${def.id}"),
@@ -141,35 +149,40 @@ fun ZordHangarCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Top Row: Animated Mecha Showcase + Identity + Equip Action
+            // Top Row: Animated HD Pixel Mecha Showcase + Identity + Equip Action
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    ObsidianVoid,
-                                    def.color.copy(alpha = 0.22f),
-                                    CommandDeck,
+                Surface(
+                    color = ArcadeCabinetDark,
+                    border = BorderStroke(1.5.dp, if (isMegazord) ArcadeNeonGold else def.color.copy(alpha = 0.8f)),
+                    shape = ArcadePixelShapeSmall,
+                    modifier = Modifier.size(if (isMegazord) 98.dp else 90.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        ObsidianVoid,
+                                        def.color.copy(alpha = 0.24f),
+                                        ArcadeCabinetDark,
+                                    ),
                                 ),
                             ),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    ZordArtPreview(
-                        zordId = def.id,
-                        zordName = def.name,
-                        primaryColor = def.color,
-                        accentColor = def.accentColor,
-                        formId = owned?.selectedFormId.orEmpty(),
-                        modifier = Modifier.size(88.dp),
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ZordArtPreview(
+                            zordId = def.id,
+                            zordName = def.name,
+                            primaryColor = def.color,
+                            accentColor = def.accentColor,
+                            formId = owned?.selectedFormId.orEmpty(),
+                            modifier = Modifier.size(if (isMegazord) 94.dp else 86.dp),
+                        )
+                    }
                 }
 
                 Column(
@@ -220,9 +233,10 @@ fun ZordHangarCard(
                     }
                     Text(
                         text = def.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 15.sp,
                         color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -265,7 +279,8 @@ fun ZordHangarCard(
                 if (unlocked) {
                     OutlinedButton(
                         onClick = onEquip,
-                        border = BorderStroke(1.2.dp, if (isActive) SuccessGreen else DragonEmerald),
+                        border = BorderStroke(1.5.dp, if (isActive) SuccessGreen else DragonEmerald),
+                        shape = ArcadePixelShapeSmall,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
@@ -273,24 +288,23 @@ fun ZordHangarCard(
                     ) {
                         Text(
                             text = if (isActive) "ACTIVE" else "EQUIP",
-                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 11.sp,
                             color = if (isActive) SuccessGreen else DragonEmerald,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
                 }
             }
 
-            // Rank 1..100 Progress Bar
+            // Rank 1..100 Segmented Arcade Progress Bar
             if (unlocked) {
-                LinearProgressIndicator(
-                    progress = { (level.toFloat() / ZordMasteryCatalog.MAX_ZORD_RANK.toFloat()).coerceIn(0f, 1f) },
-                    color = if (level >= ZordMasteryCatalog.MAX_ZORD_RANK) SuccessGreen else MorphinGold,
-                    trackColor = ObsidianVoid,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                ArcadeSegmentedBar(
+                    progress = (level.toFloat() / ZordMasteryCatalog.MAX_ZORD_RANK.toFloat()).coerceIn(0f, 1f),
+                    fillColor = if (level >= ZordMasteryCatalog.MAX_ZORD_RANK) SuccessGreen else ArcadeNeonGold,
+                    segments = 14,
+                    height = 7.dp,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 

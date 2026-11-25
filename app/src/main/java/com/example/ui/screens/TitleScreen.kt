@@ -22,12 +22,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
@@ -37,7 +37,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,7 +52,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -61,23 +59,33 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ArcadePixelPanel
+import com.example.ui.components.ArcadeScanlineOverlay
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePixelOutline
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
+import com.example.ui.theme.PressStart2PFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Futuristic Command Center Title Screen shown at launch before entering the main Command Hub.
- * Features animated holographic radar rings, Morphin Grid energy beams, scanlines,
- * bold RANGER SAGA emblem, and an accessible pulsing TAP TO PLAY trigger.
+ * 1990s HD Pixel-Art Arcade Title Screen shown at launch before entering the Command Hub.
+ * Features HD pixel Command Center artwork, stepped arcade radar/particles, CRT scanlines,
+ * retro arcade marquee logo, and blinking PRESS START / TAP TO PLAY trigger.
  */
 @Composable
 fun TitleScreen(
@@ -93,7 +101,7 @@ fun TitleScreen(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7600, easing = LinearEasing),
+            animation = tween(durationMillis = 7200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "radarPhase",
@@ -102,16 +110,16 @@ fun TitleScreen(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3800, easing = LinearEasing),
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "scanlinePhase",
     )
     val ctaPulse by transition.animateFloat(
-        initialValue = 0.55f,
+        initialValue = 0.50f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "ctaPulse",
@@ -132,222 +140,216 @@ fun TitleScreen(
             )
             .testTag("title_screen_root"),
     ) {
-        // 1. High-Res 9:16 Command Center Illustration Backdrop
+        // 1. HD 32-Bit Pixel-Art Command Center Backdrop
         Image(
-            painter = painterResource(id = R.drawable.img_title_command_center),
-            contentDescription = "Command Center holographic bridge",
+            painter = painterResource(id = R.drawable.img_pixel_title_command_center),
+            contentDescription = "Command Center HD pixel-art bridge",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
 
-        // 2. Dramatic Depth Vignette for Crisp Typography Contrast
+        // 2. High-Contrast Arcade Vignette for Crisp Marquee Readability
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to ObsidianVoid.copy(alpha = 0.72f),
-                            0.26f to ObsidianVoid.copy(alpha = 0.24f),
-                            0.55f to ObsidianVoid.copy(alpha = 0.18f),
-                            0.78f to ObsidianVoid.copy(alpha = 0.74f),
-                            1.0f to ObsidianVoid.copy(alpha = 0.94f),
+                            0.0f to ObsidianVoid.copy(alpha = 0.78f),
+                            0.28f to ObsidianVoid.copy(alpha = 0.28f),
+                            0.55f to ObsidianVoid.copy(alpha = 0.22f),
+                            0.78f to ObsidianVoid.copy(alpha = 0.78f),
+                            1.0f to ObsidianVoid.copy(alpha = 0.96f),
                         ),
                     ),
                 ),
         )
 
-        // 3. Animated Holographic Radar Rings, Morphin Light Beams & Sweeping Scanlines
+        // 3. Stepped Pixel-Art Radar Overlay, Neon Spark Squares & Arcade Corner Frame
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val globeCenter = Offset(w * 0.5f, h * 0.30f)
-            val baseR = min(w, h) * 0.30f
+            val px = 4.dp.toPx()
+            val globeCenter = Offset(w * 0.5f, h * 0.31f)
+            val baseR = min(w, h) * 0.29f
 
-            // Volumetric Morphin Grid Glow Halo
+            // Pixel-snapped holographic Morphin Grid glow
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        CyberCyan.copy(alpha = 0.24f * ctaPulse),
-                        MorphinGold.copy(alpha = 0.10f),
+                        ArcadeNeonCyan.copy(alpha = 0.22f * ctaPulse),
+                        ArcadeNeonGold.copy(alpha = 0.10f),
                         Color.Transparent,
                     ),
                     center = globeCenter,
-                    radius = baseR * 1.65f,
+                    radius = baseR * 1.55f,
                 ),
-                radius = baseR * 1.65f,
+                radius = baseR * 1.55f,
                 center = globeCenter,
             )
 
-            // Concentric Rotating Holographic Radar Rings
+            // Concentric retro arcade target rings
             drawCircle(
-                color = CyberCyan.copy(alpha = 0.42f),
+                color = ArcadeNeonCyan.copy(alpha = 0.48f),
                 radius = baseR * 0.94f,
                 center = globeCenter,
-                style = Stroke(width = 1.8f),
+                style = Stroke(width = 2.dp.toPx()),
             )
             drawCircle(
-                color = MorphinGold.copy(alpha = 0.34f),
+                color = ArcadeNeonGold.copy(alpha = 0.40f),
                 radius = baseR * 1.12f,
                 center = globeCenter,
-                style = Stroke(width = 1.4f),
+                style = Stroke(width = 1.5.dp.toPx()),
             )
 
-            // Rotating Orbital Nodes on Outer Ring
+            // Rotating pixel-square orbital nodes
             for (i in 0 until 6) {
                 val angle = radarPhase + i * (PI / 3.0).toFloat()
-                val rx = globeCenter.x + cos(angle) * baseR * 1.12f
-                val ry = globeCenter.y + sin(angle) * baseR * 1.12f
-                drawCircle(
-                    color = if (i % 2 == 0) MorphinGold else CyberCyan,
-                    radius = if (i % 2 == 0) 4.2f else 3.2f,
-                    center = Offset(rx, ry),
+                val rx = floor((globeCenter.x + cos(angle) * baseR * 1.12f) / px) * px
+                val ry = floor((globeCenter.y + sin(angle) * baseR * 1.12f) / px) * px
+                drawRect(
+                    color = ArcadePixelOutline,
+                    topLeft = Offset(rx - px, ry - px),
+                    size = Size(px * 2.5f, px * 2.5f),
+                )
+                drawRect(
+                    color = if (i % 2 == 0) ArcadeNeonGold else ArcadeNeonCyan,
+                    topLeft = Offset(rx - px * 0.6f, ry - px * 0.6f),
+                    size = Size(px * 1.6f, px * 1.6f),
                 )
             }
 
-            // Counter-rotating Inner Radar Arc Ticks
-            for (i in 0 until 8) {
-                val angle = -radarPhase * 1.3f + i * (PI / 4.0).toFloat()
-                val sx = globeCenter.x + cos(angle) * baseR * 0.88f
-                val sy = globeCenter.y + sin(angle) * baseR * 0.88f
-                val ex = globeCenter.x + cos(angle) * baseR * 1.00f
-                val ey = globeCenter.y + sin(angle) * baseR * 1.00f
-                drawLine(
-                    color = CyberCyan.copy(alpha = 0.55f),
-                    start = Offset(sx, sy),
-                    end = Offset(ex, ey),
-                    strokeWidth = 2f,
-                )
-            }
-
-            // Sweeping Horizontal Holographic Scanline
-            val scanY = h * scanlinePhase
+            // Sweeping horizontal arcade CRT beam
+            val scanY = floor((h * scanlinePhase) / px) * px
             drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        CyberCyan.copy(alpha = 0.14f),
-                        Color.Transparent,
-                    ),
-                    startY = scanY - 26f,
-                    endY = scanY + 26f,
-                ),
-                topLeft = Offset(0f, scanY - 26f),
-                size = Size(w, 52f),
+                color = ArcadeNeonCyan.copy(alpha = 0.12f),
+                topLeft = Offset(0f, scanY),
+                size = Size(w, px * 2f),
             )
 
-            // Ambient Twinkling Command Console Particles
+            // Rising pixel energy squares
             val particles = listOf(
-                Triple(0.14f, 0.22f, 0.0f),
-                Triple(0.86f, 0.20f, 0.3f),
-                Triple(0.18f, 0.62f, 0.6f),
-                Triple(0.82f, 0.58f, 0.8f),
-                Triple(0.28f, 0.44f, 0.45f),
-                Triple(0.74f, 0.41f, 0.15f),
+                Triple(0.14f, 0.24f, 0.0f),
+                Triple(0.86f, 0.22f, 0.3f),
+                Triple(0.16f, 0.64f, 0.6f),
+                Triple(0.84f, 0.60f, 0.8f),
+                Triple(0.28f, 0.45f, 0.45f),
+                Triple(0.74f, 0.42f, 0.15f),
             )
             particles.forEach { (fx, fy, offset) ->
                 val p = (scanlinePhase + offset) % 1f
-                val alpha = sin(p * PI).toFloat().coerceIn(0f, 1f) * 0.72f
-                drawCircle(
-                    color = if (offset > 0.4f) MorphinGold.copy(alpha = alpha) else CyberCyan.copy(alpha = alpha),
-                    radius = 3.5f,
-                    center = Offset(w * fx, h * fy - p * 18f),
+                val alpha = sin(p * PI).toFloat().coerceIn(0f, 1f) * 0.85f
+                val sx = floor((w * fx) / px) * px
+                val sy = floor((h * fy - p * 22f) / px) * px
+                drawRect(
+                    color = if (offset > 0.4f) ArcadeNeonGold.copy(alpha = alpha) else ArcadeNeonCyan.copy(alpha = alpha),
+                    topLeft = Offset(sx, sy),
+                    size = Size(px * 1.4f, px * 1.4f),
                 )
             }
 
-            // Sleek HUD Corner Frame Brackets
-            val pad = 26f
-            val len = 30f
-            val bracketColor = CyberCyan.copy(alpha = 0.55f)
-            drawLine(bracketColor, Offset(pad, pad), Offset(pad + len, pad), 2.5f)
-            drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + len), 2.5f)
-            drawLine(bracketColor, Offset(w - pad, pad), Offset(w - pad - len, pad), 2.5f)
-            drawLine(bracketColor, Offset(w - pad, pad), Offset(w - pad, pad + len), 2.5f)
+            // Classic 1990s Arcade Corner Brackets
+            val pad = 18.dp.toPx()
+            val len = 24.dp.toPx()
+            val thick = 3.dp.toPx()
+            val bracketColor = ArcadeNeonCyan.copy(alpha = 0.72f)
+            drawRect(bracketColor, Offset(pad, pad), Size(len, thick))
+            drawRect(bracketColor, Offset(pad, pad), Size(thick, len))
+            drawRect(bracketColor, Offset(w - pad - len, pad), Size(len, thick))
+            drawRect(bracketColor, Offset(w - pad - thick, pad), Size(thick, len))
         }
 
-        // 4. Foreground Title Emblem & Interactive TAP TO PLAY Deck
+        ArcadeScanlineOverlay(lineAlpha = 0.08f, spacingDp = 4.dp)
+
+        // 4. Foreground Retro Arcade Title Marquee & Blinking TAP TO PLAY Deck
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 22.dp),
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Upper-Center: Bold RANGER SAGA Title Emblem
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(top = 14.dp),
             ) {
-                Surface(
-                    color = ObsidianVoid.copy(alpha = 0.80f),
-                    border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.85f)),
-                    shape = RoundedCornerShape(999.dp),
+                ArcadePixelPanel(
+                    borderColor = ArcadeNeonCyan,
+                    backgroundColor = ObsidianVoid.copy(alpha = 0.88f),
+                    showCornerRivets = false,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Bolt,
                             contentDescription = null,
-                            tint = MorphinGold,
+                            tint = ArcadeNeonGold,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "COMMAND CENTER UPLINK ONLINE",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.4.sp,
-                            color = CyberCyan,
+                            text = "1P COMMAND CENTER • UPLINK ONLINE",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.1.sp,
+                            color = ArcadeNeonCyan,
                         )
                     }
                 }
 
-                // Metallic Morphin Lightning Crest
-                Canvas(modifier = Modifier.size(44.dp)) {
+                // Pixel-Edged Morphin Lightning Crest
+                Canvas(modifier = Modifier.size(46.dp)) {
                     val bolt = Path().apply {
                         moveTo(size.width * 0.58f, 0f)
-                        lineTo(size.width * 0.20f, size.height * 0.54f)
+                        lineTo(size.width * 0.18f, size.height * 0.54f)
                         lineTo(size.width * 0.48f, size.height * 0.54f)
-                        lineTo(size.width * 0.36f, size.height)
-                        lineTo(size.width * 0.82f, size.height * 0.42f)
-                        lineTo(size.width * 0.54f, size.height * 0.42f)
+                        lineTo(size.width * 0.34f, size.height)
+                        lineTo(size.width * 0.84f, size.height * 0.40f)
+                        lineTo(size.width * 0.54f, size.height * 0.40f)
                         close()
                     }
-                    drawPath(bolt, color = MorphinGold)
-                    drawPath(bolt, color = Color.White.copy(alpha = 0.8f), style = Stroke(width = 1.8f))
+                    drawPath(bolt, color = ArcadePixelOutline, style = Stroke(width = 6f))
+                    drawPath(bolt, color = ArcadeNeonGold)
+                    drawPath(bolt, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 1.6f))
                 }
 
-                Text(
-                    text = "RANGER SAGA",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.8.sp,
-                    color = TextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("title_screen_logo"),
-                )
-
-                Surface(
-                    color = RangerCrimson.copy(alpha = 0.88f),
-                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.85f)),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
+                // Classic Arcade Layered Shadow Title Logo
+                Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = "MORPHIN GRID • TACTICAL 6v6 RPG",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.6.sp,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        text = "RANGER SAGA",
+                        fontFamily = PressStart2PFamily,
+                        fontSize = 24.sp,
+                        letterSpacing = 1.5.sp,
+                        color = RangerCrimson,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.offset(x = 3.dp, y = 4.dp),
+                    )
+                    Text(
+                        text = "RANGER SAGA",
+                        fontFamily = PressStart2PFamily,
+                        fontSize = 24.sp,
+                        letterSpacing = 1.5.sp,
+                        color = ArcadeNeonGold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("title_screen_logo"),
                     )
                 }
+
+                ArcadePixelBadge(
+                    text = "HD PIXEL ARCADE • 6v6 MORPHIN GRID RPG",
+                    accent = ArcadeNeonGold,
+                    backgroundColor = RangerCrimson.copy(alpha = 0.92f),
+                    textColor = Color.White,
+                    fontSize = 10.sp,
+                )
             }
 
-            // Lower-Center: Pulsing TAP TO PLAY CTA & Initialization Status
+            // Lower-Center: Blinking Arcade PRESS START / TAP TO PLAY Trigger
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -357,10 +359,9 @@ fun TitleScreen(
                     .padding(bottom = 14.dp),
             ) {
                 if (errorMessage != null) {
-                    Surface(
-                        color = SteelSurface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.2.dp, RangerCrimson),
-                        shape = RoundedCornerShape(14.dp),
+                    ArcadePixelPanel(
+                        borderColor = RangerCrimson,
+                        backgroundColor = SteelSurface.copy(alpha = 0.95f),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
@@ -382,6 +383,7 @@ fun TitleScreen(
                                     Button(
                                         onClick = onRetryInit,
                                         colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
+                                        shape = ArcadePixelShapeSmall,
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
@@ -392,7 +394,8 @@ fun TitleScreen(
                                 if (onSwitchOffline != null) {
                                     OutlinedButton(
                                         onClick = onSwitchOffline,
-                                        border = BorderStroke(1.dp, MorphinGold),
+                                        border = BorderStroke(1.5.dp, MorphinGold),
+                                        shape = ArcadePixelShapeSmall,
                                         modifier = Modifier
                                             .weight(1f)
                                             .heightIn(min = 48.dp),
@@ -404,12 +407,10 @@ fun TitleScreen(
                         }
                     }
                 } else {
-                    Surface(
+                    ArcadePixelPanel(
+                        borderColor = ArcadeNeonGold.copy(alpha = ctaPulse),
+                        backgroundColor = ObsidianVoid.copy(alpha = 0.90f),
                         onClick = { if (!isInitializing) onTapToPlay() },
-                        enabled = !isInitializing,
-                        color = ObsidianVoid.copy(alpha = 0.86f),
-                        border = BorderStroke(2.dp, MorphinGold.copy(alpha = ctaPulse)),
-                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
@@ -431,32 +432,31 @@ fun TitleScreen(
                         ) {
                             if (isInitializing) {
                                 CircularProgressIndicator(
-                                    color = CyberCyan,
+                                    color = ArcadeNeonCyan,
                                     strokeWidth = 2.5.dp,
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "INITIALIZING COMMAND GRID...",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.4.sp,
-                                    color = CyberCyan,
+                                    text = "BOOTING GRID OS...",
+                                    fontFamily = PressStart2PFamily,
+                                    fontSize = 11.sp,
+                                    color = ArcadeNeonCyan,
                                 )
                             } else {
                                 Icon(
                                     imageVector = Icons.Filled.PlayArrow,
                                     contentDescription = null,
-                                    tint = MorphinGold.copy(alpha = ctaPulse),
+                                    tint = ArcadeNeonGold.copy(alpha = ctaPulse),
                                     modifier = Modifier.size(24.dp),
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "TAP TO PLAY",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 2.2.sp,
-                                    color = MorphinGold.copy(alpha = ctaPulse),
+                                    text = "PRESS START",
+                                    fontFamily = PressStart2PFamily,
+                                    fontSize = 14.sp,
+                                    letterSpacing = 1.4.sp,
+                                    color = ArcadeNeonGold.copy(alpha = ctaPulse),
                                 )
                             }
                         }
@@ -464,11 +464,13 @@ fun TitleScreen(
 
                     Text(
                         text = if (isInitializing) {
-                            "Syncing Rangers, Zords & Battle Tower telemetry"
+                            "SYNCING RANGERS, ZORDS & BATTLE TOWER TELEMETRY..."
                         } else {
-                            "Tap anywhere to enter the Command Center"
+                            "TAP ANYWHERE TO ENTER COMMAND CENTER"
                         },
-                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                         color = if (isInitializing) DragonEmerald else TextSecondary,
                         textAlign = TextAlign.Center,
                     )

@@ -39,10 +39,12 @@ import androidx.compose.ui.unit.sp
 import com.example.model.GameCatalog
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.ShadowViolet
 import kotlin.math.PI
 import kotlin.math.cos
@@ -99,11 +101,11 @@ fun VictoryPresentationCard(
             .fillMaxWidth()
             .testTag("victory_presentation_card"),
         color = ObsidianVoid,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.85f)),
+        shape = ArcadePixelShapeSmall,
+        border = BorderStroke(2.dp, accentColor.copy(alpha = 0.90f)),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Banner Header
+            // Top Arcade Banner Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -113,20 +115,22 @@ fun VictoryPresentationCard(
             ) {
                 Text(
                     text = spec.formationLabel.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
                     color = accentColor,
                 )
                 Surface(
-                    color = accentColor.copy(alpha = 0.18f),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f)),
+                    color = accentColor.copy(alpha = 0.20f),
+                    shape = ArcadePixelShapeSmall,
+                    border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.75f)),
                 ) {
                     Text(
                         text = spec.difficultyTier.label.uppercase(),
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
                 }

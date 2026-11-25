@@ -20,15 +20,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,8 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -55,11 +50,21 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.PlayerProfile
 import com.example.model.StoryEpisodeDef
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ArcadePixelPanel
+import com.example.ui.components.ArcadeScanlineOverlay
+import com.example.ui.components.ArcadeSegmentedBar
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelOutline
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.SteelSurface
@@ -68,18 +73,19 @@ import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.sin
 
 /**
- * Full-bleed living Command Center interior backdrop with pulsing plasma tube light,
- * rising Morphin Grid energy motes, blinking console indicators, and retro CRT scanlines.
+ * Full-bleed HD 32-bit pixel-art Command Center backdrop with pulsing plasma conduits,
+ * rising pixel-snapped Morphin Grid motes, blinking arcade console LEDs, and subtle CRT scanlines.
  */
 @Composable
 fun CommandCenterLiveBackdrop(modifier: Modifier = Modifier) {
     val transition = rememberInfiniteTransition(label = "commandCenterAlive")
     val pillarPulse by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.72f,
+        initialValue = 0.24f,
+        targetValue = 0.68f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -107,95 +113,86 @@ fun CommandCenterLiveBackdrop(modifier: Modifier = Modifier) {
 
     Box(modifier = modifier.fillMaxSize()) {
         Image(
-            painter = painterResource(id = R.drawable.img_command_center_interior),
-            contentDescription = "Command Center Interior",
+            painter = painterResource(id = R.drawable.img_pixel_command_backdrop),
+            contentDescription = "Command Center HD Pixel Interior",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Atmospheric readability gradient preserving the glowing plasma tube & Viewing Globe
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to ObsidianVoid.copy(alpha = 0.42f),
-                            0.35f to ObsidianVoid.copy(alpha = 0.56f),
-                            0.72f to ObsidianVoid.copy(alpha = 0.76f),
-                            1.0f to ObsidianVoid.copy(alpha = 0.90f),
+                            0.0f to ObsidianVoid.copy(alpha = 0.50f),
+                            0.35f to ObsidianVoid.copy(alpha = 0.64f),
+                            0.72f to ObsidianVoid.copy(alpha = 0.80f),
+                            1.0f to ObsidianVoid.copy(alpha = 0.92f),
                         ),
                     ),
                 ),
         )
 
-        // Living animated energy pillar shimmer, floating motes, and twinkling console LEDs
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val px = 3.dp.toPx()
 
-            // Pulsing energy aura around central plasma pillar
+            // Pulsing central neon Morphin aura
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        MorphinGold.copy(alpha = 0.20f * pillarPulse),
-                        DragonEmerald.copy(alpha = 0.14f * pillarPulse),
+                        ArcadeNeonCyan.copy(alpha = 0.16f * pillarPulse),
+                        ArcadeNeonGold.copy(alpha = 0.10f * pillarPulse),
                         Color.Transparent,
                     ),
-                    center = Offset(w * 0.50f, h * 0.24f),
+                    center = Offset(w * 0.50f, h * 0.22f),
                     radius = w * 0.65f,
                 ),
             )
 
-            // Subtle horizontal Command Center monitor scanlines
-            var y = 0f
-            while (y < h) {
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.08f),
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1f,
-                )
-                y += 10f
-            }
-
-            // Rising Morphin Grid energy motes floating inside the Command Center
-            for (i in 0 until 16) {
+            // Pixel-snapped rising Morphin Grid energy squares
+            for (i in 0 until 14) {
                 val seedX = ((i * 67 + 23) % 100) / 100f
-                val progress = (motePhase + i * 0.0625f) % 1f
-                val mx = w * seedX + sin(progress * PI * 2.0 + i).toFloat() * 14f
-                val my = h * (1f - progress)
-                val alpha = sin(progress * PI).toFloat().coerceIn(0f, 1f) * 0.65f
+                val progress = (motePhase + i * 0.071f) % 1f
+                val rawX = w * seedX + sin(progress * PI * 2.0 + i).toFloat() * 10f
+                val rawY = h * (1f - progress)
+                val sx = floor(rawX / px) * px
+                val sy = floor(rawY / px) * px
+                val alpha = sin(progress * PI).toFloat().coerceIn(0f, 1f) * 0.62f
                 val moteColor = when (i % 3) {
-                    0 -> MorphinGold
-                    1 -> DragonEmerald
-                    else -> RangerYellow
+                    0 -> ArcadeNeonGold
+                    1 -> ArcadeNeonCyan
+                    else -> DragonEmerald
                 }
-                drawCircle(
+                drawRect(
                     color = moteColor.copy(alpha = alpha),
-                    radius = 2.5f + (i % 3) * 1.3f,
-                    center = Offset(mx, my),
+                    topLeft = Offset(sx, sy),
+                    size = Size(px * 1.4f, px * 1.4f),
                 )
             }
 
-            // Twinkling retro console LEDs near bottom console perimeter
-            val ledColors = listOf(RangerCrimson, MorphinGold, DragonEmerald, RangerYellow)
+            // Twinkling square arcade LEDs along perimeter
+            val ledColors = listOf(RangerCrimson, ArcadeNeonGold, DragonEmerald, ArcadeNeonCyan)
             for (i in 0 until 8) {
-                val lx = w * (0.10f + i * 0.115f)
-                val ly = h * (0.86f + (i % 2) * 0.03f)
+                val lx = floor((w * (0.08f + i * 0.12f)) / px) * px
+                val ly = floor((h * (0.88f + (i % 2) * 0.025f)) / px) * px
                 val on = ((blinkPhase * 8f).toInt() + i) % 3 != 0
-                drawCircle(
-                    color = ledColors[i % ledColors.size].copy(alpha = if (on) 0.72f else 0.15f),
-                    radius = 4f,
-                    center = Offset(lx, ly),
+                drawRect(
+                    color = ledColors[i % ledColors.size].copy(alpha = if (on) 0.72f else 0.14f),
+                    topLeft = Offset(lx, ly),
+                    size = Size(px * 1.6f, px * 1.6f),
                 )
             }
         }
+
+        ArcadeScanlineOverlay(lineAlpha = 0.06f, spacingDp = 4.dp)
     }
 }
 
 /**
- * Interactive Command Center Console Card featuring an animated Viewing Globe radar sweep,
+ * Interactive Command Center Console Card featuring an animated pixel-art Viewing Globe radar sweep,
  * live rotating Zordon/Alpha telemetry feed, blinking status lights, and Commander rank bar.
  */
 @Composable
@@ -211,7 +208,7 @@ fun LiveViewingGlobeConsole(
             "ALPHA 5: Morphin Grid harmonics at 99.8% — ready to teleport!",
             "VIEWING GLOBE: Tracking seismic spike in ${currentEpisode.title}",
             "ZORD HANGAR: $activeZordName reactor core idling at peak charge",
-            if (activeClanName != null) "CLAN LINK: [$activeClanName] War Room relay online" else "COMMAND LINK: Join a Clan to activate shared Clan Zord",
+            if (activeClanName != null) "CLAN LINK: [$activeClanName] War Room relay online" else "COMMAND LINK: Expeditions & Battle Towers active",
             "SUPPLY TELEPORT: ${profile.supplyKeys} Supply Pod keys ready in Vault",
         )
     }
@@ -244,20 +241,18 @@ fun LiveViewingGlobeConsole(
         label = "blipPulse",
     )
 
-    Surface(
-        color = CommandDeck.copy(alpha = 0.84f),
-        border = BorderStroke(1.5.dp, MorphinGold.copy(alpha = 0.75f)),
-        shape = RoundedCornerShape(18.dp),
+    ArcadePixelPanel(
+        borderColor = ArcadeNeonGold.copy(alpha = 0.85f),
+        backgroundColor = ArcadePanelDeep.copy(alpha = 0.90f),
+        onClick = { feedIndex = (feedIndex + 1) % ambientFeed.size },
         modifier = modifier
             .fillMaxWidth()
-            .clickable { feedIndex = (feedIndex + 1) % ambientFeed.size }
             .testTag("command_center_live_console"),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Top Live Telemetry Strip: Blinking Command Center LEDs
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -270,29 +265,28 @@ fun LiveViewingGlobeConsole(
                     Box(
                         modifier = Modifier
                             .size(8.dp)
-                            .clip(CircleShape)
                             .background(DragonEmerald.copy(alpha = blipPulse)),
                     )
                     Text(
                         text = "COMMAND CENTER • LIVE BRIDGE",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
                         color = DragonEmerald,
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     ConsoleStatusLed("GRID", DragonEmerald, blipPulse > 0.35f)
                     ConsoleStatusLed("ZORD", MorphinGold, blipPulse < 0.85f)
                     ConsoleStatusLed("ALERT", RangerCrimson, blipPulse > 0.55f)
                 }
             }
 
-            // Main Console Row: Commander Identity + Live Animated Viewing Globe Radar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -300,20 +294,14 @@ fun LiveViewingGlobeConsole(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Surface(
-                            color = RangerCrimson,
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = "LV.${profile.level} COMMANDER",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
+                        ArcadePixelBadge(
+                            text = "LV.${profile.level} CMD",
+                            accent = RangerCrimson,
+                            backgroundColor = RangerCrimson,
+                            textColor = Color.White,
+                        )
                         Text(
                             text = "${profile.completedMissions} OPS CLEARED",
                             style = MaterialTheme.typography.labelMedium,
@@ -328,14 +316,11 @@ fun LiveViewingGlobeConsole(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    LinearProgressIndicator(
-                        progress = { (profile.xp.toFloat() / 200f).coerceIn(0f, 1f) },
-                        color = MorphinGold,
-                        trackColor = ObsidianVoid,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                    ArcadeSegmentedBar(
+                        progress = (profile.xp.toFloat() / 200f).coerceIn(0f, 1f),
+                        fillColor = MorphinGold,
+                        segments = 12,
+                        height = 8.dp,
                     )
                     Text(
                         text = "XP ${profile.xp}/200 • Missions Cleared: ${profile.completedMissions}",
@@ -344,53 +329,44 @@ fun LiveViewingGlobeConsole(
                     )
                 }
 
-                // Live Animated Viewing Globe Radar
                 Box(
                     modifier = Modifier
-                        .size(86.dp)
-                        .clip(CircleShape)
-                        .background(ObsidianVoid.copy(alpha = 0.88f)),
+                        .size(78.dp)
+                        .background(ObsidianVoid.copy(alpha = 0.92f), ArcadePixelShapeSmall),
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val r = size.minDimension * 0.44f
-
+                        val r = size.minDimension * 0.42f
+                        drawRect(ArcadePixelOutline, Offset.Zero, size, style = Stroke(3f))
                         drawCircle(DragonEmerald.copy(alpha = 0.45f), radius = r, center = Offset(cx, cy), style = Stroke(2f))
                         drawCircle(DragonEmerald.copy(alpha = 0.30f), radius = r * 0.65f, center = Offset(cx, cy), style = Stroke(1.5f))
-                        drawCircle(DragonEmerald.copy(alpha = 0.25f), radius = r * 0.32f, center = Offset(cx, cy), style = Stroke(1.2f))
-
-                        // Crosshairs
                         drawLine(DragonEmerald.copy(alpha = 0.25f), Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = 1f)
                         drawLine(DragonEmerald.copy(alpha = 0.25f), Offset(cx, cy - r), Offset(cx, cy + r), strokeWidth = 1f)
 
-                        // Sweeping golden-emerald radar beam
                         val rad = radarAngle * (PI / 180.0)
                         val ex = cx + cos(rad).toFloat() * r
                         val ey = cy + sin(rad).toFloat() * r
                         drawLine(MorphinGold.copy(alpha = 0.9f), Offset(cx, cy), Offset(ex, ey), strokeWidth = 2.5f)
-
-                        // Pulsing threat & ally blips
-                        drawCircle(
+                        drawRect(
                             color = RangerCrimson.copy(alpha = blipPulse),
-                            radius = 4.5f,
-                            center = Offset(cx + r * 0.42f, cy - r * 0.28f),
+                            topLeft = Offset(cx + r * 0.38f, cy - r * 0.32f),
+                            size = Size(6f, 6f),
                         )
-                        drawCircle(
+                        drawRect(
                             color = MorphinGold.copy(alpha = 0.9f),
-                            radius = 3.5f,
-                            center = Offset(cx - r * 0.32f, cy + r * 0.30f),
+                            topLeft = Offset(cx - r * 0.36f, cy + r * 0.28f),
+                            size = Size(5f, 5f),
                         )
                     }
                 }
             }
 
-            // Rotating Live Alpha-5 / Viewing Globe Telemetry Ticker
             Surface(
-                color = SteelSurface.copy(alpha = 0.90f),
+                color = SteelSurface.copy(alpha = 0.92f),
                 border = BorderStroke(1.dp, BorderSteel),
-                shape = RoundedCornerShape(10.dp),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 AnimatedContent(
@@ -404,7 +380,7 @@ fun LiveViewingGlobeConsole(
                         color = RangerYellow,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -415,14 +391,15 @@ fun LiveViewingGlobeConsole(
 @Composable
 private fun ConsoleStatusLed(label: String, color: Color, lit: Boolean) {
     Surface(
-        color = color.copy(alpha = if (lit) 0.22f else 0.08f),
-        border = BorderStroke(1.dp, color.copy(alpha = if (lit) 0.85f else 0.3f)),
-        shape = RoundedCornerShape(4.dp),
+        color = color.copy(alpha = if (lit) 0.24f else 0.08f),
+        border = BorderStroke(1.dp, color.copy(alpha = if (lit) 0.9f else 0.3f)),
+        shape = ArcadePixelShapeSmall,
     ) {
         Text(
             text = label,
-            fontSize = 8.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontFamily = PixelifySansFamily,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
             color = if (lit) color else TextSecondary.copy(alpha = 0.6f),
             modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
         )

@@ -1,5 +1,6 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -34,10 +35,21 @@ private val RangerColorScheme = darkColorScheme(
     onError = Color.White,
 )
 
+/**
+ * Crisp 1990s Arcade Pixel-Bevel Geometry:
+ * Replaces soft rounded mobile corners with tight chamfered/pixel-stepped edges across
+ * all Material 3 Cards, Buttons, Chips, Dialogs, and Surfaces.
+ */
+val ArcadePixelShapeSmall = RoundedCornerShape(2.dp)
+val ArcadePixelShapeMedium = CutCornerShape(4.dp)
+val ArcadePixelShapeLarge = CutCornerShape(6.dp)
+
 private val RangerShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = ArcadePixelShapeSmall,
+    small = ArcadePixelShapeSmall,
+    medium = ArcadePixelShapeMedium,
+    large = ArcadePixelShapeLarge,
+    extraLarge = ArcadePixelShapeLarge,
 )
 
 @Composable

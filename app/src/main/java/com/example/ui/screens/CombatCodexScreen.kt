@@ -48,9 +48,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,13 +83,22 @@ import com.example.model.ResistanceCategory
 import com.example.model.ResolvedCodexEntry
 import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
+import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.hd2d.Hd2dEnemyPixelPortrait
+import com.example.ui.theme.ArcadeCabinetDark
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeMedium
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
 import com.example.ui.theme.SteelElevated
@@ -145,8 +156,8 @@ fun CombatCodexScreen(
     ) {
         // Top Codex Telemetry Header
         Surface(
-            color = CommandDeck,
-            border = BorderStroke(1.dp, BorderSteel),
+            color = ArcadeCabinetDark,
+            border = BorderStroke(1.5.dp, ArcadeNeonCyan.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -179,46 +190,48 @@ fun CombatCodexScreen(
                     Icon(
                         imageVector = Icons.Filled.MenuBook,
                         contentDescription = null,
-                        tint = CyberCyan,
+                        tint = ArcadeNeonCyan,
                         modifier = Modifier.size(22.dp),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (selectedEntry != null) selectedEntry.profile.displayName.uppercase() else "COMBAT CODEX",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = if (selectedEntry != null) selectedEntry.profile.displayName.uppercase() else "ARCADE GRID CODEX",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 16.sp,
                             color = TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "Overall Research Completion: ${summary.overallPercent}% • ${summary.entries.count { it.isEncountered }}/${summary.entries.size} Encountered",
+                            text = "Research: ${summary.overallPercent}% • ${summary.entries.count { it.isEncountered }}/${summary.entries.size} Enemies • Live Roster & Systems",
                             style = MaterialTheme.typography.labelSmall,
-                            color = CyberCyan,
+                            color = ArcadeNeonCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Surface(
-                        color = if (summary.claimableCount > 0) MorphinGold.copy(alpha = 0.2f) else SteelSurface,
-                        border = BorderStroke(1.dp, if (summary.claimableCount > 0) MorphinGold else BorderSteel),
-                        shape = RoundedCornerShape(8.dp),
+                        color = if (summary.claimableCount > 0) ArcadeNeonGold.copy(alpha = 0.22f) else ArcadePanelDeep,
+                        border = BorderStroke(1.5.dp, if (summary.claimableCount > 0) ArcadeNeonGold else ArcadeNeonCyan.copy(alpha = 0.7f)),
+                        shape = ArcadePixelShapeSmall,
                     ) {
                         Text(
                             text = "${summary.overallPercent}%",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (summary.claimableCount > 0) MorphinGold else CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.sp,
+                            color = if (summary.claimableCount > 0) ArcadeNeonGold else ArcadeNeonCyan,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         )
                     }
                 }
-                LinearProgressIndicator(
-                    progress = { (summary.overallPercent / 100f).coerceIn(0f, 1f) },
-                    color = CyberCyan,
-                    trackColor = ObsidianVoid,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
+                ArcadeSegmentedBar(
+                    progress = (summary.overallPercent / 100f).coerceIn(0f, 1f),
+                    fillColor = ArcadeNeonCyan,
+                    segments = 16,
+                    height = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -231,15 +244,27 @@ fun CombatCodexScreen(
                 modifier = Modifier.weight(1f),
             )
         } else {
-            // Synchronized 3-Tab Switcher
-            TabRow(
-                selectedTabIndex = CodexTab.entries.indexOf(session.activeTab),
-                containerColor = CommandDeck,
-                contentColor = MorphinGold,
+            // Synchronized 6-Tab Arcade Codex Switcher
+            val selectedTabIndex = CodexTab.entries.indexOf(session.activeTab).coerceAtLeast(0)
+            ScrollableTabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = ArcadeCabinetDark,
+                contentColor = ArcadeNeonGold,
+                edgePadding = 8.dp,
+                indicator = { tabPositions ->
+                    if (selectedTabIndex < tabPositions.size) {
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                            height = 3.dp,
+                            color = ArcadeNeonGold,
+                        )
+                    }
+                },
             ) {
                 CodexTab.entries.forEach { tab ->
+                    val selected = session.activeTab == tab
                     Tab(
-                        selected = session.activeTab == tab,
+                        selected = selected,
                         onClick = { onUpdateSession { it.copy(activeTab = tab) } },
                         text = {
                             val badge = if (tab == CodexTab.MILESTONES && summary.claimableCount > 0) {
@@ -249,6 +274,10 @@ fun CombatCodexScreen(
                             }
                             Text(
                                 text = "${tab.label.uppercase()}$badge",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) ArcadeNeonGold else TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -271,6 +300,17 @@ fun CombatCodexScreen(
                     session = session,
                     onUpdateSession = onUpdateSession,
                     onClaimAllDossiers = { onClaimAllSection(CodexRewardSection.DOSSIERS) },
+                    modifier = Modifier.weight(1f),
+                )
+                CodexTab.RANGERS -> CodexRangersTab(
+                    data = data,
+                    modifier = Modifier.weight(1f),
+                )
+                CodexTab.ZORDS -> CodexZordsTab(
+                    data = data,
+                    modifier = Modifier.weight(1f),
+                )
+                CodexTab.SYSTEMS -> CodexSystemsGuideTab(
                     modifier = Modifier.weight(1f),
                 )
                 CodexTab.FACTIONS -> CodexFactionsTab(
@@ -661,25 +701,32 @@ private fun CodexDossierListCard(
     val tierColor = profile.visualTier.accentColor
     Card(
         onClick = onSelect,
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
         border = BorderStroke(
-            width = if (rewardClaimable) 1.6.dp else 1.dp,
-            color = if (rewardClaimable) MorphinGold else if (entry.isEncountered) tierColor.copy(alpha = 0.7f) else BorderSteel,
+            width = if (rewardClaimable) 2.dp else 1.5.dp,
+            color = if (rewardClaimable) ArcadeNeonGold else if (entry.isEncountered) tierColor.copy(alpha = 0.8f) else BorderSteel,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = ArcadePixelShapeMedium,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("codex_entry_${profile.enemyKey}"),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Hd2dEnemyPixelPortrait(
+                    enemyKey = profile.enemyKey,
+                    enemyName = profile.displayName,
+                    accentColor = tierColor,
+                    discovered = entry.isEncountered,
+                    size = 54.dp,
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -687,16 +734,18 @@ private fun CodexDossierListCard(
                     ) {
                         Text(
                             text = profile.displayName,
-                            style = MaterialTheme.typography.titleSmall,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 14.sp,
                             color = if (entry.isEncountered) TextPrimary else TextSecondary,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Surface(
-                            color = tierColor.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, tierColor.copy(alpha = 0.7f)),
-                            shape = RoundedCornerShape(5.dp),
+                            color = tierColor.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, tierColor.copy(alpha = 0.8f)),
+                            shape = ArcadePixelShapeSmall,
                         ) {
                             Text(
                                 text = profile.visualTier.shortBadge,
@@ -711,34 +760,35 @@ private fun CodexDossierListCard(
                         text = "${profile.faction.displayName} • ${profile.visualTier.displayLabel}",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = "${entry.completionPercent}%",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 14.sp,
+                        color = if (entry.isFullyVerified) SuccessGreen else ArcadeNeonCyan,
+                        fontWeight = FontWeight.Bold,
                     )
                     if (rewardClaimable) {
                         Text(
                             text = "CLAIMABLE",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = ArcadeNeonGold,
                         )
                     }
                 }
             }
 
-            LinearProgressIndicator(
-                progress = { (entry.completionPercent / 100f).coerceIn(0f, 1f) },
-                color = if (entry.isFullyVerified) SuccessGreen else tierColor,
-                trackColor = ObsidianVoid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp)),
+            ArcadeSegmentedBar(
+                progress = (entry.completionPercent / 100f).coerceIn(0f, 1f),
+                fillColor = if (entry.isFullyVerified) SuccessGreen else tierColor,
+                segments = 12,
+                height = 6.dp,
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Row(
@@ -800,9 +850,9 @@ private fun CodexEnemyDossierDetail(
         // 1. Identity & Research Progress Card
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(1.5.dp, profile.visualTier.accentColor),
-                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
+                border = BorderStroke(2.dp, profile.visualTier.accentColor),
+                shape = ArcadePixelShapeMedium,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -811,15 +861,23 @@ private fun CodexEnemyDossierDetail(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Hd2dEnemyPixelPortrait(
+                            enemyKey = profile.enemyKey,
+                            enemyName = profile.displayName,
+                            accentColor = profile.visualTier.accentColor,
+                            discovered = entry.isEncountered,
+                            size = 72.dp,
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = profile.displayName,
-                                style = MaterialTheme.typography.titleLarge,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 18.sp,
                                 color = TextPrimary,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = "${profile.faction.displayName} • ${profile.visualTier.displayLabel}" +
@@ -831,22 +889,21 @@ private fun CodexEnemyDossierDetail(
                         }
                         Text(
                             text = "${entry.completionPercent}%",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 20.sp,
+                            color = if (entry.isFullyVerified) SuccessGreen else ArcadeNeonCyan,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
 
                     ArchetypeBadgeRow(profile = profile.archetypeProfile, compact = false)
 
-                    LinearProgressIndicator(
-                        progress = { (entry.completionPercent / 100f).coerceIn(0f, 1f) },
-                        color = if (entry.isFullyVerified) SuccessGreen else CyberCyan,
-                        trackColor = ObsidianVoid,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(4.dp)),
+                    ArcadeSegmentedBar(
+                        progress = (entry.completionPercent / 100f).coerceIn(0f, 1f),
+                        fillColor = if (entry.isFullyVerified) SuccessGreen else ArcadeNeonCyan,
+                        segments = 14,
+                        height = 8.dp,
+                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     Row(

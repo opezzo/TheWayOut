@@ -110,9 +110,15 @@ import com.example.model.ZordCombatBehavior
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordSkill
+import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeMatchupChip
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.theme.ArcadeCabinetDark
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -120,6 +126,7 @@ import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.ShadowViolet
@@ -214,70 +221,89 @@ fun BattleScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Top Battle Telemetry Header
-            Row(
+            Surface(
+                color = ArcadeCabinetDark,
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = if (state.inZordPhase) ArcadeNeonGold.copy(alpha = 0.85f) else ArcadeNeonCyan.copy(alpha = 0.65f),
+                ),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    IconButton(onClick = onExitBattle, modifier = Modifier.testTag("battle_exit_button")) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retreat from battle",
-                            tint = TextPrimary,
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = state.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (state.inZordPhase) {
-                                if (state.mode == BattleMode.CLAN_RAID) {
-                                    "CLAN ZORD RAID • ${state.zordTurnsRemaining} TURNS LEFT"
-                                } else {
-                                    "MEGAZORD PHASE • TURN ${state.turnNumber}"
-                                }
-                            } else {
-                                "RANGER SQUAD PHASE • TURN ${state.turnNumber}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (state.inZordPhase) MorphinGold else DragonEmerald,
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (state.autoBattle) MorphinGold else SteelSurface,
-                    border = BorderStroke(1.dp, if (state.autoBattle) MorphinGold else BorderSteel),
-                    onClick = onToggleAuto,
-                    modifier = Modifier.testTag("battle_auto_button"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayArrow,
-                            contentDescription = "Auto battle",
-                            tint = if (state.autoBattle) ObsidianVoid else TextPrimary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = if (state.autoBattle) "AUTO ON" else "AUTO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (state.autoBattle) ObsidianVoid else TextPrimary,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        IconButton(onClick = onExitBattle, modifier = Modifier.testTag("battle_exit_button")) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Retreat from battle",
+                                tint = TextPrimary,
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = state.title.uppercase(),
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (state.inZordPhase) {
+                                    if (state.mode == BattleMode.CLAN_RAID) {
+                                        "CLAN ZORD RAID • ${state.zordTurnsRemaining} TURNS LEFT"
+                                    } else {
+                                        "MEGAZORD PHASE • TURN ${state.turnNumber}"
+                                    }
+                                } else {
+                                    "RANGER SQUAD PHASE • TURN ${state.turnNumber}"
+                                },
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (state.inZordPhase) ArcadeNeonGold else DragonEmerald,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = ArcadePixelShapeSmall,
+                        color = if (state.autoBattle) ArcadeNeonGold else ArcadePanelDeep,
+                        border = BorderStroke(1.5.dp, if (state.autoBattle) ArcadeNeonGold else ArcadeNeonCyan.copy(alpha = 0.7f)),
+                        onClick = onToggleAuto,
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("battle_auto_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = "Auto battle",
+                                tint = if (state.autoBattle) ObsidianVoid else ArcadeNeonCyan,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = if (state.autoBattle) "AUTO ON" else "AUTO",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 11.sp,
+                                color = if (state.autoBattle) ObsidianVoid else TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -329,18 +355,18 @@ fun BattleScreen(
 
             // Live Combat Log Ticker
             Surface(
-                color = CommandDeck,
-                border = BorderStroke(1.dp, BorderSteel),
-                shape = RoundedCornerShape(10.dp),
+                color = ArcadeCabinetDark,
+                border = BorderStroke(1.dp, if (state.inZordPhase) ArcadeNeonGold.copy(alpha = 0.6f) else ArcadeNeonCyan.copy(alpha = 0.5f)),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = state.combatLog.firstOrNull() ?: "Select an attack to engage!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
 
@@ -385,19 +411,22 @@ fun GaugeMeterCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        color = SteelSurface,
-        border = BorderStroke(1.dp, BorderSteel),
-        shape = RoundedCornerShape(10.dp),
+        color = ArcadePanelDeep,
+        border = BorderStroke(1.2.dp, color.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = label.uppercase(),
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -405,19 +434,19 @@ fun GaugeMeterCard(
                 )
                 Text(
                     text = valueText,
-                    style = MaterialTheme.typography.labelMedium,
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     color = color,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
-            LinearProgressIndicator(
-                progress = { progress.coerceIn(0f, 1f) },
-                color = color,
-                trackColor = ObsidianVoid,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
+            ArcadeSegmentedBar(
+                progress = progress.coerceIn(0f, 1f),
+                fillColor = color,
+                segments = 12,
+                height = 7.dp,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

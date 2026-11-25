@@ -112,7 +112,9 @@ fun DrawScope.drawHd2dZordSprite(
     formId: String = "",
 ) {
     val staggerJitter = if (isStaggered) ((idleWave - 0.5f) * 6f * scale) else 0f
-    val s = scale * (if (isHit) 1.04f else 1f)
+    val isCombinedMegazord = zordVisualFormFor(zordId, formId) == ZordVisualForm.COMBINED_MEGAZORD
+    val megazordBoost = if (isCombinedMegazord) 1.09f else 1.0f
+    val s = scale * megazordBoost * (if (isHit) 1.04f else 1f)
     val c = Offset(center.x + staggerJitter, center.y)
 
     // Subtle volumetric reactor/thruster bloom behind every HD-2D mecha
@@ -1962,3 +1964,61 @@ fun Hd2dZordComponentArtwork(
         }
     }
 }
+
+/**
+ * Reusable framed HD Pixel-Art Zord & Megazord sprite composable for Hangar cards,
+ * Codex entries, Loading Screen spotlights, and Event dossiers.
+ */
+@Composable
+fun Hd2dZordSprite(
+    zordId: String,
+    zordName: String = zordId,
+    primaryColor: Color = RangerCrimson,
+    accentColor: Color = MorphinGold,
+    formId: String = "",
+    locked: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val form = zordVisualFormFor(zordId, formId)
+    Canvas(
+        modifier = modifier.semantics {
+            contentDescription = if (locked) "$zordName locked pixel Zord" else "$zordName HD pixel Zord"
+        },
+    ) {
+        val w = size.width
+        val h = size.height
+        val minDim = min(w, h)
+        // Atmospheric dark arcade hangar backdrop
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFF090D18),
+                    if (locked) Color(0xFF141822) else primaryColor.copy(alpha = 0.22f),
+                    Color(0xFF060911),
+                ),
+            ),
+        )
+        // Subtle retro arcade perspective floor grid
+        val floorY = h * 0.78f
+        drawLine(
+            color = (if (locked) Color(0xFF475266) else accentColor).copy(alpha = 0.35f),
+            start = Offset(0f, floorY),
+            end = Offset(w, floorY),
+            strokeWidth = 1.5f,
+        )
+        val spriteScale = (minDim / 150f).coerceAtLeast(0.24f) * if (form == ZordVisualForm.COMBINED_MEGAZORD) 0.94f else 1.0f
+        drawHd2dZordSprite(
+            center = Offset(w * 0.5f, h * 0.54f),
+            zordId = zordId,
+            primaryColor = if (locked) Color(0xFF525A6B) else primaryColor,
+            accentColor = if (locked) Color(0xFF7B8599) else accentColor,
+            idleWave = 0.5f,
+            scale = spriteScale,
+            formId = formId,
+        )
+        if (locked) {
+            drawRect(Color(0x88070910))
+        }
+    }
+}
+

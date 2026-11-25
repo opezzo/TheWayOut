@@ -31,15 +31,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,8 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -66,13 +61,24 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.GameCatalog
 import com.example.model.RangerDef
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ArcadePixelPanel
+import com.example.ui.components.ArcadeScanlineOverlay
+import com.example.ui.components.ArcadeSegmentedBar
+import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
+import com.example.ui.hd2d.Hd2dZordSprite
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
+import com.example.ui.theme.PressStart2PFamily
 import com.example.ui.theme.RangerCrimson
-import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -94,6 +100,8 @@ data class LoadingSlide(
     val id: String,
     val kind: LoadingSlideKind,
     @DrawableRes val imageRes: Int,
+    val rangerId: String? = null,
+    val zordId: String? = null,
     val badgeText: String,
     val title: String,
     val subtitle: String,
@@ -118,6 +126,7 @@ fun buildLoadingSlides(): List<LoadingSlide> {
         id = id,
         kind = LoadingSlideKind.RANGER_SPOTLIGHT,
         imageRes = img,
+        rangerId = ranger.id,
         badgeText = "${ranger.season.badgeCode} • ${ranger.role.uppercase()}",
         title = ranger.name.uppercase(),
         subtitle = ranger.title,
@@ -129,8 +138,8 @@ fun buildLoadingSlides(): List<LoadingSlide> {
             "SPD" to ranger.baseSpd,
         ),
         moves = listOf(
-            LoadingMovePreview(ranger.physical.name, "PHYS • +${ranger.physical.epGain} EP", DragonEmerald),
-            LoadingMovePreview(ranger.melee.name, "MELEE • ${ranger.melee.epCost} EP", MorphinGold),
+            LoadingMovePreview(ranger.physical.name, "MELEE • +${ranger.physical.epGain} EP", DragonEmerald),
+            LoadingMovePreview(ranger.melee.name, "STRIKE • ${ranger.melee.epCost} EP", MorphinGold),
             LoadingMovePreview(ranger.special.name, "SPECIAL • ${ranger.special.epCost} EP", RangerCrimson),
         ),
         tacticalTip = tip,
@@ -139,16 +148,17 @@ fun buildLoadingSlides(): List<LoadingSlide> {
     return listOf(
         rangerSlide(
             id = "slide_red_tyranno",
-            img = R.drawable.img_loading_red_ranger,
+            img = R.drawable.img_pixel_arena_cityscape,
             ranger = red,
             tip = "TIP: Chain Tyranno Power Slash to shatter enemy armor before unleashing Special finishers.",
         ),
         LoadingSlide(
             id = "slide_squad_action",
             kind = LoadingSlideKind.SQUAD_ACTION,
-            imageRes = R.drawable.img_loading_squad_action,
-            badgeText = "SQUAD SYNERGY • TEAM ACTION",
-            title = "MIGHTY MORPHIN STRIKE FORCE",
+            imageRes = R.drawable.img_pixel_events_banner,
+            zordId = dinoZord.id,
+            badgeText = "ZORD HANGAR • MEGAZORD LINK",
+            title = dinoZord.name.uppercase(),
             subtitle = dragonCombo?.name ?: "Signature Pair Combo Ready",
             accentColor = MorphinGold,
             stats = listOf(
@@ -178,7 +188,7 @@ fun buildLoadingSlides(): List<LoadingSlide> {
         ),
         rangerSlide(
             id = "slide_green_dragon",
-            img = R.drawable.img_loading_green_ranger,
+            img = R.drawable.img_pixel_command_backdrop,
             ranger = green,
             tip = "TIP: Dragon Dagger Melody activates a Dragon Shield while building your team's Pair Combo meter.",
         ),
@@ -186,8 +196,8 @@ fun buildLoadingSlides(): List<LoadingSlide> {
 }
 
 /**
- * Full-screen 90s Tokusatsu Loading Screen featuring heroic Ranger & Squad action stills,
- * live stats/moves dossiers, Ken Burns motion, and animated Morphin Grid progress.
+ * Full-screen 1990s HD Pixel-Art Arcade Loading Screen showcasing crisp HD pixel Ranger/Zord
+ * spotlight art, segmented arcade stat gauges, signature move list, and CRT scanlines.
  */
 @Composable
 fun MorphinLoadingScreen(
@@ -210,14 +220,14 @@ fun MorphinLoadingScreen(
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "loadingMotion")
-    val kenBurnsScale by infiniteTransition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.08f,
+    val hoverBob by infiniteTransition.animateFloat(
+        initialValue = -6f,
+        targetValue = 6f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "kenBurns",
+        label = "pixelHover",
     )
     val sweepProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -238,26 +248,20 @@ fun MorphinLoadingScreen(
             .clickable { slideIndex = (slideIndex + 1) % slides.size }
             .testTag("morphin_loading_screen"),
     ) {
-        // Full-bleed Heroic Ranger / Squad Action Still with subtle Ken Burns zoom
+        // Unified HD Pixel-Art Arcade Backdrop
         AnimatedContent(
             targetState = slide,
-            transitionSpec = { fadeIn(tween(420)) togetherWith fadeOut(tween(320)) },
+            transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
             label = "loadingArtwork",
         ) { activeSlide ->
             Image(
                 painter = painterResource(id = activeSlide.imageRes),
                 contentDescription = activeSlide.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = kenBurnsScale
-                        scaleY = kenBurnsScale
-                    },
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
-        // Dramatic top & bottom dark readability vignette
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -265,14 +269,14 @@ fun MorphinLoadingScreen(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to ObsidianVoid.copy(alpha = 0.78f),
-                            0.28f to ObsidianVoid.copy(alpha = 0.18f),
-                            0.52f to ObsidianVoid.copy(alpha = 0.58f),
-                            0.74f to ObsidianVoid.copy(alpha = 0.92f),
-                            1.0f to ObsidianVoid.copy(alpha = 0.98f),
+                            0.30f to ObsidianVoid.copy(alpha = 0.42f),
+                            0.58f to ObsidianVoid.copy(alpha = 0.76f),
+                            1.0f to ObsidianVoid.copy(alpha = 0.96f),
                         ),
                     ),
                 ),
         )
+        ArcadeScanlineOverlay(lineAlpha = 0.08f, spacingDp = 4.dp)
 
         Column(
             modifier = Modifier
@@ -289,36 +293,19 @@ fun MorphinLoadingScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    color = ObsidianVoid.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, slide.accentColor),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .rotate(45f)
-                                .background(slide.accentColor),
-                        )
-                        Text(
-                            text = slide.badgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                ArcadePixelBadge(
+                    text = slide.badgeText,
+                    accent = slide.accentColor,
+                    backgroundColor = ObsidianVoid.copy(alpha = 0.90f),
+                    textColor = MorphinGold,
+                    fontSize = 10.sp,
+                )
 
                 if (onSkip != null) {
                     Surface(
                         color = RangerCrimson,
-                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.5.dp, ArcadeNeonGold),
+                        shape = ArcadePixelShapeSmall,
                         onClick = onSkip,
                         modifier = Modifier.testTag("loading_skip_button"),
                     ) {
@@ -329,8 +316,9 @@ fun MorphinLoadingScreen(
                         ) {
                             Text(
                                 text = "DEPLOY NOW",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color.White,
                             )
                             Icon(
@@ -342,21 +330,59 @@ fun MorphinLoadingScreen(
                         }
                     }
                 } else {
-                    // Slide dots indicator
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         slides.indices.forEach { idx ->
                             Box(
                                 modifier = Modifier
-                                    .size(if (idx == slideIndex) 9.dp else 6.dp)
-                                    .clip(CircleShape)
-                                    .background(if (idx == slideIndex) MorphinGold else TextMuted),
+                                    .size(if (idx == slideIndex) 10.dp else 7.dp)
+                                    .background(if (idx == slideIndex) ArcadeNeonGold else TextMuted),
                             )
                         }
                     }
                 }
             }
 
-            // Bottom Dossier Panel: Ranger/Squad Name, Stats, Moves & Loading Bar
+            // Center HD Pixel-Art Hero Showcase (Ranger Helmet or Zord Sprite)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                ArcadePixelPanel(
+                    borderColor = slide.accentColor,
+                    backgroundColor = ObsidianVoid.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .size(172.dp)
+                        .graphicsLayer { translationY = hoverBob },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (slide.rangerId != null) {
+                            Hd2dRangerHelmetArtwork(
+                                rangerId = slide.rangerId,
+                                rangerName = slide.title,
+                                animated = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else if (slide.zordId != null) {
+                            Hd2dZordSprite(
+                                zordId = slide.zordId,
+                                zordName = slide.title,
+                                primaryColor = slide.accentColor,
+                                accentColor = ArcadeNeonGold,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom Arcade Dossier Panel
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -364,29 +390,30 @@ fun MorphinLoadingScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = slide.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PressStart2PFamily,
+                        fontSize = 16.sp,
                         color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = slide.subtitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MorphinGold,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcadeNeonGold,
                     )
                 }
 
-                // Stats & Signature Moves Dossier Card
-                Surface(
-                    color = CommandDeck.copy(alpha = 0.90f),
-                    border = BorderStroke(1.5.dp, slide.accentColor.copy(alpha = 0.8f)),
-                    shape = RoundedCornerShape(14.dp),
+                ArcadePixelPanel(
+                    borderColor = slide.accentColor.copy(alpha = 0.90f),
+                    backgroundColor = ArcadePanelDeep.copy(alpha = 0.92f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        // Stat Bars Row
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -411,32 +438,28 @@ fun MorphinLoadingScreen(
                                         Text(label, fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                                         Text("$value", fontSize = 10.sp, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
                                     }
-                                    LinearProgressIndicator(
-                                        progress = { (value / maxRef).coerceIn(0.15f, 1f) },
-                                        color = slide.accentColor,
-                                        trackColor = ObsidianVoid,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp)),
+                                    ArcadeSegmentedBar(
+                                        progress = (value / maxRef).coerceIn(0.15f, 1f),
+                                        fillColor = slide.accentColor,
+                                        segments = 8,
+                                        height = 6.dp,
                                     )
                                 }
                             }
                         }
 
-                        // Moves / Abilities Showcase
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             slide.moves.forEach { move ->
                                 Surface(
-                                    color = SteelSurface.copy(alpha = 0.9f),
-                                    border = BorderStroke(1.dp, move.accent.copy(alpha = 0.45f)),
-                                    shape = RoundedCornerShape(8.dp),
+                                    color = SteelSurface.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, move.accent.copy(alpha = 0.55f)),
+                                    shape = ArcadePixelShapeSmall,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            .padding(horizontal = 10.dp, vertical = 5.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -480,15 +503,15 @@ fun MorphinLoadingScreen(
                 }
 
                 // Morphin Grid Sync Progress Footer
-                Surface(
-                    color = CommandDeck.copy(alpha = 0.92f),
-                    border = BorderStroke(1.dp, BorderSteel),
-                    shape = RoundedCornerShape(12.dp),
+                ArcadePixelPanel(
+                    borderColor = ArcadeNeonCyan.copy(alpha = 0.8f),
+                    backgroundColor = CommandDeck.copy(alpha = 0.94f),
+                    showCornerRivets = false,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -504,11 +527,12 @@ fun MorphinLoadingScreen(
                                     imageVector = Icons.Filled.Shield,
                                     contentDescription = null,
                                     tint = DragonEmerald,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = statusText,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = DragonEmerald,
                                     maxLines = 1,
@@ -530,14 +554,11 @@ fun MorphinLoadingScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { sweepProgress },
-                            color = MorphinGold,
-                            trackColor = ObsidianVoid,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
+                        ArcadeSegmentedBar(
+                            progress = sweepProgress,
+                            fillColor = ArcadeNeonGold,
+                            segments = 16,
+                            height = 7.dp,
                         )
                     }
                 }

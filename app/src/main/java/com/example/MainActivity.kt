@@ -255,6 +255,8 @@ private fun RangerSagaShell(
     val codexSessionState by viewModel.codexSessionState.collectAsStateWithLifecycle()
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
+    var pendingExpeditionHubTab by remember { mutableStateOf<Int?>(null) }
+    var pendingLeaderboardScope by remember { mutableStateOf(com.example.model.LeaderboardScope.GLOBAL) }
     var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
     var hasEnteredCommandHub by rememberSaveable { mutableStateOf(false) }
 
@@ -446,8 +448,37 @@ private fun RangerSagaShell(
                                                     "roster" -> navigateToTopLevel(RosterRoute)
                                                     "battle", "combat" -> navigateToTopLevel(CombatRoute)
                                                     "events" -> navigateToTopLevel(EventsRoute)
-                                                    "clans", "towers", "expeditions" -> navigateToTopLevel(ClansRoute)
-                                                    "leaderboard" -> navController.navigate(LeaderboardRoute) { launchSingleTop = true }
+                                                    "clans", "expeditions" -> {
+                                                        pendingExpeditionHubTab = 0
+                                                        navigateToTopLevel(ClansRoute)
+                                                    }
+                                                    "towers" -> {
+                                                        pendingExpeditionHubTab = 3
+                                                        navigateToTopLevel(ClansRoute)
+                                                    }
+                                                    "tower_standard" -> {
+                                                        viewModel.selectTower(com.example.model.BattleTowerId.STANDARD)
+                                                        pendingExpeditionHubTab = 3
+                                                        navigateToTopLevel(ClansRoute)
+                                                    }
+                                                    "tower_advanced" -> {
+                                                        viewModel.selectTower(com.example.model.BattleTowerId.ADVANCED)
+                                                        pendingExpeditionHubTab = 3
+                                                        navigateToTopLevel(ClansRoute)
+                                                    }
+                                                    "tower_expert" -> {
+                                                        viewModel.selectTower(com.example.model.BattleTowerId.EXPERT_LORD_ZEDD)
+                                                        pendingExpeditionHubTab = 3
+                                                        navigateToTopLevel(ClansRoute)
+                                                    }
+                                                    "leaderboard", "leaderboard_global" -> {
+                                                        pendingLeaderboardScope = com.example.model.LeaderboardScope.GLOBAL
+                                                        navController.navigate(LeaderboardRoute) { launchSingleTop = true }
+                                                    }
+                                                    "leaderboard_friends" -> {
+                                                        pendingLeaderboardScope = com.example.model.LeaderboardScope.FRIENDS
+                                                        navController.navigate(LeaderboardRoute) { launchSingleTop = true }
+                                                    }
                                                     "advisor" -> showAdvisorSheet = true
                                                     "profile" -> navigateToTopLevel(ProfileRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
@@ -610,9 +641,12 @@ private fun RangerSagaShell(
                                                 combatViewModel.startBattleTowerFloor(cfg, data.profile, data.rangers, data.zords)
                                             },
                                             onOpenLeaderboard = {
+                                                pendingLeaderboardScope = com.example.model.LeaderboardScope.GLOBAL
                                                 navController.navigate(LeaderboardRoute) { launchSingleTop = true }
                                             },
                                             onOpenAdvisor = { showAdvisorSheet = true },
+                                            requestedTab = pendingExpeditionHubTab,
+                                            onRequestedTabConsumed = { pendingExpeditionHubTab = null },
                                         )
                                     }
                                     composable<LeaderboardRoute> {
@@ -623,6 +657,7 @@ private fun RangerSagaShell(
                                             onSetOptIn = viewModel::setLeaderboardOptIn,
                                             onAddFriendUid = viewModel::addFriendUid,
                                             onRemoveFriendUid = viewModel::removeFriendUid,
+                                            initialScope = pendingLeaderboardScope,
                                         )
                                     }
                                     composable<PassRoute> {

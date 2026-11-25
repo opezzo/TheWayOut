@@ -215,15 +215,15 @@ fun BattlePassScreen(
     ) {
         // Compact Season Pass Header + Active Track Banner (138.dp height for maximum content viewport)
         Card(
-            shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),
-            border = BorderStroke(1.5.dp, viewedTrackId.accentColor.copy(alpha = 0.85f)),
+            shape = com.example.ui.theme.ArcadePixelShapeSmall,
+            border = BorderStroke(2.dp, viewedTrackId.accentColor.copy(alpha = 0.90f)),
             colors = CardDefaults.cardColors(containerColor = MetallicGunmetal),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Box(modifier = Modifier.height(138.dp)) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_morphin_pass_banner),
-                    contentDescription = "Season Pass Banner",
+                    painter = painterResource(id = R.drawable.img_pixel_pass_banner),
+                    contentDescription = "Season Pass HD Pixel Banner",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )

@@ -265,10 +265,10 @@ fun CombatStageCanvas(
             }
         }
 
-        // Arena Background with dynamic turn mood vignette
+        // HD 32-Bit Pixel-Art Arcade Arena Background with distinct Ranger vs. Zord Battle framing
         Image(
-            painter = painterResource(id = R.drawable.img_arena_cityscape),
-            contentDescription = "Battle Arena",
+            painter = painterResource(id = R.drawable.img_pixel_arena_cityscape),
+            contentDescription = "HD Pixel-Art Battle Arena",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
@@ -277,11 +277,19 @@ fun CombatStageCanvas(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.58f),
-                            ObsidianVoid.copy(alpha = 0.28f),
-                            ObsidianVoid.copy(alpha = 0.82f),
-                        ),
+                        colors = if (state.inZordPhase) {
+                            listOf(
+                                ObsidianVoid.copy(alpha = 0.62f),
+                                RangerCrimson.copy(alpha = 0.14f),
+                                ObsidianVoid.copy(alpha = 0.86f),
+                            )
+                        } else {
+                            listOf(
+                                ObsidianVoid.copy(alpha = 0.56f),
+                                ObsidianVoid.copy(alpha = 0.24f),
+                                ObsidianVoid.copy(alpha = 0.82f),
+                            )
+                        },
                     ),
                 ),
         )
@@ -295,7 +303,7 @@ fun CombatStageCanvas(
                             colors = listOf(
                                 Color.Transparent,
                                 Color.Transparent,
-                                RangerCrimson.copy(alpha = 0.16f + idlePulse * 0.08f),
+                                RangerCrimson.copy(alpha = 0.20f + idlePulse * 0.10f),
                             ),
                         ),
                     ),
@@ -313,21 +321,52 @@ fun CombatStageCanvas(
             val h = size.height
             val horizonY = h * 0.24f
 
-            // Atmospheric Morphin Grid horizon & floor perspective lines
+            // Atmospheric 1990s Arcade Morphin Grid horizon & floor perspective lines
+            val horizonColor = when {
+                state.inZordPhase -> MorphinGold
+                state.isPlayerTurn -> DragonEmerald
+                else -> RangerCrimson
+            }
             drawLine(
-                color = (if (state.isPlayerTurn) DragonEmerald else RangerCrimson).copy(alpha = 0.40f),
+                color = horizonColor.copy(alpha = 0.52f),
                 start = Offset(0f, horizonY),
                 end = Offset(w, horizonY),
-                strokeWidth = 2f,
+                strokeWidth = 2.5f,
             )
             for (i in 0..6) {
                 val x = w * (i / 6f)
                 drawLine(
-                    color = MorphinGold.copy(alpha = 0.14f),
+                    color = (if (state.inZordPhase) RangerCrimson else MorphinGold).copy(alpha = 0.18f),
                     start = Offset(w * 0.5f + (x - w * 0.5f) * 0.45f, horizonY),
                     end = Offset(x, h),
-                    strokeWidth = 1.4f,
+                    strokeWidth = 1.5f,
                 )
+            }
+            // Subtle horizontal arcade CRT scanlines over stage
+            var sy = 0f
+            while (sy < h) {
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.06f),
+                    start = Offset(0f, sy),
+                    end = Offset(w, sy),
+                    strokeWidth = 1f,
+                )
+                sy += 6f
+            }
+            // Distinct Kaiju / Zord Clash top & bottom hazard frame strips
+            if (state.inZordPhase) {
+                val stripeW = 22f
+                var sx = 0f
+                var toggle = true
+                while (sx < w) {
+                    drawRect(
+                        color = if (toggle) MorphinGold.copy(alpha = 0.45f) else RangerCrimson.copy(alpha = 0.45f),
+                        topLeft = Offset(sx, 0f),
+                        size = Size(stripeW, 5f),
+                    )
+                    sx += stripeW
+                    toggle = !toggle
+                }
             }
 
             // Draw 6v6 Tactical Grid Floor Pads (Frontline & Backline columns for both sides)

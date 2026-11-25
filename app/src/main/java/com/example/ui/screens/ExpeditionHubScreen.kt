@@ -130,9 +130,18 @@ fun ExpeditionHubScreen(
     onLaunchTower: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenAdvisor: () -> Unit,
+    requestedTab: Int? = null,
+    onRequestedTabConsumed: () -> Unit = {},
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab?.coerceIn(0, 3) ?: 0) }
     var deployTargetExpedition by remember { mutableStateOf<ExpeditionDef?>(null) }
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            selectedTab = requestedTab.coerceIn(0, 3)
+            onRequestedTabConsumed()
+        }
+    }
 
     val passSnapshot = remember(data.profile.expeditionPassXp, data.profile.claimedExpeditionPassLevels, data.profile.expeditionStats) {
         ExpeditionPassCatalog.computeSnapshot(data.profile)
