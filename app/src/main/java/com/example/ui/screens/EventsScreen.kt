@@ -58,6 +58,7 @@ import com.example.model.MissionDef
 import com.example.model.PlayerProfile
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.ZordEventCampaignDef
+import com.example.ui.state.ColorCrystalTrialsUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -85,6 +86,8 @@ fun EventsScreen(
     onLaunchMission: (MissionDef) -> Unit,
     onClaimChapterChest: (String) -> Unit,
     onClaimAllChapterChests: (String) -> Unit = {},
+    colorCrystalsSession: ColorCrystalTrialsUiTempState? = null,
+    onUpdateColorCrystalsSession: ((ColorCrystalTrialsUiTempState) -> ColorCrystalTrialsUiTempState) -> Unit = {},
 ) {
     val events = SpecialCampaignCatalog.eventCampaigns
     val zordEvents = SpecialCampaignCatalog.zordEventCampaigns
@@ -217,6 +220,8 @@ fun EventsScreen(
             ColorCrystalTrialsSection(
                 profile = data.profile,
                 onLaunchMission = onLaunchMission,
+                colorCrystalsSession = colorCrystalsSession,
+                onUpdateColorCrystalsSession = onUpdateColorCrystalsSession,
             )
         }
 

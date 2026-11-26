@@ -1272,6 +1272,13 @@ enum class CodexTab(val label: String) {
     MILESTONES("Milestones"),
 }
 
+enum class CodexSortOption(val label: String) {
+    DEFAULT("Faction Order"),
+    THREAT_TIER("Threat Tier"),
+    VERIFICATION("Verification %"),
+    NAME("Name"),
+}
+
 /**
  * Single synchronized Combat Codex session state shared between BOTH access points
  * (Main Navigation and Collection/Roster).
@@ -1280,6 +1287,7 @@ data class CodexSessionState(
     val activeTab: CodexTab = CodexTab.DOSSIERS,
     val selectedEnemyKey: String? = null,
     val searchQuery: String = "",
+    val sortOption: CodexSortOption = CodexSortOption.DEFAULT,
     val factionFilter: EnemyFaction? = null,
     val tierFilter: EnemyVisualTier? = null,
     val roleFilter: CombatArchetype? = null,
@@ -1601,7 +1609,7 @@ object CombatCodexEngine {
         session: CodexSessionState,
     ): List<ResolvedCodexEntry> {
         val query = session.searchQuery.trim().lowercase()
-        return entries.filter { entry ->
+        val filtered = entries.filter { entry ->
             val p = entry.profile
             if (session.factionFilter != null && p.faction != session.factionFilter) return@filter false
             if (session.tierFilter != null && p.visualTier != session.tierFilter) return@filter false
@@ -1635,6 +1643,18 @@ object CombatCodexEngine {
                 if (searchableFields.none { it.contains(query) }) return@filter false
             }
             true
+        }
+        return when (session.sortOption) {
+            CodexSortOption.DEFAULT -> filtered
+            CodexSortOption.THREAT_TIER -> filtered.sortedWith(
+                compareByDescending<ResolvedCodexEntry> { it.profile.visualTier.ordinal }
+                    .thenBy { it.profile.displayName },
+            )
+            CodexSortOption.VERIFICATION -> filtered.sortedWith(
+                compareByDescending<ResolvedCodexEntry> { it.completionPercent }
+                    .thenBy { it.profile.displayName },
+            )
+            CodexSortOption.NAME -> filtered.sortedBy { it.profile.displayName.lowercase() }
         }
     }
 }

@@ -81,8 +81,12 @@ import com.example.model.ExpeditionShopCategory
 import com.example.model.ExpeditionShopListingDef
 import com.example.model.GameCatalog
 import com.example.model.ZordPartnershipCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.ExpeditionPixelSceneCanvas
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ZordPixelPortraitThumbnail
+import com.example.ui.state.ExpeditionHubUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -132,13 +136,22 @@ fun ExpeditionHubScreen(
     onOpenAdvisor: () -> Unit,
     requestedTab: Int? = null,
     onRequestedTabConsumed: () -> Unit = {},
+    sessionState: ExpeditionHubUiTempState? = null,
+    onUpdateSession: ((ExpeditionHubUiTempState) -> ExpeditionHubUiTempState) -> Unit = {},
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(requestedTab?.coerceIn(0, 3) ?: 0) }
+    var localSelectedTab by rememberSaveable { mutableIntStateOf(requestedTab?.coerceIn(0, 2) ?: 0) }
+    val selectedTab = sessionState?.selectedTab?.coerceIn(0, 2) ?: localSelectedTab
+    fun setSelectedTab(newTab: Int) {
+        val clamped = newTab.coerceIn(0, 2)
+        localSelectedTab = clamped
+        onUpdateSession { it.copy(selectedTab = clamped) }
+    }
     var deployTargetExpedition by remember { mutableStateOf<ExpeditionDef?>(null) }
+    var showPassBrowserDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
-            selectedTab = requestedTab.coerceIn(0, 3)
+            setSelectedTab(requestedTab)
             onRequestedTabConsumed()
         }
     }
@@ -208,9 +221,9 @@ fun ExpeditionHubScreen(
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Icon(Icons.Filled.Diamond, contentDescription = "Expedition Gems", tint = CyberCyan, modifier = Modifier.size(14.dp))
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.EXPEDITION_GEMS, size = 15.dp)
                             Text(
                                 text = "${data.profile.expeditionGems}",
                                 style = MaterialTheme.typography.labelMedium,
@@ -229,28 +242,22 @@ fun ExpeditionHubScreen(
             ) {
                 Tab(
                     selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("MISSIONS", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
+                    onClick = { setSelectedTab(0) },
+                    text = {
+                        val badge = if (passSnapshot.totalClaimableCount > 0) " (${passSnapshot.totalClaimableCount})" else ""
+                        Text("MISSIONS$badge", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                    },
                     modifier = Modifier.testTag("exp_tab_missions"),
                 )
                 Tab(
                     selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = {
-                        val badge = if (passSnapshot.totalClaimableCount > 0) " (${passSnapshot.totalClaimableCount})" else ""
-                        Text("PASS 500$badge", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
-                    },
-                    modifier = Modifier.testTag("exp_tab_pass"),
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
+                    onClick = { setSelectedTab(1) },
                     text = { Text("SHOP", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     modifier = Modifier.testTag("exp_tab_shop"),
                 )
                 Tab(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
+                    selected = selectedTab == 2,
+                    onClick = { setSelectedTab(2) },
                     text = { Text("TOWERS", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp) },
                     modifier = Modifier.testTag("exp_tab_towers"),
                 )
@@ -259,20 +266,18 @@ fun ExpeditionHubScreen(
             when (selectedTab) {
                 0 -> ExpeditionsMissionsTab(
                     data = data,
+                    passSnapshot = passSnapshot,
                     nowMs = nowMs,
                     onRequestDeploy = { deployTargetExpedition = it },
                     onClaimExpedition = onClaimExpedition,
                     onClaimAllCompletedExpeditions = onClaimAllCompletedExpeditions,
                     onRecallExpedition = onRecallExpedition,
+                    onClaimPassLevel = onClaimPassLevel,
+                    onClaimPassPrestige = onClaimPassPrestige,
+                    onClaimAllPassRewards = onClaimAllPassRewards,
+                    onOpenPassBrowser = { showPassBrowserDialog = true },
                 )
-                1 -> ExpeditionPassTab(
-                    data = data,
-                    snapshot = passSnapshot,
-                    onClaimLevel = onClaimPassLevel,
-                    onClaimPrestige = onClaimPassPrestige,
-                    onClaimAll = onClaimAllPassRewards,
-                )
-                2 -> ExpeditionShopTab(
+                1 -> ExpeditionShopTab(
                     data = data,
                     onPurchase = onPurchaseShopItem,
                 )
@@ -287,6 +292,17 @@ fun ExpeditionHubScreen(
                     onOpenAdvisor = onOpenAdvisor,
                 )
             }
+        }
+
+        if (showPassBrowserDialog) {
+            ExpeditionPassBrowserDialog(
+                data = data,
+                snapshot = passSnapshot,
+                onClaimLevel = onClaimPassLevel,
+                onClaimPrestige = onClaimPassPrestige,
+                onClaimAll = onClaimAllPassRewards,
+                onDismiss = { showPassBrowserDialog = false },
+            )
         }
 
         deployTargetExpedition?.let { expedition ->
@@ -313,11 +329,16 @@ fun ExpeditionHubScreen(
 @Composable
 private fun ExpeditionsMissionsTab(
     data: GameDashboardData,
+    passSnapshot: com.example.model.ExpeditionPassSnapshot,
     nowMs: Long,
     onRequestDeploy: (ExpeditionDef) -> Unit,
     onClaimExpedition: (String) -> Unit,
     onClaimAllCompletedExpeditions: () -> Unit,
     onRecallExpedition: (String) -> Unit,
+    onClaimPassLevel: (Int) -> Unit,
+    onClaimPassPrestige: () -> Unit,
+    onClaimAllPassRewards: () -> Unit,
+    onOpenPassBrowser: () -> Unit,
 ) {
     val expeditions = remember(data.profile.expeditionPassXp) {
         ExpeditionCatalog.visibleExpeditions(data.profile)
@@ -355,6 +376,16 @@ private fun ExpeditionsMissionsTab(
                 }
             }
         }
+
+        // Condensed Expedition Pass Progression Card (Following other passes standards)
+        item(key = "condensed_expedition_pass") {
+            CondensedExpeditionPassCard(
+                snapshot = passSnapshot,
+                onClaimAll = onClaimAllPassRewards,
+                onOpenPassBrowser = onOpenPassBrowser,
+            )
+        }
+
         // Turbo Expedition Season Banner
         item(key = "turbo_season_banner") {
             Card(
@@ -956,11 +987,23 @@ private fun ExpeditionDeployDialog(
                                 color = if (preview.partnership.isActive) MorphinGold else TextSecondary,
                                 fontWeight = if (preview.partnership.isActive) FontWeight.ExtraBold else FontWeight.Normal,
                             )
-                            Text(
-                                text = "Est. Rewards: +${preview.expeditionGems} Exp Gems • +${preview.powerCoins} Coins • +${preview.morphinCrystals} Crystals • +${preview.upgradeCores} Cores • +${preview.colorCrystalAmount} ${preview.colorCrystalColor.label} Crystals • +${preview.materialX} Mat X • +${preview.passXp} Pass XP",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = DragonEmerald,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.EXPEDITION_GEMS, text = "+${preview.expeditionGems}")
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.POWER_COINS, text = "+${preview.powerCoins}")
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, text = "+${preview.morphinCrystals}")
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.UPGRADE_CORES, text = "+${preview.upgradeCores}")
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.COLOR_CRYSTAL, text = "+${preview.colorCrystalAmount} ${preview.colorCrystalColor.label}")
+                                if (preview.materialX > 0) {
+                                    ExpeditionRewardChip(kind = CanonicalResourceKind.ZORD_MAT_X, text = "+${preview.materialX} Mat X")
+                                }
+                                ExpeditionRewardChip(kind = CanonicalResourceKind.PASS_XP, text = "+${preview.passXp} XP")
+                            }
                             preview.guaranteesRangerUnlockId?.let { unlockId ->
                                 val rName = GameCatalog.getRanger(unlockId)?.name ?: unlockId
                                 Text(
@@ -1034,12 +1077,26 @@ private fun ExpeditionCompletionReportDialog(
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
-                Text("• +${report.expeditionGemsEarned} Expedition Gems", style = MaterialTheme.typography.bodySmall, color = CyberCyan, fontWeight = FontWeight.Bold)
-                Text("• +${report.powerCoinsEarned} Power Coins • +${report.morphinCrystalsEarned} Morphin Crystals", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
-                Text("• +${report.upgradeCoresEarned} Upgrade Cores • +${report.materialXEarned} Mat X • +${report.colorCrystalAmount} ${report.colorCrystalColor.label} Crystals", style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.EXPEDITION_GEMS, text = "+${report.expeditionGemsEarned}")
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.POWER_COINS, text = "+${report.powerCoinsEarned}")
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, text = "+${report.morphinCrystalsEarned}")
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.UPGRADE_CORES, text = "+${report.upgradeCoresEarned}")
+                    if (report.materialXEarned > 0) {
+                        ExpeditionRewardChip(kind = CanonicalResourceKind.ZORD_MAT_X, text = "+${report.materialXEarned} Mat X")
+                    }
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.COLOR_CRYSTAL, text = "+${report.colorCrystalAmount} ${report.colorCrystalColor.label}")
+                    ExpeditionRewardChip(kind = CanonicalResourceKind.PASS_XP, text = "+${report.passXpEarned} XP")
+                }
                 Text(
-                    text = "• +${report.passXpEarned} Expedition Pass XP (Lv.${report.previousPassLevel} → Lv.${report.newPassLevel})",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Pass Progression: Lv.${report.previousPassLevel} → Lv.${report.newPassLevel}",
+                    style = MaterialTheme.typography.labelSmall,
                     color = DragonEmerald,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1077,7 +1134,142 @@ private fun ExpeditionCompletionReportDialog(
 }
 
 @Composable
-private fun ExpeditionPassTab(
+private fun CondensedExpeditionPassCard(
+    snapshot: com.example.model.ExpeditionPassSnapshot,
+    onClaimAll: () -> Unit,
+    onOpenPassBrowser: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.4.dp, MorphinGold),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("condensed_expedition_pass_card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "FREE 500-LEVEL EXPEDITION PASS",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Level ${snapshot.currentLevel} / ${ExpeditionPassCatalog.MAX_LEVEL} • ${snapshot.totalClaimableCount} Rewards Claimable",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (snapshot.totalClaimableCount > 0) SuccessGreen else CyberCyan,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenPassBrowser,
+                    border = BorderStroke(1.dp, MorphinGold),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = ObsidianVoid, contentColor = MorphinGold),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text("BROWSE PASS 500", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { snapshot.progressFraction },
+                color = MorphinGold,
+                trackColor = ObsidianVoid,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Next Tier: ${snapshot.xpIntoCurrentLevel} / ${snapshot.xpNeededForNextLevel} XP",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+                if (snapshot.totalClaimableCount > 0) {
+                    Button(
+                        onClick = onClaimAll,
+                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = ObsidianVoid),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("CLAIM ALL (${snapshot.totalClaimableCount})", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpeditionPassBrowserDialog(
+    data: GameDashboardData,
+    snapshot: com.example.model.ExpeditionPassSnapshot,
+    onClaimLevel: (Int) -> Unit,
+    onClaimPrestige: () -> Unit,
+    onClaimAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = CommandDeck,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "FREE PASS 500 BROWSER",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MorphinGold,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                TextButton(onClick = onDismiss) {
+                    Text("CLOSE", color = TextSecondary, fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        text = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp),
+            ) {
+                ExpeditionPassTabContent(
+                    data = data,
+                    snapshot = snapshot,
+                    onClaimLevel = onClaimLevel,
+                    onClaimPrestige = onClaimPrestige,
+                    onClaimAll = onClaimAll,
+                )
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun ExpeditionPassTabContent(
     data: GameDashboardData,
     snapshot: com.example.model.ExpeditionPassSnapshot,
     onClaimLevel: (Int) -> Unit,
@@ -1107,10 +1299,10 @@ private fun ExpeditionPassTab(
 
     LazyColumn(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .testTag("expedition_pass_500_list"),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Free 500-Level Pass Summary & Claim All
         item(key = "exp_pass_header") {
@@ -1188,25 +1380,36 @@ private fun ExpeditionPassTab(
                         )
                     }
 
-                    Text(
-                        text = "Lv. 500 Capstone Unlocks: Blue Centurion Ranger Gems + Robo Racer in Shop, Hidden Prestige Expedition & Repeatable Prestige Loop!",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyberCyan,
-                    )
-
-                    if (snapshot.totalClaimableCount > 0) {
-                        Button(
-                            onClick = onClaimAll,
-                            colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = ObsidianVoid),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("claim_all_expedition_pass"),
-                        ) {
-                            Icon(Icons.Filled.Redeem, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("CLAIM ALL (${snapshot.totalClaimableCount})", fontWeight = FontWeight.ExtraBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Lv. 500 Capstone Unlocks: Blue Centurion Ranger Gems + Robo Racer in Shop, Hidden Prestige Expedition & Repeatable Prestige Loop!",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (snapshot.totalClaimableCount > 0) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            OutlinedButton(
+                                onClick = onClaimAll,
+                                border = BorderStroke(1.dp, SuccessGreen.copy(alpha = 0.85f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = SuccessGreen.copy(alpha = 0.14f),
+                                    contentColor = SuccessGreen,
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("claim_all_expedition_pass"),
+                            ) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("CLAIM ALL (${snapshot.totalClaimableCount})", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -1460,12 +1663,18 @@ private fun ExpeditionShopTab(
                                 fontWeight = FontWeight.ExtraBold,
                             )
                         }
-                        Text(
-                            text = "${data.profile.expeditionGems} GEMS",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.EXPEDITION_GEMS, size = 16.dp)
+                            Text(
+                                text = "${data.profile.expeditionGems} GEMS",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                     Text(
                         text = "Permanent fixed Expedition Gem prices. All 5 Individual Turbo Zords & Turbo Megazord are permanently available. Clear Turbo Expeditions to unlock Turbo Ranger Gems, and reach Pass Lv. 500 to unlock Blue Centurion & Robo Racer!",
@@ -1544,21 +1753,15 @@ private fun ExpeditionShopCard(
                     locked = !isUnlocked,
                 )
             } else {
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.2.dp, listing.accentColor),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = listing.title,
-                            tint = listing.accentColor,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
+                val zDef = GameCatalog.getZord(listing.targetId)
+                ZordPixelPortraitThumbnail(
+                    zordId = listing.targetId,
+                    zordName = zDef?.name ?: listing.title,
+                    primaryColor = zDef?.color ?: listing.accentColor,
+                    accentColor = zDef?.accentColor ?: listing.accentColor,
+                    size = 48.dp,
+                    locked = !isUnlocked,
+                )
             }
 
             Column(
@@ -1606,9 +1809,42 @@ private fun ExpeditionShopCard(
                 if (!isUnlocked) {
                     Icon(Icons.Filled.Lock, contentDescription = "Locked", modifier = Modifier.size(14.dp))
                 } else {
-                    Text("${listing.expeditionGemPrice} GEMS", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        CanonicalResourceIcon(kind = CanonicalResourceKind.EXPEDITION_GEMS, size = 13.dp)
+                        Text("${listing.expeditionGemPrice} GEMS", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ExpeditionRewardChip(
+    kind: CanonicalResourceKind,
+    text: String,
+) {
+    Surface(
+        color = SteelSurface,
+        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            CanonicalResourceIcon(kind = kind, size = 16.dp)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+

@@ -67,6 +67,9 @@ import com.example.model.SpecialOpsShopItemKind
 import com.example.model.SpecialOpsShopListing
 import com.example.model.SpecialOpsWeeklyChallengeDef
 import com.example.model.StoryDifficulty
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.state.CombatHubUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -87,16 +90,26 @@ fun SpecialOpsTabContent(
     onClaimSpecialOpsChallenge: (String) -> Unit,
     onPurchaseSpecialOpsShopItem: (String) -> Unit,
     onLaunchLegacyMission: (MissionDef, StoryDifficulty) -> Unit,
+    combatHubSession: CombatHubUiTempState? = null,
+    onUpdateCombatHubSession: ((CombatHubUiTempState) -> CombatHubUiTempState) -> Unit = {},
 ) {
     val weekKey = remember { SpecialOpsCatalog.currentWeekKey() }
     val activeOperations = remember(weekKey) { SpecialOpsCatalog.activeOperationsForWeek(weekKey) }
     val weeklyChallenges = remember(weekKey) { SpecialOpsCatalog.weeklyChallengesForWeek(weekKey) }
     val isCurrentWeekSaved = data.profile.specOpsWeekKey == weekKey
 
-    var selectedSection by remember { mutableIntStateOf(0) } // 0=Weekly Ops, 1=Challenges, 2=Shop
+    var localSection by remember { mutableIntStateOf(0) } // 0=Weekly Ops, 1=Challenges, 2=Shop
+    val selectedSection = combatHubSession?.specialOpsSection ?: localSection
+    val setSelectedSection: (Int) -> Unit = { sec ->
+        localSection = sec
+        onUpdateCombatHubSession { it.copy(specialOpsSection = sec) }
+    }
     val selectedDifficultyByOp = remember(weekKey) { mutableStateMapOf<String, SpecialOpsDifficulty>() }
     var pendingPurchaseListing by remember { mutableStateOf<SpecialOpsShopListing?>(null) }
     var showClassicDeployments by remember { mutableStateOf(false) }
+    val setShowClassicDeployments: (Boolean) -> Unit = { show ->
+        showClassicDeployments = show
+    }
 
     val claimableChallengeCount = remember(weeklyChallenges, data.profile, isCurrentWeekSaved) {
         weeklyChallenges.count { ch ->
@@ -154,11 +167,10 @@ fun SpecialOpsTabContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Diamond,
+                                CanonicalResourceIcon(
+                                    kind = CanonicalResourceKind.SPEC_OPS_CRYSTALS,
+                                    size = 18.dp,
                                     contentDescription = "Spec Ops Crystals",
-                                    tint = CyberCyan,
-                                    modifier = Modifier.size(16.dp),
                                 )
                                 Column {
                                     Text(
@@ -186,7 +198,7 @@ fun SpecialOpsTabContent(
                     ) {
                         FilterChip(
                             selected = selectedSection == 0,
-                            onClick = { selectedSection = 0 },
+                            onClick = { setSelectedSection(0) },
                             leadingIcon = {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
@@ -206,7 +218,7 @@ fun SpecialOpsTabContent(
                         )
                         FilterChip(
                             selected = selectedSection == 1,
-                            onClick = { selectedSection = 1 },
+                            onClick = { setSelectedSection(1) },
                             leadingIcon = {
                                 Icon(Icons.Filled.MilitaryTech, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
@@ -229,7 +241,7 @@ fun SpecialOpsTabContent(
                         )
                         FilterChip(
                             selected = selectedSection == 2,
-                            onClick = { selectedSection = 2 },
+                            onClick = { setSelectedSection(2) },
                             leadingIcon = {
                                 Icon(Icons.Filled.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
@@ -264,49 +276,6 @@ fun SpecialOpsTabContent(
                         onSelectDifficulty = { selectedDifficultyByOp[op.id] = it },
                         onDeploy = { onLaunchSpecialOps(op, difficulty) },
                     )
-                }
-
-                // Collapsible legacy mission archive so existing catalog missions remain accessible
-                item(key = "specops_classic_toggle") {
-                    Surface(
-                        onClick = { showClassicDeployments = !showClassicDeployments },
-                        color = CommandDeck,
-                        border = BorderStroke(1.dp, BorderSteel),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("specops_classic_archive_toggle"),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "CLASSIC MISSION ARCHIVE (${GameCatalog.missions.size})",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = TextSecondary,
-                            )
-                            Icon(
-                                imageVector = if (showClassicDeployments) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = "Toggle classic mission archive",
-                                tint = TextSecondary,
-                            )
-                        }
-                    }
-                }
-
-                if (showClassicDeployments) {
-                    items(GameCatalog.missions, key = { "legacy_${it.id}" }) { mission ->
-                        LegacyMissionArchiveCard(
-                            mission = mission,
-                            onDeploy = { onLaunchLegacyMission(mission, StoryDifficulty.NORMAL) },
-                        )
-                    }
                 }
             }
 
@@ -845,11 +814,10 @@ private fun SpecialOpsShopCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Diamond,
-                        contentDescription = null,
-                        tint = if (canAfford) CyberCyan else RangerCrimson,
-                        modifier = Modifier.size(16.dp),
+                    CanonicalResourceIcon(
+                        kind = CanonicalResourceKind.SPEC_OPS_CRYSTALS,
+                        size = 16.dp,
+                        contentDescription = "Spec Ops Crystals",
                     )
                     Text(
                         text = "${listing.crystalCost} Spec Ops Crystals",

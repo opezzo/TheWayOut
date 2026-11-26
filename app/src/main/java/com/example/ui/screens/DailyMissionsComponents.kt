@@ -509,27 +509,27 @@ private fun DailyMissionRowCard(
                     DailyRewardPill(
                         label = "+${mission.passXpReward} PASS XP",
                         color = MorphinGold,
-                        icon = Icons.Filled.MilitaryTech,
+                        kind = com.example.ui.components.CanonicalResourceKind.PASS_XP,
                     )
                     if (mission.upgradeCoresReward > 0) {
                         DailyRewardPill(
                             label = "+${mission.upgradeCoresReward} CORES",
                             color = CyberCyan,
-                            icon = Icons.Filled.Build,
+                            kind = com.example.ui.components.CanonicalResourceKind.UPGRADE_CORES,
                         )
                     }
                     if (mission.zordAlloysReward > 0) {
                         DailyRewardPill(
                             label = "+${mission.zordAlloysReward} XAZORD",
                             color = DragonEmerald,
-                            icon = Icons.Filled.Shield,
+                            kind = com.example.ui.components.CanonicalResourceKind.ZORD_ALLOY_XA,
                         )
                     }
                     if (mission.supplyKeysReward > 0) {
                         DailyRewardPill(
                             label = "+${mission.supplyKeysReward} KEY",
                             color = RangerCrimson,
-                            icon = Icons.Filled.Bolt,
+                            kind = com.example.ui.components.CanonicalResourceKind.SUPPLY_KEYS,
                         )
                     }
                 }
@@ -569,7 +569,7 @@ private fun DailyMissionRowCard(
 private fun DailyRewardPill(
     label: String,
     color: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    kind: com.example.ui.components.CanonicalResourceKind,
 ) {
     Surface(
         color = ObsidianVoid,
@@ -579,13 +579,11 @@ private fun DailyRewardPill(
         Row(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(11.dp),
+            com.example.ui.components.CanonicalResourceIcon(
+                kind = kind,
+                size = 13.dp,
             )
             Text(
                 text = label,

@@ -484,17 +484,29 @@ private fun DrawScope.drawVictoryPixelSparks(
     phase: Float,
     color: Color,
 ) {
-    val sparkSeeds = listOf(0.08f, 0.21f, 0.36f, 0.64f, 0.79f, 0.92f)
+    val sparkSeeds = listOf(0.08f, 0.18f, 0.29f, 0.42f, 0.58f, 0.71f, 0.82f, 0.92f)
     sparkSeeds.forEachIndexed { idx, rx ->
-        val drift = ((phase * 0.15f + idx * 0.19f) % 1f)
+        val drift = ((phase * 0.15f + idx * 0.17f) % 1f)
         val x = w * rx
         val y = h * (0.86f - drift * 0.72f)
-        val alpha = (1f - drift) * 0.85f
+        val alpha = (1f - drift) * 0.90f
         val sparkColor = if (idx % 2 == 0) Color.White.copy(alpha = alpha) else color.copy(alpha = alpha)
+        // Crisp VFX 14 outlined pixel-art cross-star mote
+        drawRect(
+            color = Color(0xFF05070C).copy(alpha = alpha * 0.65f),
+            topLeft = Offset(x - 1f, y - 1f),
+            size = Size(5f, 5f),
+        )
         drawRect(
             color = sparkColor,
             topLeft = Offset(x, y),
             size = Size(3f, 3f),
         )
+        if (idx % 3 == 0) {
+            drawRect(color = color.copy(alpha = alpha * 0.75f), topLeft = Offset(x - 3f, y + 1f), size = Size(2f, 1.5f))
+            drawRect(color = color.copy(alpha = alpha * 0.75f), topLeft = Offset(x + 4f, y + 1f), size = Size(2f, 1.5f))
+            drawRect(color = color.copy(alpha = alpha * 0.75f), topLeft = Offset(x + 1f, y - 3f), size = Size(1.5f, 2f))
+            drawRect(color = color.copy(alpha = alpha * 0.75f), topLeft = Offset(x + 1f, y + 4f), size = Size(1.5f, 2f))
+        }
     }
 }

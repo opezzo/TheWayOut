@@ -78,8 +78,11 @@ import com.example.model.WeaponOverhaulCatalog
 import com.example.model.WeaponUpgradeCost
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeInspectionCard
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ResourceCostBadge
+import com.example.ui.components.UniversalMaterialBannerFlow
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
@@ -446,20 +449,14 @@ fun RangerDetailScreen(
                         }
                     } else if (!unlocked) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            UniversalMaterialBannerFlow(
+                                modifier = Modifier.testTag("ranger_unlock_material_banners_${def.id}"),
                             ) {
-                                Text(
-                                    text = "${def.name} Unlock Shards",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                                Text(
-                                    text = "$shards / $nextShardGoal",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MorphinGold,
-                                    fontWeight = FontWeight.Bold,
+                                ResourceCostBadge(
+                                    kind = CanonicalResourceKind.RANGER_SHARD,
+                                    ownedAmount = shards.toLong(),
+                                    requiredAmount = nextShardGoal.toLong(),
+                                    labelOverride = "${def.name} Shards",
                                 )
                             }
                             LinearProgressIndicator(
@@ -533,6 +530,17 @@ fun RangerDetailScreen(
                                         .height(6.dp)
                                         .clip(RoundedCornerShape(3.dp)),
                                 )
+                                if (!isMaxLevel) {
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("ranger_level_material_banners_${def.id}"),
+                                    ) {
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.POWER_COINS,
+                                            ownedAmount = data.profile.powerCoins,
+                                            requiredAmount = nextLevelCoins,
+                                        )
+                                    }
+                                }
                                 Button(
                                     onClick = onTrainLevel,
                                     enabled = !isMaxLevel && data.profile.powerCoins >= nextLevelCoins,
@@ -653,20 +661,19 @@ fun RangerDetailScreen(
 
                                 // Ranger-specific shard bar & advancement action
                                 if (nextStarCost != null) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("ranger_star_material_banners_${def.id}"),
                                     ) {
-                                        Text(
-                                            text = "${def.name} Shards (${stars}★ → ${nextStarCost.toStars}★)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.RANGER_SHARD,
+                                            ownedAmount = shards.toLong(),
+                                            requiredAmount = nextStarCost.requiredShards,
+                                            labelOverride = "${def.name} Shards",
                                         )
-                                        Text(
-                                            text = "$shards / ${nextStarCost.requiredShards} (+${nextStarCost.requiredCoins}c)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MorphinGold,
-                                            fontWeight = FontWeight.Bold,
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.POWER_COINS,
+                                            ownedAmount = data.profile.powerCoins,
+                                            requiredAmount = nextStarCost.requiredCoins,
                                         )
                                     }
                                     LinearProgressIndicator(
@@ -708,6 +715,15 @@ fun RangerDetailScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("ranger_prestige_material_banners_${def.id}"),
+                                    ) {
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.POWER_COINS,
+                                            ownedAmount = data.profile.powerCoins,
+                                            requiredAmount = nextPrestigeCoins,
+                                        )
+                                    }
                                     val canPrestige = RangerStarAndPrestigeCatalog.canPrestige(owned, data.profile.powerCoins)
                                     Button(
                                         onClick = onPrestige,
@@ -1415,33 +1431,20 @@ private fun SignatureWeaponArmoryCard(
                     )
                 }
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                UniversalMaterialBannerFlow(
+                    modifier = Modifier.testTag("weapon_upgrade_material_banners_${def.id}"),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Diamond,
-                            contentDescription = null,
-                            tint = def.gemColor.accent,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = "${def.gemColor.label} ${nextCost.gemTier.label}: $ownedGems/${nextCost.gemAmount}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (ownedGems >= nextCost.gemAmount) def.gemColor.accent else RangerCrimson,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Text(
-                        text = "${nextCost.powerCoins} Coins",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (profile.powerCoins >= nextCost.powerCoins) MorphinGold else RangerCrimson,
-                        fontWeight = FontWeight.Bold,
+                    ResourceCostBadge(
+                        kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                        gemColor = def.gemColor,
+                        ownedAmount = ownedGems,
+                        requiredAmount = nextCost.gemAmount,
+                        labelOverride = "${def.gemColor.label} ${nextCost.gemTier.label}",
+                    )
+                    ResourceCostBadge(
+                        kind = CanonicalResourceKind.POWER_COINS,
+                        ownedAmount = profile.powerCoins,
+                        requiredAmount = nextCost.powerCoins,
                     )
                 }
 

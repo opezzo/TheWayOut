@@ -31,7 +31,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
@@ -43,6 +45,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -108,6 +112,9 @@ import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.state.CredExchangeUiTempState
+import com.example.ui.state.RosterUiTempState
+import com.example.ui.state.ZordsUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -115,6 +122,7 @@ import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.SteelElevated
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
@@ -145,8 +153,21 @@ fun RosterScreen(
     onPurchaseCredExchange: (String, Int) -> Unit = { _, _ -> },
     onOpenCombatCodex: () -> Unit = {},
     onDismissLootOutcome: () -> Unit,
+    rosterSession: RosterUiTempState? = null,
+    onUpdateRosterSession: ((RosterUiTempState) -> RosterUiTempState) -> Unit = {},
+    zordsSession: ZordsUiTempState? = null,
+    onUpdateZordsSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
+    credExchangeSession: CredExchangeUiTempState? = null,
+    onUpdateCredExchangeSession: ((CredExchangeUiTempState) -> CredExchangeUiTempState) -> Unit = {},
 ) {
-    var selectedSubTab by remember { mutableIntStateOf(0) }
+    var localSelectedSubTab by remember { mutableIntStateOf(0) }
+    val selectedSubTab = rosterSession?.selectedSubTab?.coerceIn(0, 3) ?: localSelectedSubTab
+    fun setSelectedSubTab(tab: Int) {
+        val clamped = tab.coerceIn(0, 3)
+        localSelectedSubTab = clamped
+        onUpdateRosterSession { it.copy(selectedSubTab = clamped) }
+    }
+
     val unlockedEntries = remember(data.rangers) {
         GameCatalog.rangers.mapNotNull { def ->
             val owned = data.rangers.find { it.rangerId == def.id }
@@ -173,7 +194,7 @@ fun RosterScreen(
             ) {
                 Tab(
                     selected = selectedSubTab == 0,
-                    onClick = { selectedSubTab = 0 },
+                    onClick = { setSelectedSubTab(0) },
                     text = {
                         Text(
                             text = "RANGERS (${unlockedEntries.size})",
@@ -185,7 +206,7 @@ fun RosterScreen(
                 )
                 Tab(
                     selected = selectedSubTab == 1,
-                    onClick = { selectedSubTab = 1 },
+                    onClick = { setSelectedSubTab(1) },
                     text = {
                         Text(
                             text = "FORMATIONS",
@@ -197,7 +218,7 @@ fun RosterScreen(
                 )
                 Tab(
                     selected = selectedSubTab == 2,
-                    onClick = { selectedSubTab = 2 },
+                    onClick = { setSelectedSubTab(2) },
                     text = {
                         Text(
                             text = "ZORDS (${data.zords.count { it.unlocked }})",
@@ -209,7 +230,7 @@ fun RosterScreen(
                 )
                 Tab(
                     selected = selectedSubTab == 3,
-                    onClick = { selectedSubTab = 3 },
+                    onClick = { setSelectedSubTab(3) },
                     text = {
                         Text(
                             text = "PODS",
@@ -297,6 +318,8 @@ fun RosterScreen(
                     onSelectRanger = onSelectRanger,
                     onToggleSquad = onToggleSquad,
                     onUnlockOrStarUp = onUnlockOrStarUpRanger,
+                    rosterSession = rosterSession,
+                    onUpdateRosterSession = onUpdateRosterSession,
                 )
                 1 -> FormationGridEditor(
                     profile = data.profile,
@@ -315,12 +338,16 @@ fun RosterScreen(
                     onUpgradeZordPassive = onUpgradeZordPassive,
                     onSetActiveCombinedZord = onSetActiveCombinedZord,
                     onSetZordForm = onSetZordForm,
+                    sessionState = zordsSession,
+                    onUpdateSession = onUpdateZordsSession,
                 )
                 else -> SupplyPodsTab(
                     data = data,
                     onOpenSeasonalPod = onOpenSeasonalPod,
                     isPurchasingCredExchange = isPurchasingCredExchange,
                     onPurchaseCredExchange = onPurchaseCredExchange,
+                    credExchangeSession = credExchangeSession,
+                    onUpdateCredExchangeSession = onUpdateCredExchangeSession,
                 )
             }
         }
@@ -340,9 +367,27 @@ private fun RangersTabList(
     onSelectRanger: (String) -> Unit,
     onToggleSquad: (String) -> Unit,
     onUnlockOrStarUp: (String) -> Unit,
+    rosterSession: RosterUiTempState? = null,
+    onUpdateRosterSession: ((RosterUiTempState) -> RosterUiTempState) -> Unit = {},
 ) {
-    var filterState by remember { mutableStateOf(RosterFilterState()) }
-    var showAdvancedFilters by remember { mutableStateOf(false) }
+    var localFilterState by remember { mutableStateOf(RosterFilterState()) }
+    var localShowAdvancedFilters by remember { mutableStateOf(false) }
+
+    val filterState = rosterSession?.filterState ?: localFilterState
+    val showAdvancedFilters = rosterSession?.showAdvancedFilters ?: localShowAdvancedFilters
+
+    fun updateFilter(transform: (RosterFilterState) -> RosterFilterState) {
+        val next = transform(filterState)
+        localFilterState = next
+        onUpdateRosterSession { it.copy(filterState = next) }
+    }
+
+    fun setShowAdvancedFilters(show: Boolean) {
+        localShowAdvancedFilters = show
+        onUpdateRosterSession { it.copy(showAdvancedFilters = show) }
+    }
+
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val allEntries = remember(data.rangers, data.profile.squadIds) {
         RosterOrganizer.buildEntries(
@@ -436,59 +481,342 @@ private fun RangersTabList(
                         }
                     }
 
-                    // Search bar + Asc/Desc button
+                    // Search bar
+                    OutlinedTextField(
+                        value = filterState.searchQuery,
+                        onValueChange = { q -> updateFilter { it.copy(searchQuery = q) } },
+                        placeholder = {
+                            Text(
+                                text = "Search Rangers, series, role...",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = "Search Rangers",
+                                tint = CyberCyan,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon = if (filterState.searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(
+                                    onClick = { updateFilter { it.copy(searchQuery = "") } },
+                                    modifier = Modifier.testTag("roster_search_clear"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Clear search",
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(color = TextPrimary),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = SteelSurface,
+                            unfocusedContainerColor = SteelSurface,
+                            focusedBorderColor = CyberCyan,
+                            unfocusedBorderColor = BorderSteel,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("roster_search_input"),
+                    )
+
+                    // Unified Sort & Filter Dropdown + Asc/Desc Direction Toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedTextField(
-                            value = filterState.searchQuery,
-                            onValueChange = { filterState = filterState.copy(searchQuery = it) },
-                            placeholder = {
-                                Text(
-                                    text = "Search Rangers, series, role...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Search,
-                                    contentDescription = "Search Rangers",
-                                    tint = CyberCyan,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            trailingIcon = if (filterState.searchQuery.isNotEmpty()) {
-                                {
-                                    IconButton(
-                                        onClick = { filterState = filterState.copy(searchQuery = "") },
-                                        modifier = Modifier.testTag("roster_search_clear"),
+                        Box(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                onClick = { sortMenuExpanded = true },
+                                color = SteelSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (filterState.activeFilterCount > 0) CyberCyan else MorphinGold.copy(alpha = 0.75f),
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("roster_sort_dropdown"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Filled.Close,
-                                            contentDescription = "Clear search",
-                                            tint = TextSecondary,
-                                            modifier = Modifier.size(16.dp),
+                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                            contentDescription = "Sort and filter",
+                                            tint = MorphinGold,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = "Sort: ${filterState.sortOption.label}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (filterState.activeFilterCount > 0) {
+                                            Surface(
+                                                color = CyberCyan.copy(alpha = 0.2f),
+                                                border = BorderStroke(1.dp, CyberCyan),
+                                                shape = RoundedCornerShape(6.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Filter (${filterState.activeFilterCount})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = CyberCyan,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.ArrowDropDown,
+                                        contentDescription = "Open sort and filter menu",
+                                        tint = MorphinGold,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = sortMenuExpanded,
+                                onDismissRequest = { sortMenuExpanded = false },
+                                containerColor = SteelElevated,
+                                modifier = Modifier.widthIn(min = 260.dp, max = 320.dp),
+                            ) {
+                                Text(
+                                    text = "SORT BY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MorphinGold,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                RosterSortOption.entries.forEach { option ->
+                                    val selected = filterState.sortOption == option
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = option.label,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = if (selected) MorphinGold else TextPrimary,
+                                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                                )
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.CheckCircle,
+                                                        contentDescription = "Selected sort",
+                                                        tint = MorphinGold,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            updateFilter { it.copy(sortOption = option) }
+                                            sortMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("roster_sort_${option.name.lowercase()}"),
+                                    )
+                                }
+
+                                Text(
+                                    text = "FILTER: STATUS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                RosterOwnershipFilter.entries.forEach { ownFilter ->
+                                    val selected = filterState.ownershipFilter == ownFilter
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = ownFilter.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (selected) SuccessGreen else TextPrimary,
+                                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                                )
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.CheckCircle,
+                                                        contentDescription = "Selected status filter",
+                                                        tint = SuccessGreen,
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            updateFilter { it.copy(ownershipFilter = ownFilter) }
+                                            sortMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("roster_owner_${ownFilter.name.lowercase()}"),
+                                    )
+                                }
+
+                                Text(
+                                    text = "FILTER: SERIES",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    FilterChip(
+                                        selected = filterState.seasonFilter == null,
+                                        onClick = { updateFilter { it.copy(seasonFilter = null) } },
+                                        label = { Text("All", style = MaterialTheme.typography.labelSmall) },
+                                        modifier = Modifier.testTag("roster_filter_season_all"),
+                                    )
+                                    RangerSeason.entries.forEach { season ->
+                                        FilterChip(
+                                            selected = filterState.seasonFilter == season,
+                                            onClick = {
+                                                updateFilter {
+                                                    it.copy(seasonFilter = if (it.seasonFilter == season) null else season)
+                                                }
+                                            },
+                                            label = { Text(season.badgeCode, style = MaterialTheme.typography.labelSmall) },
+                                            modifier = Modifier.testTag("roster_filter_season_${season.name.lowercase()}"),
                                         )
                                     }
                                 }
-                            } else null,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(color = TextPrimary),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = SteelSurface,
-                                unfocusedContainerColor = SteelSurface,
-                                focusedBorderColor = CyberCyan,
-                                unfocusedBorderColor = BorderSteel,
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("roster_search_input"),
-                        )
+
+                                Text(
+                                    text = "FILTER: ARCHETYPE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    FilterChip(
+                                        selected = filterState.archetypeFilter == null,
+                                        onClick = { updateFilter { it.copy(archetypeFilter = null) } },
+                                        label = { Text("All", style = MaterialTheme.typography.labelSmall) },
+                                        modifier = Modifier.testTag("roster_filter_archetype_all"),
+                                    )
+                                    CombatArchetype.entries.forEach { arch ->
+                                        FilterChip(
+                                            selected = filterState.archetypeFilter == arch,
+                                            onClick = {
+                                                updateFilter {
+                                                    it.copy(archetypeFilter = if (it.archetypeFilter == arch) null else arch)
+                                                }
+                                            },
+                                            label = { Text(arch.displayName, style = MaterialTheme.typography.labelSmall) },
+                                            modifier = Modifier.testTag("roster_filter_archetype_${arch.name.lowercase()}"),
+                                        )
+                                    }
+                                }
+
+                                Text(
+                                    text = "FILTER: COLOR",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    FilterChip(
+                                        selected = filterState.colorFilter == null,
+                                        onClick = { updateFilter { it.copy(colorFilter = null) } },
+                                        label = { Text("All", style = MaterialTheme.typography.labelSmall) },
+                                        modifier = Modifier.testTag("roster_filter_color_all"),
+                                    )
+                                    GemColor.entries.forEach { gemColor ->
+                                        FilterChip(
+                                            selected = filterState.colorFilter == gemColor,
+                                            onClick = {
+                                                updateFilter {
+                                                    it.copy(colorFilter = if (it.colorFilter == gemColor) null else gemColor)
+                                                }
+                                            },
+                                            label = { Text(gemColor.label, style = MaterialTheme.typography.labelSmall) },
+                                            modifier = Modifier.testTag("roster_filter_color_${gemColor.name.lowercase()}"),
+                                        )
+                                    }
+                                }
+
+                                if (filterState.activeFilterCount > 0 || filterState.searchQuery.isNotBlank()) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "Reset All Filters",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = RangerCrimson,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                        },
+                                        onClick = {
+                                            updateFilter {
+                                                it.copy(
+                                                    searchQuery = "",
+                                                    ownershipFilter = RosterOwnershipFilter.ALL,
+                                                    archetypeFilter = null,
+                                                    seasonFilter = null,
+                                                    colorFilter = null,
+                                                    groupBySeason = false,
+                                                )
+                                            }
+                                            sortMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("roster_filters_reset"),
+                                    )
+                                }
+                            }
+                        }
 
                         Surface(
                             onClick = {
@@ -497,7 +825,7 @@ private fun RangersTabList(
                                 } else {
                                     RosterSortDirection.DESCENDING
                                 }
-                                filterState = filterState.copy(sortDirection = nextDir)
+                                updateFilter { it.copy(sortDirection = nextDir) }
                             },
                             color = SteelSurface,
                             border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.75f)),
@@ -507,7 +835,7 @@ private fun RangersTabList(
                                 .testTag("roster_sort_direction"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -527,277 +855,6 @@ private fun RangersTabList(
                                     color = MorphinGold,
                                     fontWeight = FontWeight.ExtraBold,
                                 )
-                            }
-                        }
-                    }
-
-                    // 8-Criterion Sort Strip
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        RosterSortOption.entries.forEach { option ->
-                            val selected = filterState.sortOption == option
-                            FilterChip(
-                                selected = selected,
-                                onClick = { filterState = filterState.copy(sortOption = option) },
-                                label = {
-                                    Text(
-                                        text = option.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MorphinGold,
-                                    selectedLabelColor = ObsidianVoid,
-                                    containerColor = SteelSurface,
-                                    labelColor = TextSecondary,
-                                ),
-                                modifier = Modifier.testTag("roster_sort_${option.name.lowercase()}"),
-                            )
-                        }
-                    }
-
-                    // Display Size + Group By Team + Ownership + Advanced Filters toggle
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RosterDisplayDensity.entries.forEach { density ->
-                            val selected = filterState.displayDensity == density
-                            FilterChip(
-                                selected = selected,
-                                onClick = { filterState = filterState.copy(displayDensity = density) },
-                                label = {
-                                    Text(
-                                        text = density.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = CyberCyan,
-                                    selectedLabelColor = ObsidianVoid,
-                                    containerColor = CommandDeck,
-                                    labelColor = TextSecondary,
-                                ),
-                                modifier = Modifier.testTag("roster_density_${density.name.lowercase()}"),
-                            )
-                        }
-
-                        FilterChip(
-                            selected = filterState.groupBySeason,
-                            onClick = { filterState = filterState.copy(groupBySeason = !filterState.groupBySeason) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Groups,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = "Group by Team",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = DragonEmerald,
-                                selectedLabelColor = ObsidianVoid,
-                                containerColor = CommandDeck,
-                                labelColor = TextSecondary,
-                            ),
-                            modifier = Modifier.testTag("roster_group_toggle"),
-                        )
-
-                        FilterChip(
-                            selected = showAdvancedFilters || activeExtraFilterCount > 0,
-                            onClick = { showAdvancedFilters = !showAdvancedFilters },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.FilterList,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = if (activeExtraFilterCount > 0) "Filters ($activeExtraFilterCount)" else "Filters",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = RangerCrimson,
-                                selectedLabelColor = TextPrimary,
-                                containerColor = CommandDeck,
-                                labelColor = TextSecondary,
-                            ),
-                            modifier = Modifier.testTag("roster_filters_toggle"),
-                        )
-                    }
-
-                    // Ownership Quick Strip
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        RosterOwnershipFilter.entries.forEach { ownFilter ->
-                            val selected = filterState.ownershipFilter == ownFilter
-                            FilterChip(
-                                selected = selected,
-                                onClick = { filterState = filterState.copy(ownershipFilter = ownFilter) },
-                                label = {
-                                    Text(
-                                        text = ownFilter.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = SuccessGreen,
-                                    selectedLabelColor = ObsidianVoid,
-                                    containerColor = SteelSurface,
-                                    labelColor = TextSecondary,
-                                ),
-                                modifier = Modifier.testTag("roster_owner_${ownFilter.name.lowercase()}"),
-                            )
-                        }
-                    }
-
-                    // Expandable Advanced Filters (Archetype, Series, Color)
-                    AnimatedVisibility(visible = showAdvancedFilters) {
-                        Surface(
-                            color = CommandDeck,
-                            border = BorderStroke(1.dp, BorderSteel),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "FILTER BY ARCHETYPE, SERIES & COLOR",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MorphinGold,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                    if (activeExtraFilterCount > 0 || filterState.ownershipFilter != RosterOwnershipFilter.ALL || filterState.searchQuery.isNotBlank()) {
-                                        Surface(
-                                            onClick = {
-                                                filterState = filterState.copy(
-                                                    searchQuery = "",
-                                                    ownershipFilter = RosterOwnershipFilter.ALL,
-                                                    archetypeFilter = null,
-                                                    seasonFilter = null,
-                                                    colorFilter = null,
-                                                )
-                                            },
-                                            color = SteelSurface,
-                                            border = BorderStroke(1.dp, RangerCrimson),
-                                            shape = RoundedCornerShape(6.dp),
-                                            modifier = Modifier.testTag("roster_filters_reset"),
-                                        ) {
-                                            Text(
-                                                text = "RESET",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = RangerCrimson,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Archetype chips
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = filterState.archetypeFilter == null,
-                                        onClick = { filterState = filterState.copy(archetypeFilter = null) },
-                                        label = { Text("All Archetypes", style = MaterialTheme.typography.labelSmall) },
-                                    )
-                                    CombatArchetype.entries.forEach { arch ->
-                                        FilterChip(
-                                            selected = filterState.archetypeFilter == arch,
-                                            onClick = {
-                                                filterState = filterState.copy(
-                                                    archetypeFilter = if (filterState.archetypeFilter == arch) null else arch,
-                                                )
-                                            },
-                                            label = { Text(arch.displayName, style = MaterialTheme.typography.labelSmall) },
-                                        )
-                                    }
-                                }
-
-                                // Season / Series chips
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = filterState.seasonFilter == null,
-                                        onClick = { filterState = filterState.copy(seasonFilter = null) },
-                                        label = { Text("All Series", style = MaterialTheme.typography.labelSmall) },
-                                    )
-                                    RangerSeason.entries.forEach { season ->
-                                        FilterChip(
-                                            selected = filterState.seasonFilter == season,
-                                            onClick = {
-                                                filterState = filterState.copy(
-                                                    seasonFilter = if (filterState.seasonFilter == season) null else season,
-                                                )
-                                            },
-                                            label = { Text(season.badgeCode, style = MaterialTheme.typography.labelSmall) },
-                                        )
-                                    }
-                                }
-
-                                // Ranger Color chips
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = filterState.colorFilter == null,
-                                        onClick = { filterState = filterState.copy(colorFilter = null) },
-                                        label = { Text("All Colors", style = MaterialTheme.typography.labelSmall) },
-                                    )
-                                    GemColor.entries.forEach { gemColor ->
-                                        FilterChip(
-                                            selected = filterState.colorFilter == gemColor,
-                                            onClick = {
-                                                filterState = filterState.copy(
-                                                    colorFilter = if (filterState.colorFilter == gemColor) null else gemColor,
-                                                )
-                                            },
-                                            label = { Text(gemColor.label, style = MaterialTheme.typography.labelSmall) },
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -822,7 +879,7 @@ private fun RangersTabList(
                                 color = TextSecondary,
                             )
                             OutlinedButton(
-                                onClick = { filterState = RosterFilterState(displayDensity = filterState.displayDensity) },
+                                onClick = { updateFilter { RosterFilterState(displayDensity = it.displayDensity) } },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text("CLEAR FILTERS", fontWeight = FontWeight.Bold)
@@ -1578,6 +1635,8 @@ private fun ZordsHangarList(
     @Suppress("UNUSED_PARAMETER") onUpgradeZordPassive: (String, Int) -> Unit,
     onSetActiveCombinedZord: (String) -> Unit,
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
+    sessionState: ZordsUiTempState? = null,
+    onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
 ) {
     ZordOverhaulScreen(
         data = data,
@@ -1586,6 +1645,8 @@ private fun ZordsHangarList(
         onUpgradeZord = onUpgradeZord,
         onUpgradeZordComponent = onUpgradeZordComponent,
         onSetZordForm = onSetZordForm,
+        sessionState = sessionState,
+        onUpdateSession = onUpdateSession,
     )
 }
 
@@ -1795,6 +1856,8 @@ private fun SupplyPodsTab(
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit,
     isPurchasingCredExchange: Boolean,
     onPurchaseCredExchange: (String, Int) -> Unit,
+    credExchangeSession: CredExchangeUiTempState? = null,
+    onUpdateCredExchangeSession: ((CredExchangeUiTempState) -> CredExchangeUiTempState) -> Unit = {},
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -1811,6 +1874,8 @@ private fun SupplyPodsTab(
                 profile = data.profile,
                 isPurchasing = isPurchasingCredExchange,
                 onPurchaseResource = onPurchaseCredExchange,
+                sessionState = credExchangeSession,
+                onUpdateSession = onUpdateCredExchangeSession,
             )
         }
     }

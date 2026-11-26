@@ -18,6 +18,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +64,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +88,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.model.ArchetypeMatchupEngine
 import com.example.model.AttackCategory
-import com.example.model.BehaviorMatchupOutcome
+import com.example.model.BattleComponentState
 import com.example.model.CodexEnemyRecord
 import com.example.model.CombatCodexCatalog
 import com.example.model.ComponentCondition
@@ -98,6 +101,7 @@ import com.example.model.RangerMoveDef
 import com.example.model.RangerSkill
 import com.example.model.RangerUltimateDef
 import com.example.model.ResistanceCategory
+import com.example.model.StatusEffectRegistry
 import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.model.SupportAffixEngine
@@ -105,15 +109,21 @@ import com.example.model.SupportKind
 import com.example.model.WeaponActiveAbilityDef
 import com.example.model.WeaponOverhaulCatalog
 import com.example.model.ZordAttackType
-import com.example.model.ZordBehaviorMatrix
-import com.example.model.ZordCombatBehavior
+import com.example.model.ZordCombatMoveDef
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
+import com.example.model.ZordComponentCatalog
+import com.example.model.ZordMoveClassification
+import com.example.model.ZordMoveSlotRole
 import com.example.model.ZordSkill
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeMatchupChip
+import com.example.ui.components.CombatMetricIcon
+import com.example.ui.components.CombatMetricKind
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.StatusEffectIconBadge
+import com.example.ui.components.ZordMoveClassBadge
 import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadeNeonCyan
@@ -163,7 +173,6 @@ fun BattleScreen(
             else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
         }
     },
-    onSelectZordBehavior: (ZordCombatBehavior) -> Unit = {},
     onActivateZordArenaObject: () -> Unit = {},
     onToggleAuto: () -> Unit,
     onExitBattle: () -> Unit,
@@ -176,23 +185,22 @@ fun BattleScreen(
             if (state.inZordPhase) {
                 val zord = state.allies.firstOrNull()
                 val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id) }
-                val bestBehavior = profile?.allowedBehaviors?.maxByOrNull { b ->
-                    ZordBehaviorMatrix.evaluate(b, state.enemyTelegraphedBehavior).damageMultiplier
-                }
-                if (zord != null && bestBehavior != null && bestBehavior != zord.activeBehavior) {
-                    onSelectZordBehavior(bestBehavior)
-                }
                 val zordEp = zord?.ep ?: 0
-                if (profile?.isMegazord == true) {
-                    when {
-                        zordEp >= MegazordActionCategory.FINISHER.energyCost -> onZordAction("finisher")
-                        zordEp >= MegazordActionCategory.SPECIAL_ATTACK.energyCost -> onZordAction("special")
-                        else -> onZordAction("physical")
+                val hpRatio = if (zord != null && zord.maxHp > 0) zord.hp.toFloat() / zord.maxHp else 1f
+                val chosenMove = profile?.moves
+                    ?.filter { it.energyCost <= zordEp }
+                    ?.maxByOrNull { move ->
+                        when {
+                            move.role == ZordMoveSlotRole.FINISHER -> 100f
+                            move.role == ZordMoveSlotRole.SIGNATURE -> 80f
+                            move.role == ZordMoveSlotRole.SPECIAL -> 60f
+                            move.role == ZordMoveSlotRole.DEFENSE && hpRatio < 0.55f -> 75f
+                            move.role == ZordMoveSlotRole.DEFENSE -> 10f
+                            else -> 40f + move.multiplier * 10f
+                        }
                     }
-                } else {
-                    val sigCost = profile?.individualMoves?.getOrNull(1)?.energyCost ?: 40
-                    if (zordEp >= sigCost) onZordAction("signature") else onZordAction("primary")
-                }
+                    ?: profile?.moves?.firstOrNull()
+                onZordAction(chosenMove?.actionKey ?: "primary")
             } else {
                 val active = state.allies.getOrNull(state.activeAllyIndex)
                 val ep = active?.ep ?: 0
@@ -377,7 +385,6 @@ fun BattleScreen(
                     state = state,
                     onZordAttack = onZordAttack,
                     onZordAction = onZordAction,
-                    onSelectZordBehavior = onSelectZordBehavior,
                     onActivateZordArenaObject = onActivateZordArenaObject,
                 )
             } else {
@@ -468,6 +475,7 @@ fun RangerCommandDeck(
     onRangerUltimate: () -> Unit = {},
     onUnleashCombo: () -> Unit,
     onCallZordStrike: () -> Unit,
+    onMoveInfoOpenChanged: (Boolean) -> Unit = {},
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
@@ -493,7 +501,15 @@ fun RangerCommandDeck(
     )
 
     var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
+    var inspectedStatus by remember { mutableStateOf<ActiveStatus?>(null) }
     var showEnemyIntelDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(inspectedMove != null) {
+        onMoveInfoOpenChanged(inspectedMove != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onMoveInfoOpenChanged(false) }
+    }
 
     val targetEnemy = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
         ?: state.enemies.firstOrNull { it.isAlive }
@@ -756,10 +772,12 @@ fun RangerCommandDeck(
                 }
             }
 
-            if (state.activePassives.isNotEmpty()) {
+            if (state.activePassives.isNotEmpty() || activeUnit?.statuses?.isNotEmpty() == true) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     state.activePassives.take(3).forEach { passive ->
@@ -778,6 +796,16 @@ fun RangerCommandDeck(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
+                    }
+                    activeUnit?.statuses.orEmpty().forEach { status ->
+                        StatusEffectIconBadge(
+                            type = status.type,
+                            turnsRemaining = status.turnsRemaining,
+                            stacks = status.stacks,
+                            compact = true,
+                            onClick = { inspectedStatus = status },
+                            modifier = Modifier.testTag("ranger_status_chip_${status.type.name.lowercase()}"),
+                        )
                     }
                 }
             }
@@ -1019,6 +1047,13 @@ fun RangerCommandDeck(
         )
     }
 
+    inspectedStatus?.let { activeStatus ->
+        StatusInspectorDialog(
+            status = activeStatus,
+            onDismiss = { inspectedStatus = null },
+        )
+    }
+
     if (showEnemyIntelDialog && targetEnemy != null) {
         EnemyTacticalIntelDialog(
             enemy = targetEnemy,
@@ -1040,8 +1075,8 @@ fun ZordCommandDeck(
             else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
         }
     },
-    onSelectZordBehavior: (ZordCombatBehavior) -> Unit = {},
     onActivateZordArenaObject: () -> Unit = {},
+    onMoveInfoOpenChanged: (Boolean) -> Unit = {},
 ) {
     val activeZord = state.allies.firstOrNull()
     val zordDef = activeZord?.let { GameCatalog.getZord(it.id) }
@@ -1053,9 +1088,9 @@ fun ZordCommandDeck(
     val charge = activeZord?.ep ?: 0
     val maxCharge = (activeZord?.maxEp ?: profile.maxEnergy).coerceAtLeast(1)
     val canAct = state.isPlayerTurn && !state.isAnimating && state.result == null
-    val activeBehavior = activeZord?.activeBehavior ?: profile.defaultBehavior
-    val allowedBehaviors = activeZord?.allowedBehaviors ?: profile.allowedBehaviors
-    val matchup = ZordBehaviorMatrix.evaluate(activeBehavior, state.enemyTelegraphedBehavior)
+    val availableClassifications = activeZord?.allowedClassifications?.takeIf { it.isNotEmpty() }
+        ?: profile.availableClassifications
+    val moves = activeZord?.zordMoves?.takeIf { it.isNotEmpty() } ?: profile.moves
     val targetBoss = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
         ?: state.enemies.firstOrNull { it.isAlive }
 
@@ -1066,6 +1101,15 @@ fun ZordCommandDeck(
     )
 
     var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
+    var inspectedStatus by remember { mutableStateOf<ActiveStatus?>(null) }
+    var showComponentDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(inspectedMove != null) {
+        onMoveInfoOpenChanged(inspectedMove != null)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onMoveInfoOpenChanged(false) }
+    }
 
     Surface(
         color = CommandDeck,
@@ -1082,7 +1126,7 @@ fun ZordCommandDeck(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            // 1. Mechanical Cockpit Frame Header + Separate Energy Bar + Enemy Telegraph
+            // 1. Mechanical Cockpit Frame Header + Separate Energy Bar + Last Clash Resolution
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1121,18 +1165,42 @@ fun ZordCommandDeck(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Surface(
-                            color = ObsidianVoid,
-                            border = BorderStroke(1.dp, matchup.accentColor),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = "FOE ${state.enemyTelegraphedBehavior.shortLabel} • ${matchup.shortBadge}",
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = matchup.accentColor,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
+                        val clash = state.lastZordClash
+                        if (clash != null) {
+                            Surface(
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.dp, clash.outcome.accentColor),
+                                shape = RoundedCornerShape(6.dp),
+                                modifier = Modifier.testTag("zord_cockpit_last_clash"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    ZordMoveClassBadge(classification = clash.playerClassification, compact = true)
+                                    Text(
+                                        text = clash.outcome.shortBadge,
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = clash.outcome.accentColor,
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(6.dp),
+                            ) {
+                                Text(
+                                    text = if (profile.isMegazord) "MEGAZORD • 4 MOVES" else "ZORD • 3 MOVES",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CyberCyan,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
 
@@ -1141,6 +1209,11 @@ fun ZordCommandDeck(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        CombatMetricIcon(
+                            kind = CombatMetricKind.EP,
+                            tint = MorphinGold,
+                            size = 13.dp,
+                        )
                         LinearProgressIndicator(
                             progress = { reactorProgress },
                             color = MorphinGold,
@@ -1170,7 +1243,7 @@ fun ZordCommandDeck(
                                 "STAGGER ${targetBoss.staggerMeter}/${targetBoss.maxStagger}"
                             }
                         } else {
-                            if (profile.isMegazord) "MEGAZORD (3 BEHAVIORS)" else "INDIVIDUAL (2/3 BEHAVIORS)"
+                            if (profile.isMegazord) "ALL 3 CLASSES READY" else "2/3 CLASSES READY"
                         }
                         Text(
                             text = staggerText,
@@ -1188,102 +1261,65 @@ fun ZordCommandDeck(
                 }
             }
 
-            // 2. RPS Behavior Switcher (Assault > Disrupt > Guard > Assault)
+            // 2. Move Classification Legend Strip (Quick > Heavy > Guard > Quick; no separate RPS stance buttons)
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                ZordCombatBehavior.entries.forEach { behavior ->
-                    val isAllowed = behavior in allowedBehaviors
-                    val isSelected = behavior == activeBehavior
-                    val isSpec = profile.isMegazord && behavior == profile.specializationBehavior
-                    val previewOutcome = ZordBehaviorMatrix.evaluate(behavior, state.enemyTelegraphedBehavior)
-                    val borderColor = when {
-                        !isAllowed -> BorderSteel.copy(alpha = 0.35f)
-                        isSelected -> behavior.accentColor
-                        else -> BorderSteel
-                    }
-                    Surface(
-                        color = when {
-                            !isAllowed -> ObsidianVoid.copy(alpha = 0.45f)
-                            isSelected -> behavior.accentColor.copy(alpha = 0.22f)
-                            else -> SteelSurface
-                        },
-                        border = BorderStroke(if (isSelected) 1.6.dp else 1.dp, borderColor),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = canAct) { onSelectZordBehavior(behavior) }
-                            .testTag("zord_behavior_${behavior.name.lowercase()}"),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                if (!isAllowed) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Lock,
-                                        contentDescription = "${behavior.label} unavailable",
-                                        tint = TextMuted,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }
-                                Text(
-                                    text = behavior.label.uppercase(),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = when {
-                                        !isAllowed -> TextMuted
-                                        isSelected -> behavior.accentColor
-                                        else -> TextPrimary
-                                    },
-                                    maxLines = 1,
-                                )
-                            }
-                            Text(
-                                text = when {
-                                    !isAllowed -> "LOCKED"
-                                    isSpec -> "+10% • ${previewOutcome.shortBadge.take(3)}"
-                                    else -> when (previewOutcome) {
-                                        BehaviorMatchupOutcome.ADVANTAGE -> "COUNTERS!"
-                                        BehaviorMatchupOutcome.NEUTRAL -> "EVEN"
-                                        BehaviorMatchupOutcome.DISADVANTAGE -> "WEAK VS"
-                                    }
-                                },
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (!isAllowed) TextMuted else previewOutcome.accentColor,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                ZordMoveClassification.entries.forEach { cls ->
+                    val available = cls in availableClassifications
+                    ZordMoveClassBadge(
+                        classification = cls,
+                        compact = true,
+                        enabled = available,
+                    )
                 }
-            }
-
-            if (!profile.isMegazord && !profile.missingBehaviorReason.isNullOrBlank()) {
                 Text(
-                    text = profile.missingBehaviorReason,
-                    fontSize = 8.5.sp,
+                    text = "QCK>HVY>GRD • Move determines clash",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            // 3. Battle-Only Component Condition Strip (100% Ephemeral, Zero Persistent Repairs)
+            // Active Zord & Target Boss Status Chips (tappable -> StatusInspectorDialog)
+            val combinedStatuses = activeZord?.statuses.orEmpty()
+            if (combinedStatuses.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    combinedStatuses.forEach { st ->
+                        StatusEffectIconBadge(
+                            type = st.type,
+                            turnsRemaining = st.turnsRemaining,
+                            stacks = st.stacks,
+                            compact = true,
+                            onClick = { inspectedStatus = st },
+                            modifier = Modifier.testTag("zord_status_chip_${st.type.name.lowercase()}"),
+                        )
+                    }
+                }
+            }
+
+            // 3. Battle-Only Component Condition Strip (100% Ephemeral, Zero Persistent Repairs, tap to inspect)
             val comps = activeZord?.battleComponents.orEmpty()
             if (comps.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showComponentDialog = true }
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("zord_component_status_strip"),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     comps.forEach { comp ->
@@ -1294,15 +1330,14 @@ fun ZordCommandDeck(
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Build,
-                                    contentDescription = "${comp.name} ${comp.integrity}%",
+                                CombatMetricIcon(
+                                    kind = CombatMetricKind.COMPONENT_INTEGRITY,
                                     tint = comp.condition.accentColor,
-                                    modifier = Modifier.size(10.dp),
+                                    size = 11.dp,
                                 )
                                 Text(
                                     text = "$shortName ${comp.integrity}%",
@@ -1375,184 +1410,98 @@ fun ZordCommandDeck(
             }
 
             // 5. Offensive / Command Action Deck:
-            //    - Individual Zords: Strictly 2 offensive abilities (Primary 0 EN, Signature 40 EN)
-            //    - Combined Megazords & Rank-100 Combos: 4-category menu (Physical, Special, Defense, Finisher)
+            //    - Individual Zords: Strictly 3 classified moves (primary, secondary, signature)
+            //    - Combined Megazords & Rank-100 Combos: Strictly 4 classified moves (physical, special, defense, finisher)
             if (!profile.isMegazord) {
-                val primaryMove = profile.individualMoves.getOrNull(0)
-                val signatureMove = profile.individualMoves.getOrNull(1)
-                val sigCost = signatureMove?.energyCost ?: 40
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    SkillActionButton(
-                        title = primaryMove?.name ?: "Primary Attack",
-                        costBadge = "+${primaryMove?.baseEnergyGain ?: 20} EN",
-                        tacticalHint = "${primaryMove?.multiplier ?: 1.15f}x • RPS GAIN",
-                        enabled = canAct,
-                        accentColor = DragonEmerald,
-                        onClick = { onZordAction("primary") },
-                        onInspect = {
-                            if (primaryMove != null) {
-                                inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                    title = primaryMove.name,
-                                    subtitle = "INDIVIDUAL PRIMARY ATTACK",
-                                    costText = "0 EN (Generates +${primaryMove.baseEnergyGain} + RPS Bonus EN)",
-                                    powerText = "${primaryMove.multiplier}x Zord ATK",
-                                    effectSummary = if (primaryMove.breaksGuard) "Armor Break" else "Direct Strike",
-                                    description = primaryMove.description,
-                                    accentColor = DragonEmerald,
+                    moves.take(3).forEachIndexed { idx, move ->
+                        val testTagName = when (move.actionKey.lowercase()) {
+                            "primary" -> "zord_primary_button"
+                            "secondary" -> "zord_secondary_button"
+                            "signature" -> "zord_signature_button"
+                            else -> "zord_move_$idx"
+                        }
+                        val roleAccent = move.role.accentColor
+                        ZordMoveActionCard(
+                            move = move,
+                            enabled = canAct && charge >= move.energyCost,
+                            accentColor = roleAccent,
+                            onClick = { onZordAction(move.actionKey) },
+                            onInspect = {
+                                inspectedMove = buildReworkedZordInspectInfo(
+                                    move = move,
+                                    maxCharge = maxCharge,
+                                    isMegazord = false,
                                 )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("zord_primary_button"),
-                    )
-                    SkillActionButton(
-                        title = signatureMove?.name ?: "Signature Attack",
-                        costBadge = "$sigCost EN",
-                        tacticalHint = "${signatureMove?.multiplier ?: 2.15f}x • SIGNATURE",
-                        enabled = canAct && charge >= sigCost,
-                        accentColor = RangerCrimson,
-                        onClick = { onZordAction("signature") },
-                        onInspect = {
-                            if (signatureMove != null) {
-                                inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                    title = signatureMove.name,
-                                    subtitle = "INDIVIDUAL SIGNATURE ATTACK",
-                                    costText = "Costs $sigCost / $maxCharge EN",
-                                    powerText = "${signatureMove.multiplier}x Zord ATK",
-                                    effectSummary = buildString {
-                                        if (signatureMove.breaksGuard) append("Breaks Guard")
-                                        if (signatureMove.inflictsBurn) {
-                                            if (isNotEmpty()) append(" • ")
-                                            append("Inflicts Burn")
-                                        }
-                                        if (isEmpty()) append("Heavy Burst")
-                                    },
-                                    description = signatureMove.description,
-                                    accentColor = RangerCrimson,
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("zord_signature_button"),
-                    )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag(testTagName),
+                        )
+                    }
                 }
             } else {
-                val physicalMove = profile.megazordMoves[MegazordActionCategory.PHYSICAL_ATTACK]
-                val specialMove = profile.megazordMoves[MegazordActionCategory.SPECIAL_ATTACK]
-                val defenseMove = profile.megazordMoves[MegazordActionCategory.DEFENSE]
-                val finisherMove = profile.megazordMoves[MegazordActionCategory.FINISHER]
-
+                val topRow = moves.take(2)
+                val bottomRow = moves.drop(2).take(2)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        SkillActionButton(
-                            title = physicalMove?.name ?: "Physical Attack",
-                            costBadge = "+${MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain} EN",
-                            tacticalHint = "PHYSICAL • ${physicalMove?.multiplier ?: 1.25f}x",
-                            enabled = canAct,
-                            accentColor = DragonEmerald,
-                            onClick = { onZordAction("physical") },
-                            onInspect = {
-                                if (physicalMove != null) {
-                                    inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                        title = physicalMove.name,
-                                        subtitle = "MEGAZORD PHYSICAL ATTACK",
-                                        costText = "0 EN (Generates +${MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain} + RPS Bonus EN)",
-                                        powerText = "${physicalMove.multiplier}x Zord ATK",
-                                        effectSummary = "Breaks Guard • Builds Boss Stagger",
-                                        description = physicalMove.description,
-                                        accentColor = DragonEmerald,
+                        topRow.forEach { move ->
+                            val tag = when (move.actionKey.lowercase()) {
+                                "physical" -> "zord_physical_button"
+                                "special" -> "zord_beam_button"
+                                else -> "zord_move_${move.actionKey.lowercase()}"
+                            }
+                            ZordMoveActionCard(
+                                move = move,
+                                enabled = canAct && charge >= move.energyCost,
+                                accentColor = move.megazordCategory?.accentColor ?: move.role.accentColor,
+                                onClick = { onZordAction(move.actionKey) },
+                                onInspect = {
+                                    inspectedMove = buildReworkedZordInspectInfo(
+                                        move = move,
+                                        maxCharge = maxCharge,
+                                        isMegazord = true,
                                     )
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("zord_physical_button"),
-                        )
-                        SkillActionButton(
-                            title = specialMove?.name ?: "Special Attack",
-                            costBadge = "${MegazordActionCategory.SPECIAL_ATTACK.energyCost} EN",
-                            tacticalHint = "SPECIAL • BURN ${specialMove?.multiplier ?: 2.15f}x",
-                            enabled = canAct && charge >= MegazordActionCategory.SPECIAL_ATTACK.energyCost,
-                            accentColor = RangerCrimson,
-                            onClick = { onZordAction("special") },
-                            onInspect = {
-                                if (specialMove != null) {
-                                    inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                        title = specialMove.name,
-                                        subtitle = "MEGAZORD SPECIAL ATTACK",
-                                        costText = "Costs ${MegazordActionCategory.SPECIAL_ATTACK.energyCost} / $maxCharge EN",
-                                        powerText = "${specialMove.multiplier}x Zord ATK",
-                                        effectSummary = "Breaks Guard • Inflicts Burn",
-                                        description = specialMove.description,
-                                        accentColor = RangerCrimson,
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("zord_beam_button"),
-                        )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(tag),
+                            )
+                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        SkillActionButton(
-                            title = defenseMove?.name ?: "Defense Systems",
-                            costBadge = "${MegazordActionCategory.DEFENSE.energyCost} EN",
-                            tacticalHint = "SHIELD + STABILIZE",
-                            enabled = canAct && charge >= MegazordActionCategory.DEFENSE.energyCost,
-                            accentColor = CyberCyan,
-                            onClick = { onZordAction("defense") },
-                            onInspect = {
-                                if (defenseMove != null) {
-                                    inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                        title = defenseMove.name,
-                                        subtitle = "MEGAZORD DEFENSE SYSTEMS",
-                                        costText = "Costs ${MegazordActionCategory.DEFENSE.energyCost} EN (Returns +${MegazordActionCategory.DEFENSE.baseEnergyGain} on Advantage)",
-                                        powerText = "+24% Max HP Barrier + Bracing",
-                                        effectSummary = "Stabilizes Stressed Components (+24%) & Counters",
-                                        description = defenseMove.description,
-                                        accentColor = CyberCyan,
+                        bottomRow.forEach { move ->
+                            val tag = when (move.actionKey.lowercase()) {
+                                "defense" -> "zord_defense_button"
+                                "finisher" -> "zord_finisher_button"
+                                else -> "zord_move_${move.actionKey.lowercase()}"
+                            }
+                            ZordMoveActionCard(
+                                move = move,
+                                enabled = canAct && charge >= move.energyCost,
+                                accentColor = move.megazordCategory?.accentColor ?: move.role.accentColor,
+                                onClick = { onZordAction(move.actionKey) },
+                                onInspect = {
+                                    inspectedMove = buildReworkedZordInspectInfo(
+                                        move = move,
+                                        maxCharge = maxCharge,
+                                        isMegazord = true,
                                     )
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("zord_defense_button"),
-                        )
-                        SkillActionButton(
-                            title = finisherMove?.name ?: "Megazord Finisher",
-                            costBadge = "${MegazordActionCategory.FINISHER.energyCost} EN",
-                            tacticalHint = "FINISHER • ${finisherMove?.multiplier ?: 3.5f}x",
-                            enabled = canAct && charge >= MegazordActionCategory.FINISHER.energyCost,
-                            accentColor = MorphinGold,
-                            onClick = { onZordAction("finisher") },
-                            onInspect = {
-                                if (finisherMove != null) {
-                                    inspectedMove = InspectedMoveInfo.ReworkedZordMove(
-                                        title = finisherMove.name,
-                                        subtitle = "MEGAZORD FINISHER",
-                                        costText = "Costs ${MegazordActionCategory.FINISHER.energyCost} / $maxCharge EN",
-                                        powerText = "${finisherMove.multiplier}x Zord ATK",
-                                        effectSummary = "Colossal Finisher • Heavy Stagger & Burn",
-                                        description = finisherMove.description,
-                                        accentColor = MorphinGold,
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("zord_finisher_button"),
-                        )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(tag),
+                            )
+                        }
                     }
                 }
             }
@@ -1564,6 +1513,157 @@ fun ZordCommandDeck(
             info = moveInfo,
             onDismiss = { inspectedMove = null },
         )
+    }
+
+    inspectedStatus?.let { st ->
+        StatusInspectorDialog(
+            status = st,
+            onDismiss = { inspectedStatus = null },
+        )
+    }
+
+    if (showComponentDialog && activeZord != null) {
+        ComponentImpairmentDialog(
+            zordName = activeZord.name,
+            components = activeZord.battleComponents,
+            onDismiss = { showComponentDialog = false },
+        )
+    }
+}
+
+private fun buildReworkedZordInspectInfo(
+    move: ZordCombatMoveDef,
+    maxCharge: Int,
+    isMegazord: Boolean,
+): InspectedMoveInfo.ReworkedZordMove {
+    val prefix = if (isMegazord) "MEGAZORD" else "ZORD"
+    val costText = if (move.energyCost > 0) {
+        "Costs ${move.energyCost} / $maxCharge EN" + if (move.baseEnergyGain > 0) " (+${move.baseEnergyGain} on Advantage)" else ""
+    } else {
+        "0 EN (Generates +${move.baseEnergyGain} + Clash Bonus EN)"
+    }
+    val powerText = if (move.shieldPercent > 0f) {
+        "+${(move.shieldPercent * 100).toInt()}% Max HP Shield + ${move.multiplier}x Counter"
+    } else {
+        "${move.multiplier}x Zord ${move.damageCategory.displayName}"
+    }
+    val effects = buildList {
+        if (move.breaksGuard) add("Breaks Guard")
+        if (move.inflictsBurn) add("Inflicts Burn")
+        if (move.stabilizesComponent) add("Stabilizes Weakest Component +24%")
+        if (move.armorPiercePct > 0f) add("${(move.armorPiercePct * 100).toInt()}% Armor Pierce")
+        if (isEmpty()) add("${move.role.label} Strike")
+    }.joinToString(" • ")
+
+    return InspectedMoveInfo.ReworkedZordMove(
+        title = move.name,
+        subtitle = "$prefix ${move.role.label.uppercase()} • ${move.classification.label.uppercase()}",
+        costText = costText,
+        powerText = powerText,
+        effectSummary = effects,
+        description = move.description,
+        accentColor = move.classification.accentColor,
+        classification = move.classification,
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ZordMoveActionCard(
+    move: ZordCombatMoveDef,
+    enabled: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit,
+    onInspect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val costBadge = if (move.energyCost > 0) "${move.energyCost} EN" else "+${move.baseEnergyGain} EN"
+    val hintText = when {
+        move.shieldPercent > 0f -> "SHIELD+FIX"
+        move.role == ZordMoveSlotRole.FINISHER -> "FINISHER ${move.multiplier}x"
+        move.inflictsBurn -> "BURN • ${move.multiplier}x"
+        move.breaksGuard -> "BREAK • ${move.multiplier}x"
+        else -> "${move.role.label.uppercase()} • ${move.multiplier}x"
+    }
+
+    Surface(
+        color = if (enabled) SteelElevated else SteelSurface.copy(alpha = 0.38f),
+        contentColor = if (enabled) TextPrimary else TextSecondary.copy(alpha = 0.42f),
+        border = BorderStroke(
+            width = if (enabled) 1.5.dp else 1.dp,
+            color = if (enabled) move.classification.accentColor else BorderSteel.copy(alpha = 0.35f),
+        ),
+        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .heightIn(min = 84.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .semantics {
+                role = Role.Button
+                if (!enabled) disabled()
+            }
+            .combinedClickable(
+                onClickLabel = "${move.name} (${move.classification.label})",
+                onLongClickLabel = "Inspect ${move.name}",
+                onClick = { if (enabled) onClick() },
+                onLongClick = onInspect,
+            ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                ZordMoveClassBadge(
+                    classification = move.classification,
+                    compact = true,
+                    enabled = enabled,
+                )
+                Text(
+                    text = costBadge,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (enabled) accentColor else TextMuted,
+                    maxLines = 1,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(3.dp))
+
+            Text(
+                text = move.name,
+                style = MaterialTheme.typography.labelMedium,
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(modifier = Modifier.height(3.dp))
+
+            Surface(
+                color = if (enabled) accentColor.copy(alpha = 0.16f) else ObsidianVoid.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(999.dp),
+            ) {
+                Text(
+                    text = hintText,
+                    fontSize = 7.8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (enabled) CyberCyan else TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
     }
 }
 
@@ -2030,7 +2130,7 @@ private fun UltimateCommandBar(
         ),
         shape = RoundedCornerShape(11.dp),
         modifier = modifier
-            .height(44.dp)
+            .heightIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = pulseScale
                 scaleY = pulseScale
@@ -2049,8 +2149,8 @@ private fun UltimateCommandBar(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2144,6 +2244,7 @@ private sealed interface InspectedMoveInfo {
         val effectSummary: String,
         val description: String,
         val accentColor: Color,
+        val classification: ZordMoveClassification? = null,
     ) : InspectedMoveInfo
 }
 
@@ -2676,10 +2777,27 @@ private fun CombatMoveInspectDialog(
                                 Icon(Icons.Filled.Close, contentDescription = "Close move info", tint = TextSecondary)
                             }
                         }
+                        info.classification?.let { cls ->
+                            ZordMoveClassBadge(classification = cls, compact = false)
+                        }
                         HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        info.classification?.let { cls ->
+                            InspectStatRow(
+                                label = "Classification",
+                                value = "${cls.label} (${cls.countersLabel})",
+                                valueColor = cls.accentColor,
+                            )
+                        }
                         InspectStatRow(label = "Energy", value = info.costText, valueColor = MorphinGold)
                         InspectStatRow(label = "Power Scaling", value = info.powerText, valueColor = CyberCyan)
                         InspectStatRow(label = "Tactical Effect", value = info.effectSummary, valueColor = DragonEmerald)
+                        info.classification?.let { cls ->
+                            Text(
+                                text = cls.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CyberCyan,
+                            )
+                        }
                         Text(
                             text = info.description,
                             style = MaterialTheme.typography.bodyMedium,
@@ -3072,6 +3190,7 @@ private fun RewardLine(label: String, value: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnemyTacticalIntelDialog(
     enemy: CombatUnit,
@@ -3212,12 +3331,18 @@ private fun EnemyTacticalIntelDialog(
                             )
                         } else {
                             confirmed.forEach { weakness ->
-                                Text(
-                                    text = "• ${weakness.label} (${weakness.counterplayHint})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DragonEmerald,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    StatusEffectIconBadge(type = weakness, compact = true)
+                                    Text(
+                                        text = "${weakness.label} (${weakness.counterplayHint})",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DragonEmerald,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                         if (undiscoveredCount > 0) {
@@ -3230,33 +3355,36 @@ private fun EnemyTacticalIntelDialog(
                     }
                 }
 
+                var inspectedEnemyStatus by remember { mutableStateOf<ActiveStatus?>(null) }
                 if (enemy.statuses.isNotEmpty()) {
                     Text(
-                        text = "ACTIVE EFFECTS",
+                        text = "ACTIVE EFFECTS (TAP TO INSPECT)",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = CyberCyan,
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        enemy.statuses.take(4).forEach { st ->
-                            Surface(
-                                color = if (st.type.isBeneficial) DragonEmerald.copy(alpha = 0.16f) else RangerCrimson.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, if (st.type.isBeneficial) DragonEmerald else RangerCrimson),
-                                shape = RoundedCornerShape(8.dp),
-                            ) {
-                                Text(
-                                    text = "${st.type.shortCode} ${st.turnsRemaining}T",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                )
-                            }
+                        enemy.statuses.forEach { st ->
+                            StatusEffectIconBadge(
+                                type = st.type,
+                                turnsRemaining = st.turnsRemaining,
+                                stacks = st.stacks,
+                                compact = false,
+                                onClick = { inspectedEnemyStatus = st },
+                                modifier = Modifier.testTag("enemy_intel_status_${st.type.name.lowercase()}"),
+                            )
                         }
                     }
+                }
+                inspectedEnemyStatus?.let { st ->
+                    StatusInspectorDialog(
+                        status = st,
+                        onDismiss = { inspectedEnemyStatus = null },
+                    )
                 }
 
                 Button(
@@ -3269,6 +3397,288 @@ private fun EnemyTacticalIntelDialog(
                         .testTag("enemy_intel_close_button"),
                 ) {
                     Text("CLOSE INTEL", fontWeight = FontWeight.ExtraBold, color = ObsidianVoid)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun StatusInspectorDialog(
+    status: ActiveStatus,
+    onDismiss: () -> Unit,
+) {
+    val spec = StatusEffectRegistry.specFor(status.type)
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(2.dp, spec.accentColor),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .testTag("status_inspector_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    StatusEffectIconBadge(
+                        type = status.type,
+                        turnsRemaining = status.turnsRemaining,
+                        stacks = status.stacks,
+                        compact = false,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = status.type.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                        )
+                        Text(
+                            text = "${spec.category.label.uppercase()} • ${spec.stackingRule.label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = spec.accentColor,
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("status_inspector_x_close_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close status details",
+                            tint = TextSecondary,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        InspectStatRow(label = "Potency", value = spec.potencySummary, valueColor = spec.accentColor)
+                        InspectStatRow(
+                            label = "Duration",
+                            value = "${status.turnsRemaining} Turn${if (status.turnsRemaining == 1) "" else "s"}",
+                            valueColor = CyberCyan,
+                        )
+                        InspectStatRow(
+                            label = "Stacks",
+                            value = "${status.stacks} / ${spec.maxStacks}",
+                            valueColor = MorphinGold,
+                        )
+                    }
+                }
+
+                Text(
+                    text = "MECHANICS",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CyberCyan,
+                )
+                Text(
+                    text = spec.mechanicsSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                )
+
+                Text(
+                    text = "COUNTERPLAY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = DragonEmerald,
+                )
+                Text(
+                    text = spec.counterplaySummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = spec.accentColor),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("status_inspector_close_button"),
+                ) {
+                    Text("CLOSE STATUS", fontWeight = FontWeight.ExtraBold, color = ObsidianVoid)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ComponentImpairmentDialog(
+    zordName: String,
+    components: List<BattleComponentState>,
+    onDismiss: () -> Unit,
+) {
+    val summary = remember(components) { ZordComponentCatalog.evaluateImpairments(components) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(2.dp, MorphinGold),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .testTag("component_impairment_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$zordName Systems",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                        Text(
+                            text = "EPHEMERAL BATTLE TELEMETRY",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = CyberCyan,
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close component telemetry",
+                            tint = TextSecondary,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+
+                components.forEach { comp ->
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.dp, comp.condition.accentColor.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                CombatMetricIcon(
+                                    kind = CombatMetricKind.COMPONENT_INTEGRITY,
+                                    tint = comp.condition.accentColor,
+                                    size = 15.dp,
+                                )
+                                Text(
+                                    text = comp.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                )
+                            }
+                            Text(
+                                text = "${comp.integrity}% • ${comp.condition.label.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = comp.condition.accentColor,
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.78f),
+                    border = BorderStroke(1.dp, if (summary.activePenaltySummaries.isEmpty()) DragonEmerald else DangerRed),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = if (summary.activePenaltySummaries.isEmpty()) {
+                                "ALL SYSTEMS NOMINAL (100% OUTPUT)"
+                            } else {
+                                "ACTIVE IMPAIRMENTS"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (summary.activePenaltySummaries.isEmpty()) DragonEmerald else DangerRed,
+                        )
+                        if (summary.activePenaltySummaries.isEmpty()) {
+                            Text(
+                                text = "Use Defense Systems or Guard clashes to keep systems above 60% integrity.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        } else {
+                            summary.activePenaltySummaries.forEach { penalty ->
+                                Text(
+                                    text = "• $penalty",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Battle-only condition: integrity resets to 100% every battle with zero repairs.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("component_impairment_close_button"),
+                ) {
+                    Text("CLOSE TELEMETRY", fontWeight = FontWeight.ExtraBold, color = ObsidianVoid)
                 }
             }
         }

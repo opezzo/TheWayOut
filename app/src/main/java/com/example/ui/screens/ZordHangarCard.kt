@@ -48,17 +48,25 @@ import com.example.model.GameCatalog
 import com.example.model.MegazordActionCategory
 import com.example.model.OwnedZord
 import com.example.model.ZordCollectionStatus
+import com.example.model.ZordCombatMoveDef
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordMoveClassification
+import com.example.model.ZordMoveSlotRole
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.model.ZordTransformationCatalog
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.NineStatGridPanel
+import com.example.ui.components.ResourceCostBadge
+import com.example.ui.components.UniversalMaterialBannerFlow
+import com.example.ui.components.ZordMoveClassBadge
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadeNeonGold
 import com.example.ui.theme.ArcadePanelDeep
@@ -78,10 +86,10 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 /**
- * Upgraded Zord Hangar Card displaying the live animated Mecha sprite, full HP/ATK/DEF/SPD/PWR
- * stat breakdown, Assigned Pilot & Season Team passive telemetry, Rank 1..100 XAZord Crystal
+ * Upgraded Zord Hangar Card displaying the live animated Mecha sprite, full 9-stat
+ * telemetry, Assigned Pilot & Season Team passive telemetry, Rank 1..100 XAZord Crystal
  * progression, 4 Unique Zord Passives (Ranks 25/50/75/100) enhanceable with excess XAZord Crystals,
- * 3-attack kit summary, and level/reactor/chassis upgrade controls.
+ * 3-move Zord / 4-move Megazord Quick-Heavy-Guard kit summary, and upgrade controls.
  */
 @Composable
 fun ZordHangarCard(
@@ -164,9 +172,9 @@ fun ZordHangarCard(
             ) {
                 Surface(
                     color = ArcadeCabinetDark,
-                    border = BorderStroke(1.5.dp, if (isMegazord) ArcadeNeonGold else def.color.copy(alpha = 0.8f)),
+                    border = BorderStroke(1.5.dp, if (isMegazord) ArcadeNeonGold else def.color.copy(alpha = 0.85f)),
                     shape = ArcadePixelShapeSmall,
-                    modifier = Modifier.size(if (isMegazord) 98.dp else 90.dp),
+                    modifier = Modifier.size(if (isMegazord) 106.dp else 98.dp),
                 ) {
                     Box(
                         modifier = Modifier
@@ -174,7 +182,7 @@ fun ZordHangarCard(
                                 Brush.verticalGradient(
                                     listOf(
                                         ObsidianVoid,
-                                        def.color.copy(alpha = 0.24f),
+                                        def.color.copy(alpha = 0.28f),
                                         ArcadeCabinetDark,
                                     ),
                                 ),
@@ -187,7 +195,7 @@ fun ZordHangarCard(
                             primaryColor = def.color,
                             accentColor = def.accentColor,
                             formId = owned?.selectedFormId.orEmpty(),
-                            modifier = Modifier.size(if (isMegazord) 94.dp else 86.dp),
+                            modifier = Modifier.size(if (isMegazord) 100.dp else 92.dp),
                         )
                     }
                 }
@@ -442,7 +450,7 @@ fun ZordHangarCard(
                 }
             }
 
-            // Reworked Mecha Combat Kit Summary (2 Moves & 2/3 Behaviors for Zords; 4 Categories & All 3 Behaviors for Megazords)
+            // Reworked Mecha Combat Kit Summary (3 Moves & 2/3 Classes for Zords; 4 Moves & All 3 Classes for Megazords)
             Surface(
                 color = CommandDeck,
                 border = BorderStroke(1.dp, def.accentColor.copy(alpha = 0.45f)),
@@ -460,79 +468,53 @@ fun ZordHangarCard(
                     ) {
                         Text(
                             text = if (combatProfile.isMegazord) {
-                                "MEGAZORD KIT • ${combatProfile.maxEnergy} EN CAP"
+                                "MEGAZORD KIT • 4 MOVES • ${combatProfile.maxEnergy} EN"
                             } else {
-                                "INDIVIDUAL ZORD KIT • ${combatProfile.maxEnergy} EN CAP"
+                                "ZORD KIT • 3 MOVES • ${combatProfile.maxEnergy} EN"
                             },
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,
                         )
-                        Text(
-                            text = combatProfile.allowedBehaviors.joinToString(" / ") { it.shortLabel },
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            combatProfile.availableClassifications
+                                .sortedBy { it.ordinal }
+                                .forEach { cls ->
+                                    ZordMoveClassBadge(classification = cls, compact = true)
+                                }
+                        }
                     }
                     if (!combatProfile.isMegazord) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            combatProfile.individualMoves.forEach { move ->
+                            combatProfile.moves.forEach { move ->
                                 ReworkedZordMoveMiniChip(
-                                    title = move.name,
-                                    energyBadge = if (move.energyCost > 0) "${move.energyCost} EN" else "+${move.baseEnergyGain} EN",
-                                    subText = "${move.multiplier}x DMG",
-                                    accent = if (move.isSignature) RangerCrimson else DragonEmerald,
+                                    move = move,
+                                    accent = move.role.accentColor,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val phys = combatProfile.megazordMoves[MegazordActionCategory.PHYSICAL_ATTACK]
-                                val spec = combatProfile.megazordMoves[MegazordActionCategory.SPECIAL_ATTACK]
-                                ReworkedZordMoveMiniChip(
-                                    title = phys?.name ?: "Physical",
-                                    energyBadge = "+${MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain} EN",
-                                    subText = "${phys?.multiplier ?: 1.25f}x",
-                                    accent = DragonEmerald,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ReworkedZordMoveMiniChip(
-                                    title = spec?.name ?: "Special",
-                                    energyBadge = "${MegazordActionCategory.SPECIAL_ATTACK.energyCost} EN",
-                                    subText = "${spec?.multiplier ?: 2.15f}x",
-                                    accent = RangerCrimson,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val defMove = combatProfile.megazordMoves[MegazordActionCategory.DEFENSE]
-                                val finMove = combatProfile.megazordMoves[MegazordActionCategory.FINISHER]
-                                ReworkedZordMoveMiniChip(
-                                    title = defMove?.name ?: "Defense",
-                                    energyBadge = "${MegazordActionCategory.DEFENSE.energyCost} EN",
-                                    subText = "SHIELD+FIX",
-                                    accent = CyberCyan,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                ReworkedZordMoveMiniChip(
-                                    title = finMove?.name ?: "Finisher",
-                                    energyBadge = "${MegazordActionCategory.FINISHER.energyCost} EN",
-                                    subText = "${finMove?.multiplier ?: 3.5f}x",
-                                    accent = MorphinGold,
-                                    modifier = Modifier.weight(1f),
-                                )
+                            combatProfile.moves.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    pair.forEach { move ->
+                                        ReworkedZordMoveMiniChip(
+                                            move = move,
+                                            accent = move.megazordCategory?.accentColor ?: move.role.accentColor,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -563,12 +545,18 @@ fun ZordHangarCard(
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,
                         )
-                        Text(
-                            text = "XAZord: $xazordCrystals",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = DragonEmerald,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_ALLOY_XA, size = 13.dp)
+                            Text(
+                                text = "XAZord: $xazordCrystals",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = DragonEmerald,
+                            )
+                        }
                     }
                     if (unlocked) {
                         val passiveTotals = remember(def.id, owned) {
@@ -657,6 +645,21 @@ fun ZordHangarCard(
                                 )
 
                                 if (nextStarCost != null) {
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("zord_hangar_star_materials_${def.id}"),
+                                    ) {
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.ZORD_SHARD,
+                                            ownedAmount = shards.toLong(),
+                                            requiredAmount = nextStarCost.shardsRequired.toLong(),
+                                            labelOverride = "${def.name} Shards",
+                                        )
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.POWER_COINS,
+                                            ownedAmount = powerCoins,
+                                            requiredAmount = nextStarCost.powerCoins,
+                                        )
+                                    }
                                     val canStarUp = shards >= nextStarCost.shardsRequired && powerCoins >= nextStarCost.powerCoins
                                     Button(
                                         onClick = { onAction("star") },
@@ -674,15 +677,31 @@ fun ZordHangarCard(
                                             .heightIn(min = 48.dp)
                                             .testTag("zord_star_up_${def.id}"),
                                     ) {
-                                        Text(
-                                            text = "STAR UP (${starPrestigeBonus.stars}★ → ${nextStarCost.targetStar}★) • ${shards}/${nextStarCost.shardsRequired} SHARDS + ${nextStarCost.powerCoins} COINS",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_SHARD, size = 14.dp)
+                                            CanonicalResourceIcon(kind = CanonicalResourceKind.POWER_COINS, size = 14.dp)
+                                            Text(
+                                                text = "STAR UP (${starPrestigeBonus.stars}★ → ${nextStarCost.targetStar}★) • ${shards}/${nextStarCost.shardsRequired} SHARDS + ${nextStarCost.powerCoins} COINS",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 } else {
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("zord_hangar_prestige_materials_${def.id}"),
+                                    ) {
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.POWER_COINS,
+                                            ownedAmount = powerCoins,
+                                            requiredAmount = prestigeCoinCost,
+                                        )
+                                    }
                                     val canPrestige = powerCoins >= prestigeCoinCost
                                     Button(
                                         onClick = { onAction("prestige") },
@@ -700,13 +719,19 @@ fun ZordHangarCard(
                                             .heightIn(min = 48.dp)
                                             .testTag("zord_prestige_${def.id}"),
                                     ) {
-                                        Text(
-                                            text = "PRESTIGE TO P${starPrestigeBonus.prestigeLevel + 1} (RESETS TO 1★ + PERMANENT STAT BOOST • $prestigeCoinCost COINS)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            CanonicalResourceIcon(kind = CanonicalResourceKind.POWER_COINS, size = 14.dp)
+                                            Text(
+                                                text = "PRESTIGE TO P${starPrestigeBonus.prestigeLevel + 1} (RESETS TO 1★ + PERMANENT STAT BOOST • $prestigeCoinCost COINS)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -784,6 +809,16 @@ fun ZordHangarCard(
 
             // Unlock or Upgrade Controls
             if (!unlocked) {
+                UniversalMaterialBannerFlow(
+                    modifier = Modifier.testTag("zord_hangar_unlock_materials_${def.id}"),
+                ) {
+                    ResourceCostBadge(
+                        kind = CanonicalResourceKind.ZORD_SHARD,
+                        ownedAmount = shards.toLong(),
+                        requiredAmount = def.unlockShards.toLong(),
+                        labelOverride = "${def.name} Shards",
+                    )
+                }
                 LinearProgressIndicator(
                     progress = { (shards.toFloat() / def.unlockShards.coerceAtLeast(1)).coerceIn(0f, 1f) },
                     color = MorphinGold,
@@ -812,6 +847,24 @@ fun ZordHangarCard(
                     )
                 }
             } else {
+                if (nextRankCost != null) {
+                    UniversalMaterialBannerFlow(
+                        modifier = Modifier.testTag("zord_hangar_rank_materials_${def.id}"),
+                    ) {
+                        ResourceCostBadge(
+                            kind = CanonicalResourceKind.ZORD_ALLOY_XA,
+                            ownedAmount = xazordCrystals,
+                            requiredAmount = nextRankCost.xazordCrystals,
+                        )
+                        if (nextRankCost.powerCoins > 0L) {
+                            ResourceCostBadge(
+                                kind = CanonicalResourceKind.POWER_COINS,
+                                ownedAmount = powerCoins,
+                                requiredAmount = nextRankCost.powerCoins,
+                            )
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -829,13 +882,19 @@ fun ZordHangarCard(
                             .heightIn(min = 48.dp)
                             .testTag("zord_level_${def.id}"),
                     ) {
-                        Text(
-                            text = if (nextRankCost == null) "MAX R100" else "RANK+ • ${nextRankCost.xazordCrystals} XA",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (nextRankCost == null) SuccessGreen else DragonEmerald,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_ALLOY_XA, size = 13.dp)
+                            Text(
+                                text = if (nextRankCost == null) "MAX R100" else "RANK+ • ${nextRankCost.xazordCrystals} XA",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (nextRankCost == null) SuccessGreen else DragonEmerald,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { onAction("reactor") },
@@ -846,7 +905,13 @@ fun ZordHangarCard(
                             .heightIn(min = 48.dp)
                             .testTag("zord_core_${def.id}"),
                     ) {
-                        Text("CORE • ${reactor * 3}", style = MaterialTheme.typography.labelSmall, color = MorphinGold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_MAT_Y, size = 13.dp)
+                            Text("CORE • ${reactor * 3}", style = MaterialTheme.typography.labelSmall, color = MorphinGold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                     OutlinedButton(
                         onClick = { onAction("chassis") },
@@ -857,7 +922,13 @@ fun ZordHangarCard(
                             .heightIn(min = 48.dp)
                             .testTag("zord_hull_${def.id}"),
                     ) {
-                        Text("HULL • ${chassis * 3}", style = MaterialTheme.typography.labelSmall, color = CyberCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_MAT_X, size = 13.dp)
+                            Text("HULL • ${chassis * 3}", style = MaterialTheme.typography.labelSmall, color = CyberCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -890,34 +961,38 @@ private fun ZordStatTile(
 
 @Composable
 private fun ReworkedZordMoveMiniChip(
-    title: String,
-    energyBadge: String,
-    subText: String,
+    move: ZordCombatMoveDef,
     accent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val energyBadge = if (move.energyCost > 0) "${move.energyCost} EN" else "+${move.baseEnergyGain} EN"
+    val subText = if (move.shieldPercent > 0f) "SHIELD+FIX" else "${move.multiplier}x ${move.damageCategory.offensiveStat.shortLabel}"
     Surface(
         color = ObsidianVoid.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, move.classification.accentColor.copy(alpha = 0.55f)),
         shape = RoundedCornerShape(8.dp),
         modifier = modifier,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(Icons.Filled.Bolt, contentDescription = null, tint = accent, modifier = Modifier.size(11.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                ZordMoveClassBadge(classification = move.classification, compact = true)
                 Text(
                     text = energyBadge,
-                    fontSize = 8.5.sp,
+                    fontSize = 8.sp,
                     color = accent,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
             }
             Text(
-                text = title,
+                text = move.name,
                 fontSize = 9.5.sp,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,

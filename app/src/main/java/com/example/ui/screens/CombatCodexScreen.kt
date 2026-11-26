@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -39,6 +42,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +78,7 @@ import com.example.model.CodexCompletionFilter
 import com.example.model.CodexRewardDef
 import com.example.model.CodexRewardSection
 import com.example.model.CodexSessionState
+import com.example.model.CodexSortOption
 import com.example.model.CodexTab
 import com.example.model.CombatArchetype
 import com.example.model.CombatCodexCatalog
@@ -85,6 +91,7 @@ import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.StatusEffectIconBadge
 import com.example.ui.hd2d.Hd2dEnemyPixelPortrait
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadeNeonCyan
@@ -400,7 +407,7 @@ private fun CodexDossiersTab(
                 )
             }
         }
-        // Search Bar + Filter Toggle + Clear All
+        // Search Bar + Unified Sort & Filter Dropdown
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -445,116 +452,113 @@ private fun CodexDossiersTab(
                         .weight(1f)
                         .testTag("codex_search_field"),
                 )
-                Surface(
-                    onClick = { filtersExpanded = !filtersExpanded },
-                    color = if (filtersExpanded || session.activeFilterCount > 0) CyberCyan.copy(alpha = 0.18f) else SteelSurface,
-                    border = BorderStroke(
-                        1.dp,
-                        if (filtersExpanded || session.activeFilterCount > 0) CyberCyan else BorderSteel,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .heightIn(min = 52.dp)
-                        .testTag("codex_filter_toggle_button"),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Box {
+                    Surface(
+                        onClick = { filtersExpanded = true },
+                        color = if (filtersExpanded || session.activeFilterCount > 0) CyberCyan.copy(alpha = 0.18f) else SteelSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (filtersExpanded || session.activeFilterCount > 0) CyberCyan else MorphinGold.copy(alpha = 0.75f),
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .heightIn(min = 52.dp)
+                            .testTag("codex_filter_toggle_button"),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.FilterList,
-                            contentDescription = "Toggle Codex filters",
-                            tint = CyberCyan,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Sort and filter Codex dossiers",
+                                tint = MorphinGold,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "Sort: ${session.sortOption.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            if (session.activeFilterCount > 0) {
+                                Text(
+                                    text = "(${session.activeFilterCount})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MorphinGold,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = filtersExpanded,
+                        onDismissRequest = { filtersExpanded = false },
+                        containerColor = SteelSurface,
+                        modifier = Modifier.widthIn(min = 260.dp, max = 320.dp),
+                    ) {
                         Text(
-                            text = if (session.activeFilterCount > 0) "${session.activeFilterCount}" else "FILTER",
+                            text = "SORT BY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        CodexSortOption.entries.forEach { opt ->
+                            val selected = session.sortOption == opt
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = opt.label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MorphinGold else TextPrimary,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MorphinGold,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    onUpdateSession { it.copy(sortOption = opt) }
+                                    filtersExpanded = false
+                                },
+                                modifier = Modifier.testTag("codex_sort_${opt.name.lowercase()}"),
+                            )
+                        }
+
+                        Text(
+                            text = "FILTER: COMPLETION STATUS",
                             style = MaterialTheme.typography.labelSmall,
                             color = CyberCyan,
                             fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
-                    }
-                }
-            }
-
-            // Active Filter Pills with Clear Individual & Clear All
-            if (session.activeFilterCount > 0) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    session.factionFilter?.let { f ->
-                        ActiveFilterRemovableChip("Faction: ${f.shortLabel}") {
-                            onUpdateSession { it.copy(factionFilter = null) }
-                        }
-                    }
-                    session.tierFilter?.let { t ->
-                        ActiveFilterRemovableChip("Tier: ${t.displayLabel}") {
-                            onUpdateSession { it.copy(tierFilter = null) }
-                        }
-                    }
-                    session.roleFilter?.let { r ->
-                        ActiveFilterRemovableChip("Role: ${r.displayName}") {
-                            onUpdateSession { it.copy(roleFilter = null) }
-                        }
-                    }
-                    session.discoveredWeaknessFilter?.let { w ->
-                        ActiveFilterRemovableChip("Weakness: ${w.label}") {
-                            onUpdateSession { it.copy(discoveredWeaknessFilter = null) }
-                        }
-                    }
-                    if (session.completionFilter != CodexCompletionFilter.ALL) {
-                        ActiveFilterRemovableChip("Status: ${session.completionFilter.label}") {
-                            onUpdateSession { it.copy(completionFilter = CodexCompletionFilter.ALL) }
-                        }
-                    }
-                    Surface(
-                        onClick = {
-                            onUpdateSession {
-                                it.copy(
-                                    searchQuery = "",
-                                    factionFilter = null,
-                                    tierFilter = null,
-                                    roleFilter = null,
-                                    discoveredWeaknessFilter = null,
-                                    completionFilter = CodexCompletionFilter.ALL,
-                                )
-                            }
-                        },
-                        color = RangerCrimson.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, RangerCrimson),
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.testTag("codex_clear_all_filters_button"),
-                    ) {
-                        Text(
-                            text = "CLEAR ALL",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = RangerCrimson,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-
-            // Multi-Criteria Filter Drawer
-            if (filtersExpanded) {
-                Surface(
-                    color = SteelSurface,
-                    border = BorderStroke(1.dp, BorderSteel),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CodexFilterRowTitle("COMPLETION STATUS")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             CodexCompletionFilter.entries.forEach { st ->
                                 CodexToggleChip(
                                     label = st.label,
@@ -564,8 +568,25 @@ private fun CodexDossiersTab(
                             }
                         }
 
-                        CodexFilterRowTitle("FACTION")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "FILTER: FACTION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CodexToggleChip(
+                                label = "All",
+                                selected = session.factionFilter == null,
+                                onClick = { onUpdateSession { it.copy(factionFilter = null) } },
+                            )
                             EnemyFaction.entries.forEach { faction ->
                                 CodexToggleChip(
                                     label = faction.shortLabel,
@@ -579,8 +600,25 @@ private fun CodexDossiersTab(
                             }
                         }
 
-                        CodexFilterRowTitle("ENEMY CLASSIFICATION")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "FILTER: CLASSIFICATION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CodexToggleChip(
+                                label = "All",
+                                selected = session.tierFilter == null,
+                                onClick = { onUpdateSession { it.copy(tierFilter = null) } },
+                            )
                             EnemyVisualTier.entries.forEach { tier ->
                                 CodexToggleChip(
                                     label = tier.displayLabel,
@@ -594,8 +632,25 @@ private fun CodexDossiersTab(
                             }
                         }
 
-                        CodexFilterRowTitle("COMBAT ROLE")
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "FILTER: COMBAT ROLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CodexToggleChip(
+                                label = "All",
+                                selected = session.roleFilter == null,
+                                onClick = { onUpdateSession { it.copy(roleFilter = null) } },
+                            )
                             CombatArchetype.entries.forEach { role ->
                                 CodexToggleChip(
                                     label = role.displayName,
@@ -609,16 +664,26 @@ private fun CodexDossiersTab(
                             }
                         }
 
-                        // Discovered Weaknesses Filter (STRICTLY populated ONLY with already-confirmed weaknesses!)
-                        CodexFilterRowTitle("CONFIRMED WEAKNESSES ONLY")
-                        if (discoveredWeaknessPool.isEmpty()) {
+                        if (discoveredWeaknessPool.isNotEmpty()) {
                             Text(
-                                text = "Trigger and confirm enemy weaknesses in combat to unlock weakness filters.",
+                                text = "FILTER: CONFIRMED WEAKNESS",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextMuted,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
-                        } else {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                CodexToggleChip(
+                                    label = "All",
+                                    selected = session.discoveredWeaknessFilter == null,
+                                    onClick = { onUpdateSession { it.copy(discoveredWeaknessFilter = null) } },
+                                )
                                 discoveredWeaknessPool.forEach { w ->
                                     CodexToggleChip(
                                         label = w.label,
@@ -631,6 +696,33 @@ private fun CodexDossiersTab(
                                     )
                                 }
                             }
+                        }
+
+                        if (session.activeFilterCount > 0) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Clear All Filters",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = RangerCrimson,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                },
+                                onClick = {
+                                    onUpdateSession {
+                                        it.copy(
+                                            searchQuery = "",
+                                            factionFilter = null,
+                                            tierFilter = null,
+                                            roleFilter = null,
+                                            discoveredWeaknessFilter = null,
+                                            completionFilter = CodexCompletionFilter.ALL,
+                                        )
+                                    }
+                                    filtersExpanded = false
+                                },
+                                modifier = Modifier.testTag("codex_clear_all_filters_button"),
+                            )
                         }
                     }
                 }
@@ -1056,7 +1148,13 @@ private fun CodexEnemyDossierDetail(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(status.label, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                StatusEffectIconBadge(type = status, compact = true)
+                                Text(status.label, style = MaterialTheme.typography.bodySmall, color = TextPrimary)
+                            }
                             Text(cat.displayLabel, style = MaterialTheme.typography.labelMedium, color = catColor, fontWeight = FontWeight.ExtraBold)
                         }
                     }
@@ -1096,13 +1194,19 @@ private fun CodexEnemyDossierDetail(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text(
-                                        text = w.label.uppercase(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = DragonEmerald,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        StatusEffectIconBadge(type = w, compact = true)
+                                        Text(
+                                            text = w.label.uppercase(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = DragonEmerald,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
                                     Text(
                                         text = w.counterplayHint,
                                         style = MaterialTheme.typography.bodySmall,

@@ -44,6 +44,10 @@ import com.example.model.RangerDef
 import com.example.model.RangerMoveDef
 import com.example.model.StatusEffectType
 import com.example.model.SupportKind
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.ResourceCostBadge
+import com.example.ui.components.UniversalMaterialBannerFlow
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -130,7 +134,11 @@ fun RangerMoveUpgradeSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Icon(Icons.Filled.Diamond, contentDescription = null, tint = gemColor.accent, modifier = Modifier.size(13.dp))
+                            com.example.ui.components.CanonicalResourceIcon(
+                                kind = com.example.ui.components.CanonicalResourceKind.COLOR_CRYSTAL,
+                                gemColor = gemColor,
+                                size = 14.dp,
+                            )
                             Text(
                                 text = gemColor.label.uppercase(),
                                 style = MaterialTheme.typography.labelSmall,
@@ -158,12 +166,22 @@ fun RangerMoveUpgradeSection(
                                 modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Text(
-                                    text = tier.shortLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = gemColor.accent,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    com.example.ui.components.CanonicalResourceIcon(
+                                        kind = com.example.ui.components.CanonicalResourceKind.COLOR_CRYSTAL,
+                                        gemColor = gemColor,
+                                        size = 11.dp,
+                                    )
+                                    Text(
+                                        text = tier.shortLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = gemColor.accent,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
                                 Text(
                                     text = count.toString(),
                                     style = MaterialTheme.typography.titleSmall,
@@ -384,6 +402,22 @@ fun RangerMoveUpgradeSection(
                         else -> {
                             val ownedGems = MoveProgressionCatalog.gemCount(profile, gemColor, nextCost.gemTier)
                             val canAfford = profile.powerCoins >= nextCost.powerCoins && ownedGems >= nextCost.gemAmount
+                            UniversalMaterialBannerFlow(
+                                modifier = Modifier.testTag("move_upgrade_material_banners_${move.id}"),
+                            ) {
+                                ResourceCostBadge(
+                                    kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                    gemColor = gemColor,
+                                    ownedAmount = ownedGems,
+                                    requiredAmount = nextCost.gemAmount,
+                                    labelOverride = "${gemColor.label} ${nextCost.gemTier.label}",
+                                )
+                                ResourceCostBadge(
+                                    kind = CanonicalResourceKind.POWER_COINS,
+                                    ownedAmount = profile.powerCoins,
+                                    requiredAmount = nextCost.powerCoins,
+                                )
+                            }
                             Button(
                                 onClick = { onUpgradeMove(move.slotIndex) },
                                 enabled = canAfford,

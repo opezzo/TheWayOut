@@ -24,7 +24,9 @@ import com.example.model.UltimateRole
 import com.example.model.BattleComponentState
 import com.example.model.ZordArenaHazardDef
 import com.example.model.ZordAttackType
-import com.example.model.ZordCombatBehavior
+import com.example.model.ZordCombatMoveDef
+import com.example.model.ZordMatchupOutcome
+import com.example.model.ZordMoveClassification
 import com.example.model.ZordPassiveBonus
 
 enum class BattleMode {
@@ -77,6 +79,24 @@ data class ActiveStatus(
      * NEVER status duration and NEVER automatic 0% immunity.
      */
     val effectiveness: Float = 1.0f,
+    val stacks: Int = 1,
+)
+
+data class WeaknessDiscoveryNotification(
+    val id: Long,
+    val enemyKey: String,
+    val enemyName: String,
+    val weakness: StatusEffectType,
+    val message: String,
+)
+
+data class ZordClashResolution(
+    val turnNumber: Int,
+    val playerMoveName: String,
+    val playerClassification: ZordMoveClassification,
+    val enemyMoveName: String,
+    val enemyClassification: ZordMoveClassification,
+    val outcome: ZordMatchupOutcome,
 )
 
 data class CombatUnit(
@@ -137,8 +157,9 @@ data class CombatUnit(
     val isGuarding: Boolean = false,
     // === Zord & Megazord Combat Overhaul Additions ===
     val isMegazord: Boolean = false,
-    val allowedBehaviors: Set<ZordCombatBehavior> = ZordCombatBehavior.entries.toSet(),
-    val activeBehavior: ZordCombatBehavior = ZordCombatBehavior.ASSAULT,
+    val zordMoves: List<ZordCombatMoveDef> = emptyList(),
+    val allowedClassifications: Set<ZordMoveClassification> = emptySet(),
+    val lastZordMoveClass: ZordMoveClassification? = null,
     val staggerMeter: Int = 0,
     val maxStagger: Int = 100,
     val isStaggered: Boolean = false,
@@ -197,6 +218,12 @@ data class CombatVfxState(
     val isCrit: Boolean = false,
     val archetype: CombatArchetype? = null,
     val evadedTargetIds: Set<String> = emptySet(),
+    // Optional centralized Combat VFX Framework metadata (presentation-only, safe defaults)
+    val vfxEffectId: String? = null,
+    val statusEffectsApplied: List<StatusEffectType> = emptyList(),
+    val isMegazordAttack: Boolean = false,
+    val isZordSummon: Boolean = false,
+    val enemyCodexKey: String? = null,
 )
 
 data class UltimateCinematicState(
@@ -356,11 +383,11 @@ data class BattleState(
     // === Combat Overhaul Additions ===
     val storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
     val activeUltimateCinematic: UltimateCinematicState? = null,
-    val recentWeaknessDiscoveryBanner: String? = null,
+    val weaknessNotifications: List<WeaknessDiscoveryNotification> = emptyList(),
     val comboUseCount: Int = 0,
     val knownCodexDiscoveries: Map<String, String> = emptyMap(),
-    // === Zord & Megazord Overhaul Arena / RPS State ===
-    val enemyTelegraphedBehavior: ZordCombatBehavior = ZordCombatBehavior.ASSAULT,
+    // === Zord & Megazord Overhaul Arena & Clash State (Never reveals enemy move ahead of time) ===
+    val lastZordClash: ZordClashResolution? = null,
     val activeArenaHazard: ZordArenaHazardDef? = null,
     val hazardInteractiveUsedThisTurn: Boolean = false,
     /** Visual city/terrain destruction progression (0..3); cosmetic only on StoryDifficulty.NORMAL. */

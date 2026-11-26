@@ -53,6 +53,7 @@ object MaterialFarmingCatalog {
     const val SPACE_SILVER_FARM_MISSION_ID = "post_event_farm_in_space_silver"
     const val NINJOR_FARM_MISSION_ID = "post_event_farm_mmpr_ninjor"
     const val MMPR_PINK_FARM_MISSION_ID = "post_event_farm_mmpr_pink"
+    const val AURIC_FARM_MISSION_ID = "post_event_farm_zeo_auric"
 
     val materialEvents: List<MaterialFarmingEventDef> = listOf(
         MaterialFarmingEventDef(
@@ -309,6 +310,45 @@ object MaterialFarmingCatalog {
                 isZordShardReward = false,
                 rewardGemColor = GemColor.RED,
                 rewardGemTier = GemTier.MEDIUM,
+                rewardGemAmount = 3,
+                bonusLowerTierGemAmount = 2,
+            ),
+        ),
+        PostEventFarmingMissionDef(
+            id = AURIC_FARM_MISSION_ID,
+            eventCampaignId = SpecialCampaignCatalog.AURIC_CAMPAIGN_ID,
+            requiredClearMissionId = SpecialCampaignCatalog.AURIC_FINAL_MISSION_ID,
+            featuredRangerId = SpecialCampaignCatalog.AURIC_RANGER_ID,
+            title = "Auric Golden Pyramid Crystal Conduit",
+            subtitle = "Permanent Post-Event Farm • Zeo Gold Crystal Pool",
+            rewardPoolLabel = "+3 Gold LG • +2 Gold MD • +4 Auric Shards • +300 Coins",
+            accentColor = MorphinGold,
+            missionDef = MissionDef(
+                id = AURIC_FARM_MISSION_ID,
+                title = "Auric Golden Pyramid Crystal Conduit",
+                subtitle = "Post-Event Farm • Auric Sacred Crystal Reserve",
+                isEvent = true,
+                isZordMission = false,
+                recommendedPower = 920,
+                recommendedLevel = 21,
+                enemies = listOf(
+                    EnemyTemplate("pe_au_1", "Cog Guard Elite", false, 720, 98, 50, 96, MorphinGold, OpponentTier.MINOR),
+                    EnemyTemplate("pe_au_2", "Machine Centurion Boss", false, 1100, 122, 62, 102, RangerCrimson, OpponentTier.BOSS),
+                    EnemyTemplate("pe_au_3", "Super Cog Lancer", false, 720, 98, 50, 98, MorphinGold, OpponentTier.MINOR),
+                    EnemyTemplate("pe_au_4", "Empire Drone Sniper", false, 650, 108, 44, 104, CyberCyan, OpponentTier.MINOR),
+                ),
+                giantBoss = null,
+                rewardCoins = 300,
+                rewardCrystals = 25,
+                rewardKeys = 0,
+                rewardPassXp = 105,
+                rewardAlloys = 1,
+                rewardCores = 2,
+                rewardShardTargetId = SpecialCampaignCatalog.AURIC_RANGER_ID,
+                rewardShardAmount = 4,
+                isZordShardReward = false,
+                rewardGemColor = GemColor.GOLD,
+                rewardGemTier = GemTier.LARGE,
                 rewardGemAmount = 3,
                 bonusLowerTierGemAmount = 2,
             ),

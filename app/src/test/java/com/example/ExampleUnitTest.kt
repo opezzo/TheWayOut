@@ -1635,13 +1635,15 @@ class ExampleUnitTest {
     @Test
     fun materialFarmingEventsAndPermanentPostEventFarmsEnforceUnlockAndDailyLimits() = runTest {
         assertEquals(4, MaterialFarmingCatalog.materialEvents.size)
-        assertEquals(3, MaterialFarmingCatalog.postEventFarmingMissions.size)
+        assertEquals(4, MaterialFarmingCatalog.postEventFarmingMissions.size)
 
         val spaceBlueFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID)!!
         val ninjorFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID)!!
+        val auricFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.AURIC_CAMPAIGN_ID)!!
         // Locked prior to clearing final event campaign stages
         assertFalse(MaterialFarmingCatalog.isPostEventFarmUnlocked(spaceBlueFarm, emptyMap()))
         assertFalse(MaterialFarmingCatalog.isPostEventFarmUnlocked(ninjorFarm, emptyMap()))
+        assertFalse(MaterialFarmingCatalog.isPostEventFarmUnlocked(auricFarm, emptyMap()))
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)

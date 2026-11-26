@@ -47,6 +47,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,6 +62,8 @@ import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.GameCatalog
 import com.example.model.ZordCombinationCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -452,7 +456,7 @@ fun BattleTowerScreen(
                         }
                     }
 
-                    // Floor Reward Preview
+                    // Floor Reward Projection Banner Row
                     Surface(
                         color = CommandDeck,
                         border = BorderStroke(1.dp, BorderSteel),
@@ -461,7 +465,7 @@ fun BattleTowerScreen(
                     ) {
                         Column(
                             modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
                                 text = "FLOOR ${snapshot.currentFloor} REWARD PROJECTION",
@@ -469,29 +473,45 @@ fun BattleTowerScreen(
                                 color = CyberCyan,
                                 fontWeight = FontWeight.ExtraBold,
                             )
-                            val rewardParts = buildList {
-                                add("+${floorPreviewRewards.coins} Coins")
-                                add("+${floorPreviewRewards.morphinCrystals} Morphin Crystals")
-                                add("+${floorPreviewRewards.passXp} Active Pass XP")
-                                if (floorPreviewRewards.materialX > 0 || floorPreviewRewards.materialY > 0 || floorPreviewRewards.materialZ > 0) {
-                                    add("Zord Mats ${floorPreviewRewards.materialX}X/${floorPreviewRewards.materialY}Y/${floorPreviewRewards.materialZ}Z")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (floorPreviewRewards.coins > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.POWER_COINS, text = "+${floorPreviewRewards.coins}")
                                 }
-                                if (floorPreviewRewards.xazordAlloys > 0) add("+${floorPreviewRewards.xazordAlloys} X-A")
+                                if (floorPreviewRewards.morphinCrystals > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, text = "+${floorPreviewRewards.morphinCrystals}")
+                                }
+                                if (floorPreviewRewards.passXp > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.PASS_XP, text = "+${floorPreviewRewards.passXp}")
+                                }
+                                if (floorPreviewRewards.materialX > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_X, text = "+${floorPreviewRewards.materialX}X")
+                                }
+                                if (floorPreviewRewards.materialY > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Y, text = "+${floorPreviewRewards.materialY}Y")
+                                }
+                                if (floorPreviewRewards.materialZ > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Z, text = "+${floorPreviewRewards.materialZ}Z")
+                                }
+                                if (floorPreviewRewards.xazordAlloys > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_ALLOY_XA, text = "+${floorPreviewRewards.xazordAlloys} X-A")
+                                }
+                                if (floorPreviewRewards.gridCreds > 0) {
+                                    TowerRewardChip(kind = CanonicalResourceKind.GRID_CREDS, text = "+${floorPreviewRewards.gridCreds}")
+                                }
                                 if (floorPreviewRewards.gemColor != null && floorPreviewRewards.gemAmount > 0) {
-                                    add("+${floorPreviewRewards.gemAmount} ${floorPreviewRewards.gemColor.label} (${floorPreviewRewards.gemTier?.label ?: ""})")
+                                    TowerRewardChip(kind = CanonicalResourceKind.COLOR_CRYSTAL, text = "+${floorPreviewRewards.gemAmount} ${floorPreviewRewards.gemColor.label}")
                                 }
                                 if (floorPreviewRewards.featuredShardAmount > 0 && floorPreviewRewards.featuredShardRangerId != null) {
-                                    val rName = GameCatalog.getRanger(floorPreviewRewards.featuredShardRangerId)?.name ?: floorPreviewRewards.featuredShardRangerId
-                                    add("+${floorPreviewRewards.featuredShardAmount} $rName Shards")
+                                    val rName = GameCatalog.getRanger(floorPreviewRewards.featuredShardRangerId)?.name ?: "Shard"
+                                    TowerRewardChip(kind = CanonicalResourceKind.RANGER_SHARD, text = "+${floorPreviewRewards.featuredShardAmount} $rName")
                                 }
-                                if (floorPreviewRewards.gridCreds > 0) add("+${floorPreviewRewards.gridCreds} Grid Creds")
                             }
-                            Text(
-                                text = rewardParts.joinToString(" • "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Medium,
-                            )
                         }
                     }
                 }
@@ -736,3 +756,30 @@ fun BattleTowerScreen(
         }
     }
 }
+
+@Composable
+private fun TowerRewardChip(
+    kind: CanonicalResourceKind,
+    text: String,
+) {
+    Surface(
+        color = SteelSurface,
+        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            CanonicalResourceIcon(kind = kind, size = 16.dp)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+

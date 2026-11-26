@@ -250,7 +250,7 @@ object DamageFormulaEngine {
 
     fun categoryForZordAction(actionKey: String): DamageCategory = when (actionKey.lowercase()) {
         "physical", "primary", "melee" -> DamageCategory.MELEE
-        "ranged", "volley", "cannon", "blaster" -> DamageCategory.RANGED
+        "secondary", "ranged", "volley", "cannon", "blaster" -> DamageCategory.RANGED
         "special", "beam", "signature", "finisher", "grid" -> DamageCategory.SPECIAL_GRID
         else -> DamageCategory.MELEE
     }

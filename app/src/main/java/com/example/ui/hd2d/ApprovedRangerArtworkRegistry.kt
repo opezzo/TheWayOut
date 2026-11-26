@@ -556,7 +556,7 @@ object OverhaulPipelineCatalog {
             spriteDrawableRes = R.drawable.img_zord_zord_dino_megazord_option_b,
             signatureVfxProfile = "COMBINED MEGAZORD • Power Sword & Mastodon Shield",
             sourceArtifactFile = "gallery/zords/zord_dino_megazord/option_b.png",
-            sourceMd5 = "0b250bc2dafea439873adeb50c8b7d86",
+            sourceMd5 = "4ab5739f848f00f8a760483923031d30",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,

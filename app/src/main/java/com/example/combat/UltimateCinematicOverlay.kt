@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.combat.vfx.CombatVfxRegistry
+import com.example.combat.vfx.UltimateCinematicStage
 import com.example.model.UltimateCinematicStyle
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
@@ -59,6 +61,7 @@ import kotlin.math.sin
  * Showcases:
  * - The Ranger's visual identity (full-body sprite with active suit form)
  * - Their Signature Weapon & Ultimate Attack title + tactical role
+ * - 8-stage Ultimate VFX progression aligned with [CombatVfxRegistry]
  * - Bespoke full-screen Canvas energy choreography per [UltimateCinematicStyle]
  * - Smooth peak impact flash and seamless hand-off back to live combat.
  */
@@ -68,24 +71,31 @@ fun UltimateCinematicOverlay(
     modifier: Modifier = Modifier,
 ) {
     val progress = remember(cinematic.id) { Animatable(0f) }
+    val registeredUltSpec = remember(cinematic.cinematicStyle) {
+        CombatVfxRegistry.getById("vfx_ult_${cinematic.cinematicStyle.name.lowercase()}")
+    }
+    val totalDurationMs = registeredUltSpec?.timing?.totalDurationMs?.toInt() ?: 1600
 
     LaunchedEffect(cinematic.id) {
         progress.snapTo(0f)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1600, easing = LinearEasing),
+            animationSpec = tween(durationMillis = totalDurationMs, easing = LinearEasing),
         )
     }
 
     val p = progress.value
+    val activeStage = UltimateCinematicStage.at(p)
     val fadeEnvelope = when {
         p < 0.10f -> p / 0.10f
         p > 0.88f -> ((1f - p) / 0.12f).coerceIn(0f, 1f)
         else -> 1f
     }
     val rangerScale = 0.86f + (0.24f * FastOutSlowInEasing.transform(p.coerceIn(0f, 0.55f) / 0.55f))
-    val flashAlpha = when {
-        p in 0.72f..0.86f -> (1f - ((p - 0.72f) / 0.14f)) * 0.78f
+    val flashCap = registeredUltSpec?.lightingConfig?.screenFlashCapAlpha ?: 0.48f
+    val flashAlpha = when (activeStage) {
+        UltimateCinematicStage.CLIMACTIC_IMPACT -> (1f - ((p - 0.68f) / 0.14f)).coerceIn(0f, 1f) * flashCap
+        UltimateCinematicStage.ACTIVATION_FLASH -> (1f - (p / 0.10f)).coerceIn(0f, 1f) * (flashCap * 0.45f)
         else -> 0f
     }
 

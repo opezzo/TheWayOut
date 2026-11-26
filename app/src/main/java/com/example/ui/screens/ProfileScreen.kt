@@ -23,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +40,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -972,14 +976,25 @@ private fun ProfileRangerGemsInventoryCard(
             zords = data.zords,
         )
     }
+    var sortMode by remember { mutableStateOf("GEMS") } // GEMS, PROGRESS, NAME
     var filterMode by remember { mutableStateOf("ALL") } // ALL, READY, OWNED, LOCKED
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
+    val sortOptions = remember {
+        listOf("GEMS" to "Gems Owned", "PROGRESS" to "Progress %", "NAME" to "Name")
+    }
+    val filterOptions = remember {
+        listOf("ALL" to "All Rangers", "READY" to "Ready to Recruit", "OWNED" to "Owned", "LOCKED" to "Locked")
+    }
+    val currentSortLabel = sortOptions.firstOrNull { it.first == sortMode }?.second ?: "Gems Owned"
+    val currentFilterLabel = filterOptions.firstOrNull { it.first == filterMode }?.second ?: "All Rangers"
+
     val totalGems = remember(inventory) {
         GameCatalog.rangers.sumOf { inventory.shardsForRanger(it.id) }
     }
-    val filteredEntries = remember(data.rangers, inventory, filterMode) {
-        GameCatalog.rangers.map { def ->
+    val filteredEntries = remember(data.rangers, inventory, filterMode, sortMode) {
+        val base = GameCatalog.rangers.map { def ->
             val owned = data.rangers.find { it.rangerId == def.id }
-            val unlocked = owned?.unlocked == true
             val gems = inventory.shardsForRanger(def.id)
             val target = RangerStarAndPrestigeCatalog.shardProgressTarget(def, owned)
             Triple(def, owned, gems to target)
@@ -992,14 +1007,26 @@ private fun ProfileRangerGemsInventoryCard(
                 "LOCKED" -> !unlocked
                 else -> true
             }
-        }.sortedWith(
-            compareByDescending<Triple<RangerDef, OwnedRanger?, Pair<Long, Long?>>> {
-                val target = it.third.second
-                target != null && it.third.first >= target
-            }
-                .thenByDescending { it.third.first }
-                .thenBy { it.first.name },
-        )
+        }
+        when (sortMode) {
+            "PROGRESS" -> base.sortedWith(
+                compareByDescending<Triple<RangerDef, OwnedRanger?, Pair<Long, Long?>>> {
+                    val target = it.third.second
+                    if (target == null) 1.0 else it.third.first.toDouble() / target.coerceAtLeast(1L)
+                }
+                    .thenByDescending { it.third.first }
+                    .thenBy { it.first.name },
+            )
+            "NAME" -> base.sortedBy { it.first.name.lowercase() }
+            else -> base.sortedWith(
+                compareByDescending<Triple<RangerDef, OwnedRanger?, Pair<Long, Long?>>> {
+                    val target = it.third.second
+                    target != null && it.third.first >= target
+                }
+                    .thenByDescending { it.third.first }
+                    .thenBy { it.first.name },
+            )
+        }
     }
 
     Card(
@@ -1046,34 +1073,148 @@ private fun ProfileRangerGemsInventoryCard(
                 }
             }
 
-            Text(
-                text = "Tap any Ranger to inspect, recruit, or promote using collected Ranger Gems.",
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf("ALL" to "ALL", "READY" to "READY", "OWNED" to "OWNED", "LOCKED" to "LOCKED").forEach { (key, label) ->
-                    val selected = filterMode == key
+                Text(
+                    text = "Tap any Ranger to inspect or promote.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+
+                Box {
                     Surface(
-                        onClick = { filterMode = key },
-                        color = if (selected) CyberCyan.copy(alpha = 0.22f) else CommandDeck,
-                        border = BorderStroke(1.dp, if (selected) CyberCyan else BorderSteel),
+                        onClick = { sortMenuExpanded = true },
+                        color = CommandDeck,
+                        border = BorderStroke(
+                            1.dp,
+                            if (filterMode != "ALL") CyberCyan else MorphinGold.copy(alpha = 0.75f),
+                        ),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 38.dp)
-                            .testTag("profile_gems_filter_${key.lowercase()}"),
+                            .heightIn(min = 36.dp)
+                            .testTag("profile_gems_sort_dropdown"),
                     ) {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Sort,
+                                contentDescription = "Sort and filter Ranger Gems",
+                                tint = MorphinGold,
+                                modifier = Modifier.size(15.dp),
+                            )
                             Text(
-                                text = label,
+                                text = "Sort: $currentSortLabel",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) CyberCyan else TextSecondary,
-                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (filterMode != "ALL") {
+                                Text(
+                                    text = "• $currentFilterLabel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MorphinGold,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = sortMenuExpanded,
+                        onDismissRequest = { sortMenuExpanded = false },
+                        containerColor = SteelElevated,
+                        modifier = Modifier.widthIn(min = 210.dp),
+                    ) {
+                        Text(
+                            text = "SORT BY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        sortOptions.forEach { (key, label) ->
+                            val selected = sortMode == key
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) MorphinGold else TextPrimary,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MorphinGold,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    sortMode = key
+                                    sortMenuExpanded = false
+                                },
+                                modifier = Modifier.testTag("profile_gems_sort_${key.lowercase()}"),
+                            )
+                        }
+
+                        Text(
+                            text = "FILTER BY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                        filterOptions.forEach { (key, label) ->
+                            val selected = filterMode == key
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) CyberCyan else TextPrimary,
+                                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        )
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Icons.Filled.CheckCircle,
+                                                contentDescription = null,
+                                                tint = CyberCyan,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    filterMode = key
+                                    sortMenuExpanded = false
+                                },
+                                modifier = Modifier.testTag("profile_gems_filter_${key.lowercase()}"),
                             )
                         }
                     }
@@ -1088,89 +1229,107 @@ private fun ProfileRangerGemsInventoryCard(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    filteredEntries.forEach { (def, owned, counts) ->
-                        val unlocked = owned?.unlocked == true
-                        val gems = counts.first
-                        val target = counts.second
-                        val ready = target != null && gems >= target
-                        val prestige = RangerStarAndPrestigeCatalog.effectivePrestige(owned)
-                        val prestigeLabel = if (prestige > 0) " P$prestige" else ""
-                        val statusLabel = when {
-                            unlocked && target == null -> "Recruited (${owned.stars}★$prestigeLabel) • Max Stars (Prestige Ready)"
-                            unlocked -> "Recruited (${owned.stars}★$prestigeLabel)"
-                            ready -> "READY TO RECRUIT"
-                            else -> "Locked"
-                        }
-                        Surface(
-                            onClick = { onInspectRanger(def.id) },
-                            color = CommandDeck,
-                            border = BorderStroke(
-                                width = if (ready) 1.4.dp else 1.dp,
-                                color = if (ready) SuccessGreen else BorderSteel.copy(alpha = 0.7f),
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("profile_ranger_gem_row_${def.id}"),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_ranger_gems_flow"),
+                ) {
+                    filteredEntries.chunked(2).forEach { rowEntries ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                RangerPortraitThumbnail(
-                                    rangerId = def.id,
-                                    rangerName = def.name,
-                                    accentColor = def.color,
-                                    size = 38.dp,
-                                    suitFormId = data.profile.equippedSuits[def.id],
-                                )
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                            rowEntries.forEach { (def, owned, counts) ->
+                                val unlocked = owned?.unlocked == true
+                                val gems = counts.first
+                                val target = counts.second
+                                val ready = target != null && gems >= target
+                                val prestige = RangerStarAndPrestigeCatalog.effectivePrestige(owned)
+                                val prestigeLabel = if (prestige > 0) " P$prestige" else ""
+                                val statusLabel = when {
+                                    unlocked && target == null -> "Recruited (${owned.stars}★$prestigeLabel) • Max"
+                                    unlocked -> "Recruited (${owned.stars}★$prestigeLabel)"
+                                    ready -> "READY TO RECRUIT"
+                                    else -> "Locked"
+                                }
+                                Surface(
+                                    onClick = { onInspectRanger(def.id) },
+                                    color = CommandDeck,
+                                    border = BorderStroke(
+                                        width = if (ready) 1.4.dp else 1.dp,
+                                        color = if (ready) SuccessGreen else BorderSteel.copy(alpha = 0.7f),
+                                    ),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .widthIn(min = 148.dp)
+                                        .testTag("profile_ranger_gem_row_${def.id}"),
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = def.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = TextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Text(
-                                            text = if (target != null) "$gems / $target" else "$gems shards",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (ready) SuccessGreen else MorphinGold,
-                                            fontWeight = FontWeight.ExtraBold,
-                                        )
-                                    }
-                                    Text(
-                                        text = "${def.season.badgeCode} • $statusLabel",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (ready) SuccessGreen else TextSecondary,
-                                    )
-                                    LinearProgressIndicator(
-                                        progress = {
-                                            if (target == null) 1f
-                                            else (gems.toFloat() / target.coerceAtLeast(1L)).coerceIn(0f, 1f)
-                                        },
-                                        color = if (ready) SuccessGreen else def.color,
-                                        trackColor = ObsidianVoid,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp)),
-                                    )
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        RangerPortraitThumbnail(
+                                            rangerId = def.id,
+                                            rangerName = def.name,
+                                            accentColor = def.color,
+                                            size = 34.dp,
+                                            suitFormId = data.profile.equippedSuits[def.id],
+                                        )
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = def.name,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = TextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Text(
+                                                    text = if (target != null) "$gems/$target" else "$gems",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (ready) SuccessGreen else MorphinGold,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                )
+                                            }
+                                            Text(
+                                                text = "${def.season.badgeCode} • $statusLabel",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (ready) SuccessGreen else TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = {
+                                                    if (target == null) 1f
+                                                    else (gems.toFloat() / target.coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                                },
+                                                color = if (ready) SuccessGreen else def.color,
+                                                trackColor = ObsidianVoid,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp)),
+                                            )
+                                        }
+                                    }
                                 }
+                            }
+                            if (rowEntries.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

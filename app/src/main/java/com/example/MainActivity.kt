@@ -80,6 +80,8 @@ import com.example.ui.screens.RangerDetailScreen
 import com.example.ui.screens.RosterScreen
 import com.example.ui.screens.TacticalAdvisorSheet
 import com.example.ui.screens.TitleScreen
+import com.example.ui.state.ActivityDomain
+import com.example.ui.state.UiMenuScope
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RangerSagaTheme
 import com.example.viewmodel.CombatViewModel
@@ -264,6 +266,7 @@ private fun RangerSagaShell(
     val selectedTowerModifiers by viewModel.selectedTowerModifiers.collectAsStateWithLifecycle()
     val lastExpeditionReport by viewModel.lastExpeditionReport.collectAsStateWithLifecycle()
     val codexSessionState by viewModel.codexSessionState.collectAsStateWithLifecycle()
+    val tabSessionState by viewModel.tabSessionState.collectAsStateWithLifecycle()
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
     var pendingExpeditionHubTab by remember { mutableStateOf<Int?>(null) }
@@ -456,6 +459,10 @@ private fun RangerSagaShell(
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
                                     composable<CommandRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEngageActivity(ActivityDomain.COMMAND_HUB)
+                                            onDispose { }
+                                        }
                                         CommandScreen(
                                             data = data,
                                             onLaunchMission = { mission ->
@@ -463,6 +470,7 @@ private fun RangerSagaShell(
                                                 if (denial != null) {
                                                     viewModel.showBanner(denial)
                                                 } else {
+                                                    viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
                                                     triggerDeployOverlay(mission.title)
                                                     combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
                                                 }
@@ -512,6 +520,12 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<RosterRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.ROSTER)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.ROSTER)
+                                            }
+                                        }
                                         RosterScreen(
                                             data = data,
                                             lootOutcome = lootOutcome,
@@ -539,6 +553,12 @@ private fun RangerSagaShell(
                                                 navController.navigate(CodexRoute) { launchSingleTop = true }
                                             },
                                             onDismissLootOutcome = viewModel::dismissLootOutcome,
+                                            rosterSession = tabSessionState.roster,
+                                            onUpdateRosterSession = viewModel::updateRosterTabSession,
+                                            zordsSession = tabSessionState.zords,
+                                            onUpdateZordsSession = viewModel::updateZordsTabSession,
+                                            credExchangeSession = tabSessionState.credExchange,
+                                            onUpdateCredExchangeSession = viewModel::updateCredExchangeTabSession,
                                         )
                                     }
                                     composable<RangerDetailRoute> { entry ->
@@ -558,6 +578,12 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<CombatRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.COMBAT_HUB)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.COMBAT_HUB)
+                                            }
+                                        }
                                         CombatScreen(
                                             data = data,
                                             onLaunchMission = { mission, difficulty ->
@@ -570,6 +596,7 @@ private fun RangerSagaShell(
                                                     } else {
                                                         mission.title
                                                     }
+                                                    viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
                                                     triggerDeployOverlay(label)
                                                     combatViewModel.startMissionBattle(
                                                         mission = mission,
@@ -587,6 +614,7 @@ private fun RangerSagaShell(
                                             onClaimDailyBonusCrate = viewModel::claimDailyBonusCrate,
                                             onClaimAllDailyRewards = viewModel::claimAllDailyRewards,
                                             onLaunchSpecialOps = { op, difficulty ->
+                                                viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
                                                 triggerDeployOverlay("${op.title} (${difficulty.label})")
                                                 combatViewModel.startSpecialOpsBattle(
                                                     operation = op,
@@ -603,9 +631,17 @@ private fun RangerSagaShell(
                                             onPurchaseSpecialOpsShopItem = { listingId ->
                                                 viewModel.purchaseSpecialOpsShopItem(listingId)
                                             },
+                                            combatHubSession = tabSessionState.combatHub,
+                                            onUpdateCombatHubSession = viewModel::updateCombatHubTabSession,
                                         )
                                     }
                                     composable<EventsRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.COLOR_CRYSTALS)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.COLOR_CRYSTALS)
+                                            }
+                                        }
                                         EventsScreen(
                                             data = data,
                                             onLaunchMission = { mission ->
@@ -613,15 +649,22 @@ private fun RangerSagaShell(
                                                 if (denial != null) {
                                                     viewModel.showBanner(denial)
                                                 } else {
+                                                    viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
                                                     triggerDeployOverlay(mission.title)
                                                     combatViewModel.startMissionBattle(mission, data.profile, data.rangers, data.zords)
                                                 }
                                             },
                                             onClaimChapterChest = viewModel::claimChapterStarChest,
                                             onClaimAllChapterChests = viewModel::claimAllChapterStarChests,
+                                            colorCrystalsSession = tabSessionState.colorCrystals,
+                                            onUpdateColorCrystalsSession = viewModel::updateColorCrystalsTabSession,
                                         )
                                     }
                                     composable<ProfileRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEngageActivity(ActivityDomain.PROFILE_CUSTOMIZATION)
+                                            onDispose { }
+                                        }
                                         ProfileScreen(
                                             data = data,
                                             onUpdateProfile = { titleId, plateId, favoriteRangerId ->
@@ -645,6 +688,12 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<ClansRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.EXPEDITION_HUB)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.EXPEDITION_HUB)
+                                            }
+                                        }
                                         ExpeditionHubScreen(
                                             data = data,
                                             lastExpeditionReport = lastExpeditionReport,
@@ -663,6 +712,7 @@ private fun RangerSagaShell(
                                             onToggleModifier = viewModel::toggleTowerModifier,
                                             onLaunchTower = {
                                                 val cfg = viewModel.buildCurrentTowerLaunchConfig(data.profile)
+                                                viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
                                                 triggerDeployOverlay("${cfg.towerId.title} • Floor ${cfg.floor}")
                                                 combatViewModel.startBattleTowerFloor(cfg, data.profile, data.rangers, data.zords)
                                             },
@@ -673,6 +723,8 @@ private fun RangerSagaShell(
                                             onOpenAdvisor = { showAdvisorSheet = true },
                                             requestedTab = pendingExpeditionHubTab,
                                             onRequestedTabConsumed = { pendingExpeditionHubTab = null },
+                                            sessionState = tabSessionState.expeditionHub,
+                                            onUpdateSession = viewModel::updateExpeditionHubTabSession,
                                         )
                                     }
                                     composable<LeaderboardRoute> {
@@ -687,6 +739,12 @@ private fun RangerSagaShell(
                                         )
                                     }
                                     composable<PassRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.BATTLE_PASS)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.BATTLE_PASS)
+                                            }
+                                        }
                                         BattlePassScreen(
                                             data = data,
                                             onBack = { navController.popBackStack() },
@@ -698,9 +756,17 @@ private fun RangerSagaShell(
                                             onClaimAllTrack = viewModel::claimAllPassRewards,
                                             onPurchaseOffering = viewModel::purchaseCredOffering,
                                             onEquipSuit = viewModel::equipRangerSuit,
+                                            sessionState = tabSessionState.battlePass,
+                                            onUpdateSession = viewModel::updateBattlePassTabSession,
                                         )
                                     }
                                     composable<CodexRoute> {
+                                        DisposableEffect(Unit) {
+                                            viewModel.onEnterMenuScope(UiMenuScope.CODEX)
+                                            onDispose {
+                                                viewModel.onExitMenuScope(UiMenuScope.CODEX)
+                                            }
+                                        }
                                         CombatCodexScreen(
                                             data = data,
                                             session = codexSessionState,
@@ -741,8 +807,8 @@ private fun RangerSagaShell(
                 onCallZordStrike = combatViewModel::callPvpZordStrike,
                 onZordAttack = combatViewModel::performZordAttack,
                 onZordAction = combatViewModel::performZordAction,
-                onSelectZordBehavior = combatViewModel::selectZordBehavior,
                 onActivateZordArenaObject = combatViewModel::activateZordArenaObject,
+                onDismissWeaknessNotification = combatViewModel::dismissWeaknessNotification,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
                 onExitBattle = {

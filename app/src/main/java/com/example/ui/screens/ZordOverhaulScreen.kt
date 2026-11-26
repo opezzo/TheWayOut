@@ -17,11 +17,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
@@ -34,6 +37,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -78,6 +83,7 @@ import com.example.model.OwnedZord
 import com.example.model.ZordCollectionCatalog
 import com.example.model.ZordCollectionCategory
 import com.example.model.ZordCombatReworkCatalog
+import com.example.ui.components.ZordMoveClassBadge
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordDef
@@ -89,9 +95,16 @@ import com.example.model.ZordMaterialId
 import com.example.model.ZordSynergyCatalog
 import com.example.model.ZordTransformationCatalog
 import com.example.model.ZordUpgradeKind
+import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.CanonicalResourceCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ResourceCostBadge
+import com.example.ui.components.UniversalMaterialBannerFlow
 import com.example.ui.hd2d.Hd2dZordComponentArtwork
+import com.example.ui.state.ZordsUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -113,7 +126,20 @@ enum class ZordOverhaulSection(val label: String) {
     UPGRADES("Upgrades"),
     ABILITIES("Abilities"),
     COMBINATIONS("Combinations"),
-    MATERIALS("Materials"),
+}
+
+enum class ZordRosterSortOption(val label: String) {
+    POWER("Power"),
+    RANK("Rank"),
+    STARS("Star Rank"),
+    NAME("Name"),
+}
+
+enum class ZordRosterFilterOption(val label: String) {
+    ALL("All Machines"),
+    UNLOCKED("Unlocked Only"),
+    ZORDS_ONLY("Regular Zords"),
+    MEGAZORDS_ONLY("Megazords"),
 }
 
 @Composable
@@ -124,16 +150,35 @@ fun ZordOverhaulScreen(
     onUpgradeZord: (String, String) -> Unit,
     onUpgradeZordComponent: (String, String) -> Unit = { _, _ -> },
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
+    sessionState: ZordsUiTempState? = null,
+    onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
 ) {
-    var selectedZordId by rememberSaveable {
-        mutableStateOf(
-            data.profile.activeZordId.takeIf { GameCatalog.getZord(it) != null }
-                ?: GameCatalog.zords.first().id,
-        )
+    val defaultZordId = data.profile.activeZordId.takeIf { GameCatalog.getZord(it) != null }
+        ?: GameCatalog.zords.first().id
+    var localSelectedZordId by rememberSaveable { mutableStateOf(defaultZordId) }
+    var localSelectedSection by rememberSaveable { mutableStateOf(ZordOverhaulSection.OVERVIEW) }
+    var localSelectedComponentId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val selectedZordId = sessionState?.selectedZordId?.takeIf { GameCatalog.getZord(it) != null }
+        ?: localSelectedZordId
+    val selectedSection = sessionState?.selectedSection ?: localSelectedSection
+    val selectedComponentId = if (sessionState != null) sessionState.selectedComponentId else localSelectedComponentId
+
+    fun setSelectedZordId(newId: String) {
+        localSelectedZordId = newId
+        onUpdateSession { it.copy(selectedZordId = newId, selectedComponentId = null) }
     }
-    var selectedSection by rememberSaveable { mutableStateOf(ZordOverhaulSection.OVERVIEW) }
-    var selectedComponentId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showInventoryDrawer by rememberSaveable { mutableStateOf(false) }
+
+    fun setSelectedSection(newSection: ZordOverhaulSection) {
+        localSelectedSection = newSection
+        onUpdateSession { it.copy(selectedSection = newSection) }
+    }
+
+    fun setSelectedComponentId(newCompId: String?) {
+        localSelectedComponentId = newCompId
+        onUpdateSession { it.copy(selectedComponentId = newCompId) }
+    }
+
     var animatingCombinationId by remember { mutableStateOf<String?>(null) }
 
     val selectedDef = remember(selectedZordId) {
@@ -155,8 +200,53 @@ fun ZordOverhaulScreen(
     val starPrestigeBonus = remember(selectedDef.id, selectedOwned) {
         ZordStarAndPrestigeCatalog.evaluateBonuses(selectedDef.id, selectedOwned)
     }
-    val individualZords = remember { ZordCollectionCatalog.individualZords() }
-    val megazordRoster = remember { ZordCollectionCatalog.megazords() }
+    var zordSortOption by rememberSaveable { mutableStateOf(ZordRosterSortOption.POWER) }
+    var zordFilterOption by rememberSaveable { mutableStateOf(ZordRosterFilterOption.ALL) }
+    var zordSortMenuExpanded by remember { mutableStateOf(false) }
+
+    fun sortAndFilterZords(list: List<ZordDef>): List<ZordDef> {
+        val filtered = list.filter { def ->
+            val owned = data.zords.find { it.zordId == def.id }
+            val isMega = ZordCollectionCatalog.categoryFor(def.id) == ZordCollectionCategory.MEGAZORD
+            when (zordFilterOption) {
+                ZordRosterFilterOption.ALL -> true
+                ZordRosterFilterOption.UNLOCKED -> owned?.unlocked == true
+                ZordRosterFilterOption.ZORDS_ONLY -> !isMega
+                ZordRosterFilterOption.MEGAZORDS_ONLY -> isMega
+            }
+        }
+        return when (zordSortOption) {
+            ZordRosterSortOption.POWER -> filtered.sortedWith(
+                compareByDescending<ZordDef> { def -> data.zords.find { it.zordId == def.id }?.unlocked == true }
+                    .thenByDescending { def ->
+                        val owned = data.zords.find { it.zordId == def.id }
+                        ZordMaterialCatalog.computeDetailedBreakdown(def, owned, data.profile.squadIds).metrics.lastOrNull()?.currentValue ?: 0
+                    }
+                    .thenBy { it.name },
+            )
+            ZordRosterSortOption.RANK -> filtered.sortedWith(
+                compareByDescending<ZordDef> { def -> data.zords.find { it.zordId == def.id }?.unlocked == true }
+                    .thenByDescending { def -> (data.zords.find { it.zordId == def.id }?.level ?: 1L).toInt() }
+                    .thenBy { it.name },
+            )
+            ZordRosterSortOption.STARS -> filtered.sortedWith(
+                compareByDescending<ZordDef> { def -> data.zords.find { it.zordId == def.id }?.unlocked == true }
+                    .thenByDescending { def ->
+                        val owned = data.zords.find { it.zordId == def.id }
+                        ZordStarAndPrestigeCatalog.effectiveStars(owned)
+                    }
+                    .thenBy { it.name },
+            )
+            ZordRosterSortOption.NAME -> filtered.sortedBy { it.name.lowercase() }
+        }
+    }
+
+    val individualZords = remember(data.zords, data.profile.squadIds, zordSortOption, zordFilterOption) {
+        sortAndFilterZords(ZordCollectionCatalog.individualZords())
+    }
+    val megazordRoster = remember(data.zords, data.profile.squadIds, zordSortOption, zordFilterOption) {
+        sortAndFilterZords(ZordCollectionCatalog.megazords())
+    }
     val activeCosmeticLabel = remember(data.profile.equippedZordCosmeticId) {
         when (data.profile.equippedZordCosmeticId) {
             "zord_skin_obsidian_gold" -> "Obsidian-Gold Coating"
@@ -170,103 +260,6 @@ fun ZordOverhaulScreen(
             .fillMaxSize()
             .testTag("zord_overhaul_screen"),
     ) {
-        // Pinned Frequent Currency Bar + Expandable Categorized Material Inventory
-        Surface(
-            color = CommandDeck,
-            border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.45f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("zord_pinned_currency_bar"),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        CurrencyPill("COINS", data.profile.powerCoins.toString(), MorphinGold)
-                        CurrencyPill("CORES", data.profile.upgradeCores.toString(), CyberCyan)
-                        ZordMaterialId.entries.forEach { mat ->
-                            val bal = ZordMaterialCatalog.materialBalance(data.profile, mat)
-                            CurrencyPill(mat.code, bal.toString(), mat.accentColor)
-                        }
-                    }
-                    Surface(
-                        onClick = { showInventoryDrawer = !showInventoryDrawer },
-                        color = if (showInventoryDrawer) MorphinGold else SteelSurface,
-                        border = BorderStroke(1.dp, if (showInventoryDrawer) MorphinGold else BorderSteel),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .testTag("zord_inventory_toggle"),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = if (showInventoryDrawer) "HIDE BAG" else "INVENTORY",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (showInventoryDrawer) ObsidianVoid else TextPrimary,
-                            )
-                        }
-                    }
-                }
-
-                if (showInventoryDrawer) {
-                    Surface(
-                        color = SteelSurface,
-                        border = BorderStroke(1.dp, BorderSteel),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("zord_categorized_inventory_drawer"),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "CORE CURRENCIES",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MorphinGold,
-                            )
-                            Text(
-                                text = "Power Coins: ${data.profile.powerCoins} • Upgrade Cores: ${data.profile.upgradeCores} • Zord Shards (${selectedDef.name}): ${selectedOwned?.shards ?: 0}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextPrimary,
-                            )
-                            Text(
-                                text = "ZORD FOUNDRY MATERIALS (4 ACTIVE TYPES ONLY)",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = CyberCyan,
-                            )
-                            ZordMaterialId.entries.forEach { mat ->
-                                val bal = ZordMaterialCatalog.materialBalance(data.profile, mat)
-                                Text(
-                                    text = "${mat.code} (${mat.label}): $bal — ${mat.roleSummary}",
-                                    fontSize = 9.5.sp,
-                                    color = mat.accentColor,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -277,12 +270,183 @@ fun ZordOverhaulScreen(
         // Organized Zord & Megazord Collection Selector (Zords vs Megazords)
         item(key = "zord_selector_carousel") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "ZORD & MEGAZORD COMMAND BAY",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "ZORD & MEGAZORD COMMAND BAY",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_ALLOY_XA, size = 14.dp)
+                            Text(
+                                text = "${data.profile.zordAlloys}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DragonEmerald,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.UPGRADE_CORES, size = 14.dp)
+                            Text(
+                                text = "${data.profile.upgradeCores}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+
+                        // Unified Zord Sort & Filter Dropdown
+                        Box {
+                            Surface(
+                                onClick = { zordSortMenuExpanded = true },
+                                color = SteelSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (zordFilterOption != ZordRosterFilterOption.ALL) CyberCyan else MorphinGold.copy(alpha = 0.75f),
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 34.dp)
+                                    .testTag("zord_sort_dropdown"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = "Sort and filter Zords",
+                                        tint = MorphinGold,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Sort: ${zordSortOption.label}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    if (zordFilterOption != ZordRosterFilterOption.ALL) {
+                                        Text(
+                                            text = "• ${zordFilterOption.label}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CyberCyan,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.ArrowDropDown,
+                                        contentDescription = null,
+                                        tint = MorphinGold,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = zordSortMenuExpanded,
+                                onDismissRequest = { zordSortMenuExpanded = false },
+                                containerColor = SteelElevated,
+                                modifier = Modifier.widthIn(min = 210.dp),
+                            ) {
+                                Text(
+                                    text = "SORT BY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MorphinGold,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                ZordRosterSortOption.entries.forEach { opt ->
+                                    val selected = zordSortOption == opt
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = opt.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (selected) MorphinGold else TextPrimary,
+                                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                                )
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = MorphinGold,
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            zordSortOption = opt
+                                            zordSortMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("zord_sort_${opt.name.lowercase()}"),
+                                    )
+                                }
+
+                                Text(
+                                    text = "FILTER BY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                                ZordRosterFilterOption.entries.forEach { filt ->
+                                    val selected = zordFilterOption == filt
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = filt.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = if (selected) CyberCyan else TextPrimary,
+                                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                                )
+                                                if (selected) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = CyberCyan,
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            zordFilterOption = filt
+                                            zordSortMenuExpanded = false
+                                        },
+                                        modifier = Modifier.testTag("zord_filter_${filt.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Group 1: Individual Zords (Dragonzord, White Falconzord)
                 Text(
@@ -304,7 +468,7 @@ fun ZordOverhaulScreen(
                             owned = data.zords.find { it.zordId == def.id },
                             selected = def.id == selectedDef.id,
                             active = data.profile.activeZordId == def.id && data.profile.activeCombinedZordId.isBlank(),
-                            onSelect = { selectedZordId = def.id },
+                            onSelect = { setSelectedZordId(def.id) },
                         )
                     }
                 }
@@ -329,7 +493,7 @@ fun ZordOverhaulScreen(
                             owned = data.zords.find { it.zordId == def.id },
                             selected = def.id == selectedDef.id,
                             active = data.profile.activeZordId == def.id && data.profile.activeCombinedZordId.isBlank(),
-                            onSelect = { selectedZordId = def.id },
+                            onSelect = { setSelectedZordId(def.id) },
                         )
                     }
                 }
@@ -348,7 +512,7 @@ fun ZordOverhaulScreen(
                     val isSelected = section == selectedSection
                     FilterChip(
                         selected = isSelected,
-                        onClick = { selectedSection = section },
+                        onClick = { setSelectedSection(section) },
                         label = {
                             Text(
                                 text = section.label,
@@ -458,6 +622,64 @@ fun ZordOverhaulScreen(
                             val nineStatsComputed = remember(selectedDef, selectedOwned, cockpitPassive) {
                                 ZordSynergyCatalog.computeStats(selectedDef, selectedOwned, cockpitPassive)
                             }
+                            val compBonus = remember(selectedDef.id, selectedOwned) {
+                                ZordComponentCatalog.aggregateBonuses(selectedDef.id, selectedOwned)
+                            }
+                            val compDefsForStats = remember(selectedDef.id) {
+                                ZordComponentCatalog.componentsFor(selectedDef.id)
+                            }
+                            val totalCompLevels = remember(compDefsForStats, selectedOwned) {
+                                compDefsForStats.sumOf { ZordComponentCatalog.componentLevel(selectedOwned, it.id) }
+                            }
+                            val maxCompLevels = remember(compDefsForStats) {
+                                compDefsForStats.sumOf { it.maxLevel }
+                            }
+                            val baseSpdForStats = remember(selectedDef.id) {
+                                ZordSynergyCatalog.baseSpeed(selectedDef.id)
+                            }
+                            // Clear 4-layer Modifier & Progression Source Summary
+                            Surface(
+                                color = CommandDeck,
+                                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.45f)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = "ACTIVE STAT SOURCES & MODIFIERS",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MorphinGold,
+                                    )
+                                    Text(
+                                        text = "• Base Frame & Form: ${selectedDef.baseHp} HP / ${selectedDef.baseAtk} ATK / ${selectedDef.baseDef} DEF / $baseSpdForStats SPD",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextPrimary,
+                                    )
+                                    Text(
+                                        text = "• Rank ${detailed.rank} + Core T${selectedOwned?.reactorTier ?: 1} + Hull T${selectedOwned?.chassisTier ?: 1}: Scales base combat frame & +${detailed.reactorChargePerTurn} Reactor Charge/Turn",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = CyberCyan,
+                                    )
+                                    Text(
+                                        text = "• Anatomy Components (Lv.$totalCompLevels/$maxCompLevels): +${compBonus.hp} HP • +${compBonus.atk} ATK • +${compBonus.def} DEF • +${compBonus.spd} SPD",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = DragonEmerald,
+                                    )
+                                    Text(
+                                        text = "• ${detailed.stars}★ / Prestige ${detailed.prestigeLevel} & Cockpit Link: " +
+                                            "HP x${"%.2f".format(starPrestigeBonus.totalHpMultiplier)} • " +
+                                            "ATK x${"%.2f".format(starPrestigeBonus.totalAtkMultiplier)} • " +
+                                            "DEF x${"%.2f".format(starPrestigeBonus.totalDefMultiplier)} • " +
+                                            "Cockpit ${if (cockpitPassive.isAnyActive) "ACTIVE" else "STANDBY"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (cockpitPassive.isAnyActive) SuccessGreen else TextSecondary,
+                                    )
+                                }
+                            }
                             NineStatGridPanel(
                                 stats = nineStatsComputed.nineStats,
                                 profile = ArchetypeCatalog.profileForZord(selectedDef.id),
@@ -548,6 +770,16 @@ fun ZordOverhaulScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextPrimary,
                                     )
+                                    UniversalMaterialBannerFlow(
+                                        modifier = Modifier.testTag("zord_unlock_material_banners_${selectedDef.id}"),
+                                    ) {
+                                        ResourceCostBadge(
+                                            kind = CanonicalResourceKind.ZORD_SHARD,
+                                            ownedAmount = selectedOwned?.shards ?: 0L,
+                                            requiredAmount = selectedDef.unlockShards.toLong(),
+                                            labelOverride = "${selectedDef.name} Shards",
+                                        )
+                                    }
                                     Button(
                                         onClick = { onUpgradeZord(selectedDef.id, "unlock") },
                                         enabled = (selectedOwned?.shards ?: 0L) >= selectedDef.unlockShards.toLong(),
@@ -592,7 +824,7 @@ fun ZordOverhaulScreen(
                                 val curSpd = (comp.spdPerLevel * curLv) / 2
 
                                 Card(
-                                    onClick = { selectedComponentId = comp.id },
+                                    onClick = { setSelectedComponentId(comp.id) },
                                     colors = CardDefaults.cardColors(
                                         containerColor = if (isSelected) SteelElevated else SteelSurface,
                                     ),
@@ -715,6 +947,32 @@ fun ZordOverhaulScreen(
                                                     color = if (preview.canAfford) SuccessGreen else MorphinGold,
                                                     fontWeight = FontWeight.Bold,
                                                 )
+                                                UniversalMaterialBannerFlow(
+                                                    modifier = Modifier.testTag("zord_component_material_banners_${comp.id}"),
+                                                ) {
+                                                    if (preview.requiredCoins > 0) {
+                                                        ResourceCostBadge(
+                                                            kind = CanonicalResourceKind.POWER_COINS,
+                                                            ownedAmount = preview.ownedCoins,
+                                                            requiredAmount = preview.requiredCoins,
+                                                        )
+                                                    }
+                                                    if (preview.requiredCores > 0) {
+                                                        ResourceCostBadge(
+                                                            kind = CanonicalResourceKind.UPGRADE_CORES,
+                                                            ownedAmount = preview.ownedCores,
+                                                            requiredAmount = preview.requiredCores,
+                                                        )
+                                                    }
+                                                    preview.requiredMaterials.forEach { (mat, req) ->
+                                                        ResourceCostBadge(
+                                                            kind = CanonicalResourceCatalog.fromZordMaterial(mat),
+                                                            ownedAmount = preview.ownedMaterials[mat] ?: 0L,
+                                                            requiredAmount = req,
+                                                            labelOverride = "${mat.label} (${mat.code})",
+                                                        )
+                                                    }
+                                                }
                                                 Button(
                                                     onClick = { onUpgradeZordComponent(selectedDef.id, comp.id) },
                                                     enabled = preview.canAfford,
@@ -811,6 +1069,32 @@ fun ZordOverhaulScreen(
                                                 color = if (preview.canAfford) SuccessGreen else CyberCyan,
                                                 fontWeight = FontWeight.Bold,
                                             )
+                                            UniversalMaterialBannerFlow(
+                                                modifier = Modifier.testTag("zord_upgrade_material_banners_${kind.modeKey}"),
+                                            ) {
+                                                if (preview.requiredCoins > 0) {
+                                                    ResourceCostBadge(
+                                                        kind = CanonicalResourceKind.POWER_COINS,
+                                                        ownedAmount = preview.ownedCoins,
+                                                        requiredAmount = preview.requiredCoins,
+                                                    )
+                                                }
+                                                if (preview.requiredCores > 0) {
+                                                    ResourceCostBadge(
+                                                        kind = CanonicalResourceKind.UPGRADE_CORES,
+                                                        ownedAmount = preview.ownedCores,
+                                                        requiredAmount = preview.requiredCores,
+                                                    )
+                                                }
+                                                preview.requiredMaterials.forEach { (mat, req) ->
+                                                    ResourceCostBadge(
+                                                        kind = CanonicalResourceCatalog.fromZordMaterial(mat),
+                                                        ownedAmount = preview.ownedMaterials[mat] ?: 0L,
+                                                        requiredAmount = req,
+                                                        labelOverride = "${mat.label} (${mat.code})",
+                                                    )
+                                                }
+                                            }
                                         }
 
                                         // Before -> After Stat Diff Preview
@@ -909,9 +1193,9 @@ fun ZordOverhaulScreen(
                     ) {
                         Text(
                             text = if (combatProfile.isMegazord) {
-                                "MEGAZORD COMBAT KIT (4 CATEGORIES • ALL 3 BEHAVIORS • ${combatProfile.maxEnergy} EN CAP)"
+                                "MEGAZORD COMBAT KIT (4 MOVES • ALL 3 CLASSES • ${combatProfile.maxEnergy} EN CAP)"
                             } else {
-                                "INDIVIDUAL ZORD KIT (2 OFFENSIVE MOVES • 2/3 BEHAVIORS • ${combatProfile.maxEnergy} EN CAP)"
+                                "INDIVIDUAL ZORD KIT (3 MOVES • 2/3 CLASSES • ${combatProfile.maxEnergy} EN CAP)"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = MorphinGold,
@@ -925,104 +1209,86 @@ fun ZordOverhaulScreen(
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = "TACTICAL BEHAVIORS: ${combatProfile.allowedBehaviors.joinToString(" • ") { it.label.uppercase() }}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = CyberCyan,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                if (combatProfile.isMegazord && combatProfile.specializationBehavior != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     Text(
-                                        text = "Megazord Specialization: ${combatProfile.specializationBehavior.label} (+10% potency & bonus stagger/defense)",
+                                        text = "MOVE CLASSIFICATIONS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = CyberCyan,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        combatProfile.availableClassifications
+                                            .sortedBy { it.ordinal }
+                                            .forEach { cls ->
+                                                ZordMoveClassBadge(classification = cls, compact = true)
+                                            }
+                                    }
+                                }
+                                if (combatProfile.isMegazord) {
+                                    Text(
+                                        text = "Quick > Heavy > Guard > Quick • 4-move Megazord kit accesses all three classifications.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MorphinGold,
                                     )
-                                } else if (!combatProfile.missingBehaviorReason.isNullOrBlank()) {
+                                } else if (!combatProfile.missingClassificationReason.isNullOrBlank()) {
                                     Text(
-                                        text = combatProfile.missingBehaviorReason,
+                                        text = combatProfile.missingClassificationReason,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
                                 }
                             }
                         }
-                        if (!combatProfile.isMegazord) {
-                            combatProfile.individualMoves.forEach { move ->
-                                Surface(
-                                    color = SteelSurface,
-                                    border = BorderStroke(1.dp, (if (move.isSignature) RangerCrimson else DragonEmerald).copy(alpha = 0.65f)),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
+                        combatProfile.moves.forEach { move ->
+                            val moveAccent = move.megazordCategory?.accentColor ?: move.role.accentColor
+                            Surface(
+                                color = SteelSurface,
+                                border = BorderStroke(1.dp, move.classification.accentColor.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            modifier = Modifier.weight(1f),
                                         ) {
+                                            ZordMoveClassBadge(classification = move.classification, compact = true)
                                             Text(
                                                 text = move.name,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 color = TextPrimary,
                                                 fontWeight = FontWeight.Bold,
-                                            )
-                                            Text(
-                                                text = if (move.energyCost > 0) "${move.energyCost} EN • ${move.multiplier}x" else "+${move.baseEnergyGain} EN • ${move.multiplier}x",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MorphinGold,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                         Text(
-                                            text = move.description,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
+                                            text = if (move.energyCost > 0) "${move.energyCost} EN • ${move.multiplier}x" else "+${move.baseEnergyGain} EN • ${move.multiplier}x",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = moveAccent,
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
                                     }
-                                }
-                            }
-                        } else {
-                            MegazordActionCategory.entries.forEach { cat ->
-                                val move = combatProfile.megazordMoves[cat]
-                                if (move != null) {
-                                    Surface(
-                                        color = SteelSurface,
-                                        border = BorderStroke(1.dp, cat.accentColor.copy(alpha = 0.65f)),
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Text(
-                                                    text = "${cat.shortLabel}: ${move.name}",
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    color = TextPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                                Text(
-                                                    text = if (cat.energyCost > 0) "${cat.energyCost} EN" else "+${cat.baseEnergyGain} EN",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = cat.accentColor,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                )
-                                            }
-                                            Text(
-                                                text = move.description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = TextSecondary,
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = move.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary,
+                                    )
                                 }
                             }
                         }
@@ -1244,63 +1510,6 @@ fun ZordOverhaulScreen(
                     }
                 }
             }
-
-            ZordOverhaulSection.MATERIALS -> {
-                item(key = "zord_materials_panel") {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.testTag("zord_materials_panel"),
-                    ) {
-                        Text(
-                            text = "ZORD FOUNDRY MATERIALS & SOURCES",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MorphinGold,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        ZordMaterialId.entries.forEach { mat ->
-                            val bal = ZordMaterialCatalog.materialBalance(data.profile, mat)
-                            Surface(
-                                color = SteelSurface,
-                                border = BorderStroke(1.dp, mat.accentColor.copy(alpha = 0.65f)),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Surface(
-                                        color = mat.accentColor.copy(alpha = 0.18f),
-                                        border = BorderStroke(1.dp, mat.accentColor),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.size(44.dp),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = mat.code,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = mat.accentColor,
-                                            )
-                                        }
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(mat.label, style = MaterialTheme.typography.titleSmall, color = TextPrimary, fontWeight = FontWeight.Bold)
-                                        Text(mat.roleSummary, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                                    }
-                                    Text(
-                                        text = "$bal",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = mat.accentColor,
-                                        fontWeight = FontWeight.ExtraBold,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
         }
     }
@@ -1387,40 +1596,70 @@ private fun ZordCollectionSelectorChip(
     val stars = (owned?.stars ?: 1L).toInt().coerceIn(1, ZordStarAndPrestigeCatalog.MAX_ZORD_STARS)
     val prestige = (owned?.prestigeLevel ?: 0L).toInt().coerceAtLeast(0)
     val starColor = ZordStarAndPrestigeCatalog.starColorForPrestige(prestige)
+    val archetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
     Surface(
         color = if (selected) SteelElevated else SteelSurface,
         border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
+            width = if (selected) 2.dp else 1.2.dp,
             color = when {
                 selected -> def.color
                 active -> MorphinGold
                 else -> BorderSteel
             },
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .clickable { onSelect() }
+            .heightIn(min = 56.dp)
             .testTag("zord_selector_${def.id}"),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ZordArtPreview(
-                zordId = def.id,
-                zordName = def.name,
-                primaryColor = def.color,
-                accentColor = def.accentColor,
-                formId = owned?.selectedFormId.orEmpty(),
-                modifier = Modifier.size(36.dp),
-            )
-            Column {
+            Surface(
+                color = ObsidianVoid,
+                border = BorderStroke(1.dp, if (selected) MorphinGold else def.color.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(48.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    ObsidianVoid,
+                                    def.color.copy(alpha = 0.25f),
+                                    ObsidianVoid,
+                                ),
+                            ),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ZordArtPreview(
+                        zordId = def.id,
+                        zordName = def.name,
+                        primaryColor = def.color,
+                        accentColor = def.accentColor,
+                        formId = owned?.selectedFormId.orEmpty(),
+                        modifier = Modifier.size(44.dp),
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = def.name,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = if (selected) MorphinGold else TextPrimary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "${def.season.badgeCode} • ${archetype.primary.displayName}",
+                    fontSize = 8.5.sp,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
                 Text(
@@ -1460,6 +1699,11 @@ private fun ZordOverviewPanel(
     val shards = owned?.shards ?: 0L
     val starColor = remember(prestigeLevel) { ZordStarAndPrestigeCatalog.starColorForPrestige(prestigeLevel) }
     val category = remember(def.id) { ZordCollectionCatalog.categoryFor(def.id) }
+    val archetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
+    val compBonus = remember(def.id, owned) { ZordComponentCatalog.aggregateBonuses(def.id, owned) }
+    val compDefs = remember(def.id) { ZordComponentCatalog.componentsFor(def.id) }
+    val totalCompLevels = remember(compDefs, owned) { compDefs.sumOf { ZordComponentCatalog.componentLevel(owned, it.id) } }
+    val maxCompLevels = remember(compDefs) { compDefs.sumOf { it.maxLevel } }
     val formationAvailable = remember(def.id, activeSquadIds) {
         AuricConquerorRules.isAvailableForFormation(def.id, activeSquadIds)
     }
@@ -1468,7 +1712,7 @@ private fun ZordOverviewPanel(
     }
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(1.5.dp, if (isEquipped) MorphinGold else def.color),
+        border = BorderStroke(1.8.dp, if (isEquipped) MorphinGold else def.color),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1478,17 +1722,44 @@ private fun ZordOverviewPanel(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                ZordArtPreview(
-                    zordId = def.id,
-                    zordName = def.name,
-                    primaryColor = def.color,
-                    accentColor = def.accentColor,
-                    formId = owned?.selectedFormId.orEmpty(),
-                    modifier = Modifier.size(84.dp),
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(1.5.dp, if (isEquipped) MorphinGold else def.color.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.size(112.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        ObsidianVoid,
+                                        def.color.copy(alpha = 0.28f),
+                                        ObsidianVoid,
+                                    ),
+                                ),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ZordArtPreview(
+                            zordId = def.id,
+                            zordName = def.name,
+                            primaryColor = def.color,
+                            accentColor = def.accentColor,
+                            formId = owned?.selectedFormId.orEmpty(),
+                            modifier = Modifier.size(104.dp),
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ArchetypeBadgeRow(profile = archetype, compact = true)
+                    }
                     Text(def.name, style = MaterialTheme.typography.titleLarge, color = TextPrimary, fontWeight = FontWeight.ExtraBold)
                     Text("${category.title} • ${def.season.label} • ${def.role}", style = MaterialTheme.typography.labelSmall, color = CyberCyan, fontWeight = FontWeight.Bold)
                     Text("Coating: $cosmeticLabel", style = MaterialTheme.typography.labelSmall, color = MorphinGold)
@@ -1517,6 +1788,53 @@ private fun ZordOverviewPanel(
                         Text("Rank $rank/100 • Power $powerRating • +$reactorChargePerTurn CHG/Turn", style = MaterialTheme.typography.labelSmall, color = DragonEmerald, fontWeight = FontWeight.Bold)
                     } else {
                         Text("Assembly Shards: $shards / ${def.unlockShards}", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // Fighter-style 4-Pillar Progression & Modifier Summary Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        Text("RANK & FRAME", fontSize = 8.sp, color = TextSecondary, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "R$rank • Core T${owned?.reactorTier ?: 1} • Hull T${owned?.chassisTier ?: 1}",
+                            fontSize = 9.5.sp,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        Text("ANATOMY PARTS", fontSize = 8.sp, color = TextSecondary, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "Lv.$totalCompLevels/$maxCompLevels (+${compBonus.atk} ATK / +${compBonus.hp} HP)",
+                            fontSize = 9.5.sp,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -1728,28 +2046,6 @@ private fun ZordExpeditionPartnershipCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
             )
-        }
-    }
-}
-
-@Composable
-private fun CurrencyPill(
-    label: String,
-    value: String,
-    color: Color,
-) {
-    Surface(
-        color = SteelSurface,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.55f)),
-        shape = RoundedCornerShape(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = TextSecondary)
-            Text(value, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = color)
         }
     }
 }

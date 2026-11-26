@@ -45,6 +45,11 @@ import com.example.model.CurrencyType
 import com.example.model.GameCatalog
 import com.example.model.PlayerInventory
 import com.example.model.RangerSeason
+import com.example.model.ZordDef
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.UniversalMaterialBannerFlow
+import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
@@ -114,21 +119,21 @@ fun InventoryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.POWER_COINS,
                                 label = "Power Coins",
                                 value = inventory.currencyBalance(CurrencyType.POWER_COINS).toString(),
-                                color = MorphinGold,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
                                 label = "Crystals",
                                 value = inventory.currencyBalance(CurrencyType.MORPHIN_CRYSTALS).toString(),
-                                color = DragonEmerald,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
                                 label = "Keys",
                                 value = inventory.currencyBalance(CurrencyType.SUPPLY_KEYS).toString(),
-                                color = RangerCrimson,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -138,21 +143,21 @@ fun InventoryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.UPGRADE_CORES,
                                 label = "Upgrade Cores",
                                 value = inventory.currencyBalance(CurrencyType.UPGRADE_CORES).toString(),
-                                color = DragonEmerald,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.ZORD_ALLOY_XA,
                                 label = "X-A Alloys",
                                 value = inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString(),
-                                color = RangerCrimson,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.GRID_CREDS,
                                 label = "Grid Creds",
                                 value = data.profile.gridCreds.toString(),
-                                color = MorphinGold,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -162,21 +167,21 @@ fun InventoryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.ZORD_MAT_X,
                                 label = "Material X",
                                 value = (data.profile.zordMaterials["x"] ?: 0L).toString(),
-                                color = Color(0xFF00E5FF),
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.ZORD_MAT_Y,
                                 label = "Material Y",
                                 value = (data.profile.zordMaterials["y"] ?: 0L).toString(),
-                                color = DragonEmerald,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.ZORD_MAT_Z,
                                 label = "Material Z",
                                 value = (data.profile.zordMaterials["z"] ?: 0L).toString(),
-                                color = Color(0xFF9C27B0),
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -186,15 +191,15 @@ fun InventoryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.EXPEDITION_GEMS,
                                 label = "Expedition Gems",
                                 value = data.profile.expeditionGems.toString(),
-                                color = DragonEmerald,
                                 modifier = Modifier.weight(1f),
                             )
                             InventoryStatTile(
+                                resourceKind = CanonicalResourceKind.RANGER_SHARD,
                                 label = "Ranger Gems",
                                 value = GameCatalog.rangers.sumOf { inventory.shardsForRanger(it.id) }.toString(),
-                                color = MorphinGold,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -246,23 +251,44 @@ fun InventoryScreen(
                 }
             }
 
-            // Zord Fragments Inventory Section
+            // Zord Fragments Inventory Section (arranged horizontally side-by-side)
             item {
                 Text("ZORD FRAGMENTS", style = MaterialTheme.typography.titleMedium, color = MorphinGold)
             }
 
-            items(GameCatalog.zords, key = { "inv_z_${it.id}" }) { def ->
-                val owned = data.zords.find { it.zordId == def.id }
-                val unlocked = owned?.unlocked == true
-                val fragments = inventory.fragmentsForZord(def.id)
-                ShardInventoryRow(
-                    title = def.name,
-                    subtitle = "${def.role} • ${if (unlocked) "Assembled Lv.${owned?.level ?: 1}" else "Locked"}",
-                    count = fragments,
-                    target = def.unlockShards.toLong(),
-                    accent = def.color,
-                    isZord = true,
-                )
+            item(key = "inv_zord_fragments_flow") {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("inventory_zord_fragments_flow"),
+                ) {
+                    GameCatalog.zords.chunked(2).forEach { rowZords ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowZords.forEach { def ->
+                                val owned = data.zords.find { it.zordId == def.id }
+                                val unlocked = owned?.unlocked == true
+                                val fragments = inventory.fragmentsForZord(def.id)
+                                ShardInventoryRow(
+                                    title = def.name,
+                                    subtitle = "${def.role} • ${if (unlocked) "Lv.${owned?.level ?: 1}" else "Locked"}",
+                                    count = fragments,
+                                    target = def.unlockShards.toLong(),
+                                    accent = def.color,
+                                    isZord = true,
+                                    zordDef = def,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (rowZords.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -277,9 +303,10 @@ fun InventoryScreen(
 
 @Composable
 private fun InventoryStatTile(
+    resourceKind: CanonicalResourceKind,
     label: String,
     value: String,
-    color: Color,
+    color: Color = resourceKind.accentColor,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -290,15 +317,25 @@ private fun InventoryStatTile(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                CanonicalResourceIcon(
+                    kind = resourceKind,
+                    size = 15.dp,
+                    contentDescription = label,
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleMedium,
@@ -318,12 +355,14 @@ private fun ShardInventoryRow(
     target: Long,
     accent: Color,
     isZord: Boolean,
+    zordDef: ZordDef? = null,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         color = SteelSurface,
         border = BorderStroke(1.dp, BorderSteel),
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.widthIn(min = 148.dp),
     ) {
         Row(
             modifier = Modifier
@@ -332,19 +371,29 @@ private fun ShardInventoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Surface(
-                color = accent.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, accent),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.size(38.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = if (isZord) Icons.Filled.Shield else Icons.Filled.Bolt,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
+            if (isZord && zordDef != null) {
+                ZordPixelPortraitThumbnail(
+                    zordId = zordDef.id,
+                    zordName = zordDef.name,
+                    primaryColor = zordDef.color,
+                    accentColor = zordDef.accentColor,
+                    size = 40.dp,
+                )
+            } else {
+                Surface(
+                    color = accent.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, accent),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isZord) Icons.Filled.Shield else Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
             Column(

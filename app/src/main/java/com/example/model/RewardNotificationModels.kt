@@ -13,6 +13,7 @@ import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
 
 enum class RewardCardVisualKind {
     RANGER,
@@ -196,7 +197,7 @@ object RewardNotificationParser {
             items += RewardToastItem(RewardCardVisualKind.UPGRADE_CORES, "Cores", qty, accentColor = DragonEmerald)
         }
         extractAmt("""\+?(\d[\d,]*)\s*(?:zord\s*(?:x-a\s*)?)?alloys?""")?.let { qty ->
-            items += RewardToastItem(RewardCardVisualKind.ZORD_ALLOYS, "Zord Alloys", qty, accentColor = RangerBlue)
+            items += RewardToastItem(RewardCardVisualKind.ZORD_ALLOYS, "Zord Alloys", qty, accentColor = MorphinGold)
         }
         extractAmt("""\+?(\d[\d,]*)\s*(?:season\s*standing|pass\s*xp|standing)""")?.let { qty ->
             items += RewardToastItem(RewardCardVisualKind.PASS_XP, "Standing", qty, accentColor = ArcadeNeonEmerald)
@@ -209,9 +210,9 @@ object RewardNotificationParser {
                 val amt = m.groupValues[1]
                 val code = m.groupValues[2].uppercase()
                 val matAccent = when (code) {
-                    "X" -> RangerCrimson
-                    "Y" -> CyberCyan
-                    else -> MorphinGold
+                    "X" -> CyberCyan
+                    "Y" -> DragonEmerald
+                    else -> ShadowViolet
                 }
                 items += RewardToastItem(
                     kind = RewardCardVisualKind.ZORD_MATERIAL,
@@ -321,16 +322,16 @@ object RewardNotificationParser {
             items += RewardToastItem(RewardCardVisualKind.UPGRADE_CORES, "Cores", "+${offering.upgradeCores}", accentColor = DragonEmerald)
         }
         if (offering.zordAlloys > 0) {
-            items += RewardToastItem(RewardCardVisualKind.ZORD_ALLOYS, "Zord Alloys", "+${offering.zordAlloys}", accentColor = RangerBlue)
+            items += RewardToastItem(RewardCardVisualKind.ZORD_ALLOYS, "Zord Alloys", "+${offering.zordAlloys}", accentColor = MorphinGold)
         }
         if (offering.materialX > 0) {
-            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat X", "+${offering.materialX}", accentColor = RangerCrimson, materialCode = "X")
+            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat X", "+${offering.materialX}", accentColor = CyberCyan, materialCode = "X")
         }
         if (offering.materialY > 0) {
-            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat Y", "+${offering.materialY}", accentColor = CyberCyan, materialCode = "Y")
+            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat Y", "+${offering.materialY}", accentColor = DragonEmerald, materialCode = "Y")
         }
         if (offering.materialZ > 0) {
-            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat Z", "+${offering.materialZ}", accentColor = RangerYellow, materialCode = "Z")
+            items += RewardToastItem(RewardCardVisualKind.ZORD_MATERIAL, "Mat Z", "+${offering.materialZ}", accentColor = ShadowViolet, materialCode = "Z")
         }
 
         return RewardNotificationEvent(

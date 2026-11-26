@@ -8,9 +8,6 @@ enum class RosterSortOption(val label: String) {
     POWER("Power"),
     LEVEL("Level"),
     RANK("Rank"),
-    ARCHETYPE("Archetype"),
-    COLOR("Color"),
-    SEASON("Series"),
     NAME("Name"),
 }
 
@@ -42,7 +39,14 @@ data class RosterFilterState(
     val colorFilter: GemColor? = null,
     val displayDensity: RosterDisplayDensity = RosterDisplayDensity.STANDARD,
     val groupBySeason: Boolean = false,
-)
+) {
+    val activeFilterCount: Int
+        get() = (if (ownershipFilter != RosterOwnershipFilter.ALL) 1 else 0) +
+            (if (archetypeFilter != null) 1 else 0) +
+            (if (seasonFilter != null) 1 else 0) +
+            (if (colorFilter != null) 1 else 0) +
+            (if (groupBySeason) 1 else 0)
+}
 
 data class RosterDisplayEntry(
     val def: RangerDef,
@@ -131,12 +135,6 @@ object RosterOrganizer {
                 .thenBy { it.prestigeLevel }
                 .thenBy { it.starRank }
                 .thenBy { it.power }
-            RosterSortOption.ARCHETYPE -> compareBy<RosterDisplayEntry> { it.primaryArchetype.displayName }
-                .thenByDescending { it.power }
-            RosterSortOption.COLOR -> compareBy<RosterDisplayEntry> { it.color.label }
-                .thenByDescending { it.power }
-            RosterSortOption.SEASON -> compareBy<RosterDisplayEntry> { it.def.season.ordinal }
-                .thenByDescending { it.power }
             RosterSortOption.NAME -> compareBy<RosterDisplayEntry> { it.def.name.lowercase() }
         }
 

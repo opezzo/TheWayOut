@@ -97,6 +97,10 @@ object SpecialCampaignCatalog {
     const val MMPR_PINK_CAMPAIGN_ID = "sp_mmpr_pink"
     const val MMPR_PINK_FINAL_MISSION_ID = "special_mmpr_pink_m3"
 
+    const val AURIC_RANGER_ID = "zeo_auric"
+    const val AURIC_CAMPAIGN_ID = "sp_zeo_auric"
+    const val AURIC_FINAL_MISSION_ID = "special_zeo_auric_m3"
+
     const val WHITE_FALCON_ZORD_ID = "zord_white_falcon"
     const val WHITE_FALCON_CAMPAIGN_ID = "sp_zord_white_falcon"
     const val WHITE_FALCON_FINAL_MISSION_ID = "special_white_falcon_m3"
@@ -660,6 +664,159 @@ object SpecialCampaignCatalog {
         unlockSummary = "Complete Stage PK-3 to unlock Pink Pterodactyl Ranger (Kimberly) at Base Rank (Lv. 1 • 1★ — No Upgrades). Event Exclusive — Not in Loot Pods.",
     )
 
+    val zeoAuricCampaign: CampaignChapterDef = CampaignChapterDef(
+        id = AURIC_CAMPAIGN_ID,
+        chapterNumber = 0,
+        title = "Pyramid of Gold: Auric the Conqueror Awakening",
+        eraLabel = "ZEO • CHARACTER EVENT",
+        villainFaction = "Machine Empire & Pyramidas Guard",
+        synopsis = "Awaken Auric the Conqueror from his golden sarcophagus! Break through King Mondo's Cogs and Gasket legions across Zeo crystal shrines and defeat Prince Gasket in Stage AU-3 to unlock base Auric the Conqueror (Lv. 1 • 1★ • No Upgrades).",
+        requiredPreviousStars = 0,
+        prerequisiteBossMissionId = null,
+        accentColor = MorphinGold,
+        missions = listOf(
+            CampaignMissionDef(
+                id = "special_zeo_auric_m1",
+                chapterId = AURIC_CAMPAIGN_ID,
+                missionCode = "AU-1",
+                missionIndex = 0,
+                title = "Pyramid Perimeter Cogs",
+                subtitle = "Repel King Mondo's advance guard of Cogs and Super-Cogs protecting the Golden Sarcophagus.",
+                recommendedPower = 560,
+                recommendedLevel = 7,
+                opponents = listOf(
+                    CampaignOpponentDef("au_cog_1", "Cog Vanguard A", OpponentTier.MINOR, "Machine Empire", 520, 78, 36, 88, Color(0xFF94A3B8)),
+                    CampaignOpponentDef("au_cog_2", "Cog Vanguard B", OpponentTier.MINOR, "Machine Empire", 540, 82, 38, 92, Color(0xFF64748B)),
+                    CampaignOpponentDef("au_cog_major", "Super Cog General", OpponentTier.MAJOR, "Machine Empire", 840, 110, 52, 96, MorphinGold),
+                ),
+                rewardCoins = 290,
+                rewardCrystals = 38,
+                rewardKeys = 1,
+                rewardPassXp = 90,
+                rewardAlloys = 2,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 220,
+                firstThreeStarCrystals = 28,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_zeo_auric_m2",
+                chapterId = AURIC_CAMPAIGN_ID,
+                missionCode = "AU-2",
+                missionIndex = 1,
+                title = "Machine Empire Vault Siege",
+                subtitle = "Clash with Prince Gasket and Klank across the golden Zeo crystal chambers.",
+                recommendedPower = 720,
+                recommendedLevel = 13,
+                opponents = listOf(
+                    CampaignOpponentDef("au_cog_guard", "Machine Centurion", OpponentTier.MINOR, "Machine Empire", 610, 92, 44, 94, Color(0xFF475569)),
+                    CampaignOpponentDef("au_klank", "Klank", OpponentTier.MAJOR, "Machine Empire", 980, 126, 62, 100, CyberCyan),
+                    CampaignOpponentDef("au_gasket", "Prince Gasket", OpponentTier.BOSS, "Machine Empire", 1150, 138, 70, 104, RangerCrimson),
+                ),
+                rewardCoins = 390,
+                rewardCrystals = 48,
+                rewardKeys = 1,
+                rewardPassXp = 120,
+                rewardAlloys = 3,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 280,
+                firstThreeStarCrystals = 38,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = AURIC_FINAL_MISSION_ID,
+                chapterId = AURIC_CAMPAIGN_ID,
+                missionCode = "AU-3",
+                missionIndex = 2,
+                title = "Conqueror's Judgment",
+                subtitle = "Defeat King Mondo & Giant Cogsman Colossus to awaken and unlock base Auric the Conqueror!",
+                recommendedPower = 900,
+                recommendedLevel = 20,
+                opponents = listOf(
+                    CampaignOpponentDef("au_elite_cog", "Royal Cog Elite", OpponentTier.MINOR, "Machine Empire", 680, 100, 50, 98, MorphinGold),
+                    CampaignOpponentDef("au_mondo", "King Mondo", OpponentTier.BOSS, "Machine Empire", 1520, 166, 84, 112, RangerCrimson),
+                ),
+                giantBoss = CampaignOpponentDef(
+                    id = "au_giant_cog_colossus",
+                    name = "Giant Cogsman Dreadnought",
+                    tier = OpponentTier.GIANT_BOSS,
+                    faction = "Machine Empire",
+                    hp = 2850,
+                    atk = 242,
+                    def = 128,
+                    spd = 98,
+                    color = MorphinGold,
+                ),
+                rewardCoins = 550,
+                rewardCrystals = 70,
+                rewardKeys = 2,
+                rewardPassXp = 160,
+                rewardAlloys = 5,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 400,
+                firstThreeStarCrystals = 55,
+                firstThreeStarShards = 0,
+            ),
+        ),
+        starChests = listOf(
+            ChapterStarChestDef(
+                id = "chest_sp_zeo_auric_3",
+                chapterId = AURIC_CAMPAIGN_ID,
+                requiredStars = 3,
+                title = "Zeo Gold Reliquary",
+                powerCoins = 450,
+                morphinCrystals = 50,
+                supplyKeys = 1,
+                zordAlloys = 3,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_zeo_auric_6",
+                chapterId = AURIC_CAMPAIGN_ID,
+                requiredStars = 6,
+                title = "Pyramid Vault Cache",
+                powerCoins = 750,
+                morphinCrystals = 85,
+                supplyKeys = 2,
+                zordAlloys = 5,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+            ChapterStarChestDef(
+                id = "chest_sp_zeo_auric_9",
+                chapterId = AURIC_CAMPAIGN_ID,
+                requiredStars = 9,
+                title = "Conqueror's Golden Vault",
+                powerCoins = 1250,
+                morphinCrystals = 150,
+                supplyKeys = 3,
+                zordAlloys = 8,
+                shardTargetId = "",
+                shardAmount = 0,
+            ),
+        ),
+    )
+
+    val zeoAuricEvent: CharacterEventCampaignDef = CharacterEventCampaignDef(
+        id = AURIC_CAMPAIGN_ID,
+        featuredRangerId = AURIC_RANGER_ID,
+        eventBadge = "CHARACTER EVENT • AURIC THE CONQUEROR",
+        bannerRes = R.drawable.img_pixel_events_banner,
+        accentColor = MorphinGold,
+        chapter = zeoAuricCampaign,
+        finalUnlockMissionId = AURIC_FINAL_MISSION_ID,
+        baseUnlockSpec = BaseCharacterUnlockSpec(
+            level = 1L,
+            stars = 1L,
+            startingShards = 0L,
+        ),
+        unlockSummary = "Complete Stage AU-3 to unlock Auric the Conqueror at Base Rank (Lv. 1 • 1★ — No Upgrades) & permanently unlock Post-Event Gold Crystal Farm. Event Exclusive — Not in Loot Pods.",
+    )
+
     val whiteFalconZordCampaign: CampaignChapterDef = CampaignChapterDef(
         id = WHITE_FALCON_CAMPAIGN_ID,
         chapterNumber = 0,
@@ -863,6 +1020,7 @@ object SpecialCampaignCatalog {
         inSpaceSilverEvent,
         ninjorEvent,
         mmprPinkEvent,
+        zeoAuricEvent,
     )
 
     /**

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.example.combat.vfx.VfxQualityPreset
 import com.example.ui.theme.MorphinGold
 import kotlinx.coroutines.delay
 import kotlin.math.cos
@@ -42,9 +43,13 @@ data class CombatImpactState(
 
 /**
  * Maps an attack's [VfxKind] and critical-hit flag into tuned hit-stop freeze duration,
- * screen-shake amplitude, and impact flash intensity.
+ * screen-shake amplitude, and impact flash intensity, respecting [VfxQualityPreset].
  */
-fun resolveCombatImpactSpec(kind: VfxKind, isCrit: Boolean): CombatImpactSpec {
+fun resolveCombatImpactSpec(
+    kind: VfxKind,
+    isCrit: Boolean,
+    qualityPreset: VfxQualityPreset = VfxQualityPreset.HIGH,
+): CombatImpactSpec {
     val base = when (kind) {
         VfxKind.ULTIMATE -> CombatImpactSpec(
             impactDelayMs = 155L,
@@ -112,13 +117,21 @@ fun resolveCombatImpactSpec(kind: VfxKind, isCrit: Boolean): CombatImpactSpec {
         )
     }
 
-    if (!isCrit) return base
-    return base.copy(
-        hitStopDurationMs = (base.hitStopDurationMs * 1.3f).toLong(),
-        shakeAmplitudeDp = base.shakeAmplitudeDp * 1.35f,
-        shakeDurationMs = (base.shakeDurationMs * 1.15f).toInt(),
-        impactFlashAlpha = (base.impactFlashAlpha + 0.12f).coerceAtMost(0.55f),
-        zoomScale = (base.zoomScale + 0.012f).coerceAtMost(1.055f),
+    val scaled = if (!isCrit) {
+        base
+    } else {
+        base.copy(
+            hitStopDurationMs = (base.hitStopDurationMs * 1.3f).toLong(),
+            shakeAmplitudeDp = base.shakeAmplitudeDp * 1.35f,
+            shakeDurationMs = (base.shakeDurationMs * 1.15f).toInt(),
+            impactFlashAlpha = (base.impactFlashAlpha + 0.12f).coerceAtMost(0.55f),
+            zoomScale = (base.zoomScale + 0.012f).coerceAtMost(1.055f),
+        )
+    }
+
+    return scaled.copy(
+        shakeAmplitudeDp = scaled.shakeAmplitudeDp * qualityPreset.shakeAmplitudeScale,
+        impactFlashAlpha = scaled.impactFlashAlpha * if (qualityPreset == VfxQualityPreset.LOW) 0.72f else 1.0f,
     )
 }
 
@@ -132,6 +145,7 @@ fun rememberCombatImpactState(
     kind: VfxKind?,
     isCrit: Boolean,
     accentColor: Color,
+    qualityPreset: VfxQualityPreset = VfxQualityPreset.HIGH,
 ): CombatImpactState {
     val density = LocalDensity.current
     val shakeProgress = remember { Animatable(1f) }
@@ -148,7 +162,7 @@ fun rememberCombatImpactState(
             return@LaunchedEffect
         }
 
-        val spec = resolveCombatImpactSpec(kind, isCrit)
+        val spec = resolveCombatImpactSpec(kind, isCrit, qualityPreset)
         activeSpec = spec
         isHitStopped = false
         flashAlpha = 0f

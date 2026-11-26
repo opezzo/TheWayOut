@@ -36,6 +36,17 @@ import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
+import com.example.ui.state.ActivityDomain
+import com.example.ui.state.BattlePassUiTempState
+import com.example.ui.state.ColorCrystalTrialsUiTempState
+import com.example.ui.state.CombatHubUiTempState
+import com.example.ui.state.CredExchangeUiTempState
+import com.example.ui.state.ExpeditionHubUiTempState
+import com.example.ui.state.RosterUiTempState
+import com.example.ui.state.TabSessionSnapshot
+import com.example.ui.state.TabSessionStateStore
+import com.example.ui.state.UiMenuScope
+import com.example.ui.state.ZordsUiTempState
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,8 +111,12 @@ class GameViewModel(
     private val _lastExpeditionReport = MutableStateFlow<ExpeditionCompletionReport?>(null)
     val lastExpeditionReport: StateFlow<ExpeditionCompletionReport?> = _lastExpeditionReport.asStateFlow()
 
+    private val tabSessionStore = TabSessionStateStore()
+    private val _tabSessionState = MutableStateFlow(tabSessionStore.snapshot)
+    val tabSessionState: StateFlow<TabSessionSnapshot> = _tabSessionState.asStateFlow()
+
     /** Single synchronized Combat Codex session state shared between Main Nav & Collection access points. */
-    private val _codexSessionState = MutableStateFlow(CodexSessionState())
+    private val _codexSessionState = MutableStateFlow(tabSessionStore.snapshot.codex)
     val codexSessionState: StateFlow<CodexSessionState> = _codexSessionState.asStateFlow()
 
     private val recordedBattleInstanceIds = mutableSetOf<String>()
@@ -524,8 +539,54 @@ class GameViewModel(
         }
     }
 
+    private fun publishTabSession(snapshot: TabSessionSnapshot) {
+        _tabSessionState.value = snapshot
+        _codexSessionState.value = snapshot.codex
+    }
+
+    fun onEnterMenuScope(scope: UiMenuScope) {
+        publishTabSession(tabSessionStore.onEnterScope(scope))
+    }
+
+    fun onExitMenuScope(scope: UiMenuScope) {
+        tabSessionStore.onExitScope(scope)
+    }
+
+    fun onEngageActivity(domain: ActivityDomain) {
+        tabSessionStore.onEngageActivity(domain)
+        publishTabSession(tabSessionStore.snapshot)
+    }
+
+    fun updateRosterTabSession(transform: (RosterUiTempState) -> RosterUiTempState) {
+        publishTabSession(tabSessionStore.updateRoster(transform))
+    }
+
+    fun updateZordsTabSession(transform: (ZordsUiTempState) -> ZordsUiTempState) {
+        publishTabSession(tabSessionStore.updateZords(transform))
+    }
+
+    fun updateCombatHubTabSession(transform: (CombatHubUiTempState) -> CombatHubUiTempState) {
+        publishTabSession(tabSessionStore.updateCombatHub(transform))
+    }
+
+    fun updateBattlePassTabSession(transform: (BattlePassUiTempState) -> BattlePassUiTempState) {
+        publishTabSession(tabSessionStore.updateBattlePass(transform))
+    }
+
+    fun updateExpeditionHubTabSession(transform: (ExpeditionHubUiTempState) -> ExpeditionHubUiTempState) {
+        publishTabSession(tabSessionStore.updateExpeditionHub(transform))
+    }
+
+    fun updateCredExchangeTabSession(transform: (CredExchangeUiTempState) -> CredExchangeUiTempState) {
+        publishTabSession(tabSessionStore.updateCredExchange(transform))
+    }
+
+    fun updateColorCrystalsTabSession(transform: (ColorCrystalTrialsUiTempState) -> ColorCrystalTrialsUiTempState) {
+        publishTabSession(tabSessionStore.updateColorCrystals(transform))
+    }
+
     fun updateCodexSession(transform: (CodexSessionState) -> CodexSessionState) {
-        _codexSessionState.value = transform(_codexSessionState.value)
+        publishTabSession(tabSessionStore.updateCodex(transform))
     }
 
     fun claimCodexReward(rewardKey: String) {

@@ -53,6 +53,9 @@ import com.example.model.PassActProgress
 import com.example.model.PassRewardCategory
 import com.example.model.PlayerProfile
 import com.example.model.PrestigeCredStatus
+import com.example.ui.components.CanonicalResourceCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
@@ -94,6 +97,18 @@ internal fun categoryIcon(category: PassRewardCategory): ImageVector = when (cat
     PassRewardCategory.COSMETICS -> Icons.Filled.Stars
 }
 
+internal fun categoryToCanonicalKind(category: PassRewardCategory): CanonicalResourceKind = when (category) {
+    PassRewardCategory.SUIT_FORM -> CanonicalResourceKind.COSMETIC
+    PassRewardCategory.RANGER_SHARDS -> CanonicalResourceKind.RANGER_SHARD
+    PassRewardCategory.ZORD_SHARDS -> CanonicalResourceKind.ZORD_SHARD
+    PassRewardCategory.GRID_CREDS -> CanonicalResourceKind.GRID_CREDS
+    PassRewardCategory.CURRENCY -> CanonicalResourceKind.POWER_COINS
+    PassRewardCategory.SUPPLY_KEYS -> CanonicalResourceKind.SUPPLY_KEYS
+    PassRewardCategory.ZORD_MATERIALS -> CanonicalResourceKind.ZORD_ALLOY_XA
+    PassRewardCategory.CRYSTALS -> CanonicalResourceKind.COLOR_CRYSTAL
+    PassRewardCategory.COSMETICS -> CanonicalResourceKind.COSMETIC
+}
+
 @Composable
 internal fun PassRewardThumbnail(
     category: PassRewardCategory,
@@ -103,11 +118,18 @@ internal fun PassRewardThumbnail(
     shardTargetId: String? = null,
     isZordShard: Boolean = false,
     suitFormId: String? = null,
+    rankDef: FreePassRankDef? = null,
+    offering: CredOfferingDef? = null,
 ) {
     val suitDef = suitFormId?.let { BattlePassCatalog.getSuitForm(it) }
     val targetRangerId = unlockRangerId ?: shardTargetId?.takeIf { !isZordShard }
     val rangerDef = targetRangerId?.let { GameCatalog.getRanger(it) }
     val zordDef = shardTargetId?.takeIf { isZordShard }?.let { GameCatalog.getZord(it) }
+    val resolvedVisual: Pair<CanonicalResourceKind, com.example.model.GemColor?>? = when {
+        rankDef != null -> CanonicalResourceCatalog.resolvePassRankVisual(rankDef)
+        offering != null -> categoryToCanonicalKind(offering.category) to null
+        else -> null
+    }
 
     when {
         suitDef != null -> {
@@ -146,18 +168,20 @@ internal fun PassRewardThumbnail(
             )
         }
         else -> {
+            val kind = resolvedVisual?.first ?: categoryToCanonicalKind(category)
+            val gemColor = resolvedVisual?.second
+            val resolvedAccent = gemColor?.accent ?: resolvedVisual?.first?.accentColor ?: accent
             Surface(
-                color = accent.copy(alpha = 0.15f),
-                border = BorderStroke(1.dp, accent.copy(alpha = 0.5f)),
+                color = ObsidianVoid,
+                border = BorderStroke(1.dp, resolvedAccent.copy(alpha = 0.65f)),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.size(size),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = categoryIcon(category),
-                        contentDescription = category.label,
-                        tint = accent,
-                        modifier = Modifier.size(size * 0.5f),
+                    CanonicalResourceIcon(
+                        kind = kind,
+                        gemColor = gemColor,
+                        size = size * 0.62f,
                     )
                 }
             }
@@ -256,6 +280,7 @@ fun FreePassRankCard(
                     shardTargetId = rankDef.shardTargetId,
                     isZordShard = rankDef.isZordShard,
                     suitFormId = rankDef.suitFormId,
+                    rankDef = rankDef,
                 )
 
                 Column(
@@ -653,13 +678,19 @@ fun CredOfferingCard(
                     border = BorderStroke(1.dp, RangerYellow.copy(alpha = 0.7f)),
                     shape = RoundedCornerShape(6.dp),
                 ) {
-                    Text(
-                        text = "${offering.credCost} GRID CREDS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = RangerYellow,
+                    Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        CanonicalResourceIcon(kind = CanonicalResourceKind.GRID_CREDS, size = 13.dp)
+                        Text(
+                            text = "${offering.credCost} GRID CREDS",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RangerYellow,
+                        )
+                    }
                 }
             }
 
@@ -675,6 +706,7 @@ fun CredOfferingCard(
                     shardTargetId = offering.shardTargetId,
                     isZordShard = offering.isZordShard,
                     suitFormId = offering.suitFormId,
+                    offering = offering,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

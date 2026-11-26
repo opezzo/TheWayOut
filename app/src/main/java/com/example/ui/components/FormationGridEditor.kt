@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
@@ -36,6 +39,8 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -97,12 +102,22 @@ import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-private enum class FormationRosterFilter(val label: String) {
-    ALL("ALL"),
-    SQUAD("SQUAD"),
-    MELEE("MELEE"),
-    RANGED("RANGED"),
-    SPECIAL("SPECIAL"),
+import com.example.model.CombatArchetype
+import com.example.model.RosterSortOption
+
+private data class FormationRosterFilter(
+    val name: String,
+    val label: String,
+    val archetype: CombatArchetype? = null,
+) {
+    companion object {
+        val ALL = FormationRosterFilter("ALL", "All")
+        val SQUAD = FormationRosterFilter("SQUAD", "In Squad")
+        val entries: List<FormationRosterFilter> = listOf(ALL, SQUAD) +
+            CombatArchetype.entries.map { arch ->
+                FormationRosterFilter(arch.name, arch.displayName, arch)
+            }
+    }
 }
 
 /**
@@ -159,6 +174,7 @@ fun FormationGridEditor(
         mutableStateOf(currentSavedSlot.activeCombinedZordId)
     }
     var selectedSlot by remember { mutableIntStateOf(0) }
+    var rosterSortOption by remember { mutableStateOf(RosterSortOption.POWER) }
     var rosterFilter by remember { mutableStateOf(FormationRosterFilter.ALL) }
 
     // Menu modal states (keep main screen completely scroll-free)
@@ -220,15 +236,32 @@ fun FormationGridEditor(
             ?: unlockedRangers.firstOrNull()
     }
 
-    val filteredRoster = remember(unlockedRangers, draftFormation, rosterFilter) {
-        when (rosterFilter) {
+    val filteredRoster = remember(unlockedRangers, draftFormation, rosterFilter, rosterSortOption) {
+        val base = when (rosterFilter) {
             FormationRosterFilter.ALL -> unlockedRangers
             FormationRosterFilter.SQUAD -> unlockedRangers.filter { (def, _) -> def.id in draftFormation }
-            FormationRosterFilter.MELEE -> unlockedRangers.filter { (def, _) -> def.moves.any { it.style == MoveStyle.MELEE } }
-            FormationRosterFilter.RANGED -> unlockedRangers.filter { (def, _) -> def.moves.any { it.style == MoveStyle.RANGED } }
-            FormationRosterFilter.SPECIAL -> unlockedRangers.filter { (def, _) ->
-                def.moves.any { it.style == MoveStyle.SUPPORT || it.isGridPower }
+            else -> {
+                val targetArch = rosterFilter.archetype
+                unlockedRangers.filter { (def, _) ->
+                    def.archetypeProfile.primary == targetArch || def.archetypeProfile.secondary == targetArch
+                }
             }
+        }
+        when (rosterSortOption) {
+            RosterSortOption.POWER -> base.sortedWith(
+                compareByDescending<Pair<RangerDef, OwnedRanger>> { (def, owned) -> GameCatalog.computeRangerPower(def, owned) }
+                    .thenBy { it.first.name },
+            )
+            RosterSortOption.LEVEL -> base.sortedWith(
+                compareByDescending<Pair<RangerDef, OwnedRanger>> { (_, owned) -> owned.level }
+                    .thenByDescending { (def, owned) -> GameCatalog.computeRangerPower(def, owned) },
+            )
+            RosterSortOption.RANK -> base.sortedWith(
+                compareByDescending<Pair<RangerDef, OwnedRanger>> { (_, owned) -> owned.prestigeLevel }
+                    .thenByDescending { (_, owned) -> owned.stars }
+                    .thenByDescending { (def, owned) -> GameCatalog.computeRangerPower(def, owned) },
+            )
+            RosterSortOption.NAME -> base.sortedBy { it.first.name.lowercase() }
         }
     }
 
@@ -401,10 +434,12 @@ fun FormationGridEditor(
                         busyRangerIds = busyRangerIds,
                         focusedRangerId = focusedPair?.first?.id,
                         selectedSlot = selectedSlot,
+                        rosterSortOption = rosterSortOption,
                         rosterFilter = rosterFilter,
                         hasChanges = hasChanges,
                         columns = 5,
                         compact = isCompactHeight,
+                        onSortChange = { rosterSortOption = it },
                         onFilterChange = { rosterFilter = it },
                         onResetDraft = { resetDraft() },
                         onPickRanger = { def -> assignRangerToSlot(def.id, selectedSlot) },
@@ -530,10 +565,12 @@ fun FormationGridEditor(
                     busyRangerIds = busyRangerIds,
                     focusedRangerId = focusedPair?.first?.id,
                     selectedSlot = selectedSlot,
+                    rosterSortOption = rosterSortOption,
                     rosterFilter = rosterFilter,
                     hasChanges = hasChanges,
                     columns = 4,
                     compact = ultraCompact,
+                    onSortChange = { rosterSortOption = it },
                     onFilterChange = { rosterFilter = it },
                     onResetDraft = { resetDraft() },
                     onPickRanger = { def -> assignRangerToSlot(def.id, selectedSlot) },
@@ -1203,16 +1240,20 @@ private fun CharacterSelectRosterTray(
     busyRangerIds: Set<String>,
     focusedRangerId: String?,
     selectedSlot: Int,
+    rosterSortOption: RosterSortOption,
     rosterFilter: FormationRosterFilter,
     hasChanges: Boolean,
     columns: Int,
     compact: Boolean = false,
+    onSortChange: (RosterSortOption) -> Unit,
     onFilterChange: (FormationRosterFilter) -> Unit,
     onResetDraft: () -> Unit,
     onPickRanger: (RangerDef) -> Unit,
     onHoldRanger: (RangerDef) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
     ArcadePixelPanel(
         borderColor = BorderSteel,
         backgroundColor = ArcadePanelDeep,
@@ -1225,38 +1266,151 @@ private fun CharacterSelectRosterTray(
                 .padding(if (compact) 4.dp else 6.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
         ) {
-            // Menu Option Bar: Fighting-Game Filter Strip + Target Slot Prompt
+            // Menu Option Bar: Unified Sort & Filter Dropdown + Target Slot Prompt
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FormationRosterFilter.entries.forEach { f ->
-                        val selected = rosterFilter == f
+                    Box {
                         Surface(
-                            onClick = { onFilterChange(f) },
-                            color = if (selected) MorphinGold else CommandDeck,
-                            border = BorderStroke(1.dp, if (selected) MorphinGold else BorderSteel),
+                            onClick = { sortMenuExpanded = true },
+                            color = CommandDeck,
+                            border = BorderStroke(
+                                1.dp,
+                                if (rosterFilter != FormationRosterFilter.ALL) ArcadeNeonCyan else MorphinGold,
+                            ),
                             shape = ArcadePixelShapeSmall,
-                            modifier = Modifier.testTag("formation_filter_${f.name.lowercase()}"),
+                            modifier = Modifier.testTag("formation_sort_dropdown"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "Sort and filter fighters",
+                                    tint = MorphinGold,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "Sort: ${rosterSortOption.label}",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                )
+                                if (rosterFilter != FormationRosterFilter.ALL) {
+                                    Text(
+                                        text = "• ${rosterFilter.label}",
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ArcadeNeonCyan,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.ArrowDropDown,
+                                    contentDescription = null,
+                                    tint = MorphinGold,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false },
+                            containerColor = SteelElevated,
+                            modifier = Modifier.widthIn(min = 200.dp),
                         ) {
                             Text(
-                                text = f.label,
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) ObsidianVoid else TextSecondary,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                text = "SORT BY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
+                            RosterSortOption.entries.forEach { opt ->
+                                val selected = rosterSortOption == opt
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = opt.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) MorphinGold else TextPrimary,
+                                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                            )
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = MorphinGold,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        onSortChange(opt)
+                                        sortMenuExpanded = false
+                                    },
+                                    modifier = Modifier.testTag("formation_sort_${opt.name.lowercase()}"),
+                                )
+                            }
+
+                            Text(
+                                text = "FILTER BY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            )
+                            FormationRosterFilter.entries.forEach { f ->
+                                val selected = rosterFilter == f
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = f.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) CyberCyan else TextPrimary,
+                                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                            )
+                                            if (selected) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = CyberCyan,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        onFilterChange(f)
+                                        sortMenuExpanded = false
+                                    },
+                                    modifier = Modifier.testTag("formation_filter_${f.name.lowercase()}"),
+                                )
+                            }
                         }
                     }
+
                     if (hasChanges) {
                         Surface(
                             onClick = onResetDraft,

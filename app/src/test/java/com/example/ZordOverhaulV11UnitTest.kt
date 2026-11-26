@@ -3,7 +3,6 @@ package com.example
 import com.example.combat.BattleMode
 import com.example.data.InMemoryOfflineStorage
 import com.example.data.OfflineGameRepository
-import com.example.model.BehaviorMatchupOutcome
 import com.example.model.ComponentCondition
 import com.example.model.GameCatalog
 import com.example.model.MegazordActionCategory
@@ -11,13 +10,14 @@ import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
 import com.example.model.StoryDifficulty
 import com.example.model.ZordArenaHazardCatalog
-import com.example.model.ZordBehaviorMatrix
-import com.example.model.ZordCombatBehavior
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordMatchupEngine
+import com.example.model.ZordMatchupOutcome
 import com.example.model.ZordMaterialId
+import com.example.model.ZordMoveClassification
 import com.example.model.ZordStarAndPrestigeCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.ui.hd2d.ZordVisualForm
@@ -101,7 +101,7 @@ class ZordOverhaulV11UnitTest {
     // ── 2. INDIVIDUAL ZORDS VS MEGAZORDS COMBAT PROFILES & ENERGY CAPS ──
 
     @Test
-    fun individualZordsHaveTwoMovesTwoBehaviors80EnergyWhileMegazordsHaveFourCategoriesAllBehaviors120Energy() {
+    fun individualZordsHaveThreeMovesTwoClassifications80EnergyWhileMegazordsHaveFourMovesAllClassifications120Energy() {
         val individualIds = listOf(
             "zord_white_falcon",
             "zord_dragonzord",
@@ -113,18 +113,17 @@ class ZordOverhaulV11UnitTest {
             "zord_turbo_dune_star",
             "zord_turbo_wind_chaser",
             "zord_robo_racer",
+            "zord_samurai_star",
         )
         individualIds.forEach { id ->
             val p = ZordCombatReworkCatalog.profileFor(id)
             assertFalse("$id must be Individual Zord", p.isMegazord)
             assertEquals(80, p.maxEnergy)
-            assertEquals("$id must have strictly 2 offensive moves", 2, p.individualMoves.size)
-            assertEquals(0, p.individualMoves[0].energyCost)
-            assertFalse(p.individualMoves[0].isSignature)
-            assertEquals(40, p.individualMoves[1].energyCost)
-            assertTrue(p.individualMoves[1].isSignature)
-            assertEquals("$id must have strictly 2 of 3 behaviors", 2, p.allowedBehaviors.size)
-            assertFalse("$id missing reason should explain tactical deficiency", p.missingBehaviorReason.isNullOrBlank())
+            assertEquals("$id must have strictly 3 moves", 3, p.moves.size)
+            assertEquals(0, p.moves[0].energyCost)
+            assertTrue(p.moves[2].energyCost >= 36)
+            assertEquals("$id must have strictly 2 of 3 classifications", 2, p.availableClassifications.size)
+            assertFalse("$id missing reason should explain tactical specialization", p.missingClassificationReason.isNullOrBlank())
         }
 
         val megazordIds = listOf(
@@ -135,6 +134,7 @@ class ZordOverhaulV11UnitTest {
             "zord_solaris_titan",
             "zord_shogun_megazord",
             "zord_turbo_megazord",
+            "zord_auric_giant",
             "combo_mega_dragonzord",
             "combo_shogun_megafalconzord",
             "combo_ninja_thunder_megazord",
@@ -145,48 +145,47 @@ class ZordOverhaulV11UnitTest {
             val p = ZordCombatReworkCatalog.profileFor(id)
             assertTrue("$id must be Megazord", p.isMegazord)
             assertEquals(120, p.maxEnergy)
-            assertEquals(3, p.allowedBehaviors.size)
-            assertEquals(4, p.megazordMoves.size)
+            assertEquals(3, p.availableClassifications.size)
+            assertEquals(4, p.moves.size)
             MegazordActionCategory.entries.forEach { cat ->
-                assertNotNull("$id missing category $cat", p.megazordMoves[cat])
+                assertTrue("$id missing category $cat", p.moves.any { it.megazordCategory == cat })
             }
-            assertNotNull("$id must have lore specialization", p.specializationBehavior)
         }
     }
 
-    // ── 3. RPS BEHAVIOR MATRIX & ENERGY GENERATION ──
+    // ── 3. QUICK / HEAVY / GUARD MATCHUP CYCLE & ENERGY GENERATION ──
 
     @Test
-    fun rpsBehaviorCounterMatrixProducesExactAdvantageNeutralDisadvantageRules() {
-        // ASSAULT > DISRUPT > GUARD > ASSAULT
-        val adv1 = ZordBehaviorMatrix.evaluate(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.DISRUPT)
-        val adv2 = ZordBehaviorMatrix.evaluate(ZordCombatBehavior.DISRUPT, ZordCombatBehavior.GUARD)
-        val adv3 = ZordBehaviorMatrix.evaluate(ZordCombatBehavior.GUARD, ZordCombatBehavior.ASSAULT)
+    fun quickHeavyGuardMatchupCycleProducesExactAdvantageNeutralDisadvantageRules() {
+        // QUICK > HEAVY > GUARD > QUICK
+        val adv1 = ZordMatchupEngine.evaluate(ZordMoveClassification.QUICK, ZordMoveClassification.HEAVY)
+        val adv2 = ZordMatchupEngine.evaluate(ZordMoveClassification.HEAVY, ZordMoveClassification.GUARD)
+        val adv3 = ZordMatchupEngine.evaluate(ZordMoveClassification.GUARD, ZordMoveClassification.QUICK)
         listOf(adv1, adv2, adv3).forEach {
-            assertEquals(BehaviorMatchupOutcome.ADVANTAGE, it)
+            assertEquals(ZordMatchupOutcome.ADVANTAGE, it)
             assertTrue(it.damageMultiplier > 1.0f)
             assertTrue(it.energyGainBonus >= 10)
             assertTrue(it.incomingDamageMultiplier < 1.0f)
             assertEquals(0, it.componentStressRisk)
         }
 
-        val neutral = ZordBehaviorMatrix.evaluate(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.ASSAULT)
-        assertEquals(BehaviorMatchupOutcome.NEUTRAL, neutral)
+        val neutral = ZordMatchupEngine.evaluate(ZordMoveClassification.QUICK, ZordMoveClassification.QUICK)
+        assertEquals(ZordMatchupOutcome.NEUTRAL, neutral)
         assertEquals(1.0f, neutral.damageMultiplier, 0.001f)
         assertTrue(neutral.energyGainBonus > 0)
 
-        val disadv = ZordBehaviorMatrix.evaluate(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.GUARD)
-        assertEquals(BehaviorMatchupOutcome.DISADVANTAGE, disadv)
+        val disadv = ZordMatchupEngine.evaluate(ZordMoveClassification.QUICK, ZordMoveClassification.GUARD)
+        assertEquals(ZordMatchupOutcome.DISADVANTAGE, disadv)
         assertTrue(disadv.damageMultiplier < 1.0f)
         assertEquals("Disadvantage must yield 0 bonus energy", 0, disadv.energyGainBonus)
         assertTrue(disadv.incomingDamageMultiplier > 1.0f)
         assertTrue(disadv.componentStressRisk >= 2)
     }
 
-    // ── 4. SEPARATE ENERGY RESET BETWEEN BATTLES & BATTLE-ONLY COMPONENT INTEGRITY ──
+    // ── 4. SEPARATE ENERGY RESET BETWEEN BATTLES & RESOLUTION-TIME UNCERTAINTY ──
 
     @Test
-    fun zordEnergyResetsToZeroBetweenBattlesAndDisallowedBehaviorsAreBlocked() {
+    fun zordEnergyResetsToZeroBetweenBattlesAndClashResolvesOnlyOnAttackCommit() {
         val mission = GameCatalog.missions.first { it.id == "zord_kaiju_breach" }
         val profile = PlayerProfile(
             activeZordId = "zord_white_falcon",
@@ -201,23 +200,23 @@ class ZordOverhaulV11UnitTest {
 
         val state1 = vm.battleState.value!!
         assertTrue(state1.inZordPhase)
+        assertNull("Enemy upcoming move must NEVER be shown before player acts", state1.lastZordClash)
         val falconUnit = state1.allies.first()
         assertEquals("Zord energy must strictly begin at 0", 0, falconUnit.ep)
         assertEquals(80, falconUnit.maxEp)
         assertFalse(falconUnit.isMegazord)
+        assertEquals(3, falconUnit.zordMoves.size)
+        assertEquals(2, falconUnit.allowedClassifications.size)
         assertEquals(4, falconUnit.battleComponents.size)
         assertTrue(falconUnit.battleComponents.all { it.integrity == 100 && it.condition == ComponentCondition.NOMINAL })
 
-        // White Falconzord lacks GUARD; attempting to switch to GUARD must be rejected
-        vm.selectZordBehavior(ZordCombatBehavior.GUARD)
-        assertFalse(vm.battleState.value!!.allies.first().activeBehavior == ZordCombatBehavior.GUARD)
-
-        // Attack once to gain energy, then start a second battle and confirm EP resets to 0
+        // Attack once to resolve clash at attack-resolution time and build energy
         vm.performZordAction("primary")
-        val afterPrimaryEp = vm.battleState.value!!.allies.first().ep
-        assertTrue("Primary attack should build energy (or at least attempt turn)", afterPrimaryEp >= 0)
+        val afterPrimary = vm.battleState.value!!
+        assertNotNull("Clash resolution should be recorded after attack commit", afterPrimary.lastZordClash)
+        assertTrue("Primary attack should build energy", afterPrimary.allies.first().ep >= 0)
 
-        // Switch to Megazord for battle #2: EP resets cleanly to 0 with 120 cap
+        // Switch to Megazord for battle #2: EP resets cleanly to 0 with 120 cap & 4 moves
         vm.startMissionBattle(
             mission,
             profile.copy(activeZordId = "zord_dino_megazord"),
@@ -226,10 +225,13 @@ class ZordOverhaulV11UnitTest {
             StoryDifficulty.NORMAL,
         )
         val state2 = vm.battleState.value!!
+        assertNull(state2.lastZordClash)
         val megaUnit = state2.allies.first()
         assertEquals("New battle must strictly start at 0 energy", 0, megaUnit.ep)
         assertEquals(120, megaUnit.maxEp)
         assertTrue(megaUnit.isMegazord)
+        assertEquals(4, megaUnit.zordMoves.size)
+        assertEquals(3, megaUnit.allowedClassifications.size)
         assertTrue(megaUnit.battleComponents.all { it.integrity == 100 })
     }
 

@@ -55,7 +55,11 @@ import com.example.model.RangerSeason
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.SpecialOpsCatalog
+import com.example.model.StatusEffectCategory
+import com.example.model.StatusEffectRegistry
 import com.example.model.StatusEffectType
+import com.example.model.ZordCombatMoveDef
+import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordCombinationDef
 import com.example.model.ZordDef
@@ -67,6 +71,8 @@ import com.example.ui.components.ArcadeSectionHeader
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.NineStatGridPanel
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.StatusEffectIconBadge
+import com.example.ui.components.ZordMoveClassBadge
 import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.hd2d.zordVisualFormFor
@@ -646,13 +652,36 @@ private fun CodexZordEntryCard(
 
             if (expanded) {
                 NineStatGridPanel(stats = baseStats, profile = archetype)
+                val combatProfile = remember(zord.id) { ZordCombatReworkCatalog.profileFor(zord.id) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CodexMovePill("STRIKE", zord.physicalStrike.name, DragonEmerald, Modifier.weight(1f))
-                    CodexMovePill("BEAM", zord.beamCannon.name, CyberCyan, Modifier.weight(1f))
-                    CodexMovePill("FINISHER", zord.finisher.name, MorphinGold, Modifier.weight(1f))
+                    Text(
+                        text = if (combatProfile.isMegazord) "MEGAZORD MOVES (4)" else "ZORD MOVES (3)",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcadeNeonCyan,
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    combatProfile.availableClassifications.forEach { cls ->
+                        ZordMoveClassBadge(classification = cls, compact = true)
+                    }
+                }
+                combatProfile.moves.chunked(2).forEach { rowMoves ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        rowMoves.forEach { move ->
+                            CodexZordMovePill(move = move, modifier = Modifier.weight(1f))
+                        }
+                        if (rowMoves.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -865,43 +894,128 @@ fun CodexSystemsGuideTab(
             }
         }
 
-        // 3. Status Effects & Qualitative Resistances
+        // 2b. Zord & Megazord Tactical Combat Overhaul
         item {
             ArcadePixelPanel(
-                borderColor = ArcadeNeonMagenta,
+                borderColor = MorphinGold,
                 backgroundColor = ArcadePanelDeep,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("codex_zord_combat_guide"),
             ) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     ArcadeSectionHeader(
-                        title = "STATUS EFFECTS & RESISTANCES",
-                        accent = ArcadeNeonMagenta,
-                        trailingBadge = "LOW TO VERY HIGH",
+                        title = "ZORD & MEGAZORD CLASH COMBAT",
+                        accent = MorphinGold,
+                        trailingBadge = "QUICK > HEAVY > GUARD",
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        StatusEffectType.entries.forEach { effect ->
-                            val effectAccent = when {
-                                effect.isBeneficial -> ArcadeNeonEmerald
-                                effect.isEnemyExclusive -> ArcadeNeonMagenta
-                                else -> ArcadeNeonOrange
-                            }
-                            ArcadePixelBadge(
-                                text = effect.label.uppercase(),
-                                accent = effectAccent,
-                            )
-                        }
-                    }
                     Text(
-                        text = "Enemy dossiers display qualitative resistance ratings (Low to Very High) rather than raw percentages. Hidden weaknesses remain masked until you trigger and confirm them in battle.",
+                        text = "• INDIVIDUAL ZORDS (3 MOVES • 80 EN CAP): Deploy 3 classified moves covering 2 of 3 classifications tailored to each Zord's combat role.\n" +
+                            "• MEGAZORDS & COMBOS (4 MOVES • 120 EN CAP): Command 4 moves (Physical, Special, Defense, Finisher) with full access to Quick, Heavy, and Guard.\n" +
+                            "• MATCHUP CYCLE: Quick defeats Heavy • Heavy defeats Guard • Guard defeats Quick • Matching types resolve Neutral.\n" +
+                            "• TACTICAL UNCERTAINTY: Enemy Kaiju moves stay hidden until attack resolution — read fight tempo instead of guaranteed previews.\n" +
+                            "• EPHEMERAL COMPONENT INTEGRITY: Damaged Zord systems scale combat penalties dynamically during battle and reset to 100% after every fight with zero repairs.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        lineHeight = 18.sp,
+                    )
+                }
+            }
+        }
+
+        // 3. Full 17-Status Effects Glossary & Qualitative Resistances
+        item {
+            ArcadePixelPanel(
+                borderColor = ArcadeNeonMagenta,
+                backgroundColor = ArcadePanelDeep,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("codex_status_glossary"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ArcadeSectionHeader(
+                        title = "STATUS EFFECTS GLOSSARY (${StatusEffectType.entries.size})",
+                        accent = ArcadeNeonMagenta,
+                        trailingBadge = "STACKING & COUNTERPLAY",
+                    )
+                    Text(
+                        text = "Enemy dossiers display qualitative resistance ratings (Low to Very High). High resistance reduces effect potency, never duration. Hidden weaknesses stay masked until triggered in battle.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary,
                     )
+                    StatusEffectCategory.entries.forEach { category ->
+                        val catSpecs = StatusEffectRegistry.specsByCategory(category)
+                        if (catSpecs.isNotEmpty()) {
+                            Text(
+                                text = category.label.uppercase(),
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = category.accentColor,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                            catSpecs.forEach { spec ->
+                                Surface(
+                                    color = ArcadeCabinetDark,
+                                    border = BorderStroke(1.dp, spec.accentColor.copy(alpha = 0.65f)),
+                                    shape = ArcadePixelShapeSmall,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("codex_status_spec_${spec.type.name.lowercase()}"),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                StatusEffectIconBadge(type = spec.type, compact = true)
+                                                Text(
+                                                    text = spec.type.label.uppercase(),
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            Text(
+                                                text = "MAX ${spec.maxStacks} • ${spec.potencySummary}",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = spec.accentColor,
+                                            )
+                                        }
+                                        Text(
+                                            text = "${spec.mechanicsSummary} (${spec.stackingRule.label})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary,
+                                        )
+                                        Text(
+                                            text = "Counterplay: ${spec.counterplaySummary}",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = DragonEmerald,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -960,6 +1074,48 @@ private fun CodexCompactArcadeChip(
             color = if (selected) accent else TextSecondary,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
         )
+    }
+}
+
+@Composable
+private fun CodexZordMovePill(
+    move: ZordCombatMoveDef,
+    modifier: Modifier = Modifier,
+) {
+    val accent = move.megazordCategory?.accentColor ?: move.role.accentColor
+    val energyLabel = if (move.energyCost > 0) "${move.energyCost} EN" else "+${move.baseEnergyGain} EN"
+    Surface(
+        color = ObsidianVoid,
+        border = BorderStroke(1.dp, move.classification.accentColor.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ZordMoveClassBadge(classification = move.classification, compact = true)
+                Text(
+                    text = energyLabel,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                )
+            }
+            Text(
+                text = move.name,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

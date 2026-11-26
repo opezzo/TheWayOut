@@ -37,10 +37,12 @@ import com.example.model.CredExchangeOfferDef
 import com.example.model.CredResourceExchangeCatalog
 import com.example.model.GemColor
 import com.example.model.PlayerProfile
-import com.example.model.RewardCardVisualKind
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
-import com.example.ui.components.PixelRewardResourceIcon
+import com.example.ui.components.CanonicalResourceCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.state.CredExchangeUiTempState
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonGold
@@ -66,9 +68,25 @@ fun CredResourceExchangeSection(
     isPurchasing: Boolean,
     onPurchaseResource: (offerId: String, quantity: Int) -> Unit,
     modifier: Modifier = Modifier,
+    sessionState: CredExchangeUiTempState? = null,
+    onUpdateSession: ((CredExchangeUiTempState) -> CredExchangeUiTempState) -> Unit = {},
 ) {
-    var selectedCategory by remember { mutableStateOf(CredExchangeCategory.RANGER_MATERIALS) }
-    var selectedGemColor by remember { mutableStateOf(GemColor.RED) }
+    var localSelectedCategory by remember { mutableStateOf(CredExchangeCategory.RANGER_MATERIALS) }
+    var localSelectedGemColor by remember { mutableStateOf(GemColor.RED) }
+
+    val selectedCategory = sessionState?.selectedCategory ?: localSelectedCategory
+    val selectedGemColor = sessionState?.selectedGemColor ?: localSelectedGemColor
+
+    fun setSelectedCategory(category: CredExchangeCategory) {
+        localSelectedCategory = category
+        onUpdateSession { it.copy(selectedCategory = category) }
+    }
+
+    fun setSelectedGemColor(color: GemColor) {
+        localSelectedGemColor = color
+        onUpdateSession { it.copy(selectedGemColor = color) }
+    }
+
     val quantities = remember { mutableStateMapOf<String, Int>() }
 
     val visibleOffers = remember(selectedCategory, selectedGemColor) {
@@ -131,9 +149,8 @@ fun CredResourceExchangeSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        PixelRewardResourceIcon(
-                            kind = RewardCardVisualKind.GRID_CREDS,
-                            accent = ArcadeNeonGold,
+                        CanonicalResourceIcon(
+                            kind = CanonicalResourceKind.GRID_CREDS,
                             size = 18.dp,
                         )
                         Column(horizontalAlignment = Alignment.End) {
@@ -165,7 +182,7 @@ fun CredResourceExchangeSection(
                 CredExchangeCategory.entries.forEach { category ->
                     val isSelected = selectedCategory == category
                     Surface(
-                        onClick = { selectedCategory = category },
+                        onClick = { setSelectedCategory(category) },
                         color = if (isSelected) ArcadeNeonGold.copy(alpha = 0.22f) else ArcadeCabinetDark,
                         border = BorderStroke(
                             width = if (isSelected) 1.5.dp else 1.dp,
@@ -204,7 +221,7 @@ fun CredResourceExchangeSection(
                     GemColor.entries.forEach { color ->
                         val isSelected = selectedGemColor == color
                         Surface(
-                            onClick = { selectedGemColor = color },
+                            onClick = { setSelectedGemColor(color) },
                             color = if (isSelected) color.accent.copy(alpha = 0.26f) else ObsidianVoid,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
@@ -215,10 +232,16 @@ fun CredResourceExchangeSection(
                                 .heightIn(min = 34.dp)
                                 .testTag("cred_exchange_gem_${color.key}"),
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             ) {
+                                CanonicalResourceIcon(
+                                    kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                    gemColor = color,
+                                    size = 13.dp,
+                                )
                                 Text(
                                     text = color.label.uppercase(),
                                     fontFamily = PixelifySansFamily,
@@ -269,6 +292,12 @@ private fun CredExchangeOfferCard(
     val totalGrant = offer.rewardUnitAmount * quantity.toLong()
     val canAfford = availableCreds >= totalCost
     val shortfall = (totalCost - availableCreds).coerceAtLeast(0L)
+    val canonicalKind = remember(offer.id) {
+        CanonicalResourceCatalog.fromRewardVisualKind(
+            kind = offer.visualKind,
+            materialCode = offer.zordMaterialId?.key?.uppercase().orEmpty(),
+        )
+    }
 
     Surface(
         color = ArcadeCabinetDark,
@@ -294,12 +323,10 @@ private fun CredExchangeOfferCard(
                     modifier = Modifier.size(44.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        PixelRewardResourceIcon(
-                            kind = offer.visualKind,
-                            accent = offer.accentColor,
-                            size = 30.dp,
+                        CanonicalResourceIcon(
+                            kind = canonicalKind,
                             gemColor = offer.gemColor,
-                            materialCode = offer.zordMaterialId?.key?.uppercase().orEmpty(),
+                            size = 30.dp,
                         )
                     }
                 }

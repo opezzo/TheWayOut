@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,19 +52,18 @@ import com.example.combat.UltimateCinematicOverlay
 import com.example.combat.ZordCommandDeck
 import com.example.combat.rememberCombatImpactState
 import com.example.model.AttackCategory
-import com.example.model.MegazordActionCategory
 import com.example.model.MissionDef
 import com.example.model.MoveRange
 import com.example.model.SpecialOpsDifficulty
 import com.example.model.SpecialOpsMissionDef
 import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
-import com.example.model.SupportKind
 import com.example.model.WeaponOverhaulCatalog
 import com.example.model.ZordAttackType
-import com.example.model.ZordBehaviorMatrix
-import com.example.model.ZordCombatBehavior
 import com.example.model.ZordCombatReworkCatalog
+import com.example.model.ZordMoveSlotRole
+import com.example.ui.components.StatusEffectIconBadge
+import com.example.ui.state.CombatHubUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
@@ -92,6 +93,8 @@ fun CombatScreen(
     onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
     onClaimSpecialOpsChallenge: (String) -> Unit = {},
     onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
+    combatHubSession: CombatHubUiTempState? = null,
+    onUpdateCombatHubSession: ((CombatHubUiTempState) -> CombatHubUiTempState) -> Unit = {},
 ) {
     BattleHubScreen(
         data = data,
@@ -105,6 +108,8 @@ fun CombatScreen(
         onLaunchSpecialOps = onLaunchSpecialOps,
         onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
         onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
+        combatHubSession = combatHubSession,
+        onUpdateCombatHubSession = onUpdateCombatHubSession,
     )
 }
 
@@ -142,8 +147,8 @@ fun ActiveCombatScreen(
             else -> onZordAttack(ZordAttackType.PHYSICAL_STRIKE)
         }
     },
-    onSelectZordBehavior: (ZordCombatBehavior) -> Unit = {},
     onActivateZordArenaObject: () -> Unit = {},
+    onDismissWeaknessNotification: (Long) -> Unit = {},
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
@@ -156,12 +161,14 @@ fun ActiveCombatScreen(
 
     val totalTurnMs = remember(turnDurationSeconds) { turnDurationSeconds.coerceAtLeast(3) * 1000L }
     var remainingTurnMs by remember { mutableLongStateOf(totalTurnMs) }
+    var isMoveInfoOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.turnNumber, state.activeAllyIndex, state.inZordPhase, state.isPlayerTurn) {
         remainingTurnMs = totalTurnMs
+        isMoveInfoOpen = false
     }
 
-    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null
+    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null && !isMoveInfoOpen
     LaunchedEffect(
         isTimerTicking,
         state.turnNumber,
@@ -185,28 +192,27 @@ fun ActiveCombatScreen(
         accentColor = activeVfx?.primaryColor ?: MorphinGold,
     )
 
-    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result) {
-        if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
+    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isMoveInfoOpen) {
+        if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null && !isMoveInfoOpen) {
             delay(520L)
             if (state.inZordPhase) {
                 val zord = state.allies.firstOrNull()
                 val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id) }
-                val bestBehavior = profile?.allowedBehaviors?.maxByOrNull { b ->
-                    ZordBehaviorMatrix.evaluate(b, state.enemyTelegraphedBehavior).damageMultiplier
-                }
-                if (zord != null && bestBehavior != null && bestBehavior != zord.activeBehavior) {
-                    onSelectZordBehavior(bestBehavior)
-                }
                 val zordEp = zord?.ep ?: 0
-                if (profile?.isMegazord == true) {
-                    when {
-                        zordEp >= MegazordActionCategory.FINISHER.energyCost -> onZordAction("finisher")
-                        zordEp >= MegazordActionCategory.SPECIAL_ATTACK.energyCost -> onZordAction("special")
-                        else -> onZordAction("physical")
+                if (profile != null) {
+                    val affordable = profile.moves.filter { zordEp >= it.energyCost }
+                    val lowHp = zord != null && zord.hp < (zord.maxHp * 0.45f)
+                    val chosenMove = affordable.firstOrNull { it.role == ZordMoveSlotRole.FINISHER }
+                        ?: (if (lowHp) affordable.firstOrNull { it.role == ZordMoveSlotRole.DEFENSE } else null)
+                        ?: affordable.firstOrNull {
+                            it.role == ZordMoveSlotRole.SIGNATURE || it.role == ZordMoveSlotRole.SPECIAL
+                        }
+                        ?: affordable.firstOrNull { it.role != ZordMoveSlotRole.DEFENSE }
+                        ?: affordable.firstOrNull()
+                        ?: profile.moves.firstOrNull()
+                    if (chosenMove != null) {
+                        onZordAction(chosenMove.actionKey)
                     }
-                } else {
-                    val sigCost = profile?.individualMoves?.getOrNull(1)?.energyCost ?: 40
-                    if (zordEp >= sigCost) onZordAction("signature") else onZordAction("primary")
                 }
             } else {
                 val active = state.allies.getOrNull(state.activeAllyIndex)
@@ -418,9 +424,16 @@ fun ActiveCombatScreen(
 
                 CombatHitStopFlashOverlay(impact = impactState)
 
-                state.recentWeaknessDiscoveryBanner?.let { discoveryText ->
+                val activeWeaknessNotif = state.weaknessNotifications.firstOrNull()
+                LaunchedEffect(activeWeaknessNotif?.id) {
+                    if (activeWeaknessNotif != null) {
+                        delay(2400L)
+                        onDismissWeaknessNotification(activeWeaknessNotif.id)
+                    }
+                }
+                activeWeaknessNotif?.let { notif ->
                     Surface(
-                        color = ObsidianVoid.copy(alpha = 0.88f),
+                        color = ObsidianVoid.copy(alpha = 0.90f),
                         border = BorderStroke(1.2.dp, CyberCyan),
                         shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
@@ -428,27 +441,47 @@ fun ActiveCombatScreen(
                             .padding(top = 6.dp, start = 12.dp, end = 12.dp)
                             .testTag("weakness_discovery_banner"),
                     ) {
-                        Text(
-                            text = discoveryText,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                        ) {
+                            StatusEffectIconBadge(type = notif.weakness, compact = true)
+                            Text(
+                                text = notif.message,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CyberCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            IconButton(
+                                onClick = { onDismissWeaknessNotification(notif.id) },
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .testTag("weakness_banner_dismiss_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Dismiss weakness discovery notification",
+                                    tint = CyberCyan,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, 3 Core Moves, Weapon Art & Ultimate)
+            // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, Moves & Ult)
             if (state.inZordPhase) {
                 ZordCommandDeck(
                     state = state,
                     onZordAttack = onZordAttack,
                     onZordAction = onZordAction,
-                    onSelectZordBehavior = onSelectZordBehavior,
                     onActivateZordArenaObject = onActivateZordArenaObject,
+                    onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                 )
             } else {
                 RangerCommandDeck(
@@ -459,6 +492,7 @@ fun ActiveCombatScreen(
                     onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
                     onCallZordStrike = onCallZordStrike,
+                    onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                 )
             }
         }

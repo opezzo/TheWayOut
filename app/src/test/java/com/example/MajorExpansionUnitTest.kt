@@ -310,11 +310,12 @@ class MajorExpansionUnitTest {
         val ninjorAlienComboSummary = TeamSynergyEngine.evaluateSquad(listOf("mmpr_ninjor", "alien_white"))
         assertEquals("combo_ninjor_alien_alliance", ninjorAlienComboSummary.primaryCombo.id)
 
-        // In Space Silver, Ninjor, and MMPR Pink Events + Post-Event Farms active, while In Space Blue remains preserved
-        assertEquals(3, SpecialCampaignCatalog.eventCampaigns.size)
+        // In Space Silver, Ninjor, MMPR Pink, and Auric Events + Post-Event Farms active, while In Space Blue remains preserved
+        assertEquals(4, SpecialCampaignCatalog.eventCampaigns.size)
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID))
         assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.MMPR_PINK_CAMPAIGN_ID))
+        assertNotNull(MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.AURIC_CAMPAIGN_ID))
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
     }
 

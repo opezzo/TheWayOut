@@ -251,7 +251,7 @@ private fun DynamicRewardCardTile(
 
 /**
  * Crisp 16x16 HD 2D pixel-art icon renderer for every game currency and upgrade resource
- * (shared across Global Reward Notifications and the Credits Resource Exchange).
+ * (delegates directly to [CanonicalResourceIcon] for 100% cross-menu sprite consistency).
  */
 @Composable
 fun PixelRewardResourceIcon(
@@ -262,105 +262,15 @@ fun PixelRewardResourceIcon(
     materialCode: String = "",
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val px = minOf(this.size.width, this.size.height) / 16f
-        val outline = Color(0xFF0A0D14)
-        val bright = Color(0xFFF8FAFC)
-
-        fun p(x: Int, y: Int, w: Int = 1, h: Int = 1, c: Color) {
-            drawRect(
-                color = c,
-                topLeft = Offset(x * px, y * px),
-                size = Size(w * px + 0.3f, h * px + 0.3f),
-            )
-        }
-
-        when (kind) {
-            RewardCardVisualKind.POWER_COINS -> {
-                // Iconic golden Power Coin with lightning bolt center
-                p(4, 2, 8, 12, outline); p(2, 4, 12, 8, outline)
-                p(4, 3, 8, 10, accent); p(3, 4, 10, 8, accent)
-                p(5, 4, 6, 8, Color(0xFFFFE082))
-                // Lightning bolt
-                p(8, 4, 2, 3, outline); p(6, 7, 4, 2, outline); p(7, 9, 2, 3, outline)
-                p(8, 4, 1, 3, bright); p(7, 7, 2, 1, bright); p(7, 9, 1, 3, bright)
-            }
-            RewardCardVisualKind.GRID_CREDS -> {
-                // Glowing neon hexagonal Arcade Grid Cred token
-                p(3, 2, 10, 12, outline); p(2, 4, 12, 8, outline)
-                p(4, 3, 8, 10, Color(0xFF182238)); p(3, 4, 10, 8, Color(0xFF182238))
-                p(4, 3, 8, 1, accent); p(4, 12, 8, 1, accent)
-                p(5, 5, 6, 6, accent)
-                p(6, 6, 4, 4, Color(0xFFFFF59D))
-                p(7, 7, 2, 2, outline)
-            }
-            RewardCardVisualKind.MORPHIN_CRYSTALS,
-            RewardCardVisualKind.SPEC_OPS_CRYSTALS,
-            RewardCardVisualKind.EXPEDITION_GEMS,
-            RewardCardVisualKind.COLOR_CRYSTAL,
-            -> {
-                val crystalColor = gemColor?.accent ?: accent
-                // Faceted diamond prism crystal
-                p(6, 1, 4, 14, outline); p(4, 3, 8, 10, outline); p(3, 5, 10, 6, outline)
-                p(6, 2, 4, 12, crystalColor); p(5, 4, 6, 8, crystalColor); p(4, 6, 8, 4, crystalColor)
-                p(6, 3, 2, 5, bright.copy(alpha = 0.85f))
-                p(8, 7, 2, 5, crystalColor.copy(alpha = 0.55f))
-            }
-            RewardCardVisualKind.SUPPLY_KEYS -> {
-                // Neon Grid Supply Vault Key
-                p(2, 4, 6, 6, outline); p(3, 5, 4, 4, accent); p(4, 6, 2, 2, outline)
-                p(7, 6, 7, 3, outline); p(8, 7, 5, 1, bright)
-                p(11, 8, 2, 3, outline); p(11, 9, 1, 2, accent)
-                p(13, 8, 2, 2, outline); p(13, 9, 1, 1, accent)
-            }
-            RewardCardVisualKind.UPGRADE_CORES -> {
-                // Glowing octagonal Morphin Upgrade Core
-                p(3, 3, 10, 10, outline)
-                p(4, 4, 8, 8, Color(0xFF1F2B3E))
-                p(5, 5, 6, 6, accent)
-                p(6, 6, 4, 4, bright)
-                p(2, 7, 2, 2, accent); p(12, 7, 2, 2, accent)
-                p(7, 2, 2, 2, accent); p(7, 12, 2, 2, accent)
-            }
-            RewardCardVisualKind.ZORD_ALLOYS -> {
-                // Heavy beveled metallic Zord X-A Alloy ingot
-                p(2, 4, 12, 8, outline)
-                p(3, 5, 10, 6, Color(0xFF94A3B8))
-                p(4, 5, 8, 2, bright)
-                p(4, 8, 8, 2, accent)
-                p(3, 10, 10, 1, Color(0xFF475569))
-            }
-            RewardCardVisualKind.ZORD_MATERIAL -> {
-                // Armored X/Y/Z Zord Component Crate with energy core
-                p(2, 2, 12, 12, outline)
-                p(3, 3, 10, 10, Color(0xFF1E293B))
-                p(3, 3, 10, 2, accent); p(3, 11, 10, 2, accent)
-                p(5, 6, 6, 4, accent)
-                p(6, 7, 4, 2, bright)
-                if (materialCode == "X") {
-                    p(5, 5, 2, 2, bright); p(9, 9, 2, 2, bright)
-                } else if (materialCode == "Y") {
-                    p(7, 9, 2, 2, bright)
-                }
-            }
-            RewardCardVisualKind.PASS_XP -> {
-                // Star chevron standing emblem
-                p(6, 2, 4, 12, outline); p(2, 6, 12, 4, outline); p(4, 4, 8, 8, outline)
-                p(6, 3, 4, 10, accent); p(3, 6, 10, 4, accent)
-                p(6, 6, 4, 4, bright)
-            }
-            RewardCardVisualKind.ERROR -> {
-                // Sharp warning diamond
-                p(6, 2, 4, 12, outline); p(4, 4, 8, 8, outline); p(2, 6, 12, 4, outline)
-                p(6, 3, 4, 10, DangerRed); p(4, 5, 8, 6, DangerRed)
-                p(7, 5, 2, 4, bright); p(7, 10, 2, 2, bright)
-            }
-            else -> {
-                // Default arcade badge star
-                p(4, 4, 8, 8, outline)
-                p(5, 5, 6, 6, accent)
-                p(6, 6, 4, 4, ArcadeNeonCyan)
-            }
-        }
-    }
+    CanonicalResourceIcon(
+        kind = CanonicalResourceCatalog.fromRewardVisualKind(kind, materialCode),
+        size = size,
+        gemColor = gemColor,
+        accentOverride = if (kind == RewardCardVisualKind.ERROR || kind == RewardCardVisualKind.COSMETIC || kind == RewardCardVisualKind.INFO) {
+            accent
+        } else {
+            null
+        },
+        modifier = modifier,
+    )
 }

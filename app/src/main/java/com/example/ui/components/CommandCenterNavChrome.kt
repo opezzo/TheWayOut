@@ -206,31 +206,27 @@ fun CommandCenterTopHeader(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.MonetizationOn,
+                                resourceKind = CanonicalResourceKind.POWER_COINS,
                                 label = "COINS",
                                 value = profile.powerCoins.toString(),
-                                accent = MorphinGold,
                                 modifier = Modifier.weight(1f),
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.Workspaces,
+                                resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
                                 label = "CRYS",
                                 value = profile.morphinCrystals.toString(),
-                                accent = RangerYellow,
                                 modifier = Modifier.weight(1f),
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.Key,
+                                resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
                                 label = "KEYS",
                                 value = profile.supplyKeys.toString(),
-                                accent = MetallicSilver,
                                 modifier = Modifier.weight(1f),
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.AutoAwesome,
+                                resourceKind = CanonicalResourceKind.ZORD_ALLOY_XA,
                                 label = "XAZORD",
                                 value = profile.zordAlloys.toString(),
-                                accent = DragonEmerald,
                                 onClick = { resourcesExpanded = !resourcesExpanded },
                                 modifier = Modifier
                                     .weight(1f)
@@ -256,28 +252,24 @@ fun CommandCenterTopHeader(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.MonetizationOn,
+                                resourceKind = CanonicalResourceKind.POWER_COINS,
                                 label = "COINS",
                                 value = profile.powerCoins.toString(),
-                                accent = MorphinGold,
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.Workspaces,
+                                resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
                                 label = "CRYS",
                                 value = profile.morphinCrystals.toString(),
-                                accent = RangerYellow,
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.Key,
+                                resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
                                 label = "KEYS",
                                 value = profile.supplyKeys.toString(),
-                                accent = MetallicSilver,
                             )
                             CommandCurrencyReadout(
-                                icon = Icons.Filled.AutoAwesome,
+                                resourceKind = CanonicalResourceKind.ZORD_ALLOY_XA,
                                 label = "XAZORD",
                                 value = profile.zordAlloys.toString(),
-                                accent = DragonEmerald,
                                 onClick = { resourcesExpanded = !resourcesExpanded },
                                 modifier = Modifier.testTag("top_bar_xazord_readout"),
                             )
@@ -534,37 +526,33 @@ private fun ExpandableResourceDrawer(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DrawerMaterialPill(
-                icon = Icons.Filled.Build,
+                resourceKind = CanonicalResourceKind.UPGRADE_CORES,
                 label = "CORES",
                 value = profile.upgradeCores.toString(),
-                accent = CyberCyan,
                 modifier = Modifier.weight(1f),
             )
             DrawerMaterialPill(
-                icon = Icons.Filled.Stars,
+                resourceKind = CanonicalResourceKind.GRID_CREDS,
                 label = "PASS CREDS",
                 value = profile.gridCreds.toString(),
-                accent = MorphinGold,
                 onClick = onOpenBattlePass,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("top_bar_battle_pass_button"),
             )
             DrawerMaterialPill(
-                icon = Icons.Filled.Explore,
+                resourceKind = CanonicalResourceKind.EXPEDITION_GEMS,
                 label = "EXP GEMS",
                 value = profile.expeditionGems.toString(),
-                accent = DragonEmerald,
                 onClick = onOpenExpeditions,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("top_bar_expedition_gems_button"),
             )
             DrawerMaterialPill(
-                icon = Icons.Filled.Diamond,
+                resourceKind = CanonicalResourceKind.SPEC_OPS_CRYSTALS,
                 label = "SPEC OPS",
                 value = profile.specOpsCrystals.toString(),
-                accent = ShadowViolet,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("top_bar_spec_ops_crystals_readout"),
@@ -586,16 +574,16 @@ private fun ExpandableResourceDrawer(
             )
         }
         val vaultItems = listOf(
-            Triple(Icons.Filled.MonetizationOn, "COINS", inventory.currencyBalance(CurrencyType.POWER_COINS).toString() to MorphinGold),
-            Triple(Icons.Filled.Workspaces, "CRYSTALS", inventory.currencyBalance(CurrencyType.MORPHIN_CRYSTALS).toString() to RangerYellow),
-            Triple(Icons.Filled.Key, "KEYS", inventory.currencyBalance(CurrencyType.SUPPLY_KEYS).toString() to MetallicSilver),
-            Triple(Icons.Filled.AutoAwesome, "X-A ALLOY", inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString() to DragonEmerald),
-            Triple(Icons.Filled.Shield, "MAT X", (profile.zordMaterials["x"] ?: 0L).toString() to CyberCyan),
-            Triple(Icons.Filled.Shield, "MAT Y", (profile.zordMaterials["y"] ?: 0L).toString() to DragonEmerald),
-            Triple(Icons.Filled.Shield, "MAT Z", (profile.zordMaterials["z"] ?: 0L).toString() to ShadowViolet),
-            Triple(Icons.Filled.Explore, "EXP GEMS", profile.expeditionGems.toString() to RangerCrimson),
-            Triple(Icons.Filled.Diamond, "SPEC OPS", inventory.currencyBalance(CurrencyType.SPEC_OPS_CRYSTALS).toString() to ShadowViolet),
-            Triple(Icons.Filled.Build, "CORES", inventory.currencyBalance(CurrencyType.UPGRADE_CORES).toString() to CyberCyan),
+            Triple(CanonicalResourceKind.POWER_COINS, "COINS", inventory.currencyBalance(CurrencyType.POWER_COINS).toString()),
+            Triple(CanonicalResourceKind.MORPHIN_CRYSTALS, "CRYSTALS", inventory.currencyBalance(CurrencyType.MORPHIN_CRYSTALS).toString()),
+            Triple(CanonicalResourceKind.SUPPLY_KEYS, "KEYS", inventory.currencyBalance(CurrencyType.SUPPLY_KEYS).toString()),
+            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "X-A ALLOY", inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString()),
+            Triple(CanonicalResourceKind.ZORD_MAT_X, "MAT X", (profile.zordMaterials["x"] ?: 0L).toString()),
+            Triple(CanonicalResourceKind.ZORD_MAT_Y, "MAT Y", (profile.zordMaterials["y"] ?: 0L).toString()),
+            Triple(CanonicalResourceKind.ZORD_MAT_Z, "MAT Z", (profile.zordMaterials["z"] ?: 0L).toString()),
+            Triple(CanonicalResourceKind.EXPEDITION_GEMS, "EXP GEMS", profile.expeditionGems.toString()),
+            Triple(CanonicalResourceKind.SPEC_OPS_CRYSTALS, "SPEC OPS", inventory.currencyBalance(CurrencyType.SPEC_OPS_CRYSTALS).toString()),
+            Triple(CanonicalResourceKind.UPGRADE_CORES, "CORES", inventory.currencyBalance(CurrencyType.UPGRADE_CORES).toString()),
         )
         Column(
             verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -606,10 +594,11 @@ private fun ExpandableResourceDrawer(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    pair.forEach { (icon, label, valColor) ->
+                    pair.forEach { (kind, label, valueText) ->
+                        val accent = kind.accentColor
                         Surface(
                             color = CommandDeck,
-                            border = BorderStroke(1.dp, valColor.second.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.weight(1f),
                         ) {
@@ -620,18 +609,22 @@ private fun ExpandableResourceDrawer(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 ) {
-                                    Icon(icon, contentDescription = label, tint = valColor.second, modifier = Modifier.size(13.dp))
+                                    CanonicalResourceIcon(
+                                        kind = kind,
+                                        size = 15.dp,
+                                        contentDescription = label,
+                                    )
                                     Text(
                                         text = label,
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = valColor.second,
+                                        color = accent,
                                     )
                                 }
                                 Text(
-                                    text = valColor.first,
+                                    text = valueText,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = TextPrimary,
@@ -680,11 +673,11 @@ private fun ExpandableResourceDrawer(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Diamond,
+                                    CanonicalResourceIcon(
+                                        kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                        gemColor = color,
+                                        size = 14.dp,
                                         contentDescription = color.label,
-                                        tint = color.accent,
-                                        modifier = Modifier.size(12.dp),
                                     )
                                     Text(
                                         text = color.label.take(3).uppercase(),
@@ -711,10 +704,10 @@ private fun ExpandableResourceDrawer(
 
 @Composable
 private fun DrawerMaterialPill(
-    icon: ImageVector,
+    resourceKind: CanonicalResourceKind,
     label: String,
     value: String,
-    accent: Color,
+    accent: Color = resourceKind.accentColor,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -726,11 +719,11 @@ private fun DrawerMaterialPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Icon(
-                imageVector = icon,
+            CanonicalResourceIcon(
+                kind = resourceKind,
+                accentOverride = accent,
+                size = 16.dp,
                 contentDescription = label,
-                tint = accent,
-                modifier = Modifier.size(14.dp),
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -902,10 +895,10 @@ private fun CommandSignOutButton(onSignOut: () -> Unit) {
 
 @Composable
 private fun CommandCurrencyReadout(
-    icon: ImageVector,
+    resourceKind: CanonicalResourceKind,
     label: String,
     value: String,
-    accent: Color,
+    accent: Color = resourceKind.accentColor,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -921,7 +914,7 @@ private fun CommandCurrencyReadout(
             shape = ArcadePixelShapeSmall,
             modifier = modifier,
         ) {
-            CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
+            CurrencyReadoutRow(resourceKind = resourceKind, label = label, value = value, accent = accent)
         }
     } else {
         Surface(
@@ -930,14 +923,14 @@ private fun CommandCurrencyReadout(
             shape = ArcadePixelShapeSmall,
             modifier = modifier,
         ) {
-            CurrencyReadoutRow(icon = icon, label = label, value = value, accent = accent)
+            CurrencyReadoutRow(resourceKind = resourceKind, label = label, value = value, accent = accent)
         }
     }
 }
 
 @Composable
 private fun CurrencyReadoutRow(
-    icon: ImageVector,
+    resourceKind: CanonicalResourceKind,
     label: String,
     value: String,
     accent: Color,
@@ -949,11 +942,11 @@ private fun CurrencyReadoutRow(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
+        CanonicalResourceIcon(
+            kind = resourceKind,
+            accentOverride = accent,
+            size = 14.dp,
             contentDescription = label,
-            tint = accent,
-            modifier = Modifier.size(12.dp),
         )
         Spacer(modifier = Modifier.width(3.dp))
         Text(

@@ -27,10 +27,10 @@ import com.example.model.SupportAffixEngine
 import com.example.model.WeaponOverhaulCatalog
 import com.example.model.ZordCollectionCatalog
 import com.example.model.ZordCollectionCategory
-import com.example.model.ZordCombatBehavior
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordMoveClassification
 import com.example.model.ZordNineStatCatalog
 import com.example.model.ZordSynergyCatalog
 import com.example.ui.hd2d.ApprovedRangerArtworkRegistry
@@ -326,11 +326,11 @@ class AuricConquerorIntegrationTest {
         val combatProfile = ZordCombatReworkCatalog.profileFor(AuricConquerorRules.GIANT_ZORD_ID)
         assertTrue("Giant Auric must be Megazord-class", combatProfile.isMegazord)
         assertEquals(ZordCombatReworkCatalog.MEGAZORD_MAX_ENERGY, combatProfile.maxEnergy)
-        assertEquals(ZordCombatBehavior.entries.toSet(), combatProfile.allowedBehaviors)
-        assertEquals(4, combatProfile.megazordMoves.size)
+        assertEquals(ZordMoveClassification.entries.toSet(), combatProfile.availableClassifications)
+        assertEquals(4, combatProfile.moves.size)
         assertEquals(
             "Key of Auric: Conqueror's Judgment!",
-            combatProfile.megazordMoves[MegazordActionCategory.FINISHER]?.name,
+            combatProfile.moves.find { it.megazordCategory == MegazordActionCategory.FINISHER }?.name,
         )
 
         // Balanced within existing Megazord power band (not automatically weaker or overpowered)

@@ -42,6 +42,7 @@ import com.example.model.MissionDef
 import com.example.model.SpecialOpsDifficulty
 import com.example.model.SpecialOpsMissionDef
 import com.example.model.StoryDifficulty
+import com.example.ui.state.CombatHubUiTempState
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
@@ -60,8 +61,15 @@ fun BattleHubScreen(
     onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
     onClaimSpecialOpsChallenge: (String) -> Unit = {},
     onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
+    combatHubSession: CombatHubUiTempState? = null,
+    onUpdateCombatHubSession: ((CombatHubUiTempState) -> CombatHubUiTempState) -> Unit = {},
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var localTab by remember { mutableIntStateOf(0) }
+    val selectedTab = combatHubSession?.selectedTab ?: localTab
+    val setSelectedTab: (Int) -> Unit = { idx ->
+        localTab = idx
+        onUpdateCombatHubSession { it.copy(selectedTab = idx) }
+    }
 
     Column(
         modifier = Modifier
@@ -75,13 +83,13 @@ fun BattleHubScreen(
         ) {
             Tab(
                 selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
+                onClick = { setSelectedTab(0) },
                 text = { Text("CAMPAIGN") },
                 modifier = Modifier.testTag("subtab_campaign"),
             )
             Tab(
                 selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
+                onClick = { setSelectedTab(1) },
                 text = { Text("SPECIAL OPS") },
                 modifier = Modifier.testTag("subtab_missions"),
             )
@@ -104,6 +112,8 @@ fun BattleHubScreen(
                 onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
                 onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
                 onLaunchLegacyMission = onLaunchMission,
+                combatHubSession = combatHubSession,
+                onUpdateCombatHubSession = onUpdateCombatHubSession,
             )
         }
     }

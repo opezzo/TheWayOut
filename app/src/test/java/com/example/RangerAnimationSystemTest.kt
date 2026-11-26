@@ -379,7 +379,7 @@ class RangerAnimationSystemTest {
 
         val dinoMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dino_megazord")
         assertNotNull("Dino Megazord should resolve to locked Option B PNG", dinoMegazordSpec)
-        assertEquals("0b250bc2dafea439873adeb50c8b7d86", dinoMegazordSpec!!.sourceMd5)
+        assertEquals("4ab5739f848f00f8a760483923031d30", dinoMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, dinoMegazordSpec.visualForm)
 
         val megaDragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("combo_mega_dragonzord")

@@ -43,11 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,8 +83,15 @@ import com.example.model.MoveRange
 import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
-import com.example.model.ZordCombatBehavior
+import com.example.combat.vfx.CombatUnitVfxSnapshot
+import com.example.combat.vfx.CombatVfxEventBridge
+import com.example.combat.vfx.CombatVfxManager
+import com.example.combat.vfx.HdPixelVfxCanvasRenderer
+import com.example.combat.vfx.VfxQualityPreset
+import com.example.combat.vfx.VfxSpriteSheetStore
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.StatusEffectIconBadge
+import com.example.ui.components.ZordMoveClassBadge
 import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.theme.CyberCyan
@@ -94,6 +104,7 @@ import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -110,6 +121,20 @@ fun CombatStageCanvas(
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val vfxProgress = remember { Animatable(0f) }
+
+    // Centralized Combat VFX Manager (presentation-only, auto-cleaned on dispose)
+    val vfxManager = remember { CombatVfxManager(VfxQualityPreset.HIGH) }
+    var vfxDispatchPulse by remember { mutableLongStateOf(0L) }
+    var vfxFrameTick by remember { mutableLongStateOf(0L) }
+    var prevInZordPhase by remember { mutableStateOf(state.inZordPhase) }
+    var prevVictory by remember { mutableStateOf(state.result?.victory == true) }
+    var prevUnitSnapshots by remember {
+        mutableStateOf((state.allies + state.enemies).associate { it.id to CombatUnitVfxSnapshot.from(it) })
+    }
+
+    DisposableEffect(vfxManager) {
+        onDispose { vfxManager.clearAll() }
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "stageAnimations")
     val idlePulse by infiniteTransition.animateFloat(
@@ -144,8 +169,11 @@ fun CombatStageCanvas(
         }
     }
 
+    // Bridge authoritative activeVfx events into centralized CombatVfxManager
     LaunchedEffect(state.activeVfx?.id) {
         val vfx = state.activeVfx ?: return@LaunchedEffect
+        vfxManager.dispatch(CombatVfxEventBridge.toPrimaryCombatEvent(vfx, state))
+        vfxDispatchPulse++
         vfxProgress.snapTo(0f)
         val duration = when (vfx.kind) {
             VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
@@ -154,6 +182,40 @@ fun CombatStageCanvas(
             else -> 760
         }
         vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
+        vfxManager.syncExternalProgress(vfx.id, 1f)
+    }
+
+    // Bridge reactive read-only state transitions (defeat dissolve, shield shatter, component break, status, Zord summon, victory)
+    LaunchedEffect(state.allies, state.enemies, state.inZordPhase, state.result?.victory) {
+        val reactiveEvents = CombatVfxEventBridge.diffReactiveEvents(
+            prevInZordPhase = prevInZordPhase,
+            prevVictory = prevVictory,
+            prevUnits = prevUnitSnapshots,
+            currentState = state,
+        )
+        if (reactiveEvents.isNotEmpty()) {
+            reactiveEvents.forEach { vfxManager.dispatch(it) }
+            vfxDispatchPulse++
+        }
+        prevInZordPhase = state.inZordPhase
+        prevVictory = state.result?.victory == true
+        prevUnitSnapshots = (state.allies + state.enemies).associate { it.id to CombatUnitVfxSnapshot.from(it) }
+    }
+
+    // Frame-paced VFX timeline runner (pauses automatically when zero effects are active)
+    LaunchedEffect(vfxDispatchPulse, isHitStopped) {
+        if (isHitStopped || vfxManager.activeInstances().isEmpty()) return@LaunchedEffect
+        var lastFrameMs = 0L
+        while (vfxManager.activeInstances().isNotEmpty()) {
+            withFrameMillis { nowMs ->
+                if (lastFrameMs != 0L) {
+                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L)
+                    vfxManager.advanceTime(deltaMs)
+                }
+                lastFrameMs = nowMs
+                vfxFrameTick = nowMs
+            }
+        }
     }
 
     LaunchedEffect(isHitStopped, state.activeVfx?.id) {
@@ -564,6 +626,32 @@ fun CombatStageCanvas(
                 }
             }
 
+            // Observe frame tick for smooth centralized VFX redraws
+            @Suppress("UNUSED_VARIABLE")
+            val frameObserver = vfxFrameTick
+            val activeManagedVfx = vfxManager.activeInstances()
+            val resolveUnitAnchor: (String) -> Offset? = { unitId ->
+                val aIdx = state.allies.indexOfFirst { it.id == unitId }
+                if (aIdx >= 0) {
+                    liveAllyPositions[aIdx]
+                } else {
+                    val eIdx = state.enemies.indexOfFirst { it.id == unitId }
+                    if (eIdx >= 0) liveEnemyPositions[eIdx] else null
+                }
+            }
+
+            // Layer 1B: Floor & Behind-Unit VFX (ground cracks, dust clouds, Zord summon pillars)
+            if (activeManagedVfx.isNotEmpty()) {
+                with(HdPixelVfxCanvasRenderer) {
+                    drawBackgroundVfxPass(
+                        instances = activeManagedVfx,
+                        quality = vfxManager.qualityPreset,
+                        resolveAnchor = resolveUnitAnchor,
+                        stageCenter = Offset(w * 0.5f, h * 0.56f),
+                    )
+                }
+            }
+
             // 2. LAYER 2 (UNOBSTRUCTED SPRITE LAYER — SORTED BY Y BACK-TO-FRONT):
             // Draw all living Ally and Enemy sprites sorted by vertical Y position so front-row
             // fighters naturally overlap behind-row floor pads and every sprite is 100% visible.
@@ -710,7 +798,23 @@ fun CombatStageCanvas(
                 }
             }
 
-            // 3. LAYER 3: Active Attack VFX (Slashes, Beams, Signature Team Combos)
+            // Layer 2B: Non-Color-Only Geometric Status Indicators (VFX 06) cleanly above sprites
+            with(HdPixelVfxCanvasRenderer) {
+                state.allies.forEachIndexed { idx, unit ->
+                    if (unit.isAlive && unit.statuses.isNotEmpty()) {
+                        val unitScale = if (unit.isZord) colossalSpriteScale else baseSpriteScale
+                        drawSustainedStatusIndicators(unit, liveAllyPositions[idx], unitScale, idlePulse)
+                    }
+                }
+                state.enemies.forEachIndexed { idx, unit ->
+                    if (unit.isAlive && unit.statuses.isNotEmpty()) {
+                        val unitScale = if (unit.isGiant || unit.isZord) colossalSpriteScale else baseSpriteScale
+                        drawSustainedStatusIndicators(unit, liveEnemyPositions[idx], unitScale, idlePulse)
+                    }
+                }
+            }
+
+            // 3. LAYER 3: Active Attack VFX (Existing Signature Choreography + Centralized HD Pixel VFX Manager)
             if (vfx != null && p < 0.98f) {
                 val attackerPos = state.allies.indexOfFirst { it.id == vfx.attackerId }
                     .takeIf { it >= 0 }?.let { liveAllyPositions[it] }
@@ -734,6 +838,17 @@ fun CombatStageCanvas(
                     targets = targetPositions,
                     stageSize = size,
                 )
+            }
+            if (activeManagedVfx.isNotEmpty()) {
+                with(HdPixelVfxCanvasRenderer) {
+                    drawForegroundVfxPass(
+                        instances = activeManagedVfx,
+                        quality = vfxManager.qualityPreset,
+                        resolveAnchor = resolveUnitAnchor,
+                        stageCenter = Offset(w * 0.5f, h * 0.55f),
+                        spriteSheetLookup = { resName -> VfxSpriteSheetStore.resolve(context, resName) },
+                    )
+                }
             }
         }
 
@@ -808,20 +923,72 @@ fun CombatStageCanvas(
             }
         }
 
-        TacticalStageSkyTelemetryBar(
-            ally = displayedAlly,
-            allyIsSupportTarget = activeHasSingleAllySupport &&
-                displayedAlly?.id == state.allies.getOrNull(state.selectedAllyTargetIndex)?.id,
-            enemy = displayedEnemy,
-            activeAttackerProfile = activeAllyProfile,
-            isEnemyTurn = !state.isPlayerTurn,
-            inZordPhase = state.inZordPhase,
-            enemyTelegraph = if (state.inZordPhase) state.enemyTelegraphedBehavior else null,
+        var inspectedSkyStatus by remember { mutableStateOf<ActiveStatus?>(null) }
+
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 4.dp),
-        )
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            TacticalStageSkyTelemetryBar(
+                ally = displayedAlly,
+                allyIsSupportTarget = activeHasSingleAllySupport &&
+                    displayedAlly?.id == state.allies.getOrNull(state.selectedAllyTargetIndex)?.id,
+                enemy = displayedEnemy,
+                activeAttackerProfile = activeAllyProfile,
+                isEnemyTurn = !state.isPlayerTurn,
+                inZordPhase = state.inZordPhase,
+                onInspectStatus = { inspectedSkyStatus = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (state.inZordPhase && state.lastZordClash != null) {
+                val clash = state.lastZordClash
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.80f),
+                    border = BorderStroke(1.dp, clash.outcome.accentColor.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("zord_last_clash_badge"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "LAST CLASH",
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary,
+                        )
+                        ZordMoveClassBadge(classification = clash.playerClassification, compact = true)
+                        Text(
+                            text = "vs",
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary,
+                        )
+                        ZordMoveClassBadge(classification = clash.enemyClassification, compact = true)
+                        Text(
+                            text = clash.outcome.shortBadge,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = clash.outcome.accentColor,
+                        )
+                    }
+                }
+            }
+        }
+
+        inspectedSkyStatus?.let { activeSt ->
+            StatusInspectorDialog(
+                status = activeSt,
+                onDismiss = { inspectedSkyStatus = null },
+            )
+        }
 
         // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers positioned high above struck units
         if (vfx != null && p in 0.18f..0.95f) {
@@ -1029,7 +1196,7 @@ private fun TacticalStageSkyTelemetryBar(
     activeAttackerProfile: ArchetypeProfile?,
     isEnemyTurn: Boolean,
     inZordPhase: Boolean = false,
-    enemyTelegraph: ZordCombatBehavior? = null,
+    onInspectStatus: (ActiveStatus) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -1040,21 +1207,16 @@ private fun TacticalStageSkyTelemetryBar(
         // Left Pill: Active Ranger (or Active Zord)
         if (ally != null) {
             val allyAccent = if (allyIsSupportTarget) CyberCyan else DragonEmerald
-            val allyStatusLabel = if (inZordPhase && ally.isZord) {
-                ally.activeBehavior.shortLabel
-            } else {
-                ally.statuses.firstOrNull()?.type?.shortCode
-            }
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.76f),
-                border = BorderStroke(1.dp, allyAccent.copy(alpha = 0.75f)),
+                color = ObsidianVoid.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, allyAccent.copy(alpha = 0.78f)),
                 shape = RoundedCornerShape(999.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = ally.name,
@@ -1065,12 +1227,21 @@ private fun TacticalStageSkyTelemetryBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (allyStatusLabel != null) {
+                    ally.statuses.take(2).forEach { st ->
+                        StatusEffectIconBadge(
+                            type = st.type,
+                            turnsRemaining = st.turnsRemaining,
+                            stacks = st.stacks,
+                            compact = true,
+                            onClick = { onInspectStatus(st) },
+                        )
+                    }
+                    if (ally.barrierShieldHp > 0) {
                         Text(
-                            text = allyStatusLabel,
+                            text = "+${ally.barrierShieldHp}",
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (inZordPhase) ally.activeBehavior.accentColor else MorphinGold,
+                            color = CyberCyan,
                         )
                     }
                     Text(
@@ -1085,16 +1256,9 @@ private fun TacticalStageSkyTelemetryBar(
             Spacer(modifier = Modifier.weight(1f))
         }
 
-        // Right Pill: Locked Enemy Target (with Telegraph & Stagger in Zord Phase)
+        // Right Pill: Locked Enemy Target (never reveals upcoming Zord move classification!)
         if (enemy != null) {
             val enemyAccent = if (isEnemyTurn) RangerCrimson else MorphinGold
-            val enemyStatusLabel = if (inZordPhase && enemy.isStaggered) {
-                "STAGGERED"
-            } else if (inZordPhase && enemyTelegraph != null) {
-                "NEXT:${enemyTelegraph.shortLabel}"
-            } else {
-                enemy.statuses.firstOrNull()?.type?.shortCode
-            }
             val matchupIndicator = if (activeAttackerProfile != null) {
                 when (ArchetypeMatchupEngine.evaluate(activeAttackerProfile, enemy.archetypeProfile).verdict) {
                     MatchupVerdict.ADVANTAGE -> "▲" to DragonEmerald
@@ -1105,7 +1269,7 @@ private fun TacticalStageSkyTelemetryBar(
             } else null
 
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.76f),
+                color = ObsidianVoid.copy(alpha = 0.78f),
                 border = BorderStroke(1.dp, enemyAccent.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(999.dp),
                 modifier = Modifier.weight(1f),
@@ -1113,7 +1277,7 @@ private fun TacticalStageSkyTelemetryBar(
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.GpsFixed,
@@ -1138,12 +1302,28 @@ private fun TacticalStageSkyTelemetryBar(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    if (enemyStatusLabel != null) {
+                    if (inZordPhase && enemy.isStaggered) {
                         Text(
-                            text = enemyStatusLabel,
+                            text = "STAGGERED",
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (inZordPhase && enemy.isStaggered) MorphinGold else if (inZordPhase && enemyTelegraph != null) enemyTelegraph.accentColor else CyberCyan,
+                            color = MorphinGold,
+                        )
+                    } else if (inZordPhase && enemy.maxStagger > 0) {
+                        Text(
+                            text = "STG ${enemy.staggerMeter}%",
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                        )
+                    }
+                    enemy.statuses.take(2).forEach { st ->
+                        StatusEffectIconBadge(
+                            type = st.type,
+                            turnsRemaining = st.turnsRemaining,
+                            stacks = st.stacks,
+                            compact = true,
+                            onClick = { onInspectStatus(st) },
                         )
                     }
                     if (matchupIndicator != null) {

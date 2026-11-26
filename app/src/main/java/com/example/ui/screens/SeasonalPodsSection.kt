@@ -58,6 +58,8 @@ import com.example.model.RangerSeason
 import com.example.model.SeasonalPodCatalog
 import com.example.model.SeasonalPodDef
 import com.example.model.SignatureWeaponCatalog
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
@@ -118,12 +120,23 @@ fun SeasonalSupplyPodsSection(
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }
-                    Text(
-                        text = "${data.profile.supplyKeys} KEYS • ${data.profile.morphinCrystals} CRYS • ${data.profile.gridCreds} CREDS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = DragonEmerald,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.SUPPLY_KEYS, size = 14.dp)
+                            Text("${data.profile.supplyKeys} KEYS", style = MaterialTheme.typography.labelSmall, color = RangerCrimson, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, size = 14.dp)
+                            Text("${data.profile.morphinCrystals} CRYS", style = MaterialTheme.typography.labelSmall, color = DragonEmerald, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            CanonicalResourceIcon(kind = CanonicalResourceKind.GRID_CREDS, size = 14.dp)
+                            Text("${data.profile.gridCreds} CREDS", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
                 }
                 Text(
                     text = "Each Season Pod grants strictly 3 rewards sampled from eligible Ranger Shards, Signature Zord Shards, Signature Weapons, Color Crystals, Upgrade Materials, Coins, and Grid Creds. Event-Exclusive Rangers never drop from Pods.",
@@ -339,7 +352,7 @@ private fun SeasonalPodCard(
                         .heightIn(min = 48.dp)
                         .testTag("open_pod_key_${pod.id}"),
                 ) {
-                    Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                    CanonicalResourceIcon(kind = CanonicalResourceKind.SUPPLY_KEYS, size = 16.dp)
                     Spacer(modifier = Modifier.width(5.dp))
                     Text("${pod.keyCost} KEY", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
                 }
@@ -355,7 +368,7 @@ private fun SeasonalPodCard(
                         .heightIn(min = 48.dp)
                         .testTag("open_pod_crys_${pod.id}"),
                 ) {
-                    Icon(Icons.Filled.Upgrade, contentDescription = null, tint = if (crystalsOwned >= pod.crystalCost) MorphinGold else TextSecondary, modifier = Modifier.size(16.dp))
+                    CanonicalResourceIcon(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, size = 16.dp)
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = "${pod.crystalCost} CRYS (MEGA)",
@@ -450,13 +463,15 @@ fun SeasonalLootOutcomeDialog(
 
                 if (outcome.rewards.isNotEmpty()) {
                     outcome.rewards.take(3).forEachIndexed { idx, reward ->
-                        val (icon, accent) = when {
-                            reward.category.contains("CRED", ignoreCase = true) -> Icons.Filled.MonetizationOn to MorphinGold
-                            reward.category.contains("ZORD", ignoreCase = true) -> Icons.Filled.Shield to DragonEmerald
-                            reward.category.contains("CRYSTAL", ignoreCase = true) -> Icons.Filled.Diamond to CyberCyan
-                            reward.category.contains("WEAPON", ignoreCase = true) -> Icons.Filled.Upgrade to RangerCrimson
-                            reward.category.contains("RANGER", ignoreCase = true) -> Icons.Filled.AutoAwesome to MorphinGold
-                            else -> Icons.Filled.Inventory2 to DragonEmerald
+                        val (resourceKind, accent) = when {
+                            reward.category.contains("CRED", ignoreCase = true) -> CanonicalResourceKind.GRID_CREDS to MorphinGold
+                            reward.category.contains("ZORD", ignoreCase = true) -> CanonicalResourceKind.ZORD_SHARD to DragonEmerald
+                            reward.category.contains("CRYSTAL", ignoreCase = true) -> CanonicalResourceKind.COLOR_CRYSTAL to CyberCyan
+                            reward.category.contains("WEAPON", ignoreCase = true) -> CanonicalResourceKind.INFO to RangerCrimson
+                            reward.category.contains("RANGER", ignoreCase = true) -> CanonicalResourceKind.RANGER_SHARD to MorphinGold
+                            reward.label.contains("Core", ignoreCase = true) -> CanonicalResourceKind.UPGRADE_CORES to CyberCyan
+                            reward.label.contains("XA", ignoreCase = true) || reward.label.contains("Alloy", ignoreCase = true) -> CanonicalResourceKind.ZORD_ALLOY_XA to DragonEmerald
+                            else -> CanonicalResourceKind.POWER_COINS to MorphinGold
                         }
                         val rarityAccent = when (reward.rarity.uppercase()) {
                             "LEGENDARY" -> MorphinGold
@@ -472,7 +487,7 @@ fun SeasonalLootOutcomeDialog(
                             null
                         }
                         OutcomeRewardRow(
-                            icon = icon,
+                            resourceKind = resourceKind,
                             label = "${reward.category} • ${reward.rarity.uppercase()}",
                             value = "${reward.amountText} ${reward.label}",
                             accent = accent,
@@ -483,14 +498,14 @@ fun SeasonalLootOutcomeDialog(
                     }
                 } else {
                     OutcomeRewardRow(
-                        icon = Icons.Filled.AutoAwesome,
+                        resourceKind = if (outcome.isZord) CanonicalResourceKind.ZORD_SHARD else CanonicalResourceKind.RANGER_SHARD,
                         label = if (outcome.isZord) "ZORD GEMS" else "RANGER GEMS",
                         value = "+${outcome.shardsGranted}x ${outcome.targetName}",
                         accent = MorphinGold,
                     )
                     if (!outcome.zordTargetName.isNullOrBlank() && outcome.zordShardsGranted > 0L) {
                         OutcomeRewardRow(
-                            icon = Icons.Filled.Shield,
+                            resourceKind = CanonicalResourceKind.ZORD_SHARD,
                             label = "SIGNATURE ZORD GEMS",
                             value = "+${outcome.zordShardsGranted}x ${outcome.zordTargetName}",
                             accent = DragonEmerald,
@@ -498,7 +513,7 @@ fun SeasonalLootOutcomeDialog(
                     }
                     if (!outcome.colorCrystalSummary.isNullOrBlank()) {
                         OutcomeRewardRow(
-                            icon = Icons.Filled.Diamond,
+                            resourceKind = CanonicalResourceKind.COLOR_CRYSTAL,
                             label = "COLOR CRYSTALS",
                             value = outcome.colorCrystalSummary,
                             accent = CyberCyan,
@@ -509,7 +524,7 @@ fun SeasonalLootOutcomeDialog(
                             outcome.weaponUpgradeSummary.contains(w.name, ignoreCase = true)
                         }?.rangerId
                         OutcomeRewardRow(
-                            icon = Icons.Filled.Upgrade,
+                            resourceKind = CanonicalResourceKind.INFO,
                             label = "SIGNATURE WEAPON",
                             value = outcome.weaponUpgradeSummary,
                             accent = RangerCrimson,
@@ -517,7 +532,7 @@ fun SeasonalLootOutcomeDialog(
                         )
                     }
                     OutcomeRewardRow(
-                        icon = Icons.Filled.Inventory2,
+                        resourceKind = CanonicalResourceKind.POWER_COINS,
                         label = "CURRENCY & MATERIALS",
                         value = buildString {
                             append("+${outcome.bonusCoins} Coins • +${outcome.bonusCores} Cores • +${outcome.bonusAlloys} XAZord")
@@ -546,7 +561,7 @@ fun SeasonalLootOutcomeDialog(
 
 @Composable
 private fun OutcomeRewardRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    resourceKind: CanonicalResourceKind,
     label: String,
     value: String,
     accent: Color,
@@ -574,7 +589,10 @@ private fun OutcomeRewardRow(
                     animateGlow = false,
                 )
             } else {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                CanonicalResourceIcon(
+                    kind = resourceKind,
+                    size = 24.dp,
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.labelSmall, color = rarityAccent, fontWeight = FontWeight.ExtraBold)

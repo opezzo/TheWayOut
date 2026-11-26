@@ -78,6 +78,9 @@ import com.example.model.PassRewardCategory
 import com.example.model.PlayerProfile
 import com.example.model.ProfileCatalog
 import com.example.model.SeasonPassTrackId
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.state.BattlePassUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CommandYellowDim
@@ -152,12 +155,23 @@ fun BattlePassScreen(
     onClaimAllTrack: (SeasonPassTrackId) -> Unit = {},
     onPurchaseOffering: (String) -> Unit,
     onEquipSuit: (String, String) -> Unit,
+    sessionState: BattlePassUiTempState? = null,
+    onUpdateSession: ((BattlePassUiTempState) -> BattlePassUiTempState) -> Unit = {},
 ) {
     val profile = data.profile
     val activeTrackId = remember(profile.activeSeasonPassId) {
         BattlePassCatalog.activeTrack(profile)
     }
-    var viewedTrackId by rememberSaveable { mutableStateOf(activeTrackId) }
+    var localViewedTrackId by rememberSaveable { mutableStateOf(activeTrackId) }
+    val viewedTrackId = sessionState?.viewedTrackId?.let { id ->
+        SeasonPassTrackId.entries.find { it.id == id }
+    } ?: localViewedTrackId
+
+    fun setViewedTrackId(track: SeasonPassTrackId) {
+        localViewedTrackId = track
+        onUpdateSession { it.copy(viewedTrackId = track.id) }
+    }
+
     val isViewingActiveTrack = viewedTrackId == activeTrackId
 
     val trackXp = remember(profile.passXp, profile.passXpByTrack, viewedTrackId) {
@@ -200,7 +214,13 @@ fun BattlePassScreen(
     val milestonesListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var localSelectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val selectedTab = sessionState?.selectedTab?.coerceIn(0, 2) ?: localSelectedTab
+    fun setSelectedTab(tabIndex: Int) {
+        localSelectedTab = tabIndex
+        onUpdateSession { it.copy(selectedTab = tabIndex) }
+    }
+
     val tabLabels = listOf(
         if (claimableMilestonesCount > 0) "MILESTONES ($claimableMilestonesCount)" else "MILESTONES",
         if (claimableActsCount > 0) "CHALLENGES ($claimableActsCount)" else "CHALLENGES",
@@ -314,13 +334,11 @@ fun BattlePassScreen(
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Stars,
-                                    contentDescription = "Grid Creds",
-                                    tint = RangerYellow,
-                                    modifier = Modifier.size(15.dp),
+                                CanonicalResourceIcon(
+                                    kind = CanonicalResourceKind.GRID_CREDS,
+                                    size = 16.dp,
                                 )
                                 Text(
                                     text = "${profile.gridCreds} CREDS",
@@ -433,7 +451,7 @@ fun BattlePassScreen(
                             val isActiveXp = track == activeTrackId
                             FilterChip(
                                 selected = isViewed,
-                                onClick = { viewedTrackId = track },
+                                onClick = { setViewedTrackId(track) },
                                 label = {
                                     Text(
                                         text = if (isActiveXp) "${track.shortLabel} ★" else track.shortLabel,
@@ -454,25 +472,30 @@ fun BattlePassScreen(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    Button(
+                    // Unobtrusive, naturally integrated Claim All pill
+                    OutlinedButton(
                         onClick = { onClaimAllTrack(viewedTrackId) },
                         enabled = claimableMilestonesCount > 0,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = DragonEmerald,
-                            contentColor = ObsidianVoid,
+                        border = BorderStroke(
+                            1.dp,
+                            if (claimableMilestonesCount > 0) DragonEmerald.copy(alpha = 0.85f) else BorderSteel.copy(alpha = 0.6f),
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (claimableMilestonesCount > 0) DragonEmerald.copy(alpha = 0.14f) else CommandDeck,
+                            contentColor = if (claimableMilestonesCount > 0) DragonEmerald else TextSecondary,
                             disabledContainerColor = CommandDeck,
                             disabledContentColor = TextSecondary,
                         ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("pass_claim_all_button"),
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CheckCircle,
+                            imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
@@ -481,21 +504,22 @@ fun BattlePassScreen(
                             } else {
                                 "CLAIM ALL"
                             },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                         )
                     }
                 }
 
                 if (!isViewingActiveTrack) {
-                    Button(
+                    OutlinedButton(
                         onClick = { onSetActivePass(viewedTrackId) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = viewedTrackId.accentColor,
-                            contentColor = ObsidianVoid,
+                        border = BorderStroke(1.dp, viewedTrackId.accentColor),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = viewedTrackId.accentColor.copy(alpha = 0.14f),
+                            contentColor = viewedTrackId.accentColor,
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -538,7 +562,7 @@ fun BattlePassScreen(
             tabLabels.forEachIndexed { idx, label ->
                 Tab(
                     selected = selectedTab == idx,
-                    onClick = { selectedTab = idx },
+                    onClick = { setSelectedTab(idx) },
                     modifier = Modifier.testTag("pass_tab_$idx"),
                     text = {
                         Text(
@@ -638,28 +662,6 @@ fun BattlePassScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (claimableActsCount > 0) {
-                        item(key = "claim_all_pass_acts_bar") {
-                            Button(
-                                onClick = onClaimAllActs,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MorphinGold,
-                                    contentColor = ObsidianVoid,
-                                ),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("claim_all_pass_acts_button"),
-                            ) {
-                                Text(
-                                    text = "CLAIM ALL CHALLENGES ($claimableActsCount)",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                        }
-                    }
                     item {
                         Surface(
                             color = MetallicGunmetal,
@@ -667,12 +669,46 @@ fun BattlePassScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "SEASON CHALLENGES: Complete Daily, Weekly, and Elite Challenges across Campaign, Battle Towers, Support Tactics, and Zord Hangar to advance your active Season Pass.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MetallicSilver,
+                            Row(
                                 modifier = Modifier.padding(12.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "SEASON CHALLENGES: Complete Daily, Weekly, and Elite Challenges across Campaign, Battle Towers, Support Tactics, and Zord Hangar to advance your active Season Pass.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MetallicSilver,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (claimableActsCount > 0) {
+                                    OutlinedButton(
+                                        onClick = onClaimAllActs,
+                                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.85f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = MorphinGold.copy(alpha = 0.14f),
+                                            contentColor = MorphinGold,
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("claim_all_pass_acts_button"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "CLAIM ALL ($claimableActsCount)",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -717,12 +753,18 @@ fun BattlePassScreen(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${profile.gridCreds}",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = RangerYellow,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    CanonicalResourceIcon(kind = CanonicalResourceKind.GRID_CREDS, size = 20.dp)
+                                    Text(
+                                        text = "${profile.gridCreds}",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RangerYellow,
+                                    )
+                                }
                             }
                         }
                     }
@@ -976,6 +1018,7 @@ private fun TierMilestoneCard(
                     shardTargetId = rankDef.shardTargetId,
                     isZordShard = rankDef.isZordShard,
                     suitFormId = rankDef.suitFormId,
+                    rankDef = rankDef,
                 )
                 Column(
                     modifier = Modifier.weight(1f),

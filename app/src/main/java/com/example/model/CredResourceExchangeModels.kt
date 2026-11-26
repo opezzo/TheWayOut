@@ -9,6 +9,7 @@ import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
 
 enum class CredExchangeCategory(val label: String) {
     RANGER_MATERIALS("RANGER MATS"),
@@ -120,18 +121,18 @@ object CredResourceExchangeCatalog {
             rewardUnitAmount = 8L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_ALLOYS,
-            accentColor = RangerBlue,
+            accentColor = MorphinGold,
         ),
         CredExchangeOfferDef(
             id = "cred_ex_zord_mat_x",
             title = "Zord Material X",
-            subtitle = "Assault actuator parts for Zord components & passives",
+            subtitle = "Armor/actuator parts for Zord components & passives",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 18L,
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
-            accentColor = RangerCrimson,
+            accentColor = CyberCyan,
             zordMaterialId = ZordMaterialId.X,
         ),
         CredExchangeOfferDef(
@@ -143,7 +144,7 @@ object CredResourceExchangeCatalog {
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
-            accentColor = ArcadeNeonCyan,
+            accentColor = DragonEmerald,
             zordMaterialId = ZordMaterialId.Y,
         ),
         CredExchangeOfferDef(
@@ -155,7 +156,7 @@ object CredResourceExchangeCatalog {
             rewardUnitAmount = 12L,
             maxQuantityPerPurchase = 10,
             visualKind = RewardCardVisualKind.ZORD_MATERIAL,
-            accentColor = RangerYellow,
+            accentColor = ShadowViolet,
             zordMaterialId = ZordMaterialId.Z,
         ),
         // Tactical Supplies

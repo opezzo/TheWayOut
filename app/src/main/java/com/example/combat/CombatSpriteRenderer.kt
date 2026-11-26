@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.model.OpponentTier
+import com.example.model.StatusEffectRegistry
 import com.example.model.StatusEffectType
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.OptionBEnemyRenderer
@@ -223,19 +224,26 @@ fun DrawScope.drawUnitFloorPedestalBars(
     val barTop = footY + 4f * s.coerceIn(0.9f, 1.3f)
 
     val hpFraction = (unit.hp.toFloat() / unit.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val barrierFraction = (unit.barrierShieldHp.toFloat() / unit.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
     val epFraction = (unit.ep.toFloat() / unit.maxEp.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val showStaggerBar = !unit.isAlly && (unit.isGiant || unit.isZord) && unit.maxStagger > 0
+    val staggerFraction = (unit.staggerMeter.toFloat() / unit.maxStagger.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     // Sleek dark chassis backing on the floor pad rim
-    val totalHeight = if (unit.isAlly) hpBarHeight + epBarHeight + 3f else hpBarHeight + 2f
+    val totalHeight = when {
+        unit.isAlly -> hpBarHeight + epBarHeight + 3f
+        showStaggerBar -> hpBarHeight + epBarHeight + 3f
+        else -> hpBarHeight + 2f
+    }
     drawRoundRect(
-        color = ObsidianVoid.copy(alpha = 0.82f),
+        color = ObsidianVoid.copy(alpha = 0.88f),
         topLeft = Offset(barLeft - 2f, barTop - 1.5f),
         size = Size(barWidth + 4f, totalHeight + 3f),
         cornerRadius = CornerRadius(4f, 4f),
     )
     if (isHighlighted) {
         drawRoundRect(
-            color = highlightColor.copy(alpha = 0.90f),
+            color = highlightColor.copy(alpha = 0.92f),
             topLeft = Offset(barLeft - 2f, barTop - 1.5f),
             size = Size(barWidth + 4f, totalHeight + 3f),
             cornerRadius = CornerRadius(4f, 4f),
@@ -243,15 +251,15 @@ fun DrawScope.drawUnitFloorPedestalBars(
         )
     }
 
-    // HP Fill
+    // High-contrast missing HP track + vibrant HP Fill
     val hpColor = when {
         !unit.isAlly -> DangerRed
-        hpFraction > 0.45f -> Color(0xFF00E676)
+        hpFraction > 0.45f -> DragonEmerald
         hpFraction > 0.22f -> MorphinGold
         else -> DangerRed
     }
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.14f),
+        color = Color.Black.copy(alpha = 0.70f),
         topLeft = Offset(barLeft, barTop),
         size = Size(barWidth, hpBarHeight),
         cornerRadius = CornerRadius(3f, 3f),
@@ -264,12 +272,22 @@ fun DrawScope.drawUnitFloorPedestalBars(
             cornerRadius = CornerRadius(3f, 3f),
         )
     }
+    // Crisp cyan shield barrier overlay when barrierShieldHp > 0
+    if (barrierFraction > 0f) {
+        val shieldWidth = (barWidth * barrierFraction).coerceAtLeast(4f).coerceAtMost(barWidth)
+        drawRoundRect(
+            color = CyberCyan.copy(alpha = 0.92f),
+            topLeft = Offset(barLeft, barTop),
+            size = Size(shieldWidth, (hpBarHeight * 0.42f).coerceAtLeast(2f)),
+            cornerRadius = CornerRadius(2f, 2f),
+        )
+    }
 
-    // EP Fill for Ally Rangers & Megazord
+    // EP / EN Fill for Ally Rangers & Zords, or Stagger Bar for Giant Kaiju Bosses
     if (unit.isAlly) {
         val epTop = barTop + hpBarHeight + 1.5f
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.10f),
+            color = Color.Black.copy(alpha = 0.55f),
             topLeft = Offset(barLeft, epTop),
             size = Size(barWidth, epBarHeight),
             cornerRadius = CornerRadius(2f, 2f),
@@ -279,6 +297,29 @@ fun DrawScope.drawUnitFloorPedestalBars(
                 color = if (unit.isZord) MorphinGold else RangerYellow,
                 topLeft = Offset(barLeft, epTop),
                 size = Size(barWidth * epFraction, epBarHeight),
+                cornerRadius = CornerRadius(2f, 2f),
+            )
+        }
+        if (!unit.isZord && unit.ultimateEnergy >= 100) {
+            drawCircle(
+                color = MorphinGold,
+                radius = 3.2f,
+                center = Offset(barLeft + barWidth + 4.5f, barTop + totalHeight * 0.5f),
+            )
+        }
+    } else if (showStaggerBar) {
+        val staggerTop = barTop + hpBarHeight + 1.5f
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.55f),
+            topLeft = Offset(barLeft, staggerTop),
+            size = Size(barWidth, epBarHeight),
+            cornerRadius = CornerRadius(2f, 2f),
+        )
+        if (staggerFraction > 0f || unit.isStaggered) {
+            drawRoundRect(
+                color = if (unit.isStaggered) MorphinGold else CyberCyan,
+                topLeft = Offset(barLeft, staggerTop),
+                size = Size(if (unit.isStaggered) barWidth else barWidth * staggerFraction, epBarHeight),
                 cornerRadius = CornerRadius(2f, 2f),
             )
         }
@@ -292,25 +333,7 @@ fun DrawScope.drawUnitFloorPedestalBars(
         val startX = center.x - ((statuses.size - 1) * pipSpacing) / 2f
         val pipY = barTop + totalHeight + pipRadius + 2.5f
         statuses.forEachIndexed { idx, st ->
-            val pipColor = when (st.type) {
-                StatusEffectType.STUN -> MorphinGold
-                StatusEffectType.BURN -> Color(0xFFFF7043)
-                StatusEffectType.ARMOR_BREAK -> DangerRed
-                StatusEffectType.SHIELD -> CyberCyan
-                StatusEffectType.SLEEP -> Color(0xFFB388FF)
-                StatusEffectType.POISON -> Color(0xFF00E676)
-                StatusEffectType.ATK_UP -> MorphinGold
-                StatusEffectType.DEF_UP -> DragonEmerald
-                StatusEffectType.WEAKEN -> Color(0xFFCE93D8)
-                StatusEffectType.ACCURACY_DOWN -> Color(0xFFFF8A65)
-                StatusEffectType.EVASION_UP -> CyberCyan
-                StatusEffectType.ENERGY_DISRUPTION -> Color(0xFFFFAB40)
-                StatusEffectType.GRID_SUPPRESSION -> DangerRed
-                StatusEffectType.MORPH_DISRUPTION -> Color(0xFFE040FB)
-                StatusEffectType.ENERGY_DRAIN -> Color(0xFF7C4DFF)
-                StatusEffectType.COMBAT_LOCKDOWN -> Color(0xFFFF5252)
-                StatusEffectType.CORRUPTION -> Color(0xFFAA00FF)
-            }
+            val pipColor = StatusEffectRegistry.specFor(st.type).accentColor
             val cx = startX + idx * pipSpacing
             drawCircle(
                 color = ObsidianVoid,

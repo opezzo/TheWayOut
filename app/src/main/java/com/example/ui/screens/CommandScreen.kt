@@ -3,7 +3,6 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,16 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
@@ -45,7 +41,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +57,6 @@ import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.OwnedRanger
 import com.example.model.PlayerProfile
-import com.example.model.SavedFormationManager
 import com.example.model.SpecialCampaignCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
@@ -89,37 +83,20 @@ import com.example.viewmodel.GameDashboardData
  * Zero-Scroll 1990s HD Pixel-Art Arcade Command Center (Home Screen).
  *
  * Portrait layout fits ALL essential Command Center activities on ONE screen with zero scrolling:
- * 1. Top Command & Active Squad Strip (Episode Quick-Deploy + 6 pixel Ranger portraits + Squad edit)
- * 2. Current Events Panel (HD pixel event artwork, featured Event Ranger portrait, progress & reset timer)
- * 3. Mid Split Row:
+ * 1. Current Events Panel (HD pixel event artwork, featured Event Ranger portrait, progress & reset timer)
+ * 2. Mid Split Row:
  *    - Left: Expeditions Hub (active runs, Turbo season, 500-Lv Pass progress)
  *    - Right: Battle Tower Hub (direct Standard / Advanced / Expert challenge chips + Tower score)
- * 4. Season Pass Panel (HD pixel pass artwork, active season theme, rank & segmented XP bar, claimable count)
- * 5. Bottom Arcade Command Bar (Global Leaderboard, Friends Leaderboard, Supply Vault, Grid Advisor)
+ * 3. Season Pass Panel (HD pixel pass artwork, active season theme, rank & segmented XP bar, claimable count)
+ * 4. Bottom Arcade Command Bar (Global Leaderboard, Friends Leaderboard, Supply Vault, Grid Advisor)
  */
 @Composable
 fun CommandScreen(
     data: GameDashboardData,
-    onLaunchMission: (MissionDef) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onLaunchMission: (MissionDef) -> Unit,
     onNavigateTab: (String) -> Unit,
 ) {
     val profile = data.profile
-    val currentEpIdx = profile.completedMissions.toInt().coerceIn(0, GameCatalog.storyEpisodes.lastIndex)
-    val currentEpisode = GameCatalog.storyEpisodes[currentEpIdx]
-    val episodeMission = GameCatalog.missions.find { it.id == currentEpisode.missionId } ?: GameCatalog.missions.first()
-
-    val squadRangers = remember(profile.squadIds) {
-        profile.squadIds.mapNotNull { GameCatalog.getRanger(it) }.take(6)
-    }
-    val teamPower = remember(profile.squadIds, profile.activeZordId, profile.activeCombinedZordId, data.rangers, data.zords) {
-        SavedFormationManager.computeTeamPower(
-            squadIds = profile.squadIds,
-            activeZordId = profile.activeZordId,
-            activeCombinedZordId = profile.activeCombinedZordId,
-            ownedRangers = data.rangers,
-            ownedZords = data.zords,
-        )
-    }
 
     val passSnapshot = remember(profile) {
         BattlePassCatalog.computeProgressSnapshot(profile)
@@ -172,16 +149,6 @@ fun CommandScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    CommandSquadTelemetryStrip(
-                        profile = profile,
-                        teamPower = teamPower,
-                        episodeNumber = currentEpisode.episodeNumber,
-                        episodeTitle = currentEpisode.title,
-                        squadRangers = squadRangers,
-                        compact = isCompactHeight,
-                        onDeployEpisode = { onLaunchMission(episodeMission) },
-                        onEditSquad = { onNavigateTab("roster") },
-                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -261,17 +228,6 @@ fun CommandScreen(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    // 1. Compact Command Status, Story Quick-Deploy & 6-Ranger Pixel Strip
-                    CommandSquadTelemetryStrip(
-                        profile = profile,
-                        teamPower = teamPower,
-                        episodeNumber = currentEpisode.episodeNumber,
-                        episodeTitle = currentEpisode.title,
-                        squadRangers = squadRangers,
-                        compact = isCompactHeight,
-                        onDeployEpisode = { onLaunchMission(episodeMission) },
-                        onEditSquad = { onNavigateTab("roster") },
-                    )
 
                     // 2. Current Events Panel (Featured Artwork, Ranger, Progress, Rewards & Reset)
                     HomeCurrentEventsPanel(
@@ -344,125 +300,6 @@ fun CommandScreen(
     }
 }
 
-@Composable
-private fun CommandSquadTelemetryStrip(
-    profile: PlayerProfile,
-    teamPower: Int,
-    episodeNumber: Int,
-    episodeTitle: String,
-    squadRangers: List<com.example.model.RangerDef>,
-    compact: Boolean,
-    onDeployEpisode: () -> Unit,
-    onEditSquad: () -> Unit,
-) {
-    ArcadePixelPanel(
-        borderColor = ArcadeNeonGold.copy(alpha = 0.85f),
-        backgroundColor = ArcadePanelDeep.copy(alpha = 0.92f),
-        showCornerRivets = false,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("command_center_live_console"),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = if (compact) 5.dp else 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            // Active Squad Mini HD Pixel Portraits (clickable to edit 6v6 squad)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClick = onEditSquad)
-                    .testTag("home_edit_squad_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Text(
-                            text = "LV.${profile.level} ${profile.callsign.uppercase()}",
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        ArcadePixelBadge(
-                            text = "PWR $teamPower",
-                            accent = ArcadeNeonGold,
-                            fontSize = 8.sp,
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        squadRangers.forEach { ranger ->
-                            val equippedSuit = BattlePassCatalog.equippedSuitForRanger(profile, ranger.id)
-                            RangerPortraitThumbnail(
-                                rangerId = ranger.id,
-                                rangerName = ranger.name,
-                                accentColor = equippedSuit?.trimAccent ?: ranger.color,
-                                size = if (compact) 24.dp else 28.dp,
-                                suitFormId = equippedSuit?.id,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Story Episode Quick-Deploy Arcade Button (>= 48dp touch height)
-            Surface(
-                onClick = onDeployEpisode,
-                color = RangerCrimson,
-                border = BorderStroke(1.5.dp, ArcadeNeonGold),
-                shape = ArcadePixelShapeSmall,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("deploy_story_episode_button"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Deploy to Episode $episodeNumber: $episodeTitle",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Column {
-                        Text(
-                            text = "EP.$episodeNumber",
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = "DEPLOY",
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = ArcadeNeonGold,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun HomeCurrentEventsPanel(

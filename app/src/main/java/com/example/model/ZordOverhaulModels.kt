@@ -6,52 +6,52 @@ import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
-import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
- * Rock-Paper-Scissors Tactical Behavior System for Zord & Megazord combat.
- * ASSAULT > DISRUPT > GUARD > ASSAULT.
+ * Tactical Move Classification System for Zord & Megazord combat.
+ * Quick defeats Heavy, Heavy defeats Guard, Guard defeats Quick.
+ * Matching classifications yield a Neutral clash.
  */
-enum class ZordCombatBehavior(
+enum class ZordMoveClassification(
     val label: String,
     val shortLabel: String,
     val countersLabel: String,
     val accentColor: Color,
     val summary: String,
 ) {
-    ASSAULT(
-        label = "Assault",
-        shortLabel = "ASL",
-        countersLabel = "Counters Disrupt",
+    QUICK(
+        label = "Quick",
+        shortLabel = "QCK",
+        countersLabel = "Defeats Heavy",
+        accentColor = CyberCyan,
+        summary = "High-tempo intercept strikes that outspeed Heavy maneuvers; countered by Guard.",
+    ),
+    HEAVY(
+        label = "Heavy",
+        shortLabel = "HVY",
+        countersLabel = "Defeats Guard",
         accentColor = RangerCrimson,
-        summary = "Aggressive frontal pressure & stagger impact. Beats Disrupt; countered by Guard.",
+        summary = "High-impact blows and artillery salvos that shatter Guard postures; outpaced by Quick.",
     ),
     GUARD(
         label = "Guard",
         shortLabel = "GRD",
-        countersLabel = "Counters Assault",
-        accentColor = CyberCyan,
-        summary = "Armored bracing, deflection & component protection. Beats Assault; countered by Disrupt.",
-    ),
-    DISRUPT(
-        label = "Disrupt",
-        shortLabel = "DSR",
-        countersLabel = "Counters Guard",
-        accentColor = ShadowViolet,
-        summary = "Precision disabling, armor breach & energy disruption. Beats Guard; countered by Assault.",
+        countersLabel = "Defeats Quick",
+        accentColor = MorphinGold,
+        summary = "Armored bracing, clamps, and shield counters that punish Quick rushes; broken by Heavy.",
     );
 
-    fun counters(other: ZordCombatBehavior): Boolean = when (this) {
-        ASSAULT -> other == DISRUPT
-        DISRUPT -> other == GUARD
-        GUARD -> other == ASSAULT
+    fun defeats(other: ZordMoveClassification): Boolean = when (this) {
+        QUICK -> other == HEAVY
+        HEAVY -> other == GUARD
+        GUARD -> other == QUICK
     }
 }
 
-enum class BehaviorMatchupOutcome(
+enum class ZordMatchupOutcome(
     val label: String,
     val shortBadge: String,
     val damageMultiplier: Float,
@@ -62,546 +62,878 @@ enum class BehaviorMatchupOutcome(
     val accentColor: Color,
 ) {
     ADVANTAGE(
-        label = "Counter Advantage",
-        shortBadge = "ADVANTAGE",
-        damageMultiplier = 1.32f,
-        staggerGain = 34,
-        energyGainBonus = 14,
-        incomingDamageMultiplier = 0.78f,
+        label = "Advantage",
+        shortBadge = "ADV",
+        damageMultiplier = 1.26f,
+        staggerGain = 30,
+        energyGainBonus = 12,
+        incomingDamageMultiplier = 0.80f,
         componentStressRisk = 0,
         accentColor = DragonEmerald,
     ),
     NEUTRAL(
-        label = "Even Matchup",
-        shortBadge = "NEUTRAL",
+        label = "Neutral Clash",
+        shortBadge = "EVEN",
         damageMultiplier = 1.00f,
-        staggerGain = 18,
+        staggerGain = 16,
         energyGainBonus = 6,
         incomingDamageMultiplier = 1.00f,
         componentStressRisk = 1,
         accentColor = MorphinGold,
     ),
     DISADVANTAGE(
-        label = "Countered Stance",
-        shortBadge = "DISADVANTAGE",
-        damageMultiplier = 0.76f,
+        label = "Countered",
+        shortBadge = "WEAK",
+        damageMultiplier = 0.78f,
         staggerGain = 8,
         energyGainBonus = 0,
-        incomingDamageMultiplier = 1.24f,
+        incomingDamageMultiplier = 1.22f,
         componentStressRisk = 2,
         accentColor = DangerRed,
     ),
 }
 
-object ZordBehaviorMatrix {
+object ZordMatchupEngine {
     fun evaluate(
-        playerBehavior: ZordCombatBehavior,
-        enemyBehavior: ZordCombatBehavior,
-    ): BehaviorMatchupOutcome = when {
-        playerBehavior.counters(enemyBehavior) -> BehaviorMatchupOutcome.ADVANTAGE
-        enemyBehavior.counters(playerBehavior) -> BehaviorMatchupOutcome.DISADVANTAGE
-        else -> BehaviorMatchupOutcome.NEUTRAL
-    }
-
-    /**
-     * Picks an enemy's deterministic next telegraphed behavior so players can read
-     * the telegraph and respond tactically.
-     */
-    fun nextEnemyBehavior(
-        enemyId: String,
-        turnNumber: Int,
-        difficulty: StoryDifficulty,
-    ): ZordCombatBehavior {
-        val hash = enemyId.hashCode().let { if (it == Int.MIN_VALUE) 0 else kotlin.math.abs(it) }
-        val pattern = when {
-            "serpentera" in enemyId.lowercase() || "drakkon" in enemyId.lowercase() ->
-                listOf(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.DISRUPT, ZordCombatBehavior.ASSAULT, ZordCombatBehavior.GUARD)
-            "cyclopsis" in enemyId.lowercase() || "omni" in enemyId.lowercase() ->
-                listOf(ZordCombatBehavior.GUARD, ZordCombatBehavior.DISRUPT, ZordCombatBehavior.ASSAULT)
-            "goldar" in enemyId.lowercase() ->
-                listOf(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.GUARD, ZordCombatBehavior.DISRUPT)
-            difficulty == StoryDifficulty.NIGHTMARE ->
-                listOf(ZordCombatBehavior.DISRUPT, ZordCombatBehavior.GUARD, ZordCombatBehavior.ASSAULT)
-            else ->
-                listOf(ZordCombatBehavior.ASSAULT, ZordCombatBehavior.GUARD, ZordCombatBehavior.DISRUPT)
-        }
-        return pattern[(turnNumber + hash) % pattern.size]
+        playerClass: ZordMoveClassification,
+        enemyClass: ZordMoveClassification,
+    ): ZordMatchupOutcome = when {
+        playerClass.defeats(enemyClass) -> ZordMatchupOutcome.ADVANTAGE
+        enemyClass.defeats(playerClass) -> ZordMatchupOutcome.DISADVANTAGE
+        else -> ZordMatchupOutcome.NEUTRAL
     }
 }
 
 /**
- * Dedicated 4-category action menu reserved exclusively for combined Megazords & Rank-100 Combos.
+ * Legacy-compatible role buckets for Megazords (4 moves) and Individual Zords (3 moves).
  */
 enum class MegazordActionCategory(
+    val actionKey: String,
     val label: String,
     val shortLabel: String,
     val energyCost: Int,
     val baseEnergyGain: Int,
     val accentColor: Color,
 ) {
-    PHYSICAL_ATTACK("Physical Attack", "PHYSICAL", energyCost = 0, baseEnergyGain = 24, accentColor = DragonEmerald),
-    SPECIAL_ATTACK("Special Attack", "SPECIAL", energyCost = 45, baseEnergyGain = 0, accentColor = RangerCrimson),
-    DEFENSE("Defense Systems", "DEFENSE", energyCost = 15, baseEnergyGain = 10, accentColor = CyberCyan),
-    FINISHER("Megazord Finisher", "FINISHER", energyCost = 100, baseEnergyGain = 0, accentColor = MorphinGold),
+    PHYSICAL_ATTACK("physical", "Physical Attack", "PHYSICAL", energyCost = 0, baseEnergyGain = 24, accentColor = DragonEmerald),
+    SPECIAL_ATTACK("special", "Special Attack", "SPECIAL", energyCost = 45, baseEnergyGain = 0, accentColor = RangerCrimson),
+    DEFENSE("defense", "Defense Systems", "DEFENSE", energyCost = 15, baseEnergyGain = 10, accentColor = CyberCyan),
+    FINISHER("finisher", "Megazord Finisher", "FINISHER", energyCost = 100, baseEnergyGain = 0, accentColor = MorphinGold),
 }
 
-data class IndividualZordAbilityDef(
+enum class ZordMoveSlotRole(val label: String, val accentColor: Color) {
+    STANDARD("Standard", DragonEmerald),
+    SPECIAL("Special", ShadowViolet),
+    DEFENSE("Defense", CyberCyan),
+    SIGNATURE("Signature", RangerCrimson),
+    FINISHER("Finisher", MorphinGold),
+}
+
+/**
+ * Unified Zord/Megazord move definition. Every move carries a mandatory [classification].
+ */
+data class ZordCombatMoveDef(
+    val actionKey: String,
     val name: String,
-    val isSignature: Boolean,
+    val role: ZordMoveSlotRole,
+    val classification: ZordMoveClassification,
+    val damageCategory: DamageCategory,
     val energyCost: Int,
     val baseEnergyGain: Int,
-    val multiplier: Float,
-    val inflictsBurn: Boolean = false,
-    val breaksGuard: Boolean = false,
-    val description: String,
-)
-
-data class MegazordCategoryMoveDef(
-    val category: MegazordActionCategory,
-    val name: String,
     val multiplier: Float,
     val shieldPercent: Float = 0f,
     val stabilizesComponent: Boolean = false,
     val inflictsBurn: Boolean = false,
     val breaksGuard: Boolean = false,
+    val armorPiercePct: Float = 0f,
     val description: String,
+    val megazordCategory: MegazordActionCategory? = null,
 )
 
 /**
- * Unified combat profile distinguishing Individual Zords (2 moves, 2/3 behaviors, 80 Energy Cap)
- * from Combined Megazords & Rank-100 Combinations (4-category menu, all 3 behaviors, 120 Energy Cap).
+ * Unified combat profile distinguishing Individual Zords (strictly 3 moves, 2 of 3 classifications, 80 EN Cap)
+ * from Combined Megazords & Rank-100 Combinations (strictly 4 moves, all 3 classifications, 120 EN Cap).
  */
 data class ZordCombatProfile(
     val zordId: String,
     val isMegazord: Boolean,
     val maxEnergy: Int,
-    val allowedBehaviors: Set<ZordCombatBehavior>,
-    val missingBehaviorReason: String?,
-    val specializationBehavior: ZordCombatBehavior?,
-    val individualMoves: List<IndividualZordAbilityDef>,
-    val megazordMoves: Map<MegazordActionCategory, MegazordCategoryMoveDef>,
+    val moves: List<ZordCombatMoveDef>,
+    val missingClassificationReason: String?,
 ) {
-    val defaultBehavior: ZordCombatBehavior
-        get() = specializationBehavior ?: allowedBehaviors.firstOrNull() ?: ZordCombatBehavior.ASSAULT
+    val availableClassifications: Set<ZordMoveClassification>
+        get() = moves.map { it.classification }.toSet()
+
+    val moveCount: Int
+        get() = moves.size
+
+    fun moveForActionKey(actionKey: String): ZordCombatMoveDef? {
+        val key = actionKey.lowercase()
+        return moves.find { it.actionKey.lowercase() == key }
+            ?: when (key) {
+                "move_0", "physical", "primary", "melee" -> moves.firstOrNull()
+                "move_1", "secondary" -> moves.getOrNull(1)
+                "move_2", "signature", "special", "beam" -> if (isMegazord) moves.getOrNull(1) else moves.getOrNull(2)
+                "move_3", "finisher" -> moves.lastOrNull()
+                "defense" -> moves.find { it.role == ZordMoveSlotRole.DEFENSE || it.megazordCategory == MegazordActionCategory.DEFENSE }
+                else -> moves.firstOrNull()
+            }
+    }
 }
 
 object ZordCombatReworkCatalog {
     const val INDIVIDUAL_ZORD_MAX_ENERGY = 80
     const val MEGAZORD_MAX_ENERGY = 120
 
-    private fun buildIndividual(
+    private fun individual(
         zordId: String,
-        behaviorA: ZordCombatBehavior,
-        behaviorB: ZordCombatBehavior,
         missingReason: String,
-        primaryName: String,
-        primaryDesc: String,
-        primaryMult: Float = 1.12f,
-        primaryBreaksGuard: Boolean = false,
-        signatureName: String,
-        signatureDesc: String,
-        signatureMult: Float = 2.08f,
-        signatureBurn: Boolean = true,
-        signatureBreaksGuard: Boolean = true,
+        move1: ZordCombatMoveDef,
+        move2: ZordCombatMoveDef,
+        move3: ZordCombatMoveDef,
     ): ZordCombatProfile = ZordCombatProfile(
         zordId = zordId,
         isMegazord = false,
         maxEnergy = INDIVIDUAL_ZORD_MAX_ENERGY,
-        allowedBehaviors = setOf(behaviorA, behaviorB),
-        missingBehaviorReason = missingReason,
-        specializationBehavior = null,
-        individualMoves = listOf(
-            IndividualZordAbilityDef(
-                name = primaryName,
-                isSignature = false,
-                energyCost = 0,
-                baseEnergyGain = 20,
-                multiplier = primaryMult,
-                breaksGuard = primaryBreaksGuard,
-                description = primaryDesc,
-            ),
-            IndividualZordAbilityDef(
-                name = signatureName,
-                isSignature = true,
-                energyCost = 40,
-                baseEnergyGain = 0,
-                multiplier = signatureMult,
-                inflictsBurn = signatureBurn,
-                breaksGuard = signatureBreaksGuard,
-                description = signatureDesc,
-            ),
-        ),
-        megazordMoves = emptyMap(),
+        moves = listOf(move1, move2, move3),
+        missingClassificationReason = missingReason,
     )
 
-    private fun buildMegazord(
+    private fun megazord(
         zordId: String,
-        specialization: ZordCombatBehavior,
-        physicalName: String,
-        physicalDesc: String,
-        physicalMult: Float,
-        specialName: String,
-        specialDesc: String,
-        specialMult: Float,
-        defenseName: String,
-        defenseDesc: String,
-        finisherName: String,
-        finisherDesc: String,
-        finisherMult: Float,
+        physClass: ZordMoveClassification,
+        physName: String,
+        physMult: Float,
+        physDesc: String,
+        specClass: ZordMoveClassification,
+        specName: String,
+        specMult: Float,
+        specDesc: String,
+        defClass: ZordMoveClassification,
+        defName: String,
+        defDesc: String,
+        finClass: ZordMoveClassification,
+        finName: String,
+        finMult: Float,
+        finDesc: String,
     ): ZordCombatProfile = ZordCombatProfile(
         zordId = zordId,
         isMegazord = true,
         maxEnergy = MEGAZORD_MAX_ENERGY,
-        allowedBehaviors = ZordCombatBehavior.entries.toSet(),
-        missingBehaviorReason = null,
-        specializationBehavior = specialization,
-        individualMoves = emptyList(),
-        megazordMoves = mapOf(
-            MegazordActionCategory.PHYSICAL_ATTACK to MegazordCategoryMoveDef(
-                category = MegazordActionCategory.PHYSICAL_ATTACK,
-                name = physicalName,
-                multiplier = physicalMult,
+        moves = listOf(
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                name = physName,
+                role = ZordMoveSlotRole.STANDARD,
+                classification = physClass,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.PHYSICAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain,
+                multiplier = physMult,
                 breaksGuard = true,
-                description = physicalDesc,
+                description = physDesc,
+                megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
             ),
-            MegazordActionCategory.SPECIAL_ATTACK to MegazordCategoryMoveDef(
-                category = MegazordActionCategory.SPECIAL_ATTACK,
-                name = specialName,
-                multiplier = specialMult,
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                name = specName,
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = specClass,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = MegazordActionCategory.SPECIAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.SPECIAL_ATTACK.baseEnergyGain,
+                multiplier = specMult,
                 inflictsBurn = true,
                 breaksGuard = true,
-                description = specialDesc,
+                armorPiercePct = 0.12f,
+                description = specDesc,
+                megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
             ),
-            MegazordActionCategory.DEFENSE to MegazordCategoryMoveDef(
-                category = MegazordActionCategory.DEFENSE,
-                name = defenseName,
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                name = defName,
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = defClass,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.DEFENSE.energyCost,
+                baseEnergyGain = MegazordActionCategory.DEFENSE.baseEnergyGain,
                 multiplier = 0.40f,
                 shieldPercent = 0.24f,
                 stabilizesComponent = true,
-                description = defenseDesc,
+                description = defDesc,
+                megazordCategory = MegazordActionCategory.DEFENSE,
             ),
-            MegazordActionCategory.FINISHER to MegazordCategoryMoveDef(
-                category = MegazordActionCategory.FINISHER,
-                name = finisherName,
-                multiplier = finisherMult,
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.FINISHER.actionKey,
+                name = finName,
+                role = ZordMoveSlotRole.FINISHER,
+                classification = finClass,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = MegazordActionCategory.FINISHER.energyCost,
+                baseEnergyGain = MegazordActionCategory.FINISHER.baseEnergyGain,
+                multiplier = finMult,
                 inflictsBurn = true,
                 breaksGuard = true,
-                description = finisherDesc,
+                armorPiercePct = 0.18f,
+                description = finDesc,
+                megazordCategory = MegazordActionCategory.FINISHER,
             ),
         ),
+        missingClassificationReason = null,
     )
 
     private val profiles: Map<String, ZordCombatProfile> = listOf(
-        // === 10 INDIVIDUAL ZORDS (Exactly 2 Offensive Moves, Exactly 2 of 3 Behaviors, Cap = 80 Energy) ===
-        buildIndividual(
+        // === 11 INDIVIDUAL ZORDS (Strictly 3 Moves, Strictly 2 of 3 Classifications, 80 EN Cap) ===
+        individual(
             zordId = "zord_white_falcon",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Guard: lightweight aerial avionics cannot lock into heavy ground fortification.",
-            primaryName = "Falcon Talon Swoop",
-            primaryDesc = "High-velocity diving talon strike backed by Ninja White Light.",
-            primaryMult = 1.15f,
-            primaryBreaksGuard = true,
-            signatureName = "Wingtip Dual-Missile Barrage",
-            signatureDesc = "Fires twin crimson wingtip missile pods in a searing strafing run.",
-            signatureMult = 2.15f,
+            missingReason = "Lacks Guard: lightweight aerial avionics cannot anchor into static heavy defense.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Falcon Talon Swoop",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.12f,
+                breaksGuard = true,
+                description = "High-velocity diving talon strike backed by Ninja White Light.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "White Feather Volley",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 18,
+                baseEnergyGain = 0,
+                multiplier = 1.54f,
+                description = "Rapid-fire wingtip micro-rockets shredding agile Kaiju flanks.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Wingtip Dual-Missile Barrage",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.14f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Unloads twin heavy crimson missile pods in a searing strafing run.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_dragonzord",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.GUARD,
-            missingReason = "Lacks Disrupt: heavy Godzilla-class dinosaur frame prioritizes brute assault and armored scales.",
-            primaryName = "Steel Drill Tail Slam",
-            primaryDesc = "Swings the armored drill tail to smash Kaiju stances.",
-            primaryMult = 1.16f,
-            primaryBreaksGuard = true,
-            signatureName = "Finger Missile Salvo",
-            signatureDesc = "Unleashes Dragonzord's iconic 10-tube finger missile detonation.",
-            signatureMult = 2.18f,
+            missingReason = "Lacks Quick: massive Godzilla-class chassis focuses on crushing power and armored scales.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Steel Drill Tail Slam",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.15f,
+                breaksGuard = true,
+                description = "Swings the armored drill tail to smash Kaiju stances.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Harbor Scale Aegis",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 16,
+                baseEnergyGain = 8,
+                multiplier = 0.44f,
+                shieldPercent = 0.20f,
+                stabilizesComponent = true,
+                description = "Hardens sub-aquatic scales (+20% Shield) and stabilizes the weakest system.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Finger Missile Salvo",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.16f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Unleashes Dragonzord's iconic 10-tube heavy finger missile detonation.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_crimson_beetle",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Guard: aggressive rhinoceros-beetle assault tank trades shield bracing for horn penetration.",
-            primaryName = "Crimson Horn Ram",
-            primaryDesc = "Rocket-boosted rhinoceros horn thrust piercing giant armor.",
-            primaryMult = 1.18f,
-            primaryBreaksGuard = true,
-            signatureName = "Twin Thunder Laser Overdrive",
-            signatureDesc = "Discharges dorsal crimson thunder cannons to overload enemy defenses.",
-            signatureMult = 2.22f,
+            missingReason = "Lacks Guard: aggressive rhinoceros-beetle striker sacrifices shield bracing for momentum.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Hexapod Horn Lunge",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.14f,
+                description = "Six-legged scarlet rush darting inside Kaiju reach.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Crimson Horn Ram",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 20,
+                baseEnergyGain = 0,
+                multiplier = 1.60f,
+                breaksGuard = true,
+                description = "Rocket-boosted rhinoceros horn thrust piercing giant armor.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Twin Thunder Laser Overdrive",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.20f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Discharges dorsal crimson thunder cannons to overload enemy defenses.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_navy_beetle",
-            behaviorA = ZordCombatBehavior.GUARD,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Assault: heavy stag-beetle artillery crawler excels at clamping and fortification rather than blitz charges.",
-            primaryName = "Navy Stag Pincer Clamp",
-            primaryDesc = "Crushes and locks target appendages with serrated gold mandibles.",
-            primaryMult = 1.12f,
-            primaryBreaksGuard = true,
-            signatureName = "Megavolt Dorsal Siege",
-            signatureDesc = "Fires dual cobalt lightning artillery salvoes from braced dorsal turrets.",
-            signatureMult = 2.14f,
+            missingReason = "Lacks Quick: heavy stag-beetle artillery tank favors clamping holds and siege barrages.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Navy Stag Pincer Clamp",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.10f,
+                shieldPercent = 0.10f,
+                breaksGuard = true,
+                description = "Locks target appendages with serrated gold mandibles while raising guard.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Cobalt Carapace Lock",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 16,
+                baseEnergyGain = 8,
+                multiplier = 0.42f,
+                shieldPercent = 0.22f,
+                stabilizesComponent = true,
+                description = "Seals dorsal navy elytra (+22% Shield) and cools stressed siege joints.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Megavolt Dorsal Siege",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.14f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Fires dual cobalt lightning artillery salvos from braced dorsal turrets.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_turbo_red_lightning",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
             missingReason = "Lacks Guard: streamlined hyper-speed sports chassis sacrifices heavy armor plating.",
-            primaryName = "Nitro Fender Drift",
-            primaryDesc = "Blistering high-speed ram off a redline Turbo drift.",
-            primaryMult = 1.15f,
-            primaryBreaksGuard = false,
-            signatureName = "Headlight Plasma Overdrive",
-            signatureDesc = "Twin headlamp plasma emitters fire blinding high-heat beams.",
-            signatureMult = 2.14f,
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Nitro Fender Drift",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.14f,
+                description = "Blistering high-speed ram off a redline Turbo drift.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Redline Exhaust Burst",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 18,
+                baseEnergyGain = 0,
+                multiplier = 1.52f,
+                description = "Searing twin-pipe thermal burst fired mid-slalom.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Headlight Plasma Overdrive",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.14f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Twin headlamp plasma emitters fire blinding high-heat beams.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_turbo_mountain_blaster",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.GUARD,
-            missingReason = "Lacks Disrupt: off-road 4x4 truck relies on bullbar impacts and rugged suspension.",
-            primaryName = "Bullbar 4x4 Crush",
-            primaryDesc = "Heavy cobalt truck bumper slam with all-terrain torque.",
-            primaryMult = 1.14f,
-            primaryBreaksGuard = true,
-            signatureName = "Siren Turret Seismic Volley",
-            signatureDesc = "Locks all-terrain brakes and unleashes roof siren cannon fire.",
-            signatureMult = 2.10f,
+            missingReason = "Lacks Quick: off-road 4x4 truck relies on bullbar impacts and rugged suspension bracing.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Bullbar 4x4 Crush",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.14f,
+                breaksGuard = true,
+                description = "Heavy cobalt truck bumper slam with all-terrain torque.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "All-Terrain Suspension Brace",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 16,
+                baseEnergyGain = 8,
+                multiplier = 0.40f,
+                shieldPercent = 0.20f,
+                stabilizesComponent = true,
+                description = "Locks 4x4 hydraulics (+20% Shield) and resets axle stress.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Siren Turret Seismic Volley",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.10f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Anchors all-terrain brakes and unleashes roof siren cannon fire.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_turbo_desert_thunder",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.GUARD,
-            missingReason = "Lacks Disrupt: heavy 6x6 armored siege rig focuses on durability and raw rail impact.",
-            primaryName = "6x6 Axle Plow",
-            primaryDesc = "Unstoppable emerald rescue rig ram through enemy lines.",
-            primaryMult = 1.13f,
-            primaryBreaksGuard = true,
-            signatureName = "Desert Rail Cannon Blast",
-            signatureDesc = "Roof-mounted heavy siege rail cannon scorches giant armor.",
-            signatureMult = 2.12f,
+            missingReason = "Lacks Quick: heavy 6x6 rescue rig focuses on defensive bulkheads and rail artillery.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "6x6 Axle Plow",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.12f,
+                shieldPercent = 0.10f,
+                breaksGuard = true,
+                description = "Unstoppable emerald rescue rig brace-ram through enemy lines.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Bulkhead Siege Ram",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 20,
+                baseEnergyGain = 0,
+                multiplier = 1.56f,
+                breaksGuard = true,
+                description = "High-tonnage armored bulkhead smash crushing defensive stances.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Desert Rail Cannon Blast",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 38,
+                baseEnergyGain = 0,
+                multiplier = 2.08f,
+                shieldPercent = 0.16f,
+                inflictsBurn = true,
+                description = "Braces armored chassis (+16% Shield) while firing the heavy siege rail cannon.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_turbo_dune_star",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Guard: open roll-cage desert rally buggy has minimal defensive bulk.",
-            primaryName = "Sandstorm Buggy Tackle",
-            primaryDesc = "Kicks up blinding desert grit in an agile flank impact.",
-            primaryMult = 1.14f,
-            primaryBreaksGuard = false,
-            signatureName = "Solar Foglight Flash-Beam",
-            signatureDesc = "Dazzling amber foglight array blinds and burns Kaiju optics.",
-            signatureMult = 2.12f,
+            missingReason = "Lacks Heavy: lightweight desert rally buggy trades raw crushing mass for speed and counters.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Sandstorm Buggy Tackle",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.14f,
+                description = "Kicks up blinding desert grit in an agile flank impact.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Roll-Cage Evasive Drift",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 15,
+                baseEnergyGain = 8,
+                multiplier = 0.45f,
+                shieldPercent = 0.18f,
+                stabilizesComponent = true,
+                description = "Duneslide deflection maneuver (+18% Shield) cooling turbine intakes.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Solar Foglight Flash-Beam",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.12f,
+                inflictsBurn = true,
+                description = "Dazzling amber foglight array blinds and sears Kaiju optics at speed.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_turbo_wind_chaser",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Guard: ultra-lightweight aero coupe relies on evasion and slipstream strikes.",
-            primaryName = "Slipstream Aero Clip",
-            primaryDesc = "Mach-speed rose coupe pass shearing target stabilizers.",
-            primaryMult = 1.15f,
-            primaryBreaksGuard = false,
-            signatureName = "Wind Chaser Sonic Pulse",
-            signatureDesc = "Releases focused twin-pylon aerodynamic shockwaves.",
-            signatureMult = 2.15f,
+            missingReason = "Lacks Heavy: ultra-lightweight aero coupe relies on slipstream blitzes and counter-guards.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Slipstream Aero Clip",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.14f,
+                description = "Mach-speed rose coupe pass shearing target stabilizers.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Twin-Pylon Wind Cutter",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 18,
+                baseEnergyGain = 0,
+                multiplier = 1.54f,
+                description = "Razor-thin aerodynamic blades sliced from twin rear spoilers.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Wind Chaser Sonic Pulse",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.10f,
+                shieldPercent = 0.15f,
+                breaksGuard = true,
+                description = "Generates a defensive sonic barrier (+15% Shield) before blasting shockwaves.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_robo_racer",
-            behaviorA = ZordCombatBehavior.GUARD,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Assault: law-enforcement containment protocols prioritize riot defense and disarming.",
-            primaryName = "Synergizer Shield Bash",
-            primaryDesc = "Riot-shield strike disrupting giant aggressor balance.",
-            primaryMult = 1.13f,
-            primaryBreaksGuard = true,
-            signatureName = "Robo Blaster Siren Verdict",
-            signatureDesc = "Fires an intergalactic containment beam from the oversized Robo Blaster.",
-            signatureMult = 2.16f,
+            missingReason = "Lacks Heavy: law-enforcement containment frame favors riot shielding and rapid verdict fire.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Synergizer Shield Bash",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.12f,
+                shieldPercent = 0.10f,
+                breaksGuard = true,
+                description = "Riot-shield strike disrupting giant aggressor balance.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Patrol Barrier Protocol",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 16,
+                baseEnergyGain = 8,
+                multiplier = 0.44f,
+                shieldPercent = 0.22f,
+                stabilizesComponent = true,
+                description = "Deploys Centurion riot barrier (+22% Shield) and steadies sirens.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Robo Blaster Siren Verdict",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.15f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Quick-draws the oversized Robo Blaster for an intergalactic verdict beam.",
+            ),
         ),
-        buildIndividual(
+        individual(
             zordId = "zord_samurai_star",
-            behaviorA = ZordCombatBehavior.ASSAULT,
-            behaviorB = ZordCombatBehavior.DISRUPT,
-            missingReason = "Lacks Guard: single-pilot transforming Samurai Star prioritizes aerial velocity and rotor disruption.",
-            primaryName = "Samurai Rotor Slash",
-            primaryDesc = "High-RPM emerald rotor blade strike slicing giant enemy plating.",
-            primaryMult = 1.16f,
-            primaryBreaksGuard = true,
-            signatureName = "Samurai Star Chopper Barrage",
-            signatureDesc = "Unleashes spinning shuriken-rotor fire and twin emerald nose lasers.",
-            signatureMult = 2.20f,
+            missingReason = "Lacks Guard: single-pilot transforming Samurai Star focuses on aerial velocity and rotor strikes.",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Samurai Rotor Slash",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.15f,
+                breaksGuard = true,
+                description = "High-RPM emerald rotor blade strike slicing giant enemy plating.",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Twin Nose Laser Dive",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 20,
+                baseEnergyGain = 0,
+                multiplier = 1.58f,
+                breaksGuard = true,
+                description = "Heavy diving laser bombardment transforming mid-flight.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Samurai Star Chopper Barrage",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.18f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Unleashes spinning shuriken-rotor fire and twin emerald nose lasers.",
+            ),
         ),
 
-        // === 6 BASE MEGAZORDS & 3 RANK-100 COMBINATIONS (All 3 Behaviors, 4-Category Menu, Cap = 120 Energy) ===
-        buildMegazord(
+        // === 11 MEGAZORDS & RANK-100 COMBINATIONS (Strictly 4 Moves, All 3 Classifications, 120 EN Cap) ===
+        megazord(
             zordId = "zord_dino_megazord",
-            specialization = ZordCombatBehavior.GUARD,
-            physicalName = "Mastodon Shield Bash",
-            physicalDesc = "Crushes enemy guard with heavy five-Zord momentum (+Energy by RPS).",
-            physicalMult = 1.24f,
-            specialName = "Tricera Cranial Superbeam",
-            specialDesc = "Twin cranial plasma cannons pierce armor and inflict Burn.",
-            specialMult = 2.10f,
-            defenseName = "Mastodon Fortress Brace",
-            defenseDesc = "Raises cryo-armored Mastodon Shield (+24% Shield & stabilizes stressed parts).",
-            finisherName = "Power Sword Final Slash",
-            finisherDesc = "Summons the Morphin lightning Power Sword to cleave giant Kaiju in two.",
-            finisherMult = 3.40f,
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Mastodon Shield Bash",
+            physMult = 1.24f,
+            physDesc = "Crushes enemy guard with heavy five-Zord momentum (+Energy by Clash).",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Tricera Cranial Superbeam",
+            specMult = 2.10f,
+            specDesc = "Twin rapid cranial plasma cannons pierce armor and inflict Burn.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Mastodon Fortress Brace",
+            defDesc = "Raises cryo-armored Mastodon Shield (+24% Shield & stabilizes stressed parts).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Power Sword Final Slash",
+            finMult = 3.40f,
+            finDesc = "Summons the Morphin lightning Power Sword to cleave giant Kaiju in two.",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_dragonzord_battle_mode",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Mastodon Twin-Fist Crush",
-            physicalDesc = "Four-Zord Mastodon gauntlets hammer Kaiju guard with emerald momentum.",
-            physicalMult = 1.29f,
-            specialName = "Dragon V-Chest Emerald Surge",
-            specialDesc = "Discharges concentrated emerald-gold energy from the sculpted Dragon breastplate.",
-            specialMult = 2.18f,
-            defenseName = "Dragon Z-Plate Fortress Stance",
-            defenseDesc = "Locks emerald thigh plates and Mastodon arms defensively (+24% Shield & cools core).",
-            finisherName = "Dragon Power Staff Impale!",
-            finisherDesc = "Wields the spinning Drill-Tail Power Staff to pierce and detonate giant adversaries!",
-            finisherMult = 3.56f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Mastodon Twin-Fist Crush",
+            physMult = 1.28f,
+            physDesc = "Four-Zord Mastodon gauntlets unleash rapid combo punches with emerald force.",
+            specClass = ZordMoveClassification.HEAVY,
+            specName = "Dragon V-Chest Emerald Surge",
+            specMult = 2.18f,
+            specDesc = "Discharges concentrated emerald-gold energy from the sculpted Dragon breastplate.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Dragon Z-Plate Fortress Stance",
+            defDesc = "Locks emerald thigh plates and Mastodon arms defensively (+24% Shield & cools core).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Dragon Power Staff Impale!",
+            finMult = 3.55f,
+            finDesc = "Wields the spinning Drill-Tail Power Staff to pierce and detonate giant adversaries!",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_thundersaurus",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Tricera Drill Charge",
-            physicalDesc = "High-torque spinning drill ram through Kaiju defenses.",
-            physicalMult = 1.28f,
-            specialName = "Tyranno Flame Cannon",
-            specialDesc = "Superheated Dino Gem furnace blast inflicting severe Burn.",
-            specialMult = 2.16f,
-            defenseName = "Ankylosaur Armor Lock",
-            defenseDesc = "Braces armored Dino plating (+24% Shield & component cooling).",
-            finisherName = "Dino Drill Extinction!",
-            finisherDesc = "Full-throttle spinning Tyranno Drill finisher shattering giant hulls.",
-            finisherMult = 3.45f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Tricera Drill Charge",
+            physMult = 1.27f,
+            physDesc = "High-RPM spinning drill dash striking before the Kaiju settles.",
+            specClass = ZordMoveClassification.HEAVY,
+            specName = "Tyranno Flame Cannon",
+            specMult = 2.16f,
+            specDesc = "Superheated Dino Gem furnace blast inflicting severe Burn.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Ankylosaur Armor Lock",
+            defDesc = "Braces armored Dino plating (+24% Shield & component cooling).",
+            finClass = ZordMoveClassification.QUICK,
+            finName = "Dino Drill Extinction!",
+            finMult = 3.45f,
+            finDesc = "Full-throttle supersonic Tyranno Drill blitz shattering giant hulls.",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_delta_squad",
-            specialization = ZordCombatBehavior.DISRUPT,
-            physicalName = "Cyber Cuffs Grapple",
-            physicalDesc = "Precision SWAT containment slam disrupting enemy stance.",
-            physicalMult = 1.22f,
-            specialName = "Delta Judgment Blaster",
-            specialDesc = "Hyper-focused orbital judgment laser barrage.",
-            specialMult = 2.14f,
-            defenseName = "S.P.D. Hardlight Barrier",
-            defenseDesc = "Projects tactical containment shielding (+24% Shield & resets system stress).",
-            finisherName = "SWAT Containment Verdict!",
-            finisherDesc = "Twin Delta Runner hyper-cannons execute maximum orbital containment.",
-            finisherMult = 3.42f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Cyber Cuffs Grapple",
+            physMult = 1.22f,
+            physDesc = "Precision SWAT containment snap intercepting hostile rushes.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Delta Judgment Blaster",
+            specMult = 2.14f,
+            specDesc = "Rapid-cycle orbital judgment laser salvo.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "S.P.D. Hardlight Barrier",
+            defDesc = "Projects tactical containment shielding (+24% Shield & resets system stress).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "SWAT Containment Verdict!",
+            finMult = 3.42f,
+            finDesc = "Twin Delta Runner hyper-cannons execute maximum heavy orbital containment.",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_solaris_titan",
-            specialization = ZordCombatBehavior.GUARD,
-            physicalName = "Locomotive Steam Ram",
-            physicalDesc = "Arcane iron boiler charge crushing Kaiju armor.",
-            physicalMult = 1.24f,
-            specialName = "Solar Furnace Runic Burst",
-            specialDesc = "Channeling Briarwood runes into an arcane thermal beam.",
-            specialMult = 2.16f,
-            defenseName = "Rune-Ward Cowcatcher",
-            defenseDesc = "Inscribes golden Mystic seals (+24% Shield & stabilizes stressed conduits).",
-            finisherName = "Ancient Mystic Solar Flare!",
-            finisherDesc = "Ignites all five Mystic Runes into a blinding solar supernova.",
-            finisherMult = 3.46f,
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Locomotive Steam Ram",
+            physMult = 1.24f,
+            physDesc = "Arcane iron boiler charge crushing Kaiju armor.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Solar Furnace Runic Burst",
+            specMult = 2.16f,
+            specDesc = "Snap-channels Briarwood runes into an arcane thermal beam.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Rune-Ward Cowcatcher",
+            defDesc = "Inscribes golden Mystic seals (+24% Shield & stabilizes stressed conduits).",
+            finClass = ZordMoveClassification.GUARD,
+            finName = "Ancient Mystic Solar Flare!",
+            finMult = 3.46f,
+            finDesc = "Anchors all five Mystic Runes into a counter-solar supernova.",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_shogun_megazord",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Five-Clan Iron Gauntlet",
-            physicalDesc = "Heavy Aquitian samurai strike shattering enemy defenses.",
-            physicalMult = 1.28f,
-            specialName = "Five-Shogunzord Volley",
-            specialDesc = "Synchronized elemental plasma fire across all five Shogunzords.",
-            specialMult = 2.18f,
-            defenseName = "Samurai Fortress Stance",
-            defenseDesc = "Locks crane and wolf pauldrons defensively (+24% Shield & steadies frame).",
-            finisherName = "Shogun Fire Saber Judgment!",
-            finisherDesc = "Blazing crimson-gold Shogun Fire Saber cleaves titanic adversaries.",
-            finisherMult = 3.55f,
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Five-Clan Iron Gauntlet",
+            physMult = 1.28f,
+            physDesc = "Heavy Aquitian samurai strike shattering enemy defenses.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Five-Shogunzord Volley",
+            specMult = 2.18f,
+            specDesc = "Synchronized rapid elemental plasma fire across all five Shogunzords.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Samurai Fortress Stance",
+            defDesc = "Locks crane and wolf pauldrons defensively (+24% Shield & steadies frame).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Shogun Fire Saber Judgment!",
+            finMult = 3.55f,
+            finDesc = "Blazing crimson-gold Shogun Fire Saber cleaves titanic adversaries.",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_turbo_megazord",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Turbo Tire Shield Bash",
-            physicalDesc = "Five-Turbo combined kinetic slam shattering Kaiju stance.",
-            physicalMult = 1.30f,
-            specialName = "Turbo Headlight Superbeam",
-            specialDesc = "All five Turbozord headlights discharge synchronized plasma beams.",
-            specialMult = 2.22f,
-            defenseName = "Gyro Tire Shield Guard",
-            defenseDesc = "Spins the Turbo Tire Shield at Mach RPM (+24% Shield & cools Turbo drive).",
-            finisherName = "Turbo Megazord Spinout!",
-            finisherDesc = "Executes the legendary 360-degree high-speed Turbo Saber Spinout!",
-            finisherMult = 3.60f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Turbo Tire Shield Bash",
+            physMult = 1.28f,
+            physDesc = "High-speed Five-Turbo kinetic rush seizing tempo.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Turbo Headlight Superbeam",
+            specMult = 2.20f,
+            specDesc = "All five Turbozord headlights discharge synchronized plasma beams.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Gyro Tire Shield Guard",
+            defDesc = "Spins the Turbo Tire Shield at Mach RPM (+24% Shield & cools Turbo drive).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Turbo Megazord Spinout!",
+            finMult = 3.58f,
+            finDesc = "Executes the legendary 360-degree high-impact Turbo Saber Spinout!",
         ),
-        buildMegazord(
+        megazord(
             zordId = "zord_auric_giant",
-            specialization = ZordCombatBehavior.GUARD,
-            physicalName = "Colossal Majin Saber Cleave",
-            physicalDesc = "Titanic downward slash with the golden-hilted Sword of Auric.",
-            physicalMult = 1.28f,
-            specialName = "Crimson Chest Orb Solar Ray",
-            specialDesc = "Channels concentrated ancient crimson-gold energy from Auric's chest orb.",
-            specialMult = 2.20f,
-            defenseName = "Rigid Tiki Mantle Bulwark",
-            defenseDesc = "Anchors his golden-edged Tiki stone mantle (+24% Shield & restores focus).",
-            finisherName = "Key of Auric: Conqueror's Judgment!",
-            finisherDesc = "Summons colossal golden light through the Sword of Auric to cleave evil!",
-            finisherMult = 3.58f,
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Colossal Majin Saber Cleave",
+            physMult = 1.28f,
+            physDesc = "Titanic downward slash with the golden-hilted Sword of Auric.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Crimson Chest Orb Solar Ray",
+            specMult = 2.20f,
+            specDesc = "Swiftly fires ancient crimson-gold energy from Auric's chest orb.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Rigid Tiki Mantle Bulwark",
+            defDesc = "Anchors his golden-edged Tiki stone mantle (+24% Shield & restores focus).",
+            finClass = ZordMoveClassification.GUARD,
+            finName = "Key of Auric: Conqueror's Judgment!",
+            finMult = 3.56f,
+            finDesc = "Channels colossal sentinel counter-light through the Sword of Auric!",
         ),
-        buildMegazord(
+        megazord(
             zordId = "combo_mega_dragonzord",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Dragon-Tyranno Cleave",
-            physicalDesc = "Combined six-Zord armored fist and drill tail impact.",
-            physicalMult = 1.34f,
-            specialName = "Dragon Chest & Mastodon Surge",
-            specialDesc = "Twin Dragon shoulder cannons ignite alongside Mastodon cryo beams.",
-            specialMult = 2.28f,
-            defenseName = "Six-Coin Dragon V-Aegis",
-            defenseDesc = "Supercharges the golden Dragon Shield harness (+24% Shield & cools core).",
-            finisherName = "Mega Dragonzord Energy Sphere!",
-            finisherDesc = "Fuses all six Power Coins into a colossal emerald-gold plasma detonation!",
-            finisherMult = 3.70f,
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Dragon-Tyranno Cleave",
+            physMult = 1.32f,
+            physDesc = "Combined six-Zord armored fist and drill tail impact.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Dragon Chest & Mastodon Surge",
+            specMult = 2.26f,
+            specDesc = "Twin Dragon shoulder cannons fire rapid salvos alongside Mastodon cryo beams.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Six-Coin Dragon V-Aegis",
+            defDesc = "Supercharges the golden Dragon Shield harness (+24% Shield & cools core).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Mega Dragonzord Energy Sphere!",
+            finMult = 3.68f,
+            finDesc = "Fuses all six Power Coins into a colossal emerald-gold plasma detonation!",
         ),
-        buildMegazord(
+        megazord(
             zordId = "combo_shogun_megafalconzord",
-            specialization = ZordCombatBehavior.DISRUPT,
-            physicalName = "Falcon-Shogun Aerial Dive",
-            physicalDesc = "Supersonic winged samurai dive breaking Titan armor.",
-            physicalMult = 1.34f,
-            specialName = "Wingtip Barrage & Fire Volley",
-            specialDesc = "White Falcon wingtip missiles unite with Shogun plasma canons.",
-            specialMult = 2.30f,
-            defenseName = "White Wing Samurai Guard",
-            defenseDesc = "Folds radiant pinions forward (+24% Shield & stabilizes flight thrusters).",
-            finisherName = "Blazing Falcon Fire Saber!",
-            finisherDesc = "Rises on blazing white wings and descends with an incandescent Fire Saber!",
-            finisherMult = 3.75f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Falcon-Shogun Aerial Dive",
+            physMult = 1.32f,
+            physDesc = "Supersonic winged samurai dive breaking Titan tempo.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Wingtip Barrage & Fire Volley",
+            specMult = 2.28f,
+            specDesc = "White Falcon wingtip missiles unite with Shogun plasma cannons.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "White Wing Samurai Guard",
+            defDesc = "Folds radiant pinions forward (+24% Shield & stabilizes flight thrusters).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Blazing Falcon Fire Saber!",
+            finMult = 3.72f,
+            finDesc = "Rises on blazing white wings and descends with an incandescent Fire Saber!",
         ),
-        buildMegazord(
+        megazord(
             zordId = "combo_ninja_thunder_megazord",
-            specialization = ZordCombatBehavior.ASSAULT,
-            physicalName = "Thunder Horn Crusher",
-            physicalDesc = "Armored twin-beetle horned charge shattering Kaiju guard.",
-            physicalMult = 1.35f,
-            specialName = "Twin Beetle Megavolt Barrage",
-            specialDesc = "Crimson and navy shoulder cannons fire synchronized megavolt beams.",
-            specialMult = 2.32f,
-            defenseName = "Stag Pincer Carapace Lock",
-            defenseDesc = "Interlocks crimson horn and navy mandibles (+24% Shield & resets circuits).",
-            finisherName = "Thunder Storm Beetle Cleave!",
-            finisherDesc = "Ignites the central Thunder Power Sphere for a twin-beetle lightning finisher!",
-            finisherMult = 3.78f,
+            physClass = ZordMoveClassification.QUICK,
+            physName = "Thunder Horn Crusher",
+            physMult = 1.33f,
+            physDesc = "Blitz twin-beetle horned charge shattering Kaiju timing.",
+            specClass = ZordMoveClassification.HEAVY,
+            specName = "Twin Beetle Megavolt Barrage",
+            specMult = 2.30f,
+            specDesc = "Crimson and navy shoulder cannons fire synchronized megavolt blasts.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Stag Pincer Carapace Lock",
+            defDesc = "Interlocks crimson horn and navy mandibles (+24% Shield & resets circuits).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Thunder Storm Beetle Cleave!",
+            finMult = 3.75f,
+            finDesc = "Ignites the central Thunder Power Sphere for a twin-beetle lightning finisher!",
         ),
     ).associateBy { it.zordId }
 
@@ -609,6 +941,77 @@ object ZordCombatReworkCatalog {
         profiles[zordId] ?: profiles.getValue("zord_dino_megazord")
 
     fun allProfiles(): List<ZordCombatProfile> = profiles.values.toList()
+}
+
+// ============================================================================================
+// HIDDEN ENEMY ZORD / KAIJU MOVES (NEVER TELEGRAPHED IN ADVANCE)
+// ============================================================================================
+
+data class EnemyZordMoveDef(
+    val id: String,
+    val name: String,
+    val classification: ZordMoveClassification,
+    val multiplier: Float,
+    val inflictsStatus: StatusEffectType? = null,
+    val description: String,
+)
+
+object EnemyZordCombatCatalog {
+    private val serpenteraMoves = listOf(
+        EnemyZordMoveDef("serp_tail_sweep", "Zeddian Tail Sweep", ZordMoveClassification.QUICK, 1.00f, null, "Supersonic dragon tail whip sweeping giant targets."),
+        EnemyZordMoveDef("serp_plasma_roar", "Serpentera Dark Breath", ZordMoveClassification.HEAVY, 1.12f, StatusEffectType.BURN, "Colossal crimson plasma beam scorching Megazord armor."),
+        EnemyZordMoveDef("serp_scale_bulwark", "Imperial Scale Counter", ZordMoveClassification.GUARD, 0.96f, StatusEffectType.ARMOR_BREAK, "Fortified obsidian scales punishing reckless rushes."),
+        EnemyZordMoveDef("serp_eclipse_crush", "Eclipse ClawRend", ZordMoveClassification.HEAVY, 1.14f, StatusEffectType.WEAKEN, "Crushing dragon talon slam disrupting reactor alignment."),
+    )
+
+    private val goldarGiantMoves = listOf(
+        EnemyZordMoveDef("gold_wing_slash", "Golden Wing Dive", ZordMoveClassification.QUICK, 0.98f, null, "Winged golden blitz across the city skyline."),
+        EnemyZordMoveDef("gold_greatsword", "Colossal Goldar Cleave", ZordMoveClassification.HEAVY, 1.10f, StatusEffectType.ARMOR_BREAK, "Massive downward greatsword strike shattering shields."),
+        EnemyZordMoveDef("gold_armor_parry", "Manticore Wing Guard", ZordMoveClassification.GUARD, 0.94f, null, "Defensive golden wing parry countering quick assaults."),
+    )
+
+    private val cyclopsisMoves = listOf(
+        EnemyZordMoveDef("cyc_laser_lock", "Cyclops Optic Volley", ZordMoveClassification.QUICK, 1.00f, StatusEffectType.ACCURACY_DOWN, "Rapid target-tracking war machine lasers."),
+        EnemyZordMoveDef("cyc_war_slam", "War Zord Siege Crush", ZordMoveClassification.HEAVY, 1.10f, StatusEffectType.BURN, "Heavy armored war-mech shoulder smash."),
+        EnemyZordMoveDef("cyc_adaptive_plate", "Adaptive War Shield", ZordMoveClassification.GUARD, 0.96f, null, "Reinforced Cyclopsis plating bracing against blitzes."),
+        EnemyZordMoveDef("cyc_disrupt_pulse", "Overload Shockwave", ZordMoveClassification.QUICK, 1.04f, StatusEffectType.ENERGY_DISRUPTION, "Electromagnetic war pulse interfering with reactors."),
+    )
+
+    private val genericKaijuMoves = listOf(
+        EnemyZordMoveDef("kaiju_claw_rush", "Feral Kaiju Rush", ZordMoveClassification.QUICK, 0.98f, null, "Sudden monstrous claw swipe."),
+        EnemyZordMoveDef("kaiju_titan_slam", "Seismic Stomp Slam", ZordMoveClassification.HEAVY, 1.08f, StatusEffectType.BURN, "Earth-shaking giant slam shattering static defenses."),
+        EnemyZordMoveDef("kaiju_carapace_brace", "Spined Carapace Counter", ZordMoveClassification.GUARD, 0.95f, StatusEffectType.WEAKEN, "Bristling defensive stance punishing hurried strikes."),
+    )
+
+    fun movePoolForEnemy(enemyId: String, enemyName: String): List<EnemyZordMoveDef> {
+        val key = "${enemyId.lowercase()} ${enemyName.lowercase()}"
+        return when {
+            "serpentera" in key || "drakkon" in key || "raid" in key -> serpenteraMoves
+            "cyclopsis" in key || "omni" in key || "megazord" in key -> cyclopsisMoves
+            "goldar" in key || "scorpina" in key -> goldarGiantMoves
+            else -> genericKaijuMoves
+        }
+    }
+
+    /**
+     * Selects an enemy move STRICTLY at resolution time (never revealed before the player commits).
+     */
+    fun pickMoveForResolution(
+        enemyId: String,
+        enemyName: String,
+        turnNumber: Int,
+        difficulty: StoryDifficulty,
+        lastEnemyMoveId: String? = null,
+    ): EnemyZordMoveDef {
+        val pool = movePoolForEnemy(enemyId, enemyName)
+        val filtered = pool.filterNot { it.id == lastEnemyMoveId }.ifEmpty { pool }
+        val seed = abs(enemyId.hashCode()) + turnNumber * 17 + difficulty.ordinal * 31
+        return if (difficulty == StoryDifficulty.NORMAL && filtered.size > 1) {
+            filtered[(seed + (0..filtered.lastIndex).random()) % filtered.size]
+        } else {
+            filtered.random()
+        }
+    }
 }
 
 // ============================================================================================
@@ -681,8 +1084,66 @@ data class BattleComponentState(
         }
 }
 
+data class ZordComponentImpairmentSummary(
+    val attackMultiplier: Float = 1.0f,
+    val energyGainMultiplier: Float = 1.0f,
+    val incomingDamageMultiplier: Float = 1.0f,
+    val staggerMultiplier: Float = 1.0f,
+    val defenseShieldScale: Float = 1.0f,
+    val activePenaltySummaries: List<String> = emptyList(),
+)
+
 object ZordComponentCatalog {
     const val MAX_COMPONENT_LEVEL = 15
+
+    fun evaluateImpairments(components: List<BattleComponentState>): ZordComponentImpairmentSummary {
+        if (components.isEmpty()) return ZordComponentImpairmentSummary()
+        var attackMult = 1.0f
+        var energyMult = 1.0f
+        var incomingMult = 1.0f
+        var staggerMult = 1.0f
+        var shieldMult = 1.0f
+        val penalties = mutableListOf<String>()
+
+        components.forEach { comp ->
+            val cond = comp.condition
+            if (cond == ComponentCondition.NOMINAL) return@forEach
+            when (comp.visualCategory) {
+                ZordComponentVisualCategory.WEAPON_SYSTEM -> {
+                    val delta = if (cond == ComponentCondition.IMPAIRED) -0.22f else -0.09f
+                    attackMult = (attackMult + delta).coerceAtLeast(0.68f)
+                    penalties += "${comp.name} (${comp.integrity}%): ${(delta * 100).toInt()}% Zord Attack"
+                }
+                ZordComponentVisualCategory.ENGINE_REACTOR -> {
+                    val delta = if (cond == ComponentCondition.IMPAIRED) -0.35f else -0.15f
+                    energyMult = (energyMult + delta).coerceAtLeast(0.50f)
+                    penalties += "${comp.name} (${comp.integrity}%): ${(delta * 100).toInt()}% Reactor EN Gain"
+                }
+                ZordComponentVisualCategory.CHASSIS_ARMOR -> {
+                    val incDelta = if (cond == ComponentCondition.IMPAIRED) 0.24f else 0.10f
+                    val shieldDelta = if (cond == ComponentCondition.IMPAIRED) -0.26f else -0.12f
+                    incomingMult = (incomingMult + incDelta).coerceAtMost(1.38f)
+                    shieldMult = (shieldMult + shieldDelta).coerceAtLeast(0.65f)
+                    penalties += "${comp.name} (${comp.integrity}%): +${(incDelta * 100).toInt()}% DMG Taken / ${(shieldDelta * 100).toInt()}% Shield"
+                }
+                ZordComponentVisualCategory.PROPULSION_WINGS,
+                ZordComponentVisualCategory.WHEELS_MOBILITY,
+                ZordComponentVisualCategory.OPTICS_SENSOR -> {
+                    val stagDelta = if (cond == ComponentCondition.IMPAIRED) -0.28f else -0.12f
+                    staggerMult = (staggerMult + stagDelta).coerceAtLeast(0.60f)
+                    penalties += "${comp.name} (${comp.integrity}%): ${(stagDelta * 100).toInt()}% Boss Stagger"
+                }
+            }
+        }
+        return ZordComponentImpairmentSummary(
+            attackMultiplier = attackMult,
+            energyGainMultiplier = energyMult,
+            incomingDamageMultiplier = incomingMult,
+            staggerMultiplier = staggerMult,
+            defenseShieldScale = shieldMult,
+            activePenaltySummaries = penalties,
+        )
+    }
 
     private fun comp(
         zordId: String,
@@ -861,9 +1322,6 @@ object ZordComponentCatalog {
         return ZordComponentStatTotals(hp = hp, atk = atk, def = def, spd = spd)
     }
 
-    /**
-     * Computes exact upgrade costs using ONLY Power Coins, Upgrade Cores, and the 4 existing Zord materials (X, Y, Z, X_A).
-     */
     fun previewComponentUpgrade(
         zordId: String,
         componentId: String,
@@ -943,22 +1401,14 @@ data class ZordArenaHazardDef(
 )
 
 object ZordArenaHazardCatalog {
-    /**
-     * CRITICAL RULE:
-     * - [StoryDifficulty.NORMAL] MUST ALWAYS have ZERO strategic environmental hazards (`emptyList()`).
-     *   Visual arena destruction still appears dynamically, without affecting stats/damage/mechanics.
-     * - [StoryDifficulty.HARD]: Limited single hazard with clear telegraph.
-     * - [StoryDifficulty.EXPERT]: Frequent hazard + Interactive Grid Coolant Pylon object.
-     * - [StoryDifficulty.NIGHTMARE]: Advanced hazard combos + Orbital Relay Generator.
-     */
     fun hazardsForDifficulty(difficulty: StoryDifficulty): List<ZordArenaHazardDef> = when (difficulty) {
         StoryDifficulty.NORMAL -> emptyList()
         StoryDifficulty.HARD -> listOf(
             ZordArenaHazardDef(
                 id = "hazard_overloaded_grid",
                 name = "Overloaded Power Conduit",
-                warningMessage = "City power conduit surging! Guard or Disrupt to redirect the arc.",
-                counterplayTip = "Use Guard stance or advantage counterplay — shocks Giant Enemy too.",
+                warningMessage = "City power conduit surging! Use Guard moves to reduce surge backlash.",
+                counterplayTip = "Use Guard moves or clash Advantage to cut hazard damage — shocks Giant Enemy too.",
                 damagePercentMaxHp = 0.06f,
                 affectsEnemyToo = true,
                 hasInteractiveObject = false,
@@ -969,7 +1419,7 @@ object ZordArenaHazardCatalog {
             ZordArenaHazardDef(
                 id = "hazard_seismic_rupture",
                 name = "Seismic Fault Rupture",
-                warningMessage = "Tectonic quake building! Activate Coolant Pylon or brace in Guard.",
+                warningMessage = "Tectonic quake building! Activate Coolant Pylon or brace with a Guard move.",
                 counterplayTip = "Trigger the Coolant Pylon to stabilize components & stagger the Kaiju.",
                 damagePercentMaxHp = 0.08f,
                 affectsEnemyToo = true,
@@ -993,9 +1443,6 @@ object ZordArenaHazardCatalog {
         )
     }
 
-    /**
-     * Evaluates active hazard per turn cleanly: NEVER active on NORMAL.
-     */
     fun activeHazardForTurn(difficulty: StoryDifficulty, turnNumber: Int): ZordArenaHazardDef? {
         val list = hazardsForDifficulty(difficulty)
         if (list.isEmpty()) return null

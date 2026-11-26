@@ -65,20 +65,26 @@ import com.example.model.TacticalGridEngine
 import com.example.model.TeamSynergyEngine
 import com.example.model.UltimateEnergyEngine
 import com.example.model.WeaponOverhaulCatalog
+import com.example.combat.WeaknessDiscoveryNotification
+import com.example.combat.ZordClashResolution
 import com.example.model.BattleComponentState
-import com.example.model.BehaviorMatchupOutcome
 import com.example.model.ComponentCondition
+import com.example.model.EnemyZordCombatCatalog
+import com.example.model.EnemyZordMoveDef
 import com.example.model.MegazordActionCategory
+import com.example.model.StatusEffectEngine
 import com.example.model.ZordArenaHazardCatalog
 import com.example.model.ZordAttackType
-import com.example.model.ZordBehaviorMatrix
-import com.example.model.ZordCombatBehavior
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordComputedStats
 import com.example.model.ZordDef
 import com.example.model.ZordMasteryCatalog
+import com.example.model.ZordMatchupEngine
+import com.example.model.ZordMatchupOutcome
+import com.example.model.ZordMoveClassification
+import com.example.model.ZordMoveSlotRole
 import com.example.model.AdditiveStatModifiers
 import com.example.model.AdditiveStatPipeline
 import com.example.model.CombatStats
@@ -152,6 +158,9 @@ class CombatViewModel : ViewModel() {
     private var existingCodexSnapshot: Map<String, String> = emptyMap()
     private var loadedBossAdaptationMemory: Map<String, String> = emptyMap()
     private var newlyDiscoveredWeaknesses = mutableListOf<String>()
+    private var notificationCounter = 1L
+    private var pendingEnemyZordMove: EnemyZordMoveDef? = null
+    private var lastEnemyZordMoveId: String? = null
 
     private fun resetBattleTelemetry(
         existingCodex: Map<String, String> = emptyMap(),
@@ -166,7 +175,34 @@ class CombatViewModel : ViewModel() {
         existingCodexSnapshot = existingCodex
         loadedBossAdaptationMemory = bossMemory
         newlyDiscoveredWeaknesses = mutableListOf()
+        pendingEnemyZordMove = null
+        lastEnemyZordMoveId = null
         currentBattleInstanceId = "battle_${System.currentTimeMillis()}_${++battleInstanceCounter}"
+    }
+
+    private fun buildWeaknessNotification(
+        enemyKey: String,
+        enemyName: String,
+        weakness: StatusEffectType,
+    ): WeaknessDiscoveryNotification = WeaknessDiscoveryNotification(
+        id = ++notificationCounter,
+        enemyKey = enemyKey,
+        enemyName = enemyName,
+        weakness = weakness,
+        message = "WEAKNESS DISCOVERED! $enemyName is vulnerable to ${weakness.label}!",
+    )
+
+    private fun enqueueWeaknessNotifications(
+        existing: List<WeaknessDiscoveryNotification>,
+        additions: List<WeaknessDiscoveryNotification>,
+    ): List<WeaknessDiscoveryNotification> {
+        if (additions.isEmpty()) return existing
+        val result = existing.toMutableList()
+        additions.forEach { item ->
+            val duplicate = result.any { it.enemyKey == item.enemyKey && it.weakness == item.weakness }
+            if (!duplicate) result.add(item)
+        }
+        return result
     }
 
     private fun recordEnemyCodexEvent(
@@ -551,12 +587,11 @@ class CombatViewModel : ViewModel() {
             val boss = resolvedMission.giantBoss
             val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
             recordEnemyCodexEvent(bossCodexKey, encounterInc = 1)
-            val initialTelegraph = ZordBehaviorMatrix.nextEnemyBehavior(boss.id, 1, difficulty)
             val initialHazard = ZordArenaHazardCatalog.activeHazardForTurn(difficulty, 1)
             val profileNote = if (activeZord.isMegazord) {
-                "Megazord 120 EP • All 3 Stances"
+                "Megazord 120 EN • 4 Moves (Quick/Heavy/Guard)"
             } else {
-                "Individual Zord 80 EP • ${activeZord.allowedBehaviors.joinToString("/") { it.shortLabel }}"
+                "Zord 80 EN • 3 Moves (${activeZord.allowedClassifications.joinToString("/") { it.shortLabel }})"
             }
             val zordLog = if (zordPassive.isAnyActive) {
                 "ZORD DEPLOYED!$diffTag ${activeZord.name} ($profileNote • ${zordPassive.title}) engages ${boss.name}!"
@@ -586,7 +621,6 @@ class CombatViewModel : ViewModel() {
                 participatingSquadIds = cleanSquadIds,
                 storyDifficulty = difficulty,
                 knownCodexDiscoveries = profile.codexDiscoveries,
-                enemyTelegraphedBehavior = initialTelegraph,
                 activeArenaHazard = initialHazard,
                 combatLog = listOf(zordLog),
             )
@@ -705,7 +739,6 @@ class CombatViewModel : ViewModel() {
             val boss = playableMission.giantBoss
             val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
             recordEnemyCodexEvent(bossCodexKey, encounterInc = 1)
-            val initialTelegraph = ZordBehaviorMatrix.nextEnemyBehavior(boss.id, 1, mappedStoryDiff)
             val initialHazard = ZordArenaHazardCatalog.activeHazardForTurn(mappedStoryDiff, 1)
             _battleState.value = BattleState(
                 mode = BattleMode.SPECIAL_OPS,
@@ -732,7 +765,6 @@ class CombatViewModel : ViewModel() {
                 equippedAbilityVfxId = profile.equippedAbilityVfxId,
                 storyDifficulty = mappedStoryDiff,
                 knownCodexDiscoveries = profile.codexDiscoveries,
-                enemyTelegraphedBehavior = initialTelegraph,
                 activeArenaHazard = initialHazard,
                 combatLog = listOf(
                     "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label}) • ${activeZord.name} intercepts ${boss.name}!",
@@ -1043,7 +1075,6 @@ class CombatViewModel : ViewModel() {
             enemyZordId = "clan_raid_boss",
             zordTurnsRemaining = 8,
             participatingSquadIds = activeSquadIds,
-            enemyTelegraphedBehavior = ZordBehaviorMatrix.nextEnemyBehavior("clan_raid_boss", 1, StoryDifficulty.HARD),
             activeArenaHazard = null,
             combatLog = listOf("CLAN ZORD RAID! Pilot ${activeZord.name} for 8 tactical turns!"),
         )
@@ -1054,6 +1085,14 @@ class CombatViewModel : ViewModel() {
         val current = _battleState.value ?: return
         if (current.bossPhaseAlert != null) {
             _battleState.value = current.copy(bossPhaseAlert = null)
+        }
+    }
+
+    fun dismissWeaknessNotification(notificationId: Long) {
+        val current = _battleState.value ?: return
+        val filtered = current.weaknessNotifications.filterNot { it.id == notificationId }
+        if (filtered.size != current.weaknessNotifications.size) {
+            _battleState.value = current.copy(weaknessNotifications = filtered)
         }
     }
 
@@ -1188,22 +1227,25 @@ class CombatViewModel : ViewModel() {
                         if (bonus.isTeamAligned && bonus.triggeredAffixes.isNotEmpty()) {
                             alignedTriggerCount += 1
                         }
+                        val hasCorruption = ally.statuses.any { it.type == StatusEffectType.CORRUPTION }
+                        val healMod = if (hasCorruption) 0.55f else 1.0f
                         val healPct = (move.healTeamPercent * bonus.totalPotencyMultiplier) + bonus.extraHealPct
-                        val healAmt = (ally.maxHp * healPct).roundToInt().coerceAtLeast(0)
+                        val healAmt = (ally.maxHp * healPct * healMod).roundToInt().coerceAtLeast(0)
                         totalHealed += healAmt
-                        val nextStatuses = ally.statuses.toMutableList()
+                        var nextStatuses = ally.statuses
                         val duration = (move.statusDuration + bonus.extraDurationTurns).coerceAtLeast(1)
                         if (move.statusEffect != null) {
-                            nextStatuses.removeAll { it.type == move.statusEffect }
-                            nextStatuses.add(ActiveStatus(move.statusEffect, duration))
+                            nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, move.statusEffect, duration)
                             battleStatusAppliedCount += 1
                         }
                         if (bonus.extraShield) {
-                            nextStatuses.removeAll { it.type == StatusEffectType.SHIELD }
-                            nextStatuses.add(ActiveStatus(StatusEffectType.SHIELD, 2))
+                            nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, StatusEffectType.SHIELD, 2)
                             battleStatusAppliedCount += 1
                         }
-                        val epDelta = bonus.extraEpGain + archLayer.bonusEpTransfer.coerceAtLeast(0)
+                        val epDeltaRaw = bonus.extraEpGain + archLayer.bonusEpTransfer.coerceAtLeast(0)
+                        val epDelta = if (ally.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                            (epDeltaRaw * 0.55f).roundToInt()
+                        } else epDeltaRaw
                         val addedBarrier = if (archLayer.bonusShieldPercent > 0f) {
                             (ally.maxHp * archLayer.bonusShieldPercent).roundToInt()
                         } else 0
@@ -1218,8 +1260,11 @@ class CombatViewModel : ViewModel() {
                         )
                     }
                     val updatedCaster = allies[state.activeAllyIndex]
+                    val casterEpGain = if (updatedCaster.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                        (move.epGain * 0.55f).roundToInt()
+                    } else move.epGain
                     allies[state.activeAllyIndex] = updatedCaster.copy(
-                        ep = (updatedCaster.ep - move.epCost + move.epGain).coerceIn(0, updatedCaster.maxEp),
+                        ep = (updatedCaster.ep - move.epCost + casterEpGain).coerceIn(0, updatedCaster.maxEp),
                     )
                     val affixTag = if (alignedTriggerCount > 0) " • ${def.season.badgeCode} Team Affix x$alignedTriggerCount!" else ""
                     val healTag = if (totalHealed > 0) " (+$totalHealed HP)" else ""
@@ -1245,6 +1290,7 @@ class CombatViewModel : ViewModel() {
                             damageNumbers = emptyMap(),
                             hitCount = 1,
                             archetype = attacker.archetypeProfile.primary,
+                            statusEffectsApplied = listOfNotNull(move.teamBuffStatus, move.statusEffect).distinct(),
                         ),
                     )
                     delay(1120L)
@@ -1294,16 +1340,16 @@ class CombatViewModel : ViewModel() {
                         )
                         dmgMap[e.id] = disruptDmg
                         perHitMap[e.id] = listOf(disruptDmg)
-                        val nextStatuses = e.statuses.filterNot { it.type == StatusEffectType.SLEEP }.toMutableList()
+                        var nextStatuses = StatusEffectEngine.wakeFromDamage(e.statuses)
                         val duration = (move.statusDuration + bonus.extraDurationTurns).coerceAtLeast(1)
                         if (move.statusEffect != null) {
-                            nextStatuses.removeAll { it.type == move.statusEffect }
-                            nextStatuses.add(ActiveStatus(move.statusEffect, duration))
+                            val enemyProfile = CombatCodexCatalog.profileForEnemy(e.id, e.name)
+                            val eff = CombatCodexCatalog.statusEffectivenessMultiplier(enemyProfile, move.statusEffect, state.storyDifficulty)
+                            nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, move.statusEffect, duration, eff)
                             battleStatusAppliedCount += 1
                         }
                         if (archLayer.bonusArmorBreak) {
-                            nextStatuses.removeAll { it.type == StatusEffectType.ARMOR_BREAK }
-                            nextStatuses.add(ActiveStatus(StatusEffectType.ARMOR_BREAK, 2))
+                            nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, StatusEffectType.ARMOR_BREAK, 2)
                             battleStatusAppliedCount += 1
                         }
                         val epDrain = (-archLayer.bonusEpTransfer).coerceAtLeast(0)
@@ -1314,8 +1360,11 @@ class CombatViewModel : ViewModel() {
                             evasionBuffPct = (e.evasionBuffPct + archLayer.evasionDeltaPct).coerceIn(-20, 25),
                         )
                     }
+                    val debuffEpGain = if (attacker.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                        ((move.epGain + bonusCasterEp) * 0.55f).roundToInt()
+                    } else move.epGain + bonusCasterEp
                     allies[state.activeAllyIndex] = attacker.copy(
-                        ep = (attacker.ep - move.epCost + move.epGain + bonusCasterEp).coerceIn(0, attacker.maxEp),
+                        ep = (attacker.ep - move.epCost + debuffEpGain).coerceIn(0, attacker.maxEp),
                     )
                     val affixTag = if (alignedHits > 0) " • ${def.season.badgeCode} Counter-Affix x$alignedHits!" else ""
                     _battleState.value = state.copy(
@@ -1343,6 +1392,7 @@ class CombatViewModel : ViewModel() {
                             hitCount = 1,
                             perHitDamages = perHitMap,
                             archetype = attacker.archetypeProfile.primary,
+                            statusEffectsApplied = listOfNotNull(move.statusEffect),
                         ),
                     )
                     delay(1120L)
@@ -1367,7 +1417,7 @@ class CombatViewModel : ViewModel() {
             var critHit = false
             var primaryMatchup: MatchupResolution? = null
             var landedAnyStatus = false
-            var discoveredWeaknessBanner: String? = null
+            val discoveredNotifications = mutableListOf<WeaknessDiscoveryNotification>()
 
             val effectiveAttacker = if (move.armorIgnorePct > 0f) {
                 attacker.copy(armorPiercePct = (attacker.armorPiercePct + move.armorIgnorePct).coerceAtMost(0.65f))
@@ -1384,7 +1434,8 @@ class CombatViewModel : ViewModel() {
                     perHitMap[e.id] = listOf(0)
                     return@forEach
                 }
-                val critChance = (22 + attacker.critBonusPct + attacker.critTempBonusPct + move.critBonusPct + matchup.critChanceDeltaPct).coerceIn(5, 80)
+                val morphCritPenalty = if (attacker.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 10 else 0
+                val critChance = (22 + attacker.critBonusPct + attacker.critTempBonusPct + move.critBonusPct + matchup.critChanceDeltaPct - morphCritPenalty).coerceIn(5, 80)
                 val isCrit = (0..99).random() < critChance
                 if (isCrit) critHit = true
                 val moveDamageCategory = DamageFormulaEngine.categoryForRangerMove(move)
@@ -1404,7 +1455,7 @@ class CombatViewModel : ViewModel() {
                 perHitMap[e.id] = hits
 
                 // Damage wakes sleeping targets before applying any fresh status from this move
-                val newStatuses = e.statuses.filterNot { it.type == StatusEffectType.SLEEP }.toMutableList()
+                var newStatuses = StatusEffectEngine.wakeFromDamage(e.statuses)
                 if (move.statusEffect != null && !move.statusEffect.isBeneficial) {
                     if (rollStatusInflict(matchup)) {
                         val enemyCodexProfile = CombatCodexCatalog.profileForEnemy(e.id, e.name)
@@ -1413,9 +1464,12 @@ class CombatViewModel : ViewModel() {
                             status = move.statusEffect,
                             difficulty = state.storyDifficulty,
                         )
-                        newStatuses.removeAll { it.type == move.statusEffect }
-                        // Resistance scales EFFECTIVENESS, NEVER duration!
-                        newStatuses.add(ActiveStatus(move.statusEffect, move.statusDuration, effectiveness))
+                        newStatuses = StatusEffectEngine.applyStatus(
+                            existing = newStatuses,
+                            type = move.statusEffect,
+                            duration = move.statusDuration,
+                            effectiveness = effectiveness,
+                        )
                         battleStatusAppliedCount += 1
                         landedAnyStatus = true
 
@@ -1425,7 +1479,11 @@ class CombatViewModel : ViewModel() {
                                 weakness = move.statusEffect,
                             )
                             if (isNew) {
-                                discoveredWeaknessBanner = "WEAKNESS DISCOVERED! ${enemyCodexProfile.displayName} is vulnerable to ${move.statusEffect.label}!"
+                                discoveredNotifications += buildWeaknessNotification(
+                                    enemyKey = enemyCodexProfile.enemyKey,
+                                    enemyName = enemyCodexProfile.displayName,
+                                    weakness = move.statusEffect,
+                                )
                             }
                         }
                     }
@@ -1446,15 +1504,14 @@ class CombatViewModel : ViewModel() {
                 (totalDmg * attacker.lifestealPct).roundToInt()
             } else 0
             val hasEnergyDisrupt = attacker.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }
-            val actualEpGain = if (hasEnergyDisrupt) (move.epGain * 0.6f).roundToInt() else move.epGain
+            val actualEpGain = if (hasEnergyDisrupt) (move.epGain * 0.55f).roundToInt() else move.epGain
             val updatedEp = (attacker.ep - move.epCost + actualEpGain).coerceIn(0, attacker.maxEp)
-            val attackerStatuses = attacker.statuses.toMutableList()
+            var attackerStatuses = attacker.statuses
             if (move.statusEffect != null && move.statusEffect.isBeneficial) {
                 val blockedShield = move.statusEffect == StatusEffectType.SHIELD &&
                     attacker.statuses.any { it.type == StatusEffectType.GRID_SUPPRESSION }
                 if (!blockedShield) {
-                    attackerStatuses.removeAll { it.type == move.statusEffect }
-                    attackerStatuses.add(ActiveStatus(move.statusEffect, move.statusDuration))
+                    attackerStatuses = StatusEffectEngine.applyStatus(attackerStatuses, move.statusEffect, move.statusDuration)
                 }
             }
 
@@ -1476,7 +1533,7 @@ class CombatViewModel : ViewModel() {
                     (attacker.maxHp * (move.healTeamPercent + move.teamBarrierPercent)).roundToInt()
                 } else 0,
                 statusAppliedCount = if (landedAnyStatus) 1 else 0,
-                exploitedWeakness = discoveredWeaknessBanner != null,
+                exploitedWeakness = discoveredNotifications.isNotEmpty(),
                 consecutiveSameBasicUses = (nextConsecutiveBasics - 1).coerceAtLeast(0),
                 isGridSuppressed = hasGridSuppression,
             )
@@ -1500,16 +1557,15 @@ class CombatViewModel : ViewModel() {
                         val hasCorruption = a.statuses.any { it.type == StatusEffectType.CORRUPTION }
                         val healMod = if (hasCorruption) 0.55f else 1.0f
                         val heal = (a.maxHp * move.healTeamPercent * healMod).roundToInt()
-                        val nextAStatuses = a.statuses.toMutableList()
+                        var nextAStatuses = a.statuses
                         if (move.cleanseTeamDebuffs) {
-                            nextAStatuses.removeAll { it.type.isHarmful }
+                            nextAStatuses = nextAStatuses.filterNot { it.type.isHarmful }
                         }
                         if (move.teamBuffStatus != null) {
                             val blockedShield = move.teamBuffStatus == StatusEffectType.SHIELD &&
                                 nextAStatuses.any { it.type == StatusEffectType.GRID_SUPPRESSION }
                             if (!blockedShield) {
-                                nextAStatuses.removeAll { it.type == move.teamBuffStatus }
-                                nextAStatuses.add(ActiveStatus(move.teamBuffStatus, move.teamBuffDuration))
+                                nextAStatuses = StatusEffectEngine.applyStatus(nextAStatuses, move.teamBuffStatus, move.teamBuffDuration)
                             }
                         }
                         val barrierAdd = if (move.teamBarrierPercent > 0f &&
@@ -1517,9 +1573,12 @@ class CombatViewModel : ViewModel() {
                         ) {
                             (a.maxHp * move.teamBarrierPercent).roundToInt()
                         } else 0
+                        val teamEpDelta = if (nextAStatuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                            (move.teamEpBonus * 0.55f).roundToInt()
+                        } else move.teamEpBonus
                         allies[aIdx] = a.copy(
                             hp = min(a.maxHp, a.hp + heal),
-                            ep = (a.ep + move.teamEpBonus).coerceIn(0, a.maxEp),
+                            ep = (a.ep + teamEpDelta).coerceIn(0, a.maxEp),
                             barrierShieldHp = (a.barrierShieldHp + barrierAdd).coerceAtMost((a.maxHp * 0.40f).roundToInt()),
                             statuses = nextAStatuses,
                         )
@@ -1588,7 +1647,7 @@ class CombatViewModel : ViewModel() {
                 isAnimating = true,
                 lastAttackCategory = mappedCategory,
                 lastMatchup = primaryMatchup,
-                recentWeaknessDiscoveryBanner = discoveredWeaknessBanner ?: state.recentWeaknessDiscoveryBanner,
+                weaknessNotifications = enqueueWeaknessNotifications(state.weaknessNotifications, discoveredNotifications),
                 combatLog = listOf(logMessage) + state.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
@@ -1608,6 +1667,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = critHit,
                     archetype = attacker.archetypeProfile.primary,
                     evadedTargetIds = evadedIds,
+                    statusEffectsApplied = listOfNotNull(move.statusEffect, move.teamBuffStatus).distinct(),
                 ),
             )
             delay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
@@ -1643,14 +1703,15 @@ class CombatViewModel : ViewModel() {
 
             val dmgMap = mutableMapOf<String, Int>()
             val perHitMap = mutableMapOf<String, List<Int>>()
-            var discoveredBanner: String? = null
+            val discoveredNotifications = mutableListOf<WeaknessDiscoveryNotification>()
             var landedStatus = false
 
             if (scaledMult > 0f && targets.isNotEmpty()) {
                 targets.forEach { eIdx ->
                     val e = enemies[eIdx]
                     val matchup = evaluateUnitMatchup(attacker, e)
-                    val isCrit = (0..99).random() < (28 + attacker.critBonusPct + matchup.critChanceDeltaPct).coerceIn(10, 80)
+                    val morphCritPenalty = if (attacker.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 10 else 0
+                    val isCrit = (0..99).random() < (28 + attacker.critBonusPct + matchup.critChanceDeltaPct - morphCritPenalty).coerceIn(10, 80)
                     val weaponCategory = DamageFormulaEngine.categoryForWeaponAbility(ability)
                     val dmg = calculateDamage(
                         attacker = attacker,
@@ -1666,17 +1727,16 @@ class CombatViewModel : ViewModel() {
                     dmgMap[e.id] = total
                     perHitMap[e.id] = hits
 
-                    val newStatuses = e.statuses.filterNot { it.type == StatusEffectType.SLEEP }.toMutableList()
+                    var newStatuses = StatusEffectEngine.wakeFromDamage(e.statuses)
                     if (ability.statusEffect != null && !ability.statusEffect.isBeneficial) {
                         val profile = CombatCodexCatalog.profileForEnemy(e.id, e.name)
                         val eff = CombatCodexCatalog.statusEffectivenessMultiplier(profile, ability.statusEffect, state.storyDifficulty)
-                        newStatuses.removeAll { it.type == ability.statusEffect }
-                        newStatuses.add(ActiveStatus(ability.statusEffect, ability.statusDuration, eff))
+                        newStatuses = StatusEffectEngine.applyStatus(newStatuses, ability.statusEffect, ability.statusDuration, eff)
                         battleStatusAppliedCount += 1
                         landedStatus = true
                         if (ability.statusEffect in profile.hiddenWeaknesses) {
                             if (recordEnemyCodexEvent(profile.enemyKey, weakness = ability.statusEffect)) {
-                                discoveredBanner = "WEAKNESS DISCOVERED! ${profile.displayName} is vulnerable to ${ability.statusEffect.label}!"
+                                discoveredNotifications += buildWeaknessNotification(profile.enemyKey, profile.displayName, ability.statusEffect)
                             }
                         }
                     }
@@ -1702,25 +1762,26 @@ class CombatViewModel : ViewModel() {
                         val barrier = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
                             (a.maxHp * ability.teamBarrierPercent).roundToInt()
                         } else 0
-                        val nextS = a.statuses.toMutableList()
+                        var nextS = a.statuses
                         if (ability.cleanseTeamDebuffs) {
-                            nextS.removeAll { it.type.isHarmful }
+                            nextS = nextS.filterNot { it.type.isHarmful }
                         }
                         if (ability.teamBuffStatus != null) {
                             val blockedShield = ability.teamBuffStatus == StatusEffectType.SHIELD &&
                                 nextS.any { it.type == StatusEffectType.GRID_SUPPRESSION }
                             if (!blockedShield) {
-                                nextS.removeAll { it.type == ability.teamBuffStatus }
-                                nextS.add(ActiveStatus(ability.teamBuffStatus, ability.teamBuffDuration.coerceAtLeast(1)))
+                                nextS = StatusEffectEngine.applyStatus(nextS, ability.teamBuffStatus, ability.teamBuffDuration.coerceAtLeast(1))
                             }
                         }
                         if (ability.statusEffect != null && ability.statusEffect.isBeneficial) {
-                            nextS.removeAll { it.type == ability.statusEffect }
-                            nextS.add(ActiveStatus(ability.statusEffect, ability.statusDuration.coerceAtLeast(1)))
+                            nextS = StatusEffectEngine.applyStatus(nextS, ability.statusEffect, ability.statusDuration.coerceAtLeast(1))
                         }
+                        val teamEpDelta = if (nextS.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                            (ability.teamEpBonus * 0.55f).roundToInt()
+                        } else ability.teamEpBonus
                         allies[aIdx] = a.copy(
                             hp = min(a.maxHp, a.hp + heal),
-                            ep = (a.ep + ability.teamEpBonus).coerceIn(0, a.maxEp),
+                            ep = (a.ep + teamEpDelta).coerceIn(0, a.maxEp),
                             barrierShieldHp = (a.barrierShieldHp + barrier).coerceAtMost((a.maxHp * 0.40f).roundToInt()),
                             statuses = nextS,
                         )
@@ -1732,7 +1793,7 @@ class CombatViewModel : ViewModel() {
             val ultGain = UltimateEnergyEngine.gainFromWeaponAbility(
                 ability = ability,
                 statusAppliedCount = if (landedStatus) 1 else 0,
-                exploitedWeakness = discoveredBanner != null,
+                exploitedWeakness = discoveredNotifications.isNotEmpty(),
                 isGridSuppressed = suppressed,
             )
             val caster = allies[state.activeAllyIndex]
@@ -1764,7 +1825,7 @@ class CombatViewModel : ViewModel() {
                 comboGauge = min(100, state.comboGauge + 28),
                 zordGauge = min(100, state.zordGauge + 24),
                 isAnimating = true,
-                recentWeaknessDiscoveryBanner = discoveredBanner ?: state.recentWeaknessDiscoveryBanner,
+                weaknessNotifications = enqueueWeaknessNotifications(state.weaknessNotifications, discoveredNotifications),
                 combatLog = listOf(logLine) + state.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
@@ -1780,6 +1841,7 @@ class CombatViewModel : ViewModel() {
                     perHitDamages = perHitMap,
                     isCrit = totalDmg > 0,
                     archetype = attacker.archetypeProfile.primary,
+                    statusEffectsApplied = listOfNotNull(ability.statusEffect, ability.teamBuffStatus).distinct(),
                 ),
             )
             delay(1280L)
@@ -1829,7 +1891,7 @@ class CombatViewModel : ViewModel() {
 
             val dmgMap = mutableMapOf<String, Int>()
             val perHitMap = mutableMapOf<String, List<Int>>()
-            var discoveredBanner: String? = null
+            val discoveredNotifications = mutableListOf<WeaknessDiscoveryNotification>()
             var landedStatus = false
 
             if (ult.multiplier > 0f && targets.isNotEmpty()) {
@@ -1850,18 +1912,17 @@ class CombatViewModel : ViewModel() {
                     dmgMap[e.id] = total
                     perHitMap[e.id] = hits
 
-                    val newStatuses = e.statuses.filterNot { it.type == StatusEffectType.SLEEP }.toMutableList()
+                    var newStatuses = StatusEffectEngine.wakeFromDamage(e.statuses)
                     val profile = CombatCodexCatalog.profileForEnemy(e.id, e.name)
                     ult.statusEffect?.let { st ->
                         if (!st.isBeneficial) {
                             val eff = CombatCodexCatalog.statusEffectivenessMultiplier(profile, st, postCinematic.storyDifficulty)
-                            newStatuses.removeAll { it.type == st }
-                            newStatuses.add(ActiveStatus(st, ult.statusDuration.coerceAtLeast(1), eff))
+                            newStatuses = StatusEffectEngine.applyStatus(newStatuses, st, ult.statusDuration.coerceAtLeast(1), eff)
                             battleStatusAppliedCount += 1
                             landedStatus = true
                             if (st in profile.hiddenWeaknesses) {
                                 if (recordEnemyCodexEvent(profile.enemyKey, weakness = st)) {
-                                    discoveredBanner = "WEAKNESS DISCOVERED! ${profile.displayName} is vulnerable to ${st.label}!"
+                                    discoveredNotifications += buildWeaknessNotification(profile.enemyKey, profile.displayName, st)
                                 }
                             }
                         }
@@ -1882,19 +1943,22 @@ class CombatViewModel : ViewModel() {
                 allies.indices.forEach { aIdx ->
                     val a = allies[aIdx]
                     if (a.isAlive) {
-                        val nextS = a.statuses.toMutableList()
+                        var nextS = a.statuses
                         if (ult.cleanseTeamDebuffs) {
-                            nextS.removeAll { it.type.isHarmful }
+                            nextS = nextS.filterNot { it.type.isHarmful }
                         }
                         if (ult.teamBuffStatus != null) {
-                            nextS.removeAll { it.type == ult.teamBuffStatus }
-                            nextS.add(ActiveStatus(ult.teamBuffStatus, ult.teamBuffDuration.coerceAtLeast(1)))
+                            nextS = StatusEffectEngine.applyStatus(nextS, ult.teamBuffStatus, ult.teamBuffDuration.coerceAtLeast(1))
                         }
-                        val heal = (a.maxHp * ult.teamHealPercent).roundToInt()
+                        val healMod = if (nextS.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
+                        val heal = (a.maxHp * ult.teamHealPercent * healMod).roundToInt()
                         val barrier = (a.maxHp * ult.teamBarrierPercent).roundToInt()
+                        val epBonus = if (nextS.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
+                            (ult.teamEpRestore * 0.55f).roundToInt()
+                        } else ult.teamEpRestore
                         allies[aIdx] = a.copy(
                             hp = min(a.maxHp, a.hp + heal),
-                            ep = (a.ep + ult.teamEpRestore).coerceIn(0, a.maxEp),
+                            ep = (a.ep + epBonus).coerceIn(0, a.maxEp),
                             barrierShieldHp = (a.barrierShieldHp + barrier).coerceAtMost((a.maxHp * 0.45f).roundToInt()),
                             statuses = nextS,
                         )
@@ -1932,7 +1996,7 @@ class CombatViewModel : ViewModel() {
                 enemies = enemies,
                 activeUltimateCinematic = null,
                 isAnimating = true,
-                recentWeaknessDiscoveryBanner = discoveredBanner ?: postCinematic.recentWeaknessDiscoveryBanner,
+                weaknessNotifications = enqueueWeaknessNotifications(postCinematic.weaknessNotifications, discoveredNotifications),
                 combatLog = listOf(logLine) + postCinematic.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
@@ -2007,7 +2071,7 @@ class CombatViewModel : ViewModel() {
             val avgPeakStats = attacker.nineStats.copy(specialAttack = avgSpecialAtk)
             val dmgMap = mutableMapOf<String, Int>()
             val perHitMap = mutableMapOf<String, List<Int>>()
-            var discoveredBanner: String? = null
+            val discoveredNotifications = mutableListOf<WeaknessDiscoveryNotification>()
 
             targets.forEach { eIdx ->
                 val e = enemies[eIdx]
@@ -2028,15 +2092,14 @@ class CombatViewModel : ViewModel() {
                 dmgMap[e.id] = resolvedDmg
                 perHitMap[e.id] = hits
 
-                val newStatuses = e.statuses.filterNot { it.type == StatusEffectType.SLEEP }.toMutableList()
+                var newStatuses = StatusEffectEngine.wakeFromDamage(e.statuses)
                 if (combo.statusEffect != null) {
                     val profile = CombatCodexCatalog.profileForEnemy(e.id, e.name)
                     val eff = CombatCodexCatalog.statusEffectivenessMultiplier(profile, combo.statusEffect, state.storyDifficulty)
-                    newStatuses.removeAll { it.type == combo.statusEffect }
-                    newStatuses.add(ActiveStatus(combo.statusEffect, combo.statusDuration, eff))
+                    newStatuses = StatusEffectEngine.applyStatus(newStatuses, combo.statusEffect, combo.statusDuration, eff)
                     if (combo.statusEffect in profile.hiddenWeaknesses) {
                         if (recordEnemyCodexEvent(profile.enemyKey, weakness = combo.statusEffect)) {
-                            discoveredBanner = "WEAKNESS DISCOVERED! ${profile.displayName} is vulnerable to ${combo.statusEffect.label}!"
+                            discoveredNotifications += buildWeaknessNotification(profile.enemyKey, profile.displayName, combo.statusEffect)
                         }
                     }
                 }
@@ -2055,7 +2118,7 @@ class CombatViewModel : ViewModel() {
                     val healMod = if (a.statuses.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
                     val healed = if (combo.healTeamPercent > 0f) min(a.maxHp, a.hp + (a.maxHp * combo.healTeamPercent * healMod).roundToInt()) else a.hp
                     val statuses = if (combo.grantShield && a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
-                        a.statuses.filterNot { it.type == StatusEffectType.SHIELD } + ActiveStatus(StatusEffectType.SHIELD, 2)
+                        StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
                     } else a.statuses
                     val suppressed = a.statuses.any { it.type == StatusEffectType.GRID_SUPPRESSION }
                     val ultBonus = UltimateEnergyEngine.gainFromComboParticipation(suppressed)
@@ -2076,7 +2139,7 @@ class CombatViewModel : ViewModel() {
                 comboUseCount = state.comboUseCount + 1,
                 activeCombo = combo,
                 isAnimating = true,
-                recentWeaknessDiscoveryBanner = discoveredBanner ?: state.recentWeaknessDiscoveryBanner,
+                weaknessNotifications = enqueueWeaknessNotifications(state.weaknessNotifications, discoveredNotifications),
                 combatLog = listOf("COMBO UNLEASHED! ${combo.name}$hitNote dealt ${dmgMap.values.sum()} DMG (+Ult Energy)!") + state.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
@@ -2133,7 +2196,11 @@ class CombatViewModel : ViewModel() {
                 dmgMap[e.id] = dmg
                 enemies[eIdx] = e.copy(
                     hp = max(0, e.hp - dmg),
-                    statuses = e.statuses + ActiveStatus(StatusEffectType.BURN, 2),
+                    statuses = StatusEffectEngine.applyStatus(
+                        existing = StatusEffectEngine.wakeFromDamage(e.statuses),
+                        type = StatusEffectType.BURN,
+                        duration = 2,
+                    ),
                 )
             }
 
@@ -2157,32 +2224,6 @@ class CombatViewModel : ViewModel() {
             delay(1260L)
             advanceAfterPlayerAction()
         }
-    }
-
-    /**
-     * Switches the deployed Zord/Megazord's active RPS combat behavior ([ASSAULT], [GUARD], [DISRUPT]).
-     * Individual Zords are strictly restricted to their 2 lore-matched behaviors.
-     */
-    fun selectZordBehavior(behavior: ZordCombatBehavior) {
-        val state = _battleState.value ?: return
-        if (!state.isPlayerTurn || state.isAnimating || state.result != null || !state.inZordPhase) return
-        val zordUnit = state.allies.firstOrNull() ?: return
-        if (behavior !in zordUnit.allowedBehaviors) {
-            val profile = ZordCombatReworkCatalog.profileFor(zordUnit.id)
-            _battleState.value = state.copy(
-                combatLog = listOf(
-                    "${zordUnit.name} cannot switch to ${behavior.label}: ${profile.missingBehaviorReason ?: "Unavailable on this Zord frame."}",
-                ) + state.combatLog,
-            )
-            return
-        }
-        val matchup = ZordBehaviorMatrix.evaluate(behavior, state.enemyTelegraphedBehavior)
-        _battleState.value = state.copy(
-            allies = listOf(zordUnit.copy(activeBehavior = behavior)) + state.allies.drop(1),
-            combatLog = listOf(
-                "${zordUnit.name} shifted stance to ${behavior.label} vs ${state.enemyTelegraphedBehavior.label} [${matchup.shortBadge}]",
-            ) + state.combatLog,
-        )
     }
 
     /**
@@ -2240,133 +2281,139 @@ class CombatViewModel : ViewModel() {
         } else {
             when (attackType) {
                 ZordAttackType.PHYSICAL_STRIKE -> "primary"
-                ZordAttackType.BEAM_CANNON, ZordAttackType.MEGAZORD_FINISHER -> "signature"
+                ZordAttackType.BEAM_CANNON -> "secondary"
+                ZordAttackType.MEGAZORD_FINISHER -> "signature"
             }
         }
         performZordAction(actionKey)
     }
 
     /**
-     * Executes Zord / Megazord actions under the Complete Zord Overhaul:
-     * - Individual Zords: "primary" (0 EN) and "signature" (40 EN), 80 EN cap.
-     * - Megazords & Rank-100 Combos: "physical" (0 EN), "special" (45 EN), "defense" (15 EN), "finisher" (100 EN), 120 EN cap.
+     * Executes Zord / Megazord actions under the Quick / Heavy / Guard Tactical Move System:
+     * - Individual Zords: strictly 3 moves ("primary", "secondary", "signature"), 2 of 3 classifications, 80 EN cap.
+     * - Megazords & Rank-100 Combos: strictly 4 moves ("physical", "special", "defense", "finisher"), all 3 classifications, 120 EN cap.
+     * - Enemy move classification is determined strictly at resolution time (never telegraphed in advance).
      */
     fun performZordAction(actionKey: String) {
         val state = _battleState.value ?: return
         if (!state.isPlayerTurn || state.isAnimating || state.result != null || !state.inZordPhase) return
         val zordUnit = state.allies.firstOrNull() ?: return
+        if (zordUnit.statuses.any { it.type == StatusEffectType.STUN || it.type == StatusEffectType.SLEEP }) return
         val profile = ZordCombatReworkCatalog.profileFor(zordUnit.id)
+        val moveDef = profile.moveForActionKey(actionKey) ?: return
+        if (zordUnit.ep < moveDef.energyCost) return
+
         val enemies = state.enemies.toMutableList()
         val targetIdx = resolveTargetIndex(enemies, state.selectedTargetIndex)
         val boss = enemies[targetIdx]
 
-        val rpsOutcome = ZordBehaviorMatrix.evaluate(zordUnit.activeBehavior, state.enemyTelegraphedBehavior)
-        val avgIntegrity = if (zordUnit.battleComponents.isEmpty()) {
-            100f
-        } else {
-            zordUnit.battleComponents.map { it.integrity }.average().toFloat()
-        }
-        val componentScale = when {
-            avgIntegrity >= 60f -> ComponentCondition.NOMINAL.statScale
-            avgIntegrity >= 25f -> ComponentCondition.STRESSED.statScale
-            else -> ComponentCondition.IMPAIRED.statScale
-        }
-        val specBonus = if (profile.isMegazord && zordUnit.activeBehavior == profile.specializationBehavior) 1.10f else 1.0f
+        // Hidden Enemy Move selected strictly at resolution time (zero advance telegraphing)
+        val enemyMove = EnemyZordCombatCatalog.pickMoveForResolution(
+            enemyId = boss.id,
+            enemyName = boss.name,
+            turnNumber = state.turnNumber,
+            difficulty = state.storyDifficulty,
+            lastEnemyMoveId = lastEnemyZordMoveId,
+        )
+        pendingEnemyZordMove = enemyMove
+        lastEnemyZordMoveId = enemyMove.id
 
-        var skillName = ""
-        var skillMult = 1.0f
-        var energyCost = 0
-        var baseEnergyGain = 0
-        var breaksGuard = false
-        var inflictsBurn = false
-        var isFinisher = false
-        var isDefenseMove = false
-        var shieldGain = 0
-        var vfxKind = VfxKind.ZORD_PHYSICAL
-
-        if (profile.isMegazord) {
-            val category = when (actionKey.lowercase()) {
-                "physical" -> MegazordActionCategory.PHYSICAL_ATTACK
-                "special" -> MegazordActionCategory.SPECIAL_ATTACK
-                "defense" -> MegazordActionCategory.DEFENSE
-                "finisher" -> MegazordActionCategory.FINISHER
-                else -> MegazordActionCategory.PHYSICAL_ATTACK
-            }
-            val moveDef = profile.megazordMoves[category] ?: return
-            energyCost = category.energyCost
-            if (zordUnit.ep < energyCost) return
-            skillName = moveDef.name
-            skillMult = moveDef.multiplier
-            baseEnergyGain = category.baseEnergyGain
-            breaksGuard = moveDef.breaksGuard
-            inflictsBurn = moveDef.inflictsBurn
-            isFinisher = category == MegazordActionCategory.FINISHER
-            isDefenseMove = category == MegazordActionCategory.DEFENSE
-            if (moveDef.shieldPercent > 0f) {
-                shieldGain = max(80, (zordUnit.maxHp * moveDef.shieldPercent * specBonus).roundToInt())
-            }
-            vfxKind = when (category) {
-                MegazordActionCategory.PHYSICAL_ATTACK, MegazordActionCategory.DEFENSE -> VfxKind.ZORD_PHYSICAL
-                MegazordActionCategory.SPECIAL_ATTACK -> VfxKind.ZORD_BEAM
-                MegazordActionCategory.FINISHER -> VfxKind.ZORD_FINISHER
-            }
-        } else {
-            val moveDef = when (actionKey.lowercase()) {
-                "signature", "special", "beam" -> profile.individualMoves.getOrNull(1)
-                else -> profile.individualMoves.firstOrNull()
-            } ?: return
-            energyCost = moveDef.energyCost
-            if (zordUnit.ep < energyCost) return
-            skillName = moveDef.name
-            skillMult = moveDef.multiplier
-            baseEnergyGain = moveDef.baseEnergyGain
-            breaksGuard = moveDef.breaksGuard
-            inflictsBurn = moveDef.inflictsBurn
-            vfxKind = if (moveDef.isSignature) VfxKind.ZORD_BEAM else VfxKind.ZORD_PHYSICAL
+        val clashOutcome = ZordMatchupEngine.evaluate(moveDef.classification, enemyMove.classification)
+        val impairments = ZordComponentCatalog.evaluateImpairments(zordUnit.battleComponents)
+        val isFinisher = moveDef.role == ZordMoveSlotRole.FINISHER || moveDef.megazordCategory == MegazordActionCategory.FINISHER
+        val isDefenseMove = moveDef.role == ZordMoveSlotRole.DEFENSE || moveDef.megazordCategory == MegazordActionCategory.DEFENSE
+        val vfxKind = when {
+            isFinisher -> VfxKind.ZORD_FINISHER
+            moveDef.damageCategory == DamageCategory.SPECIAL_GRID ||
+                moveDef.damageCategory == DamageCategory.RANGED ||
+                moveDef.role == ZordMoveSlotRole.SIGNATURE ||
+                moveDef.role == ZordMoveSlotRole.SPECIAL -> VfxKind.ZORD_BEAM
+            else -> VfxKind.ZORD_PHYSICAL
         }
 
         viewModelScope.launch {
             val archetypeMatchup = evaluateUnitMatchup(zordUnit, boss)
             var finalDmg = 0
-            val newStatuses = boss.statuses.toMutableList()
+            var nextBossStatuses = boss.statuses
             var nextBossStagger = boss.staggerMeter
             var bossIsStaggered = boss.isStaggered
 
+            val shieldGain = if (moveDef.shieldPercent > 0f) {
+                max(80, (zordUnit.maxHp * moveDef.shieldPercent * impairments.defenseShieldScale).roundToInt())
+            } else {
+                0
+            }
+
             if (!isDefenseMove) {
-                val critChance = (20 + archetypeMatchup.critChanceDeltaPct + if (rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE) 12 else 0).coerceIn(10, 75)
+                val morphCritPenalty = if (zordUnit.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 10 else 0
+                val critChance = (
+                    20 +
+                        archetypeMatchup.critChanceDeltaPct +
+                        (if (clashOutcome == ZordMatchupOutcome.ADVANTAGE) 12 else 0) -
+                        morphCritPenalty
+                    ).coerceIn(5, 75)
                 val isCrit = isFinisher || (0..99).random() < critChance
-                val zordDamageCategory = DamageFormulaEngine.categoryForZordAction(actionKey)
-                // Strictly additive Zord damage modifier sum (no multiplicative stacking!)
+
+                val hasAtkUp = zordUnit.statuses.any { it.type == StatusEffectType.ATK_UP }
+                val weakenPenalty = zordUnit.statuses.firstOrNull { it.type == StatusEffectType.WEAKEN }
+                    ?.let { (0.22f * it.effectiveness).coerceIn(0.08f, 0.32f) } ?: 0f
+                val morphPenalty = if (zordUnit.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 0.14f else 0f
+                val additiveZordOffenseDelta =
+                    (if (hasAtkUp) 0.22f else 0f) -
+                        weakenPenalty -
+                        morphPenalty +
+                        (impairments.attackMultiplier - 1f)
+
                 val additiveZordDamageDelta =
                     (if (isFinisher) zordUnit.zordFinisherBonusPct else 0f) +
-                        (rpsOutcome.damageMultiplier - 1f) +
-                        (componentScale - 1f) +
-                        (specBonus - 1f) +
+                        (clashOutcome.damageMultiplier - 1f) +
                         (if (boss.isStaggered) 0.28f else 0f) +
                         archetypeMatchup.additiveDamageDelta +
                         (if (boss.statuses.any { it.type == StatusEffectType.SHIELD }) -0.30f else 0f)
+
+                val bossArmorBreak = boss.statuses.firstOrNull { it.type == StatusEffectType.ARMOR_BREAK }
+                    ?.let { (0.35f * it.effectiveness).coerceIn(0.15f, 0.48f) } ?: 0f
+                val bossHasDefUp = boss.statuses.any { it.type == StatusEffectType.DEF_UP }
                 val additiveBossDefDelta =
-                    (if (breaksGuard) -0.38f else 0f) +
-                        (if (boss.statuses.any { it.type == StatusEffectType.ARMOR_BREAK }) -0.32f else 0f)
+                    (if (bossHasDefUp) 0.22f else 0f) +
+                        (if (moveDef.breaksGuard) -0.30f else 0f) -
+                        bossArmorBreak -
+                        moveDef.armorPiercePct
+
                 finalDmg = DamageFormulaEngine.calculateDamage(
-                    category = zordDamageCategory,
+                    category = moveDef.damageCategory,
                     attackerStats = zordUnit.nineStats,
                     defenderStats = boss.nineStats,
-                    skillMultiplier = skillMult,
-                    additiveOffenseDeltaPct = 0f,
+                    skillMultiplier = moveDef.multiplier,
+                    additiveOffenseDeltaPct = additiveZordOffenseDelta,
                     additiveDefenseDeltaPct = additiveBossDefDelta,
                     additiveDamageDeltaPct = additiveZordDamageDelta,
                     isCrit = isCrit,
                 ).coerceAtLeast(85)
-                if (inflictsBurn && rollStatusInflict(archetypeMatchup)) {
-                    newStatuses.removeAll { it.type == StatusEffectType.BURN }
-                    newStatuses.add(ActiveStatus(StatusEffectType.BURN, 2))
+
+                nextBossStatuses = StatusEffectEngine.wakeFromDamage(boss.statuses)
+                val bossCodexProfile = CombatCodexCatalog.profileForEnemy(boss.id, boss.name)
+                if (moveDef.inflictsBurn && rollStatusInflict(archetypeMatchup)) {
+                    val eff = CombatCodexCatalog.statusEffectivenessMultiplier(
+                        bossCodexProfile,
+                        StatusEffectType.BURN,
+                        state.storyDifficulty,
+                    )
+                    nextBossStatuses = StatusEffectEngine.applyStatus(nextBossStatuses, StatusEffectType.BURN, 2, eff)
+                    battleStatusAppliedCount += 1
                 }
-                if (breaksGuard && rollStatusInflict(archetypeMatchup)) {
-                    newStatuses.removeAll { it.type == StatusEffectType.ARMOR_BREAK }
-                    newStatuses.add(ActiveStatus(StatusEffectType.ARMOR_BREAK, 2))
+                if (moveDef.breaksGuard && rollStatusInflict(archetypeMatchup)) {
+                    val eff = CombatCodexCatalog.statusEffectivenessMultiplier(
+                        bossCodexProfile,
+                        StatusEffectType.ARMOR_BREAK,
+                        state.storyDifficulty,
+                    )
+                    nextBossStatuses = StatusEffectEngine.applyStatus(nextBossStatuses, StatusEffectType.ARMOR_BREAK, 2, eff)
+                    battleStatusAppliedCount += 1
                 }
-                val moveStagger = rpsOutcome.staggerGain + (if (isFinisher) 28 else if (energyCost > 0) 14 else 6)
+
+                val baseMoveStagger = clashOutcome.staggerGain + (if (isFinisher) 28 else if (moveDef.energyCost > 0) 14 else 6)
+                val moveStagger = (baseMoveStagger * impairments.staggerMultiplier).roundToInt().coerceAtLeast(4)
                 if (boss.isStaggered) {
                     nextBossStagger = 0
                     bossIsStaggered = false
@@ -2375,22 +2422,25 @@ class CombatViewModel : ViewModel() {
                     bossIsStaggered = nextBossStagger >= boss.maxStagger
                 }
                 enemies[targetIdx] = applyDamageWithBarrier(boss, finalDmg).copy(
-                    statuses = newStatuses,
+                    statuses = nextBossStatuses,
                     staggerMeter = nextBossStagger,
                     isStaggered = bossIsStaggered,
                 )
             }
 
-            // Separate Energy Generation scaled strictly by RPS Behavior Matchup
-            val rawEnergyGain = when {
-                isDefenseMove -> baseEnergyGain + if (rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE) 6 else 0
-                rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE -> baseEnergyGain + rpsOutcome.energyGainBonus + (state.zordPassive?.bonusChargePerTurn ?: 0)
-                rpsOutcome == BehaviorMatchupOutcome.NEUTRAL -> baseEnergyGain + (state.zordPassive?.bonusChargePerTurn ?: 0) / 2
-                else -> 0 // Disadvantageous matchup yields no energy!
+            // Energy generation scaled by clash outcome, Reactor Integrity impairment, & Energy Disruption
+            val preImpairEnergyGain = when {
+                isDefenseMove -> moveDef.baseEnergyGain + if (clashOutcome == ZordMatchupOutcome.ADVANTAGE) 6 else 0
+                clashOutcome == ZordMatchupOutcome.ADVANTAGE -> moveDef.baseEnergyGain + clashOutcome.energyGainBonus + (state.zordPassive?.bonusChargePerTurn ?: 0)
+                clashOutcome == ZordMatchupOutcome.NEUTRAL -> moveDef.baseEnergyGain + (state.zordPassive?.bonusChargePerTurn ?: 0) / 2
+                else -> 0
             }
-            val nextEnergy = (zordUnit.ep - energyCost + rawEnergyGain).coerceIn(0, zordUnit.maxEp)
+            val energyDisrupted = zordUnit.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }
+            val energyGainMod = impairments.energyGainMultiplier * (if (energyDisrupted) 0.55f else 1.0f)
+            val rawEnergyGain = (preImpairEnergyGain * energyGainMod).roundToInt().coerceAtLeast(0)
+            val nextEnergy = (zordUnit.ep - moveDef.energyCost + rawEnergyGain).coerceIn(0, zordUnit.maxEp)
 
-            val stabilizedComponents = if (isDefenseMove && zordUnit.battleComponents.isNotEmpty()) {
+            val stabilizedComponents = if (moveDef.stabilizesComponent && zordUnit.battleComponents.isNotEmpty()) {
                 val lowestIdx = zordUnit.battleComponents.indices.minByOrNull { zordUnit.battleComponents[it].integrity } ?: 0
                 zordUnit.battleComponents.mapIndexed { idx, c ->
                     if (idx == lowestIdx) c.copy(integrity = (c.integrity + 30).coerceAtMost(100)) else c
@@ -2401,27 +2451,37 @@ class CombatViewModel : ViewModel() {
 
             val updatedZord = zordUnit.copy(
                 ep = nextEnergy,
-                barrierShieldHp = if (isDefenseMove) zordUnit.barrierShieldHp + shieldGain else zordUnit.barrierShieldHp,
+                barrierShieldHp = if (shieldGain > 0) zordUnit.barrierShieldHp + shieldGain else zordUnit.barrierShieldHp,
                 isBracing = isDefenseMove,
+                lastZordMoveClass = moveDef.classification,
                 battleComponents = stabilizedComponents,
             )
 
-            val nextDestruction = if (isFinisher || (!isDefenseMove && (energyCost > 0 || rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE))) {
+            val clashResolution = ZordClashResolution(
+                turnNumber = state.turnNumber,
+                playerMoveName = moveDef.name,
+                playerClassification = moveDef.classification,
+                enemyMoveName = enemyMove.name,
+                enemyClassification = enemyMove.classification,
+                outcome = clashOutcome,
+            )
+
+            val nextDestruction = if (isFinisher || (!isDefenseMove && (moveDef.energyCost > 0 || clashOutcome == ZordMatchupOutcome.ADVANTAGE))) {
                 (state.arenaDestructionLevel + 1).coerceAtMost(3)
             } else {
                 state.arenaDestructionLevel
             }
             val staggerNote = if (bossIsStaggered && !boss.isStaggered) " • BOSS STAGGERED!" else ""
-            val energyNote = if (rawEnergyGain > 0) " (+$rawEnergyGain EN)" else if (energyCost == 0) " (0 EN: Countered)" else ""
+            val energyNote = if (rawEnergyGain > 0) " (+$rawEnergyGain EN)" else if (moveDef.energyCost == 0) " (0 EN: Countered)" else ""
             val actionLog = if (isDefenseMove) {
-                "${zordUnit.name} activated $skillName (+$shieldGain Shield & stabilized components)!$energyNote"
+                "${zordUnit.name} activated ${moveDef.name} [${moveDef.classification.shortLabel} vs ${enemyMove.classification.shortLabel} • ${clashOutcome.shortBadge}] (+$shieldGain Shield)!$energyNote"
             } else {
-                "${zordUnit.name} used $skillName [${zordUnit.activeBehavior.shortLabel} • ${rpsOutcome.shortBadge}] for $finalDmg DMG$energyNote$staggerNote"
+                "${zordUnit.name} used ${moveDef.name} [${moveDef.classification.shortLabel} vs ${enemyMove.classification.shortLabel} • ${clashOutcome.shortBadge}] for $finalDmg DMG$energyNote$staggerNote"
             }
 
             val legacyAttackType = when {
                 isFinisher -> ZordAttackType.MEGAZORD_FINISHER
-                energyCost > 0 -> ZordAttackType.BEAM_CANNON
+                moveDef.energyCost > 0 -> ZordAttackType.BEAM_CANNON
                 else -> ZordAttackType.PHYSICAL_STRIKE
             }
 
@@ -2431,6 +2491,7 @@ class CombatViewModel : ViewModel() {
                 raidDamageTotal = state.raidDamageTotal + finalDmg,
                 isAnimating = true,
                 lastZordAttackType = legacyAttackType,
+                lastZordClash = clashResolution,
                 lastMatchup = archetypeMatchup,
                 arenaDestructionLevel = nextDestruction,
                 combatLog = listOf(actionLog) + state.combatLog,
@@ -2441,13 +2502,13 @@ class CombatViewModel : ViewModel() {
                     targetIds = listOf(if (isDefenseMove) zordUnit.id else boss.id),
                     primaryColor = zordUnit.primaryColor,
                     secondaryColor = zordUnit.accentColor,
-                    bannerTitle = if (isFinisher) "MEGAZORD FINISHER: $skillName!" else skillName,
+                    bannerTitle = if (isFinisher) "MEGAZORD FINISHER: ${moveDef.name}!" else moveDef.name,
                     damageNumbers = if (isDefenseMove) emptyMap() else mapOf(boss.id to finalDmg),
-                    isCrit = isFinisher || rpsOutcome == BehaviorMatchupOutcome.ADVANTAGE,
+                    isCrit = isFinisher || clashOutcome == ZordMatchupOutcome.ADVANTAGE,
                     archetype = zordUnit.archetypeProfile.primary,
+                    isMegazordAttack = profile.isMegazord,
                 ),
             )
-            // Deliberate colossal animation cadence for Megazords and Finishers
             delay(
                 when {
                     isFinisher -> 1820L
@@ -2550,6 +2611,8 @@ class CombatViewModel : ViewModel() {
                     squadIds = activeSquadIds,
                 )
                 activeDeployedZordDef = deployedZordDef
+                pendingEnemyZordMove = null
+                lastEnemyZordMoveId = null
                 val boss = pendingGiantBoss
                 val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
                 _battleState.value = state.copy(
@@ -2572,7 +2635,7 @@ class CombatViewModel : ViewModel() {
                     isPlayerTurn = true,
                     isAnimating = false,
                     activeVfx = null,
-                    enemyTelegraphedBehavior = ZordBehaviorMatrix.nextEnemyBehavior(boss.id, state.turnNumber, state.storyDifficulty),
+                    lastZordClash = null,
                     activeArenaHazard = ZordArenaHazardCatalog.activeHazardForTurn(state.storyDifficulty, state.turnNumber),
                     hazardInteractiveUsedThisTurn = false,
                     combatLog = listOf("GIANT MONSTER ALERT! Summoning ${activeZord.name} (${zordPassive.title})!") + state.combatLog,
@@ -2599,6 +2662,8 @@ class CombatViewModel : ViewModel() {
                     squadIds = activeSquadIds,
                 )
                 activeDeployedZordDef = deployedZordDef
+                pendingEnemyZordMove = null
+                lastEnemyZordMoveId = null
                 val hiddenBoss = BattleTowerCatalog.buildExpertHiddenZordBoss(cfg.activeModifierIds)
                 val hiddenCodexKey = CombatCodexCatalog.normalizeCodexKey(hiddenBoss.id, hiddenBoss.name)
                 _battleState.value = state.copy(
@@ -2624,7 +2689,7 @@ class CombatViewModel : ViewModel() {
                     isPlayerTurn = true,
                     isAnimating = false,
                     activeVfx = null,
-                    enemyTelegraphedBehavior = ZordBehaviorMatrix.nextEnemyBehavior(hiddenBoss.id, state.turnNumber, StoryDifficulty.EXPERT),
+                    lastZordClash = null,
                     activeArenaHazard = ZordArenaHazardCatalog.activeHazardForTurn(StoryDifficulty.EXPERT, state.turnNumber),
                     hazardInteractiveUsedThisTurn = false,
                     combatLog = listOf("HIDDEN ZORD AWAKENED! ${activeZord.name} deploys vs ${hiddenBoss.name}!") + state.combatLog,
@@ -2650,6 +2715,7 @@ class CombatViewModel : ViewModel() {
                         bannerTitle = "CINEMATIC MEGAZORD FINISHER!",
                         damageNumbers = mapOf(bossId to 9999),
                         isCrit = true,
+                        isMegazordAttack = zordUnit?.isMegazord ?: true,
                     ),
                 )
                 delay(1850L)
@@ -2662,16 +2728,76 @@ class CombatViewModel : ViewModel() {
 
         val nextAliveAlly = ((state.activeAllyIndex + 1) until state.allies.size).firstOrNull { state.allies[it].isAlive }
         if (!state.inZordPhase && nextAliveAlly != null) {
-            _battleState.value = state.copy(
-                activeAllyIndex = nextAliveAlly,
-                selectedTargetIndex = resolveTargetIndex(state.enemies, state.selectedTargetIndex),
-                isAnimating = false,
-                activeVfx = null,
-            )
+            beginTurnForAlly(nextAliveAlly)
         } else {
             _battleState.value = state.copy(isPlayerTurn = false, isAnimating = false, activeVfx = null)
             runEnemyTurn()
         }
+    }
+
+    /**
+     * Resolves symmetric turn-start DoTs, Energy Drain, and Stun/Sleep checks for an ally
+     * (Ranger or Zord), advancing cleanly if defeated by DoT or incapacitated.
+     */
+    private suspend fun beginTurnForAlly(startIndex: Int) {
+        val initial = _battleState.value ?: return
+        var idx = startIndex.coerceAtLeast(0)
+        while (idx < initial.allies.size) {
+            val current = _battleState.value ?: return
+            val ally = current.allies.getOrNull(idx) ?: break
+            if (!ally.isAlive) {
+                idx += 1
+                continue
+            }
+
+            val resolution = StatusEffectEngine.resolveTurnStart(ally)
+            val afterTick = resolution.updatedUnit.copy(
+                statuses = StatusEffectEngine.decrementAtTurnEnd(resolution.updatedUnit.statuses),
+            )
+            val updatedAllies = current.allies.toMutableList()
+            updatedAllies[idx] = afterTick
+
+            val logs = mutableListOf<String>()
+            logs.addAll(resolution.logMessages)
+            if (!afterTick.isAlive) {
+                logs += "${ally.name} fell to status affliction!"
+            } else if (resolution.skipTurn) {
+                val reasonWord = resolution.skipReason ?: "STUNNED"
+                logs += "${ally.name} is $reasonWord and skips its turn!"
+            }
+
+            if (logs.isNotEmpty() || afterTick != ally) {
+                _battleState.value = current.copy(
+                    allies = updatedAllies,
+                    combatLog = if (logs.isNotEmpty()) logs.reversed() + current.combatLog else current.combatLog,
+                )
+            }
+
+            if (!afterTick.isAlive || resolution.skipTurn) {
+                delay(520L)
+                idx += 1
+                continue
+            }
+
+            val refreshed = _battleState.value ?: return
+            _battleState.value = refreshed.copy(
+                activeAllyIndex = idx,
+                selectedTargetIndex = resolveTargetIndex(refreshed.enemies, refreshed.selectedTargetIndex),
+                selectedAllyTargetIndex = resolveTargetIndex(refreshed.allies, refreshed.selectedAllyTargetIndex),
+                isPlayerTurn = true,
+                isAnimating = false,
+                activeVfx = null,
+            )
+            return
+        }
+
+        val afterLoop = _battleState.value ?: return
+        if (afterLoop.allies.none { it.isAlive }) {
+            finishBattle(victory = afterLoop.mode == BattleMode.CLAN_RAID)
+            return
+        }
+        _battleState.value = afterLoop.copy(isPlayerTurn = false, isAnimating = false, activeVfx = null)
+        runEnemyTurn()
     }
 
     private suspend fun runEnemyTurn() {
@@ -2685,35 +2811,31 @@ class CombatViewModel : ViewModel() {
             val enemy = enemies[eIdx]
             if (!enemy.isAlive) continue
 
-            val hasBurn = enemy.statuses.any { it.type == StatusEffectType.BURN }
-            if (hasBurn) {
-                val burnDmg = max(30, (enemy.maxHp * 0.05f).roundToInt())
-                enemies[eIdx] = enemies[eIdx].copy(hp = max(0, enemies[eIdx].hp - burnDmg))
-                if (enemies[eIdx].hp <= 0) continue
-            }
+            val turnStart = StatusEffectEngine.resolveTurnStart(enemy)
+            val tickedEnemy = turnStart.updatedUnit.copy(
+                statuses = StatusEffectEngine.decrementAtTurnEnd(turnStart.updatedUnit.statuses),
+            )
+            enemies[eIdx] = tickedEnemy
 
-            val hasPoison = enemies[eIdx].statuses.any { it.type == StatusEffectType.POISON }
-            if (hasPoison) {
-                val poisonDmg = max(35, (enemies[eIdx].maxHp * 0.06f).roundToInt())
-                enemies[eIdx] = enemies[eIdx].copy(hp = max(0, enemies[eIdx].hp - poisonDmg))
-                if (enemies[eIdx].hp <= 0) continue
-            }
-
-            val isStunned = enemies[eIdx].statuses.any { it.type == StatusEffectType.STUN }
-            val isAsleep = enemies[eIdx].statuses.any { it.type == StatusEffectType.SLEEP }
-            val decrementedStatuses = enemies[eIdx].statuses
-                .map { it.copy(turnsRemaining = it.turnsRemaining - 1) }
-                .filter { it.turnsRemaining > 0 }
-            enemies[eIdx] = enemies[eIdx].copy(statuses = decrementedStatuses)
-
-            if (isStunned || isAsleep) {
-                val statusWord = if (isAsleep) "ASLEEP" else "STUNNED"
+            if (turnStart.logMessages.isNotEmpty() || !tickedEnemy.isAlive || turnStart.skipTurn) {
+                val statusLogs = mutableListOf<String>()
+                statusLogs.addAll(turnStart.logMessages)
+                if (!tickedEnemy.isAlive) {
+                    statusLogs += "${enemy.name} succumbed to status affliction!"
+                } else if (turnStart.skipTurn) {
+                    val statusWord = turnStart.skipReason ?: "STUNNED"
+                    statusLogs += "${enemy.name} is $statusWord and skips its turn!"
+                }
                 current = current.copy(
                     enemies = enemies.toList(),
-                    combatLog = listOf("${enemy.name} is $statusWord and skips its turn!") + current.combatLog,
+                    combatLog = if (statusLogs.isNotEmpty()) statusLogs.reversed() + current.combatLog else current.combatLog,
                 )
                 _battleState.value = current
-                delay(580L)
+            }
+
+            if (!tickedEnemy.isAlive) continue
+            if (turnStart.skipTurn) {
+                delay(560L)
                 continue
             }
 
@@ -2740,24 +2862,50 @@ class CombatViewModel : ViewModel() {
 
             val target = allies[targetIdx]
             val matchup = evaluateUnitMatchup(enemyAttacker, target)
-            val rpsOutcome = if (current.inZordPhase) {
-                ZordBehaviorMatrix.evaluate(target.activeBehavior, current.enemyTelegraphedBehavior)
+            val enemyZordMove = if (current.inZordPhase) {
+                (pendingEnemyZordMove ?: EnemyZordCombatCatalog.pickMoveForResolution(
+                    enemyId = enemyAttacker.id,
+                    enemyName = enemyAttacker.name,
+                    turnNumber = current.turnNumber,
+                    difficulty = current.storyDifficulty,
+                    lastEnemyMoveId = lastEnemyZordMoveId,
+                )).also {
+                    pendingEnemyZordMove = null
+                    lastEnemyZordMoveId = it.id
+                }
             } else {
-                BehaviorMatchupOutcome.NEUTRAL
+                null
             }
+            val playerZordClass = target.lastZordMoveClass
+                ?: current.lastZordClash?.playerClassification
+                ?: ZordCombatReworkCatalog.profileFor(target.id).moves.first().classification
+            val clashOutcome = if (current.inZordPhase && enemyZordMove != null) {
+                ZordMatchupEngine.evaluate(playerZordClass, enemyZordMove.classification)
+            } else {
+                ZordMatchupOutcome.NEUTRAL
+            }
+            val zordImpairments = if (current.inZordPhase) {
+                ZordComponentCatalog.evaluateImpairments(target.battleComponents)
+            } else {
+                ZordComponentCatalog.evaluateImpairments(emptyList())
+            }
+
             val enemyHit = if (current.inZordPhase) true else rollAttackHit(enemyAttacker, target, matchup)
-            val enemyCritChance = (14 + matchup.critChanceDeltaPct).coerceIn(5, 42)
+            val enemyMorphCritPenalty = if (enemyAttacker.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 10 else 0
+            val enemyCritChance = (14 + matchup.critChanceDeltaPct - enemyMorphCritPenalty).coerceIn(5, 42)
             val isEnemyCrit = enemyHit && (0..99).random() < enemyCritChance
             val enemyCategory = EnemyNineStatResolver.attackCategoryForEnemy(enemyAttacker.id, enemyAttacker.name)
-            // Strictly additive incoming damage adjustment for Zord stances & bracing
+            // Strictly additive incoming damage adjustment for Zord clash, armor impairment & bracing
             val additiveZordIncomingDelta = if (current.inZordPhase) {
-                (rpsOutcome.incomingDamageMultiplier - 1f) + (if (target.isBracing) -0.40f else 0f)
+                (clashOutcome.incomingDamageMultiplier - 1f) +
+                    (zordImpairments.incomingDamageMultiplier - 1f) +
+                    (if (target.isBracing) -0.40f else 0f)
             } else 0f
             val finalDmg = if (enemyHit) {
                 calculateDamage(
                     attacker = enemyAttacker,
                     target = target,
-                    skillMultiplier = 1.02f,
+                    skillMultiplier = enemyZordMove?.multiplier ?: 1.02f,
                     isCrit = isEnemyCrit,
                     critMultiplier = 1.38f,
                     minimumDamage = 26,
@@ -2769,12 +2917,27 @@ class CombatViewModel : ViewModel() {
             }
 
             var updatedTarget = applyDamageWithBarrier(target, finalDmg)
+            if (enemyHit && finalDmg > 0 && updatedTarget.isAlive) {
+                updatedTarget = updatedTarget.copy(
+                    statuses = StatusEffectEngine.wakeFromDamage(updatedTarget.statuses),
+                )
+            }
+            var inflictedNote = ""
+            if (current.inZordPhase && enemyHit && updatedTarget.isAlive && enemyZordMove?.inflictsStatus != null) {
+                if ((0..99).random() < 70) {
+                    val infType = enemyZordMove.inflictsStatus
+                    updatedTarget = updatedTarget.copy(
+                        statuses = StatusEffectEngine.applyStatus(updatedTarget.statuses, infType, 2),
+                    )
+                    inflictedNote = " + ${infType.label}"
+                }
+            }
             var stressLog = ""
             if (current.inZordPhase && enemyHit && updatedTarget.battleComponents.isNotEmpty() &&
-                (rpsOutcome.componentStressRisk > 0 || isEnemyCrit)
+                (clashOutcome.componentStressRisk > 0 || isEnemyCrit)
             ) {
                 val stressAmount = when {
-                    rpsOutcome == BehaviorMatchupOutcome.DISADVANTAGE -> 24
+                    clashOutcome == ZordMatchupOutcome.DISADVANTAGE -> 24
                     isEnemyCrit -> 18
                     else -> 12
                 }
@@ -2793,8 +2956,8 @@ class CombatViewModel : ViewModel() {
             }.orEmpty()
             val enemyLog = if (!enemyHit) {
                 "${target.name} EVADED ${enemy.name}'s attack!$matchupTag"
-            } else if (current.inZordPhase) {
-                "${enemy.name} executed ${current.enemyTelegraphedBehavior.label} for $finalDmg DMG${if (isEnemyCrit) " (CRIT!)" else ""}!$stressLog"
+            } else if (current.inZordPhase && enemyZordMove != null) {
+                "${enemy.name} executed ${enemyZordMove.name} [${enemyZordMove.classification.shortLabel}] for $finalDmg DMG${if (isEnemyCrit) " (CRIT!)" else ""}$inflictedNote!$stressLog"
             } else {
                 "${enemy.name} attacked ${target.name} for $finalDmg DMG${if (isEnemyCrit) " (CRIT!)" else ""}!$matchupTag"
             }
@@ -2816,6 +2979,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = isEnemyCrit,
                     archetype = enemyAttacker.archetypeProfile.primary,
                     evadedTargetIds = if (!enemyHit) setOf(target.id) else emptySet(),
+                    enemyCodexKey = enemy.codexKey,
                 ),
             )
             _battleState.value = current
@@ -2837,7 +3001,7 @@ class CombatViewModel : ViewModel() {
             val zord = hazardAllies[0]
             val zordMitigation = when {
                 hazardAfterEnemy.hazardInteractiveUsedThisTurn -> 0.25f
-                zord.activeBehavior == ZordCombatBehavior.GUARD || zord.isBracing -> 0.45f
+                zord.lastZordMoveClass == ZordMoveClassification.GUARD || zord.isBracing -> 0.45f
                 else -> 1.0f
             }
             val zordHazardDmg = max(25, (zord.maxHp * activeHazard.damagePercentMaxHp * zordMitigation).roundToInt())
@@ -2879,10 +3043,13 @@ class CombatViewModel : ViewModel() {
 
         val firstAlive = postEnemy.allies.indexOfFirst { it.isAlive }.coerceAtLeast(0)
         val updatedAllies = postEnemy.allies.map { a ->
+            val disrupted = a.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }
+            val epRegenGain = if (!postEnemy.inZordPhase && a.isAlive) {
+                if (disrupted) (a.turnEpRegen * 0.55f).roundToInt() else a.turnEpRegen
+            } else 0
             a.copy(
-                ep = if (!postEnemy.inZordPhase && a.isAlive) (a.ep + a.turnEpRegen).coerceIn(0, a.maxEp) else a.ep,
+                ep = if (!postEnemy.inZordPhase && a.isAlive) (a.ep + epRegenGain).coerceIn(0, a.maxEp) else a.ep,
                 isBracing = false,
-                statuses = a.statuses.map { it.copy(turnsRemaining = it.turnsRemaining - 1) }.filter { it.turnsRemaining > 0 },
             )
         }
         val aliveIds = updatedAllies.filter { it.isAlive && !it.isZord }.map { it.id }
@@ -2892,12 +3059,6 @@ class CombatViewModel : ViewModel() {
             checkValidComboAttacks(aliveIds).firstOrNull() ?: GameCatalog.fallbackCombo
         }
         val nextTurnNum = postEnemy.turnNumber + 1
-        val nextBossId = postEnemy.enemies.firstOrNull { it.isAlive }?.id ?: postEnemy.enemyZordId.orEmpty()
-        val nextTelegraph = if (postEnemy.inZordPhase) {
-            ZordBehaviorMatrix.nextEnemyBehavior(nextBossId, nextTurnNum, postEnemy.storyDifficulty)
-        } else {
-            postEnemy.enemyTelegraphedBehavior
-        }
         val nextHazard = if (postEnemy.inZordPhase) {
             ZordArenaHazardCatalog.activeHazardForTurn(postEnemy.storyDifficulty, nextTurnNum)
         } else {
@@ -2915,10 +3076,10 @@ class CombatViewModel : ViewModel() {
             activeVfx = null,
             turnNumber = nextTurnNum,
             zordTurnsRemaining = nextTurnsLeft,
-            enemyTelegraphedBehavior = nextTelegraph,
             activeArenaHazard = nextHazard,
             hazardInteractiveUsedThisTurn = false,
         )
+        beginTurnForAlly(firstAlive)
     }
 
     /**
@@ -3495,8 +3656,8 @@ class CombatViewModel : ViewModel() {
                 zordPassiveChargePerTurn = extraCharge,
                 archetypeProfile = ArchetypeCatalog.profileForZord(syntheticDef.id),
                 isMegazord = combatProfile.isMegazord,
-                allowedBehaviors = combatProfile.allowedBehaviors,
-                activeBehavior = combatProfile.defaultBehavior,
+                zordMoves = combatProfile.moves,
+                allowedClassifications = combatProfile.availableClassifications,
                 battleComponents = ZordComponentCatalog.freshBattleComponents(syntheticDef.id),
             )
             return Triple(unit, syntheticDef, passive)
@@ -3552,8 +3713,8 @@ class CombatViewModel : ViewModel() {
             zordPassiveChargePerTurn = passiveTotals.chargePerTurn,
             archetypeProfile = ArchetypeCatalog.profileForZord(def.id),
             isMegazord = combatProfile.isMegazord,
-            allowedBehaviors = combatProfile.allowedBehaviors,
-            activeBehavior = combatProfile.defaultBehavior,
+            zordMoves = combatProfile.moves,
+            allowedClassifications = combatProfile.availableClassifications,
             battleComponents = ZordComponentCatalog.freshBattleComponents(def.id),
             zordFormId = activeForm?.formId.orEmpty(),
         )

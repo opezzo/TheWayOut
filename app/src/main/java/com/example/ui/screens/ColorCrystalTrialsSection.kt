@@ -44,6 +44,9 @@ import com.example.model.GemTier
 import com.example.model.MissionDef
 import com.example.model.MoveProgressionCatalog
 import com.example.model.PlayerProfile
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.state.ColorCrystalTrialsUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.DragonEmerald
@@ -63,8 +66,15 @@ import com.example.ui.theme.TextSecondary
 fun ColorCrystalTrialsSection(
     profile: PlayerProfile,
     onLaunchMission: (MissionDef) -> Unit,
+    colorCrystalsSession: ColorCrystalTrialsUiTempState? = null,
+    onUpdateColorCrystalsSession: ((ColorCrystalTrialsUiTempState) -> ColorCrystalTrialsUiTempState) -> Unit = {},
 ) {
-    var selectedColor by remember { mutableStateOf(GemColor.RED) }
+    var localColor by remember { mutableStateOf(GemColor.RED) }
+    val selectedColor = colorCrystalsSession?.selectedColor ?: localColor
+    val setSelectedColor: (GemColor) -> Unit = { c ->
+        localColor = c
+        onUpdateColorCrystalsSession { it.copy(selectedColor = c) }
+    }
     val trialsForSelectedColor = remember(selectedColor) {
         ColorCrystalTrialCatalog.trialsForColor(selectedColor)
     }
@@ -85,11 +95,10 @@ fun ColorCrystalTrialsSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Diamond,
-                    contentDescription = null,
-                    tint = selectedColor.accent,
-                    modifier = Modifier.size(18.dp),
+                CanonicalResourceIcon(
+                    kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                    gemColor = selectedColor,
+                    size = 18.dp,
                 )
                 Text(
                     text = "COLOR CRYSTAL TRIALS",
@@ -127,7 +136,7 @@ fun ColorCrystalTrialsSection(
             items(GemColor.entries, key = { it.key }) { color ->
                 val isSelected = color == selectedColor
                 Surface(
-                    onClick = { selectedColor = color },
+                    onClick = { setSelectedColor(color) },
                     color = if (isSelected) color.accent.copy(alpha = 0.22f) else SteelSurface,
                     border = BorderStroke(
                         width = if (isSelected) 1.8.dp else 1.dp,
@@ -143,11 +152,10 @@ fun ColorCrystalTrialsSection(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Diamond,
-                            contentDescription = null,
-                            tint = color.accent,
-                            modifier = Modifier.size(15.dp),
+                        CanonicalResourceIcon(
+                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                            gemColor = color,
+                            size = 15.dp,
                         )
                         Text(
                             text = color.label.uppercase(),
@@ -179,13 +187,23 @@ fun ColorCrystalTrialsSection(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(
-                            text = "${selectedColor.label.take(3).uppercase()} ${tier.shortLabel}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = selectedColor.accent,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            CanonicalResourceIcon(
+                                kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                gemColor = selectedColor,
+                                size = 12.dp,
+                            )
+                            Text(
+                                text = "${selectedColor.label.take(3).uppercase()} ${tier.shortLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = selectedColor.accent,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
                         Text(
                             text = ownedCount.toString(),
                             style = MaterialTheme.typography.titleSmall,
@@ -248,11 +266,10 @@ private fun CrystalTrialMissionCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.Diamond,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(18.dp),
+                        CanonicalResourceIcon(
+                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                            gemColor = trial.color,
+                            size = 18.dp,
                         )
                         Text(
                             text = trial.tier.shortLabel,
