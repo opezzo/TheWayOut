@@ -52,7 +52,7 @@ class RangerExpansionAndRewardsTest {
     @Test
     fun windRedIsProperlyRedesignedAndSeparateFromNinjaStormWindTrio() {
         val windRed = GameCatalog.getRanger("ninja_red")!!
-        assertEquals("Wind Red", windRed.name)
+        assertEquals("Red Wind Ranger", windRed.name)
         assertFalse(windRed.name.contains("Crimson", ignoreCase = true))
         assertEquals(RangerSeason.NINJA_STORM, windRed.season)
         assertEquals(CombatArchetype.INFILTRATOR, windRed.archetypeProfile.primary)
@@ -71,14 +71,14 @@ class RangerExpansionAndRewardsTest {
         // Ninja Storm Core Wind Trio = 3 separate playable Rangers
         val waterBlue = GameCatalog.getRanger("ninja_blue")!!
         val earthYellow = GameCatalog.getRanger("ninja_yellow")!!
-        assertEquals("Water Blue", waterBlue.name)
-        assertEquals("Earth Yellow", earthYellow.name)
+        assertEquals("Blue Wind Ranger", waterBlue.name)
+        assertEquals("Yellow Wind Ranger", earthYellow.name)
         assertEquals(3, setOf(windRed.id, waterBlue.id, earthYellow.id).size)
 
         // Navy Thunder naming fix preserved
         val thunderNavy = GameCatalog.getRanger("ninja_navy")!!
-        assertEquals("Thunder Navy", thunderNavy.name)
-        assertEquals("Navy Thunder Ranger", thunderNavy.title)
+        assertEquals("Navy Thunder Ranger", thunderNavy.name)
+        assertTrue(thunderNavy.title.contains("Blake Bradley", ignoreCase = true))
     }
 
     @Test
@@ -88,8 +88,8 @@ class RangerExpansionAndRewardsTest {
         assertNotNull(crimson)
         crimson!!
 
-        assertEquals("Thunder Crimson", crimson.name)
-        assertTrue(crimson.title.contains("Crimson Thunder", ignoreCase = true))
+        assertEquals("Crimson Thunder Ranger", crimson.name)
+        assertTrue(crimson.title.contains("Hunter Bradley", ignoreCase = true))
         assertEquals(RangerSeason.NINJA_STORM, crimson.season)
         assertEquals(3, crimson.moves.size)
         assertTrue(crimson.moves[2].isGridPower)

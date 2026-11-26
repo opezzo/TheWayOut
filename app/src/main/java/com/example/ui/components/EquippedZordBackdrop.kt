@@ -70,6 +70,8 @@ fun EquippedZordBackdropAnimation(
     showWatermarkChip: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember(context) { com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context) }
     val combinedDef = remember(activeCombinedZordId) {
         activeCombinedZordId.takeIf { it.isNotBlank() }?.let { ZordCombinationCatalog.getCombination(it) }
     }

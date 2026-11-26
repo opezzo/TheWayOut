@@ -50,6 +50,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.ai.TacticalGridAdvisorViewModel
 import com.example.ai.configureAppCheck
+import com.example.ai.safeFirebaseAuth
 import com.example.auth.AuthScreen
 import com.example.auth.signOut
 import com.example.combat.BattleLaunchConfig
@@ -148,23 +149,29 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AppContent() {
     val context = LocalContext.current
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val firebaseAuth = remember(context) { safeFirebaseAuth(context) }
+    var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     var isOfflineSession by remember {
         mutableStateOf(
-            Firebase.auth.currentUser == null && SharedPreferencesOfflineStorage.isOfflineSessionActive(context),
+            firebaseAuth == null ||
+                (firebaseAuth.currentUser == null && SharedPreferencesOfflineStorage.isOfflineSessionActive(context)),
         )
     }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-            if (auth.currentUser != null) {
-                isOfflineSession = false
-                SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose { }
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+                if (auth.currentUser != null) {
+                    isOfflineSession = false
+                    SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
+                }
             }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val enterOfflineMode: () -> Unit = {
@@ -193,7 +200,7 @@ private fun AppContent() {
                 onAuthSuccess = {
                     SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
                     isOfflineSession = false
-                    currentUser = Firebase.auth.currentUser
+                    currentUser = safeFirebaseAuth(context)?.currentUser
                 },
                 onPlayOffline = enterOfflineMode,
             )
@@ -229,7 +236,7 @@ private fun RangerSagaShell(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val repo: GameDataRepository = if (isOfflineMode) {
+                val repo: GameDataRepository = if (isOfflineMode || safeFirebaseAuth(app) == null) {
                     OfflineGameRepository(app)
                 } else {
                     val databaseId = app.getString(R.string.firestore_database_id)

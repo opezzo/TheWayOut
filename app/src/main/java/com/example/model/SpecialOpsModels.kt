@@ -193,7 +193,7 @@ data class SpecialOpsRewardPreview(
  * - Preserves all previously earned Spec Ops Crystals, character/Zord unlocks, and lifetime milestones on weekly reset.
  * - Ninja Storm Green Samurai Ranger (`ninja_green`) and his transforming Samurai Star Zord
  *   (`zord_samurai_star`) are integrated into Special Ops rewards & Shop.
- * - Blue Senturion's Zord (`zord_robo_racer`) is strictly excluded from Special Ops Shop (remains in Expeditions).
+ * - Blue Centurion's Zord (`zord_robo_racer`) is strictly excluded from Special Ops Shop (remains in Expeditions).
  */
 object SpecialOpsCatalog {
 
@@ -629,7 +629,7 @@ object SpecialOpsCatalog {
      * Dedicated Special Ops Shop powered exclusively by Spec Ops Crystals.
      * - Ninja Storm Green Samurai Ranger (`ninja_green`) is directly purchasable as a character unlock + repeatable shards.
      * - Green Samurai's transforming Samurai Star Zord (`zord_samurai_star`) is integrated here.
-     * - Blue Senturion's Zord (`zord_robo_racer`) is NOT listed here (kept strictly in Expeditions).
+     * - Blue Centurion's Zord (`zord_robo_racer`) is NOT listed here (kept strictly in Expeditions).
      */
     val shopListings: List<SpecialOpsShopListing> = listOf(
         SpecialOpsShopListing(

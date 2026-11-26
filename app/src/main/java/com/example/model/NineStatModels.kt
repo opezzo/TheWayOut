@@ -605,17 +605,17 @@ object RangerNineStatCatalog {
         "spd_green" to CombatStats(hp = 965, speed = 104, accuracy = 114, attack = 118, defense = 92, rangedAttack = 126, rangedDefense = 96, specialAttack = 154, specialDefense = 106),
 
         // ==================== NINJA STORM (6) ====================
-        // Shane (Wind Red): Hawk aerial ninja & Ninja Sword — fast Speed, strong Melee ATK & Wind Special ATK.
+        // Shane (Red Wind Ranger): Hawk aerial ninja & Ninja Sword — fast Speed, strong Melee ATK & Wind Special ATK.
         "ninja_red" to CombatStats(hp = 955, speed = 120, accuracy = 106, attack = 156, defense = 86, rangedAttack = 128, rangedDefense = 86, specialAttack = 138, specialDefense = 88),
-        // Tori (Wind Blue): Hydro-ninja & Sonic Fin — high Special ATK & Special DEF, smooth evasion & support flow.
+        // Tori (Blue Wind Ranger): Hydro-ninja & Sonic Fin — high Special ATK & Special DEF, smooth evasion & support flow.
         "ninja_blue" to CombatStats(hp = 960, speed = 108, accuracy = 106, attack = 112, defense = 88, rangedAttack = 130, rangedDefense = 98, specialAttack = 154, specialDefense = 110),
-        // Dustin (Wind Yellow): Lion Hammer earth-shaker — high HP & Melee DEF/ATK, grounded speed.
+        // Dustin (Yellow Wind Ranger): Lion Hammer earth-shaker — high HP & Melee DEF/ATK, grounded speed.
         "ninja_yellow" to CombatStats(hp = 1060, speed = 92, accuracy = 94, attack = 154, defense = 112, rangedAttack = 102, rangedDefense = 98, specialAttack = 126, specialDefense = 96),
-        // Hunter (Crimson Thunder): Crimson Blaster + Thunder Staff aggressive striker — heavy ATK & Ranged burst.
+        // Hunter (Crimson Thunder Ranger): Crimson Blaster + Thunder Staff aggressive striker — heavy ATK & Ranged burst.
         "ninja_crimson" to CombatStats(hp = 990, speed = 114, accuracy = 104, attack = 166, defense = 92, rangedAttack = 144, rangedDefense = 88, specialAttack = 138, specialDefense = 86),
-        // Blake (Navy Thunder): Navy Antler armored thunder bruiser — high DEF/HP & strong Melee/Ranged lightning.
+        // Blake (Navy Thunder Ranger): Navy Antler armored thunder bruiser — high DEF/HP & strong Melee/Ranged lightning.
         "ninja_navy" to CombatStats(hp = 1045, speed = 100, accuracy = 100, attack = 156, defense = 108, rangedAttack = 138, rangedDefense = 102, specialAttack = 136, specialDefense = 94),
-        // Cam Watanabe (Green Samurai): Samurai Saber + Super Samurai speed + technical/mystic mastery — high ATK, S.ATK, SPD, ACC!
+        // Cam Watanabe (Green Samurai Ranger): Samurai Saber + technical/mystic mastery — high ATK, S.ATK, SPD, ACC!
         "ninja_green" to CombatStats(hp = 985, speed = 118, accuracy = 114, attack = 160, defense = 94, rangedAttack = 138, rangedDefense = 98, specialAttack = 158, specialDefense = 104),
 
         // ==================== MYSTIC FORCE (4) ====================
@@ -667,7 +667,7 @@ object RangerNineStatCatalog {
         "turbo_yellow" to CombatStats(hp = 945, speed = 118, accuracy = 108, attack = 152, defense = 86, rangedAttack = 138, rangedDefense = 90, specialAttack = 128, specialDefense = 90),
         // Kat / Cassie (Turbo Pink): Turbo Wind Fire bow — high Ranged ATK, Accuracy & nimble Speed.
         "turbo_pink" to CombatStats(hp = 915, speed = 114, accuracy = 116, attack = 104, defense = 82, rangedAttack = 162, rangedDefense = 96, specialAttack = 132, specialDefense = 96),
-        // Blue Senturion (Turbo): Armored intergalactic law enforcer + Synergizer blaster/baton — fortress DEF/R.DEF/HP & strong Ranged ATK.
+        // Blue Centurion (Turbo): Armored intergalactic law enforcer + Senturion Synergizer blaster/baton — fortress DEF/R.DEF/HP & strong Ranged ATK.
         "turbo_blue_centurion" to CombatStats(hp = 1080, speed = 96, accuracy = 112, attack = 144, defense = 114, rangedAttack = 158, rangedDefense = 114, specialAttack = 132, specialDefense = 104),
     )
 
@@ -713,7 +713,7 @@ object ZordNineStatCatalog {
         "zord_turbo_dune_star" to CombatStats(hp = 3040, speed = 114, accuracy = 108, attack = 324, defense = 158, rangedAttack = 305, rangedDefense = 158, specialAttack = 285, specialDefense = 154),
         "zord_turbo_wind_chaser" to CombatStats(hp = 2920, speed = 116, accuracy = 116, attack = 268, defense = 150, rangedAttack = 344, rangedDefense = 164, specialAttack = 295, specialDefense = 158),
         "zord_turbo_megazord" to CombatStats(hp = 3620, speed = 104, accuracy = 108, attack = 358, defense = 190, rangedAttack = 318, rangedDefense = 184, specialAttack = 338, specialDefense = 178),
-        // Blue Senturion's transformable single-pilot Zord (Expedition exclusive)
+        // Blue Centurion's transformable single-pilot Zord (Expedition exclusive)
         "zord_robo_racer" to CombatStats(hp = 3340, speed = 104, accuracy = 114, attack = 318, defense = 186, rangedAttack = 348, rangedDefense = 190, specialAttack = 304, specialDefense = 174),
         // Ninja Storm Thunder Beetle Zords
         "zord_crimson_beetle" to CombatStats(hp = 3260, speed = 106, accuracy = 106, attack = 358, defense = 172, rangedAttack = 328, rangedDefense = 168, specialAttack = 312, specialDefense = 162),

@@ -414,7 +414,7 @@ fun BattleTowerScreen(
                         }
                     }
 
-                    // Featured Ranger Strip (Standard: Purple Wolf / Advanced: Gold Zeo)
+                    // Featured Ranger Strip (Standard: Wolf Ranger / Advanced: Gold Zeo Ranger)
                     selectedTowerId.featuredRangerId?.let { featuredId ->
                         GameCatalog.getRanger(featuredId)?.let { featuredRanger ->
                             Surface(

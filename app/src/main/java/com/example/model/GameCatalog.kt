@@ -539,7 +539,7 @@ object GameCatalog {
                 description = "Super-dino powered staff slam inflicting Burn.",
             ),
             special = RangerSkill(
-                name = "Triassic Supernova",
+                name = "Tyranno Magma Supernova",
                 category = AttackCategory.SPECIAL,
                 epCost = 40,
                 epGain = 0,
@@ -762,11 +762,11 @@ object GameCatalog {
             ),
         ),
 
-        // 4. Ninja Storm — Core Wind Trio (Wind Red, Water Blue, Earth Yellow) & Thunder Brothers (Thunder Crimson, Thunder Navy)
+        // 4. Ninja Storm — Core Wind Trio (Red Wind, Blue Wind, Yellow Wind) & Thunder Brothers (Crimson Thunder, Navy Thunder)
         RangerDef(
             id = "ninja_red",
-            name = "Wind Red",
-            title = "Wind Ninja Red",
+            name = "Red Wind Ranger",
+            title = "Shane Clarke • Wind Academy Air",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFFE53935),
             visorColor = Color(0xFF1A1D24),
@@ -806,8 +806,8 @@ object GameCatalog {
         ),
         RangerDef(
             id = "ninja_blue",
-            name = "Water Blue",
-            title = "Wind Ninja Blue",
+            name = "Blue Wind Ranger",
+            title = "Tori Hanson • Wind Academy Water",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFF0EA5E9),
             visorColor = Color(0xFF0F172A),
@@ -850,8 +850,8 @@ object GameCatalog {
         ),
         RangerDef(
             id = "ninja_yellow",
-            name = "Earth Yellow",
-            title = "Wind Ninja Yellow",
+            name = "Yellow Wind Ranger",
+            title = "Dustin Brooks • Wind Academy Earth",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFFFFCA28),
             visorColor = Color(0xFF1A1D24),
@@ -862,12 +862,12 @@ object GameCatalog {
             baseSpd = 100,
             unlockShards = 20,
             physical = RangerSkill(
-                name = "Earth Shuriken Toss",
+                name = "Ninja Sword Earth Cut",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.0f,
-                description = "Twin stone-edged ninja discs reaching any tile (+18 EP).",
+                description = "Grounded Ninja Sword earth-arc strike (+18 EP).",
             ),
             melee = RangerSkill(
                 name = "Lion Hammer Quake",
@@ -893,8 +893,8 @@ object GameCatalog {
         ),
         RangerDef(
             id = "ninja_crimson",
-            name = "Thunder Crimson",
-            title = "Crimson Thunder Ranger",
+            name = "Crimson Thunder Ranger",
+            title = "Hunter Bradley • Thunder Academy",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFF991B1B),
             visorColor = MorphinGold,
@@ -936,8 +936,8 @@ object GameCatalog {
         ),
         RangerDef(
             id = "ninja_navy",
-            name = "Thunder Navy",
-            title = "Navy Thunder Ranger",
+            name = "Navy Thunder Ranger",
+            title = "Blake Bradley • Thunder Academy",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFF1D4ED8),
             visorColor = MorphinGold,
@@ -1109,11 +1109,11 @@ object GameCatalog {
             ),
         ),
 
-        // 6. Power Rangers In Space (2 Rangers)
+        // 6. Power Rangers In Space (4 Rangers total)
         RangerDef(
             id = "in_space_blue",
-            name = "Space Blue",
-            title = "In Space Blue Ranger (T.J.)",
+            name = "Blue Space Ranger",
+            title = "T.J. Johnson • Astro Space Blue",
             season = RangerSeason.IN_SPACE,
             color = RangerBlue,
             visorColor = CyberCyan,
@@ -1142,7 +1142,7 @@ object GameCatalog {
                 description = "Spinning Astro Axe cleave that shatters enemy armor for 2 turns.",
             ),
             special = RangerSkill(
-                name = "Spiral Saber Overdrive",
+                name = "Astro Axe Overdrive",
                 category = AttackCategory.SPECIAL,
                 epCost = 40,
                 epGain = 0,
@@ -1150,13 +1150,13 @@ object GameCatalog {
                 isAoe = true,
                 statusEffect = StatusEffectType.STUN,
                 statusDuration = 1,
-                description = "Channels Astro Megaship energy into a cosmic AoE surge with Stun.",
+                description = "Channels Astro Megaship energy through the Astro Axe into a cosmic AoE surge with Stun.",
             ),
         ),
         RangerDef(
             id = "in_space_red",
-            name = "Space Red",
-            title = "In Space Red Ranger (Andros)",
+            name = "Red Space Ranger",
+            title = "Andros • KO-35 Red Space",
             season = RangerSeason.IN_SPACE,
             color = Color(0xFFE63946),
             visorColor = Color(0xFF0A1424),
@@ -1385,8 +1385,8 @@ object GameCatalog {
         // 11. Ninja Storm — Green Samurai Ranger (Cam Watanabe • Dual Archetype: Conduit–Infiltrator)
         RangerDef(
             id = "ninja_green",
-            name = "Green Samurai",
-            title = "Samurai Storm Ranger",
+            name = "Green Samurai Ranger",
+            title = "Cam Watanabe • Samurai Storm",
             season = RangerSeason.NINJA_STORM,
             color = Color(0xFF059669),
             visorColor = MorphinGold,
@@ -1405,14 +1405,14 @@ object GameCatalog {
                 description = "Crisp emerald Iaido draw strike (+18 EP).",
             ),
             melee = RangerSkill(
-                name = "Super Samurai Cyclone",
+                name = "Samurai Cyclone Slash",
                 category = AttackCategory.MELEE,
                 epCost = 20,
                 epGain = 0,
                 multiplier = 1.64f,
                 statusEffect = StatusEffectType.ARMOR_BREAK,
                 statusDuration = 2,
-                description = "Armored spin-cleave tearing through Frontline defenses.",
+                description = "Rapid Samurai Saber cyclone cleave tearing through Frontline defenses.",
             ),
             special = RangerSkill(
                 name = "Lightning Riff Guitar Wave",
@@ -1473,11 +1473,11 @@ object GameCatalog {
             gemColor = GemColor.BLUE,
         ),
 
-        // 13. In Space — Space Black (Carlos Vallerte • Vanguard)
+        // 13. In Space — Black Space Ranger (Carlos Vallerte • Vanguard)
         RangerDef(
             id = "in_space_black",
-            name = "Space Black",
-            title = "Astro Black Striker",
+            name = "Black Space Ranger",
+            title = "Carlos Vallerte • Astro Space Black",
             season = RangerSeason.IN_SPACE,
             color = Color(0xFF1E293B),
             visorColor = MorphinGold,
@@ -1518,11 +1518,11 @@ object GameCatalog {
             gemColor = GemColor.BLACK,
         ),
 
-        // 14. In Space — Space Silver (Zhane • Event Campaign Exclusive • Dual Archetype: Infiltrator–Conduit)
+        // 14. In Space — Silver Space Ranger (Zhane • Event Campaign Exclusive • Dual Archetype: Infiltrator–Conduit)
         RangerDef(
             id = "in_space_silver",
-            name = "Space Silver",
-            title = "KO-35 Silver Ranger",
+            name = "Silver Space Ranger",
+            title = "Zhane • KO-35 Silver Space",
             season = RangerSeason.IN_SPACE,
             color = Color(0xFFCBD5E1),
             visorColor = CyberCyan,
@@ -1566,11 +1566,11 @@ object GameCatalog {
 
         // --- NEW COMPLETE TEAM: ALIEN RANGERS OF AQUITAR (Official Team Name: "Alien") ---
 
-        // 15. Alien — Alien White (Delphine • Leader • Dual Archetype: Vanguard–Conduit)
+        // 15. Alien — White Aquitar Ranger (Delphine • Leader • Dual Archetype: Vanguard–Conduit)
         RangerDef(
             id = "alien_white",
-            name = "Alien White",
-            title = "Aquitar White Leader",
+            name = "White Aquitar Ranger",
+            title = "Delphine • Aquitar Team Leader",
             season = RangerSeason.ALIEN,
             color = Color(0xFFF8FAFC),
             visorColor = CyberCyan,
@@ -1586,7 +1586,7 @@ object GameCatalog {
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.06f,
-                description = "Disciplined Aquitian shinobi sword slash (+18 EP).",
+                description = "Disciplined Aquitian Saber shinobi slash (+18 EP).",
             ),
             melee = RangerSkill(
                 name = "Hydro-Mist Counter",
@@ -1596,7 +1596,7 @@ object GameCatalog {
                 multiplier = 1.58f,
                 statusEffect = StatusEffectType.SHIELD,
                 statusDuration = 2,
-                description = "Fluid blade parry striking the foe and raising Grid Shield.",
+                description = "Fluid Aquitian Saber parry striking the foe and raising Grid Shield.",
             ),
             special = RangerSkill(
                 name = "White Aquitar Tidal Slash",
@@ -1606,16 +1606,16 @@ object GameCatalog {
                 multiplier = 2.38f,
                 isAoe = true,
                 healTeamPercent = 0.12f,
-                description = "Radiant water-blade wave striking all foes and restoring allies 12%.",
+                description = "Radiant Aquitian Saber wave striking all foes and restoring allies 12%.",
             ),
             gemColor = GemColor.GOLD,
         ),
 
-        // 16. Alien — Alien Red (Aurico • Vanguard)
+        // 16. Alien — Red Aquitar Ranger (Aurico • Vanguard)
         RangerDef(
             id = "alien_red",
-            name = "Alien Red",
-            title = "Aquitar Red Vanguard",
+            name = "Red Aquitar Ranger",
+            title = "Aurico • Aquitar Red Striker",
             season = RangerSeason.ALIEN,
             color = Color(0xFFDC2626),
             visorColor = MorphinGold,
@@ -1626,12 +1626,12 @@ object GameCatalog {
             baseSpd = 106,
             unlockShards = 20,
             physical = RangerSkill(
-                name = "Aquitian Battle Sword",
+                name = "Aquitian Saber Slash",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.08f,
-                description = "Swift crimson ninja katana flurry (+18 EP).",
+                description = "Swift crimson Aquitian Saber flurry (+18 EP).",
             ),
             melee = RangerSkill(
                 name = "Crimson Vortex Cut",
@@ -1641,7 +1641,7 @@ object GameCatalog {
                 multiplier = 1.64f,
                 statusEffect = StatusEffectType.BURN,
                 statusDuration = 2,
-                description = "Blazing Aquitian sword rush igniting the target.",
+                description = "Blazing Aquitian Saber rush igniting the target.",
             ),
             special = RangerSkill(
                 name = "Red Shogun Flame Wave",
@@ -1656,11 +1656,11 @@ object GameCatalog {
             gemColor = GemColor.RED,
         ),
 
-        // 17. Alien — Alien Blue (Cestro • Conduit)
+        // 17. Alien — Blue Aquitar Ranger (Cestro • Conduit)
         RangerDef(
             id = "alien_blue",
-            name = "Alien Blue",
-            title = "Aquitar Blue Tactician",
+            name = "Blue Aquitar Ranger",
+            title = "Cestro • Aquitar Blue Tactician",
             season = RangerSeason.ALIEN,
             color = Color(0xFF0284C7),
             visorColor = Color(0xFFE0F2FE),
@@ -1671,12 +1671,12 @@ object GameCatalog {
             baseSpd = 104,
             unlockShards = 20,
             physical = RangerSkill(
-                name = "Aquitian Hydro Shot",
+                name = "Aquitian Laser Burst",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.03f,
-                description = "Pressurized Aquitian blaster bolt (+18 EP).",
+                description = "Pressurized Aquitian Laser bolt (+18 EP).",
             ),
             melee = RangerSkill(
                 name = "Vapor Mirage Burst",
@@ -1702,11 +1702,11 @@ object GameCatalog {
             gemColor = GemColor.BLUE,
         ),
 
-        // 18. Alien — Alien Yellow (Tideus • Marksman)
+        // 18. Alien — Yellow Aquitar Ranger (Tideus • Marksman)
         RangerDef(
             id = "alien_yellow",
-            name = "Alien Yellow",
-            title = "Aquitar Yellow Marksman",
+            name = "Yellow Aquitar Ranger",
+            title = "Tideus • Aquitar Yellow Marksman",
             season = RangerSeason.ALIEN,
             color = Color(0xFFEAB308),
             visorColor = Color(0xFF1E293B),
@@ -1717,12 +1717,12 @@ object GameCatalog {
             baseSpd = 110,
             unlockShards = 20,
             physical = RangerSkill(
-                name = "Aquitian Laser Pistol",
+                name = "Aquitian Laser Shot",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.06f,
-                description = "Pinpoint golden laser shot reaching any grid cell (+18 EP).",
+                description = "Pinpoint Aquitian Laser shot reaching any grid cell (+18 EP).",
             ),
             melee = RangerSkill(
                 name = "Solar Prism Volley",
@@ -1732,7 +1732,7 @@ object GameCatalog {
                 multiplier = 1.60f,
                 statusEffect = StatusEffectType.ARMOR_BREAK,
                 statusDuration = 2,
-                description = "3-hit focused beam volley cracking distant enemy armor.",
+                description = "3-hit focused Aquitian Laser volley cracking distant enemy armor.",
             ),
             special = RangerSkill(
                 name = "Aquitar Precision Barrage",
@@ -1747,11 +1747,11 @@ object GameCatalog {
             gemColor = GemColor.GOLD,
         ),
 
-        // 19. Alien — Alien Black (Corcus • Infiltrator)
+        // 19. Alien — Black Aquitar Ranger (Corcus • Infiltrator)
         RangerDef(
             id = "alien_black",
-            name = "Alien Black",
-            title = "Aquitar Black Shadow",
+            name = "Black Aquitar Ranger",
+            title = "Corcus • Aquitar Black Shadow",
             season = RangerSeason.ALIEN,
             color = Color(0xFF111827),
             visorColor = CyberCyan,
@@ -1762,22 +1762,22 @@ object GameCatalog {
             baseSpd = 122,
             unlockShards = 20,
             physical = RangerSkill(
-                name = "Aquitian Twin Knuckles",
+                name = "Aquitian Fist Strike",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 18,
                 multiplier = 1.09f,
-                description = "Rapid shadow-step twin blade flurry (+18 EP).",
+                description = "Rapid shadow-step Aquitian Fist rush (+18 EP).",
             ),
             melee = RangerSkill(
-                name = "Deep-Sea Ambush Cut",
+                name = "Deep-Sea Ambush Blow",
                 category = AttackCategory.MELEE,
                 epCost = 20,
                 epGain = 0,
                 multiplier = 1.66f,
                 statusEffect = StatusEffectType.POISON,
                 statusDuration = 2,
-                description = "Silent abyssal dagger strike inflicting corrosive Poison.",
+                description = "Silent abyssal Aquitian Fist strike inflicting corrosive Poison.",
             ),
             special = RangerSkill(
                 name = "Shadow Hydro-Blink Execution",
@@ -1787,16 +1787,16 @@ object GameCatalog {
                 multiplier = 2.52f,
                 statusEffect = StatusEffectType.STUN,
                 statusDuration = 1,
-                description = "Vanishes into mist and strikes 4 times with lethal precision.",
+                description = "Vanishes into mist and unleashes 4 Aquitian Fist strikes with lethal precision.",
             ),
             gemColor = GemColor.BLACK,
         ),
 
-        // 31. Jungle Fury — Purple Wolf Ranger (RJ) (Standard Battle Tower Reward)
+        // 31. Jungle Fury — Wolf Ranger (Robert "RJ" James) (Standard Battle Tower Reward)
         RangerDef(
             id = "jungle_purple",
-            name = "Purple Wolf",
-            title = "Jungle Master Wolf Ranger",
+            name = "Wolf Ranger",
+            title = "Robert \"RJ\" James • Jungle Master Wolf",
             season = RangerSeason.JUNGLE_FURY,
             color = ShadowViolet,
             visorColor = Color(0xFF1A1025),
@@ -1812,7 +1812,7 @@ object GameCatalog {
                 epCost = 0,
                 epGain = 19,
                 multiplier = 1.09f,
-                description = "Swift Muay-Thai knee and claw barrage generating +19 Morphin EP.",
+                description = "Close-range Muay-Thai knee and claw strike generating +19 Morphin EP.",
             ),
             melee = RangerSkill(
                 name = "Violet Wolf Moon Kick",
@@ -1822,10 +1822,10 @@ object GameCatalog {
                 multiplier = 1.68f,
                 statusEffect = StatusEffectType.ARMOR_BREAK,
                 statusDuration = 2,
-                description = "Piercing crescent kick shattering frontline armor for 2 turns.",
+                description = "Piercing Muay-Thai crescent kick shattering frontline armor for 2 turns.",
             ),
             special = RangerSkill(
-                name = "Lunar Howl Wolf Beam!",
+                name = "Wolf Morpher Spirit Beam!",
                 category = AttackCategory.SPECIAL,
                 epCost = 40,
                 epGain = 0,
@@ -1833,16 +1833,16 @@ object GameCatalog {
                 isAoe = true,
                 statusEffect = StatusEffectType.STUN,
                 statusDuration = 1,
-                description = "Unleashes the Violet Animal Spirit Wolf across all enemy grid tiles.",
+                description = "Swings the wrist Wolf Morpher into blaster mode to unleash the Violet Wolf Spirit across all foes.",
             ),
             gemColor = GemColor.BLACK,
         ),
 
-        // 32. Zeo — Gold Zeo Ranger (Trey / Jason) (Advanced Battle Tower Reward)
+        // 32. Zeo — Gold Zeo Ranger (Trey of Triforia / Jason Lee Scott) (Advanced Battle Tower Reward)
         RangerDef(
             id = "zeo_gold",
-            name = "Gold Zeo",
-            title = "Triforian Gold Ranger",
+            name = "Gold Zeo Ranger",
+            title = "Trey of Triforia / Jason Lee Scott • Zeo Gold",
             season = RangerSeason.ZEO,
             color = MorphinGold,
             visorColor = Color(0xFF14120A),
@@ -2153,7 +2153,7 @@ object GameCatalog {
         RangerDef(
             id = "turbo_blue_centurion",
             name = "Blue Centurion",
-            title = "Intergalactic Law Enforcer",
+            title = "Intergalactic Law Enforcer (Allied Hero)",
             season = RangerSeason.TURBO,
             color = Color(0xFF0284C7),
             visorColor = Color(0xFF0A1628),
@@ -2164,7 +2164,7 @@ object GameCatalog {
             baseSpd = 114,
             unlockShards = 30,
             physical = RangerSkill(
-                name = "Centurion Synergizer Blaster",
+                name = "Senturion Synergizer Blaster",
                 category = AttackCategory.PHYSICAL,
                 epCost = 0,
                 epGain = 20,
@@ -2214,7 +2214,7 @@ object GameCatalog {
         ),
         ComboAttackDef(
             id = "combo_dino_meteor",
-            name = "Triassic Meteor Nova",
+            name = "Dino Gem Meteor Nova",
             rangerAId = "dino_red",
             rangerBId = "dino_black",
             multiplier = 2.25f,
@@ -2250,7 +2250,7 @@ object GameCatalog {
             multiplier = 2.28f,
             isAoe = true,
             effectSummary = "228% 3-Hit AoE Gale-Tidal Cyclone + 15% Team Heal & Armor Break",
-            visualDescription = "Wind Red's scarlet hurricane and Water Blue's surging dolphin tide fuse into a blinding elemental storm sweeping all foes.",
+            visualDescription = "Red Wind Ranger's scarlet hurricane and Blue Wind Ranger's surging dolphin tide fuse into a blinding elemental storm sweeping all foes.",
             statusEffect = StatusEffectType.ARMOR_BREAK,
             statusDuration = 2,
             healTeamPercent = 0.15f,
@@ -2269,7 +2269,7 @@ object GameCatalog {
             multiplier = 2.72f,
             isAoe = true,
             effectSummary = "272% 4-Hit AoE Twin Thunder Surge + 1-Turn Stun & Armor Break",
-            visualDescription = "Thunder Crimson and Thunder Navy cross Crimson Blaster and Navy Antler Staff, unleashing twin scarlet-and-cobalt megavolt beetles across the battlefield!",
+            visualDescription = "Crimson Thunder Ranger and Navy Thunder Ranger cross Crimson Blaster and Navy Antler Staff, unleashing twin scarlet-and-cobalt megavolt beetles across the battlefield!",
             statusEffect = StatusEffectType.STUN,
             statusDuration = 1,
             grantShield = true,
@@ -2326,7 +2326,7 @@ object GameCatalog {
             multiplier = 2.55f,
             isAoe = true,
             effectSummary = "255% 3-Hit AoE Hydro Cleave + Team Shield",
-            visualDescription = "Alien White and Alien Red converge in a swirling Aquitian water-blade cyclone cutting every foe.",
+            visualDescription = "White Aquitar Ranger and Red Aquitar Ranger converge in a swirling Aquitian water-blade cyclone cutting every foe.",
             statusEffect = StatusEffectType.ARMOR_BREAK,
             statusDuration = 2,
             grantShield = true,
@@ -3161,7 +3161,7 @@ object GameCatalog {
             5 -> PassTierDef(5, xpNeeded, "50 Crystals", "10x Dragonzord Shards", freeCrystals = 50, eliteShardTargetId = "zord_dragonzord", eliteShardAmount = 10, eliteIsZordShard = true)
             6 -> PassTierDef(6, xpNeeded, "400 Coins", "6x SPD Shadow Shards", freeCoins = 400, eliteShardTargetId = "spd_shadow", eliteShardAmount = 6)
             7 -> PassTierDef(7, xpNeeded, "3x Zord Alloys", "2x Supply Keys", freeAlloys = 3, eliteKeys = 2)
-            8 -> PassTierDef(8, xpNeeded, "5x Wind Red Shards", "8x Upgrade Cores", freeShardTargetId = "ninja_red", freeShardAmount = 5, eliteCores = 8)
+            8 -> PassTierDef(8, xpNeeded, "5x Red Wind Ranger Shards", "8x Upgrade Cores", freeShardTargetId = "ninja_red", freeShardAmount = 5, eliteCores = 8)
             9 -> PassTierDef(9, xpNeeded, "2x Supply Keys", "80 Crystals", freeKeys = 2, eliteCrystals = 80)
             10 -> PassTierDef(10, xpNeeded, "70 Crystals", "12x Green Dragon Shards", freeCrystals = 70, eliteShardTargetId = "mmpr_green", eliteShardAmount = 12)
             11 -> PassTierDef(11, xpNeeded, "600 Coins", "6x Zord Alloys", freeCoins = 600, eliteAlloys = 6)

@@ -67,7 +67,7 @@ object ZordPartnershipCatalog {
         ZordRangerPartnershipDef(
             zordId = "zord_thundersaurus",
             designatedRangerId = "dino_red",
-            passiveName = "Triassic Dino-Gem Drive",
+            passiveName = "Tyranno Dino-Gem Drive",
             rangerBonusSummary = "+22% Ranger Expedition Rating",
             zordBonusSummary = "+25% Zord Rating & +15% Yield",
             accentColor = RangerCrimson,

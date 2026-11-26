@@ -124,7 +124,7 @@ class RangerAnimationSystemTest {
             val sheet = RangerAnimationCatalog.spriteSheetFor(ranger.id)
 
             assertNotNull("Missing signature weapon in catalog for ${ranger.id}", catalogWeapon)
-            assertEquals(catalogWeapon!!.id, sheet.signatureWeaponId)
+            assertEquals(catalogWeapon.id, sheet.signatureWeaponId)
             assertEquals(visualSpec.weaponStyle, spriteWeaponStyle)
         }
     }
@@ -295,13 +295,14 @@ class RangerAnimationSystemTest {
     fun approvedOptionBAssetsAreLockedAndUnapprovedRangersRemainExcluded() {
         val expectedLocked = mapOf(
             "mmpr_red" to Triple("wpn_mmpr_red", "prototypes/option_b.png", "020293f71b52d29e01e1eae8e86682fb"),
-            "mmpr_green" to Triple("wpn_mmpr_green", "gallery/mmpr_green/option_b.png", "cae46b2bb2f77326a1be817b1bc2de54"),
-            "mmpr_blue" to Triple("wpn_mmpr_blue", "gallery/mmpr_blue/option_b.png", "72b0752c5c5f8044718628be98c79230"),
-            "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "a5b1ef665d2736238934f1377a359b28"),
-            "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "f237c4c242f8f70e608953d692b78e2c"),
-            "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "3728af6a580d18d8c7542be85d0bde11"),
-            "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "b433a852beb60d28dab4fe84d487e329"),
+            "mmpr_green" to Triple("wpn_mmpr_green", "gallery/mmpr_green/option_b.png", "bec62b834cda8a78fff9b7cc756ca1d1"),
+            "mmpr_blue" to Triple("wpn_mmpr_blue", "gallery/mmpr_blue/option_b.png", "4feda95c764590f9ea031d59b163fa16"),
+            "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "1fa2b51faa0ccfd87c5922888255bd7a"),
+            "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "08c32cdedd1ba7ae448bf7afeb7e0774"),
+            "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "5f2e2ef0782fa282382b55d410973674"),
+            "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "53a8e6824f0c73a73f675fe274b09635"),
             "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "e30c354b640e1e97916810d557383530"),
+            "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "63e563b4f689c4803cafe62c6a38daa2"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -334,7 +335,7 @@ class RangerAnimationSystemTest {
             )
             val catalogWeapon = SignatureWeaponCatalog.weaponFor(rangerId)
             assertNotNull("Missing SignatureWeaponCatalog entry for $rangerId", catalogWeapon)
-            assertEquals("Weapon ID mismatch for $rangerId", spec.weaponId, catalogWeapon!!.id)
+            assertEquals("Weapon ID mismatch for $rangerId", spec.weaponId, catalogWeapon.id)
             assertTrue(
                 "Expected at least 3 signature moves for $rangerId",
                 RangerMoveCatalog.movesFor(rangerId).size >= 3,
@@ -345,8 +346,34 @@ class RangerAnimationSystemTest {
             }
         }
 
-        // Alternate suit forms must not be overwritten by the standard locked PNG
+        // Unapproved alternate suit forms must not be overwritten by the standard locked PNG
         assertNull(ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red", "suit_mmpr_red_dragon_shield"))
+
+        // Approved Phase 2 MMPR Green alternate suit forms resolve to their bespoke locked Option B PNGs
+        val metallicGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_metallic")
+        assertNotNull("Metallic Emerald Armor should resolve to locked Option B PNG", metallicGreenSuit)
+        assertEquals("gallery/suits/suit_mmpr_green_metallic/option_b.png", metallicGreenSuit!!.sourceArtifactFile)
+        assertEquals("1032d86b4922f717171c16698b8aeb9d", metallicGreenSuit.sourceMd5)
+
+        val whiteTigerGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_white_tiger")
+        assertNotNull("White Tiger Paradigm should resolve to locked Option B PNG", whiteTigerGreenSuit)
+        assertEquals("gallery/suits/suit_mmpr_green_white_tiger/option_b.png", whiteTigerGreenSuit!!.sourceArtifactFile)
+        assertEquals("7e4a942be8d32e19eccb1cdb4441ba51", whiteTigerGreenSuit.sourceMd5)
+        assertEquals("wpn_suit_mmpr_green_white_tiger", whiteTigerGreenSuit.weaponId)
+
+        // Approved Phase 3 Dragonzord resolves to its locked 1024x1024 Option B PNG and DINOSAUR scale rule
+        val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
+        assertNotNull("Dragonzord should resolve to locked Option B Zord PNG", dragonzordSpec)
+        assertEquals("gallery/zords/zord_dragonzord/option_b.png", dragonzordSpec!!.sourceArtifactFile)
+        assertEquals("ad7ee49ddcead3b90811db8475c14814", dragonzordSpec.sourceMd5)
+        assertEquals(com.example.ui.hd2d.ZordVisualForm.DINOSAUR, dragonzordSpec.visualForm)
+        assertEquals(148f, dragonzordSpec.scaleRule.baseReferenceSpanPx, 0.01f)
+        assertEquals(1.06f, dragonzordSpec.scaleRule.displayScaleMultiplier, 0.01f)
+
+        val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
+        assertEquals(9, pipelineReport.lockedBaseRangers)
+        assertEquals(2, pipelineReport.lockedSuitFormPngs)
+        assertEquals(1, pipelineReport.lockedZordPngs)
 
         // Flagged for accuracy review & unapproved Rangers must NOT be marked approved in production
         listOf("dino_red", "dino_black", "dino_yellow", "spd_red", "spd_blue", "spd_shadow").forEach { unapprovedId ->

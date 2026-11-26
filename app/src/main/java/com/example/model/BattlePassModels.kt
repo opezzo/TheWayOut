@@ -379,18 +379,6 @@ object BattlePassCatalog {
             unlockSourceLabel = "Expedition Pass • Lv. 450",
         ),
         SuitFormDef(
-            id = "suit_ninja_red_battlizer",
-            rangerId = "ninja_red",
-            name = "Wind Hawk Battlizer Armor",
-            subtitle = "Karmanian Aerial Strike Plate",
-            description = "Winged crimson-gold aerial battlizer armor forged for Ninja Storm Wind Red.",
-            primaryAccent = Color(0xFFE53935),
-            trimAccent = MorphinGold,
-            atkBonusPercent = 8,
-            spdBonus = 6,
-            unlockSourceLabel = "Cred Shop • 60 Grid Creds",
-        ),
-        SuitFormDef(
             id = "suit_ninja_crimson_plate",
             rangerId = "ninja_crimson",
             name = "Thunder Academy Horned Plate",
@@ -1020,7 +1008,7 @@ object BattlePassCatalog {
         ),
         CredOfferingDef(
             id = "cred_shards_ninja_blue",
-            title = "10x Water Blue Shards",
+            title = "10x Blue Wind Ranger Shards",
             subtitle = "Direct Ninja Storm Wind Trio Shards",
             category = PassRewardCategory.RANGER_SHARDS,
             credCost = 40,
@@ -1029,7 +1017,7 @@ object BattlePassCatalog {
         ),
         CredOfferingDef(
             id = "cred_shards_ninja_crimson",
-            title = "10x Thunder Crimson Shards",
+            title = "10x Crimson Thunder Ranger Shards",
             subtitle = "Direct Thunder Academy Ranger Shards",
             category = PassRewardCategory.RANGER_SHARDS,
             credCost = 40,
@@ -1039,7 +1027,7 @@ object BattlePassCatalog {
         CredOfferingDef(
             id = "cred_shards_crimson_beetle",
             title = "10x Crimson Beetle Zord Shards",
-            subtitle = "Thunder Crimson Zord Assembly & Scaling Shards",
+            subtitle = "Crimson Thunder Zord Assembly & Scaling Shards",
             category = PassRewardCategory.ZORD_SHARDS,
             credCost = 45,
             shardTargetId = "zord_crimson_beetle",
@@ -1049,7 +1037,7 @@ object BattlePassCatalog {
         CredOfferingDef(
             id = "cred_shards_navy_beetle",
             title = "10x Navy Beetle Zord Shards",
-            subtitle = "Thunder Navy Zord Assembly & Scaling Shards",
+            subtitle = "Navy Thunder Zord Assembly & Scaling Shards",
             category = PassRewardCategory.ZORD_SHARDS,
             credCost = 45,
             shardTargetId = "zord_navy_beetle",
@@ -1057,17 +1045,9 @@ object BattlePassCatalog {
             isZordShard = true,
         ),
         CredOfferingDef(
-            id = "cred_suit_wind_red_battlizer",
-            title = "Wind Hawk Battlizer Armor",
-            subtitle = "Alt Suit Form for Wind Red (+8% ATK • +6 SPD)",
-            category = PassRewardCategory.SUIT_FORM,
-            credCost = 60,
-            suitFormId = "suit_ninja_red_battlizer",
-        ),
-        CredOfferingDef(
             id = "cred_suit_thunder_crimson",
             title = "Thunder Academy Horned Plate",
-            subtitle = "Alt Suit Form for Thunder Crimson (+6% HP • +8% ATK)",
+            subtitle = "Alt Suit Form for Crimson Thunder Ranger (+6% HP • +8% ATK)",
             category = PassRewardCategory.SUIT_FORM,
             credCost = 60,
             suitFormId = "suit_ninja_crimson_plate",
@@ -1219,14 +1199,14 @@ object BattlePassCatalog {
                 50 to "Wolf Forge",
                 100 to "Wolf Shards",
                 150 to "Master Suit",
-                200 to "Purple Wolf",
+                200 to "Wolf Ranger",
             )
             SeasonPassTrackId.ADVANCED_TOWER -> listOf(
                 25 to "Crystal Cache",
                 50 to "Gold Forge",
                 100 to "Zeo Shards",
                 150 to "Sovereign",
-                200 to "Gold Zeo",
+                200 to "Gold Zeo Ranger",
             )
         }
         val nextUpcomingMilestoneRank = spotlightRanks

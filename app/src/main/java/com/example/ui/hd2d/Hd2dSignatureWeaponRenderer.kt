@@ -96,8 +96,12 @@ object Hd2dSignatureWeaponRegistry {
 
     fun hasExplicitSprite(rangerId: String): Boolean = rangerToStyle.containsKey(rangerId)
 
-    fun styleForRanger(rangerId: String): Hd2dWeaponStyle =
-        rangerToStyle[rangerId] ?: Hd2dRangerRegistry.resolve(rangerId).weaponStyle
+    fun styleForRanger(rangerId: String, suitFormId: String? = null): Hd2dWeaponStyle =
+        if (!suitFormId.isNullOrBlank()) {
+            Hd2dRangerRegistry.resolve(rangerId, suitFormId = suitFormId).weaponStyle
+        } else {
+            rangerToStyle[rangerId] ?: Hd2dRangerRegistry.resolve(rangerId).weaponStyle
+        }
 
     fun defaultVictoryPoseFor(weaponStyle: Hd2dWeaponStyle, slotIndex: Int): Hd2dVictoryPoseVariant {
         if (slotIndex == 0) return Hd2dVictoryPoseVariant.LEADER_SALUTE
@@ -126,12 +130,13 @@ fun Hd2dSignatureWeaponSprite(
     showArcadeFrame: Boolean = true,
     accentOverride: Color? = null,
     animateGlow: Boolean = true,
+    suitFormId: String? = null,
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val weaponDef = remember(rangerId) { SignatureWeaponCatalog.weaponFor(rangerId) }
-    val weaponStyle = remember(rangerId) { Hd2dSignatureWeaponRegistry.styleForRanger(rangerId) }
-    val approvedWeaponSpec = remember(rangerId) { ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId) }
+    val weaponStyle = remember(rangerId, suitFormId) { Hd2dSignatureWeaponRegistry.styleForRanger(rangerId, suitFormId) }
+    val approvedWeaponSpec = remember(rangerId, suitFormId) { ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId, suitFormId) }
     val accent = accentOverride ?: weaponDef.accentColor
 
     val glowPhase = if (animateGlow) {
@@ -730,7 +735,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_SABER -> {
-            // Alien White Aquitian Sovereign Saber: ivory-cyan curved hydro ninja katana
+            // White Aquitar Ranger Aquitian Saber: ivory-cyan curved hydro ninja katana
             diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = ivory, edge = cyan, thickness = 2)
             p(5, 11, 4, 4, outline)
             p(6, 12, 2, 2, goldBase)
@@ -739,7 +744,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_APE_KATANA -> {
-            // Alien Red Aquitian Battle Sword: crimson-gold shogun katana
+            // Red Aquitar Ranger Aquitian Saber: crimson-gold shogun katana
             diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelBright, edge = Color(0xFFFF8A65), thickness = 2)
             p(5, 11, 4, 4, outline)
             p(6, 12, 2, 2, crimson)
@@ -748,7 +753,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_LASER -> {
-            // Alien Blue Aquitian Hydro Blaster: cobalt-white pressurized Aquitian sidearm
+            // Blue Aquitar Ranger Aquitian Laser: cobalt-white pressurized Aquitian sidearm
             p(3, 7, 13, 6, outline)
             p(4, 8, 8, 3, cobalt)
             p(5, 8, 6, 1, ivory)
@@ -758,7 +763,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_BEAR_GAUNTLET -> {
-            // Alien Yellow Aquitian Laser Pistol: yellow-white prism blaster pistol
+            // Yellow Aquitar Ranger Aquitian Laser: yellow-white prism blaster pistol
             p(3, 7, 13, 6, outline)
             p(4, 8, 8, 3, yellow)
             p(5, 8, 6, 1, ivory)
@@ -768,7 +773,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_FROG_KUNAI -> {
-            // Alien Black Aquitian Twin Knuckles: obsidian-emerald twin shinobi knuckle-blades
+            // Black Aquitar Ranger Aquitian Fist: obsidian-emerald wrist emitter & strike bracers
             p(3, 5, 6, 6, outline)
             p(4, 6, 4, 4, obsidian)
             p(5, 6, 2, 2, emeraldBright)
@@ -780,15 +785,16 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.WOLF_MORPHER_CLAW -> {
-            // Jungle Fury Wolf Ranger's Wolf Morpher Gauntlets: violet-silver triple wolf-claw knuckle bracer
-            p(3, 6, 9, 8, outline)
-            p(4, 7, 7, 6, purple)
-            p(5, 8, 4, 4, purpleBright)
-            p(6, 9, 2, 2, goldBase) // Wolf spirit eye
-            // Three blazing silver-violet wolf claws extending right
-            p(12, 5, 5, 2, outline); p(12, 6, 4, 1, steelBright)
-            p(12, 9, 6, 2, outline); p(12, 10, 5, 1, purpleBright)
-            p(12, 13, 5, 2, outline); p(12, 14, 4, 1, steelBright)
+            // Jungle Fury Wolf Ranger's Wolf Morpher: wrist-mounted black/gold/violet morpher unit + wolf spirit emitter
+            p(3, 6, 10, 8, outline)
+            p(4, 7, 8, 6, obsidian)
+            p(5, 8, 6, 4, purple)
+            p(6, 8, 3, 3, goldBase) // Wolf Morpher dial
+            p(7, 9, 1, 1, goldBright)
+            // Twin wolf-head emitters & violet energy discharge arc (close-range & blaster mode)
+            p(13, 7, 4, 6, outline)
+            p(13, 8, 3, 4, purpleBright)
+            p(15, 9, 2, 2, Color.White)
         }
 
         Hd2dWeaponStyle.GOLDEN_POWER_STAFF -> {
@@ -866,7 +872,7 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.CENTURION_SYNERGIZER -> {
-            // Blue Senturion's Centurion Synergizer: cobalt-red-silver police baton/blaster hybrid with siren light
+            // Blue Centurion's Senturion Synergizer: cobalt-red-silver police baton/blaster hybrid with siren light
             p(3, 6, 14, 6, outline)
             p(4, 7, 9, 4, cobalt)
             p(5, 7, 3, 2, crimson) // red siren

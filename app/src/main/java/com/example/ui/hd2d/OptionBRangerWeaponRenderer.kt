@@ -271,7 +271,50 @@ internal fun drawOptionBSignatureWeaponLayer(
             if (isAttacking) drawPixelSlashSmear(layer, handX, handY, axeAngle, 48f, pal.weaponGlow, goldHi)
         }
 
-        // --- 7. ALL OTHER SABERS, KATANAS, DAGGERS & SWORDS (Full Option B Beveled Blades!) ---
+        // --- 7. WOLF MORPHER (Wrist-mounted Jungle Fury Morpher + Purple Spirit Strike / Blaster Mode) ---
+        weaponStyle == Hd2dWeaponStyle.WOLF_MORPHER_CLAW -> {
+            val aimAngle = if (isAttacking) -0.15f else -0.55f
+            val dx = cos(aimAngle)
+            val dy = sin(aimAngle)
+            // Wrist-mounted black & gold Wolf Morpher housing on forearm
+            layer.fillRoundRect(handX - 5, handY - 5, 11, 10, 2, gripDark)
+            layer.fillRoundRect(handX - 4, handY - 4, 9, 8, 2, pal.base)
+            layer.fillEllipse(handX.toFloat(), handY.toFloat(), 2.8f, 2.8f, goldHi)
+            layer.fillEllipse(handX.toFloat(), handY.toFloat(), 1.4f, 1.4f, pal.weaponGlow)
+            if (isAttacking) {
+                // Purple Wolf Spirit energy arc / blaster discharge
+                layer.fillCapsule(
+                    handX + dx * 4f,
+                    handY + dy * 4f,
+                    handX + dx * 28f,
+                    handY + dy * 28f,
+                    3.4f,
+                    pal.weaponGlow,
+                )
+                layer.fillCapsule(
+                    handX + dx * 6f,
+                    handY + dy * 6f,
+                    handX + dx * 24f,
+                    handY + dy * 24f,
+                    1.5f,
+                    OPTION_B_WHITE_HI,
+                )
+                drawPixelSlashSmear(layer, handX, handY, aimAngle, 34f, pal.weaponGlow, OPTION_B_WHITE_HI)
+            }
+        }
+
+        // --- 8. AQUITIAN FIST (Black Aquitar Ranger Shinobi Wrist Emitter) ---
+        weaponStyle == Hd2dWeaponStyle.AQUITIAN_FROG_KUNAI -> {
+            val punchAngle = if (isAttacking) -0.18f else -0.65f
+            layer.fillRoundRect(handX - 4, handY - 4, 9, 8, 2, gripDark)
+            layer.fillRoundRect(handX - 3, handY - 3, 7, 6, 1, steelMid)
+            layer.fillEllipse(handX + 1f, handY.toFloat(), 2.2f, 2.2f, pal.weaponGlow)
+            if (isAttacking) {
+                drawPixelSlashSmear(layer, handX, handY, punchAngle, 30f, pal.weaponGlow, OPTION_B_WHITE_HI)
+            }
+        }
+
+        // --- 9. ALL OTHER SABERS, KATANAS, DAGGERS & SWORDS (Full Option B Beveled Blades!) ---
         else -> {
             val bladeLen = if (choreography == Hd2dWeaponChoreography.DAGGER_SPIN) 36f else 54f
             val bladeHalfW = if (weaponStyle == Hd2dWeaponStyle.SHADOW_SABER || weaponStyle == Hd2dWeaponStyle.SAMURAI_SABER) 4.4f else 4.8f

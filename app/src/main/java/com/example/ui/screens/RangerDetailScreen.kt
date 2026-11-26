@@ -828,6 +828,7 @@ fun RangerDetailScreen(
                 equippedEnhancementIds = owned?.equippedWeaponEnhancements.orEmpty(),
                 unlocked = unlocked,
                 profile = data.profile,
+                suitFormId = equippedSuit?.id,
                 onUpgradeWeapon = onUpgradeWeapon,
                 onToggleWeaponEnhancement = onToggleWeaponEnhancement,
             )
@@ -1068,6 +1069,7 @@ private fun SignatureWeaponArmoryCard(
     equippedEnhancementIds: List<String>,
     unlocked: Boolean,
     profile: PlayerProfile,
+    suitFormId: String? = null,
     onUpgradeWeapon: () -> Unit,
     onToggleWeaponEnhancement: (String) -> Unit,
 ) {
@@ -1116,6 +1118,7 @@ private fun SignatureWeaponArmoryCard(
                         size = 48.dp,
                         showArcadeFrame = true,
                         accentOverride = weapon.accentColor,
+                        suitFormId = suitFormId,
                         modifier = Modifier.testTag("signature_weapon_sprite_${def.id}"),
                     )
                     Column(modifier = Modifier.weight(1f)) {

@@ -81,7 +81,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_green/option_b.png",
-            sourceMd5 = "cae46b2bb2f77326a1be817b1bc2de54",
+            sourceMd5 = "bec62b834cda8a78fff9b7cc756ca1d1",
         ),
         "mmpr_blue" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_blue",
@@ -95,7 +95,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_blue/option_b.png",
-            sourceMd5 = "72b0752c5c5f8044718628be98c79230",
+            sourceMd5 = "4feda95c764590f9ea031d59b163fa16",
         ),
         "mmpr_pink" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_pink",
@@ -109,7 +109,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_pink/option_b.png",
-            sourceMd5 = "a5b1ef665d2736238934f1377a359b28",
+            sourceMd5 = "1fa2b51faa0ccfd87c5922888255bd7a",
         ),
         "mmpr_white" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_white",
@@ -123,7 +123,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_white/option_b.png",
-            sourceMd5 = "f237c4c242f8f70e608953d692b78e2c",
+            sourceMd5 = "08c32cdedd1ba7ae448bf7afeb7e0774",
         ),
         "mmpr_ninjor" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_ninjor",
@@ -137,7 +137,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_ninjor/option_b.png",
-            sourceMd5 = "3728af6a580d18d8c7542be85d0bde11",
+            sourceMd5 = "5f2e2ef0782fa282382b55d410973674",
         ),
         "dino_white" to ApprovedRangerArtworkSpec(
             rangerId = "dino_white",
@@ -151,7 +151,7 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dino_white/option_b.png",
-            sourceMd5 = "b433a852beb60d28dab4fe84d487e329",
+            sourceMd5 = "53a8e6824f0c73a73f675fe274b09635",
         ),
         "spd_green" to ApprovedRangerArtworkSpec(
             rangerId = "spd_green",
@@ -167,6 +167,20 @@ object ApprovedRangerArtworkRegistry {
             sourceArtifactFile = "gallery/spd_green/option_b.png",
             sourceMd5 = "e30c354b640e1e97916810d557383530",
         ),
+        "zeo_gold" to ApprovedRangerArtworkSpec(
+            rangerId = "zeo_gold",
+            weaponId = "wpn_zeo_gold",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi",
+            spriteDrawableRes = R.drawable.img_ranger_zeo_gold_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_zeo_gold_option_b,
+            helmetSrcOffset = IntOffset(308, 42),
+            helmetSrcSize = IntSize(480, 480),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/zeo_gold/option_b.png",
+            sourceMd5 = "63e563b4f689c4803cafe62c6a38daa2",
+        ),
     )
 
     val allApprovedSpecs: List<ApprovedRangerArtworkSpec>
@@ -175,14 +189,37 @@ object ApprovedRangerArtworkRegistry {
     fun resolveForRanger(rangerId: String, suitFormId: String? = null): ApprovedRangerArtworkSpec? {
         if (!suitFormId.isNullOrBlank()) {
             // Alternate Suit Forms never silently fall back to the classic base PNG;
-            // once Phase 2 custom suit PNGs are approved, resolveForSuitForm(suitFormId) supplies them.
-            return null
+            // once Phase 2 custom suit PNGs are approved, OverhaulPipelineCatalog.resolveForSuitForm(suitFormId) supplies them.
+            val suitSpec = OverhaulPipelineCatalog.resolveForSuitForm(suitFormId) ?: return null
+            if (suitSpec.rangerId != rangerId) return null
+            val baseSpec = approvedByRangerId[rangerId]
+            val spriteRes = suitSpec.spriteDrawableRes ?: return null
+            val weaponRes = suitSpec.weaponDrawableRes ?: baseSpec?.weaponDrawableRes ?: return null
+            val helmetOffset = suitSpec.helmetSrcOffset ?: baseSpec?.helmetSrcOffset ?: IntOffset(298, 26)
+            val helmetSize = suitSpec.helmetSrcSize ?: baseSpec?.helmetSrcSize ?: IntSize(478, 478)
+            return ApprovedRangerArtworkSpec(
+                rangerId = rangerId,
+                weaponId = if (suitSpec.weaponDrawableRes != null) "wpn_${suitSpec.suitFormId}" else (baseSpec?.weaponId ?: "wpn_$rangerId"),
+                approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (${suitSpec.suitName})",
+                spriteDrawableRes = spriteRes,
+                weaponDrawableRes = weaponRes,
+                helmetSrcOffset = helmetOffset,
+                helmetSrcSize = helmetSize,
+                spriteWidthPx = 1024,
+                spriteHeightPx = 1024,
+                status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+                sourceArtifactFile = suitSpec.sourceArtifactFile,
+                sourceMd5 = suitSpec.sourceMd5,
+            )
         }
         val spec = approvedByRangerId[rangerId] ?: return null
         return if (spec.status == RangerArtworkApprovalStatus.APPROVED_LOCKED) spec else null
     }
 
-    fun resolveForWeapon(rangerId: String): ApprovedRangerArtworkSpec? {
+    fun resolveForWeapon(rangerId: String, suitFormId: String? = null): ApprovedRangerArtworkSpec? {
+        if (!suitFormId.isNullOrBlank()) {
+            resolveForRanger(rangerId, suitFormId)?.let { return it }
+        }
         val spec = approvedByRangerId[rangerId] ?: return null
         return if (spec.status == RangerArtworkApprovalStatus.APPROVED_LOCKED) spec else null
     }
@@ -204,22 +241,22 @@ enum class OverhaulPhase(
     PHASE_1_BASE_RANGERS(
         phaseNumber = 1,
         title = "Phase 1: Base Option B Rangers",
-        summary = "Lock remaining 33 base 1024×1024 Option B Ranger sprites & extracted signature weapons (8/41 locked).",
+        summary = "Lock remaining 32 base 1024×1024 Option B Ranger sprites & extracted signature weapons (9/41 locked).",
     ),
     PHASE_2_ALTERNATE_SUITS(
         phaseNumber = 2,
         title = "Phase 2: Alternate Suit Form Assets",
-        summary = "15 Battle Pass & Tower Suits upgraded immediately in procedural Option B HD rendering & VFX; custom 1024×1024 suit PNGs queued after Phase 1.",
+        summary = "14 Battle Pass & Tower Suits upgraded in Option B HD rendering & VFX; 2/14 locked 1024×1024 custom suit PNGs (MMPR Green Metallic & White Tiger).",
     ),
     PHASE_3_ZORDS_AND_MEGAZORDS(
         phaseNumber = 3,
         title = "Phase 3: Zords, Megazords & Boss Assets",
-        summary = "Form-accurate combat/hangar/expedition VFX upgraded now; 1024×1024 Option B Zord, transform form & Kaiju PNGs queued after Phase 2.",
+        summary = "Form-accurate combat/hangar/expedition VFX & Option B Zord scale rules active; Dragonzord 1024×1024 PNG locked (1/23).",
     ),
     PHASE_4_POST_ASSET_CALIBRATION(
         phaseNumber = 4,
         title = "Phase 4: Post-Asset Anchor & VFX Calibration",
-        summary = "Per-PNG helmet crops, weapon-tip VFX anchors, and finisher flash sync calibrated as each batch locks.",
+        summary = "Per-PNG helmet crops, weapon-tip VFX anchors, Zord foot-to-pedestal anchors, and finisher flash sync calibrated as each batch locks.",
     ),
 }
 
@@ -250,8 +287,70 @@ data class SuitFormArtworkSpec(
     @param:DrawableRes val weaponDrawableRes: Int? = null,
     val helmetSrcOffset: IntOffset? = null,
     val helmetSrcSize: IntSize? = null,
+    val sourceArtifactFile: String = "",
+    val sourceMd5: String = "",
     val upgradesAppliedNow: List<String> = emptyList(),
 )
+
+/**
+ * Codified Option B Zord & Megazord size/framing profile so 1024×1024 transparent Zord PNGs
+ * scale proportionally to their canonical silhouette class (Dinosaur, Animal, Vehicle, Humanoid Mecha,
+ * Combined Megazord) and plant their feet/wheels cleanly on Hangar pedestals, Combat floor pads,
+ * and the Formation screen's EquippedZordBackdrop without clipping dorsal crests or drill tails.
+ */
+data class ZordScaleRule(
+    val baseReferenceSpanPx: Float,
+    val displayScaleMultiplier: Float,
+    val verticalAnchorOffsetFactor: Float,
+)
+
+/**
+ * Strict television-canon Zord & Megazord design governance rules applied uniformly to every
+ * locked Option B Zord PNG and every procedural Zord/Megazord renderer in [Hd2dZordRenderer].
+ */
+object ZordCanonDesignRules {
+    const val REQUIRE_SINGLE_CONNECTED_SILHOUETTE: Boolean = true
+    const val REQUIRE_ATTACHED_TAIL_AND_DRILL: Boolean = true
+    const val REQUIRE_CONNECTED_SHOULDER_BICEP_FOREARM_JOINTS: Boolean = true
+    const val REQUIRE_CANON_SILVER_VS_ARMOR_SEPARATION: Boolean = true
+    const val MAX_ALLOWED_FLOATING_ISLAND_PIXELS: Int = 0
+
+    val checklist: List<String> = listOf(
+        "Single 8-connected opaque silhouette component with zero floating drills, weapons, or detached limbs.",
+        "Continuous shoulder -> bicep -> elbow -> forearm -> hand/weapon articulation on all humanoid Zords and Megazords.",
+        "Television-canon limb color separation (e.g., metallic silver/chrome thighs, shins, and forearms vs. emerald pauldrons and knee guards on Dragonzord).",
+        "Exact canon appendage counts (e.g., 3-fingered Finger-Missile launcher hands on Dragonzord; continuous J-curved tail joined cleanly into its gold collar and spiral drill).",
+        "Two-stage enclosed negative-space transparency verification so pockets between limbs, torso, and tail remain 100% transparent.",
+    )
+}
+
+fun defaultZordScaleRuleFor(visualForm: ZordVisualForm): ZordScaleRule = when (visualForm) {
+    ZordVisualForm.DINOSAUR -> ZordScaleRule(
+        baseReferenceSpanPx = 148f,
+        displayScaleMultiplier = 1.06f,
+        verticalAnchorOffsetFactor = -0.05f,
+    )
+    ZordVisualForm.COMBINED_MEGAZORD -> ZordScaleRule(
+        baseReferenceSpanPx = 148f,
+        displayScaleMultiplier = 1.12f,
+        verticalAnchorOffsetFactor = -0.06f,
+    )
+    ZordVisualForm.HUMANOID_MECHA -> ZordScaleRule(
+        baseReferenceSpanPx = 148f,
+        displayScaleMultiplier = 1.04f,
+        verticalAnchorOffsetFactor = -0.05f,
+    )
+    ZordVisualForm.ANIMAL -> ZordScaleRule(
+        baseReferenceSpanPx = 144f,
+        displayScaleMultiplier = 1.00f,
+        verticalAnchorOffsetFactor = -0.04f,
+    )
+    ZordVisualForm.VEHICLE -> ZordScaleRule(
+        baseReferenceSpanPx = 144f,
+        displayScaleMultiplier = 0.98f,
+        verticalAnchorOffsetFactor = -0.02f,
+    )
+}
 
 data class ZordArtworkSpec(
     val zordId: String,
@@ -263,6 +362,9 @@ data class ZordArtworkSpec(
     val queuedAssetFile: String,
     @param:DrawableRes val spriteDrawableRes: Int? = null,
     val signatureVfxProfile: String,
+    val sourceArtifactFile: String = "",
+    val sourceMd5: String = "",
+    val scaleRule: ZordScaleRule = defaultZordScaleRuleFor(visualForm),
 )
 
 data class OverhaulPipelineReport(
@@ -283,8 +385,69 @@ data class OverhaulPipelineReport(
  */
 object OverhaulPipelineCatalog {
 
-    private val approvedSuitFormsById: Map<String, SuitFormArtworkSpec> = emptyMap()
-    private val approvedZordFormsByKey: Map<String, ZordArtworkSpec> = emptyMap()
+    private val approvedSuitFormsById: Map<String, SuitFormArtworkSpec> = mapOf(
+        "suit_mmpr_green_metallic" to SuitFormArtworkSpec(
+            suitFormId = "suit_mmpr_green_metallic",
+            rangerId = "mmpr_green",
+            suitName = "Metallic Emerald Armor",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_suit_suit_mmpr_green_metallic_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_mmpr_green_option_b.png",
+            spriteDrawableRes = R.drawable.img_suit_suit_mmpr_green_metallic_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_mmpr_green_option_b,
+            helmetSrcOffset = IntOffset(298, 26),
+            helmetSrcSize = IntSize(478, 478),
+            sourceArtifactFile = "gallery/suits/suit_mmpr_green_metallic/option_b.png",
+            sourceMd5 = "1032d86b4922f717171c16698b8aeb9d",
+            upgradesAppliedNow = listOf(
+                "Locked 1024x1024 Option B Metallic Emerald glitter-coat PNG",
+                "Gold Dragon Shield collar/armbands & Dragon Dagger",
+                "2-stage enclosed negative-space transparency verified",
+            ),
+        ),
+        "suit_mmpr_green_white_tiger" to SuitFormArtworkSpec(
+            suitFormId = "suit_mmpr_green_white_tiger",
+            rangerId = "mmpr_green",
+            suitName = "White Tiger Paradigm",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_suit_suit_mmpr_green_white_tiger_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_suit_white_tiger_saba_option_b.png",
+            spriteDrawableRes = R.drawable.img_suit_suit_mmpr_green_white_tiger_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_suit_white_tiger_saba_option_b,
+            helmetSrcOffset = IntOffset(302, 42),
+            helmetSrcSize = IntSize(468, 468),
+            sourceArtifactFile = "gallery/suits/suit_mmpr_green_white_tiger/option_b.png",
+            sourceMd5 = "7e4a942be8d32e19eccb1cdb4441ba51",
+            upgradesAppliedNow = listOf(
+                "Locked 1024x1024 Option B White Tiger Paradigm Sovereign fusion PNG",
+                "Locked 512x512 emerald-aura Saba Saber custom weapon PNG",
+                "2-stage enclosed negative-space transparency verified",
+            ),
+        ),
+    )
+
+    private val approvedZordFormsByKey: Map<String, ZordArtworkSpec> = mapOf(
+        "zord_dragonzord" to ZordArtworkSpec(
+            zordId = "zord_dragonzord",
+            formId = "",
+            title = "Dragonzord",
+            visualForm = ZordVisualForm.DINOSAUR,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_dragonzord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_dragonzord_option_b,
+            signatureVfxProfile = "DINOSAUR • Tail Drill & Finger Missile Barrage",
+            sourceArtifactFile = "gallery/zords/zord_dragonzord/option_b.png",
+            sourceMd5 = "ad7ee49ddcead3b90811db8475c14814",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.06f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+    )
 
     fun baseRangerEntries(): List<BaseRangerPipelineEntry> =
         com.example.model.GameCatalog.rangers.map { ranger ->

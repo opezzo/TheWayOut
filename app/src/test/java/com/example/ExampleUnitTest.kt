@@ -817,7 +817,7 @@ class ExampleUnitTest {
         assertEquals(RangerSeason.IN_SPACE, spaceBlue!!.season)
         assertEquals("Astro Blaster Bolt", spaceBlue.physical.name)
         assertEquals("Astro Axe Cyclone", spaceBlue.melee.name)
-        assertEquals("Spiral Saber Overdrive", spaceBlue.special.name)
+        assertEquals("Astro Axe Overdrive", spaceBlue.special.name)
         assertEquals(RetroAbilityIconKind.BLASTER, resolveRetroAbilityIcon(spaceBlue.physical.name).kind)
         assertEquals(RetroAbilityIconKind.POWER_SWORD, resolveRetroAbilityIcon(spaceBlue.melee.name).kind)
         assertEquals(RetroAbilityIconKind.LIGHTNING, resolveRetroAbilityIcon(spaceBlue.special.name).kind)

@@ -199,7 +199,7 @@ object TeamSynergyEngine {
         RangerSeason.DINO_THUNDER -> when (tier) {
             ComboTier.DUO -> ComboAttackDef(
                 id = "combo_dino_duo",
-                name = "Triassic Meteor Nova",
+                name = "Dino Gem Meteor Nova",
                 rangerAId = "dino_red",
                 rangerBId = "dino_black",
                 multiplier = 2.40f,
@@ -1113,7 +1113,7 @@ object TeamSynergyEngine {
                     critBonusPct = 6,
                     startEpBonus = 8,
                     category = SynergyCategory.PARTNERSHIP,
-                    qualifyingNotes = listOf("Thunder Crimson + Thunder Navy Duo"),
+                    qualifyingNotes = listOf("Crimson Thunder Ranger + Navy Thunder Ranger Duo"),
                 ),
             )
             GameCatalog.comboAttacks.find { it.id == "combo_thunder_brothers" }?.let { thunderCombo ->
@@ -1128,7 +1128,7 @@ object TeamSynergyEngine {
                 ActiveTeamPassive(
                     id = "partnership_wind_trio",
                     title = "Wind Academy Core Trio",
-                    subtitle = "+8% HP • +7 SPD • +6 Start EP (Wind Red • Water Blue • Earth Yellow)",
+                    subtitle = "+8% HP • +7 SPD • +6 Start EP (Red Wind • Blue Wind • Yellow Wind)",
                     isColorSynergy = false,
                     accentColor = Color(0xFF0EA5E9),
                     hpBonusPct = 0.08f,

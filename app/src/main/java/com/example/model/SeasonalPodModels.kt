@@ -27,7 +27,7 @@ data class SeasonalPodDef(
  *
  * Strict rules:
  * 1. Event-exclusive Rangers (Ninjor, In Space Silver, MMPR Pink, and any future Character Event Rangers)
- *    and Battle Tower Champions (Purple Wolf, Gold Zeo) are NEVER obtainable from ANY Loot Pod.
+ *    and Battle Tower Champions (Wolf Ranger, Gold Zeo Ranger) are NEVER obtainable from ANY Loot Pod.
  * 2. Alien Rangers (Aquitian team) ARE explicitly authorized for Loot Pod drops.
  * 3. Zords drop as matching Zord Shards ONLY, and Event-exclusive Zords (White Falconzord)
  *    are NEVER obtainable from Loot Pods.
@@ -174,7 +174,7 @@ object SeasonalPodCatalog {
             season = RangerSeason.JUNGLE_FURY,
             id = "pod_jungle_fury",
             name = "Jungle Fury Spirit Pod",
-            subtitle = "Disabled — Purple Wolf Ranger is exclusively earned via the Standard Battle Tower Pass",
+            subtitle = "Disabled — Wolf Ranger is exclusively earned via the Standard Battle Tower Pass",
             signatureZordId = "zord_dino_megazord",
             crystalColors = listOf(GemColor.BLACK, GemColor.RED, GemColor.BLUE),
             accentColor = ShadowViolet,

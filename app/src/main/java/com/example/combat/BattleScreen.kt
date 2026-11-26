@@ -114,6 +114,7 @@ import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeMatchupChip
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.ZordPixelPortraitThumbnail
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonGold
@@ -548,13 +549,24 @@ fun RangerCommandDeck(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 if (activeUnit != null) {
-                    RangerPortraitThumbnail(
-                        rangerId = activeUnit.id,
-                        rangerName = activeUnit.name,
-                        accentColor = if (state.isPlayerTurn) activeUnit.primaryColor else BorderSteel,
-                        size = 40.dp,
-                        suitFormId = activeUnit.suitFormId,
-                    )
+                    if (activeUnit.isZord) {
+                        ZordPixelPortraitThumbnail(
+                            zordId = activeUnit.id,
+                            zordName = activeUnit.name,
+                            primaryColor = activeUnit.primaryColor,
+                            accentColor = if (state.isPlayerTurn) activeUnit.accentColor else BorderSteel,
+                            formId = activeUnit.zordFormId,
+                            size = 40.dp,
+                        )
+                    } else {
+                        RangerPortraitThumbnail(
+                            rangerId = activeUnit.id,
+                            rangerName = activeUnit.name,
+                            accentColor = if (state.isPlayerTurn) activeUnit.primaryColor else BorderSteel,
+                            size = 40.dp,
+                            suitFormId = activeUnit.suitFormId,
+                        )
+                    }
                 }
 
                 Column(

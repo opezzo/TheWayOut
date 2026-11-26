@@ -63,7 +63,7 @@ data class TransformableZordSpec(
 
 /**
  * Unified transformation framework for single-pilot transformable Zords:
- * 1. Blue Senturion's Turbo Zord (`zord_robo_racer`): Patrol Cruiser Mode <-> Battle Mode (remains Expedition-exclusive)
+ * 1. Blue Centurion's Turbo Zord (`zord_robo_racer`): Patrol Cruiser Mode <-> Battle Mode (remains Expedition-exclusive)
  * 2. Ninja Storm Green Samurai's Individual Zord (`zord_samurai_star`): Samurai Star Chopper Mode <-> Battle Mode
  */
 object ZordTransformationCatalog {

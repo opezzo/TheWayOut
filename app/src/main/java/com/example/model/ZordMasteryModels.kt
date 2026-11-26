@@ -509,7 +509,7 @@ object ZordMasteryCatalog {
                 zordId = "zord_thundersaurus",
                 slotIndex = 3,
                 unlockRank = 100,
-                name = "Triassic Apex Dino Roar",
+                name = "Thundersaurus Apex Dino Roar",
                 description = "Ignites all Dino Gems simultaneously (+14% ATK, +12% HP, +6 Charge/turn, +14% Finisher).",
                 accentColor = Color(0xFFFF5400),
                 baseHpBonusPct = 0.12f,

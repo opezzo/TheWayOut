@@ -658,6 +658,8 @@ fun ZordArtPreview(
     modifier: Modifier = Modifier,
     formId: String = "",
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember(context) { com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context) }
     val infinite = rememberInfiniteTransition(label = "zordPreview_$zordId")
     val idleWave by infinite.animateFloat(
         initialValue = 0f,

@@ -17,6 +17,30 @@ private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_S
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
 /**
+ * Returns true if the default [FirebaseApp] is initialized in this process.
+ * Guards against launch crashes when CI/GitHub builds compile without `app/google-services.json`.
+ */
+fun isFirebaseInitialized(context: Context): Boolean = try {
+    FirebaseApp.getApps(context).isNotEmpty()
+} catch (_: Throwable) {
+    false
+}
+
+/**
+ * Returns the default [com.google.firebase.auth.FirebaseAuth] instance if Firebase is initialized,
+ * or `null` when running in an offline/unconfigured build without crashing on startup.
+ */
+fun safeFirebaseAuth(context: Context): com.google.firebase.auth.FirebaseAuth? {
+    if (!isFirebaseInitialized(context)) return null
+    return try {
+        com.google.firebase.auth.FirebaseAuth.getInstance()
+    } catch (e: Throwable) {
+        Log.w(TAG, "FirebaseAuth unavailable: ${e.message}")
+        null
+    }
+}
+
+/**
  * Configures Firebase App Check before Compose UI, ViewModels, or any Firebase
  * AI Logic / Firestore operations execute.
  */
@@ -24,6 +48,10 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
             FirebaseApp.initializeApp(context)
+        }
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            Log.w(TAG, "FirebaseApp not initialized (missing google-services.json); continuing in local/offline-safe mode.")
+            return
         }
 
         if (BuildConfig.DEBUG) {
@@ -67,7 +95,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }

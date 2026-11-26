@@ -249,7 +249,7 @@ class MasterUpdateV5UnitTest {
         assertEquals(advBefore, BattlePassCatalog.xpForTrack(profile, SeasonPassTrackId.ADVANCED_TOWER))
         assertEquals(stdBefore + 20_000L, BattlePassCatalog.xpForTrack(profile, SeasonPassTrackId.STANDARD_TOWER))
 
-        // Claim Rank 200 on Standard Tower Pass -> unlocks Jungle Fury Purple Wolf at Lv.1 / 1★ / T1
+        // Claim Rank 200 on Standard Tower Pass -> unlocks Jungle Fury Wolf Ranger at Lv.1 / 1★ / T1
         assertTrue(repo.claimFreePassRank(profile, 200, SeasonPassTrackId.STANDARD_TOWER).isSuccess)
         val purpleWolf = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
             .first { it.rangerId == "jungle_purple" }

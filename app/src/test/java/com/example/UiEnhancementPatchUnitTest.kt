@@ -156,7 +156,7 @@ class UiEnhancementPatchUnitTest {
 
     @Test
     fun allAlternateSuitFormsProduceDistinctVisualSpecsFromClassic() {
-        assertEquals(15, BattlePassCatalog.suitForms.size)
+        assertEquals(14, BattlePassCatalog.suitForms.size)
 
         BattlePassCatalog.suitForms.forEach { suit ->
             val classic = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = null)

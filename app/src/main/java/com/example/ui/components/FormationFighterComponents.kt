@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,6 +115,7 @@ fun ShortFormRangerStatReadout(
     assignedSlot: Int?,
     onInspectHold: () -> Unit,
     compact: Boolean = false,
+    showInspectButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val computedStats = remember(def.id, owned, suitFormId, synergy) {
@@ -221,31 +224,33 @@ fun ShortFormRangerStatReadout(
                             fontSize = 8.sp,
                         )
                     }
-                    Surface(
-                        onClick = onInspectHold,
-                        color = SteelSurface,
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
-                        shape = ArcadePixelShapeSmall,
-                        modifier = Modifier.testTag("formation_hold_info_button"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    if (showInspectButton) {
+                        Surface(
+                            onClick = onInspectHold,
+                            color = SteelSurface,
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                            shape = ArcadePixelShapeSmall,
+                            modifier = Modifier.testTag("formation_hold_info_button"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Info,
-                                contentDescription = "View Ranger stats and moves",
-                                tint = CyberCyan,
-                                modifier = Modifier.size(11.dp),
-                            )
-                            Text(
-                                text = "HOLD: INFO",
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CyberCyan,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Info,
+                                    contentDescription = "View Ranger stats and moves",
+                                    tint = CyberCyan,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Text(
+                                    text = "HOLD: STATS",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CyberCyan,
+                                )
+                            }
                         }
                     }
                 }
@@ -356,14 +361,6 @@ fun FighterQuickInfoDialog(
     onOpenFullDossier: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val computedStats = remember(def.id, owned, suitFormId, synergy) {
-        AdditiveStatPipeline.computeRangerStats(
-            rangerDef = def,
-            owned = owned,
-            synergy = synergy,
-            suitFormId = suitFormId,
-        )
-    }
     val level = (owned?.level ?: 1L).toInt()
     val starPrestige = remember(owned) { RangerStarAndPrestigeCatalog.evaluateBonuses(owned) }
     val power = remember(def.id, owned) { GameCatalog.computeRangerPower(def, owned) }
@@ -382,14 +379,18 @@ fun FighterQuickInfoDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                )
                 .padding(horizontal = 12.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
             val maxDialogHeight = minOf(640.dp, maxHeight)
             ArcadePixelPanel(
                 borderColor = def.color,
@@ -398,11 +399,7 @@ fun FighterQuickInfoDialog(
                     .fillMaxWidth()
                     .widthIn(max = 540.dp)
                     .heightIn(max = maxDialogHeight)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .testTag("fighter_quick_info_dialog"),
             ) {
             Column(
@@ -539,8 +536,17 @@ fun FighterQuickInfoDialog(
                     }
                 }
 
-                // Complete 9-Stat Grid
-                NineStatGridPanel(stats = computedStats, profile = def.archetypeProfile)
+                // Comprehensive Short-Form 9-Stat Readout (Zero Bloat)
+                ShortFormRangerStatReadout(
+                    def = def,
+                    owned = owned,
+                    suitFormId = suitFormId,
+                    synergy = synergy,
+                    assignedSlot = assignedSlot,
+                    onInspectHold = {},
+                    compact = false,
+                    showInspectButton = false,
+                )
 
                 // Signature Weapon & Special Kit Summary
                 Surface(
@@ -559,6 +565,7 @@ fun FighterQuickInfoDialog(
                             size = 42.dp,
                             showArcadeFrame = true,
                             accentOverride = weapon.accentColor,
+                            suitFormId = suitFormId,
                         )
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -738,14 +745,18 @@ fun FormationZordMenuDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                )
                 .padding(horizontal = 14.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
             ArcadePixelPanel(
                 borderColor = ArcadeNeonCyan,
                 backgroundColor = ArcadePanelDeep,
@@ -753,11 +764,7 @@ fun FormationZordMenuDialog(
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
                     .heightIn(max = minOf(560.dp, maxHeight))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .testTag("formation_zord_menu_dialog"),
             ) {
             Column(
@@ -927,14 +934,18 @@ fun FormationSynergyAndWeaponsDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                )
                 .padding(horizontal = 14.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
             ArcadePixelPanel(
                 borderColor = ArcadeNeonGold,
                 backgroundColor = ArcadePanelDeep,
@@ -942,11 +953,7 @@ fun FormationSynergyAndWeaponsDialog(
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
                     .heightIn(max = minOf(560.dp, maxHeight))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .testTag("formation_synergy_modal"),
             ) {
             Column(
@@ -1090,6 +1097,7 @@ fun FormationSynergyAndWeaponsDialog(
                                 size = 34.dp,
                                 showArcadeFrame = true,
                                 accentOverride = weapon.accentColor,
+                                suitFormId = equippedSuits[rId],
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -1138,14 +1146,18 @@ fun FormationSlotOptionsDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                )
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    ),
+            )
             ArcadePixelPanel(
                 borderColor = MorphinGold,
                 backgroundColor = ArcadePanelDeep,
@@ -1153,11 +1165,7 @@ fun FormationSlotOptionsDialog(
                     .fillMaxWidth()
                     .widthIn(max = 480.dp)
                     .heightIn(max = minOf(520.dp, maxHeight))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .testTag("formation_slot_options_dialog"),
             ) {
             Column(

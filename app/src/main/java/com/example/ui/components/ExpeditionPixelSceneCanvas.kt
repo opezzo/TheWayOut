@@ -39,6 +39,7 @@ import com.example.model.GameCatalog
 import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
+import com.example.ui.hd2d.drawHd2dZordSprite
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
@@ -261,13 +262,27 @@ fun ExpeditionPixelSceneCanvas(
                             strokeWidth = px * (1.2f + idleWave * 0.8f),
                         )
                     }
-                    drawPixelZordUnit(
+                    val zordScale = (h / 185f).coerceIn(0.46f, 0.78f)
+                    if (partnershipActive || isReadyToClaim) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(MorphinGold.copy(alpha = 0.34f + idleWave * 0.16f), Color.Transparent),
+                                center = zordCenter,
+                                radius = px * 11f,
+                            ),
+                            radius = px * 11f,
+                            center = zordCenter,
+                        )
+                    }
+                    drawHd2dZordSprite(
                         center = zordCenter,
-                        px = px * 0.92f,
-                        primary = deployedZordDef.color,
-                        accent = deployedZordDef.accentColor,
-                        glow = partnershipActive || isReadyToClaim,
-                        pulse = idleWave,
+                        zordId = deployedZordDef.id,
+                        primaryColor = deployedZordDef.color,
+                        accentColor = deployedZordDef.accentColor,
+                        isHit = false,
+                        isAttacking = isReadyToClaim,
+                        idleWave = idleWave,
+                        scale = zordScale,
                     )
                 }
             }
@@ -388,54 +403,4 @@ private fun biomePalette(biome: ExpeditionBiome): BiomePalette = when (biome) {
         groundBot = Color(0xFF091018),
         accentRoad = CyberCyan,
     )
-}
-
-/**
- * Crisp retro 16-bit pixel-art Zord mecha sprite drawn inside the expedition scene.
- */
-private fun DrawScope.drawPixelZordUnit(
-    center: Offset,
-    px: Float,
-    primary: Color,
-    accent: Color,
-    glow: Boolean,
-    pulse: Float,
-) {
-    if (glow) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(MorphinGold.copy(alpha = 0.34f + pulse * 0.16f), Color.Transparent),
-                center = center,
-                radius = px * 11f,
-            ),
-            radius = px * 11f,
-            center = center,
-        )
-    }
-    val ox = center.x - px * 6f
-    val oy = center.y - px * 7f
-    val dark = Color(0xFF111827)
-    val metal = Color(0xFFE2E8F0)
-
-    // Head & Antennae
-    drawRect(accent, Offset(ox + px * 3f, oy), Size(px, px * 2f))
-    drawRect(accent, Offset(ox + px * 8f, oy), Size(px, px * 2f))
-    drawRect(primary, Offset(ox + px * 4f, oy + px), Size(px * 4f, px * 3f))
-    // Visor
-    drawRect(CyberCyan, Offset(ox + px * 4.5f, oy + px * 2f), Size(px * 3f, px))
-
-    // Shoulders & Armored Chest
-    drawRect(primary, Offset(ox + px, oy + px * 4f), Size(px * 10f, px * 5f))
-    drawRect(accent, Offset(ox + px * 3f, oy + px * 5f), Size(px * 6f, px * 3f))
-    drawRect(metal, Offset(ox + px * 5f, oy + px * 6f), Size(px * 2f, px * 1.5f))
-
-    // Arms & Thrusters
-    drawRect(dark, Offset(ox, oy + px * 5f), Size(px * 2f, px * 4f))
-    drawRect(dark, Offset(ox + px * 10f, oy + px * 5f), Size(px * 2f, px * 4f))
-
-    // Legs & Stance
-    drawRect(primary, Offset(ox + px * 2f, oy + px * 9f), Size(px * 3f, px * 5f))
-    drawRect(primary, Offset(ox + px * 7f, oy + px * 9f), Size(px * 3f, px * 5f))
-    drawRect(accent, Offset(ox + px * 1.5f, oy + px * 13f), Size(px * 3.5f, px * 1.5f))
-    drawRect(accent, Offset(ox + px * 7f, oy + px * 13f), Size(px * 3.5f, px * 1.5f))
 }

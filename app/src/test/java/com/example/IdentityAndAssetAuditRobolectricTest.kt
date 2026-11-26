@@ -1,0 +1,542 @@
+package com.example
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.test.core.app.ApplicationProvider
+import com.example.model.BattlePassCatalog
+import com.example.model.BattleTowerCatalog
+import com.example.model.BattleTowerId
+import com.example.model.GameCatalog
+import com.example.model.RangerMasteryCatalog
+import com.example.model.RangerMoveCatalog
+import com.example.model.RangerSeason
+import com.example.model.SeasonalPodCatalog
+import com.example.model.SignatureWeaponCatalog
+import com.example.model.TeamSynergyEngine
+import com.example.model.WeaponOverhaulCatalog
+import com.example.ui.hd2d.AnimFrameSpec
+import com.example.ui.hd2d.ApprovedRangerArtworkRegistry
+import com.example.ui.hd2d.Hd2dRangerRegistry
+import com.example.ui.hd2d.Hd2dVictoryPoseVariant
+import com.example.ui.hd2d.OptionBRangerChibiRenderer
+import com.example.ui.hd2d.RangerAnimCategory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class IdentityAndAssetAuditRobolectricTest {
+
+    private val forbiddenStrings = listOf(
+        "Earth Yellow",
+        "Yellow Earth",
+        "Purple Wolf",
+        "Wolf Morpher Gauntlets",
+        "triple-claw",
+        "Blue Senturion",
+    )
+
+    private val shelvedFormTokens = listOf(
+        "Battlizer",
+        "Triassic",
+        "Tricera Shield",
+        "Super Samurai",
+    )
+
+    @Test
+    fun all41RangerIdsArePreservedAndUnique() {
+        assertEquals(41, GameCatalog.rangers.size)
+        assertEquals(41, GameCatalog.rangers.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun canonIdentitiesAndWeaponsMatchVerifiedBatch2AndNinjaStormRules() {
+        // Ninja Storm canon names
+        assertEquals("Red Wind Ranger", GameCatalog.getRanger("ninja_red")!!.name)
+        assertEquals("Blue Wind Ranger", GameCatalog.getRanger("ninja_blue")!!.name)
+        assertEquals("Yellow Wind Ranger", GameCatalog.getRanger("ninja_yellow")!!.name)
+        assertEquals("Crimson Thunder Ranger", GameCatalog.getRanger("ninja_crimson")!!.name)
+        assertEquals("Navy Thunder Ranger", GameCatalog.getRanger("ninja_navy")!!.name)
+        assertEquals("Green Samurai Ranger", GameCatalog.getRanger("ninja_green")!!.name)
+
+        // Power Rangers in Space (4 core group)
+        val inSpaceIds = GameCatalog.rangers.filter { it.season == RangerSeason.IN_SPACE }.map { it.id }.toSet()
+        assertEquals(setOf("in_space_red", "in_space_blue", "in_space_black", "in_space_silver"), inSpaceIds)
+        assertEquals("Spiral Saber", SignatureWeaponCatalog.weaponFor("in_space_red").name)
+        assertEquals("Astro Axe", SignatureWeaponCatalog.weaponFor("in_space_blue").name)
+        assertEquals("Lunar Lance", SignatureWeaponCatalog.weaponFor("in_space_black").name)
+        assertEquals("Super Silverizer", SignatureWeaponCatalog.weaponFor("in_space_silver").name)
+
+        // Alien Rangers of Aquitar + team equipment names
+        assertEquals("White Aquitar Ranger", GameCatalog.getRanger("alien_white")!!.name)
+        assertEquals("Red Aquitar Ranger", GameCatalog.getRanger("alien_red")!!.name)
+        assertEquals("Blue Aquitar Ranger", GameCatalog.getRanger("alien_blue")!!.name)
+        assertEquals("Yellow Aquitar Ranger", GameCatalog.getRanger("alien_yellow")!!.name)
+        assertEquals("Black Aquitar Ranger", GameCatalog.getRanger("alien_black")!!.name)
+        val allowedAquitarWeapons = setOf("Aquitian Saber", "Aquitian Laser", "Aquitian Fist")
+        listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black").forEach { id ->
+            val weaponName = SignatureWeaponCatalog.weaponFor(id).name
+            assertTrue("Unexpected Alien weapon name $weaponName for $id", weaponName in allowedAquitarWeapons)
+        }
+
+        // Jungle Fury Wolf Ranger + Wolf Morpher
+        val wolf = GameCatalog.getRanger("jungle_purple")!!
+        assertEquals("Wolf Ranger", wolf.name)
+        assertEquals("Wolf Morpher", SignatureWeaponCatalog.weaponFor("jungle_purple").name)
+
+        // Gold Zeo Ranger storing both Trey of Triforia & Jason Lee Scott
+        val zeoGold = GameCatalog.getRanger("zeo_gold")!!
+        assertEquals("Gold Zeo Ranger", zeoGold.name)
+        assertTrue(zeoGold.title.contains("Trey") && zeoGold.title.contains("Jason"))
+        assertEquals("Golden Power Staff", SignatureWeaponCatalog.weaponFor("zeo_gold").name)
+
+        // Blue Centurion + Senturion Synergizer
+        val centurion = GameCatalog.getRanger("turbo_blue_centurion")!!
+        assertEquals("Blue Centurion", centurion.name)
+        assertEquals("Senturion Synergizer", SignatureWeaponCatalog.weaponFor("turbo_blue_centurion").name)
+    }
+
+    @Test
+    fun forbiddenStringsAreCompletelyPurgedFromLiveGameCatalogs() {
+        val textCorpus = mutableListOf<String>()
+        GameCatalog.rangers.forEach { ranger ->
+            textCorpus += ranger.name
+            textCorpus += ranger.title
+            textCorpus += ranger.role
+            textCorpus += ranger.physical.name
+            textCorpus += ranger.physical.description
+            textCorpus += ranger.melee.name
+            textCorpus += ranger.melee.description
+            textCorpus += ranger.special.name
+            textCorpus += ranger.special.description
+            val weapon = SignatureWeaponCatalog.weaponFor(ranger.id)
+            textCorpus += weapon.name
+            textCorpus += weapon.passiveTitle
+            textCorpus += weapon.passiveDescription
+            textCorpus += WeaponOverhaulCatalog.ultimateFor(ranger.id).name
+            textCorpus += WeaponOverhaulCatalog.ultimateFor(ranger.id).description
+            RangerMoveCatalog.movesFor(ranger.id).forEach { m ->
+                textCorpus += m.name
+                textCorpus += m.description
+            }
+            val mastery = RangerMasteryCatalog.evaluate(ranger.id, 100)
+            textCorpus += mastery.level50Ability.name
+            textCorpus += mastery.level50Ability.description
+            textCorpus += mastery.level100Ability.name
+            textCorpus += mastery.level100Ability.description
+        }
+        BattlePassCatalog.suitForms.forEach { s ->
+            textCorpus += s.name
+            textCorpus += s.subtitle
+            textCorpus += s.description
+        }
+        BattleTowerId.entries.forEach { t ->
+            textCorpus += t.title
+            textCorpus += t.subtitle
+        }
+        SeasonalPodCatalog.allPodDefinitions.forEach { p ->
+            textCorpus += p.name
+            textCorpus += p.subtitle
+        }
+        val ninjaSynergies = TeamSynergyEngine.evaluateSquad(
+            listOf("ninja_red", "ninja_blue", "ninja_yellow", "ninja_crimson", "ninja_navy", "ninja_green"),
+        )
+        ninjaSynergies.activePassives.forEach {
+            textCorpus += it.title
+            textCorpus += it.subtitle
+        }
+
+        val combined = textCorpus.joinToString("\n")
+        forbiddenStrings.forEach { forbidden ->
+            assertFalse(
+                "Forbidden non-canon term '$forbidden' still present in live catalogs",
+                combined.contains(forbidden, ignoreCase = true),
+            )
+        }
+    }
+
+    @Test
+    fun shelvedFormsAreExcludedFromLiveRosterPassPodsAndTowers() {
+        assertFalse(BattlePassCatalog.suitForms.any { it.id == "suit_ninja_red_battlizer" })
+        assertFalse(BattlePassCatalog.credOfferings.any { it.suitFormId == "suit_ninja_red_battlizer" })
+
+        val guardedCorpus = mutableListOf<String>()
+        listOf("dino_red", "ninja_red", "ninja_green").forEach { id ->
+            val r = GameCatalog.getRanger(id)!!
+            guardedCorpus += r.name
+            guardedCorpus += r.title
+            guardedCorpus += r.role
+            guardedCorpus += r.physical.name
+            guardedCorpus += r.melee.name
+            guardedCorpus += r.special.name
+            RangerMoveCatalog.movesFor(id).forEach {
+                guardedCorpus += it.name
+                guardedCorpus += it.description
+            }
+            guardedCorpus += WeaponOverhaulCatalog.ultimateFor(id).name
+            val m = RangerMasteryCatalog.evaluate(id, 100)
+            guardedCorpus += m.level50Ability.name
+            guardedCorpus += m.level50Ability.description
+            guardedCorpus += m.level100Ability.name
+            guardedCorpus += m.level100Ability.description
+        }
+        BattlePassCatalog.suitForms.forEach {
+            guardedCorpus += it.name
+            guardedCorpus += it.subtitle
+            guardedCorpus += it.description
+        }
+        BattleTowerId.entries.forEach {
+            guardedCorpus += it.title
+            guardedCorpus += it.subtitle
+        }
+
+        val joined = guardedCorpus.joinToString("\n")
+        shelvedFormTokens.forEach { token ->
+            assertFalse(
+                "Shelved form token '$token' leaked into live gameplay text",
+                joined.contains(token, ignoreCase = true),
+            )
+        }
+        assertEquals("Tyranno Staff", SignatureWeaponCatalog.weaponFor("dino_red").name)
+    }
+
+    @Test
+    fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
+        assertEquals(9, locked.size)
+
+        locked.forEach { spec ->
+            val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing sprite PNG for ${spec.rangerId}", spriteImg)
+            assertEquals(1024, spriteImg.width)
+            assertEquals(1024, spriteImg.height)
+            assertTrue("Sprite for ${spec.rangerId} must have RGBA alpha channel", spriteImg.colorModel.hasAlpha())
+            assertEquals(
+                "Top-left corner of ${spec.rangerId} sprite must be transparent",
+                0,
+                (spriteImg.getRGB(0, 0) ushr 24) and 0xFF,
+            )
+            // Verify negative-space gap between weapon shaft / arm and hip / torso (around x=348, y=710) is transparent
+            if (spec.rangerId in setOf("zeo_gold", "mmpr_pink", "mmpr_blue", "mmpr_white")) {
+                assertEquals(
+                    "Lateral negative-space pocket between weapon/arm and torso for ${spec.rangerId} must be transparent",
+                    0,
+                    (spriteImg.getRGB(348, 710) ushr 24) and 0xFF,
+                )
+            }
+            // Verify MMPR Pink upper bowstring pocket (x=295, y=340) is transparent
+            if (spec.rangerId == "mmpr_pink") {
+                assertEquals(
+                    "MMPR Pink upper bowstring pocket must be transparent",
+                    0,
+                    (spriteImg.getRGB(295, 340) ushr 24) and 0xFF,
+                )
+            }
+
+            val weaponImg = context.resources.openRawResource(spec.weaponDrawableRes).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing weapon PNG for ${spec.rangerId}", weaponImg)
+            assertEquals(512, weaponImg.width)
+            assertEquals(512, weaponImg.height)
+            assertTrue("Weapon for ${spec.rangerId} must have RGBA alpha channel", weaponImg.colorModel.hasAlpha())
+            assertEquals(
+                "Top-left corner of ${spec.rangerId} weapon must be transparent",
+                0,
+                (weaponImg.getRGB(0, 0) ushr 24) and 0xFF,
+            )
+            if (spec.rangerId == "mmpr_pink") {
+                assertEquals(
+                    "MMPR Pink Power Bow isolated weapon bowstring pocket must be transparent",
+                    0,
+                    (weaponImg.getRGB(313, 188) ushr 24) and 0xFF,
+                )
+            }
+        }
+
+        // Verify Phase 2 MMPR Green alternate suits & Phase 3 Dragonzord Option B PNGs
+        listOf("suit_mmpr_green_metallic", "suit_mmpr_green_white_tiger").forEach { suitId ->
+            val suitSpec = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", suitId)
+            assertNotNull("Expected locked Option B suit spec for $suitId", suitSpec)
+            val suitImg = context.resources.openRawResource(suitSpec!!.spriteDrawableRes).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing suit PNG for $suitId", suitImg)
+            assertEquals(1024, suitImg.width)
+            assertEquals(1024, suitImg.height)
+            assertTrue("Suit $suitId must have RGBA alpha channel", suitImg.colorModel.hasAlpha())
+            assertEquals(0, (suitImg.getRGB(0, 0) ushr 24) and 0xFF)
+            assertEquals(
+                "Lateral negative-space pocket between weapon/arm and torso for $suitId must be transparent",
+                0,
+                (suitImg.getRGB(348, 710) ushr 24) and 0xFF,
+            )
+
+            val suitWeaponImg = context.resources.openRawResource(suitSpec.weaponDrawableRes).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing weapon PNG for $suitId", suitWeaponImg)
+            assertEquals(512, suitWeaponImg.width)
+            assertEquals(512, suitWeaponImg.height)
+            assertTrue("Suit weapon for $suitId must have RGBA alpha channel", suitWeaponImg.colorModel.hasAlpha())
+            assertEquals(0, (suitWeaponImg.getRGB(0, 0) ushr 24) and 0xFF)
+        }
+
+        val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
+        assertNotNull("Expected locked Option B Zord spec for zord_dragonzord", dragonzordSpec)
+        val dragonzordImg = context.resources.openRawResource(dragonzordSpec!!.spriteDrawableRes!!).use {
+            javax.imageio.ImageIO.read(it)
+        }
+        assertNotNull("Missing Dragonzord PNG", dragonzordImg)
+        assertEquals(1024, dragonzordImg.width)
+        assertEquals(1024, dragonzordImg.height)
+        assertTrue("Dragonzord PNG must have RGBA alpha channel", dragonzordImg.colorModel.hasAlpha())
+        assertEquals(0, (dragonzordImg.getRGB(0, 0) ushr 24) and 0xFF)
+        assertEquals(
+            "Enclosed negative-space loop inside Dragonzord's curled drill tail (240, 720) must be transparent",
+            0,
+            (dragonzordImg.getRGB(240, 720) ushr 24) and 0xFF,
+        )
+    }
+
+    @Test
+    fun proceduralOptionBRendererReflectsCanonSkirtVisorAndSuitAccuracy() {
+        val idleFrame = AnimFrameSpec(frameIndex = 0, durationMs = 150)
+        fun render(rangerId: String) = OptionBRangerChibiRenderer.renderRangerSpriteCanvas(
+            spec = Hd2dRangerRegistry.resolve(rangerId),
+            frame = idleFrame,
+            category = RangerAnimCategory.IDLE,
+            victoryVariant = Hd2dVictoryPoseVariant.GUARD_STANCE,
+            isHit = false,
+            isAttacking = false,
+            flutterPhase = 0,
+        )
+
+        val alienWhite = render("alien_white")
+        val alienRed = render("alien_red")
+        val ninjaBlue = render("ninja_blue")
+        val zeoGold = render("zeo_gold")
+        val wolf = render("jungle_purple")
+        val centurion = render("turbo_blue_centurion")
+
+        // All rendered sprites must contain substantial non-transparent pixels
+        listOf(alienWhite, alienRed, ninjaBlue, zeoGold, wolf, centurion).forEach { canvas ->
+            val opaqueCount = canvas.pixels.count { (it ushr 24) != 0 }
+            assertTrue("Rendered sprite canvas must be non-empty", opaqueCount > 500)
+        }
+
+        // Delphine (alien_white) skirt region around hip/outer hem differs structurally from unskirted Rangers
+        fun hipSilhouettePixelCount(canvas: com.example.ui.hd2d.OptionBPixelCanvas): Int {
+            var count = 0
+            for (y in 66..73) {
+                for (x in 37..66) {
+                    if ((canvas.getPx(x, y) ushr 24) != 0) count++
+                }
+            }
+            return count
+        }
+        assertTrue(
+            "Delphine (alien_white) pleated skirt must produce wider hip silhouette than unskirted Tori (ninja_blue)",
+            hipSilhouettePixelCount(alienWhite) > hipSilhouettePixelCount(ninjaBlue),
+        )
+        assertNotEquals(
+            "White Aquitar Ranger and Red Aquitar Ranger must not be identical renders",
+            alienWhite.pixels.toList(),
+            alienRed.pixels.toList(),
+        )
+    }
+
+    @Test
+    fun dragonzordOptionBMeetsStrictCanonAnatomyAndConnectivityRules() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
+        assertNotNull("Expected locked Option B Zord spec for zord_dragonzord", dragonzordSpec)
+        assertTrue(com.example.ui.hd2d.ZordCanonDesignRules.REQUIRE_SINGLE_CONNECTED_SILHOUETTE)
+        assertTrue(com.example.ui.hd2d.ZordCanonDesignRules.checklist.size >= 5)
+
+        val img = context.resources.openRawResource(dragonzordSpec!!.spriteDrawableRes!!).use {
+            javax.imageio.ImageIO.read(it)
+        }
+        assertNotNull("Missing Dragonzord PNG", img)
+        val w = img.width
+        val h = img.height
+        assertEquals(1024, w)
+        assertEquals(1024, h)
+
+        // 1. Verify single 8-connected opaque silhouette component (zero floating drill or stray pixel islands!)
+        val visited = BooleanArray(w * h)
+        var opaqueTotal = 0
+        var bestComponentSize = 0
+        val queue = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val idx = y * w + x
+                val a = (img.getRGB(x, y) ushr 24) and 0xFF
+                if (a >= 128) opaqueTotal++
+                if (a >= 128 && !visited[idx]) {
+                    var head = 0
+                    var tail = 0
+                    visited[idx] = true
+                    queue[tail++] = idx
+                    while (head < tail) {
+                        val cur = queue[head++]
+                        val cx = cur % w
+                        val cy = cur / w
+                        for (dy in -1..1) {
+                            val ny = cy + dy
+                            if (ny !in 0 until h) continue
+                            for (dx in -1..1) {
+                                if (dx == 0 && dy == 0) continue
+                                val nx = cx + dx
+                                if (nx !in 0 until w) continue
+                                val nIdx = ny * w + nx
+                                if (!visited[nIdx] && ((img.getRGB(nx, ny) ushr 24) and 0xFF) >= 128) {
+                                    visited[nIdx] = true
+                                    queue[tail++] = nIdx
+                                }
+                            }
+                        }
+                    }
+                    if (tail > bestComponentSize) {
+                        bestComponentSize = tail
+                    }
+                }
+            }
+        }
+        assertTrue("Dragonzord sprite must contain substantial opaque pixels", bestComponentSize > 200_000)
+        assertEquals(
+            "Dragonzord Option B sprite must be a single 8-connected silhouette with zero floating drill or stray islands",
+            opaqueTotal,
+            bestComponentSize,
+        )
+
+        // 2. Verify connected tail-to-gold-collar-to-drill junction and erased spurious upper loopback arch
+        assertTrue(
+            "Dragonzord drill tip/shaft at (108, 560) must be opaque",
+            ((img.getRGB(108, 560) ushr 24) and 0xFF) >= 240,
+        )
+        assertTrue(
+            "Dragonzord coaxial gold drill mount collar at (108, 638) must be opaque",
+            ((img.getRGB(108, 638) ushr 24) and 0xFF) >= 240,
+        )
+        assertTrue(
+            "Dragonzord upper tail shaft below drill collar at (112, 705) must be opaque",
+            ((img.getRGB(112, 705) ushr 24) and 0xFF) >= 240,
+        )
+        assertEquals(
+            "Spurious upper loopback branch between tail and left hip at (230, 625) must be transparent",
+            0,
+            (img.getRGB(230, 625) ushr 24) and 0xFF,
+        )
+
+        // 3. Verify television-canon limb color separation:
+        //    Metallic silver/chrome forearms, thighs, and lower shins vs. emerald shoulder pauldrons & knee caps
+        fun assertMetallicSilverRegion(label: String, cx: Int, cy: Int) {
+            var neutralSilverPx = 0
+            var greenPx = 0
+            for (py in (cy - 10)..(cy + 10)) {
+                for (px in (cx - 10)..(cx + 10)) {
+                    val argb = img.getRGB(px, py)
+                    if (((argb ushr 24) and 0xFF) < 128) continue
+                    val r = (argb ushr 16) and 0xFF
+                    val g = (argb ushr 8) and 0xFF
+                    val b = argb and 0xFF
+                    if (g > r + 20 && g > b + 12 && g > 35) greenPx++
+                    if (kotlin.math.abs(r - g) < 25 && b >= r - 10 && g > 70) neutralSilverPx++
+                }
+            }
+            assertTrue("$label should have metallic silver/chrome armor (found $neutralSilverPx)", neutralSilverPx > 30)
+            assertEquals("$label must NOT have green armor pixels", 0, greenPx)
+        }
+
+        fun assertEmeraldGreenRegion(label: String, cx: Int, cy: Int) {
+            var greenPx = 0
+            for (py in (cy - 10)..(cy + 10)) {
+                for (px in (cx - 10)..(cx + 10)) {
+                    val argb = img.getRGB(px, py)
+                    if (((argb ushr 24) and 0xFF) < 128) continue
+                    val r = (argb ushr 16) and 0xFF
+                    val g = (argb ushr 8) and 0xFF
+                    val b = argb and 0xFF
+                    if (g > r + 20 && g > b + 10) greenPx++
+                }
+            }
+            assertTrue("$label must preserve canon emerald-green armor (found $greenPx)", greenPx > 40)
+        }
+
+        assertMetallicSilverRegion("Left forearm gauntlet", 265, 455)
+        assertMetallicSilverRegion("Right forearm gauntlet", 735, 485)
+        assertMetallicSilverRegion("Left upper thigh", 390, 610)
+        assertMetallicSilverRegion("Right upper thigh", 665, 625)
+        assertMetallicSilverRegion("Left lower shin", 375, 815)
+        assertEmeraldGreenRegion("Left shoulder pauldron", 320, 290)
+        assertEmeraldGreenRegion("Left knee armor cap", 378, 712)
+        assertEmeraldGreenRegion("Right knee armor cap", 752, 725)
+    }
+
+    @Test
+    fun all21ApprovedSpritesDecodeCleanlyThroughApprovedRangerBitmapStore() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
+
+        // 9 Base Rangers + 9 Weapons
+        val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
+        assertEquals(9, baseSpecs.size)
+        baseSpecs.forEach { spec ->
+            val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
+            val weapon = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.weaponDrawableRes)
+            assertNotNull("Failed to decode base Ranger sprite for ${spec.rangerId}", sprite)
+            assertNotNull("Failed to decode base Ranger weapon for ${spec.rangerId}", weapon)
+        }
+
+        // 2 MMPR Green Alternate Suits + Custom Saba Weapon
+        listOf("suit_mmpr_green_metallic", "suit_mmpr_green_white_tiger").forEach { suitId ->
+            val resolved = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", suitId)
+            assertNotNull("Alternate suit $suitId must resolve in ApprovedRangerArtworkRegistry", resolved)
+            assertNotNull(
+                "Alternate suit $suitId sprite must decode",
+                com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(resolved!!.spriteDrawableRes),
+            )
+            assertNotNull(
+                "Alternate suit $suitId weapon must decode",
+                com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(resolved.weaponDrawableRes),
+            )
+        }
+
+        // 1 Overhauled Dragonzord Zord PNG
+        val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
+        assertNotNull("Dragonzord must resolve in OverhaulPipelineCatalog", dragonzordSpec)
+        assertNotNull(
+            "Dragonzord sprite must decode",
+            com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(dragonzordSpec!!.spriteDrawableRes!!),
+        )
+    }
+
+    @Test
+    fun startupFirebaseHelpersDoNotCrashWhenFirebaseIsUninitialized() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        // Clear any pre-initialized FirebaseApp instances in the Robolectric process
+        com.google.firebase.FirebaseApp.getApps(context).toList().forEach { app ->
+            runCatching { app.delete() }
+        }
+        com.example.ai.configureAppCheck(context, null)
+        // Must not throw IllegalStateException even if FirebaseApp cannot initialize
+        val auth = com.example.ai.safeFirebaseAuth(context)
+        if (!com.example.ai.isFirebaseInitialized(context)) {
+            assertEquals(null, auth)
+        }
+    }
+}
+
+

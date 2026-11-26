@@ -592,7 +592,7 @@ object ArchetypeCatalog {
             secondaryPositive = CombatStatType.SPEED,
         ),
         "ninja_navy" to ArchetypeProfile(CombatArchetype.VANGUARD),
-        // Cam (Green Samurai): Conduit/Infiltrator -> +Special Attack (Samurai Amulet & Lightning Riff) & +Speed (Super Samurai Mode)
+        // Cam (Green Samurai Ranger): Conduit/Infiltrator -> +Special Attack (Samurai Amulet & Lightning Riff) & +Speed (Cyclone Saber Agility)
         "ninja_green" to ArchetypeProfile(
             primary = CombatArchetype.CONDUIT,
             secondary = CombatArchetype.INFILTRATOR,
@@ -659,7 +659,7 @@ object ArchetypeCatalog {
         "turbo_green" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "turbo_yellow" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "turbo_pink" to ArchetypeProfile(CombatArchetype.MARKSMAN),
-        // Blue Senturion: Approved revision -> Sentinel/Marksman (+Defense & +Ranged Attack)
+        // Blue Centurion: Approved revision -> Sentinel/Marksman (+Defense & +Ranged Attack)
         "turbo_blue_centurion" to ArchetypeProfile(
             primary = CombatArchetype.SENTINEL,
             secondary = CombatArchetype.MARKSMAN,
@@ -690,7 +690,7 @@ object ArchetypeCatalog {
         ArchetypeAuditFlag(
             rangerId = "turbo_blue_centurion",
             currentProfile = rangerProfiles.getValue("turbo_blue_centurion"),
-            suggestedReviewNote = "Approved & applied: Blue Senturion revised to Sentinel / Marksman.",
+            suggestedReviewNote = "Approved & applied: Blue Centurion revised to Sentinel / Marksman.",
         ),
         ArchetypeAuditFlag(
             rangerId = "ninja_yellow",

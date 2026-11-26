@@ -227,6 +227,38 @@ object OptionBRangerChibiRenderer {
         }
     }
 
+    private fun isMmprSuit(spec: Hd2dRangerVisualSpec): Boolean =
+        spec.chestStyle == Hd2dChestStyle.MMPR_DIAMOND ||
+            spec.chestStyle == Hd2dChestStyle.DRAGON_SHIELD ||
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD
+
+    private fun hasSkirt(spec: Hd2dRangerVisualSpec): Boolean =
+        spec.rangerId in setOf(
+            "alien_white",
+            "mmpr_pink",
+            "dino_yellow",
+            "turbo_yellow",
+            "turbo_pink",
+            "mystic_blue",
+        )
+
+    private fun hasSilverMouthplateWithLips(style: Hd2dHelmetStyle): Boolean =
+        style in setOf(
+            Hd2dHelmetStyle.TYRANNO_CROWN,
+            Hd2dHelmetStyle.DRAGON_CREST,
+            Hd2dHelmetStyle.TRICERA_HORNS,
+            Hd2dHelmetStyle.PTERA_CREST,
+            Hd2dHelmetStyle.MMPR_PTERA,
+            Hd2dHelmetStyle.SPD_PATROL,
+            Hd2dHelmetStyle.SPD_ENFORCER,
+            Hd2dHelmetStyle.SPD_RECON,
+            Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
+            Hd2dHelmetStyle.TURBO_BLUE_BLASTER,
+            Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
+            Hd2dHelmetStyle.TURBO_YELLOW_STAR,
+            Hd2dHelmetStyle.TURBO_PINK_CHASER,
+        )
+
     // =========================================================================================
     // LAYER 2: WIDE PLANTED STANCE LEGS & CHUNKY WHITE CUFFED ARCADE BOOTS
     // =========================================================================================
@@ -252,10 +284,50 @@ object OptionBRangerChibiRenderer {
         // Pelvis bridge
         layer.fillEllipse(51.5f + leanX, hipY.toFloat(), 9.5f, 4.5f, pal.base)
 
-        val cuffPatternCol = if (spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD) OPTION_B_GOLD_MID else pal.base
-        val cuffTrimHi = if (spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD) OPTION_B_GOLD_HI else pal.highlight
+        // Canon female Ranger pleated skirts (strictly includes Delphine alien_white; strictly excludes Tori ninja_blue & male Alien Rangers)
+        if (hasSkirt(spec)) {
+            val skirtTopY = hipY - 2
+            val skirtBotY = hipY + 7
+            layer.fillPolygon(
+                intArrayOf(41 + leanX, 62 + leanX, 66 + leanX, 37 + leanX),
+                intArrayOf(skirtTopY, skirtTopY, skirtBotY, skirtBotY),
+                pal.base,
+            )
+            layer.fillPolygon(
+                intArrayOf(53 + leanX, 62 + leanX, 66 + leanX, 55 + leanX),
+                intArrayOf(skirtTopY, skirtTopY, skirtBotY, skirtBotY),
+                pal.highlight,
+            )
+            layer.fillPolygon(
+                intArrayOf(41 + leanX, 46 + leanX, 44 + leanX, 37 + leanX),
+                intArrayOf(skirtTopY, skirtTopY, skirtBotY, skirtBotY),
+                pal.midShadow,
+            )
+            layer.drawLine(46 + leanX, skirtTopY + 1, 44 + leanX, skirtBotY - 1, pal.deepShadow, 1)
+            layer.drawLine(52 + leanX, skirtTopY + 1, 52 + leanX, skirtBotY - 1, pal.deepShadow, 1)
+            layer.drawLine(58 + leanX, skirtTopY + 1, 60 + leanX, skirtBotY - 1, pal.deepShadow, 1)
+            val hemTrim = when {
+                spec.rangerId == "mystic_blue" -> OPTION_B_GOLD_HI
+                spec.rangerId == "alien_white" -> 0xFF1E2430.toInt()
+                else -> OPTION_B_WHITE_HI
+            }
+            layer.drawLine(37 + leanX, skirtBotY, 66 + leanX, skirtBotY, hemTrim, 1)
+        }
 
-        // Left oversized flared white cuffed boot (pointing left-down like option_b.png!)
+        val mmpr = isMmprSuit(spec)
+        val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
+        val cuffPatternCol = when {
+            zeoGold -> OPTION_B_GOLD_MID
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD -> OPTION_B_GOLD_MID
+            else -> pal.base
+        }
+        val cuffTrimHi = when {
+            zeoGold -> OPTION_B_GOLD_HI
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD -> OPTION_B_GOLD_HI
+            else -> pal.highlight
+        }
+
+        // Left oversized flared white cuffed boot
         drawChunkyArcadeBoot(
             layer = layer,
             topCx = leftKneeX,
@@ -263,8 +335,10 @@ object OptionBRangerChibiRenderer {
             toeDir = -1,
             cuffPatternCol = cuffPatternCol,
             cuffTrimHi = cuffTrimHi,
+            isMmpr = mmpr,
+            isZeoGold = zeoGold,
         )
-        // Right oversized flared white cuffed boot (pointing right-down like option_b.png!)
+        // Right oversized flared white cuffed boot
         drawChunkyArcadeBoot(
             layer = layer,
             topCx = rightKneeX,
@@ -272,6 +346,8 @@ object OptionBRangerChibiRenderer {
             toeDir = 1,
             cuffPatternCol = cuffPatternCol,
             cuffTrimHi = cuffTrimHi,
+            isMmpr = mmpr,
+            isZeoGold = zeoGold,
         )
     }
 
@@ -282,6 +358,8 @@ object OptionBRangerChibiRenderer {
         toeDir: Int,
         cuffPatternCol: Int,
         cuffTrimHi: Int,
+        isMmpr: Boolean,
+        isZeoGold: Boolean,
     ) {
         val cuffW = 8
         val ankleY = topY + 10
@@ -295,12 +373,26 @@ object OptionBRangerChibiRenderer {
         // Crisp ink line across top rim of boot cuff
         layer.drawLine(topCx - cuffW, topY, topCx + cuffW, topY, OPTION_B_INK_ARGB, 1)
 
-        // Iconic MMPR / Arcade repeating diamond band on the white boot cuff!
         val midCuffY = topY + 5
-        layer.fillDiamond(topCx - 4, midCuffY, 3, 3, cuffPatternCol)
-        layer.fillDiamond(topCx + 3, midCuffY, 3, 3, cuffPatternCol)
-        layer.setPx(topCx - 4, midCuffY - 1, cuffTrimHi)
-        layer.setPx(topCx + 3, midCuffY - 1, cuffTrimHi)
+        when {
+            isMmpr -> {
+                // Iconic MMPR repeating diamond band strictly on MMPR white boot cuffs
+                layer.fillDiamond(topCx - 4, midCuffY, 3, 3, cuffPatternCol)
+                layer.fillDiamond(topCx + 3, midCuffY, 3, 3, cuffPatternCol)
+                layer.setPx(topCx - 4, midCuffY - 1, cuffTrimHi)
+                layer.setPx(topCx + 3, midCuffY - 1, cuffTrimHi)
+            }
+            isZeoGold -> {
+                // Zeo Gold canonical white boots with crisp gold cuff trim (no diamonds)
+                layer.fillRect(topCx - cuffW + 1, topY + 1, cuffW * 2 - 2, 2, OPTION_B_GOLD_MID)
+                layer.drawLine(topCx - cuffW + 1, topY + 1, topCx + cuffW - 1, topY + 1, OPTION_B_GOLD_HI, 1)
+            }
+            else -> {
+                // Clean season boot cuff stripe with zero MMPR diamonds
+                layer.fillRect(topCx - cuffW + 1, topY + 2, cuffW * 2 - 2, 2, cuffPatternCol)
+                layer.drawLine(topCx - cuffW + 1, topY + 2, topCx + cuffW - 1, topY + 2, cuffTrimHi, 1)
+            }
+        }
 
         // 2. Chunky rounded white arcade boot foot & toe dome
         val toeCx = topCx + toeDir * 5
@@ -474,19 +566,63 @@ object OptionBRangerChibiRenderer {
             layer.fillDiamond(cx + 16, topY + 3, 4, 4, OPTION_B_GOLD_HI)
         }
 
-        // --- Crisp White Morpher Belt + Silver Frame + Gleaming Gold Power Coin Buckle ---
+        // --- Suit-Specific Belt System (MMPR Morpher Belt restricted strictly to MMPR suits) ---
         val beltY = waistY - 4
-        layer.fillRect(cx - 12, beltY, 24, 6, OPTION_B_WHITE_HI)
-        layer.fillRect(cx - 12, beltY + 4, 24, 2, OPTION_B_WHITE_SHADE)
-        layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_INK_ARGB, 1)
-        layer.drawLine(cx - 12, beltY + 6, cx + 12, beltY + 6, OPTION_B_INK_ARGB, 1)
-        // Metallic Silver Morpher Buckle
-        layer.fillRoundRect(cx - 6, beltY - 1, 13, 8, 2, OPTION_B_INK_ARGB)
-        layer.fillRoundRect(cx - 5, beltY, 11, 6, 1, OPTION_B_SILVER_HI)
-        layer.fillRect(cx - 4, beltY + 4, 9, 2, OPTION_B_SILVER_SHADE)
-        // Circular Gold Power Coin Emblem inside buckle!
-        layer.fillEllipse(cx + 0.5f, beltY + 3f, 3.0f, 2.8f, OPTION_B_GOLD_MID)
-        layer.fillEllipse(cx.toFloat(), beltY + 2.4f, 1.6f, 1.5f, OPTION_B_GOLD_HI)
+        when {
+            isMmprSuit(spec) -> {
+                // Crisp White MMPR Morpher Belt + Silver Frame + Gleaming Gold Power Coin Buckle
+                layer.fillRect(cx - 12, beltY, 24, 6, OPTION_B_WHITE_HI)
+                layer.fillRect(cx - 12, beltY + 4, 24, 2, OPTION_B_WHITE_SHADE)
+                layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_INK_ARGB, 1)
+                layer.drawLine(cx - 12, beltY + 6, cx + 12, beltY + 6, OPTION_B_INK_ARGB, 1)
+                layer.fillRoundRect(cx - 6, beltY - 1, 13, 8, 2, OPTION_B_INK_ARGB)
+                layer.fillRoundRect(cx - 5, beltY, 11, 6, 1, OPTION_B_SILVER_HI)
+                layer.fillRect(cx - 4, beltY + 4, 9, 2, OPTION_B_SILVER_SHADE)
+                layer.fillEllipse(cx + 0.5f, beltY + 3f, 3.0f, 2.8f, OPTION_B_GOLD_MID)
+                layer.fillEllipse(cx.toFloat(), beltY + 2.4f, 1.6f, 1.5f, OPTION_B_GOLD_HI)
+            }
+            spec.chestStyle == Hd2dChestStyle.JUNGLE_WOLF_GI -> {
+                // RJ's Jungle Fury Wolf Ranger suit has a clean beltless martial arts gi waist
+                layer.drawLine(cx - 10, waistY, cx + 10, waistY, OPTION_B_WHITE_SHADE, 1)
+            }
+            spec.chestStyle == Hd2dChestStyle.AQUITIAN_SHINOBI ||
+                spec.chestStyle == Hd2dChestStyle.NINJA_SASH ||
+                spec.chestStyle == Hd2dChestStyle.SAMURAI_SHIELD -> {
+                val sashCol = when {
+                    spec.rangerId == "alien_white" -> 0xFF1E2430.toInt()
+                    spec.chestStyle == Hd2dChestStyle.SAMURAI_SHIELD -> OPTION_B_GOLD_MID
+                    else -> OPTION_B_WHITE_HI
+                }
+                layer.fillRect(cx - 12, beltY + 1, 24, 4, sashCol)
+                layer.drawLine(cx - 12, beltY + 1, cx + 12, beltY + 1, OPTION_B_INK_ARGB, 1)
+                layer.fillDiamond(cx, beltY + 3, 3, 2, OPTION_B_GOLD_HI)
+            }
+            spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD -> {
+                // Zeo Gold black waist belt + rectangular gold emblem buckle
+                layer.fillRect(cx - 12, beltY, 24, 5, 0xFF141822.toInt())
+                layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_GOLD_MID, 1)
+                layer.fillRoundRect(cx - 5, beltY, 10, 5, 1, OPTION_B_GOLD_MID)
+                layer.fillRect(cx - 3, beltY + 1, 6, 3, OPTION_B_GOLD_HI)
+            }
+            else -> {
+                // Non-MMPR season belt (sleek white/trim utility belt + rectangular clasp, no MMPR Power Coin)
+                val beltCol = if (spec.chestStyle == Hd2dChestStyle.SHADOW_CHEST || spec.chestStyle == Hd2dChestStyle.SOLARIS_PLATE) {
+                    0xFF141822.toInt()
+                } else {
+                    OPTION_B_WHITE_HI
+                }
+                val claspCol = if (spec.chestStyle == Hd2dChestStyle.SPD_BADGE || spec.chestStyle == Hd2dChestStyle.SHADOW_CHEST) {
+                    OPTION_B_SILVER_HI
+                } else {
+                    OPTION_B_GOLD_MID
+                }
+                layer.fillRect(cx - 12, beltY + 1, 24, 5, beltCol)
+                layer.drawLine(cx - 12, beltY + 1, cx + 12, beltY + 1, OPTION_B_INK_ARGB, 1)
+                layer.drawLine(cx - 12, beltY + 6, cx + 12, beltY + 6, OPTION_B_INK_ARGB, 1)
+                layer.fillRoundRect(cx - 4, beltY, 8, 6, 1, claspCol)
+                layer.fillRect(cx - 2, beltY + 2, 4, 2, pal.base)
+            }
+        }
     }
 
     // =========================================================================================
@@ -504,10 +640,21 @@ object OptionBRangerChibiRenderer {
         val elbowX = (shoulderX + handX) / 2 + 2
         val elbowY = (shoulderY + handY) / 2 + 3
         layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.5f, pal.highlight, pal.base, pal.deepShadow)
-        // White cuffed gauntlet forearm with diamond cuff pattern
+        // White cuffed gauntlet forearm
         layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), handX.toFloat(), handY.toFloat(), 4.8f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
-        val cuffCol = if (spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim) OPTION_B_GOLD_MID else pal.base
-        layer.fillDiamond((elbowX + handX) / 2, (elbowY + handY) / 2, 3, 3, cuffCol)
+        val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
+        val cuffCol = when {
+            zeoGold -> OPTION_B_GOLD_MID
+            spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim -> OPTION_B_GOLD_MID
+            else -> pal.base
+        }
+        val midX = (elbowX + handX) / 2
+        val midY = (elbowY + handY) / 2
+        if (isMmprSuit(spec)) {
+            layer.fillDiamond(midX, midY, 3, 3, cuffCol)
+        } else {
+            layer.drawLine(midX - 2, midY - 2, midX + 2, midY + 2, cuffCol, 2)
+        }
     }
 
     private fun drawGrippingFistLayer(
@@ -526,8 +673,12 @@ object OptionBRangerChibiRenderer {
             layer.fillEllipse(handX - 1.5f, fy.toFloat(), 3.6f, 1.7f, OPTION_B_WHITE_HI)
             layer.drawLine(handX - 4, fy + 1, handX + 2, fy + 1, OPTION_B_INK_ARGB, 1)
         }
-        // Cuff accent rim at wrist
-        val cuffCol = if (spec.hasDragonArmorCuffs) OPTION_B_GOLD_MID else pal.base
+        // Cuff accent rim at wrist (white w/ gold trim on Zeo Gold)
+        val cuffCol = when {
+            spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD -> OPTION_B_GOLD_MID
+            spec.hasDragonArmorCuffs -> OPTION_B_GOLD_MID
+            else -> pal.base
+        }
         layer.fillRect(handX + 4, handY - 4, 3, 8, cuffCol)
     }
 
@@ -544,13 +695,22 @@ object OptionBRangerChibiRenderer {
         val elbowY = maxOf(shoulderY, fistY) + 7
         // Bicep
         layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.6f, pal.highlight, pal.base, pal.midShadow)
-        // Forearm white cuff with diamond pattern (EXACT match to option_b.png!)
+        // Forearm white cuff (MMPR diamonds restricted strictly to MMPR suits; Zeo Gold gets white + gold cuff)
         layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), fistX.toFloat(), fistY.toFloat(), 5.4f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
-        val cuffCol = if (spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim) OPTION_B_GOLD_MID else pal.base
+        val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
+        val cuffCol = when {
+            zeoGold -> OPTION_B_GOLD_MID
+            spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim -> OPTION_B_GOLD_MID
+            else -> pal.base
+        }
         val midX = (elbowX + fistX) / 2
         val midY = (elbowY + fistY) / 2 + 1
-        layer.fillDiamond(midX - 2, midY, 3, 3, cuffCol)
-        layer.fillDiamond(midX + 3, midY, 3, 3, cuffCol)
+        if (isMmprSuit(spec)) {
+            layer.fillDiamond(midX - 2, midY, 3, 3, cuffCol)
+            layer.fillDiamond(midX + 3, midY, 3, 3, cuffCol)
+        } else {
+            layer.drawLine(midX - 3, midY - 2, midX + 3, midY + 2, cuffCol, 2)
+        }
 
         // OVERSIZED POCKET-FIGHTER RAISED WHITE FIST (x=70..87, y=41..58 in idle!)
         layer.fillEllipse(fistX.toFloat(), fistY.toFloat(), 8.2f, 7.6f, OPTION_B_WHITE_HI)
@@ -622,7 +782,7 @@ object OptionBRangerChibiRenderer {
                 layer.fillPolygon(intArrayOf(ox(-13f), ox(-17f), ox(-7f)), intArrayOf(oy(-14f), oy(-24f), oy(-18f)), hornCol)
                 layer.fillPolygon(intArrayOf(ox(7f), ox(17f), ox(13f)), intArrayOf(oy(-18f), oy(-24f), oy(-14f)), hornCol)
             }
-            Hd2dHelmetStyle.ZEO_GOLD, Hd2dHelmetStyle.SOLARIS_SUN -> {
+            Hd2dHelmetStyle.SOLARIS_SUN -> {
                 layer.fillPolygon(
                     intArrayOf(ox(-12f), ox(-8f), ox(0f), ox(8f), ox(12f)),
                     intArrayOf(oy(-16f), oy(-23f), oy(-25f), oy(-23f), oy(-16f)),
@@ -777,6 +937,14 @@ object OptionBRangerChibiRenderer {
         )
         layer.fillPolygon(visorXs, visorYs, pal.visorDark)
 
+        // Iconic Gold King Kanji (王) bar emblem across Zeo Gold's black visor
+        if (spec.helmetStyle == Hd2dHelmetStyle.ZEO_GOLD) {
+            layer.drawLine(ox(-4.0f), oy(0.4f), ox(12.0f), oy(0.4f), OPTION_B_GOLD_HI, 1)
+            layer.drawLine(ox(-3.0f), oy(3.1f), ox(11.0f), oy(3.1f), OPTION_B_GOLD_HI, 1)
+            layer.drawLine(ox(-2.0f), oy(5.8f), ox(10.0f), oy(5.8f), OPTION_B_GOLD_HI, 1)
+            layer.drawLine(ox(4.0f), oy(0.0f), ox(4.0f), oy(6.4f), OPTION_B_GOLD_HI, 2)
+        }
+
         // Serrated Silver Tyranno Teeth notches biting into the visor rim (exact option_b.png signature!)
         if (hasDinoTeeth) {
             for (step in 0..7) {
@@ -814,24 +982,61 @@ object OptionBRangerChibiRenderer {
         layer.drawLine(visorLeftX + 2, visorTopY + 3, visorRightX - 3, visorTopY + 3, OPTION_B_INK_ARGB, 1)
         layer.drawLine(visorLeftX + 5, visorBotY, visorRightX - 4, visorBotY, OPTION_B_INK_ARGB, 1)
 
-        // 5. Sculpted Silver Mouthpiece with Pixel-Shaded Lips & Chin (EXACT match to option_b.png!)
+        // 5. Canon Lower-Face Sculpting:
+        // - Silver mouthplates + sculpted lips STRICTLY for MMPR core, SPD core, and 5 Core Turbo Rangers
+        // - Centurion robotic metallic faceplate (no human lips)
+        // - Alien & Ninja/Ninjor shinobi cowl/mask wraps (no human lips)
+        // - In Space, Dino Thunder, Jungle Fury, Zeo Gold, Mystic Force, MMPR White: smooth lower chin (no silver mouthplate)
         val isAlienCloth = spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE ||
             spec.helmetStyle == Hd2dHelmetStyle.ALIEN_RED_APE ||
             spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLUE_WOLF ||
             spec.helmetStyle == Hd2dHelmetStyle.ALIEN_YELLOW_BEAR ||
             spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLACK_FROG
-        val mHi = if (isAlienCloth) OPTION_B_WHITE_HI else pal.mouthHi
-        val mMid = if (isAlienCloth) OPTION_B_WHITE_MID else pal.mouthMid
-        val mShade = if (isAlienCloth) OPTION_B_WHITE_SHADE else pal.mouthShadow
+        val isNinjaOrNinjor = spec.helmetStyle == Hd2dHelmetStyle.NINJOR_TEMPLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_HAWK ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_WATER_DOLPHIN ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_LION ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_BEETLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_SAMURAI
+        val hasLipsPlate = hasSilverMouthplateWithLips(spec.helmetStyle)
+        val isCenturion = spec.helmetStyle == Hd2dHelmetStyle.CENTURION_VISOR
+
+        val mHi: Int
+        val mMid: Int
+        val mShade: Int
+        when {
+            isAlienCloth -> {
+                val darkWrap = spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE
+                mHi = if (darkWrap) 0xFF2D3748.toInt() else OPTION_B_WHITE_HI
+                mMid = if (darkWrap) 0xFF1A202C.toInt() else OPTION_B_WHITE_MID
+                mShade = if (darkWrap) 0xFF0E131B.toInt() else OPTION_B_WHITE_SHADE
+            }
+            hasLipsPlate || isCenturion -> {
+                mHi = pal.mouthHi
+                mMid = pal.mouthMid
+                mShade = pal.mouthShadow
+            }
+            isNinjaOrNinjor -> {
+                mHi = pal.trimHighlight
+                mMid = pal.trim
+                mShade = pal.deepShadow
+            }
+            else -> {
+                mHi = pal.highlight
+                mMid = pal.base
+                mShade = pal.midShadow
+            }
+        }
 
         val mouthXs = intArrayOf(ox(-2.5f), ox(14.0f), ox(12.2f), ox(6.5f), ox(0.0f))
         val mouthYs = intArrayOf(oy(10.5f), oy(10.5f), oy(17.5f), oy(19.2f), oy(17.2f))
-        // Crisp 1px black border around mouthpiece shield
-        val mouthBorderXs = intArrayOf(ox(-3.6f), ox(15.0f), ox(13.0f), ox(6.5f), ox(-0.8f))
-        val mouthBorderYs = intArrayOf(oy(9.6f), oy(9.6f), oy(18.4f), oy(20.2f), oy(18.2f))
-        layer.fillPolygon(mouthBorderXs, mouthBorderYs, OPTION_B_INK_ARGB)
+        if (hasLipsPlate || isCenturion || isAlienCloth || isNinjaOrNinjor) {
+            val mouthBorderXs = intArrayOf(ox(-3.6f), ox(15.0f), ox(13.0f), ox(6.5f), ox(-0.8f))
+            val mouthBorderYs = intArrayOf(oy(9.6f), oy(9.6f), oy(18.4f), oy(20.2f), oy(18.2f))
+            layer.fillPolygon(mouthBorderXs, mouthBorderYs, OPTION_B_INK_ARGB)
+        }
         layer.fillPolygon(mouthXs, mouthYs, mMid)
-        // Right highlight cheek & left shadow contour on mouthpiece
         layer.fillPolygon(
             intArrayOf(ox(5.5f), ox(13.5f), ox(11.6f), ox(6.5f)),
             intArrayOf(oy(11.0f), oy(11.0f), oy(17.0f), oy(18.5f)),
@@ -842,12 +1047,20 @@ object OptionBRangerChibiRenderer {
             intArrayOf(oy(11.0f), oy(11.0f), oy(17.5f), oy(17.0f)),
             mShade,
         )
-        if (!isAlienCloth) {
-            // Sculpted pixel-art Ranger helmet lips & chin dimple (signature detail of option_b.png!)
-            layer.drawLine(ox(2.2f), oy(14.0f), ox(10.2f), oy(14.0f), OPTION_B_INK_ARGB, 1)
-            layer.drawLine(ox(3.2f), oy(13.0f), ox(9.0f), oy(13.0f), mShade, 1)
-            layer.drawLine(ox(3.8f), oy(15.2f), ox(8.5f), oy(15.2f), OPTION_B_WHITE_HI, 1)
-            layer.drawLine(ox(4.5f), oy(16.6f), ox(8.0f), oy(16.6f), mShade, 1)
+        when {
+            hasLipsPlate -> {
+                // Sculpted pixel-art Ranger helmet lips & chin dimple (MMPR core, SPD core, Core Turbo)
+                layer.drawLine(ox(2.2f), oy(14.0f), ox(10.2f), oy(14.0f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(3.2f), oy(13.0f), ox(9.0f), oy(13.0f), mShade, 1)
+                layer.drawLine(ox(3.8f), oy(15.2f), ox(8.5f), oy(15.2f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(4.5f), oy(16.6f), ox(8.0f), oy(16.6f), mShade, 1)
+            }
+            isCenturion -> {
+                // Blue Centurion robotic metallic faceplate grille vents (no human lips)
+                layer.drawLine(ox(2.0f), oy(12.0f), ox(2.0f), oy(17.0f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(6.0f), oy(12.0f), ox(6.0f), oy(17.5f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(10.0f), oy(12.0f), ox(10.0f), oy(17.0f), OPTION_B_INK_ARGB, 1)
+            }
         }
     }
 }

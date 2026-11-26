@@ -79,7 +79,12 @@ class TacticalGridAdvisorViewModel : ViewModel() {
                 )
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: IllegalStateException) {
+                Log.e(TAG, "Firebase AI Logic unavailable (FirebaseApp uninitialized)", e)
+                _uiState.value = TacticalAdvisorUiState.Error(
+                    "Morphin Grid Gemini relay requires Firebase configuration (app/google-services.json).",
+                )
+            } catch (e: Throwable) {
                 Log.e(TAG, "Firebase AI tactical briefing failed", e)
                 _uiState.value = TacticalAdvisorUiState.Error(
                     e.localizedMessage ?: "Failed to contact Morphin Grid Gemini relay.",

@@ -200,6 +200,7 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.THUNDER_STAFF,
     Hd2dWeaponStyle.MAGI_STAFF,
     Hd2dWeaponStyle.MERMAID_HYDRO_STAFF,
+    Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
     -> Hd2dWeaponChoreography.STAFF_CHANNEL
 
     else -> Hd2dWeaponChoreography.SWORD_CLEAVE
@@ -1139,21 +1140,6 @@ object Hd2dRangerRegistry {
                 visorColor = Color(0xFF082F49),
                 weaponGlow = CyberCyan,
                 bloomAccent = MorphinGold,
-            ),
-        )
-        "suit_ninja_red_battlizer" -> base.copy(
-            suitFormId = suitFormId,
-            isMetallic = true,
-            hasDragonArmorCuffs = true,
-            palette = buildHd2dPalette(
-                baseSuit = Color(0xFFD50000),
-                trimColor = MorphinGold,
-                visorColor = Color(0xFF10151E),
-                weaponGlow = Color(0xFFFFD54F),
-                bloomAccent = MorphinGold,
-            ).copy(
-                highlight = Color(0xFFFF8A80),
-                trimHighlight = Color.White,
             ),
         )
         "suit_ninja_crimson_plate" -> base.copy(

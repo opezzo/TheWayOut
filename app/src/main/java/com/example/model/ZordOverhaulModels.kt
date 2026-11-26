@@ -754,7 +754,7 @@ object ZordComponentCatalog {
             comp("zord_thundersaurus", "jaw", "Tyranno Jaw Reactor", "Dino Gem Core", "Fierce red-gold chest jaw channeling Dino Gem fire.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 62, 17, 8, 1),
             comp("zord_thundersaurus", "drill", "Tricera Spinning Drill Arm", "Armor Breaker", "High-torque blue drill gauntlets shredding Kaiju armor.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.X, ZordMaterialId.Z, 36, 21, 5, 1),
             comp("zord_thundersaurus", "crest", "Ptera Wing Crest Collar", "Aero Mobility", "Golden Ptera chest wings sharpening reaction speed.", ZordComponentVisualCategory.PROPULSION_WINGS, ZordMaterialId.X, ZordMaterialId.Y, 44, 12, 6, 2),
-            comp("zord_thundersaurus", "greaves", "Triassic Armored Greaves", "Heavy Stance", "Fortified black-crimson legs sustaining full drill torque.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 84, 8, 13, 0),
+            comp("zord_thundersaurus", "greaves", "Tyranno Armored Greaves", "Heavy Stance", "Fortified black-crimson legs sustaining full drill torque.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 84, 8, 13, 0),
         ),
         "zord_delta_squad" to listOf(
             comp("zord_delta_squad", "blaster", "Judgment Blaster Array", "SWAT Ordnance", "Precision hyper-laser barrels for sustained Delta firepower.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 36, 21, 5, 1),

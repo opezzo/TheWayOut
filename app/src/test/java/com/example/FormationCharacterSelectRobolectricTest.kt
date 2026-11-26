@@ -68,7 +68,7 @@ class FormationCharacterSelectRobolectricTest {
             }
         }
 
-        // Core scroll-free fighting game regions all rendered simultaneously
+        // Core scroll-free fighting game regions all rendered simultaneously without inline stat clutter
         composeRule.onNodeWithTag("formation_grid_editor").assertIsDisplayed()
         composeRule.onNodeWithTag("saved_formations_card").assertIsDisplayed()
         composeRule.onNodeWithTag("formation_preset_slot_0").assertIsDisplayed()
@@ -76,7 +76,7 @@ class FormationCharacterSelectRobolectricTest {
         composeRule.onNodeWithTag("formation_preset_slot_2").assertIsDisplayed()
         composeRule.onNodeWithTag("formation_showcase_arena").assertIsDisplayed()
         composeRule.onNodeWithTag("equipped_zord_backdrop").assertIsDisplayed()
-        composeRule.onNodeWithTag("formation_short_stat_readout").assertIsDisplayed()
+        composeRule.onNodeWithTag("formation_short_stat_readout").assertDoesNotExist()
         composeRule.onNodeWithTag("formation_character_select_tray").assertIsDisplayed()
         composeRule.onNodeWithTag("save_formation_button").assertIsDisplayed()
 
@@ -85,25 +85,28 @@ class FormationCharacterSelectRobolectricTest {
             composeRule.onNodeWithTag("formation_slot_$slotIdx").assertIsDisplayed()
         }
 
-        // Hold for more information on a Ranger card opens FighterQuickInfoDialog
+        // Hold for more information on a Ranger card opens FighterQuickInfoDialog with ShortFormRangerStatReadout
         composeRule.onNodeWithTag("formation_pick_$firstPickId").performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(1000L)
         composeRule.onNodeWithTag("formation_pick_$firstPickId").performTouchInput { up() }
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("formation_short_stat_readout").assertIsDisplayed()
         composeRule.onNodeWithTag("fighter_quick_info_close").performClick()
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertDoesNotExist()
 
-        // Hold for more information on an occupied Formation Slot also opens FighterQuickInfoDialog
+        // Hold for more information on an occupied Formation Slot also opens FighterQuickInfoDialog with stats
         composeRule.onNodeWithTag("formation_slot_0").performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(1000L)
         composeRule.onNodeWithTag("formation_slot_0").performTouchInput { up() }
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("formation_short_stat_readout").assertIsDisplayed()
         composeRule.onNodeWithTag("fighter_quick_info_close").performClick()
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertDoesNotExist()
 
-        // Tapping the HOLD: INFO badge on ShortFormRangerStatReadout also opens FighterQuickInfoDialog
+        // Tapping the STATS badge on FighterSpotlightCompact also opens FighterQuickInfoDialog with stats
         composeRule.onNodeWithTag("formation_hold_info_button").performClick()
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("formation_short_stat_readout").assertIsDisplayed()
         composeRule.onNodeWithTag("fighter_quick_info_close").performClick()
         composeRule.onNodeWithTag("fighter_quick_info_dialog").assertDoesNotExist()
 

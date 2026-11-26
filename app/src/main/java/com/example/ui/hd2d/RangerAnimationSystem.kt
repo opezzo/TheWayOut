@@ -453,7 +453,7 @@ object RangerAnimationCatalog {
             movementStyle = RangerMovementStyle.SHINOBI_BLINK,
             attackPosture = RangerAttackPosture.CYCLONE_SPIN,
             victoryPoseVariant = Hd2dVictoryPoseVariant.LEADER_SALUTE,
-            victoryChoreographyName = "Super Samurai Cyclone Saber Flourish",
+            victoryChoreographyName = "Samurai Storm Cyclone Saber Flourish",
             energyMotif = RangerEnergyMotif.CYCLONE_WIND,
             rhythmScale = 0.90f,
         ),
@@ -747,7 +747,7 @@ object RangerAnimationCatalog {
     fun spriteSheetFor(rangerId: String): RangerSpriteSheetSpec {
         return cachedSheets.getOrPut(rangerId) {
             val profile = profileFor(rangerId)
-            val weaponId = SignatureWeaponCatalog.weaponFor(rangerId)?.id
+            val weaponId = SignatureWeaponCatalog.weaponFor(rangerId).id
             val suitIds = BattlePassCatalog.suitsForRanger(rangerId).map { it.id }
             val sequences = RangerAnimCategory.entries.associateWith { category ->
                 buildSequence(category = category, profile = profile)

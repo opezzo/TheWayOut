@@ -325,17 +325,6 @@ fun FormationGridEditor(
                             .weight(1f),
                     )
 
-                    if (focusedPair != null) {
-                        ShortFormRangerStatReadout(
-                            def = focusedPair.first,
-                            owned = focusedPair.second,
-                            suitFormId = profile.equippedSuits[focusedPair.first.id],
-                            synergy = synergy,
-                            assignedSlot = draftFormation[focusedPair.first.id],
-                            onInspectHold = { quickInfoRangerId = focusedPair.first.id },
-                        )
-                    }
-
                     FormationSaveFooter(
                         editingSlotIndex = editingSlotIndex,
                         activeSlotIndex = activeSlotIndex,
@@ -446,17 +435,17 @@ fun FormationGridEditor(
 
                 // 2. Dynamic Fighting-Game Showcase Arena (Equipped Zord Backdrop + P1 Spotlight + 3×2 Tactical Squad)
                 val arenaHeight = when {
-                    availableHeight < 420.dp -> 96.dp
-                    availableHeight < 460.dp -> 106.dp
-                    availableHeight < 510.dp -> 132.dp
-                    availableHeight < 580.dp -> 162.dp
-                    else -> 196.dp
+                    availableHeight < 420.dp -> 102.dp
+                    availableHeight < 460.dp -> 114.dp
+                    availableHeight < 510.dp -> 136.dp
+                    availableHeight < 580.dp -> 158.dp
+                    else -> 178.dp
                 }
                 val spotlightSpriteSize = when {
-                    arenaHeight <= 108.dp -> 64.dp
-                    arenaHeight <= 132.dp -> 78.dp
-                    arenaHeight <= 162.dp -> 96.dp
-                    else -> 112.dp
+                    arenaHeight <= 116.dp -> 66.dp
+                    arenaHeight <= 136.dp -> 80.dp
+                    arenaHeight <= 158.dp -> 94.dp
+                    else -> 106.dp
                 }
                 ArcadePixelPanel(
                     borderColor = focusedPair?.first?.color?.copy(alpha = 0.85f) ?: ArcadeNeonCyan,
@@ -522,20 +511,7 @@ fun FormationGridEditor(
                     }
                 }
 
-                // 3. Comprehensive Short-Form 9-Stat Readout (Zero Bloat)
-                if (focusedPair != null) {
-                    ShortFormRangerStatReadout(
-                        def = focusedPair.first,
-                        owned = focusedPair.second,
-                        suitFormId = profile.equippedSuits[focusedPair.first.id],
-                        synergy = synergy,
-                        assignedSlot = draftFormation[focusedPair.first.id],
-                        compact = isCompactHeight || ultraCompact,
-                        onInspectHold = { quickInfoRangerId = focusedPair.first.id },
-                    )
-                }
-
-                // 4. Fighting-Game Character Select Grid (Internal tray scroll only)
+                // 3. Fighting-Game Character Select Grid (Internal tray scroll only — spacious bottom access)
                 CharacterSelectRosterTray(
                     filteredRoster = filteredRoster,
                     draftFormation = draftFormation,
@@ -873,7 +849,7 @@ private fun FighterSpotlightCompact(
                 onClick = {},
                 onLongClick = { onHoldInfo(def.id) },
             )
-            .padding(top = if (spriteSize < 90.dp) 4.dp else 18.dp, bottom = 2.dp),
+            .padding(top = if (spriteSize < 90.dp) 4.dp else 14.dp, bottom = 2.dp),
     ) {
         // Live animated Option B Ranger sprite standing center stage
         Hd2dRangerSpritePreview(
@@ -889,6 +865,26 @@ private fun FighterSpotlightCompact(
                 .align(Alignment.Center),
         )
 
+        // Top-right tap/hold hint badge for Fighter Stats
+        Surface(
+            onClick = { onHoldInfo(def.id) },
+            color = ObsidianVoid.copy(alpha = 0.84f),
+            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.8f)),
+            shape = ArcadePixelShapeSmall,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .testTag("formation_hold_info_button"),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Icon(Icons.Filled.Info, contentDescription = "Hold Ranger for stats", tint = CyberCyan, modifier = Modifier.size(10.dp))
+                Text("STATS", fontFamily = PixelifySansFamily, fontSize = 7.sp, color = CyberCyan, fontWeight = FontWeight.Bold)
+            }
+        }
+
         // Bottom Spotlight Nameplate + Archetype + Slot
         Column(
             modifier = Modifier
@@ -896,13 +892,22 @@ private fun FighterSpotlightCompact(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, ObsidianVoid.copy(alpha = 0.90f)),
+                        listOf(Color.Transparent, ObsidianVoid.copy(alpha = 0.92f)),
                     ),
                 )
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            Text(
+                text = def.name.uppercase(),
+                fontFamily = PixelifySansFamily,
+                fontSize = 8.5.sp,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -976,24 +981,6 @@ private fun FighterSpotlightStage(
                 onHoldInfo = onHoldInfo,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (def != null) {
-                Surface(
-                    onClick = { onHoldInfo(def.id) },
-                    color = ObsidianVoid.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, CyberCyan),
-                    shape = ArcadePixelShapeSmall,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Icon(Icons.Filled.Info, contentDescription = "More info", tint = CyberCyan, modifier = Modifier.size(12.dp))
-                        Text("HOLD: INFO", fontFamily = PixelifySansFamily, fontSize = 8.sp, color = CyberCyan, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
         }
     }
 }
@@ -1279,7 +1266,7 @@ private fun CharacterSelectRosterTray(
                 }
                 Spacer(Modifier.width(6.dp))
                 ArcadePixelBadge(
-                    text = "SET ${TacticalGridEngine.slotShortCode(selectedSlot)} • HOLD INFO",
+                    text = "SET ${TacticalGridEngine.slotShortCode(selectedSlot)} • HOLD: STATS",
                     accent = ArcadeNeonCyan,
                     fontSize = 7.5.sp,
                 )
@@ -1291,7 +1278,7 @@ private fun CharacterSelectRosterTray(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(2.dp),
+                contentPadding = PaddingValues(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {

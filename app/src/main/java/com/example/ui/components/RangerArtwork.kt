@@ -37,13 +37,6 @@ fun rangerPortraitRes(rangerId: String): Int = when {
 }
 
 /**
- * Unified HD Pixel-Art Zord backdrop helper — returns null so callers always render
- * live crisp HD Pixel-Art Zord & Megazord sprites via [Hd2dZordSprite].
- */
-@DrawableRes
-fun zordArtworkRes(zordId: String): Int? = null
-
-/**
  * Framed square 1990s Arcade HD Pixel-Art Ranger Helmet thumbnail used on compact squad cards,
  * locked Ranger rows, active battle command decks, Codex dossiers, and event reward panels.
  * Automatically renders all 41 Rangers with distinct season-accurate helmets via

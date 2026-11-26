@@ -43,6 +43,18 @@ jobs:
             fi
           fi
 
+      - name: Configure environment secrets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -n "$GEMINI_API_KEY" ]; then
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" > .env
+            echo "Wrote GEMINI_API_KEY to .env"
+          elif [ ! -f .env ]; then
+            cp .env.example .env
+            echo "Initialized .env from .env.example (Firebase AI Logic uses App Check + google-services.json; GEMINI_API_KEY is optional)"
+          fi
+
       - name: Verify Firebase configuration
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -57,7 +69,7 @@ jobs:
           if [ -f app/google-services.json ]; then
             echo "Found app/google-services.json"
           else
-            echo "::warning::app/google-services.json is missing; APK will build but Google Sign-In/Firebase require app/google-services.json"
+            echo "::warning::app/google-services.json is missing; debug APK will launch safely in Offline Mode, while Google Sign-In/Firestore/Firebase AI Logic require app/google-services.json or the GOOGLE_SERVICES_JSON secret"
           fi
 
       - name: Set up Gradle
@@ -66,11 +78,11 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
 
       - name: Save APK for download
         uses: actions/upload-artifact@v4
         with:
-          name: TheWayOut-debug-apk
+          name: RangerSaga-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

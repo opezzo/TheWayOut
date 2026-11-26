@@ -252,10 +252,10 @@ object RangerMoveCatalog {
             coreMove("dino_red", 1, "Super Dino Blitz", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.66f, hitCount = 3,
                 statusEffect = StatusEffectType.BURN, statusDuration = 2,
                 description = "3-hit hyper-speed Tyranno Staff blitz searing a full lane (Burn 2t)."),
-            gridPower("dino_red", "Triassic Magma Eruption", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.22f, hitCount = 2,
+            gridPower("dino_red", "Tyranno Magma Eruption", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.22f, hitCount = 2,
                 vfxStyle = GridPowerVfxStyle.TRIASSIC_ERUPTION, statusEffect = StatusEffectType.BURN, statusDuration = 3,
                 armorIgnorePct = 0.18f,
-                description = "Grid Power: 2-hit volcanic Triassic Grid eruption scorching all foes (Burn 3t) and piercing 18% DEF."),
+                description = "Grid Power: 2-hit volcanic Tyranno Staff eruption scorching all foes (Burn 3t) and piercing 18% DEF."),
         ),
 
         "dino_black" to listOf(
@@ -419,10 +419,10 @@ object RangerMoveCatalog {
             coreMove("ninja_green", 1, "Lightning Riff Wave", MoveStyle.RANGED, MoveRange.RANGED_ROW, 20, 0, 1.56f, hitCount = 3,
                 statusEffect = StatusEffectType.ENERGY_DISRUPTION, statusDuration = 2,
                 description = "3-hit electric guitar shockwave disrupting enemy EP along a full lane (2t)."),
-            gridPower("ninja_green", "Super Samurai Cyclone", MoveStyle.MELEE, MoveRange.RANGED_COLUMN, 35, 2.34f, hitCount = 4,
+            gridPower("ninja_green", "Samurai Storm Cyclone", MoveStyle.MELEE, MoveRange.RANGED_COLUMN, 35, 2.34f, hitCount = 4,
                 vfxStyle = GridPowerVfxStyle.SAMURAI_SHREDDER, statusEffect = StatusEffectType.STUN, statusDuration = 1,
                 critBonusPct = 15, teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2,
-                description = "Grid Power: 4-hit Super Samurai Mode whirlwind cleaving a column (Stun 1t) and surging squad ATK Up (2t)."),
+                description = "Grid Power: 4-hit Green Samurai cyclone cleaving a column (Stun 1t) and surging squad ATK Up (2t)."),
         ),
 
         // ==================== MYSTIC FORCE (4) ====================
@@ -527,8 +527,8 @@ object RangerMoveCatalog {
 
         // ==================== ALIEN RANGERS OF AQUITAR (5) ====================
         "alien_white" to listOf(
-            coreMove("alien_white", 0, "Aquitian Sovereign Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.04f, hitCount = 2,
-                description = "2-hit fluid hydro-katana cut against frontline foes (+20 EP)."),
+            coreMove("alien_white", 0, "Aquitian Saber Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.04f, hitCount = 2,
+                description = "2-hit fluid Aquitian Saber cut against frontline foes (+20 EP)."),
             coreMove("alien_white", 1, "Aquitar Fountain Grace", MoveStyle.SUPPORT, MoveRange.ALLY_ALL, 20, 0, 0f,
                 statusEffect = StatusEffectType.SHIELD, statusDuration = 2, supportKind = SupportKind.ALLY_BUFF,
                 healTeamPercent = 0.16f, cleanseTeamDebuffs = true,
@@ -540,8 +540,8 @@ object RangerMoveCatalog {
         ),
 
         "alien_red" to listOf(
-            coreMove("alien_red", 0, "Aquitian Flame Cut", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.06f, hitCount = 2,
-                description = "2-hit scalding steam-edge katana strikes (+20 EP)."),
+            coreMove("alien_red", 0, "Aquitian Saber Cut", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.06f, hitCount = 2,
+                description = "2-hit scalding steam-edge Aquitian Saber strikes (+20 EP)."),
             coreMove("alien_red", 1, "Shogun Heat Thrust", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.64f, hitCount = 3,
                 statusEffect = StatusEffectType.BURN, statusDuration = 2,
                 description = "3-hit blazing hydro-thermal thrust piercing a lane with Burn (2t)."),
@@ -552,8 +552,8 @@ object RangerMoveCatalog {
         ),
 
         "alien_blue" to listOf(
-            coreMove("alien_blue", 0, "Hydro Blaster Jet", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 1.00f, hitCount = 2,
-                description = "2-hit pressurized water-laser bolts reaching any tile (+22 EP)."),
+            coreMove("alien_blue", 0, "Aquitian Laser Jet", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 1.00f, hitCount = 2,
+                description = "2-hit pressurized Aquitian Laser bolts reaching any tile (+22 EP)."),
             coreMove("alien_blue", 1, "Aquitar Pulse Suppressor", MoveStyle.RANGED, MoveRange.RANGED_ROW, 20, 0, 1.46f, hitCount = 2,
                 statusEffect = StatusEffectType.ENERGY_DISRUPTION, statusDuration = 2, enemyEpDrain = 15,
                 description = "2-hit hydro-static wave draining 15 EP & disrupting energy along a lane (2t)."),
@@ -564,9 +564,9 @@ object RangerMoveCatalog {
         ),
 
         "alien_yellow" to listOf(
-            coreMove("alien_yellow", 0, "Aquitian Prism Shot", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,
+            coreMove("alien_yellow", 0, "Aquitian Laser Shot", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,
                 critBonusPct = 8,
-                description = "2-hit refracted solar-water bolts targeting any grid tile (+20 EP)."),
+                description = "2-hit refracted Aquitian Laser bolts targeting any grid tile (+20 EP)."),
             coreMove("alien_yellow", 1, "Refraction Snipe", MoveStyle.RANGED, MoveRange.RANGED_ANY, 20, 0, 1.66f, hitCount = 2,
                 statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, critBonusPct = 14,
                 description = "2-hit pinpoint prism beam cracking any target's armor (2t, +14% Crit)."),
@@ -577,9 +577,9 @@ object RangerMoveCatalog {
         ),
 
         "alien_black" to listOf(
-            coreMove("alien_black", 0, "Abyssal Knuckle Combo", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.08f, hitCount = 3,
+            coreMove("alien_black", 0, "Aquitian Fist Combo", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.08f, hitCount = 3,
                 critBonusPct = 10,
-                description = "3-hit shadow shinobi knuckle strikes (+20 EP, +10% Crit)."),
+                description = "3-hit shadow shinobi Aquitian Fist strikes (+20 EP, +10% Crit)."),
             coreMove("alien_black", 1, "Ink Mirage Ambush", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.60f, hitCount = 3,
                 statusEffect = StatusEffectType.POISON, statusDuration = 2,
                 description = "3-hit deep-trench shadow strike piercing a lane with Poison (2t)."),
@@ -591,16 +591,16 @@ object RangerMoveCatalog {
 
         // ==================== BATTLE TOWER EXCLUSIVES (2) ====================
         "jungle_purple" to listOf(
-            coreMove("jungle_purple", 0, "Muay Thai Wolf Strike", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.10f, hitCount = 3,
+            coreMove("jungle_purple", 0, "Muay Thai Claw Strike", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.10f, hitCount = 3,
                 critBonusPct = 12,
-                description = "3-hit RJ Muay Thai knee & elbow barrage (+20 EP, +12% Crit)."),
+                description = "3-hit RJ Muay Thai knee & close-range claw barrage (+20 EP, +12% Crit)."),
             coreMove("jungle_purple", 1, "Violet Claw Rend", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.68f, hitCount = 3,
                 statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2,
-                description = "3-hit Wolf Morpher claw slash piercing front & back foes with Armor Break (2t)."),
-            gridPower("jungle_purple", "Pai Zhuq Wolf Spirit Howl", MoveStyle.MELEE, MoveRange.ALL_ENEMIES, 35, 2.34f, hitCount = 4,
+                description = "3-hit close-range martial claw slash piercing front & back foes with Armor Break (2t)."),
+            gridPower("jungle_purple", "Wolf Morpher Spirit Beam", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.34f, hitCount = 4,
                 vfxStyle = GridPowerVfxStyle.WOLF_SPIRIT_HOWL, statusEffect = StatusEffectType.WEAKEN, statusDuration = 2,
                 critBonusPct = 18, teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2,
-                description = "Grid Power: 4-hit unleashed Violet Wolf Spirit sweeping all foes (Weaken 2t, +18% Crit) and empowering allies with ATK Up (2t)."),
+                description = "Grid Power: 4-hit Wolf Morpher blaster mode wave unleashing the Violet Wolf Spirit across all foes (Weaken 2t, +18% Crit) and empowering allies with ATK Up (2t)."),
         ),
 
         "zeo_gold" to listOf(

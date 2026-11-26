@@ -189,7 +189,7 @@ enum class GridPowerVfxStyle(val label: String) {
     TEMPLE_GALE("Temple Gale"),
     WHITE_TIGER_BEAM("White Tiger Surge"),
     PTERA_VOLLEY("Ptera Aero Volley"),
-    TRIASSIC_ERUPTION("Triassic Eruption"),
+    TRIASSIC_ERUPTION("Tyranno Eruption"),
     BRACHIO_QUAKE("Brachio Quake"),
     SONIC_SCREAM("Sonic Scream"),
     DRAGO_QUILLS("Drago Quill Barrage"),

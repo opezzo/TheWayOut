@@ -333,9 +333,9 @@ class GameplayOverhaulV15UnitTest {
         )
         assertTrue(listings.any { it.kind == SpecialOpsShopItemKind.ZORD_UNLOCK && it.targetId == "zord_samurai_star" })
 
-        // Blue Senturion's Zord MUST remain Expedition-exclusive and NEVER appear in Special Ops Shop
+        // Blue Centurion's Zord MUST remain Expedition-exclusive and NEVER appear in Special Ops Shop
         assertFalse(
-            "Blue Senturion's Zord (zord_robo_racer) must NOT be sold in Special Ops Shop",
+            "Blue Centurion's Zord (zord_robo_racer) must NOT be sold in Special Ops Shop",
             listings.any { it.targetId == "zord_robo_racer" },
         )
         assertTrue(ExpeditionCatalog.allExpeditions.any { it.featuredRangerId == "turbo_blue_centurion" })
@@ -366,7 +366,7 @@ class GameplayOverhaulV15UnitTest {
         assertTrue(ZordTransformationCatalog.isTransformable("zord_samurai_star"))
         assertFalse(ZordTransformationCatalog.isTransformable("zord_green_samurai_megazord"))
 
-        // Blue Senturion's Robo Racer: Battle Mode <-> Patrol Cruiser Mode
+        // Blue Centurion's Robo Racer: Battle Mode <-> Patrol Cruiser Mode
         val ownedRoboBattle = OwnedZord(zordId = "zord_robo_racer", unlocked = true, level = 25L, selectedFormId = "battle")
         val ownedRoboCruiser = ownedRoboBattle.copy(selectedFormId = "cruiser")
         val battleStats = AdditiveStatPipeline.computeZordStats("zord_robo_racer", ownedRoboBattle)
@@ -447,7 +447,7 @@ class GameplayOverhaulV15UnitTest {
         assertEquals(MatchupVerdict.NEUTRAL, ArchetypeMatchupEngine.evaluate(tommyDino, ArchetypeProfile(CombatArchetype.CONDUIT)).verdict)
         assertEquals(MatchupVerdict.DISADVANTAGE, ArchetypeMatchupEngine.evaluate(tommyDino, ArchetypeProfile(CombatArchetype.VANGUARD)).verdict)
 
-        // Dual-archetype (Blue Senturion - Sentinel / Marksman):
+        // Dual-archetype (Blue Centurion - Sentinel / Marksman):
         // Bonuses from BOTH Sentinel (> Marksman) and Marksman (> Infiltrator)
         // Drawback EXCLUSIVELY from Secondary Marksman (< Sentinel), NOT Primary Sentinel (< Conduit)
         val centurion = ArchetypeCatalog.profileForRanger("turbo_blue_centurion")
