@@ -259,6 +259,8 @@ data class ZordDef(
     val physicalStrike: ZordSkill,
     val beamCannon: ZordSkill,
     val finisher: ZordSkill,
+    val isCharacterGiantForm: Boolean = false,
+    val requiredFormationRangerId: String? = null,
 ) {
     val archetypeProfile: ArchetypeProfile get() = ArchetypeCatalog.profileForZord(id)
 }
@@ -2194,6 +2196,51 @@ object GameCatalog {
             ),
             gemColor = GemColor.BLUE,
         ),
+        // 42. Zeo — Auric the Conqueror (Ancient Tiki Guardian — Unified Humanoid + Giant Scale Combatant)
+        RangerDef(
+            id = AuricConquerorRules.RANGER_ID,
+            name = "Auric the Conqueror",
+            title = "Ancient Tiki Guardian • Zeo",
+            season = RangerSeason.ZEO,
+            color = Color(0xFF1D4ED8),
+            visorColor = Color(0xFFDC2626),
+            role = "Ancient Armored Conqueror",
+            baseHp = 1105,
+            baseAtk = 166,
+            baseDef = 116,
+            baseSpd = 94,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Sword of Auric Slash",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.08f,
+                description = "Measured double-edged Sword of Auric strike (+20 Morphin EP).",
+            ),
+            melee = RangerSkill(
+                name = "Tiki Mantle Shield Bash",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.64f,
+                statusEffect = StatusEffectType.SHIELD,
+                statusDuration = 2,
+                description = "Slams the rigid carved stone mantle forward, bracing Auric with Grid Shield (2t).",
+            ),
+            special = RangerSkill(
+                name = "Golden Key Conqueror's Seal!",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.48f,
+                isAoe = true,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Channels the Key of Auric and crimson chest orb to cleave all foes with golden shockwaves (Armor Break 2t).",
+            ),
+            gemColor = GemColor.GOLD,
+        ),
     )
 
     val comboAttacks: List<ComboAttackDef> = listOf(
@@ -2356,6 +2403,26 @@ object GameCatalog {
             style = MoveStyle.RANGED,
             season = RangerSeason.TURBO,
         ),
+        ComboAttackDef(
+            id = "combo_zeo_sovereign_conqueror",
+            name = "Golden Key & Pyramid Verdict",
+            rangerAId = "zeo_gold",
+            rangerBId = AuricConquerorRules.RANGER_ID,
+            multiplier = 2.74f,
+            isAoe = true,
+            effectSummary = "274% 4-Hit Zeo AoE Verdict + Armor Break (2t) & Team Shield",
+            visualDescription = "Gold Zeo Ranger raises the Golden Power Staff beside Auric the Conqueror's blazing Sword of Auric to unleash a golden Zeo-Tiki judgment wave!",
+            statusEffect = StatusEffectType.ARMOR_BREAK,
+            statusDuration = 2,
+            grantShield = true,
+            vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+            primaryColor = MorphinGold,
+            secondaryColor = Color(0xFF1D4ED8),
+            hitCount = 4,
+            range = MoveRange.ALL_ENEMIES,
+            style = MoveStyle.MELEE,
+            season = RangerSeason.ZEO,
+        ),
     )
 
     val fallbackCombo = ComboAttackDef(
@@ -2451,6 +2518,46 @@ object GameCatalog {
                 multiplier = 3.25f,
                 inflictsBurn = true,
                 description = "Emerald sonic roar & Dragon Staff impale detonation.",
+            ),
+        ),
+        ZordDef(
+            id = "zord_dragonzord_battle_mode",
+            name = "Dragonzord Battle Mode",
+            season = RangerSeason.MMPR,
+            color = DragonEmerald,
+            accentColor = MorphinGold,
+            role = "Battle Mode Megazord",
+            baseHp = 3420,
+            baseAtk = 355,
+            baseDef = 178,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Mastodon Twin-Fist Crush",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.12f,
+                breaksGuard = true,
+                description = "Four-Zord armored Mastodon gauntlets shatter enemy guard (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Dragon V-Chest Emerald Surge",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.90f,
+                inflictsBurn = true,
+                description = "Channels emerald-gold Morphin energy from the Battle Mode chest crest.",
+            ),
+            finisher = ZordSkill(
+                name = "Dragon Power Staff Impale!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.35f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Spins the colossal Drill-Tail Power Staff to impale and detonate giant foes!",
             ),
         ),
         ZordDef(
@@ -3044,6 +3151,48 @@ object GameCatalog {
                 description = "Transforms into Battle Mode for a blazing emerald cyclone finishing slash!",
             ),
         ),
+        ZordDef(
+            id = AuricConquerorRules.GIANT_ZORD_ID,
+            name = "Auric the Conqueror (Giant)",
+            season = RangerSeason.ZEO,
+            color = Color(0xFF1D4ED8),
+            accentColor = MorphinGold,
+            role = "Giant Ancient Conqueror",
+            baseHp = 3540,
+            baseAtk = 336,
+            baseDef = 194,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Colossal Majin Saber Cleave",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.12f,
+                breaksGuard = true,
+                description = "Towering Sword of Auric slash that shatters giant enemy guard (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Crimson Chest Orb Solar Ray",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.88f,
+                inflictsBurn = true,
+                description = "Discharges concentrated golden-crimson energy from Auric's chest orb to scorch giant foes.",
+            ),
+            finisher = ZordSkill(
+                name = "Key of Auric: Conqueror's Judgment!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.48f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Unseals Auric's ancient might in full giant stature, cleaving titanic adversaries with a radiant golden crescent!",
+            ),
+            isCharacterGiantForm = true,
+            requiredFormationRangerId = AuricConquerorRules.RANGER_ID,
+        ),
     )
 
     val missions: List<MissionDef> = listOf(
@@ -3307,9 +3456,9 @@ object GameCatalog {
 
     fun toFirestoreZord(def: ZordDef): Zord {
         val rarity = when (def.id) {
-            "zord_dragonzord", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
+            "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
             "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle",
-            "zord_samurai_star" -> RangerRarity.LEGENDARY
+            "zord_samurai_star", AuricConquerorRules.GIANT_ZORD_ID -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

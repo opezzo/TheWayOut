@@ -71,6 +71,7 @@ object LootPodEligibilityPolicy {
             "zord_turbo_megazord",
             "zord_robo_racer",
             "zord_samurai_star",
+            AuricConquerorRules.GIANT_ZORD_ID,
         )
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {

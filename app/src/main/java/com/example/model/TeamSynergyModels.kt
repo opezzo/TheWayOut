@@ -1316,6 +1316,7 @@ object ZordSynergyCatalog {
     private val assignedPilotsByZord: Map<String, List<String>> = mapOf(
         "zord_dino_megazord" to listOf("mmpr_red", "mmpr_blue", "mmpr_pink", "mmpr_white"),
         "zord_dragonzord" to listOf("mmpr_green", "mmpr_white"),
+        "zord_dragonzord_battle_mode" to listOf("mmpr_green", "mmpr_blue", "mmpr_white", "mmpr_red"),
         "zord_thundersaurus" to listOf("dino_red", "dino_yellow", "dino_black", "dino_white"),
         "zord_delta_squad" to listOf("spd_red", "spd_blue", "spd_shadow", "spd_green"),
         "zord_solaris_titan" to listOf("mystic_gold", "mystic_red", "mystic_green", "mystic_blue"),
@@ -1331,6 +1332,7 @@ object ZordSynergyCatalog {
         "zord_crimson_beetle" to listOf("ninja_crimson"),
         "zord_navy_beetle" to listOf("ninja_navy"),
         "zord_samurai_star" to listOf("ninja_green"),
+        AuricConquerorRules.GIANT_ZORD_ID to listOf(AuricConquerorRules.RANGER_ID),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
@@ -1347,9 +1349,11 @@ object ZordSynergyCatalog {
         "zord_turbo_megazord" -> 94
         "zord_turbo_mountain_blaster" -> 93
         "zord_dragonzord" -> 92
+        "zord_dragonzord_battle_mode" -> 92
         "zord_navy_beetle" -> 91
         "zord_shogun_megazord" -> 90
         "zord_thundersaurus" -> 88
+        AuricConquerorRules.GIANT_ZORD_ID -> 88
         "zord_turbo_desert_thunder" -> 87
         "zord_dino_megazord" -> 86
         "zord_solaris_titan" -> 82

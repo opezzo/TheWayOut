@@ -7,6 +7,7 @@ import com.example.combat.BattleLaunchConfig
 import com.example.combat.BattleResultSummary
 import com.example.data.GameDataRepository
 import com.example.data.GameRepository
+import com.example.model.AuricConquerorRules
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
@@ -307,11 +308,25 @@ class GameViewModel(
             current.add(rangerId)
         }
         val normalizedFormation = TacticalGridEngine.normalizeFormation(current, data.profile.squadFormation)
+        val sanitizedZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = data.profile.activeZordId,
+            activeSquadIds = current,
+            ownedZords = data.zords,
+        )
+        val giantAuricUnequipped = data.profile.activeZordId == AuricConquerorRules.GIANT_ZORD_ID &&
+            sanitizedZordId != AuricConquerorRules.GIANT_ZORD_ID
         viewModelScope.launch {
-            repository.updateSquadFormation(current, normalizedFormation, data.profile.activeZordId)
+            repository.updateSquadFormation(current, normalizedFormation, sanitizedZordId)
                 .onSuccess {
-                    val updatedProfile = data.profile.copy(squadIds = current, squadFormation = normalizedFormation)
+                    val updatedProfile = data.profile.copy(
+                        squadIds = current,
+                        squadFormation = normalizedFormation,
+                        activeZordId = sanitizedZordId,
+                    )
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
+                    if (giantAuricUnequipped) {
+                        _statusBanner.value = "Auric removed from formation — Giant Auric unequipped."
+                    }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update squad" }
         }
@@ -326,12 +341,27 @@ class GameViewModel(
             return
         }
         val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
+        val sanitizedZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = data.profile.activeZordId,
+            activeSquadIds = cleanSquad,
+            ownedZords = data.zords,
+        )
+        val giantAuricUnequipped = data.profile.activeZordId == AuricConquerorRules.GIANT_ZORD_ID &&
+            sanitizedZordId != AuricConquerorRules.GIANT_ZORD_ID
         viewModelScope.launch {
-            repository.updateSquadFormation(cleanSquad, normalized, data.profile.activeZordId)
+            repository.updateSquadFormation(cleanSquad, normalized, sanitizedZordId)
                 .onSuccess {
-                    val updatedProfile = data.profile.copy(squadIds = cleanSquad, squadFormation = normalized)
+                    val updatedProfile = data.profile.copy(
+                        squadIds = cleanSquad,
+                        squadFormation = normalized,
+                        activeZordId = sanitizedZordId,
+                    )
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
-                    _statusBanner.value = "6-Grid Battle Formation saved (${cleanSquad.size}/6 Rangers)!"
+                    _statusBanner.value = if (giantAuricUnequipped) {
+                        "Formation saved — Giant Auric unequipped because Auric is no longer in formation."
+                    } else {
+                        "6-Grid Battle Formation saved (${cleanSquad.size}/6 Rangers)!"
+                    }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not save formation" }
         }
@@ -342,6 +372,12 @@ class GameViewModel(
         val owned = data.zords.find { it.zordId == zordId }
         if (owned?.unlocked != true) {
             _statusBanner.value = "Collect Zord Shards first to deploy this Zord!"
+            return
+        }
+        val formationValidation = AuricConquerorRules.validateEquipAttempt(zordId, data.profile.squadIds)
+        if (formationValidation.isFailure) {
+            _statusBanner.value = formationValidation.exceptionOrNull()?.localizedMessage
+                ?: "Requires Auric the Conqueror in your active Ranger formation."
             return
         }
         viewModelScope.launch {

@@ -19,6 +19,7 @@ import com.example.model.ExpeditionEngine
 import com.example.model.ExpeditionGrade
 import com.example.model.ExpeditionPassCatalog
 import com.example.model.ExpeditionShopCatalog
+import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
@@ -642,6 +643,8 @@ class GameRepository(
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
         if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
+        val formationValidation = AuricConquerorRules.validateEquipAttempt(activeZordId, cleanSquad)
+        if (formationValidation.isFailure) return formationValidation
         val path = "users/$uid"
         return try {
             db.collection("users").document(uid).update(
@@ -669,13 +672,18 @@ class GameRepository(
         val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
         if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
         val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = activeZordId,
+            activeSquadIds = cleanSquad,
+            ownedZords = emptyList(),
+        )
         val path = "users/$uid"
         return try {
             db.collection("users").document(uid).update(
                 mapOf(
                     "squadIds" to cleanSquad,
                     "squadFormation" to normalized,
-                    "activeZordId" to activeZordId,
+                    "activeZordId" to safeZordId,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -3914,9 +3922,14 @@ class GameRepository(
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             if (target.squadIds.isNotEmpty()) {
+                val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+                    requestedZordId = target.activeZordId.ifBlank { profile.activeZordId },
+                    activeSquadIds = target.squadIds,
+                    ownedZords = ownedZords,
+                )
                 updates["squadIds"] = target.squadIds
                 updates["squadFormation"] = target.squadFormation
-                updates["activeZordId"] = target.activeZordId.ifBlank { profile.activeZordId }
+                updates["activeZordId"] = safeZordId
                 updates["activeCombinedZordId"] = target.activeCombinedZordId
             }
             userRef.update(updates).await()
@@ -4819,6 +4832,12 @@ class GameRepository(
                 val key = reward.gemColor.crystalKey(reward.gemTier)
                 nextGems[key] = (nextGems[key] ?: 0L) + reward.gemAmount.toLong()
             }
+            val nextSuits = if (!reward.suitFormId.isNullOrBlank()) {
+                (profile.unlockedSuitIds + reward.suitFormId).distinct().take(150)
+            } else {
+                profile.unlockedSuitIds
+            }
+            val unlockedSuitName = reward.suitFormId?.let { BattlePassCatalog.getSuitForm(it)?.name }
             val updates = mutableMapOf<String, Any>(
                 "powerCoins" to (profile.powerCoins + reward.coins.toLong()),
                 "morphinCrystals" to (profile.morphinCrystals + reward.crystals.toLong()),
@@ -4826,11 +4845,13 @@ class GameRepository(
                 "zordAlloys" to (profile.zordAlloys + reward.zordAlloys.toLong()),
                 "supplyKeys" to (profile.supplyKeys + reward.supplyKeys.toLong()),
                 "colorGems" to nextGems,
+                "unlockedSuitIds" to nextSuits,
                 "claimedCodexRewards" to (profile.claimedCodexRewards + rewardKey).distinct(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             userRef.update(updates).await()
-            Result.success("Claimed ${reward.title}!")
+            val suitSuffix = if (unlockedSuitName != null) " • Unlocked Suit: $unlockedSuitName!" else ""
+            Result.success("Claimed ${reward.title}!$suitSuffix")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -4864,6 +4885,8 @@ class GameRepository(
             var totalAlloys = 0L
             var totalKeys = 0L
             val nextGems = profile.colorGems.toMutableMap()
+            val nextSuits = profile.unlockedSuitIds.toMutableList()
+            val newlyUnlockedSuitNames = mutableListOf<String>()
             val claimedNow = mutableListOf<String>()
             claimableKeys.forEach { key ->
                 val reward = CombatCodexEngine.findRewardByKey(key) ?: return@forEach
@@ -4877,6 +4900,10 @@ class GameRepository(
                     val cKey = reward.gemColor.crystalKey(reward.gemTier)
                     nextGems[cKey] = (nextGems[cKey] ?: 0L) + reward.gemAmount.toLong()
                 }
+                if (!reward.suitFormId.isNullOrBlank() && reward.suitFormId !in nextSuits) {
+                    nextSuits += reward.suitFormId
+                    BattlePassCatalog.getSuitForm(reward.suitFormId)?.name?.let { newlyUnlockedSuitNames += it }
+                }
             }
             if (claimedNow.isEmpty()) {
                 return Result.failure(IllegalStateException("No claimable Combat Codex ${section.label} rewards."))
@@ -4888,6 +4915,7 @@ class GameRepository(
                 "zordAlloys" to (profile.zordAlloys + totalAlloys),
                 "supplyKeys" to (profile.supplyKeys + totalKeys),
                 "colorGems" to nextGems,
+                "unlockedSuitIds" to nextSuits.distinct().take(150),
                 "claimedCodexRewards" to (profile.claimedCodexRewards + claimedNow).distinct(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
@@ -4898,6 +4926,7 @@ class GameRepository(
                 if (totalCores > 0L) add("+$totalCores Cores")
                 if (totalAlloys > 0L) add("+$totalAlloys Alloys")
                 if (totalKeys > 0L) add("+$totalKeys Keys")
+                if (newlyUnlockedSuitNames.isNotEmpty()) add("+${newlyUnlockedSuitNames.size} Alt Suit(s)")
             }
             Result.success("Claimed ${claimedNow.size} Codex ${section.label} Reward(s): ${parts.joinToString(" • ")}")
         } catch (e: CancellationException) {

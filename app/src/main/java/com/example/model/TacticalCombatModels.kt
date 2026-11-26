@@ -218,6 +218,7 @@ enum class GridPowerVfxStyle(val label: String) {
     ABYSSAL_MIRAGE("Abyssal Mirage"),
     WOLF_SPIRIT_HOWL("Wolf Spirit Howl"),
     ZEO_SOVEREIGN("Zeo Sovereign"),
+    AURIC_CONQUEROR_SLASH("Conqueror's Seal"),
     TURBO_IGNITION("Turbo Ignition"),
     MOUNTAIN_DRIFT("Mountain Drift"),
     DESERT_SIEGE("Desert Siege"),

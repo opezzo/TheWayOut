@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AuricConquerorRules
 import com.example.model.BattlePassCatalog
 import com.example.model.ExpeditionEngine
 import com.example.model.GameCatalog
@@ -179,6 +181,15 @@ fun FormationGridEditor(
     }
     val draftSquadIds = remember(draftFormation) {
         draftFormation.entries.sortedBy { it.value }.map { it.key }
+    }
+    LaunchedEffect(draftSquadIds, draftZordId, ownedZords) {
+        if (!AuricConquerorRules.isAvailableForFormation(draftZordId, draftSquadIds)) {
+            draftZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+                requestedZordId = draftZordId,
+                activeSquadIds = draftSquadIds,
+                ownedZords = ownedZords,
+            )
+        }
     }
     val synergy = remember(draftSquadIds) {
         TeamSynergyEngine.evaluateSquad(draftSquadIds)
@@ -600,9 +611,12 @@ fun FormationGridEditor(
             busyZordIds = busyZordIds,
             selectedZordId = draftZordId,
             selectedCombinedZordId = draftCombinedZordId,
+            activeSquadIds = draftSquadIds,
             onSelectZord = { id ->
-                draftZordId = id
-                draftCombinedZordId = ""
+                if (AuricConquerorRules.isAvailableForFormation(id, draftSquadIds)) {
+                    draftZordId = id
+                    draftCombinedZordId = ""
+                }
             },
             onSelectCombinedZord = { comboId -> draftCombinedZordId = comboId },
             onDismiss = { showZordMenu = false },
@@ -865,27 +879,8 @@ private fun FighterSpotlightCompact(
                 .align(Alignment.Center),
         )
 
-        // Top-right tap/hold hint badge for Fighter Stats
-        Surface(
-            onClick = { onHoldInfo(def.id) },
-            color = ObsidianVoid.copy(alpha = 0.84f),
-            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.8f)),
-            shape = ArcadePixelShapeSmall,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .testTag("formation_hold_info_button"),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Icon(Icons.Filled.Info, contentDescription = "Hold Ranger for stats", tint = CyberCyan, modifier = Modifier.size(10.dp))
-                Text("STATS", fontFamily = PixelifySansFamily, fontSize = 7.sp, color = CyberCyan, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // Bottom Spotlight Nameplate + Archetype + Slot
+        // Bottom Spotlight Nameplate + Archetype + Slot + Inline STATS button
+        // (Relocated from TopEnd so it never overlaps the equipped Zord's head in the backdrop)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -923,6 +918,22 @@ private fun FighterSpotlightCompact(
                         accent = SuccessGreen,
                         fontSize = 7.5.sp,
                     )
+                }
+                Surface(
+                    onClick = { onHoldInfo(def.id) },
+                    color = ObsidianVoid.copy(alpha = 0.90f),
+                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.85f)),
+                    shape = ArcadePixelShapeSmall,
+                    modifier = Modifier.testTag("formation_hold_info_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Icon(Icons.Filled.Info, contentDescription = "Hold Ranger for stats", tint = CyberCyan, modifier = Modifier.size(9.dp))
+                        Text("STATS", fontFamily = PixelifySansFamily, fontSize = 7.sp, color = CyberCyan, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             Row(

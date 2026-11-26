@@ -403,6 +403,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_zeo_gold", "zeo_gold", "Triforian Pyramid Pulse", 5, 3, 15, MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 1.56f, 2,
             enemyEpDrain = 15, teamEpBonus = 14, teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2,
             description = "2-hit golden pyramid shockwave siphoning 15 enemy EP, granting +14 team EP & ATK Up (2t)."),
+        WeaponActiveAbilityDef("wa_zeo_auric", AuricConquerorRules.RANGER_ID, "Majin Saber Radiant Cleave", 5, 3, 15, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.72f, 3,
+            statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, teamBarrierPercent = 0.16f, teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2,
+            description = "3-hit Sword of Auric heavy lane cleave fracturing armor (2t) while fortifying allies with 16% Barrier & DEF Up (2t)."),
 
         WeaponActiveAbilityDef("wa_turbo_red", "turbo_red", "Lightning Sword Nitro", 5, 3, 15, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.68f, 3,
             statusEffect = StatusEffectType.BURN, statusDuration = 2, teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2,
@@ -785,6 +788,12 @@ object WeaponOverhaulCatalog {
             teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 3, teamEpRestore = 28, enemyEpDrain = 25,
             primaryColor = MorphinGold, secondaryColor = Color(0xFF1E293B),
             description = "5-hit Triforian Golden Power Staff cataclysm draining 25 enemy EP, breaking armor (3t), granting 24% Barrier, ATK Up (3t) & +28 EP."),
+        RangerUltimateDef("ult_zeo_auric", AuricConquerorRules.RANGER_ID, "Key of Auric: Conqueror's Judgment",
+            "I AM AURIC THE CONQUEROR — FACE JUSTICE!", UltimateRole.FINISHER, UltimateCinematicStyle.SOLAR_BEAM_ASCENSION,
+            MoveRange.ALL_ENEMIES, 3.30f, 5, StatusEffectType.ARMOR_BREAK, 3, teamBarrierPercent = 0.26f,
+            teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 3, armorIgnorePct = 0.26f,
+            primaryColor = Color(0xFF1D4ED8), secondaryColor = MorphinGold,
+            description = "5-hit ancient Sword of Auric judgment ignoring 26% DEF, shattering all armor (3t), and fortifying allies with 26% Barrier & DEF Up (3t)."),
 
         // POWER RANGERS TURBO (6)
         RangerUltimateDef("ult_turbo_red", "turbo_red", "Shift Into Maximum Overdrive",

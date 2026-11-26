@@ -63,6 +63,7 @@ import com.example.model.AdditiveStatPipeline
 import com.example.model.BattlePassCatalog
 import com.example.model.CombatStatType
 import com.example.model.CombatStats
+import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.MoveStyle
 import com.example.model.OwnedRanger
@@ -737,6 +738,7 @@ fun FormationZordMenuDialog(
     onSelectZord: (String) -> Unit,
     onSelectCombinedZord: (String) -> Unit,
     onDismiss: () -> Unit,
+    activeSquadIds: List<String> = emptyList(),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -854,17 +856,33 @@ fun FormationZordMenuDialog(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 unlockedZords.forEach { zDef ->
-                    val selected = selectedCombinedZordId.isBlank() && selectedZordId == zDef.id
+                    val formationAvailable = AuricConquerorRules.isAvailableForFormation(zDef.id, activeSquadIds)
+                    val unavailableReason = AuricConquerorRules.unavailabilityReason(zDef.id, activeSquadIds)
+                    val selected = formationAvailable && selectedCombinedZordId.isBlank() && selectedZordId == zDef.id
                     val isBusy = zDef.id in busyZordIds
                     val owned = ownedZords.find { it.zordId == zDef.id }
                     val formSpec = ZordTransformationCatalog.activeFormFor(zDef.id, owned?.selectedFormId)
                     Surface(
                         onClick = {
-                            onSelectZord(zDef.id)
-                            onDismiss()
+                            if (formationAvailable) {
+                                onSelectZord(zDef.id)
+                                onDismiss()
+                            }
                         },
-                        color = if (selected) SteelElevated else SteelSurface,
-                        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MorphinGold else BorderSteel),
+                        enabled = formationAvailable,
+                        color = when {
+                            !formationAvailable -> ObsidianVoid.copy(alpha = 0.72f)
+                            selected -> SteelElevated
+                            else -> SteelSurface
+                        },
+                        border = BorderStroke(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = when {
+                                !formationAvailable -> BorderSteel.copy(alpha = 0.45f)
+                                selected -> MorphinGold
+                                else -> BorderSteel
+                            },
+                        ),
                         shape = ArcadePixelShapeSmall,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -879,26 +897,47 @@ fun FormationZordMenuDialog(
                             ZordPixelPortraitThumbnail(
                                 zordId = zDef.id,
                                 zordName = zDef.name,
-                                primaryColor = zDef.color,
-                                accentColor = formSpec?.accentColor ?: zDef.accentColor,
+                                primaryColor = if (formationAvailable) zDef.color else BorderSteel,
+                                accentColor = if (formationAvailable) (formSpec?.accentColor ?: zDef.accentColor) else TextSecondary,
                                 formId = owned?.selectedFormId.orEmpty(),
                                 size = 44.dp,
                             )
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = if (isBusy) "${zDef.name} (EXP)" else zDef.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = when {
+                                            !formationAvailable -> TextSecondary
+                                            selected -> MorphinGold
+                                            else -> TextPrimary
+                                        },
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (!formationAvailable) {
+                                        ArcadePixelBadge(text = "UNAVAILABLE", accent = RangerCrimson, fontSize = 7.sp)
+                                    } else if (zDef.isCharacterGiantForm) {
+                                        ArcadePixelBadge(text = "GIANT LINK", accent = DragonEmerald, fontSize = 7.sp)
+                                    }
+                                }
                                 Text(
-                                    text = if (isBusy) "${zDef.name} (EXP)" else zDef.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (selected) MorphinGold else TextPrimary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                                Text(
-                                    text = buildString {
-                                        append("Rk.${owned?.level ?: 1} • ${zDef.role}")
-                                        if (formSpec != null) append(" • ${formSpec.shortLabel}")
+                                    text = if (!formationAvailable && unavailableReason != null) {
+                                        unavailableReason
+                                    } else {
+                                        buildString {
+                                            append("Rk.${owned?.level ?: 1} • ${zDef.role}")
+                                            if (formSpec != null) append(" • ${formSpec.shortLabel}")
+                                        }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                    maxLines = 1,
+                                    color = if (!formationAvailable) RangerCrimson.copy(alpha = 0.9f) else TextSecondary,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }

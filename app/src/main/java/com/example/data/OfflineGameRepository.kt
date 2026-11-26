@@ -19,6 +19,7 @@ import com.example.model.ExpeditionEngine
 import com.example.model.ExpeditionGrade
 import com.example.model.ExpeditionPassCatalog
 import com.example.model.ExpeditionShopCatalog
+import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.GemColor
 import com.example.model.GemTier
@@ -508,12 +509,22 @@ class OfflineGameRepository(
         val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
         if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
         return mutateSnapshot { snap ->
+            val domainZords = snap.zords.map { it.toDomain() }
+            if (!AuricConquerorRules.isAvailableForFormation(activeZordId, cleanSquad) &&
+                activeZordId != snap.profile.activeZordId
+            ) {
+                throw IllegalStateException(
+                    AuricConquerorRules.unavailabilityReason(activeZordId, cleanSquad)
+                        ?: "Requires Auric the Conqueror in your active Ranger formation.",
+                )
+            }
+            val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(activeZordId, cleanSquad, domainZords)
             val normalizedFormation = TacticalGridEngine.normalizeFormation(cleanSquad, snap.profile.squadFormation)
             snap.copy(
                 profile = snap.profile.copy(
                     squadIds = cleanSquad,
                     squadFormation = normalizedFormation,
-                    activeZordId = activeZordId,
+                    activeZordId = safeZordId,
                 ),
             ) to Unit
         }
@@ -528,11 +539,16 @@ class OfflineGameRepository(
         if (cleanSquad.isEmpty()) return Result.failure(IllegalArgumentException("Squad must have at least 1 Ranger"))
         val normalizedFormation = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
         return mutateSnapshot { snap ->
+            val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+                requestedZordId = activeZordId,
+                activeSquadIds = cleanSquad,
+                ownedZords = snap.zords.map { it.toDomain() },
+            )
             snap.copy(
                 profile = snap.profile.copy(
                     squadIds = cleanSquad,
                     squadFormation = normalizedFormation,
-                    activeZordId = activeZordId,
+                    activeZordId = safeZordId,
                 ),
             ) to Unit
         }
@@ -2518,12 +2534,17 @@ class OfflineGameRepository(
         )
         val target = allSlots[clampedSlot]
         val nextProfile = if (target.squadIds.isNotEmpty()) {
+            val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+                requestedZordId = target.activeZordId.ifBlank { p.activeZordId },
+                activeSquadIds = target.squadIds,
+                ownedZords = domainZords,
+            )
             p.copy(
                 activeFormationSlot = clampedSlot.toLong(),
                 savedFormations = baseMap,
                 squadIds = target.squadIds,
                 squadFormation = target.squadFormation,
-                activeZordId = target.activeZordId.ifBlank { p.activeZordId },
+                activeZordId = safeZordId,
                 activeCombinedZordId = target.activeCombinedZordId,
             )
         } else {
@@ -3267,6 +3288,12 @@ class OfflineGameRepository(
             val key = reward.gemColor.crystalKey(reward.gemTier)
             nextGems[key] = (nextGems[key] ?: 0L) + reward.gemAmount.toLong()
         }
+        val nextSuits = if (!reward.suitFormId.isNullOrBlank()) {
+            (p.unlockedSuitIds + reward.suitFormId).distinct().take(150)
+        } else {
+            p.unlockedSuitIds
+        }
+        val unlockedSuitName = reward.suitFormId?.let { BattlePassCatalog.getSuitForm(it)?.name }
         val nextProfile = p.copy(
             powerCoins = p.powerCoins + reward.coins.toLong(),
             morphinCrystals = p.morphinCrystals + reward.crystals.toLong(),
@@ -3274,9 +3301,11 @@ class OfflineGameRepository(
             zordAlloys = p.zordAlloys + reward.zordAlloys.toLong(),
             supplyKeys = p.supplyKeys + reward.supplyKeys.toLong(),
             colorGems = nextGems,
+            unlockedSuitIds = nextSuits,
             claimedCodexRewards = (p.claimedCodexRewards + rewardKey).distinct(),
         )
-        snap.copy(profile = nextProfile) to "Claimed ${reward.title}!"
+        val suitSuffix = if (unlockedSuitName != null) " • Unlocked Suit: $unlockedSuitName!" else ""
+        snap.copy(profile = nextProfile) to "Claimed ${reward.title}!$suitSuffix"
     }
 
     override suspend fun claimAllCodexRewards(
@@ -3302,6 +3331,8 @@ class OfflineGameRepository(
         var totalAlloys = 0L
         var totalKeys = 0L
         val nextGems = p.colorGems.toMutableMap()
+        val nextSuits = p.unlockedSuitIds.toMutableList()
+        val newlyUnlockedSuitNames = mutableListOf<String>()
         val claimedNow = mutableListOf<String>()
         claimableKeys.forEach { key ->
             val reward = CombatCodexEngine.findRewardByKey(key) ?: return@forEach
@@ -3315,6 +3346,10 @@ class OfflineGameRepository(
                 val cKey = reward.gemColor.crystalKey(reward.gemTier)
                 nextGems[cKey] = (nextGems[cKey] ?: 0L) + reward.gemAmount.toLong()
             }
+            if (!reward.suitFormId.isNullOrBlank() && reward.suitFormId !in nextSuits) {
+                nextSuits += reward.suitFormId
+                BattlePassCatalog.getSuitForm(reward.suitFormId)?.name?.let { newlyUnlockedSuitNames += it }
+            }
         }
         if (claimedNow.isEmpty()) {
             throw IllegalStateException("No claimable Combat Codex ${section.label} rewards.")
@@ -3326,6 +3361,7 @@ class OfflineGameRepository(
             zordAlloys = p.zordAlloys + totalAlloys,
             supplyKeys = p.supplyKeys + totalKeys,
             colorGems = nextGems,
+            unlockedSuitIds = nextSuits.distinct().take(150),
             claimedCodexRewards = (p.claimedCodexRewards + claimedNow).distinct(),
         )
         val parts = buildList {
@@ -3334,6 +3370,7 @@ class OfflineGameRepository(
             if (totalCores > 0L) add("+$totalCores Cores")
             if (totalAlloys > 0L) add("+$totalAlloys Alloys")
             if (totalKeys > 0L) add("+$totalKeys Keys")
+            if (newlyUnlockedSuitNames.isNotEmpty()) add("+${newlyUnlockedSuitNames.size} Alt Suit(s)")
         }
         snap.copy(profile = nextProfile) to
             "Claimed ${claimedNow.size} Codex ${section.label} Reward(s): ${parts.joinToString(" • ")}"

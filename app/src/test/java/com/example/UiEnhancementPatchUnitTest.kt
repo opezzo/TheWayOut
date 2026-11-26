@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -156,7 +157,7 @@ class UiEnhancementPatchUnitTest {
 
     @Test
     fun allAlternateSuitFormsProduceDistinctVisualSpecsFromClassic() {
-        assertEquals(14, BattlePassCatalog.suitForms.size)
+        assertEquals(31, BattlePassCatalog.suitForms.size)
 
         BattlePassCatalog.suitForms.forEach { suit ->
             val classic = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = null)
@@ -248,5 +249,84 @@ class UiEnhancementPatchUnitTest {
             equippedSuits = equippedSuits,
         )
         assertEquals(equippedSuits, victorySpec.equippedSuits)
+    }
+
+    @Test
+    fun combatCodexRewardsUnlockDinoThunderAndLeftoverSuitsWithoutBattlizers() = runTest {
+        // Verify Dino Thunder Super Dino Mode Codex rewards + preserved Morphin Wave Pass Dino Black Super
+        assertEquals(
+            "suit_dino_red_super",
+            com.example.model.CombatCodexEngine.profileCompletionReward(
+                com.example.model.CombatCodexCatalog.profiles.first { it.enemyKey == "zeltrax" },
+            ).suitFormId,
+        )
+        assertEquals(
+            "suit_dino_yellow_super",
+            com.example.model.CombatCodexEngine.profileCompletionReward(
+                com.example.model.CombatCodexCatalog.profiles.first { it.enemyKey == "tyrannodrone" },
+            ).suitFormId,
+        )
+        assertEquals(
+            "suit_dino_white_super",
+            com.example.model.CombatCodexEngine.factionCompletionReward(
+                com.example.model.EnemyFaction.MESOGOG_LAB,
+            ).suitFormId,
+        )
+        assertTrue(
+            "Dino Black Super Dino Mode must remain on Morphin Wave Pass Rank 12",
+            BattlePassCatalog.getSuitForm("suit_dino_black_super")?.unlockSourceLabel?.contains("Morphin Wave Pass") == true,
+        )
+
+        // Collect all suitFormIds awarded across Codex Milestones, Factions, and Dossiers
+        val allCodexSuitIds = buildList {
+            com.example.model.CombatCodexEngine.overallMilestones.mapNotNullTo(this) { it.suitFormId }
+            com.example.model.EnemyFaction.entries.mapNotNullTo(this) {
+                com.example.model.CombatCodexEngine.factionCompletionReward(it).suitFormId
+            }
+            com.example.model.CombatCodexCatalog.profiles.mapNotNullTo(this) {
+                com.example.model.CombatCodexEngine.profileCompletionReward(it).suitFormId
+            }
+        }
+        assertEquals(17, allCodexSuitIds.size)
+        assertEquals(17, allCodexSuitIds.distinct().size)
+        allCodexSuitIds.forEach { suitId ->
+            val suit = BattlePassCatalog.getSuitForm(suitId)
+            assertNotNull("Codex reward suit $suitId must exist in BattlePassCatalog.suitForms", suit)
+            assertFalse("No Battlizers allowed in Codex rewards", suitId.contains("battlizer", ignoreCase = true))
+            assertFalse("No Triassic forms allowed in Codex rewards", suitId.contains("triassic", ignoreCase = true))
+            assertFalse("No Super Samurai forms allowed in Codex rewards", suitId.contains("super_samurai", ignoreCase = true))
+        }
+
+        // End-to-end offline repository test: claiming Zeltrax dossier + Mesogog faction unlocks Dino Red & White Super suits
+        val repo = OfflineGameRepository(InMemoryOfflineStorage())
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        var profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        val mesogogDelta = com.example.model.CombatCodexCatalog.profiles
+            .filter { it.faction == com.example.model.EnemyFaction.MESOGOG_LAB }
+            .associate { enemy ->
+                enemy.enemyKey to com.example.model.CodexEnemyRecord(
+                    enemyKey = enemy.enemyKey,
+                    encounters = 3,
+                    defeats = 3,
+                    discoveredWeaknesses = enemy.hiddenWeaknesses.toSet(),
+                    observedAbilityIds = enemy.abilities.map { it.id }.toSet(),
+                    observedPatterns = enemy.attackPatterns.toSet(),
+                    observedMechanics = enemy.specialMechanics.toSet(),
+                    behaviorVerified = true,
+                ).encode()
+            }
+        assertTrue(repo.recordCodexBattleObservations(profile, mesogogDelta).isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        val zeltraxClaim = repo.claimCodexReward(profile, "codex_profile_zeltrax")
+        assertTrue("Expected Zeltrax dossier claim to succeed: ${zeltraxClaim.exceptionOrNull()}", zeltraxClaim.isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue("Super Dino Tyranno should unlock", "suit_dino_red_super" in profile.unlockedSuitIds)
+
+        val factionClaim = repo.claimAllCodexRewards(profile, com.example.model.CodexRewardSection.FACTIONS)
+        assertTrue("Expected Mesogog Faction Claim All to succeed: ${factionClaim.exceptionOrNull()}", factionClaim.isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue("Super Dino Drago should unlock", "suit_dino_white_super" in profile.unlockedSuitIds)
     }
 }

@@ -65,6 +65,17 @@ object ZordPartnershipCatalog {
             accentColor = DragonEmerald,
         ),
         ZordRangerPartnershipDef(
+            zordId = "zord_dragonzord_battle_mode",
+            designatedRangerId = "mmpr_green",
+            passiveName = "Battle Mode Four-Coin Sync",
+            rangerBonusSummary = "+24% Ranger Expedition Rating",
+            zordBonusSummary = "+26% Zord Rating & +16% Yield",
+            rangerRatingBonusPct = 0.24f,
+            zordRatingBonusPct = 0.26f,
+            rewardYieldBonusPct = 0.16f,
+            accentColor = DragonEmerald,
+        ),
+        ZordRangerPartnershipDef(
             zordId = "zord_thundersaurus",
             designatedRangerId = "dino_red",
             passiveName = "Tyranno Dino-Gem Drive",
@@ -218,6 +229,17 @@ object ZordPartnershipCatalog {
             zordRatingBonusPct = 0.27f,
             rewardYieldBonusPct = 0.19f,
             accentColor = DragonEmerald,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_auric_giant",
+            designatedRangerId = "zeo_auric",
+            passiveName = "Key of Auric Giant Resonance",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Giant Form Rating & +19% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.19f,
+            accentColor = MorphinGold,
         ),
     )
 

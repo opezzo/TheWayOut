@@ -647,6 +647,18 @@ object RangerAnimationCatalog {
             energyMotif = RangerEnergyMotif.SOLAR_FLARE,
             rhythmScale = 1.07f,
         ),
+        "zeo_auric" to RangerPersonalityAnimProfile(
+            rangerId = "zeo_auric",
+            idleStance = RangerIdleStance.REGAL_POISE,
+            idleFlourish = RangerIdleFlourish.BLADE_GLINT,
+            selectionFlourish = RangerSelectionFlourish.ROYAL_CREST,
+            movementStyle = RangerMovementStyle.HEAVY_STOMP,
+            attackPosture = RangerAttackPosture.OVERHEAD_CLEAVE,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.GUARD_STANCE,
+            victoryChoreographyName = "Key of Auric Ancient Conqueror Salute",
+            energyMotif = RangerEnergyMotif.SOLAR_FLARE,
+            rhythmScale = 1.04f,
+        ),
 
         // --- POWER RANGERS TURBO ---
         "turbo_red" to RangerPersonalityAnimProfile(

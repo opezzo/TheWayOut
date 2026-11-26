@@ -655,6 +655,8 @@ object RangerNineStatCatalog {
         "jungle_purple" to CombatStats(hp = 995, speed = 120, accuracy = 110, attack = 168, defense = 92, rangedAttack = 112, rangedDefense = 90, specialAttack = 152, specialDefense = 100),
         // Trey / Jason (Zeo Gold): Golden Power Staff cosmic energy titan — elite Special ATK, high HP/ATK/DEF.
         "zeo_gold" to CombatStats(hp = 1055, speed = 104, accuracy = 108, attack = 158, defense = 102, rangedAttack = 136, rangedDefense = 100, specialAttack = 170, specialDefense = 110),
+        // Auric the Conqueror (Zeo): Ancient Tiki Guardian — fortress DEF/HP, commanding Sword of Auric melee ATK, measured ancient tempo.
+        "zeo_auric" to CombatStats(hp = 1105, speed = 94, accuracy = 106, attack = 166, defense = 116, rangedAttack = 114, rangedDefense = 106, specialAttack = 148, specialDefense = 108),
 
         // ==================== POWER RANGERS TURBO (6) ====================
         // Tommy / T.J. (Turbo Red): Turbo Lightning Sword frontliner — punchy Melee ATK, swift Speed & balanced HP.
@@ -699,9 +701,10 @@ object RangerNineStatCatalog {
 object ZordNineStatCatalog {
 
     private val profiles: Map<String, CombatStats> = mapOf(
-        // Individual & Megazord Roster (18)
+        // Individual & Megazord Roster (19)
         "zord_dino_megazord" to CombatStats(hp = 3300, speed = 92, accuracy = 102, attack = 320, defense = 175, rangedAttack = 240, rangedDefense = 160, specialAttack = 295, specialDefense = 165),
         "zord_dragonzord" to CombatStats(hp = 3080, speed = 94, accuracy = 108, attack = 295, defense = 158, rangedAttack = 345, rangedDefense = 162, specialAttack = 330, specialDefense = 168),
+        "zord_dragonzord_battle_mode" to CombatStats(hp = 3480, speed = 98, accuracy = 108, attack = 356, defense = 184, rangedAttack = 310, rangedDefense = 176, specialAttack = 342, specialDefense = 178),
         "zord_thundersaurus" to CombatStats(hp = 3420, speed = 96, accuracy = 100, attack = 340, defense = 180, rangedAttack = 250, rangedDefense = 162, specialAttack = 305, specialDefense = 158),
         "zord_delta_squad" to CombatStats(hp = 3180, speed = 98, accuracy = 114, attack = 275, defense = 170, rangedAttack = 342, rangedDefense = 178, specialAttack = 305, specialDefense = 168),
         "zord_solaris_titan" to CombatStats(hp = 3520, speed = 88, accuracy = 106, attack = 285, defense = 186, rangedAttack = 270, rangedDefense = 182, specialAttack = 352, specialDefense = 196),
@@ -720,6 +723,8 @@ object ZordNineStatCatalog {
         "zord_navy_beetle" to CombatStats(hp = 3460, speed = 94, accuracy = 104, attack = 326, defense = 192, rangedAttack = 344, rangedDefense = 190, specialAttack = 318, specialDefense = 178),
         // NEW: Ninja Storm Green Samurai's Individual Transformable Zord (Samurai Star Chopper <-> Battle Mode)
         "zord_samurai_star" to CombatStats(hp = 3240, speed = 112, accuracy = 112, attack = 332, defense = 172, rangedAttack = 338, rangedDefense = 176, specialAttack = 340, specialDefense = 178),
+        // Auric the Conqueror (Giant Megazord-Scale Form): Ancient Tiki Guardian at Megazord scale — balanced with peer Megazords (high DEF/HP/Special ATK, deliberate ancient speed).
+        "zord_auric_giant" to CombatStats(hp = 3540, speed = 88, accuracy = 106, attack = 336, defense = 194, rangedAttack = 268, rangedDefense = 186, specialAttack = 344, specialDefense = 192),
 
         // Established Rank-100 Combinations (strictly preserved — NO new unapproved combos!)
         "combo_mega_dragonzord" to CombatStats(hp = 4350, speed = 102, accuracy = 114, attack = 425, defense = 228, rangedAttack = 435, rangedDefense = 222, specialAttack = 445, specialDefense = 226),

@@ -85,11 +85,13 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     }
 
     "zord_dino_megazord",
+    "zord_dragonzord_battle_mode",
     "zord_thundersaurus",
     "zord_delta_squad",
     "zord_solaris_titan",
     "zord_shogun_megazord",
     "zord_turbo_megazord",
+    "zord_auric_giant",
     "combo_mega_dragonzord",
     "combo_shogun_megafalconzord",
     "combo_ninja_thunder_megazord",
@@ -206,6 +208,7 @@ fun DrawScope.drawHd2dZordSprite(
             // --- COMBINED MEGAZORDS & RANK-100 COMBINATIONS ---
             "zord_turbo_megazord" -> drawTurboMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
             "zord_dino_megazord" -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = false, isBracing = isBracing)
+            "zord_dragonzord_battle_mode" -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = true, isBracing = isBracing)
             "combo_mega_dragonzord" -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = true, isBracing = isBracing)
             "zord_thundersaurus" -> drawThundersaurusSprite(c, isHit, isAttacking, idleWave, s)
             "zord_delta_squad" -> drawDeltaSquadMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)

@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(41, report.totalRangersAudited)
+        assertEquals(42, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(41 * 11, report.totalSequencesBuilt)
+        assertEquals(42 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -60,15 +60,15 @@ class RangerAnimationSystemTest {
     @Test
     fun everyRangerHasUniqueVictoryChoreographyAndRichPersonalityDiversity() {
         val report = RangerAnimationCatalog.auditAllRangers()
-        // Every single one of the 41 Rangers has a unique named victory choreography!
+        // Every single one of the 42 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            41,
+            42,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)
         assertTrue(
-            "Expected at least 35 distinct personality combinations across 41 Rangers, got ${report.uniquePersonalitySignatures}",
+            "Expected at least 35 distinct personality combinations across 42 Rangers, got ${report.uniquePersonalitySignatures}",
             report.uniquePersonalitySignatures >= 35,
         )
     }
@@ -300,9 +300,16 @@ class RangerAnimationSystemTest {
             "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "1fa2b51faa0ccfd87c5922888255bd7a"),
             "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "08c32cdedd1ba7ae448bf7afeb7e0774"),
             "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "5f2e2ef0782fa282382b55d410973674"),
+            "dino_red" to Triple("wpn_dino_red", "gallery/dino_red/option_b.png", "803ff618b508aaffffbb48a19b5d4e9c"),
+            "dino_yellow" to Triple("wpn_dino_yellow", "gallery/dino_yellow/option_b.png", "8102198e31ae3699c3c5e4fabab45775"),
+            "dino_black" to Triple("wpn_dino_black", "gallery/dino_black/option_b.png", "e1e97e986a708e3ff6f3794f2a430056"),
             "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "53a8e6824f0c73a73f675fe274b09635"),
+            "spd_red" to Triple("wpn_spd_red", "gallery/spd_red/option_b.png", "8515dac56f4bc78e61763bae2c9550f5"),
+            "spd_blue" to Triple("wpn_spd_blue", "gallery/spd_blue/option_b.png", "d9975f090a37bbc9e4e9df351bdd2f96"),
             "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "e30c354b640e1e97916810d557383530"),
+            "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "b1c774e8ab2bebdb1fe5b88fe4c86ad0"),
             "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "63e563b4f689c4803cafe62c6a38daa2"),
+            "zeo_auric" to Triple("wpn_zeo_auric", "gallery/zeo_auric/option_b.png", "bbfcc0539c6f2aefb7b57c5435c1d310"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -361,22 +368,37 @@ class RangerAnimationSystemTest {
         assertEquals("7e4a942be8d32e19eccb1cdb4441ba51", whiteTigerGreenSuit.sourceMd5)
         assertEquals("wpn_suit_mmpr_green_white_tiger", whiteTigerGreenSuit.weaponId)
 
-        // Approved Phase 3 Dragonzord resolves to its locked 1024x1024 Option B PNG and DINOSAUR scale rule
+        // Approved Phase 3 MMPR Zord & Megazord PNGs resolve to their locked 1024x1024 Option B PNGs & scale rules
         val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
         assertNotNull("Dragonzord should resolve to locked Option B Zord PNG", dragonzordSpec)
         assertEquals("gallery/zords/zord_dragonzord/option_b.png", dragonzordSpec!!.sourceArtifactFile)
-        assertEquals("ad7ee49ddcead3b90811db8475c14814", dragonzordSpec.sourceMd5)
+        assertEquals("fa802dc5465d2800630518d04ad5d96a", dragonzordSpec.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.DINOSAUR, dragonzordSpec.visualForm)
         assertEquals(148f, dragonzordSpec.scaleRule.baseReferenceSpanPx, 0.01f)
         assertEquals(1.06f, dragonzordSpec.scaleRule.displayScaleMultiplier, 0.01f)
 
-        val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(9, pipelineReport.lockedBaseRangers)
-        assertEquals(2, pipelineReport.lockedSuitFormPngs)
-        assertEquals(1, pipelineReport.lockedZordPngs)
+        val dinoMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dino_megazord")
+        assertNotNull("Dino Megazord should resolve to locked Option B PNG", dinoMegazordSpec)
+        assertEquals("0b250bc2dafea439873adeb50c8b7d86", dinoMegazordSpec!!.sourceMd5)
+        assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, dinoMegazordSpec.visualForm)
 
-        // Flagged for accuracy review & unapproved Rangers must NOT be marked approved in production
-        listOf("dino_red", "dino_black", "dino_yellow", "spd_red", "spd_blue", "spd_shadow").forEach { unapprovedId ->
+        val megaDragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("combo_mega_dragonzord")
+        assertNotNull("Mega Dragonzord should resolve to locked Option B PNG", megaDragonzordSpec)
+        assertEquals("d0a80fb318a2e193194aba852b2bf2ed", megaDragonzordSpec!!.sourceMd5)
+        assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, megaDragonzordSpec.visualForm)
+
+        val battleModeSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord_battle_mode")
+        assertNotNull("Dragonzord Battle Mode should resolve to locked Option B PNG", battleModeSpec)
+        assertEquals("b31c77fdcc0b0712209e930e0a6e90d5", battleModeSpec!!.sourceMd5)
+        assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, battleModeSpec.visualForm)
+
+        val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
+        assertEquals(16, pipelineReport.lockedBaseRangers)
+        assertEquals(2, pipelineReport.lockedSuitFormPngs)
+        assertEquals(5, pipelineReport.lockedZordPngs)
+
+        // Unapproved Batch 2 Rangers must NOT be marked approved in production yet
+        listOf("ninja_red", "in_space_red", "turbo_red").forEach { unapprovedId ->
             assertFalse("$unapprovedId must not be locked approved yet", ApprovedRangerArtworkRegistry.isLockedApproved(unapprovedId))
             assertNull(ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId))
         }

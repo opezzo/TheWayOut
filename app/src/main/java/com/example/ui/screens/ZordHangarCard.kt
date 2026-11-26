@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Star
 import com.example.combat.ZordArtPreview
 import com.example.model.ArchetypeCatalog
+import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.MegazordActionCategory
 import com.example.model.OwnedZord
@@ -136,7 +137,13 @@ fun ZordHangarCard(
         ZordTransformationCatalog.activeFormFor(def.id, owned)
     }
 
-    val isMegazord = def.name.contains("Megazord", ignoreCase = true)
+    val isMegazord = combatProfile.isMegazord || def.name.contains("Megazord", ignoreCase = true) || def.isCharacterGiantForm
+    val formationAvailable = remember(def.id, squadIds) {
+        AuricConquerorRules.isAvailableForFormation(def.id, squadIds)
+    }
+    val formationUnavailableReason = remember(def.id, squadIds) {
+        AuricConquerorRules.unavailabilityReason(def.id, squadIds)
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
         border = BorderStroke(if (isActive) 2.5.dp else 1.5.dp, if (isActive) ArcadeNeonGold else def.color.copy(alpha = 0.78f)),
@@ -274,12 +281,34 @@ fun ZordHangarCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (def.isCharacterGiantForm) {
+                        Text(
+                            text = if (formationAvailable) {
+                                "Formation Link Active: Auric the Conqueror Deployed"
+                            } else {
+                                formationUnavailableReason ?: "Requires Auric the Conqueror in your active Ranger formation."
+                            },
+                            fontSize = 9.sp,
+                            color = if (formationAvailable) SuccessGreen else RangerCrimson,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 if (unlocked) {
                     OutlinedButton(
                         onClick = onEquip,
-                        border = BorderStroke(1.5.dp, if (isActive) SuccessGreen else DragonEmerald),
+                        enabled = formationAvailable,
+                        border = BorderStroke(
+                            1.5.dp,
+                            when {
+                                !formationAvailable -> BorderSteel
+                                isActive -> SuccessGreen
+                                else -> DragonEmerald
+                            },
+                        ),
                         shape = ArcadePixelShapeSmall,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                         modifier = Modifier
@@ -287,10 +316,18 @@ fun ZordHangarCard(
                             .testTag("equip_zord_${def.id}"),
                     ) {
                         Text(
-                            text = if (isActive) "ACTIVE" else "EQUIP",
+                            text = when {
+                                !formationAvailable -> "LOCKED"
+                                isActive -> "ACTIVE"
+                                else -> "EQUIP"
+                            },
                             fontFamily = PixelifySansFamily,
                             fontSize = 11.sp,
-                            color = if (isActive) SuccessGreen else DragonEmerald,
+                            color = when {
+                                !formationAvailable -> TextSecondary
+                                isActive -> SuccessGreen
+                                else -> DragonEmerald
+                            },
                             fontWeight = FontWeight.Bold,
                         )
                     }

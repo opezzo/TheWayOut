@@ -85,6 +85,7 @@ object Hd2dSignatureWeaponRegistry {
         // Battle Tower Exclusives
         "jungle_purple" to Hd2dWeaponStyle.WOLF_MORPHER_CLAW,
         "zeo_gold" to Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
+        "zeo_auric" to Hd2dWeaponStyle.SWORD_OF_AURIC,
         // Power Rangers Turbo
         "turbo_red" to Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
         "turbo_blue" to Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
@@ -880,6 +881,21 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(13, 7, 3, 4, steelBright) // muzzle/baton emitter
             p(5, 12, 3, 5, outline)
             p(6, 12, 2, 4, obsidian)
+        }
+
+        Hd2dWeaponStyle.SWORD_OF_AURIC -> {
+            // Auric the Conqueror's Sword of Auric (Majin Saber): silver broadblade, golden triangular forte, curved gold knuckle-guard
+            diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelBright, edge = Color.White, thickness = 2)
+            // Gold triangular forte collar at base of blade
+            p(6, 10, 4, 3, goldBase)
+            p(7, 10, 2, 2, goldBright)
+            // Asymmetrical ornate curved golden knuckle-guard & hilt
+            p(3, 10, 5, 5, outline)
+            p(4, 11, 3, 3, goldBase)
+            p(5, 11, 2, 2, crimson)
+            p(2, 13, 3, 4, outline)
+            p(3, 14, 1, 2, obsidian)
+            p(4, 15, 2, 2, goldBright)
         }
     }
 

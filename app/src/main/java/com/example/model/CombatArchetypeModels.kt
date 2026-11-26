@@ -652,6 +652,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.ACCURACY,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
+        // Auric the Conqueror (Humanoid): Vanguard/Sentinel -> +Attack (Sword of Auric cleave) & +Defense (rigid carved tiki stone cape)
+        "zeo_auric" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.SENTINEL,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.DEFENSE,
+        ),
 
         // ==================== POWER RANGERS TURBO ====================
         "turbo_red" to ArchetypeProfile(CombatArchetype.VANGUARD),
@@ -722,6 +729,12 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.RANGED_ATTACK,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
+        "zord_dragonzord_battle_mode" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
         "zord_thundersaurus" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "zord_delta_squad" to ArchetypeProfile(CombatArchetype.MARKSMAN),
         "zord_solaris_titan" to ArchetypeProfile(
@@ -782,6 +795,13 @@ object ArchetypeCatalog {
             secondary = CombatArchetype.ENGINEER,
             primaryPositive = CombatStatType.SPEED,
             secondaryPositive = CombatStatType.RANGED_DEFENSE,
+        ),
+        // Auric the Conqueror (Giant Megazord Form): Independent Dual-Archetype Sentinel/Conduit -> +Defense (colossal tiki stone bulwark) & +Special Attack (Key of Auric solar seal)
+        "zord_auric_giant" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
         // Established Rank-100 Combinations (strictly preserved)
         "combo_mega_dragonzord" to ArchetypeProfile(

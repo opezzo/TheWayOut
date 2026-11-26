@@ -53,8 +53,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(41, GameCatalog.rangers.size)
-        assertEquals(41, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(42, GameCatalog.rangers.size)
+        assertEquals(42, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test
@@ -212,7 +212,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(9, locked.size)
+        assertEquals(16, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -304,9 +304,9 @@ class IdentityAndAssetAuditRobolectricTest {
         assertTrue("Dragonzord PNG must have RGBA alpha channel", dragonzordImg.colorModel.hasAlpha())
         assertEquals(0, (dragonzordImg.getRGB(0, 0) ushr 24) and 0xFF)
         assertEquals(
-            "Enclosed negative-space loop inside Dragonzord's curled drill tail (240, 720) must be transparent",
+            "Enclosed negative-space loop inside Dragonzord's curled drill tail (260, 740) must be transparent",
             0,
-            (dragonzordImg.getRGB(240, 720) ushr 24) and 0xFF,
+            (dragonzordImg.getRGB(260, 740) ushr 24) and 0xFF,
         )
     }
 
@@ -421,49 +421,38 @@ class IdentityAndAssetAuditRobolectricTest {
             bestComponentSize,
         )
 
-        // 2. Verify connected tail-to-gold-collar-to-drill junction and erased spurious upper loopback arch
+        // 2. Verify connected drill tail tip & enclosed negative-space tail loop on TV-canon Dragonzord rework
         assertTrue(
-            "Dragonzord drill tip/shaft at (108, 560) must be opaque",
-            ((img.getRGB(108, 560) ushr 24) and 0xFF) >= 240,
-        )
-        assertTrue(
-            "Dragonzord coaxial gold drill mount collar at (108, 638) must be opaque",
-            ((img.getRGB(108, 638) ushr 24) and 0xFF) >= 240,
-        )
-        assertTrue(
-            "Dragonzord upper tail shaft below drill collar at (112, 705) must be opaque",
-            ((img.getRGB(112, 705) ushr 24) and 0xFF) >= 240,
+            "Dragonzord drill tip/shaft at (130, 520) must be opaque",
+            ((img.getRGB(130, 520) ushr 24) and 0xFF) >= 240,
         )
         assertEquals(
-            "Spurious upper loopback branch between tail and left hip at (230, 625) must be transparent",
+            "Enclosed negative-space loop between Dragonzord's curled drill tail and leg at (260, 740) must be transparent",
             0,
-            (img.getRGB(230, 625) ushr 24) and 0xFF,
+            (img.getRGB(260, 740) ushr 24) and 0xFF,
         )
 
-        // 3. Verify television-canon limb color separation:
-        //    Metallic silver/chrome forearms, thighs, and lower shins vs. emerald shoulder pauldrons & knee caps
-        fun assertMetallicSilverRegion(label: String, cx: Int, cy: Int) {
-            var neutralSilverPx = 0
-            var greenPx = 0
-            for (py in (cy - 10)..(cy + 10)) {
-                for (px in (cx - 10)..(cx + 10)) {
+        // 3. Verify TV-canon armor palette separation:
+        //    Gold-and-emerald swept scroll shoulders, golden 6-orb chest core, and emerald knee guards
+        fun assertGoldRegion(label: String, cx: Int, cy: Int) {
+            var goldPx = 0
+            for (py in (cy - 14)..(cy + 14)) {
+                for (px in (cx - 14)..(cx + 14)) {
                     val argb = img.getRGB(px, py)
                     if (((argb ushr 24) and 0xFF) < 128) continue
                     val r = (argb ushr 16) and 0xFF
                     val g = (argb ushr 8) and 0xFF
                     val b = argb and 0xFF
-                    if (g > r + 20 && g > b + 12 && g > 35) greenPx++
-                    if (kotlin.math.abs(r - g) < 25 && b >= r - 10 && g > 70) neutralSilverPx++
+                    if (r > 130 && g > 95 && r > b + 45 && g > b + 25) goldPx++
                 }
             }
-            assertTrue("$label should have metallic silver/chrome armor (found $neutralSilverPx)", neutralSilverPx > 30)
-            assertEquals("$label must NOT have green armor pixels", 0, greenPx)
+            assertTrue("$label must preserve TV-canon gold filigree armor (found $goldPx)", goldPx > 40)
         }
 
         fun assertEmeraldGreenRegion(label: String, cx: Int, cy: Int) {
             var greenPx = 0
-            for (py in (cy - 10)..(cy + 10)) {
-                for (px in (cx - 10)..(cx + 10)) {
+            for (py in (cy - 14)..(cy + 14)) {
+                for (px in (cx - 14)..(cx + 14)) {
                     val argb = img.getRGB(px, py)
                     if (((argb ushr 24) and 0xFF) < 128) continue
                     val r = (argb ushr 16) and 0xFF
@@ -475,14 +464,10 @@ class IdentityAndAssetAuditRobolectricTest {
             assertTrue("$label must preserve canon emerald-green armor (found $greenPx)", greenPx > 40)
         }
 
-        assertMetallicSilverRegion("Left forearm gauntlet", 265, 455)
-        assertMetallicSilverRegion("Right forearm gauntlet", 735, 485)
-        assertMetallicSilverRegion("Left upper thigh", 390, 610)
-        assertMetallicSilverRegion("Right upper thigh", 665, 625)
-        assertMetallicSilverRegion("Left lower shin", 375, 815)
-        assertEmeraldGreenRegion("Left shoulder pauldron", 320, 290)
-        assertEmeraldGreenRegion("Left knee armor cap", 378, 712)
-        assertEmeraldGreenRegion("Right knee armor cap", 752, 725)
+        assertGoldRegion("Swept gold dragon shoulder shield", 340, 280)
+        assertGoldRegion("Circular gold 6-orb chest core", 610, 405)
+        assertEmeraldGreenRegion("Left knee emerald flame guard", 420, 735)
+        assertEmeraldGreenRegion("Right knee emerald flame guard", 755, 745)
     }
 
     @Test
@@ -490,10 +475,11 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 9 Base Rangers + 9 Weapons
+        // 16 Base Rangers + 16 Weapons (Batch 1 100% Complete!)
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(9, baseSpecs.size)
+        assertEquals(16, baseSpecs.size)
         baseSpecs.forEach { spec ->
+            assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
             val weapon = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.weaponDrawableRes)
             assertNotNull("Failed to decode base Ranger sprite for ${spec.rangerId}", sprite)
@@ -514,13 +500,72 @@ class IdentityAndAssetAuditRobolectricTest {
             )
         }
 
-        // 1 Overhauled Dragonzord Zord PNG
-        val dragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord")
-        assertNotNull("Dragonzord must resolve in OverhaulPipelineCatalog", dragonzordSpec)
-        assertNotNull(
-            "Dragonzord sprite must decode",
-            com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(dragonzordSpec!!.spriteDrawableRes!!),
+        // 5 Overhauled Zord / Megazord PNGs (Dragonzord, Dino Megazord, Mega Dragonzord, Dragonzord Battle Mode, Auric Giant)
+        val lockedZords = listOf(
+            "zord_dragonzord",
+            "zord_dino_megazord",
+            "combo_mega_dragonzord",
+            "zord_dragonzord_battle_mode",
+            "zord_auric_giant",
         )
+        assertEquals(5, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        lockedZords.forEach { zordId ->
+            val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
+            assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
+            val resId = zordSpec!!.spriteDrawableRes!!
+            assertNotNull(
+                "$zordId sprite must decode",
+                com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(resId),
+            )
+            val png = context.resources.openRawResource(resId).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("$zordId PNG must be readable", png)
+            assertEquals("$zordId width must be 1024", 1024, png.width)
+            assertEquals("$zordId height must be 1024", 1024, png.height)
+            assertTrue("$zordId must have RGBA alpha channel", png.colorModel.hasAlpha())
+            assertEquals("$zordId top-left corner must be transparent", 0, (png.getRGB(0, 0) ushr 24) and 0xFF)
+            assertEquals("$zordId bottom-right corner must be transparent", 0, (png.getRGB(1023, 1023) ushr 24) and 0xFF)
+        }
+
+        // Dragonzord Battle Mode must remain strictly locked until a retrieval source is assigned
+        assertTrue(
+            "Dragonzord Battle Mode must have no Cred Shop shard offering while retrieval source is pending",
+            BattlePassCatalog.credOfferings.none { it.shardTargetId == "zord_dragonzord_battle_mode" },
+        )
+        assertTrue(
+            "Dragonzord Battle Mode must have no Special Ops listing while retrieval source is pending",
+            com.example.model.SpecialOpsCatalog.shopListings.none { it.targetId == "zord_dragonzord_battle_mode" },
+        )
+        assertTrue(
+            "Dragonzord Battle Mode must have no Expedition Shop listing while retrieval source is pending",
+            com.example.model.ExpeditionShopCatalog.allListings.none { it.targetId == "zord_dragonzord_battle_mode" },
+        )
+
+        // Every one of the 31 Alternate Suit Forms must bind to a real live Ranger & have an actual in-game unlock source
+        val passSuits = com.example.model.SeasonPassTrackId.entries.flatMap { track ->
+            BattlePassCatalog.ranksForTrack(track).mapNotNull { it.suitFormId }
+        }.toSet()
+        val credSuits = BattlePassCatalog.credOfferings.mapNotNull { it.suitFormId }.toSet()
+        val expSuits = com.example.model.ExpeditionPassCatalog.allLevels.mapNotNull { it.suitFormId }.toSet()
+        val codexSuits = (
+            com.example.model.CombatCodexEngine.overallMilestones.mapNotNull { it.suitFormId } +
+                com.example.model.EnemyFaction.entries.mapNotNull {
+                    com.example.model.CombatCodexEngine.factionCompletionReward(it).suitFormId
+                } +
+                com.example.model.CombatCodexCatalog.profiles.mapNotNull {
+                    com.example.model.CombatCodexEngine.profileCompletionReward(it).suitFormId
+                }
+            ).toSet()
+        val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits
+        assertEquals(31, BattlePassCatalog.suitForms.size)
+        BattlePassCatalog.suitForms.forEach { suit ->
+            assertNotNull("Suit ${suit.id} must map to a valid RangerDef", GameCatalog.getRanger(suit.rangerId))
+            assertTrue(
+                "Suit ${suit.id} (${suit.name}) must have a reachable in-game unlock source (Pass/Tower/Expedition/Cred Shop/Codex)",
+                suit.id in allReachableSuitIds,
+            )
+        }
     }
 
     @Test

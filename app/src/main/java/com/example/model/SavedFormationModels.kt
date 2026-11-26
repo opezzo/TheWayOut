@@ -109,9 +109,14 @@ object SavedFormationManager {
         val weapons = distinctIds.associateWith { id ->
             slot.equippedWeapons[id] ?: SignatureWeaponCatalog.weaponFor(id).id
         }
+        val sanitizedZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = slot.activeZordId,
+            activeSquadIds = distinctIds,
+            ownedZords = ownedZords,
+        )
         val teamPower = computeTeamPower(
             squadIds = distinctIds,
-            activeZordId = slot.activeZordId,
+            activeZordId = sanitizedZordId,
             activeCombinedZordId = slot.activeCombinedZordId,
             ownedRangers = ownedRangers,
             ownedZords = ownedZords,
@@ -119,6 +124,7 @@ object SavedFormationManager {
         return slot.copy(
             squadIds = distinctIds,
             squadFormation = normalizedFormation,
+            activeZordId = sanitizedZordId,
             equippedWeapons = weapons,
             cachedTeamPower = teamPower,
         )
@@ -146,7 +152,8 @@ object SavedFormationManager {
         } else {
             val zDef = GameCatalog.getZord(activeZordId)
             val ownedZord = ownedZords.find { it.zordId == activeZordId && it.unlocked }
-            if (zDef != null && ownedZord != null) {
+            val formationEligible = AuricConquerorRules.isAvailableForFormation(activeZordId, squadIds)
+            if (zDef != null && ownedZord != null && formationEligible) {
                 val passive = ZordSynergyCatalog.evaluatePassive(zDef, squadIds)
                 ZordSynergyCatalog.computeStats(zDef, ownedZord, passive).power
             } else {

@@ -615,6 +615,18 @@ object RangerMoveCatalog {
                 description = "Grid Power: 4-hit Zeo Crystal lightning cataclysm breaking all armor (2t), raising ATK Up (2t) & 14% Squad Barrier."),
         ),
 
+        AuricConquerorRules.RANGER_ID to listOf(
+            coreMove(AuricConquerorRules.RANGER_ID, 0, "Sword of Auric Cleave", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 22, 1.09f, hitCount = 2,
+                description = "2-hit sweeping Majin Saber strike cleaving the frontline (+22 EP)."),
+            coreMove(AuricConquerorRules.RANGER_ID, 1, "Tiki Mantle Counter-Slam", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.64f, hitCount = 3,
+                statusEffect = StatusEffectType.WEAKEN, statusDuration = 2, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2,
+                description = "3-hit armored stone-mantle rush weakening enemy lane power (2t) and raising Grid Shield (2t)."),
+            gridPower(AuricConquerorRules.RANGER_ID, "Golden Key Awakening Seal", MoveStyle.MELEE, MoveRange.ALL_ENEMIES, 35, 2.34f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.AURIC_CONQUEROR_SLASH, statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2,
+                teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2, teamBarrierPercent = 0.16f,
+                description = "Grid Power: 4-hit Key of Auric chest-orb eruption breaking all armor (2t), granting DEF Up (2t) & 16% Squad Barrier."),
+        ),
+
         // ==================== POWER RANGERS TURBO (6) ====================
         "turbo_red" to listOf(
             coreMove("turbo_red", 0, "Auto Blaster Ignition", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,

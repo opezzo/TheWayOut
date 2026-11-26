@@ -510,7 +510,11 @@ private fun CodexZordEntryCard(
     val baseStats = remember(zord.id) { ZordNineStatCatalog.baseStatsFor(zord.id) }
     val visualForm = remember(zord.id) { zordVisualFormFor(zord.id) }
     val unlockSource = remember(zord.id) { resolveZordUnlockSource(zord.id) }
-    val isMegazord = zord.name.contains("Megazord", ignoreCase = true)
+    val isMegazord = remember(zord.id) {
+        com.example.model.ZordCombatReworkCatalog.profileFor(zord.id).isMegazord ||
+            zord.name.contains("Megazord", ignoreCase = true) ||
+            zord.isCharacterGiantForm
+    }
 
     ArcadePixelPanel(
         borderColor = if (isMegazord) ArcadeNeonGold else zord.color,
@@ -1012,6 +1016,9 @@ private fun resolveRangerUnlockSource(rangerId: String): String {
 }
 
 private fun resolveZordUnlockSource(zordId: String): String {
+    if (zordId == "zord_dragonzord_battle_mode") {
+        return "Locked • Retrieval Source Pending"
+    }
     if (zordId == "zord_robo_racer") {
         return "Expedition Exclusive (Pass Lv. 500 & Expedition Shop)"
     }

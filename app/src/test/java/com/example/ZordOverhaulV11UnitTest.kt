@@ -80,9 +80,10 @@ class ZordOverhaulV11UnitTest {
         // Specialized humanoid mecha
         assertEquals(ZordVisualForm.HUMANOID_MECHA, zordVisualFormFor("zord_robo_racer"))
 
-        // 6 Base Megazords + 3 Rank-100 Combinations
+        // Base Megazords + Rank-100 Combinations
         val combinedIds = listOf(
             "zord_dino_megazord",
+            "zord_dragonzord_battle_mode",
             "zord_thundersaurus",
             "zord_delta_squad",
             "zord_solaris_titan",
@@ -128,6 +129,7 @@ class ZordOverhaulV11UnitTest {
 
         val megazordIds = listOf(
             "zord_dino_megazord",
+            "zord_dragonzord_battle_mode",
             "zord_thundersaurus",
             "zord_delta_squad",
             "zord_solaris_titan",
@@ -137,6 +139,8 @@ class ZordOverhaulV11UnitTest {
             "combo_shogun_megafalconzord",
             "combo_ninja_thunder_megazord",
         )
+        assertEquals(com.example.model.ZordCollectionCategory.MEGAZORD, com.example.model.ZordCollectionCatalog.categoryFor("zord_dragonzord_battle_mode"))
+        assertEquals(com.example.model.ZordCollectionCategory.ZORD, com.example.model.ZordCollectionCatalog.categoryFor("zord_dragonzord"))
         megazordIds.forEach { id ->
             val p = ZordCombatReworkCatalog.profileFor(id)
             assertTrue("$id must be Megazord", p.isMegazord)

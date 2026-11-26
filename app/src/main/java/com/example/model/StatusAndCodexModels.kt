@@ -1320,6 +1320,7 @@ data class CodexRewardDef(
     val gemColor: GemColor? = null,
     val gemTier: GemTier? = null,
     val gemAmount: Int = 0,
+    val suitFormId: String? = null,
 )
 
 enum class CodexRewardSection(val label: String) {
@@ -1356,6 +1357,7 @@ object CombatCodexEngine {
             gemColor = GemColor.BLUE,
             gemTier = GemTier.SMALL,
             gemAmount = 6,
+            suitFormId = "suit_mystic_green_legend",
         ),
         CodexRewardDef(
             rewardKey = "codex_milestone_50",
@@ -1370,6 +1372,7 @@ object CombatCodexEngine {
             gemColor = GemColor.RED,
             gemTier = GemTier.MEDIUM,
             gemAmount = 5,
+            suitFormId = "suit_mystic_blue_legend",
         ),
         CodexRewardDef(
             rewardKey = "codex_milestone_75",
@@ -1384,6 +1387,7 @@ object CombatCodexEngine {
             gemColor = GemColor.GREEN,
             gemTier = GemTier.LARGE,
             gemAmount = 4,
+            suitFormId = "suit_mystic_red_legend",
         ),
         CodexRewardDef(
             rewardKey = "codex_milestone_100",
@@ -1398,7 +1402,27 @@ object CombatCodexEngine {
             gemColor = GemColor.YELLOW,
             gemTier = GemTier.SUPER_CHARGED,
             gemAmount = 3,
+            suitFormId = "suit_in_space_silver_megavoyager",
         ),
+    )
+
+    private val profileSuitRewardsByEnemyKey: Map<String, String> = mapOf(
+        "zeltrax" to "suit_dino_red_super",
+        "tyrannodrone" to "suit_dino_yellow_super",
+        "putty_patroller" to "suit_mmpr_blue_metallic",
+        "goldar" to "suit_mmpr_ninjor_battle",
+        "krybot_trooper" to "suit_spd_green_swat",
+        "morgana" to "suit_spd_blue_swat",
+        "scorpina" to "suit_turbo_yellow_overdrive",
+    )
+
+    private val factionSuitRewardsByFaction: Map<EnemyFaction, String> = mapOf(
+        EnemyFaction.MESOGOG_LAB to "suit_dino_white_super",
+        EnemyFaction.RITAS_ARMADA to "suit_mmpr_pink_metallic",
+        EnemyFaction.ZEDDS_EMPIRE to "suit_mmpr_white_metallic",
+        EnemyFaction.TROOBIAN_ARMADA to "suit_spd_red_swat",
+        EnemyFaction.DRAKKON_REGIME to "suit_in_space_red_astro",
+        EnemyFaction.GRID_ANOMALIES to "suit_ninja_navy_plate",
     )
 
     fun profileCompletionReward(profile: EnemyCodexProfile): CodexRewardDef = CodexRewardDef(
@@ -1419,6 +1443,7 @@ object CombatCodexEngine {
             EnemyVisualTier.BOSS -> 50
         },
         upgradeCores = if (profile.visualTier == EnemyVisualTier.BOSS) 4 else 2,
+        suitFormId = profileSuitRewardsByEnemyKey[profile.enemyKey],
     )
 
     fun factionCompletionReward(faction: EnemyFaction): CodexRewardDef = CodexRewardDef(
@@ -1431,6 +1456,7 @@ object CombatCodexEngine {
         upgradeCores = 6,
         zordAlloys = 3,
         supplyKeys = 1,
+        suitFormId = factionSuitRewardsByFaction[faction],
     )
 
     fun resolveEntry(

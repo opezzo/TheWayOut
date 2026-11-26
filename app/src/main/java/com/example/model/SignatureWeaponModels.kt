@@ -667,6 +667,21 @@ object SignatureWeaponCatalog {
             startEpBonus = 12,
             accentColor = MorphinGold,
         ),
+        SignatureWeaponDef(
+            id = AuricConquerorRules.WEAPON_ID,
+            rangerId = AuricConquerorRules.RANGER_ID,
+            name = "Sword of Auric",
+            archetype = "Ancient Majin Saber",
+            passiveTitle = "Oath of the Tiki Key",
+            passiveDescription = "Channels the Key of Auric through the silver-gold Majin Saber, reinforcing frontline armor, cleave potency, and opening Morphin EP.",
+            baseAtkBonus = 30,
+            baseHpBonus = 108,
+            baseDefBonus = 20,
+            baseSpdBonus = 5,
+            critRateBonusPercent = 6,
+            startEpBonus = 10,
+            accentColor = MorphinGold,
+        ),
 
         // MMPR Event Signature Weapon
         SignatureWeaponDef(

@@ -22,6 +22,7 @@ import com.example.model.AbilityEffectType
 import com.example.model.ArchetypeCatalog
 import com.example.model.ArchetypeMatchupEngine
 import com.example.model.AttackCategory
+import com.example.model.AuricConquerorRules
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.BossAdaptationMemory
@@ -497,10 +498,17 @@ class CombatViewModel : ViewModel() {
         // Hard / Expert / Nightmare apply Hybrid Non-Player-Scaled enemy stats & formations.
         val resolvedMission = StoryDifficultyEngine.buildMissionForDifficulty(mission, difficulty)
         activeBattleConfig = BattleLaunchConfig.Mission(resolvedMission, difficulty)
-        activeZordId = profile.activeZordId
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        activeZordId = safeZordId
         activeCombinedZordId = profile.activeCombinedZordId
         activeOwnedZords = ownedZords
-        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
+        activeOwnedZord = ownedZords.find { it.zordId == safeZordId }
         rangerPhaseSurviving = null
         rangerPhaseTotal = null
         rangerPhaseAvgHp = null
@@ -511,8 +519,6 @@ class CombatViewModel : ViewModel() {
         )
         _completionEvent.value = null
 
-        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
-            .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
         activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
@@ -531,7 +537,7 @@ class CombatViewModel : ViewModel() {
             }
 
         val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
-            zordId = profile.activeZordId,
+            zordId = safeZordId,
             combinedZordId = profile.activeCombinedZordId,
             ownedZords = ownedZords,
             squadIds = cleanSquadIds,
@@ -646,10 +652,17 @@ class CombatViewModel : ViewModel() {
             mission = playableMission,
             isFirstClear = isFirstClear,
         )
-        activeZordId = profile.activeZordId
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        activeZordId = safeZordId
         activeCombinedZordId = profile.activeCombinedZordId
         activeOwnedZords = ownedZords
-        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
+        activeOwnedZord = ownedZords.find { it.zordId == safeZordId }
         rangerPhaseSurviving = null
         rangerPhaseTotal = null
         rangerPhaseAvgHp = null
@@ -660,8 +673,6 @@ class CombatViewModel : ViewModel() {
         )
         _completionEvent.value = null
 
-        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
-            .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
         activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
@@ -677,7 +688,7 @@ class CombatViewModel : ViewModel() {
             )
         }
         val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
-            zordId = profile.activeZordId,
+            zordId = safeZordId,
             combinedZordId = profile.activeCombinedZordId,
             ownedZords = ownedZords,
             squadIds = cleanSquadIds,
@@ -774,10 +785,17 @@ class CombatViewModel : ViewModel() {
         ownedZords: List<OwnedZord>,
     ) {
         activeBattleConfig = cfg
-        activeZordId = profile.activeZordId
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        activeZordId = safeZordId
         activeCombinedZordId = profile.activeCombinedZordId
         activeOwnedZords = ownedZords
-        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
+        activeOwnedZord = ownedZords.find { it.zordId == safeZordId }
         rangerPhaseSurviving = null
         rangerPhaseTotal = null
         rangerPhaseAvgHp = null
@@ -787,8 +805,6 @@ class CombatViewModel : ViewModel() {
         resetBattleTelemetry()
         _completionEvent.value = null
 
-        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
-            .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
         activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
@@ -804,8 +820,8 @@ class CombatViewModel : ViewModel() {
                 suitFormId = profile.equippedSuits[id],
             )
         }
-        val (_, _, zordPassive) = buildActiveZordDeployment(
-            zordId = profile.activeZordId,
+        val (_, deployedTowerZordDef, zordPassive) = buildActiveZordDeployment(
+            zordId = safeZordId,
             combinedZordId = profile.activeCombinedZordId,
             ownedZords = ownedZords,
             squadIds = cleanSquadIds,
@@ -842,7 +858,7 @@ class CombatViewModel : ViewModel() {
             activeCombo = synergy.primaryCombo,
             activePassives = synergy.activePassives,
             zordPassive = zordPassive,
-            activeZordId = profile.activeZordId,
+            activeZordId = deployedTowerZordDef.id,
             participatingSquadIds = cleanSquadIds,
             activeModifierIds = cfg.activeModifierIds,
             towerId = cfg.towerId,
@@ -859,14 +875,19 @@ class CombatViewModel : ViewModel() {
         ownedRangers: List<OwnedRanger>,
     ) {
         activeBattleConfig = BattleLaunchConfig.Pvp(opponent)
-        activeZordId = profile.activeZordId
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        val safePvpZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = activeOwnedZords,
+        )
+        activeZordId = safePvpZordId
         activeOwnedZord = null
         activeTowerFirstClearEligible = false
         resetBattleTelemetry()
         _completionEvent.value = null
 
-        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
-            .ifEmpty { listOf("mmpr_red") }
         activeSquadIds = cleanSquadIds
         activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
@@ -929,7 +950,7 @@ class CombatViewModel : ViewModel() {
             enemies = enemies,
             activeCombo = activeCombo,
             activePassives = synergy.activePassives,
-            activeZordId = profile.activeZordId,
+            activeZordId = safePvpZordId,
             enemyZordId = opponent.activeZordId,
             participatingSquadIds = cleanSquadIds,
             combatLog = listOf("ARENA DUEL! ${opponent.callsign} (${opponent.pvpRating} MMR) challenges your squad!"),
@@ -949,18 +970,24 @@ class CombatViewModel : ViewModel() {
             bossHp = clan.raidBossHp,
             bossMaxHp = clan.raidBossMaxHp,
         )
-        activeZordId = profile.activeZordId
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        val safeRaidZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        activeZordId = safeRaidZordId
         activeCombinedZordId = profile.activeCombinedZordId
         activeOwnedZords = ownedZords
-        activeOwnedZord = ownedZords.find { it.zordId == profile.activeZordId }
-        activeSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        activeOwnedZord = ownedZords.find { it.zordId == safeRaidZordId }
+        activeSquadIds = cleanSquadIds
         activeEquippedSuits = profile.equippedSuits
         activeTowerFirstClearEligible = false
         resetBattleTelemetry()
         _completionEvent.value = null
 
         val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
-            zordId = profile.activeZordId,
+            zordId = safeRaidZordId,
             combinedZordId = profile.activeCombinedZordId,
             ownedZords = ownedZords,
             squadIds = activeSquadIds,
@@ -2077,7 +2104,12 @@ class CombatViewModel : ViewModel() {
     fun callPvpZordStrike() {
         val state = _battleState.value ?: return
         if (!state.isPlayerTurn || state.isAnimating || state.zordGauge < 100 || state.mode != BattleMode.PVP) return
-        val zordDef = GameCatalog.getZord(state.activeZordId) ?: GameCatalog.zords.first()
+        val safePvpZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = state.activeZordId,
+            activeSquadIds = state.participatingSquadIds,
+            ownedZords = activeOwnedZords,
+        )
+        val zordDef = GameCatalog.getZord(safePvpZordId) ?: GameCatalog.zords.first()
         val attacker = state.allies.getOrNull(state.activeAllyIndex) ?: return
         val zordBaseStats = ZordNineStatCatalog.baseStatsFor(zordDef.id)
 
@@ -3470,7 +3502,12 @@ class CombatViewModel : ViewModel() {
             return Triple(unit, syntheticDef, passive)
         }
 
-        val def = GameCatalog.getZord(zordId) ?: GameCatalog.zords.first()
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = zordId,
+            activeSquadIds = squadIds,
+            ownedZords = ownedZords,
+        )
+        val def = GameCatalog.getZord(safeZordId) ?: GameCatalog.zords.first()
         val owned = ownedZords.find { it.zordId == def.id }
         val cockpitPassive = ZordSynergyCatalog.evaluatePassive(def, squadIds)
         val unit = buildZordUnit(def.id, owned, isAlly = true, passive = cockpitPassive)

@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.example.combat.ZordArtPreview
 import com.example.model.ArchetypeCatalog
+import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.MegazordActionCategory
 import com.example.model.OwnedZord
@@ -373,6 +374,7 @@ fun ZordOverhaulScreen(
                     ZordOverviewPanel(
                         def = selectedDef,
                         owned = selectedOwned,
+                        activeSquadIds = data.profile.squadIds,
                         isEquipped = isEquipped,
                         powerRating = detailed.metrics.lastOrNull()?.currentValue ?: 0,
                         reactorChargePerTurn = detailed.reactorChargePerTurn,
@@ -1440,6 +1442,7 @@ private fun ZordCollectionSelectorChip(
 private fun ZordOverviewPanel(
     def: ZordDef,
     owned: OwnedZord?,
+    activeSquadIds: List<String>,
     isEquipped: Boolean,
     powerRating: Int,
     reactorChargePerTurn: Int,
@@ -1457,6 +1460,12 @@ private fun ZordOverviewPanel(
     val shards = owned?.shards ?: 0L
     val starColor = remember(prestigeLevel) { ZordStarAndPrestigeCatalog.starColorForPrestige(prestigeLevel) }
     val category = remember(def.id) { ZordCollectionCatalog.categoryFor(def.id) }
+    val formationAvailable = remember(def.id, activeSquadIds) {
+        AuricConquerorRules.isAvailableForFormation(def.id, activeSquadIds)
+    }
+    val formationUnavailableReason = remember(def.id, activeSquadIds) {
+        AuricConquerorRules.unavailabilityReason(def.id, activeSquadIds)
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
         border = BorderStroke(1.5.dp, if (isEquipped) MorphinGold else def.color),
@@ -1532,12 +1541,49 @@ private fun ZordOverviewPanel(
                 }
             }
 
+            if (def.isCharacterGiantForm) {
+                Surface(
+                    color = if (formationAvailable) SuccessGreen.copy(alpha = 0.14f) else RangerCrimson.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, if (formationAvailable) SuccessGreen else RangerCrimson),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("auric_giant_formation_status"),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (formationAvailable) {
+                                "GIANT FORM LINK ACTIVE • AURIC IN FORMATION"
+                            } else {
+                                "GIANT FORM UNAVAILABLE"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (formationAvailable) SuccessGreen else RangerCrimson,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = if (formationAvailable) {
+                                "Auric the Conqueror is deployed in your active Ranger formation and may fight at Megazord scale."
+                            } else {
+                                formationUnavailableReason ?: "Requires Auric the Conqueror in your active Ranger formation."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+            }
+
             if (unlocked) {
                 Button(
                     onClick = onEquip,
-                    enabled = !isEquipped,
+                    enabled = !isEquipped && formationAvailable,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isEquipped) SuccessGreen else MorphinGold,
+                        containerColor = when {
+                            !formationAvailable -> BorderSteel
+                            isEquipped -> SuccessGreen
+                            else -> MorphinGold
+                        },
                         contentColor = ObsidianVoid,
                     ),
                     shape = RoundedCornerShape(10.dp),
@@ -1546,7 +1592,14 @@ private fun ZordOverviewPanel(
                         .heightIn(min = 48.dp)
                         .testTag("overhaul_equip_zord_${def.id}"),
                 ) {
-                    Text(if (isEquipped) "EQUIPPED AS ACTIVE ZORD" else "SET AS ACTIVE ZORD", fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        text = when {
+                            !formationAvailable -> "REQUIRES AURIC IN ACTIVE FORMATION"
+                            isEquipped -> "EQUIPPED AS ACTIVE ZORD"
+                            else -> "SET AS ACTIVE ZORD"
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
             } else {
                 Button(

@@ -91,7 +91,7 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(41, GameCatalog.rangers.size)
+        assertEquals(42, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
@@ -106,8 +106,8 @@ class ExampleUnitTest {
             assertEquals("Expected 3 core moves (2 core + 1 Grid Power) for $id", 3, ranger!!.moves.size)
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
-        assertEquals(9, GameCatalog.comboAttacks.size)
-        assertEquals(17, GameCatalog.zords.size)
+        assertEquals(10, GameCatalog.comboAttacks.size)
+        assertEquals(19, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }

@@ -958,6 +958,9 @@ private fun CodexEnemyDossierDetail(
                                 color = TextPrimary,
                                 fontWeight = FontWeight.SemiBold,
                             )
+                            rewardDef.suitFormId?.let { suitId ->
+                                CodexSuitRewardPreviewRow(suitFormId = suitId)
+                            }
                             Button(
                                 onClick = { onClaimProfileReward(rewardDef.rewardKey) },
                                 enabled = rewardClaimable,
@@ -1341,6 +1344,9 @@ private fun CodexFactionsTab(
                         style = MaterialTheme.typography.labelSmall,
                         color = MorphinGold,
                     )
+                    reward.suitFormId?.let { suitId ->
+                        CodexSuitRewardPreviewRow(suitFormId = suitId)
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1531,6 +1537,9 @@ private fun CodexMilestonesTab(
                         color = DragonEmerald,
                         fontWeight = FontWeight.Bold,
                     )
+                    milestone.suitFormId?.let { suitId ->
+                        CodexSuitRewardPreviewRow(suitFormId = suitId)
+                    }
 
                     Button(
                         onClick = { onClaimReward(milestone.rewardKey) },
@@ -1629,7 +1638,66 @@ private fun ActiveFilterRemovableChip(
     }
 }
 
+@Composable
+private fun CodexSuitRewardPreviewRow(suitFormId: String) {
+    val suit = com.example.model.BattlePassCatalog.getSuitForm(suitFormId) ?: return
+    val rangerDef = com.example.model.GameCatalog.getRanger(suit.rangerId)
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, suit.trimAccent.copy(alpha = 0.75f)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("codex_suit_preview_$suitFormId"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, suit.primaryAccent.copy(alpha = 0.75f)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.size(48.dp),
+            ) {
+                com.example.ui.hd2d.Hd2dRangerSpritePreview(
+                    rangerId = suit.rangerId,
+                    rangerName = suit.name,
+                    fallbackDef = rangerDef,
+                    suitFormId = suit.id,
+                    interactiveTapFlourish = false,
+                    showPedestal = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "ALT SUIT: ${suit.name}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MorphinGold,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = "${rangerDef?.name ?: suit.rangerId} • ${suit.statSummary()}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+            }
+        }
+    }
+}
+
 private fun formatCodexRewardText(reward: CodexRewardDef): String = buildList {
+    reward.suitFormId?.let { suitId ->
+        val suitName = com.example.model.BattlePassCatalog.getSuitForm(suitId)?.name ?: suitId
+        add("Alt Suit: $suitName")
+    }
     if (reward.coins > 0) add("${reward.coins} Coins")
     if (reward.crystals > 0) add("${reward.crystals} Crystals")
     if (reward.upgradeCores > 0) add("${reward.upgradeCores} Cores")

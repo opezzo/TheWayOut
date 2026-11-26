@@ -59,6 +59,7 @@ enum class Hd2dHelmetStyle {
     CENTURION_VISOR,
     NINJA_WATER_DOLPHIN,
     NINJA_THUNDER_CRIMSON_BEETLE,
+    ZEO_AURIC,
 }
 
 enum class Hd2dChestStyle {
@@ -130,6 +131,7 @@ enum class Hd2dWeaponStyle {
     HAWK_BLASTER,
     SONIC_FIN,
     CRIMSON_BLASTER,
+    SWORD_OF_AURIC,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -771,6 +773,20 @@ object Hd2dRangerRegistry {
                 bloomAccent = MorphinGold,
             ),
         ),
+        "zeo_auric" to Hd2dRangerVisualSpec(
+            rangerId = "zeo_auric",
+            helmetStyle = Hd2dHelmetStyle.ZEO_AURIC,
+            chestStyle = Hd2dChestStyle.ZEO_KING_SHIELD,
+            capeStyle = Hd2dCapeStyle.SOLARIS_CAPE,
+            weaponStyle = Hd2dWeaponStyle.SWORD_OF_AURIC,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1D4ED8),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFFB91C1C),
+                weaponGlow = Color(0xFFFFE082),
+                bloomAccent = MorphinGold,
+            ),
+        ),
         "mmpr_pink" to Hd2dRangerVisualSpec(
             rangerId = "mmpr_pink",
             helmetStyle = Hd2dHelmetStyle.MMPR_PTERA,
@@ -1153,6 +1169,240 @@ object Hd2dRangerRegistry {
                 bloomAccent = MorphinGold,
             ).copy(
                 visorGlint = Color(0xFFFFD54F),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_dino_red_super" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFD50000),
+                trimColor = Color.White,
+                visorColor = Color(0xFF120C14),
+                weaponGlow = Color(0xFFFFAB40),
+                bloomAccent = RangerCrimson,
+            ).copy(
+                visorGlint = Color(0xFFFFD54F),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_dino_yellow_super" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFFFC107),
+                trimColor = Color.White,
+                visorColor = Color(0xFF1A1408),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ).copy(
+                visorGlint = Color.White,
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_dino_white_super" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFF8FAFC),
+                trimColor = Color(0xFF1E1B24),
+                visorColor = Color(0xFF280B10),
+                weaponGlow = RangerCrimson,
+                bloomAccent = MorphinGold,
+            ).copy(
+                visorGlint = Color(0xFFFF8A80),
+                trimHighlight = MorphinGold,
+            ),
+        )
+        "suit_mmpr_blue_metallic" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1E88E5),
+                trimColor = Color(0xFFE3F2FD),
+                visorColor = Color(0xFF0A192F),
+                weaponGlow = CyberCyan,
+                bloomAccent = Color(0xFF64B5F6),
+            ).copy(
+                highlight = Color(0xFFBBDEFB),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mmpr_pink_metallic" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC407A),
+                trimColor = Color(0xFFFCE4EC),
+                visorColor = Color(0xFF26091A),
+                weaponGlow = Color(0xFFFF80AB),
+                bloomAccent = Color(0xFFF48FB1),
+            ).copy(
+                highlight = Color(0xFFF8BBD0),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mmpr_white_metallic" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            hasWhiteTigerTrim = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFF4F7FB),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF111827),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color.White,
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mmpr_ninjor_battle" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFC62828),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF1C0A0A),
+                weaponGlow = MorphinGold,
+                bloomAccent = RangerCrimson,
+            ).copy(
+                visorGlint = Color(0xFFFFD54F),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_spd_red_swat" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFB71C1C),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF0A1A24),
+                weaponGlow = CyberCyan,
+                bloomAccent = RangerCrimson,
+            ).copy(
+                visorGlint = CyberCyan,
+            ),
+        )
+        "suit_spd_blue_swat" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF0D47A1),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF071929),
+                weaponGlow = CyberCyan,
+                bloomAccent = RangerBlue,
+            ).copy(
+                visorGlint = CyberCyan,
+            ),
+        )
+        "suit_spd_green_swat" -> base.copy(
+            suitFormId = suitFormId,
+            hasSwatTacticalVest = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1B5E20),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF08211C),
+                weaponGlow = Color(0xFF69F0AE),
+                bloomAccent = DragonEmerald,
+            ).copy(
+                visorGlint = CyberCyan,
+            ),
+        )
+        "suit_mystic_green_legend" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF15803D),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF071A12),
+                weaponGlow = MorphinGold,
+                bloomAccent = DragonEmerald,
+            ).copy(
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mystic_blue_legend" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1D4ED8),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF09142A),
+                weaponGlow = CyberCyan,
+                bloomAccent = MorphinGold,
+            ).copy(
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mystic_red_legend" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFB91C1C),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF1F0A0A),
+                weaponGlow = Color(0xFFFFD54F),
+                bloomAccent = MorphinGold,
+            ).copy(
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_turbo_yellow_overdrive" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEAB308),
+                trimColor = Color.White,
+                visorColor = Color(0xFF1E1605),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFEF08A),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_ninja_navy_plate" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1E3A8A),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0B142C),
+                weaponGlow = CyberCyan,
+                bloomAccent = MorphinGold,
+            ).copy(
+                visorGlint = CyberCyan,
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_in_space_red_astro" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFC62828),
+                trimColor = CyberCyan,
+                visorColor = Color(0xFF091526),
+                weaponGlow = CyberCyan,
+                bloomAccent = RangerCrimson,
+            ).copy(
+                highlight = Color(0xFFFFCDD2),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_in_space_silver_megavoyager" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFE2E8F0),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0F172A),
+                weaponGlow = MorphinGold,
+                bloomAccent = CyberCyan,
+            ).copy(
+                highlight = Color.White,
                 trimHighlight = Color.White,
             ),
         )
