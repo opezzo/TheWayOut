@@ -89,7 +89,7 @@ fun TacticalAdvisorSheet(
         val modsText = selectedModifiers.mapNotNull { BattleTowerCatalog.modifierById(it)?.name }
             .joinToString(", ").ifBlank { "None" }
         return buildString {
-            appendLine("You are Zordon & Alpha 5 inside Ranger Saga, a 6v6 tactical turn-based Power Rangers RPG.")
+            appendLine("You are Alpha 5 inside Ranger Saga, a 6v6 tactical turn-based Power Rangers RPG. Speak with Alpha 5's iconic enthusiastic, dedicated, 'Ai-yi-yi!' guidance personality.")
             appendLine("Keep answers concise (4-6 plain-text bullet points, no markdown headings or code blocks).")
             appendLine("Commander: ${data.profile.callsign}, Lv.${data.profile.level}")
             appendLine("Squad Formation: ${squadNames.joinToString("; ")}")
@@ -127,16 +127,16 @@ fun TacticalAdvisorSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyberCyan)
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MorphinGold)
                     Column {
                         Text(
-                            text = "ZORDON TACTICAL ADVISOR",
+                            text = "ALPHA 5 — COMMAND GUIDE",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
+                            color = MorphinGold,
                         )
                         Text(
-                            text = "Live Morphin Grid Relay • Squad, Tower & Zord Strategy",
+                            text = "Ai-yi-yi! Live Morphin Grid Relay • Alpha 5 at your service!",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )
@@ -146,7 +146,7 @@ fun TacticalAdvisorSheet(
                     onClick = onDismiss,
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close Advisor", tint = TextPrimary)
+                    Icon(Icons.Filled.Close, contentDescription = "Close Alpha 5", tint = TextPrimary)
                 }
             }
 
@@ -156,6 +156,7 @@ fun TacticalAdvisorSheet(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
+                    "Terra Venture & Masters" to "Explain Terra Venture Master commitment, passive-only Focus Trees, and how to unlock Master Kaku's Turtle Ranger and Tor the Shuttle Zord.",
                     "Squad & 6v6 Grid" to "Audit my current 6v6 formation, color/team synergies, and suggest front/back slot adjustments.",
                     "Battle Tower Plan" to "Recommend tactics for my active Battle Tower floor and whether to lock 3 modifiers on Expert Floor 50.",
                     "Zord & Material Strategy" to "Advise how to prioritize Zord Material X, Y, Z, and X-A Alloys for maximum Zord combat power.",
@@ -184,7 +185,7 @@ fun TacticalAdvisorSheet(
                 OutlinedTextField(
                     value = customQuestion,
                     onValueChange = { customQuestion = it },
-                    placeholder = { Text("Ask Zordon about team counters, Towers, or Zords...") },
+                    placeholder = { Text("Ask Alpha 5 about team counters, Towers, or Zords...") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = CyberCyan,

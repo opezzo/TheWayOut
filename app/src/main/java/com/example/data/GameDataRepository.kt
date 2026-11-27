@@ -186,6 +186,29 @@ interface GameDataRepository {
         favoriteRangerId: String,
     ): Result<Unit>
 
+    suspend fun commitMaster(
+        profile: PlayerProfile,
+        masterId: String,
+    ): Result<String>
+
+    suspend fun completeMasterChallenge(
+        profile: PlayerProfile,
+        masterId: String,
+        challengeId: String,
+    ): Result<String>
+
+    suspend fun selectMasterFocusNode(
+        profile: PlayerProfile,
+        masterId: String,
+        nodeId: String,
+    ): Result<String>
+
+    suspend fun claimMasterReward(
+        profile: PlayerProfile,
+        masterId: String,
+        rewardId: String,
+    ): Result<String>
+
     suspend fun unlockOrUpgradeZord(
         profile: PlayerProfile,
         owned: OwnedZord,

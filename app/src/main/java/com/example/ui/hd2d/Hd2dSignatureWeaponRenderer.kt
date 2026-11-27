@@ -93,6 +93,8 @@ object Hd2dSignatureWeaponRegistry {
         "turbo_yellow" to Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
         "turbo_pink" to Hd2dWeaponStyle.TURBO_WIND_FIRE,
         "turbo_blue_centurion" to Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+        // Terra Venture Master Council Chosen
+        "ranger_turtle" to Hd2dWeaponStyle.HERMES_SHIELD,
     )
 
     fun hasExplicitSprite(rangerId: String): Boolean = rangerToStyle.containsKey(rangerId)
@@ -754,23 +756,25 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.AQUITIAN_LASER -> {
-            // Blue Aquitar Ranger Aquitian Laser: cobalt-white pressurized Aquitian sidearm
-            p(3, 7, 13, 6, outline)
-            p(4, 8, 8, 3, cobalt)
-            p(5, 8, 6, 1, ivory)
-            p(12, 8, 3, 3, cyan)
-            p(5, 13, 3, 4, outline)
-            p(6, 13, 2, 3, obsidian)
+            // Blue Aquitar Ranger Aquitian Ninja Star: 4-point silver-gold shuriken with cyan ring
+            p(8, 2, 4, 16, outline)
+            p(2, 8, 16, 4, outline)
+            p(9, 3, 2, 14, steelBright)
+            p(3, 9, 14, 2, steelBright)
+            p(7, 7, 6, 6, outline)
+            p(8, 8, 4, 4, cyan)
+            p(9, 9, 2, 2, obsidian)
         }
 
         Hd2dWeaponStyle.AQUITIAN_BEAR_GAUNTLET -> {
-            // Yellow Aquitar Ranger Aquitian Laser: yellow-white prism blaster pistol
-            p(3, 7, 13, 6, outline)
-            p(4, 8, 8, 3, yellow)
-            p(5, 8, 6, 1, ivory)
-            p(12, 8, 3, 3, goldBright)
-            p(5, 13, 3, 4, outline)
-            p(6, 13, 2, 3, obsidian)
+            // Yellow Aquitar Ranger Aquitian Ninja Star: 4-point silver-gold shuriken with gold ring
+            p(8, 2, 4, 16, outline)
+            p(2, 8, 16, 4, outline)
+            p(9, 3, 2, 14, steelBright)
+            p(3, 9, 14, 2, steelBright)
+            p(7, 7, 6, 6, outline)
+            p(8, 8, 4, 4, goldBright)
+            p(9, 9, 2, 2, obsidian)
         }
 
         Hd2dWeaponStyle.AQUITIAN_FROG_KUNAI -> {
@@ -896,6 +900,27 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(2, 13, 3, 4, outline)
             p(3, 14, 1, 2, obsidian)
             p(4, 15, 2, 2, goldBright)
+        }
+
+        Hd2dWeaponStyle.HERMES_SHIELD -> {
+            // Hermes Sacred Carapace Shield: Hexagonal emerald-gold tortoise aegis with central ruby Qi core
+            p(3, 4, 14, 12, outline)
+            p(4, 5, 12, 10, Color(0xFF0F5A38))
+            p(5, 6, 10, 8, Color(0xFF1E824C))
+            // Hexagonal gold border rim
+            p(4, 5, 12, 1, Color(0xFFD4AF37))
+            p(4, 14, 12, 1, Color(0xFFD4AF37))
+            p(4, 6, 1, 8, Color(0xFFD4AF37))
+            p(15, 6, 1, 8, Color(0xFFD4AF37))
+            // Champagne gold cross-ribs
+            p(7, 5, 1, 10, Color(0xFFF3E5AB))
+            p(12, 5, 1, 10, Color(0xFFF3E5AB))
+            p(4, 9, 12, 2, Color(0xFFF3E5AB))
+            // Central Qi ruby core
+            p(8, 8, 4, 4, Color(0xFFDC143C))
+            p(9, 9, 2, 2, Color.White)
+            // Grip bracket on back/edge
+            p(2, 8, 2, 4, steelBright)
         }
     }
 

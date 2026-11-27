@@ -241,6 +241,17 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.19f,
             accentColor = MorphinGold,
         ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_tor_shuttle",
+            designatedRangerId = "ranger_turtle",
+            passiveName = "Master Kaku's Tectonic Bastion Link",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Carrier Fortress Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = Color(0xFF0F5A38),
+        ),
     )
 
     private val byZordId: Map<String, ZordRangerPartnershipDef> = allPartnerships.associateBy { it.zordId }

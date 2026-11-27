@@ -673,6 +673,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
+        // Original Master Kaku Chosen: Turtle Ranger -> Sentinel/Vanguard (+Defense & +Attack)
+        "ranger_turtle" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.VANGUARD,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.ATTACK,
+        ),
     )
 
     /**
@@ -821,6 +828,13 @@ object ArchetypeCatalog {
             secondary = CombatArchetype.MARKSMAN,
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        // Tor the Shuttle Zord: Sentinel/Engineer -> +Defense (Colossal armored carapace) & +HP (Carrier fortress bulk)
+        "zord_tor_shuttle" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.ENGINEER,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.HP,
         ),
     )
 

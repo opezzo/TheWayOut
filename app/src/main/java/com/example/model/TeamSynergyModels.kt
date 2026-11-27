@@ -1333,11 +1333,13 @@ object ZordSynergyCatalog {
         "zord_navy_beetle" to listOf("ninja_navy"),
         "zord_samurai_star" to listOf("ninja_green"),
         AuricConquerorRules.GIANT_ZORD_ID to listOf(AuricConquerorRules.RANGER_ID),
+        "zord_tor_shuttle" to listOf("ranger_turtle"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
+        "zord_tor_shuttle" -> 84
         "zord_white_falcon" -> 104
         "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102

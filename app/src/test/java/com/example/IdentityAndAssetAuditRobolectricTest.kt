@@ -81,7 +81,7 @@ class IdentityAndAssetAuditRobolectricTest {
         assertEquals("Blue Aquitar Ranger", GameCatalog.getRanger("alien_blue")!!.name)
         assertEquals("Yellow Aquitar Ranger", GameCatalog.getRanger("alien_yellow")!!.name)
         assertEquals("Black Aquitar Ranger", GameCatalog.getRanger("alien_black")!!.name)
-        val allowedAquitarWeapons = setOf("Aquitian Saber", "Aquitian Laser", "Aquitian Fist")
+        val allowedAquitarWeapons = setOf("Aquitian Saber", "Aquitian Ninja Star", "Aquitian Fist")
         listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black").forEach { id ->
             val weaponName = SignatureWeaponCatalog.weaponFor(id).name
             assertTrue("Unexpected Alien weapon name $weaponName for $id", weaponName in allowedAquitarWeapons)
@@ -212,7 +212,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(16, locked.size)
+        assertEquals(22, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {

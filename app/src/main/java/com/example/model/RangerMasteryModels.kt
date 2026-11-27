@@ -1421,6 +1421,36 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.24f,
             ),
         ),
+        "ranger_turtle" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_ranger_turtle_50",
+                rangerId = "ranger_turtle",
+                unlockLevel = 50,
+                name = "Hermes Jade Carapace Ward",
+                tagline = "Master Kaku Disciple",
+                description = "Enters combat protected by Hermes Aegis Shield, +16% DEF, and +12 Start EP.",
+                mechanic = UniqueAbilityMechanic.OPENING_SHIELD,
+                accentColor = Color(0xFF0F5A38),
+                defBonusPct = 0.16f,
+                startEpBonus = 12,
+                grantOpeningShield = true,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_ranger_turtle_100",
+                rangerId = "ranger_turtle",
+                unlockLevel = 100,
+                name = "Grandmaster Qi Tortoise Bastion",
+                tagline = "Tectonic Vanguard Apex",
+                description = "Regenerates +10 EP/turn, fortifies HP by +20% and DEF by +18%, and empowers counter-strikes with +22% damage.",
+                mechanic = UniqueAbilityMechanic.TEAM_AURA_ATK,
+                accentColor = Color(0xFFD4AF37),
+                hpBonusPct = 0.20f,
+                defBonusPct = 0.18f,
+                atkBonusPct = 0.14f,
+                turnEpRegen = 10,
+                bonusDamagePct = 0.22f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {

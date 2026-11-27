@@ -170,6 +170,7 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.AQUITIAN_BEAR_GAUNTLET,
             Hd2dWeaponStyle.WOLF_MORPHER_CLAW,
             Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
+            Hd2dWeaponStyle.HERMES_SHIELD,
             -> SIGNATURE_UNIQUE
 
             null -> SIGNATURE_UNIQUE

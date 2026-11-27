@@ -12,12 +12,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.example.ui.theme.SteelSurface
+import com.example.ui.theme.BorderSteel
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
@@ -248,6 +258,9 @@ fun CodexRangersTab(
                 .weight(1f)
                 .testTag("codex_rangers_list"),
         ) {
+            item {
+                CodexRangerGemsInventoryCard(data)
+            }
             items(filtered, key = { it.id }) { ranger ->
                 val owned = ownedById[ranger.id]
                 val unlocked = owned?.unlocked == true
@@ -262,6 +275,159 @@ fun CodexRangersTab(
                         expandedRangerId = if (expanded) null else ranger.id
                     },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodexRangerGemsInventoryCard(
+    data: GameDashboardData,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var filterMode by remember { mutableStateOf("ALL") }
+
+    val allRangers = remember { GameCatalog.rangers }
+    val ownedMap = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
+    val totalGems = remember(data.rangers) {
+        data.rangers.sumOf { it.shards }
+    }
+
+    val displayedRangers = remember(allRangers, ownedMap, filterMode) {
+        allRangers.filter { r ->
+            val owned = ownedMap[r.id]
+            val unlocked = owned?.unlocked == true
+            val shards = owned?.shards ?: 0L
+            when (filterMode) {
+                "READY" -> !unlocked && shards >= r.unlockShards
+                "OWNED" -> unlocked
+                "LOCKED" -> !unlocked
+                else -> true
+            }
+        }
+    }
+
+    ArcadePixelPanel(
+        borderColor = ArcadeNeonCyan,
+        backgroundColor = ArcadePanelDeep,
+        onClick = { expanded = !expanded },
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("codex_ranger_gems_inventory_card"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Diamond,
+                        contentDescription = null,
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "RANGER GEMS INVENTORY",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcadeNeonCyan,
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ArcadePixelBadge(
+                        text = "$totalGems TOTAL GEMS",
+                        accent = ArcadeNeonGold,
+                        fontSize = 9.sp,
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = ArcadeNeonCyan,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            if (expanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf("ALL" to "All", "READY" to "Ready", "OWNED" to "Owned", "LOCKED" to "Locked").forEach { (mode, label) ->
+                        val sel = filterMode == mode
+                        Surface(
+                            onClick = { filterMode = mode },
+                            color = if (sel) ArcadeNeonCyan.copy(alpha = 0.25f) else SteelSurface,
+                            border = BorderStroke(1.dp, if (sel) ArcadeNeonCyan else BorderSteel),
+                            shape = RoundedCornerShape(4.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sel) ArcadeNeonCyan else TextSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    displayedRangers.take(24).forEach { r ->
+                        val owned = ownedMap[r.id]
+                        val unlocked = owned?.unlocked == true
+                        val shards = owned?.shards ?: 0L
+                        val ready = !unlocked && shards >= r.unlockShards
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(SteelSurface.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(r.color),
+                                )
+                                Text(
+                                    text = r.name,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                )
+                            }
+                            Text(
+                                text = if (ready) "$shards/${r.unlockShards} (READY!)" else if (unlocked) "$shards Gems held" else "$shards/${r.unlockShards} Gems",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (ready) ArcadeNeonEmerald else if (unlocked) MorphinGold else TextSecondary,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

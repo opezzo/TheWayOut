@@ -230,7 +230,8 @@ object OptionBRangerChibiRenderer {
     private fun isMmprSuit(spec: Hd2dRangerVisualSpec): Boolean =
         spec.chestStyle == Hd2dChestStyle.MMPR_DIAMOND ||
             spec.chestStyle == Hd2dChestStyle.DRAGON_SHIELD ||
-            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD ||
+            spec.chestStyle == Hd2dChestStyle.TURTLE_CARAPACE_SHIELD
 
     private fun hasSkirt(spec: Hd2dRangerVisualSpec): Boolean =
         spec.rangerId in setOf(
@@ -318,12 +319,14 @@ object OptionBRangerChibiRenderer {
         val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
         val cuffPatternCol = when {
             zeoGold -> OPTION_B_GOLD_MID
-            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD -> OPTION_B_GOLD_MID
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD ||
+                spec.chestStyle == Hd2dChestStyle.TURTLE_CARAPACE_SHIELD -> OPTION_B_GOLD_MID
             else -> pal.base
         }
         val cuffTrimHi = when {
             zeoGold -> OPTION_B_GOLD_HI
-            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD -> OPTION_B_GOLD_HI
+            spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD ||
+                spec.chestStyle == Hd2dChestStyle.TURTLE_CARAPACE_SHIELD -> OPTION_B_GOLD_HI
             else -> pal.highlight
         }
 
@@ -469,6 +472,22 @@ object OptionBRangerChibiRenderer {
                 layer.drawLine(cx - 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
                 layer.drawLine(cx + 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
                 layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.TURTLE_CARAPACE_SHIELD -> {
+                // White Ranger armored vest redesigned in Tor's dark emerald-charcoal + gleaming gold trim & tortoise medallion
+                val shieldXs = intArrayOf(cx - 17, cx + 17, cx + 13, cx, cx - 13)
+                val shieldYs = intArrayOf(topY + 1, topY + 1, chestY + 2, chestY + 8, chestY + 2)
+                layer.fillPolygon(shieldXs, shieldYs, 0xFF162722.toInt())
+                // Broad gold pauldrons & armored vest trim
+                layer.drawLine(cx - 16, topY + 2, cx + 16, topY + 2, OPTION_B_GOLD_HI, 2)
+                layer.drawLine(cx - 14, topY + 4, cx - 10, chestY + 1, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx + 14, topY + 4, cx + 10, chestY + 1, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx - 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
+                layer.drawLine(cx + 12, chestY + 2, cx, chestY + 8, OPTION_B_GOLD_MID, 2)
+                // Central circular gold & emerald tortoise emblem medallion
+                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 4.5f, 4.5f, OPTION_B_GOLD_MID)
+                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 2.8f, 2.8f, 0xFF16794B.toInt())
+                layer.fillDiamond(cx, chestY, 2, 2, OPTION_B_GOLD_HI)
             }
             Hd2dChestStyle.SAMURAI_SHIELD -> {
                 val shieldXs = intArrayOf(cx - 16, cx + 16, cx + 12, cx, cx - 12)
@@ -862,6 +881,24 @@ object OptionBRangerChibiRenderer {
                 layer.fillDiamond(ox(4f), oy(-10f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), RangerCrimson.toArgb())
                 layer.drawLine(ox(-17f), oy(0f), ox(-11f), oy(2f), OPTION_B_INK_ARGB, 2)
                 layer.drawLine(ox(-16f), oy(5f), ox(-10f), oy(6f), OPTION_B_INK_ARGB, 2)
+            }
+            Hd2dHelmetStyle.TURTLE_CARAPACE -> {
+                // Sculpted hexagonal tortoise carapace dome plates + golden brow crown + crimson ruby core
+                layer.drawLine(ox(-11f), oy(-14f), ox(12f), oy(-14f), OPTION_B_GOLD_MID, 1)
+                layer.drawLine(ox(-3f), oy(-19f), ox(-6f), oy(-10f), OPTION_B_GOLD_MID, 1)
+                layer.drawLine(ox(9f), oy(-19f), ox(11f), oy(-10f), OPTION_B_GOLD_MID, 1)
+                // Sweeping golden brow band (White Ranger silhouette transformed into Turtle crest)
+                layer.fillPolygon(
+                    intArrayOf(ox(-18f), ox(4f), ox(18f), ox(17f), ox(4f), ox(-17f)),
+                    intArrayOf(oy(-9f), oy(-6f), oy(-9f), oy(-5f), oy(-2f), oy(-5f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.drawLine(ox(-16f), oy(-8f), ox(4f), oy(-5f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(4f), oy(-5f), ox(16f), oy(-8f), OPTION_B_GOLD_HI, 1)
+                // Central diamond golden crest housing faceted crimson ruby gem
+                layer.fillDiamond(ox(5f), oy(-7f), (4.5f * sx).roundToInt().coerceAtLeast(3), (5.5f * sy).roundToInt().coerceAtLeast(3), OPTION_B_GOLD_HI)
+                layer.fillDiamond(ox(5f), oy(-7f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.4f * sy).roundToInt().coerceAtLeast(2), 0xFFD32F2F.toInt())
+                layer.setPx(ox(4f), oy(-8f), 0xFFFFCDD2.toInt())
             }
             Hd2dHelmetStyle.CENTURION_VISOR -> {
                 // Iconic Red & Cyan Police Siren Beacons on forehead!

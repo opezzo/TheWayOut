@@ -671,6 +671,8 @@ object RangerNineStatCatalog {
         "turbo_pink" to CombatStats(hp = 915, speed = 114, accuracy = 116, attack = 104, defense = 82, rangedAttack = 162, rangedDefense = 96, specialAttack = 132, specialDefense = 96),
         // Blue Centurion (Turbo): Armored intergalactic law enforcer + Senturion Synergizer blaster/baton — fortress DEF/R.DEF/HP & strong Ranged ATK.
         "turbo_blue_centurion" to CombatStats(hp = 1080, speed = 96, accuracy = 112, attack = 144, defense = 114, rangedAttack = 158, rangedDefense = 114, specialAttack = 132, specialDefense = 104),
+        // Original Turtle Ranger (Master Kaku Protege): Tectonic Vanguard wielding Hermes Shield — elite HP/DEF/S.DEF fortress with disciplined Qi martial strikes.
+        "ranger_turtle" to CombatStats(hp = 1135, speed = 96, accuracy = 108, attack = 152, defense = 122, rangedAttack = 118, rangedDefense = 116, specialAttack = 146, specialDefense = 118),
     )
 
     fun baseStatsFor(rangerId: String): CombatStats {
@@ -725,6 +727,8 @@ object ZordNineStatCatalog {
         "zord_samurai_star" to CombatStats(hp = 3240, speed = 112, accuracy = 112, attack = 332, defense = 172, rangedAttack = 338, rangedDefense = 176, specialAttack = 340, specialDefense = 178),
         // Auric the Conqueror (Giant Megazord-Scale Form): Ancient Tiki Guardian at Megazord scale — balanced with peer Megazords (high DEF/HP/Special ATK, deliberate ancient speed).
         "zord_auric_giant" to CombatStats(hp = 3540, speed = 88, accuracy = 106, attack = 336, defense = 194, rangedAttack = 268, rangedDefense = 186, specialAttack = 344, specialDefense = 192),
+        // Tor the Shuttle Zord (Master Kaku Exclusive Carrier Zord): Colossal tortoise bastion — supreme HP/DEF/R.DEF fortress with twin shoulder cannons.
+        "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
 
         // Established Rank-100 Combinations (strictly preserved — NO new unapproved combos!)
         "combo_mega_dragonzord" to CombatStats(hp = 4350, speed = 102, accuracy = 114, attack = 425, defense = 228, rangedAttack = 435, rangedDefense = 222, specialAttack = 445, specialDefense = 226),

@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(42, report.totalRangersAudited)
+        assertEquals(43, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(42 * 11, report.totalSequencesBuilt)
+        assertEquals(43 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -60,15 +60,15 @@ class RangerAnimationSystemTest {
     @Test
     fun everyRangerHasUniqueVictoryChoreographyAndRichPersonalityDiversity() {
         val report = RangerAnimationCatalog.auditAllRangers()
-        // Every single one of the 42 Rangers has a unique named victory choreography!
+        // Every single one of the 43 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            42,
+            43,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)
         assertTrue(
-            "Expected at least 35 distinct personality combinations across 42 Rangers, got ${report.uniquePersonalitySignatures}",
+            "Expected at least 35 distinct personality combinations across 43 Rangers, got ${report.uniquePersonalitySignatures}",
             report.uniquePersonalitySignatures >= 35,
         )
     }
@@ -310,6 +310,12 @@ class RangerAnimationSystemTest {
             "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "b1c774e8ab2bebdb1fe5b88fe4c86ad0"),
             "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "63e563b4f689c4803cafe62c6a38daa2"),
             "zeo_auric" to Triple("wpn_zeo_auric", "gallery/zeo_auric/option_b.png", "bbfcc0539c6f2aefb7b57c5435c1d310"),
+            "ranger_turtle" to Triple("wpn_turtle_hermes", "gallery/ranger_turtle/option_b.png", "09fd9a56dd1de2fa44fc8c702697ca6f"),
+            "alien_white" to Triple("wpn_alien_white", "gallery/alien_white/option_b.png", "f9da9f39855c9c26716abf4f7cde724d"),
+            "alien_red" to Triple("wpn_alien_red", "gallery/alien_red/option_b.png", "6ea1f9bd804cc20a0e0fb7d6f89284c6"),
+            "alien_blue" to Triple("wpn_alien_blue", "gallery/alien_blue/option_b.png", "d2979e8c883bd1c82af11691acbca794"),
+            "alien_yellow" to Triple("wpn_alien_yellow", "gallery/alien_yellow/option_b.png", "8d402e7f47b60ff0745947cae9b9edcb"),
+            "alien_black" to Triple("wpn_alien_black", "gallery/alien_black/option_b.png", "b9c944de85afc9aa5aa3ab0fe97512e3"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -393,7 +399,7 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, battleModeSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(16, pipelineReport.lockedBaseRangers)
+        assertEquals(22, pipelineReport.lockedBaseRangers)
         assertEquals(2, pipelineReport.lockedSuitFormPngs)
         assertEquals(5, pipelineReport.lockedZordPngs)
 

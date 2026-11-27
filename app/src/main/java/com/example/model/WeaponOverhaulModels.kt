@@ -425,6 +425,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_turbo_blue_centurion", "turbo_blue_centurion", "Centurion Law Matrix", 5, 3, 14, MoveStyle.RANGED, MoveRange.RANGED_COLUMN, 1.54f, 2,
             enemyEpDrain = 20, teamBarrierPercent = 0.15f, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2,
             description = "2-hit enforcement wave draining 20 column EP and granting allies 15% Barrier & Grid Shield (2t)."),
+        WeaponActiveAbilityDef("wa_turtle_hermes", "ranger_turtle", "Hermes Aegis Deflection", 5, 3, 12, MoveStyle.SUPPORT, MoveRange.ALLY_ALL, 0f, 1,
+            teamBarrierPercent = 0.22f, teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2, cleanseTeamDebuffs = true,
+            description = "Raises the sacred Hermes shield: grants 22% Barrier, DEF Up (2t), and cleanses squad debuffs."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -829,6 +832,12 @@ object WeaponOverhaulCatalog {
             teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 3, enemyEpDrain = 35,
             primaryColor = Color(0xFF0284C7), secondaryColor = MorphinGold,
             description = "4-hit Synergizer orbital decree draining 35 enemy EP, stunning foes (1t), and raising 24% Barrier + Grid Shield (3t)."),
+        RangerUltimateDef("ult_ranger_turtle", "ranger_turtle", "Hermes Tectonic Sanctuary",
+            "IMMOVABLE AS THE SACRED CARAPACE!", UltimateRole.SANCTUARY, UltimateCinematicStyle.EMERALD_DRAGON_STORM,
+            MoveRange.ALL_ENEMIES, 2.75f, 4, StatusEffectType.ARMOR_BREAK, 3, teamHealPercent = 0.24f, teamBarrierPercent = 0.30f,
+            teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 3, cleanseTeamDebuffs = true,
+            primaryColor = Color(0xFF0F5A38), secondaryColor = Color(0xFFD4AF37),
+            description = "Channels Master Kaku's Heavenly Qi through Hermes: shatters enemy armor (3t), heals squad 24% HP, cleanses debuffs, and raises a 30% Jade Carapace Barrier + DEF Up (3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

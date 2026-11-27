@@ -351,8 +351,8 @@ fun Hd2dRangerSpritePreview(
             },
     ) {
         val cx = size.width * 0.50f
-        val cy = size.height * 0.54f
-        val scale = (min(size.width, size.height) / 100f).coerceIn(0.45f, 2.05f)
+        val cy = size.height * 0.52f
+        val scale = (min(size.width, size.height) / 112f).coerceIn(0.45f, 6.0f)
 
         if (showPedestal) {
             drawOval(

@@ -733,6 +733,20 @@ object RangerAnimationCatalog {
             energyMotif = RangerEnergyMotif.CYBER_GRID,
             rhythmScale = 1.10f,
         ),
+
+        // --- TERRA VENTURE MASTER KAKU CHOSEN ---
+        "ranger_turtle" to RangerPersonalityAnimProfile(
+            rangerId = "ranger_turtle",
+            idleStance = RangerIdleStance.POWER_BRACE,
+            idleFlourish = RangerIdleFlourish.MORPHER_PULSE,
+            selectionFlourish = RangerSelectionFlourish.MARTIAL_KATA,
+            movementStyle = RangerMovementStyle.HEAVY_STOMP,
+            attackPosture = RangerAttackPosture.HEAVY_SLAM,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.GUARD_STANCE,
+            victoryChoreographyName = "Hermes Carapace Bastion Salute",
+            energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
+            rhythmScale = 1.06f,
+        ),
     )
 
     private val cachedSheets: MutableMap<String, RangerSpriteSheetSpec> = mutableMapOf()

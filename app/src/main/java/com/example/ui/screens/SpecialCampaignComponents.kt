@@ -249,73 +249,88 @@ fun CharacterEventCampaignCard(
                     }
                 }
 
-                // Bottom Overlay: Event Title + Base Unlock Status Pill + Star Progress
-                Column(
+                // Bottom Overlay: Featured Sprite Icon + Event Title + Base Unlock Status Pill + Star Progress
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = campaign.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    if (featuredRanger != null) {
+                        RangerPortraitThumbnail(
+                            rangerId = featuredRanger.id,
+                            rangerName = featuredRanger.name,
+                            accentColor = event.accentColor,
+                            size = 56.dp,
+                            suitFormId = data.profile.equippedSuits[featuredRanger.id],
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Surface(
-                            color = if (isUnlocked) SuccessGreen.copy(alpha = 0.24f) else MorphinGold.copy(alpha = 0.24f),
-                            border = BorderStroke(1.dp, if (isUnlocked) SuccessGreen else MorphinGold),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.weight(1f, fill = false),
+                        Text(
+                            text = campaign.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            Surface(
+                                color = if (isUnlocked) SuccessGreen.copy(alpha = 0.24f) else MorphinGold.copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, if (isUnlocked) SuccessGreen else MorphinGold),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f, fill = false),
                             ) {
-                                Icon(
-                                    imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = if (isUnlocked) SuccessGreen else MorphinGold,
-                                    modifier = Modifier.size(13.dp),
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = if (isUnlocked) SuccessGreen else MorphinGold,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = if (isUnlocked) {
+                                            "BASE CHARACTER UNLOCKED"
+                                        } else {
+                                            "CLEAR $finalMissionCode • BASE UNLOCK (LV.${unlockSpec.level} • ${unlockSpec.stars}★)"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isUnlocked) SuccessGreen else MorphinGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(6.dp))
+
+                            Surface(
+                                color = CommandDeck.copy(alpha = 0.92f),
+                                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
                                 Text(
-                                    text = if (isUnlocked) {
-                                        "BASE CHARACTER UNLOCKED"
-                                    } else {
-                                        "CLEAR $finalMissionCode • BASE UNLOCK (LV.${unlockSpec.level} • ${unlockSpec.stars}★)"
-                                    },
+                                    text = "$earnedStars/${campaign.maxStars}★ • $clearedStages/${campaign.missions.size}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (isUnlocked) SuccessGreen else MorphinGold,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
-                        }
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        Surface(
-                            color = CommandDeck.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
-                            Text(
-                                text = "$earnedStars/${campaign.maxStars}★ • $clearedStages/${campaign.missions.size}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
                         }
                     }
                 }
@@ -920,7 +935,7 @@ private fun SpecialCampaignStageBriefing(
 }
 
 @Composable
-private fun SpecialCampaignChestTile(
+fun SpecialCampaignChestTile(
     chest: ChapterStarChestDef,
     earnedStars: Int,
     isClaimed: Boolean,

@@ -1362,6 +1362,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.SPIRAL_VORTEX,
         GridPowerVfxStyle.LUNAR_PHALANX,
         GridPowerVfxStyle.CENTURION_DECREE,
+        GridPowerVfxStyle.TURTLE_JADE_FORTRESS,
         -> VfxElementType.NONE
     }
 

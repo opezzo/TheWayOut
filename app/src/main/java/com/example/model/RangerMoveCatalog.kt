@@ -14,7 +14,7 @@ object RangerMoveCatalog {
 
     fun gemColorFor(rangerId: String): GemColor = when (rangerId) {
         "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "alien_red", "turbo_red", "turbo_pink" -> GemColor.RED
-        "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green" -> GemColor.GREEN
+        "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow" -> GemColor.YELLOW
         "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple" -> GemColor.BLACK
@@ -552,8 +552,8 @@ object RangerMoveCatalog {
         ),
 
         "alien_blue" to listOf(
-            coreMove("alien_blue", 0, "Aquitian Laser Jet", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 1.00f, hitCount = 2,
-                description = "2-hit pressurized Aquitian Laser bolts reaching any tile (+22 EP)."),
+            coreMove("alien_blue", 0, "Aquitian Ninja Star Toss", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 1.00f, hitCount = 2,
+                description = "2-hit spinning Aquitian Ninja Stars reaching any tile (+22 EP)."),
             coreMove("alien_blue", 1, "Aquitar Pulse Suppressor", MoveStyle.RANGED, MoveRange.RANGED_ROW, 20, 0, 1.46f, hitCount = 2,
                 statusEffect = StatusEffectType.ENERGY_DISRUPTION, statusDuration = 2, enemyEpDrain = 15,
                 description = "2-hit hydro-static wave draining 15 EP & disrupting energy along a lane (2t)."),
@@ -564,16 +564,16 @@ object RangerMoveCatalog {
         ),
 
         "alien_yellow" to listOf(
-            coreMove("alien_yellow", 0, "Aquitian Laser Shot", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,
+            coreMove("alien_yellow", 0, "Aquitian Ninja Star Volley", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,
                 critBonusPct = 8,
-                description = "2-hit refracted Aquitian Laser bolts targeting any grid tile (+20 EP)."),
+                description = "2-hit razor Aquitian Ninja Stars targeting any grid tile (+20 EP)."),
             coreMove("alien_yellow", 1, "Refraction Snipe", MoveStyle.RANGED, MoveRange.RANGED_ANY, 20, 0, 1.66f, hitCount = 2,
                 statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, critBonusPct = 14,
-                description = "2-hit pinpoint prism beam cracking any target's armor (2t, +14% Crit)."),
+                description = "2-hit pinpoint star throw cracking any target's armor (2t, +14% Crit)."),
             gridPower("alien_yellow", "Solar Prism Lance", MoveStyle.RANGED, MoveRange.RANGED_ROW, 35, 2.34f, hitCount = 3,
                 vfxStyle = GridPowerVfxStyle.PRISM_LANCE, statusEffect = StatusEffectType.ACCURACY_DOWN, statusDuration = 2,
                 armorIgnorePct = 0.24f, critBonusPct = 15,
-                description = "Grid Power: 3-hit focused Aquitian prism beam cutting through a lane with 24% Armor Ignore & Accuracy Down (2t)."),
+                description = "Grid Power: 3-hit focused Aquitian shuriken storm cutting through a lane with 24% Armor Ignore & Accuracy Down (2t)."),
         ),
 
         "alien_black" to listOf(
@@ -701,6 +701,17 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.CENTURION_DECREE, statusEffect = StatusEffectType.WEAKEN, statusDuration = 2,
                 enemyEpDrain = 20, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2,
                 description = "Grid Power: 3-hit orbital siren lockdown draining 20 enemy EP, weakening all foes (2t), and raising squad Grid Shield (2t)."),
+        ),
+
+        "ranger_turtle" to listOf(
+            coreMove("ranger_turtle", 0, "Tortoise Palm Strike", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 18, 1.00f, hitCount = 1,
+                description = "Disciplined martial palm strike focusing earth chi (+18 Morphin EP)."),
+            coreMove("ranger_turtle", 1, "Hermes Shield Cleave", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 20, 0, 1.60f, hitCount = 1,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2,
+                description = "Sweeping bash with the sacred Hermes shield that shatters target armor (2t)."),
+            gridPower("ranger_turtle", "Tectonic Jade Fortress", MoveStyle.SUPPORT, MoveRange.ALL_ENEMIES, 40, 2.10f, hitCount = 1,
+                vfxStyle = GridPowerVfxStyle.TURTLE_JADE_FORTRESS, teamBarrierPercent = 0.25f, teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2,
+                description = "Grid Power: Unleashes seismic jade shockwave while creating a 25% Jade Barrier and DEF Up (2t) for the squad."),
         ),
     )
 

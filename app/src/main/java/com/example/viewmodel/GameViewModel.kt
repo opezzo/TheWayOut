@@ -616,6 +616,69 @@ class GameViewModel(
         }
     }
 
+    fun equipFavoriteRanger(rangerId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        updateProfileCustomization(
+            titleId = data.profile.equippedTitleId,
+            plateId = data.profile.equippedPlateId,
+            favoriteRangerId = rangerId,
+        )
+    }
+
+    fun equipTitle(titleId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        updateProfileCustomization(
+            titleId = titleId,
+            plateId = data.profile.equippedPlateId,
+            favoriteRangerId = data.profile.favoriteRangerId,
+        )
+    }
+
+    fun equipPlate(plateId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        updateProfileCustomization(
+            titleId = data.profile.equippedTitleId,
+            plateId = plateId,
+            favoriteRangerId = data.profile.favoriteRangerId,
+        )
+    }
+
+    fun commitMaster(masterId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.commitMaster(data.profile, masterId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not commit to Master" }
+        }
+    }
+
+    fun completeMasterChallenge(masterId: String, challengeId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.completeMasterChallenge(data.profile, masterId, challengeId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not complete challenge" }
+        }
+    }
+
+    fun selectMasterFocusNode(masterId: String, nodeId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.selectMasterFocusNode(data.profile, masterId, nodeId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not select focus node" }
+        }
+    }
+
+    fun claimMasterReward(masterId: String, rewardId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimMasterReward(data.profile, masterId, rewardId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim reward" }
+        }
+    }
+
     fun equipCosmetics(zordCosmeticId: String, abilityVfxId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {

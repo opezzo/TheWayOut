@@ -226,7 +226,7 @@ fun BattleTowerScreen(
                         ) {
                             Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("GRID ADVISOR", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                            Text("ALPHA 5", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                         }
                     }
                 }

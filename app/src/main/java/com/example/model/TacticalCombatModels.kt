@@ -225,6 +225,7 @@ enum class GridPowerVfxStyle(val label: String) {
     DUNE_OVERDRIVE("Dune Overdrive"),
     SLIPSTREAM_GALE("Slipstream Gale"),
     CENTURION_DECREE("Centurion Decree"),
+    TURTLE_JADE_FORTRESS("Tectonic Jade Fortress"),
 }
 
 /**

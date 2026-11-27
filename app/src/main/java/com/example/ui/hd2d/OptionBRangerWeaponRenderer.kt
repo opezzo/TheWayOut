@@ -5,6 +5,7 @@ import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerCrimson
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -142,6 +143,44 @@ internal fun drawOptionBSignatureWeaponLayer(
             layer.setPx(px - 1, py, crimsonMid)
             layer.setPx(px + 1, py, crimsonMid)
             if (isAttacking) drawPixelSlashSmear(layer, handX, handY, swordAngle, 52f, goldHi, OPTION_B_WHITE_HI)
+        }
+
+        // --- HERMES SHIELD (Master Kaku's sacred tortoise carapace aegis — Saba-tier prestige) ---
+        weaponStyle == Hd2dWeaponStyle.HERMES_SHIELD -> {
+            val shieldCenterX = handX.toFloat() + 1f
+            val shieldCenterY = handY.toFloat() - 5f
+            val rxOuter = 13.5f
+            val ryOuter = 18.0f
+            val xsInk = IntArray(6) { i -> (shieldCenterX + rxOuter * cos(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            val ysInk = IntArray(6) { i -> (shieldCenterY + ryOuter * sin(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            layer.fillPolygon(xsInk, ysInk, OPTION_B_INK_ARGB)
+
+            val xsGold = IntArray(6) { i -> (shieldCenterX + (rxOuter - 1.5f) * cos(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            val ysGold = IntArray(6) { i -> (shieldCenterY + (ryOuter - 1.5f) * sin(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            layer.fillPolygon(xsGold, ysGold, goldMid)
+            // Bright beveled upper-left gold sheen
+            layer.drawLine(xsGold[4], ysGold[4], xsGold[5], ysGold[5], goldHi, 2)
+            layer.drawLine(xsGold[3], ysGold[3], xsGold[4], ysGold[4], goldHi, 2)
+
+            val xsShell = IntArray(6) { i -> (shieldCenterX + (rxOuter - 4.2f) * cos(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            val ysShell = IntArray(6) { i -> (shieldCenterY + (ryOuter - 4.2f) * sin(i * PI / 3.0 + PI / 6.0)).roundToInt() }
+            layer.fillPolygon(xsShell, ysShell, 0xFF0F5A38.toInt())
+            // Segmented tortoise carapace gold ribs
+            for (i in 0 until 6) {
+                layer.drawLine(shieldCenterX.roundToInt(), shieldCenterY.roundToInt(), xsShell[i], ysShell[i], goldMid, 1)
+            }
+            // Four riveted brushed-silver corner brackets (matching Tor / Hermes design)
+            for (i in intArrayOf(0, 2, 3, 5)) {
+                layer.fillEllipse(xsGold[i].toFloat(), ysGold[i].toFloat(), 2.2f, 2.2f, steelHi)
+            }
+            // Central raised gold bezel + faceted crimson ruby Qi core
+            layer.fillDiamond(shieldCenterX.roundToInt(), shieldCenterY.roundToInt(), 5, 7, goldHi)
+            layer.fillDiamond(shieldCenterX.roundToInt(), shieldCenterY.roundToInt(), 3, 5, crimsonMid)
+            layer.setPx(shieldCenterX.roundToInt() - 1, shieldCenterY.roundToInt() - 1, 0xFFFFCDD2.toInt())
+
+            if (isAttacking) {
+                drawPixelSlashSmear(layer, handX, handY, swordAngle, 44f, 0xFF69F0AE.toInt(), goldHi)
+            }
         }
 
         // --- 4. BLASTERS, LASERS, CANNONS & BOWS ---

@@ -60,6 +60,7 @@ enum class Hd2dHelmetStyle {
     NINJA_WATER_DOLPHIN,
     NINJA_THUNDER_CRIMSON_BEETLE,
     ZEO_AURIC,
+    TURTLE_CARAPACE,
 }
 
 enum class Hd2dChestStyle {
@@ -79,6 +80,7 @@ enum class Hd2dChestStyle {
     AQUITIAN_SHINOBI,
     JUNGLE_WOLF_GI,
     ZEO_KING_SHIELD,
+    TURTLE_CARAPACE_SHIELD,
 }
 
 enum class Hd2dCapeStyle {
@@ -132,6 +134,7 @@ enum class Hd2dWeaponStyle {
     SONIC_FIN,
     CRIMSON_BLASTER,
     SWORD_OF_AURIC,
+    HERMES_SHIELD,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -884,6 +887,20 @@ object Hd2dRangerRegistry {
                 visorColor = Color(0xFF0A192F),
                 weaponGlow = CyberCyan,
                 bloomAccent = CyberCyan,
+            ),
+        ),
+        "ranger_turtle" to Hd2dRangerVisualSpec(
+            rangerId = "ranger_turtle",
+            helmetStyle = Hd2dHelmetStyle.TURTLE_CARAPACE,
+            chestStyle = Hd2dChestStyle.TURTLE_CARAPACE_SHIELD,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.HERMES_SHIELD,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF0F5A38),
+                trimColor = Color(0xFFD4AF37),
+                visorColor = Color(0xFF101820),
+                weaponGlow = Color(0xFF69F0AE),
+                bloomAccent = Color(0xFF0F5A38),
             ),
         ),
     )
