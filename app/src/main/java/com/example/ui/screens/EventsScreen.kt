@@ -34,7 +34,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -113,46 +118,6 @@ fun EventsScreen(
             )
         }
 
-        // 2. Active Character Unlock Campaigns Header
-        item(key = "active_events_section_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Stars,
-                        contentDescription = null,
-                        tint = MorphinGold,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "ACTIVE CHARACTER CAMPAIGNS",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MorphinGold,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Text(
-                        text = "${events.size} LIVE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyberCyan,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-
         // 3. All Character Unlock Event Campaigns (In Space Silver, Ninjor, MMPR Pink & Future Campaigns)
         items(events, key = { it.id }) { event ->
             CharacterEventCampaignCard(
@@ -161,48 +126,7 @@ fun EventsScreen(
                 onLaunchMission = onLaunchMission,
                 onClaimChapterChest = onClaimChapterChest,
                 onClaimAllChapterChests = onClaimAllChapterChests,
-                defaultExpanded = true,
             )
-        }
-
-        // 3B. Active Zord Unlock Campaigns Header & Cards (White Falconzord)
-        item(key = "active_zord_events_section_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = DragonEmerald,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "ACTIVE ZORD UNLOCK EVENTS",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = DragonEmerald,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Text(
-                        text = "${zordEvents.size} ZORD EVENT",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MorphinGold,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
         }
 
         items(zordEvents, key = { it.id }) { zordEvent ->
@@ -632,6 +556,8 @@ fun ZordEventCampaignCard(
     }
     val maxStars = event.stages.size * 3
 
+    var expanded by remember { mutableStateOf(false) }
+
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
         border = BorderStroke(
@@ -692,18 +618,52 @@ fun ZordEventCampaignCard(
                         )
                     }
 
-                    Surface(
-                        color = if (isZordUnlocked) SuccessGreen.copy(alpha = 0.25f) else CommandDeck.copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, if (isZordUnlocked) SuccessGreen else MorphinGold),
-                        shape = RoundedCornerShape(8.dp),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = if (isZordUnlocked) "ZORD UNLOCKED • ${ownedZord?.stars ?: 1}★ P${ownedZord?.prestigeLevel ?: 0}" else "DIRECT UNLOCK ON STAGE 3",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isZordUnlocked) SuccessGreen else MorphinGold,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
+                        Surface(
+                            color = if (isZordUnlocked) SuccessGreen.copy(alpha = 0.25f) else CommandDeck.copy(alpha = 0.9f),
+                            border = BorderStroke(1.dp, if (isZordUnlocked) SuccessGreen else MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = if (isZordUnlocked) "ZORD UNLOCKED • ${ownedZord?.stars ?: 1}★ P${ownedZord?.prestigeLevel ?: 0}" else "DIRECT UNLOCK ON STAGE 3",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isZordUnlocked) SuccessGreen else MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.84f),
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { expanded = !expanded },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("zord_event_campaign_toggle_${event.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(
+                                    text = if (expanded) "HIDE" else "OPEN",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Icon(
+                                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    contentDescription = if (expanded) "Collapse zord event" else "Expand zord event",
+                                    tint = CyberCyan,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     }
                 }
 

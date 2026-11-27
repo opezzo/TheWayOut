@@ -100,7 +100,7 @@ fun CharacterEventCampaignCard(
     onLaunchMission: (MissionDef) -> Unit,
     onClaimChapterChest: (String) -> Unit,
     onClaimAllChapterChests: (String) -> Unit = {},
-    defaultExpanded: Boolean = true,
+    defaultExpanded: Boolean = false,
 ) {
     val campaign = event.chapter
     val missionStars = data.profile.missionStars
@@ -138,7 +138,7 @@ fun CharacterEventCampaignCard(
         }.let { idx -> if (idx >= 0) idx else campaign.missions.lastIndex }
     }
     var selectedStageIndex by remember(initialStageIndex) { mutableIntStateOf(initialStageIndex) }
-    var expanded by remember { mutableStateOf(defaultExpanded || !isUnlocked || hasClaimableChest) }
+    var expanded by remember { mutableStateOf(defaultExpanded) }
 
     val selectedMission = campaign.missions.getOrElse(selectedStageIndex) { campaign.missions.first() }
     val selectedMissionStars = CampaignCatalog.earnedStarsForMission(selectedMission.id, missionStars)
