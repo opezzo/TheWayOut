@@ -76,15 +76,12 @@ import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.ExpeditionHubScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MorphinLoadingScreen
-import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RangerDetailScreen
 import com.example.ui.screens.RosterScreen
 import com.example.ui.screens.TacticalAdvisorSheet
 import com.example.ui.screens.TerraVentureScreen
 import com.example.ui.screens.TitleScreen
 import com.example.ui.screens.customization.FavoriteRangerSelectionScreen
-import com.example.ui.screens.customization.PlayerPlateSelectionScreen
-import com.example.ui.screens.customization.PlayerTitleSelectionScreen
 import com.example.ui.state.ActivityDomain
 import com.example.ui.state.UiMenuScope
 import com.example.ui.theme.ObsidianVoid
@@ -127,19 +124,10 @@ data object LeaderboardRoute : AppDestination
 data object PassRoute : AppDestination
 
 @Serializable
-data object ProfileRoute : AppDestination
-
-@Serializable
 data object TerraVentureRoute : AppDestination
 
 @Serializable
 data object FavoriteRangerSelectionRoute : AppDestination
-
-@Serializable
-data object PlayerTitleSelectionRoute : AppDestination
-
-@Serializable
-data object PlayerPlateSelectionRoute : AppDestination
 
 @Serializable
 data object CodexRoute : AppDestination
@@ -399,12 +387,8 @@ private fun RangerSagaShell(
                 (item.route == RosterRoute && currentDestination?.hasRoute(RangerDetailRoute::class) == true) ||
                 (item.route == ClansRoute && currentDestination?.hasRoute(LeaderboardRoute::class) == true) ||
                 (item.route == CommandRoute && currentDestination?.hasRoute(PassRoute::class) == true) ||
-                (item.route == TerraVentureRoute && (
-                    currentDestination?.hasRoute(ProfileRoute::class) == true ||
-                    currentDestination?.hasRoute(FavoriteRangerSelectionRoute::class) == true ||
-                    currentDestination?.hasRoute(PlayerTitleSelectionRoute::class) == true ||
-                    currentDestination?.hasRoute(PlayerPlateSelectionRoute::class) == true
-                ))
+                (item.route == TerraVentureRoute &&
+                    currentDestination?.hasRoute(FavoriteRangerSelectionRoute::class) == true)
             CommandNavItem(
                 tag = item.tag,
                 label = item.label,
@@ -536,16 +520,14 @@ private fun RangerSagaShell(
                                                     }
                                                     "advisor" -> showAdvisorSheet = true
                                                     "favorite_ranger_select" -> navController.navigate(FavoriteRangerSelectionRoute) { launchSingleTop = true }
-                                                    "player_title_select" -> navController.navigate(PlayerTitleSelectionRoute) { launchSingleTop = true }
-                                                    "player_plate_select" -> navController.navigate(PlayerPlateSelectionRoute) { launchSingleTop = true }
                                                     "profile", "terra_venture" -> navigateToTopLevel(TerraVentureRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
                                                     "codex" -> navController.navigate(CodexRoute) { launchSingleTop = true }
                                                 }
                                             },
                                             onSelectFavoriteRanger = { navController.navigate(FavoriteRangerSelectionRoute) { launchSingleTop = true } },
-                                            onSelectPlayerTitle = { navController.navigate(PlayerTitleSelectionRoute) { launchSingleTop = true } },
-                                            onSelectPlayerPlate = { navController.navigate(PlayerPlateSelectionRoute) { launchSingleTop = true } },
+                                            onEquipTitle = viewModel::equipTitle,
+                                            onEquipPlate = viewModel::equipPlate,
                                         )
                                     }
                                     composable<RosterRoute> {
@@ -702,37 +684,10 @@ private fun RangerSagaShell(
                                             onClaimReward = viewModel::claimMasterReward,
                                         )
                                     }
-                                    composable<ProfileRoute> {
-                                        DisposableEffect(Unit) {
-                                            viewModel.onEngageActivity(ActivityDomain.PROFILE_CUSTOMIZATION)
-                                            onDispose { }
-                                        }
-                                        TerraVentureScreen(
-                                            data = data,
-                                            onCommitMaster = viewModel::commitMaster,
-                                            onCompleteChallenge = viewModel::completeMasterChallenge,
-                                            onSelectFocusNode = viewModel::selectMasterFocusNode,
-                                            onClaimReward = viewModel::claimMasterReward,
-                                        )
-                                    }
                                     composable<FavoriteRangerSelectionRoute> {
                                         FavoriteRangerSelectionScreen(
                                             data = data,
                                             onEquipFavoriteRanger = viewModel::equipFavoriteRanger,
-                                            onNavigateBack = { navController.popBackStack() },
-                                        )
-                                    }
-                                    composable<PlayerTitleSelectionRoute> {
-                                        PlayerTitleSelectionScreen(
-                                            data = data,
-                                            onEquipTitle = viewModel::equipTitle,
-                                            onNavigateBack = { navController.popBackStack() },
-                                        )
-                                    }
-                                    composable<PlayerPlateSelectionRoute> {
-                                        PlayerPlateSelectionScreen(
-                                            data = data,
-                                            onEquipPlate = viewModel::equipPlate,
                                             onNavigateBack = { navController.popBackStack() },
                                         )
                                     }

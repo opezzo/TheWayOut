@@ -30,6 +30,7 @@ enum class PlatePatternStyle {
     DELTA_SCANNER,
     SOLARIS_RUNES,
     MORPHIN_CROWN,
+    THUNDER_BEETLE,
 }
 
 data class ProfilePlateDef(
@@ -421,7 +422,7 @@ object ProfileCatalog {
             gradientEnd = Color(0xFF0A1D4D),
             borderColor = Color(0xFF991B1B),
             accentColor = MorphinGold,
-            pattern = PlatePatternStyle.TEMPLE_SCROLL,
+            pattern = PlatePatternStyle.THUNDER_BEETLE,
             isUnlocked = { it.hasThunderBrothers },
         ),
         ProfilePlateDef(

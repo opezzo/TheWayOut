@@ -1,20 +1,27 @@
 package com.example.ui.components
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.example.model.PlatePatternStyle
 import com.example.model.ProfilePlateDef
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Reusable procedural plate pattern drawing for the Command Centerpiece,
- * the Player Plate Selection Screen, and Terra Venture.
+ * Reusable animated procedural plate pattern drawing for the Command Centerpiece
+ * (taking full advantage of the open right and bottom-right stage), the Player Plate
+ * Pop-Up Dialog, and compact swatches.
  */
 fun DrawScope.drawProfilePlatePattern(
     plate: ProfilePlateDef,
@@ -23,100 +30,414 @@ fun DrawScope.drawProfilePlatePattern(
     val w = size.width
     val h = size.height
     val accent = plate.accentColor
-    val pulseAlpha = 0.85f + 0.15f * sin(animationPhase * 2f * PI.toFloat())
+    val border = plate.borderColor
+    val twoPi = 2f * PI.toFloat()
+    val pulse = 0.72f + 0.28f * sin(animationPhase * twoPi)
+    val isSwatch = w < 200f || h < 120f
+    val emblemCenter = Offset(w * 0.80f, h * 0.72f)
+    val emblemRadius = min(w, h) * (if (isSwatch) 0.34f else 0.25f)
+
+    // Universal subtle corner energy flare in the open bottom-right space
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                accent.copy(alpha = 0.22f * pulse),
+                border.copy(alpha = 0.12f * pulse),
+                Color.Transparent,
+            ),
+            center = emblemCenter,
+            radius = emblemRadius * 2.2f,
+        ),
+        radius = emblemRadius * 2.2f,
+        center = emblemCenter,
+    )
 
     when (plate.pattern) {
         PlatePatternStyle.COMMAND_GRID -> {
-            val step = 28f
+            val step = if (isSwatch) 14f else 28f
             val shift = (animationPhase * step) % step
             var x = shift
             while (x < w) {
-                drawLine(accent.copy(alpha = 0.08f * pulseAlpha), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                drawLine(accent.copy(alpha = 0.09f * pulse), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
                 x += step
             }
             var y = 0f
             while (y < h) {
-                drawLine(accent.copy(alpha = 0.08f * pulseAlpha), Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                drawLine(accent.copy(alpha = 0.09f * pulse), Offset(0f, y), Offset(w, y), strokeWidth = 1f)
                 y += step
             }
+            // Sweeping horizontal telemetry scanline
+            val scanY = h * ((animationPhase * 1.2f) % 1f)
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Transparent, accent.copy(alpha = 0.42f), Color.White.copy(alpha = 0.35f), Color.Transparent),
+                ),
+                start = Offset(w * 0.25f, scanY),
+                end = Offset(w, scanY),
+                strokeWidth = if (isSwatch) 1.4f else 2.2f,
+            )
+            // Rotating hexagonal command node in bottom-right
+            drawHexCrest(
+                center = emblemCenter,
+                radius = emblemRadius,
+                rotationDeg = animationPhase * 60f,
+                color = accent.copy(alpha = 0.38f * pulse),
+                strokeWidth = if (isSwatch) 1.4f else 2.2f,
+            )
+            drawHexCrest(
+                center = emblemCenter,
+                radius = emblemRadius * 0.62f,
+                rotationDeg = -animationPhase * 90f,
+                color = border.copy(alpha = 0.45f * pulse),
+                strokeWidth = if (isSwatch) 1.0f else 1.8f,
+            )
+            drawOrbitingMotes(emblemCenter, emblemRadius * 1.25f, animationPhase, 4, accent, Color.White, isSwatch)
         }
+
         PlatePatternStyle.TYRANNO_FLAME -> {
+            // Dynamic sweeping jagged Morphin lightning bolt on the right stage
+            val jitter = sin(animationPhase * twoPi * 3f) * (w * 0.012f)
             val bolt = Path().apply {
-                moveTo(w * 0.72f, 0f)
-                lineTo(w * 0.60f, h * 0.52f)
-                lineTo(w * 0.72f, h * 0.52f)
-                lineTo(w * 0.56f, h)
-                lineTo(w * 0.84f, h * 0.44f)
-                lineTo(w * 0.72f, h * 0.44f)
+                moveTo(w * 0.78f + jitter, 0f)
+                lineTo(w * 0.64f - jitter, h * 0.50f)
+                lineTo(w * 0.76f, h * 0.50f)
+                lineTo(w * 0.60f + jitter, h)
+                lineTo(w * 0.90f - jitter, h * 0.42f)
+                lineTo(w * 0.78f, h * 0.42f)
                 close()
             }
-            drawPath(bolt, color = accent.copy(alpha = 0.16f * pulseAlpha))
+            drawPath(bolt, color = accent.copy(alpha = 0.22f * pulse))
+            drawPath(bolt, color = Color.White.copy(alpha = 0.14f * pulse), style = Stroke(if (isSwatch) 1f else 1.8f))
+
+            // Animated rising flame crests along bottom-right
+            for (i in 0 until 5) {
+                val t = (animationPhase * 1.3f + i * 0.20f) % 1f
+                val fx = w * (0.58f + i * 0.085f)
+                val flameH = h * (0.16f + 0.18f * sin(t * PI.toFloat()))
+                val flame = Path().apply {
+                    moveTo(fx - w * 0.03f, h)
+                    quadraticTo(fx - w * 0.01f, h - flameH * 0.6f, fx + sin((animationPhase + i) * twoPi) * 6f, h - flameH)
+                    quadraticTo(fx + w * 0.02f, h - flameH * 0.5f, fx + w * 0.035f, h)
+                    close()
+                }
+                drawPath(
+                    flame,
+                    color = (if (i % 2 == 0) accent else border).copy(alpha = (0.34f * sin(t * PI.toFloat())).coerceAtLeast(0.08f)),
+                )
+            }
+            drawRisingSparks(
+                originX = w * 0.54f,
+                spanX = w * 0.44f,
+                h = h,
+                phase = animationPhase,
+                count = if (isSwatch) 4 else 8,
+                primary = accent,
+                secondary = Color.White,
+                isSwatch = isSwatch,
+            )
         }
+
         PlatePatternStyle.DRAGON_SCALES -> {
-            for (row in 0..3) {
-                for (col in 0..6) {
-                    val cx = col * 58f + if (row % 2 == 1) 29f else 0f
-                    val cy = row * 38f
+            val colStep = if (isSwatch) 18f else 54f
+            val rowStep = if (isSwatch) 13f else 36f
+            val waveX = w * ((animationPhase * 1.4f) - 0.2f)
+            val cols = (w / colStep).toInt() + 2
+            val rows = (h / rowStep).toInt() + 2
+            for (row in 0..rows) {
+                for (col in 0..cols) {
+                    val cx = col * colStep + if (row % 2 == 1) colStep * 0.5f else 0f
+                    val cy = row * rowStep
+                    val distFactor = (1f - kotlin.math.abs(cx - waveX) / (w * 0.35f)).coerceIn(0f, 1f)
+                    val alpha = (0.09f + 0.22f * distFactor) * pulse
                     drawCircle(
-                        accent.copy(alpha = 0.10f * pulseAlpha),
-                        radius = 22f + 2f * sin((animationPhase + col) * PI.toFloat()),
+                        color = accent.copy(alpha = alpha),
+                        radius = (colStep * 0.40f) + distFactor * (if (isSwatch) 1f else 2.5f),
                         center = Offset(cx, cy),
-                        style = Stroke(2f),
+                        style = Stroke(if (isSwatch) 1.0f else 1.8f),
                     )
                 }
             }
+            // Armored Dragon Shield chevron crest in bottom-right
+            val crest = Path().apply {
+                moveTo(emblemCenter.x, emblemCenter.y - emblemRadius * 0.9f)
+                lineTo(emblemCenter.x + emblemRadius * 0.85f, emblemCenter.y - emblemRadius * 0.2f)
+                lineTo(emblemCenter.x + emblemRadius * 0.55f, emblemCenter.y + emblemRadius * 0.8f)
+                lineTo(emblemCenter.x, emblemCenter.y + emblemRadius * 1.05f)
+                lineTo(emblemCenter.x - emblemRadius * 0.55f, emblemCenter.y + emblemRadius * 0.8f)
+                lineTo(emblemCenter.x - emblemRadius * 0.85f, emblemCenter.y - emblemRadius * 0.2f)
+                close()
+            }
+            drawPath(crest, color = border.copy(alpha = 0.20f * pulse))
+            drawPath(crest, color = accent.copy(alpha = 0.44f * pulse), style = Stroke(if (isSwatch) 1.2f else 2.2f, join = StrokeJoin.Round))
+            drawRisingSparks(w * 0.56f, w * 0.40f, h, animationPhase, if (isSwatch) 3 else 7, accent, border, isSwatch)
         }
+
         PlatePatternStyle.ASTRO_STARS -> {
-            val stars = listOf(0.14f to 0.22f, 0.34f to 0.72f, 0.52f to 0.18f, 0.74f to 0.65f, 0.88f to 0.26f, 0.65f to 0.82f)
-            stars.forEachIndexed { idx, (fx, fy) ->
-                val starPulse = 0.5f + 0.5f * sin((animationPhase * 4f + idx).toFloat())
-                drawCircle(
-                    Color.White.copy(alpha = (0.28f + 0.30f * starPulse) * pulseAlpha),
-                    radius = if (idx % 2 == 0) 2.8f else 1.8f,
-                    center = Offset(w * fx, h * fy),
-                )
-            }
-            drawCircle(
-                accent.copy(alpha = 0.16f * pulseAlpha),
-                radius = h * 0.62f,
-                center = Offset(w * 0.86f, h * 0.3f),
-                style = Stroke(3f),
-            )
-        }
-        PlatePatternStyle.TEMPLE_SCROLL -> {
-            drawRect(accent.copy(alpha = 0.10f * pulseAlpha), topLeft = Offset(w * 0.04f, h * 0.10f), size = Size(w * 0.92f, h * 0.80f), style = Stroke(2f))
-            drawLine(accent.copy(alpha = 0.16f * pulseAlpha), Offset(0f, h * 0.5f), Offset(w, h * 0.5f), strokeWidth = 1.5f)
-        }
-        PlatePatternStyle.DELTA_SCANNER -> {
-            for (i in 0..5) {
-                val x = w * (0.55f + i * 0.08f)
-                drawLine(accent.copy(alpha = 0.14f * pulseAlpha), Offset(x, 0f), Offset(x - 36f, h), strokeWidth = 4f)
-            }
-        }
-        PlatePatternStyle.SOLARIS_RUNES -> {
-            val center = Offset(w * 0.82f, h * 0.5f)
-            val r = h * 0.44f
-            drawCircle(accent.copy(alpha = 0.18f * pulseAlpha), radius = r, center = center, style = Stroke(2.2f))
-            val rot = animationPhase * 2f * PI.toFloat()
-            for (i in 0 until 6) {
-                val a = i * (PI / 3.0) + rot * 0.1f
+            // Warp speed parallax streaks toward the right
+            for (i in 0 until (if (isSwatch) 4 else 8)) {
+                val t = (animationPhase * 1.5f + i * 0.13f) % 1f
+                val y = h * (0.12f + (i * 0.11f) % 0.82f)
+                val xStart = w * (0.35f + t * 0.65f)
+                val len = w * (0.06f + (i % 3) * 0.04f)
                 drawLine(
-                    accent.copy(alpha = 0.16f * pulseAlpha),
-                    center,
-                    Offset(center.x + cos(a).toFloat() * r, center.y + sin(a).toFloat() * r),
-                    strokeWidth = 1.6f,
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.45f * sin(t * PI.toFloat()))),
+                        startX = xStart - len,
+                        endX = xStart,
+                    ),
+                    start = Offset(xStart - len, y),
+                    end = Offset(xStart, y),
+                    strokeWidth = if (isSwatch) 1f else 1.8f,
+                    cap = StrokeCap.Round,
                 )
             }
+            // Rotating orbital planet rings in bottom-right
+            val orbitCenter = Offset(w * 0.82f, h * 0.68f)
+            drawCircle(
+                color = accent.copy(alpha = 0.26f * pulse),
+                radius = emblemRadius * 0.85f,
+                center = orbitCenter,
+                style = Stroke(if (isSwatch) 1.4f else 2.6f),
+            )
+            rotate(degrees = -18f + sin(animationPhase * twoPi) * 4f, pivot = orbitCenter) {
+                drawOval(
+                    color = Color.White.copy(alpha = 0.34f * pulse),
+                    topLeft = Offset(orbitCenter.x - emblemRadius * 1.45f, orbitCenter.y - emblemRadius * 0.34f),
+                    size = Size(emblemRadius * 2.9f, emblemRadius * 0.68f),
+                    style = Stroke(if (isSwatch) 1f else 1.8f),
+                )
+            }
+            val stars = listOf(0.14f to 0.22f, 0.34f to 0.72f, 0.54f to 0.18f, 0.72f to 0.62f, 0.88f to 0.24f, 0.64f to 0.84f, 0.92f to 0.80f)
+            stars.forEachIndexed { idx, (fx, fy) ->
+                val starPulse = 0.45f + 0.55f * sin((animationPhase * twoPi * 2f + idx).toFloat())
+                val c = Offset(w * fx, h * fy)
+                drawCircle(Color.White.copy(alpha = 0.55f * starPulse), radius = if (isSwatch) 1.4f else 2.5f, center = c)
+            }
+            drawOrbitingMotes(orbitCenter, emblemRadius * 1.35f, animationPhase, 3, Color.White, accent, isSwatch)
         }
+
+        PlatePatternStyle.TEMPLE_SCROLL -> {
+            // Double shinobi calligraphy frame
+            val padX = w * 0.035f
+            val padY = h * 0.085f
+            drawRoundRect(
+                color = accent.copy(alpha = 0.16f * pulse),
+                topLeft = Offset(padX, padY),
+                size = Size(w - padX * 2f, h - padY * 2f),
+                cornerRadius = CornerRadius(if (isSwatch) 4f else 10f),
+                style = Stroke(if (isSwatch) 1.2f else 2f),
+            )
+            // Rotating 4-blade Ninjor shuriken seal in open bottom-right
+            val sealCenter = Offset(w * 0.81f, h * 0.72f)
+            rotate(degrees = animationPhase * 180f, pivot = sealCenter) {
+                for (b in 0 until 4) {
+                    rotate(degrees = b * 90f, pivot = sealCenter) {
+                        val blade = Path().apply {
+                            moveTo(sealCenter.x, sealCenter.y - emblemRadius * 1.05f)
+                            lineTo(sealCenter.x + emblemRadius * 0.34f, sealCenter.y - emblemRadius * 0.22f)
+                            lineTo(sealCenter.x, sealCenter.y)
+                            lineTo(sealCenter.x - emblemRadius * 0.22f, sealCenter.y - emblemRadius * 0.34f)
+                            close()
+                        }
+                        drawPath(blade, color = accent.copy(alpha = 0.28f * pulse))
+                        drawPath(blade, color = border.copy(alpha = 0.40f * pulse), style = Stroke(if (isSwatch) 0.9f else 1.5f))
+                    }
+                }
+            }
+            drawCircle(accent.copy(alpha = 0.42f * pulse), radius = emblemRadius * 0.22f, center = sealCenter)
+            drawRisingSparks(w * 0.55f, w * 0.40f, h, animationPhase, if (isSwatch) 3 else 7, accent, border, isSwatch)
+        }
+
+        PlatePatternStyle.DELTA_SCANNER -> {
+            // Slanted kinetic patrol bars sweeping smoothly right
+            val barCount = 6
+            val shift = (animationPhase * 0.16f)
+            for (i in -1..barCount) {
+                val x = w * (0.48f + ((i * 0.09f + shift) % 0.63f))
+                drawLine(
+                    color = accent.copy(alpha = 0.14f * pulse),
+                    start = Offset(x, 0f),
+                    end = Offset(x - h * 0.34f, h),
+                    strokeWidth = if (isSwatch) 2.2f else 5.5f,
+                )
+            }
+            // Sweeping radar cone & holographic target reticle in bottom-right
+            val target = Offset(w * 0.81f, h * 0.71f)
+            drawCircle(accent.copy(alpha = 0.32f * pulse), radius = emblemRadius, center = target, style = Stroke(if (isSwatch) 1.2f else 2f))
+            drawCircle(border.copy(alpha = 0.42f * pulse), radius = emblemRadius * 0.58f, center = target, style = Stroke(if (isSwatch) 1f else 1.6f))
+            rotate(degrees = animationPhase * 360f, pivot = target) {
+                drawArc(
+                    color = Color.White.copy(alpha = 0.45f),
+                    startAngle = 0f,
+                    sweepAngle = 70f,
+                    useCenter = false,
+                    topLeft = Offset(target.x - emblemRadius * 1.18f, target.y - emblemRadius * 1.18f),
+                    size = Size(emblemRadius * 2.36f, emblemRadius * 2.36f),
+                    style = Stroke(if (isSwatch) 1.2f else 2.2f, cap = StrokeCap.Round),
+                )
+            }
+            drawLine(accent.copy(alpha = 0.40f), Offset(target.x - emblemRadius * 1.3f, target.y), Offset(target.x + emblemRadius * 1.3f, target.y), 1.4f)
+            drawLine(accent.copy(alpha = 0.40f), Offset(target.x, target.y - emblemRadius * 1.3f), Offset(target.x, target.y + emblemRadius * 1.3f), 1.4f)
+        }
+
+        PlatePatternStyle.SOLARIS_RUNES -> {
+            val center = Offset(w * 0.81f, h * 0.69f)
+            val r = emblemRadius * 1.15f
+            drawCircle(accent.copy(alpha = 0.28f * pulse), radius = r, center = center, style = Stroke(if (isSwatch) 1.3f else 2.4f))
+            drawCircle(border.copy(alpha = 0.34f * pulse), radius = r * 0.68f, center = center, style = Stroke(if (isSwatch) 1f else 1.8f))
+            val rot = animationPhase * 360f
+            rotate(degrees = rot * 0.25f, pivot = center) {
+                for (i in 0 until 8) {
+                    val a = i * (PI / 4.0)
+                    val inner = Offset(center.x + cos(a).toFloat() * (r * 0.38f), center.y + sin(a).toFloat() * (r * 0.38f))
+                    val outer = Offset(center.x + cos(a).toFloat() * (r * 1.18f), center.y + sin(a).toFloat() * (r * 1.18f))
+                    drawLine(accent.copy(alpha = 0.32f * pulse), inner, outer, strokeWidth = if (isSwatch) 1f else 1.9f)
+                    drawCircle(Color.White.copy(alpha = 0.45f * pulse), radius = if (isSwatch) 1.3f else 2.4f, center = outer)
+                }
+            }
+            drawOrbitingMotes(center, r * 1.3f, animationPhase, 5, accent, Color.White, isSwatch)
+        }
+
         PlatePatternStyle.MORPHIN_CROWN -> {
-            for (ring in 1..3) {
+            val center = Offset(w * 0.81f, h * 0.69f)
+            // Expanding Morphin shockwave rings
+            for (ring in 0..2) {
+                val waveT = (animationPhase + ring * 0.33f) % 1f
+                val ringR = emblemRadius * (0.45f + waveT * 1.45f)
+                val waveAlpha = (1f - waveT) * 0.38f
                 drawCircle(
-                    accent.copy(alpha = (0.14f / ring * 2f) * pulseAlpha),
-                    radius = h * (0.28f * ring) + 4f * sin(animationPhase * PI.toFloat()),
-                    center = Offset(w * 0.80f, h * 0.50f),
-                    style = Stroke(2.5f),
+                    color = accent.copy(alpha = waveAlpha),
+                    radius = ringR,
+                    center = center,
+                    style = Stroke(if (isSwatch) 1.2f else 2.4f),
                 )
             }
+            // Rotating 8-point Command Starburst / Power Coin crest
+            rotate(degrees = animationPhase * 120f, pivot = center) {
+                for (i in 0 until 8) {
+                    val angle = i * (PI / 4.0)
+                    val len = if (i % 2 == 0) emblemRadius * 1.05f else emblemRadius * 0.65f
+                    drawLine(
+                        color = accent.copy(alpha = 0.48f * pulse),
+                        start = center,
+                        end = Offset(center.x + cos(angle).toFloat() * len, center.y + sin(angle).toFloat() * len),
+                        strokeWidth = if (isSwatch) 1.3f else 2.4f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            drawCircle(Color.White.copy(alpha = 0.45f * pulse), radius = emblemRadius * 0.24f, center = center)
+            drawOrbitingMotes(center, emblemRadius * 1.35f, animationPhase, 6, accent, Color.White, isSwatch)
         }
+
+        PlatePatternStyle.THUNDER_BEETLE -> {
+            // Dual Crimson & Navy opposing voltage arcs converging into the Thunder Beetle Crest in bottom-right
+            val center = Offset(w * 0.80f, h * 0.69f)
+            val crimsonArc = Color(0xFFEF4444)
+            val navyArc = Color(0xFF38BDF8)
+
+            // Animated jagged lightning crackles across the right half
+            val j1 = sin(animationPhase * twoPi * 4f) * (h * 0.045f)
+            val j2 = cos(animationPhase * twoPi * 5f) * (h * 0.045f)
+            val topBolt = Path().apply {
+                moveTo(w * 0.46f, h * 0.14f)
+                lineTo(w * 0.62f, h * 0.32f + j1)
+                lineTo(w * 0.70f, h * 0.26f - j2)
+                lineTo(center.x, center.y)
+            }
+            drawPath(topBolt, color = crimsonArc.copy(alpha = 0.46f * pulse), style = Stroke(if (isSwatch) 1.3f else 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+            val botBolt = Path().apply {
+                moveTo(w * 0.50f, h * 0.94f)
+                lineTo(w * 0.64f, h * 0.80f - j1)
+                lineTo(w * 0.72f, h * 0.86f + j2)
+                lineTo(center.x, center.y)
+            }
+            drawPath(botBolt, color = navyArc.copy(alpha = 0.48f * pulse), style = Stroke(if (isSwatch) 1.3f else 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+            // Dual Beetle Horns Crest (Y-horn Crimson upper + curved Stag pincers Navy lower)
+            val r = emblemRadius * 0.95f
+            drawCircle(accent.copy(alpha = 0.34f * pulse), radius = r, center = center, style = Stroke(if (isSwatch) 1.3f else 2.4f))
+            val horns = Path().apply {
+                moveTo(center.x - r * 0.55f, center.y - r * 0.95f)
+                lineTo(center.x, center.y - r * 0.30f)
+                lineTo(center.x + r * 0.55f, center.y - r * 0.95f)
+                moveTo(center.x - r * 0.85f, center.y + r * 0.25f)
+                quadraticTo(center.x - r * 0.75f, center.y + r * 0.95f, center.x - r * 0.15f, center.y + r * 0.85f)
+                moveTo(center.x + r * 0.85f, center.y + r * 0.25f)
+                quadraticTo(center.x + r * 0.75f, center.y + r * 0.95f, center.x + r * 0.15f, center.y + r * 0.85f)
+            }
+            drawPath(horns, color = accent.copy(alpha = 0.56f * pulse), style = Stroke(if (isSwatch) 1.4f else 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawOrbitingMotes(center, r * 1.38f, animationPhase, 6, crimsonArc, navyArc, isSwatch)
+        }
+    }
+}
+
+private fun DrawScope.drawHexCrest(
+    center: Offset,
+    radius: Float,
+    rotationDeg: Float,
+    color: Color,
+    strokeWidth: Float,
+) {
+    rotate(degrees = rotationDeg, pivot = center) {
+        val hex = Path().apply {
+            for (i in 0 until 6) {
+                val a = i * (PI / 3.0)
+                val x = center.x + cos(a).toFloat() * radius
+                val y = center.y + sin(a).toFloat() * radius
+                if (i == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        drawPath(hex, color = color, style = Stroke(strokeWidth, join = StrokeJoin.Round))
+    }
+}
+
+private fun DrawScope.drawOrbitingMotes(
+    center: Offset,
+    radius: Float,
+    phase: Float,
+    count: Int,
+    primary: Color,
+    secondary: Color,
+    isSwatch: Boolean,
+) {
+    val twoPi = 2f * PI.toFloat()
+    for (i in 0 until count) {
+        val angle = phase * twoPi + i * (twoPi / count)
+        val wobble = 0.86f + 0.14f * sin(phase * twoPi * 2f + i)
+        val mx = center.x + cos(angle).toFloat() * radius * wobble
+        val my = center.y + sin(angle).toFloat() * radius * wobble
+        val col = if (i % 2 == 0) primary else secondary
+        drawCircle(
+            color = col.copy(alpha = 0.58f),
+            radius = if (isSwatch) 1.3f else 2.8f,
+            center = Offset(mx, my),
+        )
+    }
+}
+
+private fun DrawScope.drawRisingSparks(
+    originX: Float,
+    spanX: Float,
+    h: Float,
+    phase: Float,
+    count: Int,
+    primary: Color,
+    secondary: Color,
+    isSwatch: Boolean,
+) {
+    for (i in 0 until count) {
+        val t = (phase + i / count.toFloat()) % 1f
+        val fx = originX + ((i * 0.37f + 0.11f) % 1f) * spanX + sin(t * 2f * PI.toFloat() + i) * (if (isSwatch) 2f else 6f)
+        val fy = h * (0.94f - t * 0.78f)
+        val alpha = sin(t * PI.toFloat()).coerceIn(0f, 1f) * 0.65f
+        val col = if (i % 2 == 0) primary else secondary
+        drawCircle(
+            color = col.copy(alpha = alpha),
+            radius = if (isSwatch) 1.2f else if (i % 2 == 0) 2.7f else 1.9f,
+            center = Offset(fx, fy),
+        )
     }
 }

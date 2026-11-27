@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -17,7 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,15 +40,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.CampaignCatalog
+import com.example.model.CampaignChapterDef
+import com.example.model.CampaignMissionDef
 import com.example.model.DailyMissionCatalog
 import com.example.model.MissionDef
 import com.example.model.StoryDifficulty
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -287,8 +300,8 @@ fun CampaignScreen(
                     missionStars = missionStars,
                     selectedDifficulties = data.profile.missionSelectedDifficulties,
                     difficultyClears = data.profile.missionDifficultyClears,
-                    onSelectDifficulty = { diff -> onSelectDifficulty(selectedNode.mission.id, diff) },
-                    onDeploy = { diff -> onLaunchMission(selectedNode.mission.toMissionDef(), diff) },
+                    onSelectDifficulty = { diff: StoryDifficulty -> onSelectDifficulty(selectedNode.mission.id, diff) },
+                    onDeploy = { diff: StoryDifficulty -> onLaunchMission(selectedNode.mission.toMissionDef(), diff) },
                 )
             }
         }
@@ -343,9 +356,352 @@ fun CampaignScreen(
                     missionStars = missionStars,
                     selectedDifficulties = data.profile.missionSelectedDifficulties,
                     difficultyClears = data.profile.missionDifficultyClears,
-                    onSelectDifficulty = { diff -> onSelectDifficulty(mission.id, diff) },
-                    onDeploy = { diff -> onLaunchMission(mission.toMissionDef(), diff) },
+                    onSelectDifficulty = { diff: StoryDifficulty -> onSelectDifficulty(mission.id, diff) },
+                    onDeploy = { diff: StoryDifficulty -> onLaunchMission(mission.toMissionDef(), diff) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CampaignOverviewBanner(
+    totalStars: Int,
+    maxStars: Int,
+    unlockedChapters: Int,
+    totalChapters: Int,
+) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("campaign_overview_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(
+                    text = "MORPHIN GRID CAMPAIGN",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MorphinGold,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Sectors Online: $unlockedChapters / $totalChapters",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+            }
+            Surface(
+                color = SteelSurface,
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = "Campaign Stars",
+                        tint = MorphinGold,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "$totalStars / $maxStars",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ChapterSelectorCard(
+    chapter: CampaignChapterDef,
+    earnedStars: Int,
+    isSelected: Boolean,
+    isUnlocked: Boolean,
+    hasClaimableChest: Boolean,
+    onSelect: () -> Unit,
+) {
+    val borderCol = when {
+        isSelected -> MorphinGold
+        hasClaimableChest -> DragonEmerald
+        isUnlocked -> BorderSteel
+        else -> BorderSteel.copy(alpha = 0.4f)
+    }
+    Surface(
+        onClick = onSelect,
+        color = if (isSelected) SteelSurface else CommandDeck,
+        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderCol),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .width(172.dp)
+            .testTag("chapter_selector_${chapter.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "CH.${chapter.chapterNumber} • ${chapter.eraLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isUnlocked) chapter.accentColor else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!isUnlocked) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Locked",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+            Text(
+                text = chapter.title,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isUnlocked) TextPrimary else TextSecondary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "★ $earnedStars / ${chapter.maxStars}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MorphinGold,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CampaignMissionCard(
+    mission: CampaignMissionDef,
+    earnedStars: Int,
+    isUnlocked: Boolean,
+    chapterUnlocked: Boolean,
+    requiredStarsForChapter: Int,
+    previousMissionCode: String?,
+    missionStars: Map<String, Long>,
+    selectedDifficulties: Map<String, String>,
+    difficultyClears: List<String>,
+    onSelectDifficulty: (StoryDifficulty) -> Unit,
+    onDeploy: (StoryDifficulty) -> Unit,
+) {
+    val activeDiff = remember(selectedDifficulties, mission.id) {
+        selectedDifficulties[mission.id]?.let { raw ->
+            StoryDifficulty.entries.find { it.name.equals(raw, ignoreCase = true) }
+        } ?: StoryDifficulty.NORMAL
+    }
+
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.dp, if (isUnlocked) MorphinGold.copy(alpha = 0.45f) else BorderSteel),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("campaign_mission_card_${mission.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${mission.missionCode} • ${mission.title}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = mission.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (star in 1..3) {
+                        Icon(
+                            imageVector = if (star <= earnedStars) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = null,
+                            tint = if (star <= earnedStars) MorphinGold else TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                StoryDifficulty.entries.forEach { diff ->
+                    val isSelected = diff == activeDiff
+                    Surface(
+                        onClick = { onSelectDifficulty(diff) },
+                        color = if (isSelected) MorphinGold.copy(alpha = 0.2f) else SteelSurface,
+                        border = BorderStroke(1.dp, if (isSelected) MorphinGold else BorderSteel),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("mission_diff_${mission.id}_${diff.name.lowercase()}"),
+                    ) {
+                        Text(
+                            text = diff.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) MorphinGold else TextSecondary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isUnlocked) {
+                        "REC PWR ${mission.recommendedPower} • +${mission.rewardCoins} Coins"
+                    } else if (!chapterUnlocked) {
+                        "Requires $requiredStarsForChapter★ to unlock chapter"
+                    } else {
+                        "Clear Stage ${previousMissionCode ?: "previous"} to unlock"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isUnlocked) CyberCyan else RangerCrimson,
+                )
+                Button(
+                    onClick = { onDeploy(activeDiff) },
+                    enabled = isUnlocked,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MorphinGold,
+                        contentColor = ObsidianVoid,
+                    ),
+                    modifier = Modifier.testTag("deploy_campaign_mission_${mission.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = "Deploy",
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "DEPLOY",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ChapterHeaderAndChestsCard(
+    chapter: CampaignChapterDef,
+    earnedStars: Int,
+    isUnlocked: Boolean,
+    claimedChests: List<String>,
+    onClaimChest: (String) -> Unit,
+    onClaimAllChests: (String) -> Unit,
+) {
+    Surface(
+        color = CommandDeck,
+        border = BorderStroke(1.dp, BorderSteel),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("chapter_chests_card_${chapter.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${chapter.title.uppercase()} • STAR MILESTONES ($earnedStars/${chapter.maxStars}★)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MorphinGold,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                chapter.starChests.forEach { chest ->
+                    val isClaimed = chest.id in claimedChests
+                    val canClaim = isUnlocked && earnedStars >= chest.requiredStars && !isClaimed
+                    Surface(
+                        onClick = { if (canClaim) onClaimChest(chest.id) },
+                        color = if (canClaim) MorphinGold.copy(alpha = 0.18f) else SteelSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                canClaim -> MorphinGold
+                                isClaimed -> DragonEmerald
+                                else -> BorderSteel
+                            },
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("chapter_chest_${chest.id}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "${chest.requiredStars}★ CHEST",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (canClaim) MorphinGold else TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                text = when {
+                                    isClaimed -> "CLAIMED"
+                                    canClaim -> "TAP TO CLAIM"
+                                    else -> "LOCKED"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = when {
+                                    isClaimed -> DragonEmerald
+                                    canClaim -> MorphinGold
+                                    else -> TextSecondary
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }

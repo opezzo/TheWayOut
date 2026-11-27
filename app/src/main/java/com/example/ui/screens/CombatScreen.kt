@@ -162,13 +162,15 @@ fun ActiveCombatScreen(
     val totalTurnMs = remember(turnDurationSeconds) { turnDurationSeconds.coerceAtLeast(3) * 1000L }
     var remainingTurnMs by remember { mutableLongStateOf(totalTurnMs) }
     var isMoveInfoOpen by remember { mutableStateOf(false) }
+    var isIntelMenuOpen by remember { mutableStateOf(false) }
+    val isInfoOrIntelOpen = isMoveInfoOpen || isIntelMenuOpen
 
     LaunchedEffect(state.turnNumber, state.activeAllyIndex, state.inZordPhase, state.isPlayerTurn) {
         remainingTurnMs = totalTurnMs
         isMoveInfoOpen = false
     }
 
-    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null && !isMoveInfoOpen
+    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null && !isInfoOrIntelOpen
     LaunchedEffect(
         isTimerTicking,
         state.turnNumber,
@@ -192,8 +194,8 @@ fun ActiveCombatScreen(
         accentColor = activeVfx?.primaryColor ?: MorphinGold,
     )
 
-    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isMoveInfoOpen) {
-        if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null && !isMoveInfoOpen) {
+    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isInfoOrIntelOpen) {
+        if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null && !isInfoOrIntelOpen) {
             delay(520L)
             if (state.inZordPhase) {
                 val zord = state.allies.firstOrNull()
@@ -493,6 +495,7 @@ fun ActiveCombatScreen(
                     onUnleashCombo = onUnleashCombo,
                     onCallZordStrike = onCallZordStrike,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
+                    onIntelMenuOpenChanged = { isIntelMenuOpen = it },
                 )
             }
         }

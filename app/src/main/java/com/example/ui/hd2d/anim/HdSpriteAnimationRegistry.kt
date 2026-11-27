@@ -816,14 +816,26 @@ object HdSpriteAnimationRegistry {
         ),
     )
 
+    val ninjaCrimsonPackage: HdCharacterAnimPackage = HdThunderSpritePackages.ninjaCrimsonPackage
+    val ninjaNavyPackage: HdCharacterAnimPackage = HdThunderSpritePackages.ninjaNavyPackage
+    val crimsonBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.crimsonBeetleZordPackage
+    val navyBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.navyBeetleZordPackage
+    val thunderMegazordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.thunderMegazordPackage
+
     private val builtInPackages: Map<String, HdCharacterAnimPackage> = mapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
+        "ninja_crimson" to ninjaCrimsonPackage,
+        "ninja_navy" to ninjaNavyPackage,
         PROTOTYPE_ZORD_ID to dragonzordPackage,
+        "zord_crimson_beetle" to crimsonBeetleZordPackage,
+        "zord_navy_beetle" to navyBeetleZordPackage,
+        "combo_ninja_thunder_megazord" to thunderMegazordPackage,
     )
 
     /**
-     * All entity IDs currently registered in the HD animation prototype.
-     * Enforces the strict 2-subject prototype gate (`mmpr_green`, `zord_dragonzord`).
+     * All entity IDs currently registered in the HD Sprite-Sheet Animation Framework:
+     * `mmpr_green`, `ninja_crimson`, `ninja_navy`, `zord_dragonzord`,
+     * `zord_crimson_beetle`, `zord_navy_beetle`, and `combo_ninja_thunder_megazord`.
      */
     fun registeredEntityIds(): Set<String> = builtInPackages.keys + runtimeOverrides.keys
 
@@ -832,7 +844,7 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Resolves an HD sprite-sheet package for a Ranger.
-     * Strictly returns `null` for non-prototype Rangers and alternate costume forms (e.g. Drakkon,
+     * Strictly returns `null` for non-registered Rangers and alternate costume forms (e.g. Drakkon,
      * Armored, Metallic) so no unapproved costume is ever overwritten.
      */
     fun resolveRangerPackage(
@@ -848,8 +860,8 @@ object HdSpriteAnimationRegistry {
     }
 
     /**
-     * Resolves an HD sprite-sheet package for a Zord.
-     * Strictly returns `null` for non-prototype Zords and Megazord forms (e.g. Battle Mode).
+     * Resolves an HD sprite-sheet package for a Zord or Megazord.
+     * Strictly returns `null` for non-registered Zords and alternate transformation forms.
      */
     fun resolveZordPackage(
         zordId: String,
@@ -908,14 +920,19 @@ object HdSpriteAnimationRegistry {
             return when {
                 vfxKind == VfxKind.ULTIMATE ||
                     vfxKind == VfxKind.COMBO ||
-                    lowerName.contains("resonance") -> HdRangerAnimState.ULTIMATE_ABILITY
+                    lowerName.contains("resonance") ||
+                    lowerName.contains("academy") -> HdRangerAnimState.ULTIMATE_ABILITY
                 lowerName.contains("melody") ||
                     lowerName.contains("flute") ||
+                    lowerName.contains("cataclysm") ||
+                    lowerName.contains("tempest") ||
                     vfxKind == VfxKind.SPECIAL ||
                     vfxKind == VfxKind.GRID_POWER ||
                     category == RangerAnimCategory.SIGNATURE_ATTACK -> HdRangerAnimState.UNIQUE_ABILITY
                 vfxKind == VfxKind.WEAPON_ABILITY ||
                     lowerName.contains("dagger") ||
+                    lowerName.contains("blaster") ||
+                    lowerName.contains("staff spark") ||
                     category == RangerAnimCategory.WEAPON_ATTACK ||
                     pose == Hd2dRangerAnimPose.ATTACK_RANGED -> HdRangerAnimState.WEAPON_ATTACK
                 else -> HdRangerAnimState.BASIC_GRID_ATTACK
@@ -956,12 +973,22 @@ object HdSpriteAnimationRegistry {
             return when {
                 zordAttackType == ZordAttackType.MEGAZORD_FINISHER ||
                     lowerName.contains("overdrive") ||
-                    lowerName.contains("fighting mode") -> HdZordAnimState.SPECIAL_ATTACK
-                lowerName.contains("drill") -> HdZordAnimState.DRILL_ATTACK
-                lowerName.contains("tail") -> HdZordAnimState.TAIL_ATTACK
+                    lowerName.contains("fighting mode") ||
+                    lowerName.contains("dorsal siege") ||
+                    lowerName.contains("beetle cleave") -> HdZordAnimState.SPECIAL_ATTACK
+                lowerName.contains("drill") ||
+                    lowerName.contains("horn ram") ||
+                    lowerName.contains("pincer clamp") ||
+                    lowerName.contains("horn crusher") -> HdZordAnimState.DRILL_ATTACK
+                lowerName.contains("tail") ||
+                    lowerName.contains("horn lunge") ||
+                    lowerName.contains("carapace") -> HdZordAnimState.TAIL_ATTACK
                 zordAttackType == ZordAttackType.PHYSICAL_STRIKE -> HdZordAnimState.DRILL_ATTACK
                 zordAttackType == ZordAttackType.BEAM_CANNON ||
-                    lowerName.contains("missile") -> HdZordAnimState.BASIC_ATTACK
+                    lowerName.contains("missile") ||
+                    lowerName.contains("rotary") ||
+                    lowerName.contains("barrage") ||
+                    lowerName.contains("laser") -> HdZordAnimState.BASIC_ATTACK
                 else -> HdZordAnimState.TAIL_ATTACK
             }
         }

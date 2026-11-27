@@ -224,6 +224,67 @@ class CombatOverhaulRobolectricUiTest {
     }
 
     @Test
+    fun battleTimerPausesWhileEnemyIntelMenuIsOpenAndResumesWhenClosed() {
+        val vm = CombatViewModel()
+        val mission = GameCatalog.missions.first { !it.isZordMission }
+        vm.startMissionBattle(
+            mission = mission,
+            profile = PlayerProfile(squadIds = listOf("mmpr_red", "mmpr_white", "mmpr_blue")),
+            ownedRangers = emptyList(),
+            ownedZords = emptyList(),
+            difficulty = StoryDifficulty.NORMAL,
+        )
+        val state = vm.battleState.value!!
+        var timeoutCount = 0
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            RangerSagaTheme {
+                ActiveCombatScreen(
+                    state = state,
+                    turnQueue = emptyList(),
+                    onSelectEnemy = {},
+                    onRangerAttack = {},
+                    onUnleashCombo = {},
+                    onCallZordStrike = {},
+                    onZordAttack = {},
+                    onToggleAuto = {},
+                    onTurnTimeout = { timeoutCount++ },
+                    onExitBattle = {},
+                    turnDurationSeconds = 3,
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        // Let 1 second elapse (2 seconds left on the 3s turn timer)
+        composeRule.mainClock.advanceTimeBy(1000L)
+        assertEquals(0, timeoutCount)
+
+        // Open Enemy Tactical Intel menu -> timer pauses
+        composeRule.onNodeWithTag("battle_enemy_intel_button").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("enemy_tactical_intel_dialog").assertIsDisplayed()
+
+        // Advance 5 full seconds while intel menu is open -> timer is paused, timeout must NOT fire
+        composeRule.mainClock.advanceTimeBy(5000L)
+        assertEquals(0, timeoutCount)
+
+        // Close Enemy Tactical Intel menu -> timer resumes from ~2 seconds remaining
+        composeRule.onNodeWithTag("enemy_intel_close_button").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("enemy_tactical_intel_dialog").assertDoesNotExist()
+
+        // Advance 1 second (1 second still left) -> still not timed out
+        composeRule.mainClock.advanceTimeBy(1000L)
+        assertEquals(0, timeoutCount)
+
+        // Advance remaining 1.2 seconds -> timer finishes and triggers timeout
+        composeRule.mainClock.advanceTimeBy(1200L)
+        assertEquals(1, timeoutCount)
+    }
+
+    @Test
     fun compactTurnOrderRailDisplaysNowBeforeNextRightToLeftAndClearsPopupsBeneath() {
         val vm = CombatViewModel()
         val mission = GameCatalog.missions.first { !it.isZordMission }

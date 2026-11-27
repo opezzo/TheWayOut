@@ -476,6 +476,7 @@ fun RangerCommandDeck(
     onUnleashCombo: () -> Unit,
     onCallZordStrike: () -> Unit,
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
+    onIntelMenuOpenChanged: (Boolean) -> Unit = {},
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
@@ -504,15 +505,22 @@ fun RangerCommandDeck(
     var inspectedStatus by remember { mutableStateOf<ActiveStatus?>(null) }
     var showEnemyIntelDialog by remember { mutableStateOf(false) }
 
+    val targetEnemy = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
+        ?: state.enemies.firstOrNull { it.isAlive }
+    val isIntelMenuOpen = showEnemyIntelDialog && targetEnemy != null && state.result == null
+
     LaunchedEffect(inspectedMove != null) {
         onMoveInfoOpenChanged(inspectedMove != null)
     }
-    DisposableEffect(Unit) {
-        onDispose { onMoveInfoOpenChanged(false) }
+    LaunchedEffect(isIntelMenuOpen) {
+        onIntelMenuOpenChanged(isIntelMenuOpen)
     }
-
-    val targetEnemy = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
-        ?: state.enemies.firstOrNull { it.isAlive }
+    DisposableEffect(Unit) {
+        onDispose {
+            onMoveInfoOpenChanged(false)
+            onIntelMenuOpenChanged(false)
+        }
+    }
     val hasCombatLockdown = activeUnit?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
     val weaponLevel = activeUnit?.weaponLevel ?: 1
     val weaponAbility = activeUnit?.let { WeaponOverhaulCatalog.weaponAbilityFor(it.id) }

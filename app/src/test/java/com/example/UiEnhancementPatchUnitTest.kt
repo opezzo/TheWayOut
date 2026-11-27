@@ -157,7 +157,7 @@ class UiEnhancementPatchUnitTest {
 
     @Test
     fun allAlternateSuitFormsProduceDistinctVisualSpecsFromClassic() {
-        assertEquals(32, BattlePassCatalog.suitForms.size)
+        assertEquals(33, BattlePassCatalog.suitForms.size)
 
         BattlePassCatalog.suitForms.forEach { suit ->
             val classic = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = null)
@@ -287,15 +287,15 @@ class UiEnhancementPatchUnitTest {
                 com.example.model.CombatCodexEngine.profileCompletionReward(it).suitFormId
             }
         }
-        assertEquals(17, allCodexSuitIds.size)
-        assertEquals(17, allCodexSuitIds.distinct().size)
+        assertEquals(18, allCodexSuitIds.size)
+        assertEquals(18, allCodexSuitIds.distinct().size)
         allCodexSuitIds.forEach { suitId ->
             val suit = BattlePassCatalog.getSuitForm(suitId)
             assertNotNull("Codex reward suit $suitId must exist in BattlePassCatalog.suitForms", suit)
             assertFalse("No Battlizers allowed in Codex rewards", suitId.contains("battlizer", ignoreCase = true))
             assertFalse("No Triassic forms allowed in Codex rewards", suitId.contains("triassic", ignoreCase = true))
-            assertFalse("No Super Samurai forms allowed in Codex rewards", suitId.contains("super_samurai", ignoreCase = true))
         }
+        assertTrue("Super Samurai Mode should be included in Codex rewards", "suit_ninja_green_super_samurai" in allCodexSuitIds)
 
         // End-to-end offline repository test: claiming Zeltrax dossier + Mesogog faction unlocks Dino Red & White Super suits
         val repo = OfflineGameRepository(InMemoryOfflineStorage())

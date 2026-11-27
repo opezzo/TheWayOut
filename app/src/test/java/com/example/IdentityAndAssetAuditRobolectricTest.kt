@@ -48,7 +48,6 @@ class IdentityAndAssetAuditRobolectricTest {
         "Battlizer",
         "Triassic",
         "Tricera Shield",
-        "Super Samurai",
     )
 
     @Test
@@ -212,7 +211,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(22, locked.size)
+        assertEquals(24, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -475,9 +474,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 22 Locked Base Rangers + 22 Weapons (Batch 1 + Turtle Ranger + Alien Rangers)
+        // 24 Locked Base Rangers + 24 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Thunder Rangers)
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(22, baseSpecs.size)
+        assertEquals(24, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -505,7 +504,7 @@ class IdentityAndAssetAuditRobolectricTest {
             )
         }
 
-        // 6 Overhauled Zord / Megazord PNGs (Dragonzord, Dino Megazord, Mega Dragonzord, Dragonzord Battle Mode, Auric Giant, Ninjor Battle Mode)
+        // 9 Overhauled Zord / Megazord PNGs
         val lockedZords = listOf(
             "zord_dragonzord",
             "zord_dino_megazord",
@@ -513,8 +512,11 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_dragonzord_battle_mode",
             "zord_auric_giant",
             "zord_ninjor_battle_mode",
+            "zord_crimson_beetle",
+            "zord_navy_beetle",
+            "combo_ninja_thunder_megazord",
         )
-        assertEquals(6, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(9, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -564,7 +566,7 @@ class IdentityAndAssetAuditRobolectricTest {
                 }
             ).toSet()
         val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits
-        assertEquals(32, BattlePassCatalog.suitForms.size)
+        assertEquals(33, BattlePassCatalog.suitForms.size)
         BattlePassCatalog.suitForms.forEach { suit ->
             assertNotNull("Suit ${suit.id} must map to a valid RangerDef", GameCatalog.getRanger(suit.rangerId))
             assertTrue(

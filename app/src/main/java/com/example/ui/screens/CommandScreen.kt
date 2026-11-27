@@ -49,7 +49,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +92,8 @@ import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.components.drawProfilePlatePattern
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.screens.customization.PlayerPlateSelectionDialog
+import com.example.ui.screens.customization.PlayerTitleSelectionDialog
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonEmerald
 import com.example.ui.theme.ArcadeNeonGold
@@ -128,10 +132,22 @@ fun CommandScreen(
     @Suppress("UNUSED_PARAMETER") onLaunchMission: (MissionDef) -> Unit,
     onNavigateTab: (String) -> Unit,
     onSelectFavoriteRanger: () -> Unit = { onNavigateTab("favorite_ranger_select") },
-    onSelectPlayerTitle: () -> Unit = { onNavigateTab("player_title_select") },
-    onSelectPlayerPlate: () -> Unit = { onNavigateTab("player_plate_select") },
+    onSelectPlayerTitle: (() -> Unit)? = null,
+    onSelectPlayerPlate: (() -> Unit)? = null,
+    onEquipTitle: (String) -> Unit = {},
+    onEquipPlate: (String) -> Unit = {},
 ) {
     val profile = data.profile
+    var showTitlePopup by remember { mutableStateOf(false) }
+    var showPlatePopup by remember { mutableStateOf(false) }
+    val handleSelectTitle: () -> Unit = {
+        showTitlePopup = true
+        onSelectPlayerTitle?.invoke()
+    }
+    val handleSelectPlate: () -> Unit = {
+        showPlatePopup = true
+        onSelectPlayerPlate?.invoke()
+    }
 
     val stats = remember(profile, data.rangers, data.zords) {
         ProfileCatalog.computeStats(profile, data.rangers, data.zords)
@@ -228,8 +244,8 @@ fun CommandScreen(
                             favoriteSuitFormId = favoriteSuitFormId,
                             favoritePower = favoritePower,
                             onSelectFavoriteRanger = onSelectFavoriteRanger,
-                            onSelectPlayerTitle = onSelectPlayerTitle,
-                            onSelectPlayerPlate = onSelectPlayerPlate,
+                            onSelectPlayerTitle = handleSelectTitle,
+                            onSelectPlayerPlate = handleSelectPlate,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
@@ -312,8 +328,8 @@ fun CommandScreen(
                         favoriteSuitFormId = favoriteSuitFormId,
                         favoritePower = favoritePower,
                         onSelectFavoriteRanger = onSelectFavoriteRanger,
-                        onSelectPlayerTitle = onSelectPlayerTitle,
-                        onSelectPlayerPlate = onSelectPlayerPlate,
+                        onSelectPlayerTitle = handleSelectTitle,
+                        onSelectPlayerPlate = handleSelectPlate,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1.95f)
@@ -398,6 +414,21 @@ fun CommandScreen(
                     )
                 }
             }
+        }
+
+        if (showTitlePopup) {
+            PlayerTitleSelectionDialog(
+                data = data,
+                onEquipTitle = onEquipTitle,
+                onDismiss = { showTitlePopup = false },
+            )
+        }
+        if (showPlatePopup) {
+            PlayerPlateSelectionDialog(
+                data = data,
+                onEquipPlate = onEquipPlate,
+                onDismiss = { showPlatePopup = false },
+            )
         }
     }
 }
@@ -537,15 +568,15 @@ private fun CommandCenterpieceCard(
                 }
             }
 
-            // Subtle readability scrim behind the right-side text column while keeping Plate vivid
+            // Subtle readability scrim behind the middle-right text column while keeping bottom-right Plate artwork vivid
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
                         Brush.horizontalGradient(
                             0.0f to Color.Transparent,
-                            0.42f to ObsidianVoid.copy(alpha = 0.20f),
-                            1.0f to ObsidianVoid.copy(alpha = 0.64f),
+                            0.44f to ObsidianVoid.copy(alpha = 0.14f),
+                            1.0f to ObsidianVoid.copy(alpha = 0.38f),
                         ),
                     ),
             )
@@ -840,10 +871,10 @@ private fun CommandCenterpieceCard(
                     }
                 }
 
-                // BOTTOM CUSTOMIZATION BAR: Dedicated 1-Tap Controls for all 3 Selection Screens
+                // BOTTOM CUSTOMIZATION BAR: Favorite Ranger quick-swap (Title & Plate accessed directly via their centerpiece badges)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.Start,
                 ) {
                     CenterpieceCustomizePill(
                         label = "RANGER",
@@ -851,26 +882,8 @@ private fun CommandCenterpieceCard(
                         accent = favoriteRanger.color,
                         onClick = onSelectFavoriteRanger,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth(0.46f)
                             .testTag("centerpiece_favorite_ranger_button"),
-                    )
-                    CenterpieceCustomizePill(
-                        label = "TITLE",
-                        icon = Icons.Filled.MilitaryTech,
-                        accent = title.accentColor,
-                        onClick = onSelectPlayerTitle,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("centerpiece_title_pill_button"),
-                    )
-                    CenterpieceCustomizePill(
-                        label = "PLATE",
-                        icon = Icons.Filled.Style,
-                        accent = plate.accentColor,
-                        onClick = onSelectPlayerPlate,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("centerpiece_plate_pill_button"),
                     )
                 }
             }

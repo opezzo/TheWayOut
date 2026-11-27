@@ -608,6 +608,18 @@ object BattlePassCatalog {
             spdBonus = 7,
             unlockSourceLabel = "Combat Codex • 100% Grid Codex Milestone",
         ),
+        SuitFormDef(
+            id = "suit_ninja_green_super_samurai",
+            rangerId = "ninja_green",
+            name = "Super Samurai Mode",
+            subtitle = "Unarmored High-Speed Shinobi Form",
+            description = "Cam sheds the heavy golden Samurai Shield vest and rotates his helmet visor 180 degrees into the jagged crown-point Super Samurai visor, unveiling the gold-piped sleeveless emerald tunic emblazoned with the golden Samurai Wind Crest for maximum iaido speed.",
+            primaryAccent = DragonEmerald,
+            trimAccent = MorphinGold,
+            atkBonusPercent = 8,
+            spdBonus = 9,
+            unlockSourceLabel = "Combat Codex • Eye Guy Dossier 100%",
+        ),
     )
 
     private val curatedGeneralRanks1To15: List<FreePassRankDef> = listOf(

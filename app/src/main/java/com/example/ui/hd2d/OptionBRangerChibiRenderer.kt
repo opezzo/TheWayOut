@@ -233,6 +233,9 @@ object OptionBRangerChibiRenderer {
             spec.chestStyle == Hd2dChestStyle.WHITE_TIGER_SHIELD ||
             spec.chestStyle == Hd2dChestStyle.TURTLE_CARAPACE_SHIELD
 
+    private fun isThunderRanger(spec: Hd2dRangerVisualSpec): Boolean =
+        spec.rangerId == "ninja_crimson" || spec.rangerId == "ninja_navy"
+
     private fun hasSkirt(spec: Hd2dRangerVisualSpec): Boolean =
         spec.rangerId in setOf(
             "alien_white",
@@ -279,11 +282,24 @@ object OptionBRangerChibiRenderer {
         val rightKneeX = (66 + leanX + stride / 2).coerceIn(60, 74)
         val kneeY = if (isDefeat) 79 else 76 + bobY / 2
 
+        val thunder = isThunderRanger(spec)
+        val thighHi = if (thunder) 0xFF232B3A.toInt() else pal.highlight
+        val thighBase = if (thunder) 0xFF141923.toInt() else pal.base
+        val thighMid = if (thunder) 0xFF0E121A.toInt() else pal.midShadow
+        val thighDeep = if (thunder) 0xFF080B10.toInt() else pal.deepShadow
+
         // Muscular chibi thighs connecting pelvis to flared boot cuffs
-        layer.fillShadedCapsule(leftHipX.toFloat(), hipY.toFloat(), leftKneeX.toFloat(), kneeY.toFloat(), 5.6f, pal.base, pal.midShadow, pal.deepShadow)
-        layer.fillShadedCapsule(rightHipX.toFloat(), hipY.toFloat(), rightKneeX.toFloat(), kneeY.toFloat(), 5.6f, pal.highlight, pal.base, pal.midShadow)
+        layer.fillShadedCapsule(leftHipX.toFloat(), hipY.toFloat(), leftKneeX.toFloat(), kneeY.toFloat(), 5.6f, thighBase, thighMid, thighDeep)
+        layer.fillShadedCapsule(rightHipX.toFloat(), hipY.toFloat(), rightKneeX.toFloat(), kneeY.toFloat(), 5.6f, thighHi, thighBase, thighMid)
         // Pelvis bridge
-        layer.fillEllipse(51.5f + leanX, hipY.toFloat(), 9.5f, 4.5f, pal.base)
+        layer.fillEllipse(51.5f + leanX, hipY.toFloat(), 9.5f, 4.5f, thighBase)
+        if (thunder) {
+            // Rounded metallic gold knee pads on Thunder Ranger black trousers
+            layer.fillEllipse(leftKneeX.toFloat(), (kneeY - 2).toFloat(), 3.8f, 3.0f, OPTION_B_GOLD_MID)
+            layer.fillEllipse((leftKneeX + 1).toFloat(), (kneeY - 3).toFloat(), 2.0f, 1.4f, OPTION_B_GOLD_HI)
+            layer.fillEllipse(rightKneeX.toFloat(), (kneeY - 2).toFloat(), 3.8f, 3.0f, OPTION_B_GOLD_MID)
+            layer.fillEllipse((rightKneeX + 1).toFloat(), (kneeY - 3).toFloat(), 2.0f, 1.4f, OPTION_B_GOLD_HI)
+        }
 
         // Canon female Ranger pleated skirts (strictly includes Delphine alien_white; strictly excludes Tori ninja_blue & male Alien Rangers)
         if (hasSkirt(spec)) {
@@ -330,7 +346,7 @@ object OptionBRangerChibiRenderer {
             else -> pal.highlight
         }
 
-        // Left oversized flared white cuffed boot
+        // Left oversized flared cuffed boot
         drawChunkyArcadeBoot(
             layer = layer,
             topCx = leftKneeX,
@@ -340,8 +356,10 @@ object OptionBRangerChibiRenderer {
             cuffTrimHi = cuffTrimHi,
             isMmpr = mmpr,
             isZeoGold = zeoGold,
+            isThunder = thunder,
+            pal = pal,
         )
-        // Right oversized flared white cuffed boot
+        // Right oversized flared cuffed boot
         drawChunkyArcadeBoot(
             layer = layer,
             topCx = rightKneeX,
@@ -351,6 +369,8 @@ object OptionBRangerChibiRenderer {
             cuffTrimHi = cuffTrimHi,
             isMmpr = mmpr,
             isZeoGold = zeoGold,
+            isThunder = thunder,
+            pal = pal,
         )
     }
 
@@ -363,21 +383,32 @@ object OptionBRangerChibiRenderer {
         cuffTrimHi: Int,
         isMmpr: Boolean,
         isZeoGold: Boolean,
+        isThunder: Boolean = false,
+        pal: OptionBPackedPalette? = null,
     ) {
         val cuffW = 8
         val ankleY = topY + 10
         val footY = topY + 15
-        // 1. Flared white boot cuff
+        val bootMainCol = if (isThunder && pal != null) pal.base else OPTION_B_WHITE_HI
+        val bootShadeCol = if (isThunder && pal != null) pal.midShadow else OPTION_B_WHITE_SHADE
+        val bootDeepCol = if (isThunder && pal != null) pal.deepShadow else OPTION_B_WHITE_DEEP
+        val bootHiCol = if (isThunder && pal != null) pal.highlight else OPTION_B_WHITE_HI
+        // 1. Flared boot cuff
         val cuffXs = intArrayOf(topCx - cuffW, topCx + cuffW, topCx + cuffW - 1, topCx - cuffW + 1)
         val cuffYs = intArrayOf(topY, topY, ankleY, ankleY)
-        layer.fillPolygon(cuffXs, cuffYs, OPTION_B_WHITE_HI)
-        // Subtle blue-grey shadow on inner cuff edge
-        layer.fillRect(topCx - cuffW + 1, topY + 1, 3, 9, OPTION_B_WHITE_SHADE)
+        layer.fillPolygon(cuffXs, cuffYs, bootMainCol)
+        // Subtle shadow on inner cuff edge
+        layer.fillRect(topCx - cuffW + 1, topY + 1, 3, 9, bootShadeCol)
         // Crisp ink line across top rim of boot cuff
         layer.drawLine(topCx - cuffW, topY, topCx + cuffW, topY, OPTION_B_INK_ARGB, 1)
 
         val midCuffY = topY + 5
         when {
+            isThunder -> {
+                // Wide metallic gold top cuff band on Crimson/Navy Thunder boots
+                layer.fillRect(topCx - cuffW + 1, topY + 1, cuffW * 2 - 2, 3, OPTION_B_GOLD_MID)
+                layer.drawLine(topCx - cuffW + 1, topY + 1, topCx + cuffW - 1, topY + 1, OPTION_B_GOLD_HI, 1)
+            }
             isMmpr -> {
                 // Iconic MMPR repeating diamond band strictly on MMPR white boot cuffs
                 layer.fillDiamond(topCx - 4, midCuffY, 3, 3, cuffPatternCol)
@@ -397,14 +428,14 @@ object OptionBRangerChibiRenderer {
             }
         }
 
-        // 2. Chunky rounded white arcade boot foot & toe dome
+        // 2. Chunky rounded arcade boot foot & toe dome
         val toeCx = topCx + toeDir * 5
-        layer.fillEllipse(toeCx.toFloat(), footY.toFloat(), 11.0f, 5.4f, OPTION_B_WHITE_HI)
-        // Lower blue-grey shaded curve & sole shadow
-        layer.fillEllipse(toeCx.toFloat(), (footY + 2).toFloat(), 10.2f, 3.2f, OPTION_B_WHITE_SHADE)
-        layer.fillRect(toeCx - 10, footY + 3, 20, 2, OPTION_B_WHITE_DEEP)
-        // Bright white top-toe highlight
-        layer.fillEllipse((toeCx + toeDir * 2).toFloat(), (footY - 2).toFloat(), 5.5f, 2.0f, OPTION_B_WHITE_HI)
+        layer.fillEllipse(toeCx.toFloat(), footY.toFloat(), 11.0f, 5.4f, bootMainCol)
+        // Lower shaded curve & sole shadow
+        layer.fillEllipse(toeCx.toFloat(), (footY + 2).toFloat(), 10.2f, 3.2f, bootShadeCol)
+        layer.fillRect(toeCx - 10, footY + 3, 20, 2, bootDeepCol)
+        // Bright top-toe highlight
+        layer.fillEllipse((toeCx + toeDir * 2).toFloat(), (footY - 2).toFloat(), 5.5f, 2.0f, bootHiCol)
         // Crisp ankle crease line
         layer.drawLine(topCx - 6, ankleY, topCx + 6, ankleY, OPTION_B_INK_ARGB, 1)
     }
@@ -526,9 +557,30 @@ object OptionBRangerChibiRenderer {
                 layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_MID)
             }
             Hd2dChestStyle.NINJA_SASH -> {
-                layer.drawLine(cx - 11, topY + 3, cx + 10, waistY - 2, OPTION_B_GOLD_MID, 4)
-                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 4.0f, 4.0f, OPTION_B_WHITE_HI)
-                layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 2.2f, 2.2f, OPTION_B_GOLD_HI)
+                if (isThunderRanger(spec)) {
+                    // Molded metallic gold square shoulder pauldrons & centered circular Beetle chest emblem (no diagonal sash)
+                    layer.fillRoundRect(cx - 17, topY + 1, 7, 7, 1, OPTION_B_GOLD_MID)
+                    layer.drawLine(cx - 16, topY + 2, cx - 11, topY + 2, OPTION_B_GOLD_HI, 1)
+                    layer.fillRoundRect(cx + 10, topY + 1, 7, 7, 1, OPTION_B_GOLD_MID)
+                    layer.drawLine(cx + 11, topY + 2, cx + 16, topY + 2, OPTION_B_GOLD_HI, 1)
+                    layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 5.0f, 5.0f, OPTION_B_GOLD_MID)
+                    layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 3.6f, 3.6f, OPTION_B_WHITE_HI)
+                    layer.fillDiamond(cx, chestY, 2, 3, pal.base)
+                } else if (spec.suitFormId == "suit_ninja_green_super_samurai") {
+                    // Super Samurai Mode: sleeveless emerald tunic with gold armhole piping & large metallic gold winged Samurai Wind Crest across chest
+                    layer.drawLine(cx - 13, topY + 2, cx - 11, topY + 10, OPTION_B_GOLD_MID, 2)
+                    layer.drawLine(cx + 13, topY + 2, cx + 11, topY + 10, OPTION_B_GOLD_MID, 2)
+                    layer.fillPolygon(
+                        intArrayOf(cx - 9, cx - 3, cx, cx + 3, cx + 9, cx + 6, cx, cx - 6),
+                        intArrayOf(chestY - 4, chestY - 1, chestY - 6, chestY - 1, chestY - 4, chestY + 2, chestY + 7, chestY + 2),
+                        OPTION_B_GOLD_MID,
+                    )
+                    layer.fillDiamond(cx, chestY, 3, 5, OPTION_B_GOLD_HI)
+                } else {
+                    layer.drawLine(cx - 11, topY + 3, cx + 10, waistY - 2, OPTION_B_GOLD_MID, 4)
+                    layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 4.0f, 4.0f, OPTION_B_WHITE_HI)
+                    layer.fillEllipse(cx.toFloat(), chestY.toFloat(), 2.2f, 2.2f, OPTION_B_GOLD_HI)
+                }
             }
             Hd2dChestStyle.MYSTIC_RUNE -> {
                 layer.drawLine(cx - 9, topY + 5, cx + 9, topY + 5, OPTION_B_GOLD_MID, 2)
@@ -604,6 +656,14 @@ object OptionBRangerChibiRenderer {
                 // RJ's Jungle Fury Wolf Ranger suit has a clean beltless martial arts gi waist
                 layer.drawLine(cx - 10, waistY, cx + 10, waistY, OPTION_B_WHITE_SHADE, 1)
             }
+            isThunderRanger(spec) -> {
+                // Solid metallic gold Thunder Ranger waist belt with crimson center bar
+                layer.fillRect(cx - 12, beltY, 24, 5, OPTION_B_GOLD_MID)
+                layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_GOLD_HI, 1)
+                layer.drawLine(cx - 12, beltY + 2, cx + 12, beltY + 2, RangerCrimson.toArgb(), 1)
+                layer.fillRoundRect(cx - 4, beltY, 8, 5, 1, OPTION_B_GOLD_HI)
+                layer.fillRect(cx - 2, beltY + 1, 4, 3, RangerCrimson.toArgb())
+            }
             spec.chestStyle == Hd2dChestStyle.AQUITIAN_SHINOBI ||
                 spec.chestStyle == Hd2dChestStyle.NINJA_SASH ||
                 spec.chestStyle == Hd2dChestStyle.SAMURAI_SHIELD -> {
@@ -658,12 +718,19 @@ object OptionBRangerChibiRenderer {
     ) {
         val elbowX = (shoulderX + handX) / 2 + 2
         val elbowY = (shoulderY + handY) / 2 + 3
-        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.5f, pal.highlight, pal.base, pal.deepShadow)
-        // White cuffed gauntlet forearm
-        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), handX.toFloat(), handY.toFloat(), 4.8f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
+        val thunder = isThunderRanger(spec)
+        val upperHi = if (thunder) OPTION_B_SILVER_HI else pal.highlight
+        val upperMid = if (thunder) OPTION_B_SILVER_MID else pal.base
+        val upperShade = if (thunder) OPTION_B_SILVER_SHADE else pal.deepShadow
+        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.5f, upperHi, upperMid, upperShade)
+        // Forearm gauntlet (crimson/navy with gold trim for Thunder Rangers, white cuff for standard suits)
+        val foreHi = if (thunder) pal.highlight else OPTION_B_WHITE_HI
+        val foreMid = if (thunder) pal.base else OPTION_B_WHITE_MID
+        val foreShade = if (thunder) pal.midShadow else OPTION_B_WHITE_SHADE
+        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), handX.toFloat(), handY.toFloat(), 4.8f, foreHi, foreMid, foreShade)
         val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
         val cuffCol = when {
-            zeoGold -> OPTION_B_GOLD_MID
+            thunder || zeoGold -> OPTION_B_GOLD_MID
             spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim -> OPTION_B_GOLD_MID
             else -> pal.base
         }
@@ -683,18 +750,21 @@ object OptionBRangerChibiRenderer {
         spec: Hd2dRangerVisualSpec,
         pal: OptionBPackedPalette,
     ) {
-        // Chunky rounded white arcade glove gripping the weapon hilt (4 stacked knuckles + thumb!)
-        layer.fillEllipse(handX.toFloat(), handY.toFloat(), 6.8f, 6.4f, OPTION_B_WHITE_HI)
-        layer.fillEllipse(handX - 1f, handY + 2f, 6.0f, 4.4f, OPTION_B_WHITE_SHADE)
+        val thunder = isThunderRanger(spec)
+        val gloveHi = if (thunder) pal.highlight else OPTION_B_WHITE_HI
+        val gloveShade = if (thunder) pal.midShadow else OPTION_B_WHITE_SHADE
+        // Chunky rounded arcade glove gripping the weapon hilt (4 stacked knuckles + thumb!)
+        layer.fillEllipse(handX.toFloat(), handY.toFloat(), 6.8f, 6.4f, gloveHi)
+        layer.fillEllipse(handX - 1f, handY + 2f, 6.0f, 4.4f, gloveShade)
         // Individual curled gloved fingers wrapping across hilt
         for (i in 0..2) {
             val fy = handY - 3 + i * 3
-            layer.fillEllipse(handX - 1.5f, fy.toFloat(), 3.6f, 1.7f, OPTION_B_WHITE_HI)
+            layer.fillEllipse(handX - 1.5f, fy.toFloat(), 3.6f, 1.7f, gloveHi)
             layer.drawLine(handX - 4, fy + 1, handX + 2, fy + 1, OPTION_B_INK_ARGB, 1)
         }
-        // Cuff accent rim at wrist (white w/ gold trim on Zeo Gold)
+        // Cuff accent rim at wrist
         val cuffCol = when {
-            spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD -> OPTION_B_GOLD_MID
+            thunder || spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD -> OPTION_B_GOLD_MID
             spec.hasDragonArmorCuffs -> OPTION_B_GOLD_MID
             else -> pal.base
         }
@@ -712,13 +782,20 @@ object OptionBRangerChibiRenderer {
     ) {
         val elbowX = (shoulderX + fistX) / 2 + 1
         val elbowY = maxOf(shoulderY, fistY) + 7
-        // Bicep
-        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.6f, pal.highlight, pal.base, pal.midShadow)
-        // Forearm white cuff (MMPR diamonds restricted strictly to MMPR suits; Zeo Gold gets white + gold cuff)
-        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), fistX.toFloat(), fistY.toFloat(), 5.4f, OPTION_B_WHITE_HI, OPTION_B_WHITE_MID, OPTION_B_WHITE_SHADE)
+        val thunder = isThunderRanger(spec)
+        // Bicep (silver-grey chainmail sleeve for Thunder Rangers)
+        val upperHi = if (thunder) OPTION_B_SILVER_HI else pal.highlight
+        val upperMid = if (thunder) OPTION_B_SILVER_MID else pal.base
+        val upperShade = if (thunder) OPTION_B_SILVER_SHADE else pal.midShadow
+        layer.fillShadedCapsule(shoulderX.toFloat(), shoulderY.toFloat(), elbowX.toFloat(), elbowY.toFloat(), 4.6f, upperHi, upperMid, upperShade)
+        // Forearm gauntlet
+        val foreHi = if (thunder) pal.highlight else OPTION_B_WHITE_HI
+        val foreMid = if (thunder) pal.base else OPTION_B_WHITE_MID
+        val foreShade = if (thunder) pal.midShadow else OPTION_B_WHITE_SHADE
+        layer.fillShadedCapsule(elbowX.toFloat(), elbowY.toFloat(), fistX.toFloat(), fistY.toFloat(), 5.4f, foreHi, foreMid, foreShade)
         val zeoGold = spec.chestStyle == Hd2dChestStyle.ZEO_KING_SHIELD
         val cuffCol = when {
-            zeoGold -> OPTION_B_GOLD_MID
+            thunder || zeoGold -> OPTION_B_GOLD_MID
             spec.hasDragonArmorCuffs || spec.hasWhiteTigerTrim -> OPTION_B_GOLD_MID
             else -> pal.base
         }
@@ -731,18 +808,21 @@ object OptionBRangerChibiRenderer {
             layer.drawLine(midX - 3, midY - 2, midX + 3, midY + 2, cuffCol, 2)
         }
 
-        // OVERSIZED POCKET-FIGHTER RAISED WHITE FIST (x=70..87, y=41..58 in idle!)
-        layer.fillEllipse(fistX.toFloat(), fistY.toFloat(), 8.2f, 7.6f, OPTION_B_WHITE_HI)
-        // Cool blue-grey lower palm shadow
-        layer.fillEllipse(fistX + 1.2f, fistY + 2.4f, 7.2f, 4.8f, OPTION_B_WHITE_SHADE)
-        // Bright white top-left knuckle ridge
-        layer.fillEllipse(fistX - 2.0f, fistY - 3.2f, 4.8f, 2.4f, OPTION_B_WHITE_HI)
+        // OVERSIZED POCKET-FIGHTER RAISED FIST (x=70..87, y=41..58 in idle!)
+        val fistHi = if (thunder) pal.highlight else OPTION_B_WHITE_HI
+        val fistMid = if (thunder) pal.base else OPTION_B_WHITE_MID
+        val fistShade = if (thunder) pal.midShadow else OPTION_B_WHITE_SHADE
+        layer.fillEllipse(fistX.toFloat(), fistY.toFloat(), 8.2f, 7.6f, fistHi)
+        // Lower palm shadow
+        layer.fillEllipse(fistX + 1.2f, fistY + 2.4f, 7.2f, 4.8f, fistShade)
+        // Bright top-left knuckle ridge
+        layer.fillEllipse(fistX - 2.0f, fistY - 3.2f, 4.8f, 2.4f, fistHi)
         // Crisp 1px ink lines defining curled arcade knuckles & tucked thumb!
         layer.drawLine(fistX - 4, fistY - 4, fistX - 4, fistY + 1, OPTION_B_INK_ARGB, 1)
         layer.drawLine(fistX - 1, fistY - 5, fistX - 1, fistY + 1, OPTION_B_INK_ARGB, 1)
         layer.drawLine(fistX + 2, fistY - 4, fistX + 2, fistY + 1, OPTION_B_INK_ARGB, 1)
         // Curled thumb across palm
-        layer.fillEllipse(fistX - 3.5f, fistY + 1.8f, 3.6f, 2.5f, OPTION_B_WHITE_MID)
+        layer.fillEllipse(fistX - 3.5f, fistY + 1.8f, 3.6f, 2.5f, fistMid)
         layer.drawLine(fistX - 6, fistY + 1, fistX + 1, fistY + 2, OPTION_B_INK_ARGB, 1)
     }
 
@@ -788,11 +868,35 @@ object OptionBRangerChibiRenderer {
                 )
                 layer.fillDiamond(ox(2f), oy(-18f), (3 * sx).roundToInt().coerceAtLeast(2), (3 * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_HI)
             }
-            Hd2dHelmetStyle.NINJA_BEETLE, Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
-                // Sculpted gold rhinoceros/stag beetle horn!
+            Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+                // Sculpted gold Y-forked Rhinoceros Beetle horn rising from Crimson Thunder helmet!
                 layer.fillPolygon(
-                    intArrayOf(ox(-2f), ox(6f), ox(10f), ox(1f)),
-                    intArrayOf(oy(-17f), oy(-26f), oy(-23f), oy(-15f)),
+                    intArrayOf(ox(-1f), ox(6f), ox(10f), ox(3f)),
+                    intArrayOf(oy(-15f), oy(-24f), oy(-22f), oy(-14f)),
+                    OPTION_B_GOLD_MID,
+                )
+                // Y-forked upper prongs
+                layer.fillPolygon(
+                    intArrayOf(ox(3f), ox(5f), ox(8f)),
+                    intArrayOf(oy(-23f), oy(-28f), oy(-23f)),
+                    OPTION_B_GOLD_HI,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(7f), ox(13f), ox(11f)),
+                    intArrayOf(oy(-22f), oy(-27f), oy(-20f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            Hd2dHelmetStyle.NINJA_BEETLE -> {
+                // Sculpted twin curved gold Stag Beetle pincer horns flanking Navy Thunder helmet!
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(-15f), ox(-7f), ox(-4f)),
+                    intArrayOf(oy(-15f), oy(-26f), oy(-24f), oy(-16f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(7f), ox(16f), ox(19f), ox(11f)),
+                    intArrayOf(oy(-16f), oy(-26f), oy(-23f), oy(-15f)),
                     OPTION_B_GOLD_HI,
                 )
             }
@@ -1054,6 +1158,12 @@ object OptionBRangerChibiRenderer {
                 mMid = pal.mouthMid
                 mShade = pal.mouthShadow
             }
+            isThunderRanger(spec) -> {
+                // Crimson/Navy armored faceplate (no silver mouthplate; matches helmet suit color with vertical/chin detail)
+                mHi = pal.highlight
+                mMid = pal.base
+                mShade = pal.deepShadow
+            }
             isNinjaOrNinjor -> {
                 mHi = pal.trimHighlight
                 mMid = pal.trim
@@ -1097,6 +1207,19 @@ object OptionBRangerChibiRenderer {
                 layer.drawLine(ox(2.0f), oy(12.0f), ox(2.0f), oy(17.0f), OPTION_B_INK_ARGB, 1)
                 layer.drawLine(ox(6.0f), oy(12.0f), ox(6.0f), oy(17.5f), OPTION_B_INK_ARGB, 1)
                 layer.drawLine(ox(10.0f), oy(12.0f), ox(10.0f), oy(17.0f), OPTION_B_INK_ARGB, 1)
+            }
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+                // Crimson Thunder vertical silver/white center split & gold cheek bars
+                layer.drawLine(ox(6.5f), oy(10.8f), ox(6.5f), oy(18.5f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(0.0f), oy(13.5f), ox(4.0f), oy(14.5f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(9.0f), oy(14.5f), ox(12.5f), oy(13.5f), OPTION_B_GOLD_HI, 1)
+            }
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_BEETLE -> {
+                // Navy Thunder wavy white-outlined chin vent & gold cheek bars
+                layer.drawLine(ox(2.5f), oy(14.5f), ox(6.5f), oy(16.0f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(6.5f), oy(16.0f), ox(10.5f), oy(14.5f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(0.0f), oy(12.8f), ox(4.0f), oy(13.5f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(9.0f), oy(13.5f), ox(12.5f), oy(12.8f), OPTION_B_GOLD_HI, 1)
             }
         }
     }

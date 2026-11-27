@@ -325,6 +325,57 @@ class UiCleanupAndOrientationRobolectricTest {
     }
 
     @Test
+    fun favoriteRangerCenterpiece_removesBottomTitleAndPlatePillsLeavingOtherElementsFunctioning() {
+        val data = buildTestDashboardData()
+        var rangerClicks = 0
+        var titleClicks = 0
+        var plateClicks = 0
+
+        composeRule.setContent {
+            RangerSagaTheme {
+                CommandScreen(
+                    data = data,
+                    onLaunchMission = {},
+                    onNavigateTab = {},
+                    onSelectFavoriteRanger = { rangerClicks++ },
+                    onSelectPlayerTitle = { titleClicks++ },
+                    onSelectPlayerPlate = { plateClicks++ },
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("command_identity_centerpiece").assertIsDisplayed()
+
+        // Bottom-right redundant TITLE and PLATE options are removed
+        composeRule.onNodeWithTag("centerpiece_title_pill_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("centerpiece_plate_pill_button").assertDoesNotExist()
+
+        // Favorite Ranger click functions normally
+        composeRule.onNodeWithTag("centerpiece_favorite_ranger_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, rangerClicks)
+
+        // Player Title ribbon pulls up the modal pop-up menu dialog
+        composeRule.onNodeWithTag("centerpiece_player_title_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, titleClicks)
+        composeRule.onNodeWithTag("player_title_selection_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_close_title_dialog").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player_title_selection_dialog").assertDoesNotExist()
+
+        // Player Plate badge pulls up the modal pop-up menu dialog
+        composeRule.onNodeWithTag("centerpiece_player_plate_button").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, plateClicks)
+        composeRule.onNodeWithTag("player_plate_selection_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_close_plate_dialog").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("player_plate_selection_dialog").assertDoesNotExist()
+    }
+
+    @Test
     fun dinoMegazordSprite_facesRightWithPowerSwordOnRightSide() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val spec = OverhaulPipelineCatalog.resolveForZord("zord_dino_megazord")

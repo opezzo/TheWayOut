@@ -1422,6 +1422,7 @@ object CombatCodexEngine {
         "krybot_trooper" to "suit_spd_green_swat",
         "morgana" to "suit_spd_blue_swat",
         "scorpina" to "suit_turbo_yellow_overdrive",
+        "eye_guy" to "suit_ninja_green_super_samurai",
     )
 
     private val factionSuitRewardsByFaction: Map<EnemyFaction, String> = mapOf(

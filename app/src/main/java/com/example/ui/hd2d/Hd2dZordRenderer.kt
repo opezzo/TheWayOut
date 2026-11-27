@@ -509,75 +509,154 @@ private fun DrawScope.drawCrimsonBeetleZord(
     idleWave: Float,
     s: Float,
 ) {
-    val bob = sin(idleWave * PI).toFloat() * 2.5f * s
+    val bob = sin(idleWave * PI).toFloat() * 2.0f * s
     val lunge = if (isAttacking) 12f * s else 0f
-    val crimson = if (isHit) Color.White else Color(0xFF991B1B)
+    val crimson = if (isHit) Color.White else Color(0xFFB91C1C)
     val brightRed = if (isHit) Color.White else Color(0xFFDC2626)
     val darkSteel = if (isHit) Color.White else Color(0xFF18181B)
+    val treadMetal = if (isHit) Color.White else Color(0xFF3F454F)
     val gold = if (isHit) Color.White else MorphinGold
 
-    // Articulated Hexapod Insectoid Legs anchored on ground
-    val legOffsets = listOf(-42f, -10f, 22f)
-    legOffsets.forEach { lx ->
+    // 1. Far-side & Near-side Twin Dorsal Rotary Laser Cannons (angled forward-upward, gold 6-barrel tips)
+    listOf(-8f to -4f, 4f to 2f).forEach { (ox, oy) ->
+        val pivot = Offset(center.x - (34f + ox) * s + lunge * 0.25f, center.y - (20f + oy) * s + bob)
+        val muzzleTip = Offset(center.x + (18f - ox) * s + lunge * 0.45f, center.y - (52f + oy) * s + bob)
         drawLine(
             color = darkSteel,
-            start = Offset(center.x + lx * s, center.y + 10f * s + bob),
-            end = Offset(center.x + (lx - 12f) * s, center.y + 38f * s),
+            start = pivot,
+            end = muzzleTip,
+            strokeWidth = 11f * s,
+            cap = StrokeCap.Butt,
+        )
+        drawLine(
+            color = treadMetal,
+            start = pivot,
+            end = Offset(
+                pivot.x + (muzzleTip.x - pivot.x) * 0.72f,
+                pivot.y + (muzzleTip.y - pivot.y) * 0.72f,
+            ),
             strokeWidth = 7f * s,
-            cap = StrokeCap.Round,
+            cap = StrokeCap.Butt,
         )
-        drawCircle(color = gold, radius = 3.5f * s, center = Offset(center.x + lx * s, center.y + 14f * s + bob))
-        drawRoundRect(
-            color = darkSteel,
-            topLeft = Offset(center.x + (lx - 20f) * s, center.y + 36f * s),
-            size = Size(18f * s, 9f * s),
-            cornerRadius = CornerRadius(3f * s, 3f * s),
+        // Flared gold rotary muzzle tip
+        drawLine(
+            color = gold,
+            start = Offset(
+                pivot.x + (muzzleTip.x - pivot.x) * 0.76f,
+                pivot.y + (muzzleTip.y - pivot.y) * 0.76f,
+            ),
+            end = muzzleTip,
+            strokeWidth = 12.5f * s,
+            cap = StrokeCap.Butt,
         )
+        if (isAttacking) {
+            drawCircle(color = CyberCyan, radius = 5.5f * s, center = muzzleTip)
+        }
+        drawCircle(color = gold, radius = 6.2f * s, center = pivot)
     }
 
-    // Twin Dorsal Thunder Cannons protruding above carapace
-    drawRoundRect(
-        color = darkSteel,
-        topLeft = Offset(center.x - 28f * s + lunge * 0.3f, center.y - 42f * s + bob),
-        size = Size(48f * s, 13f * s),
-        cornerRadius = CornerRadius(4f * s, 4f * s),
-    )
-    drawRect(
-        color = CyberCyan,
-        topLeft = Offset(center.x + 14f * s + lunge * 0.3f, center.y - 39f * s + bob),
-        size = Size(8f * s, 7f * s),
-    )
-
-    // Domed Armored Rhinoceros Beetle Carapace
+    // 2. Domed Crimson Armored Beetle Carapace with Crisp Metallic Gold Trim & Smoked Cockpit Strip
     val carapace = Path().apply {
-        moveTo(center.x - 56f * s, center.y + 14f * s + bob)
-        lineTo(center.x - 46f * s, center.y - 22f * s + bob)
-        lineTo(center.x - 4f * s, center.y - 32f * s + bob)
-        lineTo(center.x + 42f * s + lunge * 0.4f, center.y - 16f * s + bob)
-        lineTo(center.x + 46f * s + lunge * 0.4f, center.y + 14f * s + bob)
+        moveTo(center.x - 50f * s, center.y + 12f * s + bob)
+        lineTo(center.x - 42f * s, center.y - 24f * s + bob)
+        lineTo(center.x - 4f * s, center.y - 29f * s + bob)
+        lineTo(center.x + 26f * s + lunge * 0.3f, center.y - 14f * s + bob)
+        lineTo(center.x + 22f * s + lunge * 0.3f, center.y + 14f * s + bob)
         close()
     }
     drawPath(carapace, color = crimson)
     drawPath(carapace, color = gold, style = Stroke(width = 2.6f * s))
 
-    // Crimson armor plating highlight stripe + Beetle head crest
+    // Carapace specular dome & smoked cockpit visor strip
     drawOval(
         color = brightRed,
-        topLeft = Offset(center.x - 36f * s, center.y - 22f * s + bob),
-        size = Size(56f * s, 22f * s),
+        topLeft = Offset(center.x - 32f * s, center.y - 22f * s + bob),
+        size = Size(38f * s, 16f * s),
     )
-    drawCircle(color = CyberCyan, radius = 4.2f * s, center = Offset(center.x + 28f * s + lunge * 0.4f, center.y - 4f * s + bob))
+    drawRoundRect(
+        color = darkSteel,
+        topLeft = Offset(center.x - 16f * s, center.y - 27f * s + bob),
+        size = Size(32f * s, 7f * s),
+        cornerRadius = CornerRadius(3f * s, 3f * s),
+    )
+    // Raised gold rear circular crest
+    drawCircle(color = gold, radius = 5.0f * s, center = Offset(center.x - 28f * s, center.y - 23f * s + bob))
 
-    // Massive Forward-Swept Golden/Crimson Rhinoceros Horn
-    val rhinoHorn = Path().apply {
-        moveTo(center.x + 28f * s + lunge * 0.4f, center.y - 14f * s + bob)
-        lineTo(center.x + 80f * s + lunge, center.y - 46f * s + bob)
-        lineTo(center.x + 70f * s + lunge, center.y - 24f * s + bob)
-        lineTo(center.x + 44f * s + lunge * 0.5f, center.y + 2f * s + bob)
+    // 3. Matte-Black Beetle Head Housing, Trapezoidal Gold Cheek Vent & Under-Chin Gold Blasters
+    val head = Path().apply {
+        moveTo(center.x + 14f * s + lunge * 0.35f, center.y - 17f * s + bob)
+        lineTo(center.x + 38f * s + lunge * 0.45f, center.y - 8f * s + bob)
+        lineTo(center.x + 38f * s + lunge * 0.45f, center.y + 14f * s + bob)
+        lineTo(center.x + 12f * s + lunge * 0.35f, center.y + 16f * s + bob)
         close()
     }
-    drawPath(rhinoHorn, color = gold)
-    drawPath(rhinoHorn, color = darkSteel, style = Stroke(width = 2f * s))
+    drawPath(head, color = darkSteel)
+    drawRoundRect(
+        color = gold,
+        topLeft = Offset(center.x + 19f * s + lunge * 0.4f, center.y + 1f * s + bob),
+        size = Size(11f * s, 11f * s),
+        cornerRadius = CornerRadius(2.5f * s, 2.5f * s),
+    )
+
+    // 4. Matte-Black Main Horn Cannon Barrel + Crimson-Trimmed V-Forked Horn Fins
+    drawLine(
+        color = darkSteel,
+        start = Offset(center.x + 32f * s + lunge * 0.4f, center.y - 2f * s + bob),
+        end = Offset(center.x + 76f * s + lunge, center.y - 16f * s + bob),
+        strokeWidth = 11.5f * s,
+        cap = StrokeCap.Butt,
+    )
+    drawLine(
+        color = treadMetal,
+        start = Offset(center.x + 62f * s + lunge * 0.8f, center.y - 11.5f * s + bob),
+        end = Offset(center.x + 78f * s + lunge, center.y - 16.5f * s + bob),
+        strokeWidth = 13f * s,
+        cap = StrokeCap.Butt,
+    )
+    val vHornFin = Path().apply {
+        moveTo(center.x + 48f * s + lunge * 0.6f, center.y - 6f * s + bob)
+        lineTo(center.x + 62f * s + lunge * 0.85f, center.y - 34f * s + bob)
+        lineTo(center.x + 69f * s + lunge * 0.9f, center.y - 31f * s + bob)
+        lineTo(center.x + 58f * s + lunge * 0.75f, center.y - 7f * s + bob)
+        close()
+    }
+    drawPath(vHornFin, color = darkSteel)
+    drawLine(
+        color = crimson,
+        start = Offset(center.x + 46f * s + lunge * 0.6f, center.y - 4f * s + bob),
+        end = Offset(center.x + 60f * s + lunge * 0.8f, center.y - 8f * s + bob),
+        strokeWidth = 4.5f * s,
+        cap = StrokeCap.Round,
+    )
+
+    // 5. Heavy Gunmetal Armored Tank Treads, 3 Gold-Rimmed Road Wheels & Twin Gold Front Toe-Ram Claws
+    drawRoundRect(
+        color = darkSteel,
+        topLeft = Offset(center.x - 54f * s + lunge * 0.2f, center.y + 16f * s),
+        size = Size(88f * s, 26f * s),
+        cornerRadius = CornerRadius(7f * s, 7f * s),
+    )
+    drawRoundRect(
+        color = treadMetal,
+        topLeft = Offset(center.x - 51f * s + lunge * 0.2f, center.y + 18f * s),
+        size = Size(82f * s, 14f * s),
+        cornerRadius = CornerRadius(5f * s, 5f * s),
+    )
+    listOf(-38f, -12f, 14f).forEach { wx ->
+        val wc = Offset(center.x + wx * s + lunge * 0.2f, center.y + 30f * s)
+        drawCircle(color = gold, radius = 7.2f * s, center = wc)
+        drawCircle(color = darkSteel, radius = 4.5f * s, center = wc)
+    }
+    // Twin golden wedge toe-ram claws on front of treads
+    val clawPath = Path().apply {
+        moveTo(center.x + 30f * s + lunge * 0.2f, center.y + 26f * s)
+        lineTo(center.x + 48f * s + lunge * 0.25f, center.y + 34f * s)
+        lineTo(center.x + 44f * s + lunge * 0.25f, center.y + 42f * s)
+        lineTo(center.x + 26f * s + lunge * 0.2f, center.y + 40f * s)
+        close()
+    }
+    drawPath(clawPath, color = gold)
+    drawPath(clawPath, color = darkSteel, style = Stroke(width = 1.6f * s))
 }
 
 private fun DrawScope.drawNavyBeetleZord(
@@ -587,73 +666,181 @@ private fun DrawScope.drawNavyBeetleZord(
     idleWave: Float,
     s: Float,
 ) {
-    val bob = sin(idleWave * PI).toFloat() * 2.5f * s
-    val pinch = if (isAttacking) 8f * s else 0f
-    val navy = if (isHit) Color.White else Color(0xFF1E3A8A)
-    val cobalt = if (isHit) Color.White else Color(0xFF2563EB)
-    val darkSteel = if (isHit) Color.White else Color(0xFF0F172A)
+    val bob = sin(idleWave * PI).toFloat() * 2.0f * s
+    val pinch = if (isAttacking) 9f * s else 0f
+    val lunge = if (isAttacking) 10f * s else 0f
+    val tealArmor = if (isHit) Color.White else Color(0xFF102A34)
+    val darkSteel = if (isHit) Color.White else Color(0xFF0A141A)
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val steelPiston = if (isHit) Color.White else Color(0xFF64748B)
+    val tireRubber = if (isHit) Color.White else Color(0xFF1E242B)
     val gold = if (isHit) Color.White else MorphinGold
 
-    // Heavy Tank-Crawler Beetle Legs
-    listOf(-40f, -8f, 24f).forEach { lx ->
-        drawLine(
-            color = darkSteel,
-            start = Offset(center.x + lx * s, center.y + 12f * s + bob),
-            end = Offset(center.x + (lx - 10f) * s, center.y + 40f * s),
-            strokeWidth = 8.5f * s,
-            cap = StrokeCap.Round,
+    // 1. Far-side Sweeping Dark-Teal Stag Mandible Pincer (facing right in 3/4 view)
+    val farMandible = Path().apply {
+        moveTo(center.x + 18f * s + lunge * 0.3f, center.y - 14f * s + bob)
+        cubicTo(
+            center.x + 54f * s + lunge * 0.7f,
+            center.y - 36f * s + bob + pinch * 0.4f,
+            center.x + 82f * s + lunge,
+            center.y - 24f * s + bob + pinch,
+            center.x + 90f * s + lunge,
+            center.y - 6f * s + bob + pinch,
         )
-        drawRoundRect(
-            color = navy,
-            topLeft = Offset(center.x + (lx - 20f) * s, center.y + 36f * s),
-            size = Size(22f * s, 10f * s),
-            cornerRadius = CornerRadius(4f * s, 4f * s),
+        cubicTo(
+            center.x + 76f * s + lunge * 0.85f,
+            center.y - 12f * s + bob + pinch * 0.7f,
+            center.x + 56f * s + lunge * 0.65f,
+            center.y - 18f * s + bob + pinch * 0.3f,
+            center.x + 26f * s + lunge * 0.35f,
+            center.y - 4f * s + bob,
         )
+        close()
+    }
+    drawPath(farMandible, color = darkSteel)
+    drawPath(farMandible, color = tealArmor, style = Stroke(width = 1.6f * s))
+
+    // 2. Oversized Treaded Off-Road Tires & 3 Flank Hydraulic Cylinders with Gold Stabilizer Claws
+    listOf(-4f to 22f, 18f to 25f).forEach { (wx, wy) ->
+        val wheelCenter = Offset(center.x + wx * s + lunge * 0.15f, center.y + wy * s)
+        // Serrated dark-teal wheel arch
+        drawArc(
+            color = tealArmor,
+            startAngle = 180f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(wheelCenter.x - 19f * s, wheelCenter.y - 20f * s),
+            size = Size(38f * s, 28f * s),
+        )
+        drawCircle(color = tireRubber, radius = 15.5f * s, center = wheelCenter)
+        drawCircle(color = Color(0xFF334155), radius = 13.5f * s, center = wheelCenter, style = Stroke(width = 2.4f * s))
+        drawCircle(color = gold, radius = 7.5f * s, center = wheelCenter)
+        drawCircle(color = darkSteel, radius = 3.5f * s, center = wheelCenter)
+    }
+    // 3 angled steel hydraulic flank pistons ending in golden stabilizer toe-claws
+    listOf(-46f, -33f, -20f).forEach { px ->
+        val pTop = Offset(center.x + px * s + lunge * 0.15f, center.y + 8f * s + bob * 0.4f)
+        val pBot = Offset(center.x + (px - 6f) * s + lunge * 0.15f, center.y + 30f * s)
+        drawLine(color = steelPiston, start = pTop, end = pBot, strokeWidth = 6.5f * s, cap = StrokeCap.Butt)
+        drawLine(color = darkSteel, start = pTop, end = pBot, strokeWidth = 2.0f * s, cap = StrokeCap.Butt)
+        val claw = Path().apply {
+            moveTo(pBot.x - 4f * s, pBot.y - 2f * s)
+            lineTo(pBot.x + 5f * s, pBot.y - 2f * s)
+            lineTo(pBot.x + 7f * s, pBot.y + 8f * s)
+            lineTo(pBot.x - 7f * s, pBot.y + 7f * s)
+            close()
+        }
+        drawPath(claw, color = gold)
     }
 
-    // Twin Megavolt Dorsal Artillery Turrets
+    // 3. Low-Slung Dark Teal-Slate Stag Carapace with Cobalt/Gold Wing Panels & Forehead Crest
+    val carapace = Path().apply {
+        moveTo(center.x - 56f * s, center.y + 8f * s + bob)
+        lineTo(center.x - 48f * s, center.y - 22f * s + bob)
+        lineTo(center.x - 4f * s, center.y - 28f * s + bob)
+        lineTo(center.x + 30f * s + lunge * 0.3f, center.y - 15f * s + bob)
+        lineTo(center.x + 28f * s + lunge * 0.3f, center.y + 12f * s + bob)
+        close()
+    }
+    drawPath(carapace, color = tealArmor)
+    drawPath(carapace, color = darkSteel, style = Stroke(width = 2.0f * s))
+
+    // Vivid cobalt dorsal armor panels framed in metallic gold
+    val rearWingPanel = Path().apply {
+        moveTo(center.x - 44f * s, center.y - 16f * s + bob)
+        lineTo(center.x - 10f * s, center.y - 24f * s + bob)
+        lineTo(center.x - 6f * s, center.y - 4f * s + bob)
+        lineTo(center.x - 42f * s, center.y + 2f * s + bob)
+        close()
+    }
+    drawPath(rearWingPanel, color = cobalt)
+    drawPath(rearWingPanel, color = gold, style = Stroke(width = 2.2f * s))
+
+    val midPanel = Path().apply {
+        moveTo(center.x - 4f * s, center.y - 22f * s + bob)
+        lineTo(center.x + 18f * s + lunge * 0.2f, center.y - 14f * s + bob)
+        lineTo(center.x + 14f * s + lunge * 0.2f, center.y - 2f * s + bob)
+        lineTo(center.x - 2f * s, center.y - 4f * s + bob)
+        close()
+    }
+    drawPath(midPanel, color = cobalt)
+    drawPath(midPanel, color = gold, style = Stroke(width = 2.0f * s))
+
+    // Smoked glass cockpit brow strip, central gold deck crest & twin rectangular gold brow blocks
     drawRoundRect(
         color = darkSteel,
-        topLeft = Offset(center.x - 32f * s, center.y - 44f * s + bob),
-        size = Size(50f * s, 16f * s),
-        cornerRadius = CornerRadius(4f * s, 4f * s),
+        topLeft = Offset(center.x - 16f * s, center.y - 27f * s + bob),
+        size = Size(24f * s, 5.5f * s),
+        cornerRadius = CornerRadius(2.5f * s, 2.5f * s),
     )
-    drawRect(color = gold, topLeft = Offset(center.x - 24f * s, center.y - 41f * s + bob), size = Size(20f * s, 9f * s))
-    drawCircle(color = CyberCyan, radius = 4f * s, center = Offset(center.x + 14f * s, center.y - 36f * s + bob))
+    drawCircle(color = gold, radius = 4.8f * s, center = Offset(center.x + 14f * s + lunge * 0.2f, center.y - 17f * s + bob))
+    // Twin rectangular gold forehead blocks at mandible root
+    drawRoundRect(
+        color = gold,
+        topLeft = Offset(center.x + 22f * s + lunge * 0.3f, center.y - 10f * s + bob),
+        size = Size(6.5f * s, 8.5f * s),
+        cornerRadius = CornerRadius(1.5f * s, 1.5f * s),
+    )
+    drawRoundRect(
+        color = gold,
+        topLeft = Offset(center.x + 29f * s + lunge * 0.32f, center.y - 7f * s + bob),
+        size = Size(6.5f * s, 8.5f * s),
+        cornerRadius = CornerRadius(1.5f * s, 1.5f * s),
+    )
 
-    // Wide Stag Beetle Armored Carapace
-    val hull = Path().apply {
-        moveTo(center.x - 56f * s, center.y + 16f * s + bob)
-        lineTo(center.x - 48f * s, center.y - 20f * s + bob)
-        lineTo(center.x - 2f * s, center.y - 30f * s + bob)
-        lineTo(center.x + 38f * s, center.y - 18f * s + bob)
-        lineTo(center.x + 42f * s, center.y + 16f * s + bob)
+    // 4. Near-side Giant Sweeping Dark-Teal Stag Mandible with Inner Spur & Gold Blade Inlay
+    val nearMandible = Path().apply {
+        moveTo(center.x + 14f * s + lunge * 0.3f, center.y + 4f * s + bob)
+        cubicTo(
+            center.x + 42f * s + lunge * 0.6f,
+            center.y + 24f * s + bob - pinch * 0.4f,
+            center.x + 76f * s + lunge,
+            center.y + 18f * s + bob - pinch,
+            center.x + 92f * s + lunge,
+            center.y - 2f * s + bob - pinch,
+        )
+        cubicTo(
+            center.x + 74f * s + lunge * 0.85f,
+            center.y + 6f * s + bob - pinch * 0.7f,
+            center.x + 56f * s + lunge * 0.65f,
+            center.y + 6f * s + bob - pinch * 0.3f,
+            center.x + 38f * s + lunge * 0.45f,
+            center.y - 2f * s + bob,
+        )
+        // Inner stag mandible spur
+        lineTo(center.x + 56f * s + lunge * 0.6f, center.y - 8f * s + bob - pinch * 0.4f)
+        lineTo(center.x + 32f * s + lunge * 0.4f, center.y - 7f * s + bob)
         close()
     }
-    drawPath(hull, color = navy)
-    drawPath(hull, color = gold, style = Stroke(width = 2.6f * s))
-    drawOval(color = cobalt, topLeft = Offset(center.x - 36f * s, center.y - 18f * s + bob), size = Size(52f * s, 20f * s))
+    drawPath(nearMandible, color = tealArmor)
+    drawPath(nearMandible, color = darkSteel, style = Stroke(width = 1.8f * s))
 
-    // Twin Iconic Serrated Gold Stag Beetle Pincers / Mandibles facing right
-    val upperPincer = Path().apply {
-        moveTo(center.x + 32f * s, center.y - 14f * s + bob)
-        lineTo(center.x + 84f * s, center.y - 26f * s + bob + pinch)
-        lineTo(center.x + 70f * s, center.y - 10f * s + bob + pinch * 0.6f)
-        lineTo(center.x + 36f * s, center.y - 4f * s + bob)
+    // Curved metallic gold outer blade inlay on near mandible
+    val goldInlay = Path().apply {
+        moveTo(center.x + 34f * s + lunge * 0.4f, center.y + 9f * s + bob - pinch * 0.2f)
+        quadraticTo(
+            center.x + 60f * s + lunge * 0.7f,
+            center.y + 15f * s + bob - pinch * 0.6f,
+            center.x + 80f * s + lunge * 0.9f,
+            center.y + 4f * s + bob - pinch * 0.85f,
+        )
+        quadraticTo(
+            center.x + 60f * s + lunge * 0.7f,
+            center.y + 10f * s + bob - pinch * 0.55f,
+            center.x + 38f * s + lunge * 0.45f,
+            center.y + 5f * s + bob - pinch * 0.15f,
+        )
         close()
     }
-    val lowerPincer = Path().apply {
-        moveTo(center.x + 34f * s, center.y + 8f * s + bob)
-        lineTo(center.x + 82f * s, center.y + 14f * s + bob - pinch)
-        lineTo(center.x + 68f * s, center.y + 2f * s + bob - pinch * 0.6f)
-        lineTo(center.x + 34f * s, center.y + 1f * s + bob)
-        close()
+    drawPath(goldInlay, color = gold)
+
+    if (isAttacking) {
+        drawCircle(
+            color = CyberCyan,
+            radius = 5.5f * s,
+            center = Offset(center.x + 88f * s + lunge, center.y - 4f * s + bob),
+        )
     }
-    drawPath(upperPincer, color = gold)
-    drawPath(lowerPincer, color = gold)
-    drawPath(upperPincer, color = darkSteel, style = Stroke(width = 1.8f * s))
-    drawPath(lowerPincer, color = darkSteel, style = Stroke(width = 1.8f * s))
-    drawCircle(color = RangerYellow, radius = 3.8f * s, center = Offset(center.x + 28f * s, center.y - 6f * s + bob))
 }
 
 // ============================================================================================
@@ -1996,62 +2183,156 @@ private fun DrawScope.drawThunderNinjaMegazordSprite(
 ) {
     val bob = sin(idleWave * PI).toFloat() * 3.0f * s
     val swing = if (isAttacking) 22f * s else 0f
-    val crimson = if (isHit) Color.White else Color(0xFF991B1B)
-    val navy = if (isHit) Color.White else Color(0xFF1D4ED8)
-    val chrome = if (isHit) Color.White else Color(0xFFCBD5E1)
+    val crimson = if (isHit) Color.White else Color(0xFFA31621)
+    val crimsonDark = if (isHit) Color.White else Color(0xFF6B0F1A)
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val navyArmor = if (isHit) Color.White else Color(0xFF0F1D3A)
+    val chrome = if (isHit) Color.White else Color(0xFFD1D9E6)
+    val chromeShade = if (isHit) Color.White else Color(0xFF8A99AD)
     val gold = if (isHit) Color.White else MorphinGold
-    val dark = if (isHit) Color.White else Color(0xFF0F172A)
+    val goldHi = if (isHit) Color.White else Color(0xFFFFF3B0)
+    val dark = if (isHit) Color.White else Color(0xFF0D111A)
 
-    // Twin Navy Stag-Beetle Shoulder Turrets, Gold Mandible Pauldrons & Connected Silver Forearms
-    drawRoundRect(navy, topLeft = Offset(center.x - 52f * s, center.y - 48f * s + bob), size = Size(20f * s, 28f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRoundRect(navy, topLeft = Offset(center.x + 32f * s, center.y - 48f * s + bob), size = Size(20f * s, 28f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRoundRect(chrome, topLeft = Offset(center.x - 49f * s, center.y - 20f * s + bob), size = Size(14f * s, 22f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(chrome, topLeft = Offset(center.x + 35f * s, center.y - 20f * s + bob), size = Size(14f * s, 22f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    val leftMandible = Path().apply {
-        moveTo(center.x - 42f * s, center.y - 48f * s + bob)
-        lineTo(center.x - 54f * s, center.y - 78f * s + bob)
-        lineTo(center.x - 32f * s, center.y - 48f * s + bob)
+    // 1. Metallic Silver Upper Thighs (3/4 right stance) & Heavy Dark-Navy Lower Legs with Gold-Trimmed Cobalt Shin Plates
+    val leftLegX = center.x - 28f * s
+    val rightLegX = center.x + 8f * s
+    // Silver thighs
+    drawRoundRect(chromeShade, topLeft = Offset(leftLegX + 2f * s, center.y + 8f * s), size = Size(18f * s, 16f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(chrome, topLeft = Offset(rightLegX + 2f * s, center.y + 8f * s), size = Size(19f * s, 16f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+
+    // Bulky dark-navy lower legs (from Navy Beetlezord rear chassis)
+    drawRoundRect(navyArmor, topLeft = Offset(leftLegX - 2f * s, center.y + 21f * s), size = Size(25f * s, 30f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(navyArmor, topLeft = Offset(rightLegX - 1f * s, center.y + 21f * s), size = Size(26f * s, 30f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+
+    // 3 outer silver hydraulic piston cylinders on each calf
+    for (i in 0..2) {
+        val hy = center.y + (24f + i * 8.5f) * s
+        drawRoundRect(chromeShade, topLeft = Offset(leftLegX - 6f * s, hy), size = Size(5f * s, 5.5f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+        drawRoundRect(chrome, topLeft = Offset(rightLegX + 23f * s, hy), size = Size(5.5f * s, 5.5f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    }
+
+    // Gold knee blocks + Gold-trimmed Cobalt-Blue Shin Plates with twin horizontal gold bars
+    drawRoundRect(gold, topLeft = Offset(leftLegX + 14f * s, center.y + 25f * s), size = Size(6f * s, 6f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    drawRoundRect(gold, topLeft = Offset(rightLegX + 3f * s, center.y + 25f * s), size = Size(6f * s, 6f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+
+    drawRoundRect(gold, topLeft = Offset(leftLegX + 2f * s, center.y + 31f * s), size = Size(17f * s, 16f * s), cornerRadius = CornerRadius(2.5f * s, 2.5f * s))
+    drawRoundRect(cobalt, topLeft = Offset(leftLegX + 3.5f * s, center.y + 32.5f * s), size = Size(14f * s, 13f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    drawLine(goldHi, Offset(leftLegX + 5.5f * s, center.y + 37f * s), Offset(leftLegX + 15.5f * s, center.y + 37f * s), strokeWidth = 1.8f * s)
+    drawLine(goldHi, Offset(leftLegX + 5.5f * s, center.y + 41f * s), Offset(leftLegX + 15.5f * s, center.y + 41f * s), strokeWidth = 1.8f * s)
+
+    drawRoundRect(gold, topLeft = Offset(rightLegX + 4f * s, center.y + 31f * s), size = Size(18f * s, 16f * s), cornerRadius = CornerRadius(2.5f * s, 2.5f * s))
+    drawRoundRect(cobalt, topLeft = Offset(rightLegX + 5.5f * s, center.y + 32.5f * s), size = Size(15f * s, 13f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    drawLine(goldHi, Offset(rightLegX + 7.5f * s, center.y + 37f * s), Offset(rightLegX + 18.5f * s, center.y + 37f * s), strokeWidth = 1.8f * s)
+    drawLine(goldHi, Offset(rightLegX + 7.5f * s, center.y + 41f * s), Offset(rightLegX + 18.5f * s, center.y + 41f * s), strokeWidth = 1.8f * s)
+
+    // Cobalt-blue & gold armored feet (angled 3/4 right)
+    drawRoundRect(dark, topLeft = Offset(leftLegX - 3f * s, center.y + 48f * s), size = Size(26f * s, 9f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(gold, topLeft = Offset(leftLegX + 1f * s, center.y + 49f * s), size = Size(18f * s, 7f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    drawRoundRect(cobalt, topLeft = Offset(leftLegX + 2.5f * s, center.y + 50f * s), size = Size(15f * s, 5f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+
+    drawRoundRect(dark, topLeft = Offset(rightLegX, center.y + 48f * s), size = Size(28f * s, 9f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(gold, topLeft = Offset(rightLegX + 4f * s, center.y + 49f * s), size = Size(20f * s, 7f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    drawRoundRect(cobalt, topLeft = Offset(rightLegX + 5.5f * s, center.y + 50f * s), size = Size(17f * s, 5f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+
+    // 2. Black Tank-Tread Shoulders (from Crimson Beetle treads) + Silver Hydraulic Cylinders & Heavy Silver-Knuckled Fists
+    val leftShoulderX = center.x - 53f * s
+    val rightShoulderX = center.x + 31f * s
+    val shoulderY = center.y - 44f * s + bob
+
+    // Left (rear-side) tank-tread shoulder block & arm
+    drawRoundRect(dark, topLeft = Offset(leftShoulderX, shoulderY), size = Size(21f * s, 26f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(gold, topLeft = Offset(leftShoulderX + 3f * s, shoulderY - 4f * s), size = Size(5f * s, 4f * s), cornerRadius = CornerRadius(1f * s, 1f * s))
+    drawRoundRect(gold, topLeft = Offset(leftShoulderX + 12f * s, shoulderY - 4f * s), size = Size(5f * s, 4f * s), cornerRadius = CornerRadius(1f * s, 1f * s))
+    drawRoundRect(chromeShade, topLeft = Offset(leftShoulderX + 2f * s, shoulderY + 10f * s), size = Size(16f * s, 4f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    drawRoundRect(chromeShade, topLeft = Offset(leftShoulderX + 2f * s, shoulderY + 17f * s), size = Size(16f * s, 4f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    // Left dark forearm & silver-knuckled fist
+    drawRoundRect(dark, topLeft = Offset(leftShoulderX - 3f * s, shoulderY + 24f * s), size = Size(22f * s, 19f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(chrome, topLeft = Offset(leftShoulderX + 1f * s, shoulderY + 27f * s), size = Size(14f * s, 12f * s), cornerRadius = CornerRadius(2.5f * s, 2.5f * s))
+
+    // Right (lead 3/4 side) tank-tread shoulder block & arm
+    drawRoundRect(dark, topLeft = Offset(rightShoulderX, shoulderY), size = Size(22f * s, 26f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(goldHi, topLeft = Offset(rightShoulderX + 4f * s, shoulderY - 4f * s), size = Size(5f * s, 4f * s), cornerRadius = CornerRadius(1f * s, 1f * s))
+    drawRoundRect(goldHi, topLeft = Offset(rightShoulderX + 13f * s, shoulderY - 4f * s), size = Size(5f * s, 4f * s), cornerRadius = CornerRadius(1f * s, 1f * s))
+    drawRoundRect(chrome, topLeft = Offset(rightShoulderX + 3f * s, shoulderY + 10f * s), size = Size(17f * s, 4f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    drawRoundRect(chrome, topLeft = Offset(rightShoulderX + 3f * s, shoulderY + 17f * s), size = Size(17f * s, 4f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    // Right dark forearm & silver-knuckled fist
+    drawRoundRect(dark, topLeft = Offset(rightShoulderX + 2f * s + swing * 0.35f, shoulderY + 24f * s), size = Size(23f * s, 19f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(chrome, topLeft = Offset(rightShoulderX + 6f * s + swing * 0.35f, shoulderY + 27f * s), size = Size(15f * s, 12f * s), cornerRadius = CornerRadius(2.5f * s, 2.5f * s))
+
+    // 3. Torso: Deep Crimson Beetle Carapace Core + Dark-Navy Stag Pincer Collar + Twin Gold-Trimmed Cobalt Chest Plates
+    drawRoundRect(dark, topLeft = Offset(center.x - 33f * s, center.y - 42f * s + bob), size = Size(68f * s, 38f * s), cornerRadius = CornerRadius(8f * s, 8f * s))
+    // Exposed deep crimson-red Beetle carapace core in center/lower chest
+    drawRoundRect(crimsonDark, topLeft = Offset(center.x - 21f * s, center.y - 26f * s + bob), size = Size(44f * s, 21f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(crimson, topLeft = Offset(center.x - 16f * s, center.y - 25f * s + bob), size = Size(34f * s, 17f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+
+    // Navy Stag-Pincer Collar curving around upper chest + Twin Gold-Trimmed Cobalt Trapezoidal Chest Plates
+    val leftPincerArc = Path().apply {
+        moveTo(center.x - 14f * s, center.y - 50f * s + bob)
+        lineTo(center.x - 32f * s, center.y - 42f * s + bob)
+        lineTo(center.x - 30f * s, center.y - 20f * s + bob)
+        lineTo(center.x - 4f * s, center.y - 20f * s + bob)
+        lineTo(center.x - 4f * s, center.y - 34f * s + bob)
         close()
     }
-    val rightMandible = Path().apply {
-        moveTo(center.x + 42f * s, center.y - 48f * s + bob)
-        lineTo(center.x + 54f * s, center.y - 78f * s + bob)
-        lineTo(center.x + 32f * s, center.y - 48f * s + bob)
+    val rightPincerArc = Path().apply {
+        moveTo(center.x + 16f * s, center.y - 50f * s + bob)
+        lineTo(center.x + 34f * s, center.y - 42f * s + bob)
+        lineTo(center.x + 32f * s, center.y - 20f * s + bob)
+        lineTo(center.x + 4f * s, center.y - 20f * s + bob)
+        lineTo(center.x + 4f * s, center.y - 34f * s + bob)
         close()
     }
-    drawPath(leftMandible, color = gold)
-    drawPath(rightMandible, color = gold)
+    drawPath(leftPincerArc, color = navyArmor)
+    drawPath(rightPincerArc, color = navyArmor)
 
-    // Silver Upper Thighs + Heavy Navy Beetlezord Armored Lower Legs
-    drawRoundRect(chrome, topLeft = Offset(center.x - 29f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(chrome, topLeft = Offset(center.x + 9f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(navy, topLeft = Offset(center.x - 31f * s, center.y + 22f * s), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    drawRoundRect(navy, topLeft = Offset(center.x + 8f * s, center.y + 22f * s), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x - 34f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x + 6f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    // Left & Right Gold-Trimmed Cobalt-Blue Chest Plates
+    drawRoundRect(gold, topLeft = Offset(center.x - 25f * s, center.y - 35f * s + bob), size = Size(20f * s, 13f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(cobalt, topLeft = Offset(center.x - 23.2f * s, center.y - 33.2f * s + bob), size = Size(16.4f * s, 9.4f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
 
-    // Crimson Beetlezord Carapace Chest + Central Golden Thunder Power Sphere
-    drawRoundRect(crimson, topLeft = Offset(center.x - 37f * s, center.y - 38f * s + bob), size = Size(74f * s, 48f * s), cornerRadius = CornerRadius(9f * s, 9f * s))
-    drawCircle(color = gold, radius = 14f * s, center = Offset(center.x, center.y - 16f * s + bob))
-    drawCircle(color = CyberCyan, radius = 7f * s, center = Offset(center.x, center.y - 16f * s + bob))
+    drawRoundRect(gold, topLeft = Offset(center.x + 6f * s, center.y - 35f * s + bob), size = Size(21f * s, 13f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(cobalt, topLeft = Offset(center.x + 7.8f * s, center.y - 33.2f * s + bob), size = Size(17.4f * s, 9.4f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
 
-    // Crimson Rhino-Horned Thunder Helmet
-    drawRoundRect(crimson, topLeft = Offset(center.x - 19f * s, center.y - 64f * s + bob), size = Size(38f * s, 26f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    val horn = Path().apply {
-        moveTo(center.x - 6f * s, center.y - 64f * s + bob)
-        lineTo(center.x, center.y - 88f * s + bob)
-        lineTo(center.x + 6f * s, center.y - 64f * s + bob)
+    // 4. Cobalt-Blue & Gold Waist Skirt Armor with Central Gold Pentagonal Thunder Crest
+    drawRoundRect(gold, topLeft = Offset(center.x - 29f * s, center.y - 5f * s + bob), size = Size(60f * s, 15f * s), cornerRadius = CornerRadius(3.5f * s, 3.5f * s))
+    drawRoundRect(cobalt, topLeft = Offset(center.x - 27f * s, center.y - 3.2f * s + bob), size = Size(56f * s, 11.4f * s), cornerRadius = CornerRadius(2.5f * s, 2.5f * s))
+    val waistPentagon = Path().apply {
+        moveTo(center.x - 6f * s, center.y - 4.5f * s + bob)
+        lineTo(center.x + 8f * s, center.y - 4.5f * s + bob)
+        lineTo(center.x + 8f * s, center.y + 3f * s + bob)
+        lineTo(center.x + 1f * s, center.y + 8.5f * s + bob)
+        lineTo(center.x - 6f * s, center.y + 3f * s + bob)
         close()
     }
-    drawPath(horn, color = gold)
-    drawRoundRect(CyberCyan, topLeft = Offset(center.x - 11f * s, center.y - 52f * s + bob), size = Size(22f * s, 6.5f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawPath(waistPentagon, color = goldHi)
 
-    // Crimson-Navy Twin Thunder Lance
-    val lanceBase = Offset(center.x + 42f * s + swing * 0.4f, center.y + 4f * s + bob)
-    val lanceTip = Offset(lanceBase.x + 36f * s + swing * 0.55f, lanceBase.y - 68f * s)
-    drawLine(CyberCyan.copy(alpha = 0.5f), lanceBase, lanceTip, strokeWidth = 16f * s, cap = StrokeCap.Round)
-    drawLine(gold, lanceBase, lanceTip, strokeWidth = 7f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, lanceBase, lanceTip, strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+    // 5. Helmet: Dark-Charcoal Head + Curved Gold Stag-Antler Brow Crest + Towering T-Branched Black Beetle Horn with Twin Gold Top Prongs
+    val headX = center.x + 1f * s
+    val headY = center.y - 58f * s + bob
+    drawRoundRect(dark, topLeft = Offset(headX - 14f * s, headY), size = Size(28f * s, 18f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    // Glowing red visor & silver mouthplate
+    drawRoundRect(Color(0xFFFF1744), topLeft = Offset(headX - 8f * s, headY + 6f * s), size = Size(17f * s, 4f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    drawRoundRect(chrome, topLeft = Offset(headX - 5f * s, headY + 11f * s), size = Size(12f * s, 5f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+
+    // Curved Gold Stag-Antler Brow Crest + Circular Forehead Emblem
+    val stagAntlerCrest = Path().apply {
+        moveTo(headX - 18f * s, headY - 7f * s)
+        lineTo(headX - 12f * s, headY + 3f * s)
+        lineTo(headX + 13f * s, headY + 3f * s)
+        lineTo(headX + 19f * s, headY - 7f * s)
+        lineTo(headX + 14f * s, headY - 1f * s)
+        lineTo(headX - 13f * s, headY - 1f * s)
+        close()
+    }
+    drawPath(stagAntlerCrest, color = goldHi)
+    drawCircle(color = gold, radius = 3.5f * s, center = Offset(headX + 0.5f * s, headY + 1f * s))
+
+    // Towering T-Branched Black Rhinoceros Beetle Horn with Twin Gold Vertical Top Prongs
+    drawRoundRect(dark, topLeft = Offset(headX - 4f * s, headY - 26f * s), size = Size(9f * s, 26f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    // Horizontal T-crossbar at top of horn
+    drawRoundRect(dark, topLeft = Offset(headX - 14f * s, headY - 29f * s), size = Size(29f * s, 6f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    // Twin vertical gold-tipped prongs rising from ends of the T-crossbar
+    drawRoundRect(goldHi, topLeft = Offset(headX - 13.5f * s, headY - 36f * s), size = Size(4.5f * s, 10f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
+    drawRoundRect(goldHi, topLeft = Offset(headX + 10f * s, headY - 36f * s), size = Size(4.5f * s, 10f * s), cornerRadius = CornerRadius(1.5f * s, 1.5f * s))
 }
 
 // ============================================================================================

@@ -416,7 +416,7 @@ object Hd2dRangerRegistry {
             rangerId = "ninja_crimson",
             helmetStyle = Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE,
             chestStyle = Hd2dChestStyle.NINJA_SASH,
-            capeStyle = Hd2dCapeStyle.NINJA_SCARF,
+            capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.CRIMSON_BLASTER,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF8E1424),
@@ -430,7 +430,7 @@ object Hd2dRangerRegistry {
             rangerId = "ninja_navy",
             helmetStyle = Hd2dHelmetStyle.NINJA_BEETLE,
             chestStyle = Hd2dChestStyle.NINJA_SASH,
-            capeStyle = Hd2dCapeStyle.NINJA_SCARF,
+            capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.THUNDER_STAFF,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF1A3A7A),
@@ -1404,6 +1404,21 @@ object Hd2dRangerRegistry {
             ).copy(
                 visorGlint = CyberCyan,
                 trimHighlight = Color.White,
+            ),
+        )
+        "suit_ninja_green_super_samurai" -> base.copy(
+            suitFormId = suitFormId,
+            chestStyle = Hd2dChestStyle.NINJA_SASH,
+            capeStyle = Hd2dCapeStyle.NONE,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF16A34A),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF08140E),
+                weaponGlow = Color(0xFF69F0AE),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFF4ADE80),
+                trimHighlight = Color(0xFFFEF08A),
             ),
         )
         "suit_in_space_red_astro" -> base.copy(

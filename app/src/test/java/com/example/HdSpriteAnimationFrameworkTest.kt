@@ -38,20 +38,34 @@ class HdSpriteAnimationFrameworkTest {
     }
 
     @Test
-    fun prototypeBoundary_isStrictlyLimitedToMmprGreenAndDragonzord() {
+    fun registeredAnimationPackages_coverApprovedGreenDragonzordAndThunderRoster() {
         HdSpriteAnimationRegistry.clearRuntimeOverrides()
         assertEquals(
-            setOf("mmpr_green", "zord_dragonzord"),
+            setOf(
+                "mmpr_green",
+                "ninja_crimson",
+                "ninja_navy",
+                "zord_dragonzord",
+                "zord_crimson_beetle",
+                "zord_navy_beetle",
+                "combo_ninja_thunder_megazord",
+            ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "classic"))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_crimson", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "standard"))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_crimson_beetle", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_navy_beetle", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("combo_ninja_thunder_megazord", ""))
 
-        // Alternate costumes and non-prototype entities must remain untouched
+        // Alternate costumes and non-registered entities must remain untouched
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "drakkon"))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "armored"))
+        assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", "suit_ninja_navy_plate"))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_red", null))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("alien_white", null))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "battle"))
@@ -60,10 +74,12 @@ class HdSpriteAnimationFrameworkTest {
     }
 
     @Test
-    fun mmprGreenPackage_satisfiesAllNineSequencesAndTargetFrameRanges() {
-        val pkg = HdSpriteAnimationRegistry.mmprGreenPackage
-        assertEquals(HdEntityClass.RANGER, pkg.entityClass)
-        assertEquals(9, pkg.sequences.size)
+    fun mmprGreenAndThunderRangerPackages_satisfyAllNineSequencesAndTargetFrameRanges() {
+        val rangerPackages = listOf(
+            HdSpriteAnimationRegistry.mmprGreenPackage,
+            HdSpriteAnimationRegistry.ninjaCrimsonPackage,
+            HdSpriteAnimationRegistry.ninjaNavyPackage,
+        )
 
         val expectedRanges = mapOf(
             HdRangerAnimState.STANDARD_IDLE to 6..10,
@@ -77,42 +93,36 @@ class HdSpriteAnimationFrameworkTest {
             HdRangerAnimState.DEFEAT to 8..14,
         )
 
-        expectedRanges.forEach { (state, range) ->
-            val seq = pkg.sequences[state.stateKey]
-            assertNotNull("Missing MMPR Green sequence: $state", seq)
-            assertTrue(
-                "MMPR Green $state frameCount=${seq!!.frameCount} outside target $range",
-                seq.frameCount in range,
-            )
-            assertEquals(seq.frameCount, seq.atlas.frameCount)
+        rangerPackages.forEach { pkg ->
+            assertEquals(HdEntityClass.RANGER, pkg.entityClass)
+            assertEquals(9, pkg.sequences.size)
+            expectedRanges.forEach { (state, range) ->
+                val seq = pkg.sequences[state.stateKey]
+                assertNotNull("Missing ${pkg.entityId} sequence: $state", seq)
+                assertTrue(
+                    "${pkg.entityId} $state frameCount=${seq!!.frameCount} outside target $range",
+                    seq.frameCount in range,
+                )
+                assertEquals(seq.frameCount, seq.atlas.frameCount)
+            }
         }
     }
 
     @Test
-    fun dragonzordPackage_satisfiesAllTenSequencesMechanicalWeightAndSixVfxCategories() {
-        val pkg = HdSpriteAnimationRegistry.dragonzordPackage
-        assertEquals(HdEntityClass.ZORD, pkg.entityClass)
-        assertEquals(10, pkg.sequences.size)
+    fun dragonzordAndThunderZordPackages_satisfyAllTenSequencesMechanicalWeightAndSixVfxCategories() {
+        val zordPackages = listOf(
+            HdSpriteAnimationRegistry.dragonzordPackage,
+            HdSpriteAnimationRegistry.crimsonBeetleZordPackage,
+            HdSpriteAnimationRegistry.navyBeetleZordPackage,
+            HdSpriteAnimationRegistry.thunderMegazordPackage,
+        )
+        assertEquals(HdEntityClass.ZORD, HdSpriteAnimationRegistry.dragonzordPackage.entityClass)
+        assertEquals(HdEntityClass.ZORD, HdSpriteAnimationRegistry.crimsonBeetleZordPackage.entityClass)
+        assertEquals(HdEntityClass.ZORD, HdSpriteAnimationRegistry.navyBeetleZordPackage.entityClass)
+        assertEquals(HdEntityClass.MEGAZORD, HdSpriteAnimationRegistry.thunderMegazordPackage.entityClass)
 
-        HdZordAnimState.entries.forEach { state ->
-            val seq = pkg.sequences[state.stateKey]
-            assertNotNull("Missing Dragonzord sequence: $state", seq)
-            assertTrue("Dragonzord $state must have >= 8 frames", seq!!.frameCount >= 8)
-            assertEquals(seq.frameCount, seq.atlas.frameCount)
-        }
-
-        // Verify Dragonzord animations are heavier/slower per frame than agile MMPR Green Ranger
         val rangerAvgFrameMs = HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values
             .flatMap { it.frames }.map { it.durationMs }.average()
-        val zordAvgFrameMs = pkg.sequences.values
-            .flatMap { it.frames }.map { it.durationMs }.average()
-        assertTrue(
-            "Expected Dragonzord avg frame duration ($zordAvgFrameMs ms) > Ranger ($rangerAvgFrameMs ms)",
-            zordAvgFrameMs > rangerAvgFrameMs,
-        )
-
-        // Verify all 6 required reusable Dragonzord VFX categories are actively wired
-        val usedZordCues = pkg.sequences.values.flatMap { it.frames }.map { it.vfxCue }.toSet()
         val requiredZordCues = setOf(
             HdVfxCueType.ZORD_DRILL_IMPACT,
             HdVfxCueType.ZORD_TAIL_SWEEP,
@@ -121,17 +131,39 @@ class HdSpriteAnimationFrameworkTest {
             HdVfxCueType.ZORD_ATTACK_FLASH,
             HdVfxCueType.ZORD_SPECIAL_FINISHER,
         )
-        requiredZordCues.forEach { cue ->
-            assertTrue("Dragonzord missing required reusable VFX cue: $cue", cue in usedZordCues)
+
+        zordPackages.forEach { pkg ->
+            assertEquals(10, pkg.sequences.size)
+            HdZordAnimState.entries.forEach { state ->
+                val seq = pkg.sequences[state.stateKey]
+                assertNotNull("Missing ${pkg.entityId} sequence: $state", seq)
+                assertTrue("${pkg.entityId} $state must have >= 8 frames", seq!!.frameCount >= 8)
+                assertEquals(seq.frameCount, seq.atlas.frameCount)
+            }
+
+            // Verify Zord/Megazord animations are heavier/slower per frame than agile Rangers
+            val zordAvgFrameMs = pkg.sequences.values
+                .flatMap { it.frames }.map { it.durationMs }.average()
+            assertTrue(
+                "Expected ${pkg.entityId} avg frame duration ($zordAvgFrameMs ms) > Ranger ($rangerAvgFrameMs ms)",
+                zordAvgFrameMs > rangerAvgFrameMs,
+            )
+
+            // Verify all 6 required reusable Zord VFX categories are actively wired
+            val usedZordCues = pkg.sequences.values.flatMap { it.frames }.map { it.vfxCue }.toSet()
+            requiredZordCues.forEach { cue ->
+                assertTrue("${pkg.entityId} missing required reusable VFX cue: $cue", cue in usedZordCues)
+            }
         }
     }
 
     @Test
-    fun allNineteenRuntimeSpriteSheets_passRgbaTransparencyMd5DimensionAndZeroClippingAudit() {
+    fun allSixtySevenRuntimeSpriteSheets_passRgbaTransparencyMd5DimensionAndZeroClippingAudit() {
         val nodpi = resolveNodpiDir()
         var totalDiskBytes = 0L
         var maxSingleAtlasRamBytes = 0L
         var totalFramesAudited = 0
+        var totalSheetsAudited = 0
 
         HdSpriteAnimationRegistry.allPackages().forEach { pkg ->
             pkg.sequences.values.forEach { seq ->
@@ -139,6 +171,7 @@ class HdSpriteAnimationFrameworkTest {
                 val file = File(nodpi, "${atlas.resourceName}.png")
                 assertTrue("Missing sprite sheet PNG: ${file.absolutePath}", file.isFile)
                 totalDiskBytes += file.length()
+                totalSheetsAudited++
                 assertEquals("MD5 mismatch for ${atlas.resourceName}", atlas.md5Hash, md5Hex(file))
 
                 val img = ImageIO.read(file)
@@ -188,8 +221,9 @@ class HdSpriteAnimationFrameworkTest {
             }
         }
 
-        assertEquals(236, totalFramesAudited)
-        assertTrue("Total disk size ($totalDiskBytes B) must stay under 10 MB", totalDiskBytes < 10_000_000L)
+        assertEquals(67, totalSheetsAudited)
+        assertEquals(828, totalFramesAudited)
+        assertTrue("Total disk size ($totalDiskBytes B) must stay under 25 MB", totalDiskBytes < 25_000_000L)
         assertTrue(
             "Max single atlas RAM ($maxSingleAtlasRamBytes B) must fit comfortably in 36 MB LRU cache",
             maxSingleAtlasRamBytes * 4L <= HdSpriteAtlasStore.MAX_CACHE_BYTES.toLong(),
@@ -206,6 +240,26 @@ class HdSpriteAnimationFrameworkTest {
         assertEquals(
             "fa802dc5465d2800630518d04ad5d96a",
             md5Hex(File(nodpi, "img_zord_zord_dragonzord_option_b.png")),
+        )
+        assertEquals(
+            "6e66eb37eed719fb0b00504d87d4ff6e",
+            md5Hex(File(nodpi, "img_ranger_ninja_crimson_option_b.png")),
+        )
+        assertEquals(
+            "c00b1de21a69a3e543e8448adf01b099",
+            md5Hex(File(nodpi, "img_ranger_ninja_navy_option_b.png")),
+        )
+        assertEquals(
+            "3456153b8b41e716b0cc3e408cc1af9d",
+            md5Hex(File(nodpi, "img_zord_zord_crimson_beetle_option_b.png")),
+        )
+        assertEquals(
+            "fd59ee68dc8f644547c6f3a9e8f90952",
+            md5Hex(File(nodpi, "img_zord_zord_navy_beetle_option_b.png")),
+        )
+        assertEquals(
+            "ca89f58e0ae2d4e8809bface45ce4634",
+            md5Hex(File(nodpi, "img_zord_combo_ninja_thunder_megazord_option_b.png")),
         )
     }
 
@@ -345,6 +399,123 @@ class HdSpriteAnimationFrameworkTest {
         assertEquals(
             HdZordAnimState.DEFEAT_SHUTDOWN,
             HdSpriteAnimationRegistry.resolveZordState(isDefeat = true, inCombat = true),
+        )
+        // Thunder Rangers move mappings
+        assertEquals(
+            HdRangerAnimState.WEAPON_ATTACK,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.WEAPON_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_RANGED,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.WEAPON_ABILITY,
+                abilityName = "Crimson Blaster Salvo",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.UNIQUE_ABILITY,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.SIGNATURE_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_SPECIAL,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.GRID_POWER,
+                abilityName = "Crimson Thunder Horn Cataclysm",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.WEAPON_ATTACK,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.WEAPON_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_MELEE,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.WEAPON_ABILITY,
+                abilityName = "Thunder Staff Spark",
+            ),
+        )
+        assertEquals(
+            HdRangerAnimState.UNIQUE_ABILITY,
+            HdSpriteAnimationRegistry.resolveRangerState(
+                category = RangerAnimCategory.SIGNATURE_ATTACK,
+                pose = Hd2dRangerAnimPose.ATTACK_SPECIAL,
+                isActing = true,
+                isAttacking = true,
+                isHit = false,
+                inCombat = true,
+                vfxKind = VfxKind.GRID_POWER,
+                abilityName = "Megavolt Stag Tempest",
+            ),
+        )
+        // Thunder Zords & Thunder Megazord move mappings
+        assertEquals(
+            HdZordAnimState.DRILL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.PHYSICAL_STRIKE,
+                abilityName = "Crimson Horn Ram",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.SPECIAL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.BEAM_CANNON,
+                abilityName = "Twin Thunder Laser Overdrive",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.DRILL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.PHYSICAL_STRIKE,
+                abilityName = "Navy Stag Pincer Clamp",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.SPECIAL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.MEGAZORD_FINISHER,
+                abilityName = "Megavolt Dorsal Siege",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.DRILL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.PHYSICAL_STRIKE,
+                abilityName = "Thunder Horn Crusher",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.BASIC_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.BEAM_CANNON,
+                abilityName = "Twin Beetle Megavolt Barrage",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.SPECIAL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = ZordAttackType.MEGAZORD_FINISHER,
+                abilityName = "Thunder Storm Beetle Cleave!",
+            ),
         )
     }
 
