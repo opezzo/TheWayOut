@@ -1,26 +1,33 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
@@ -29,16 +36,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.combat.TurnQueueEntry
@@ -49,11 +62,10 @@ import com.example.ui.hd2d.Hd2dZordSprite
 import com.example.ui.theme.ArcadeNeonGold
 import com.example.ui.theme.ArcadePixelOutline
 import com.example.ui.theme.ArcadePixelShapeSmall
-import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
+import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
-import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
@@ -144,10 +156,16 @@ fun TurnCountdownHeaderTimer(
     }
 }
 
+private data class KeyedTurnQueueNode(
+    val stableKey: String,
+    val entry: TurnQueueEntry,
+)
+
 /**
- * 1990s Arcade Turn Banner + Pixel Portrait Turn-Order Queue.
- * Clearly displays YOUR TURN / ENEMY TURN / MEGAZORD CLASH with crisp HD pixel portraits
- * for Rangers, Zords, and Enemies.
+ * Compact 1990s Arcade single-line Turn Order Timeline.
+ * Small pixel portraits slide smoothly right-to-left along the horizontal track toward the
+ * left-most NOW slot, with an explicit NEXT indicator right beside it and minimal vertical
+ * height so stage popups beneath it remain completely unobstructed.
  */
 @Composable
 fun TurnIndicatorSystem(
@@ -159,7 +177,6 @@ fun TurnIndicatorSystem(
     turnQueue: List<TurnQueueEntry>,
     modifier: Modifier = Modifier,
 ) {
-    val activeEntry = turnQueue.firstOrNull { it.isActingNow } ?: turnQueue.firstOrNull()
     val animatedPhaseColor by animateColorAsState(
         targetValue = phaseColor,
         animationSpec = tween(220),
@@ -168,156 +185,290 @@ fun TurnIndicatorSystem(
 
     val pulseTransition = rememberInfiniteTransition(label = "turnSpotlightPulse")
     val borderGlow by pulseTransition.animateFloat(
-        initialValue = 0.68f,
+        initialValue = 0.72f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(700),
+            animation = tween(680),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "turnBorderGlow",
     )
+    val railFlowPhase by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "railFlowPhase",
+    )
+
+    // Assign stable per-unit identity keys (with side + per-side duplicate counter) so LazyRow
+    // items smoothly animate placement right-to-left when turns advance.
+    val keyedQueue = remember(turnQueue) {
+        val seenCounts = HashMap<String, Int>(turnQueue.size)
+        turnQueue.map { entry ->
+            val baseKey = "${if (entry.isAlly) "ally" else "enemy"}_${entry.unitId}"
+            val occ = seenCounts.getOrDefault(baseKey, 0)
+            seenCounts[baseKey] = occ + 1
+            KeyedTurnQueueNode(stableKey = "${baseKey}_$occ", entry = entry)
+        }
+    }
+
+    val listState = rememberLazyListState()
+    val leadKey = keyedQueue.firstOrNull()?.stableKey
+    val density = LocalDensity.current
+    val impulseStartPx = remember(density) { with(density) { 14.dp.toPx() } }
+    val slideImpulse = remember { Animatable(0f) }
+
+    LaunchedEffect(leadKey, turnNumber) {
+        if (keyedQueue.isNotEmpty()) {
+            listState.animateScrollToItem(0)
+        }
+        if (leadKey != null) {
+            slideImpulse.snapTo(impulseStartPx)
+            slideImpulse.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    val compactPhaseTag = when {
+        inZordPhase && isPlayerTurn -> "ZORD"
+        isPlayerTurn -> "YOU"
+        else -> "FOE"
+    }
 
     Surface(
         color = SteelSurface,
-        border = BorderStroke(2.dp, animatedPhaseColor.copy(alpha = borderGlow)),
+        border = BorderStroke(1.5.dp, animatedPhaseColor.copy(alpha = borderGlow)),
         shape = ArcadePixelShapeSmall,
         modifier = modifier
             .fillMaxWidth()
             .testTag("turn_indicator_system"),
     ) {
-        Column(
+        Row(
             modifier = Modifier
+                .fillMaxWidth()
                 .background(
                     Brush.horizontalGradient(
                         colors = listOf(
                             animatedPhaseColor.copy(alpha = 0.18f),
-                            Color.Transparent,
+                            ObsidianVoid.copy(alpha = 0.35f),
                         ),
                     ),
                 )
-                .padding(horizontal = 9.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            // Compact left-hand Phase + Round Pill (single compact strip, zero extra vertical rows)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, animatedPhaseColor.copy(alpha = 0.78f)),
+                shape = ArcadePixelShapeSmall,
+                modifier = Modifier
+                    .height(22.dp)
+                    .semantics {
+                        contentDescription = "$phaseLabel round $turnNumber"
+                    },
             ) {
-                Surface(
-                    color = animatedPhaseColor,
-                    shape = ArcadePixelShapeSmall,
+                Row(
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isPlayerTurn) Icons.Filled.Bolt else Icons.Filled.Warning,
-                            contentDescription = null,
-                            tint = if (isPlayerTurn) ObsidianVoid else Color.White,
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Text(
-                            text = phaseLabel,
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isPlayerTurn) ObsidianVoid else Color.White,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
-                Text(
-                    text = activeEntry?.let { entry ->
-                        if (isPlayerTurn) "${entry.name} READY" else "${entry.name} ATTACKING!"
-                    } ?: if (inZordPhase) "MEGAZORD ENGAGED" else "STANDBY",
-                    fontFamily = PixelifySansFamily,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.dp, ArcadeNeonGold.copy(alpha = 0.7f)),
-                    shape = ArcadePixelShapeSmall,
-                ) {
+                    Icon(
+                        imageVector = if (isPlayerTurn) Icons.Filled.Bolt else Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = animatedPhaseColor,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Text(
+                        text = compactPhaseTag,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = animatedPhaseColor,
+                        maxLines = 1,
+                    )
                     Text(
                         text = "R${turnNumber.toString().padStart(2, '0')}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         color = ArcadeNeonGold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        maxLines = 1,
                     )
                 }
             }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(end = 4.dp),
+            // Horizontal Turn-Order Line with Small Icons Sliding Right -> Left
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .clip(ArcadePixelShapeSmall),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                itemsIndexed(turnQueue, key = { index, item -> "${item.unitId}_$index" }) { index, entry ->
-                    val chipBorder = when {
-                        entry.isActingNow && entry.isAlly -> ArcadeNeonGold
-                        entry.isActingNow && !entry.isAlly -> RangerCrimson
-                        entry.isAlly -> DragonEmerald.copy(alpha = 0.60f)
-                        else -> RangerCrimson.copy(alpha = 0.60f)
+                // Continuous glowing timeline rail & subtle right-to-left pulse ticks behind the icons
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp),
+                ) {
+                    val midY = size.height * 0.44f
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                animatedPhaseColor.copy(alpha = 0.90f),
+                                CyberCyan.copy(alpha = 0.55f),
+                                TextMuted.copy(alpha = 0.22f),
+                            ),
+                        ),
+                        start = Offset(6f, midY),
+                        end = Offset(size.width - 4f, midY),
+                        strokeWidth = 2.dp.toPx(),
+                    )
+
+                    // Subtle moving pixel flow pips sliding right -> left along the line
+                    val spacing = 22.dp.toPx()
+                    val offsetPx = railFlowPhase * spacing
+                    var x = offsetPx + 14.dp.toPx()
+                    while (x < size.width - 8.dp.toPx()) {
+                        drawRect(
+                            color = CyberCyan.copy(alpha = 0.42f),
+                            topLeft = Offset(x, midY - 1.dp.toPx()),
+                            size = androidx.compose.ui.geometry.Size(3.dp.toPx(), 2.dp.toPx()),
+                        )
+                        x += spacing
                     }
-                    Surface(
-                        color = if (entry.isActingNow) SteelElevated else CommandDeck,
-                        border = BorderStroke(if (entry.isActingNow) 1.8.dp else 1.dp, chipBorder),
-                        shape = ArcadePixelShapeSmall,
+                }
+
+                if (keyedQueue.isEmpty()) {
+                    Text(
+                        text = if (inZordPhase) "MEGAZORD STANDBY" else "TURN RAIL STANDBY",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextSecondary,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                } else {
+                    LazyRow(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                translationX = slideImpulse.value
+                            }
+                            .testTag("turn_queue_rail"),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = PaddingValues(start = 2.dp, end = 6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(start = 3.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            TurnQueueAvatarDot(entry = entry)
-                            Text(
-                                text = entry.name.substringBefore(" ").uppercase(),
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 10.sp,
-                                color = if (entry.isActingNow) {
-                                    if (entry.isAlly) ArcadeNeonGold else Color(0xFFFF8A80)
-                                } else {
-                                    TextSecondary
-                                },
-                                fontWeight = if (entry.isActingNow) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
-                            if (entry.isActingNow) {
-                                Surface(
-                                    color = if (entry.isAlly) ArcadeNeonGold else RangerCrimson,
-                                    shape = ArcadePixelShapeSmall,
+                        itemsIndexed(
+                            items = keyedQueue,
+                            key = { _, item -> item.stableKey },
+                        ) { index, keyed ->
+                            val entry = keyed.entry
+                            val isNow = index == 0
+                            val isNext = index == 1
+                            val slotColor = when {
+                                isNow && entry.isAlly -> ArcadeNeonGold
+                                isNow && !entry.isAlly -> RangerCrimson
+                                isNext -> CyberCyan
+                                entry.isAlly -> DragonEmerald.copy(alpha = 0.70f)
+                                else -> RangerCrimson.copy(alpha = 0.70f)
+                            }
+                            val iconSize = when {
+                                isNow -> 21.dp
+                                isNext -> 18.dp
+                                else -> 16.dp
+                            }
+                            val frameBorderWidth = if (isNow) 1.5.dp else 1.dp
+                            val nodeTag = when {
+                                isNow -> "turn_slot_now"
+                                isNext -> "turn_slot_next"
+                                else -> "turn_slot_queued_$index"
+                            }
+                            val nodeDescription = when {
+                                isNow -> "${entry.name} acting now"
+                                isNext -> "${entry.name} next turn"
+                                else -> "${entry.name} queued"
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = tween(durationMillis = 180),
+                                        placementSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                                        fadeOutSpec = tween(durationMillis = 150),
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .semantics { contentDescription = nodeDescription }
+                                        .testTag(nodeTag),
+                                    contentAlignment = Alignment.Center,
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                color = if (isNow) SteelElevated else ObsidianVoid,
+                                                shape = ArcadePixelShapeSmall,
+                                            )
+                                            .border(
+                                                width = frameBorderWidth,
+                                                color = slotColor,
+                                                shape = ArcadePixelShapeSmall,
+                                            )
+                                            .padding(1.5.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        TurnQueueAvatarDot(entry = entry, iconSize = iconSize)
+                                    }
+
+                                    if (isNow || isNext) {
+                                        val pillBg = when {
+                                            isNow && entry.isAlly -> ArcadeNeonGold
+                                            isNow -> RangerCrimson
+                                            else -> CyberCyan
+                                        }
+                                        val pillFg = if (isNow && !entry.isAlly) Color.White else ObsidianVoid
+                                        Text(
+                                            text = if (isNow) "NOW" else "NEXT",
+                                            fontFamily = PixelifySansFamily,
+                                            fontSize = 6.5.sp,
+                                            lineHeight = 7.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = pillFg,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .offset(y = 2.dp)
+                                                .background(pillBg, ArcadePixelShapeSmall)
+                                                .padding(horizontal = 3.dp, vertical = 0.dp),
+                                        )
+                                    }
+                                }
+
+                                if (index < keyedQueue.lastIndex) {
                                     Text(
-                                        text = "NOW",
+                                        text = "«",
                                         fontFamily = PixelifySansFamily,
-                                        fontSize = 8.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (entry.isAlly) ObsidianVoid else Color.White,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        color = if (isNow) slotColor.copy(alpha = 0.90f) else TextMuted.copy(alpha = 0.65f),
                                     )
                                 }
                             }
                         }
-                    }
-
-                    if (index < turnQueue.lastIndex) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = TextMuted.copy(alpha = 0.65f),
-                            modifier = Modifier.size(13.dp),
-                        )
                     }
                 }
             }
@@ -326,8 +477,10 @@ fun TurnIndicatorSystem(
 }
 
 @Composable
-private fun TurnQueueAvatarDot(entry: TurnQueueEntry) {
-    val size = if (entry.isActingNow) 24.dp else 20.dp
+private fun TurnQueueAvatarDot(
+    entry: TurnQueueEntry,
+    iconSize: Dp = 18.dp,
+) {
     when {
         entry.isAlly && !entry.isZord -> {
             Hd2dRangerHelmetArtwork(
@@ -338,14 +491,14 @@ private fun TurnQueueAvatarDot(entry: TurnQueueEntry) {
                 compact = true,
                 suitFormId = entry.suitFormId,
                 modifier = Modifier
-                    .size(size)
+                    .size(iconSize)
                     .clip(ArcadePixelShapeSmall),
             )
         }
         entry.isAlly && entry.isZord -> {
             Box(
                 modifier = Modifier
-                    .size(size)
+                    .size(iconSize)
                     .background(ArcadePixelOutline, ArcadePixelShapeSmall),
             ) {
                 Hd2dZordSprite(
@@ -353,7 +506,7 @@ private fun TurnQueueAvatarDot(entry: TurnQueueEntry) {
                     zordName = entry.name,
                     primaryColor = entry.accentColor,
                     accentColor = ArcadeNeonGold,
-                    modifier = Modifier.size(size),
+                    modifier = Modifier.size(iconSize),
                 )
             }
         }
@@ -363,7 +516,7 @@ private fun TurnQueueAvatarDot(entry: TurnQueueEntry) {
                 enemyName = entry.name,
                 accentColor = entry.accentColor,
                 discovered = true,
-                size = size,
+                size = iconSize,
             )
         }
     }

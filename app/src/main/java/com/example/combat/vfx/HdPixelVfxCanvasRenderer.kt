@@ -32,21 +32,142 @@ import kotlin.math.sin
  * - Distinct 5-stage visual choreography: Preparation -> Execution -> Impact -> Aftereffect -> Recovery.
  * - Never obscures important character silhouettes or battle UI menus.
  */
+/**
+ * Live battlefield geometry & UI safe-playfield metrics supplied to [HdPixelVfxCanvasRenderer]
+ * so all HD pixel-art VFX sprite sheets, beams, blooms, particles, and status glyphs scale
+ * dynamically with unit sizes, grid density, screen aspect ratios, and surrounding HUD bars.
+ */
+data class VfxStageMetrics(
+    val baseUnitSpanPx: Float = 136f,
+    val resolveUnitScale: (String) -> Float = { 1f },
+    val safeTopPx: Float = 36f,
+    val safeBottomPx: Float = 24f,
+    val safeHorizontalPx: Float = 12f,
+)
+
+/**
+ * Aspect-ratio-preserving, UI-safe placement computed dynamically for a bundled VFX sprite sheet.
+ */
+data class VfxDynamicSheetPlacement(
+    val dstLeft: Int,
+    val dstTop: Int,
+    val dstWidth: Int,
+    val dstHeight: Int,
+    val clampedCenter: Offset,
+    val bloomRadiusPx: Float,
+)
+
 object HdPixelVfxCanvasRenderer {
+
+    /**
+     * Computes dynamic, aspect-ratio-locked, UI-safe screen bounds for a bundled VFX sprite sheet
+     * based on the target/caster's live rendered sprite height and the available safe playfield.
+     */
+    fun computeDynamicSheetPlacement(
+        ref: VfxSpriteSheetRef,
+        spec: VfxEffectSpec,
+        anchor: Offset,
+        stageSize: Size,
+        unitScaleRatio: Float = 1f,
+        instanceScaleMultiplier: Float = 1f,
+        metrics: VfxStageMetrics = VfxStageMetrics(),
+        targetCount: Int = 1,
+    ): VfxDynamicSheetPlacement {
+        val safeLeft = metrics.safeHorizontalPx.coerceIn(0f, stageSize.width * 0.20f)
+        val safeRight = (stageSize.width - safeLeft).coerceAtLeast(safeLeft + 48f)
+        val safeTop = metrics.safeTopPx.coerceIn(0f, stageSize.height * 0.34f)
+        val safeBottom = (stageSize.height - metrics.safeBottomPx.coerceIn(0f, stageSize.height * 0.24f))
+            .coerceAtLeast(safeTop + 48f)
+        val safeW = (safeRight - safeLeft).coerceAtLeast(48f)
+        val safeH = (safeBottom - safeTop).coerceAtLeast(48f)
+
+        val unitSpan = (metrics.baseUnitSpanPx * unitScaleRatio.coerceIn(0.68f, 2.25f)).coerceAtLeast(56f)
+        val isMultiTeam = spec.attachment == VfxAttachmentPoint.TEAM_AURA && targetCount > 1
+        val isColossalOrFull = spec.attachment == VfxAttachmentPoint.FULL_SCREEN ||
+            spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT ||
+            spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS
+
+        val footprintFactor = when {
+            spec.attachment == VfxAttachmentPoint.FULL_SCREEN -> 2.05f
+            isMultiTeam -> 1.82f
+            spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT ||
+                spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS -> 1.88f
+            spec.category == VfxCategory.VFX_11_ZORD_COMBAT -> 1.62f
+            spec.category == VfxCategory.VFX_03_ELEMENTAL_COMBAT ||
+                spec.category == VfxCategory.VFX_02_ENERGY_COMBAT -> 1.46f
+            spec.category == VfxCategory.VFX_04_WEAPON_EFFECTS ||
+                spec.category == VfxCategory.VFX_05_HEALING_SUPPORT ||
+                spec.category == VfxCategory.VFX_07_DEFENSIVE ||
+                spec.category == VfxCategory.VFX_08_TRANSFORMATIONS_SUMMONS -> 1.38f
+            spec.category == VfxCategory.VFX_10_ENEMY_COMBAT ||
+                spec.category == VfxCategory.VFX_14_VICTORY_FINISHING -> 1.40f
+            else -> 1.18f
+        }
+
+        val maxWFrac = if (isColossalOrFull || isMultiTeam) 0.72f else 0.54f
+        val maxHFrac = if (isColossalOrFull || isMultiTeam) 0.80f else 0.68f
+        val maxMajorPx = kotlin.math.min(safeW * maxWFrac, safeH * maxHFrac).coerceAtLeast(64f)
+        val minMajorPx = (metrics.baseUnitSpanPx * 0.72f).coerceIn(52f, maxMajorPx)
+
+        val scaleFactor = instanceScaleMultiplier.coerceIn(0.75f, 1.55f)
+        val desiredMajor = (unitSpan * footprintFactor * (0.72f + scaleFactor * 0.28f))
+            .coerceIn(minMajorPx, maxMajorPx)
+
+        val aspect = (ref.frameWidthPx.coerceAtLeast(1).toFloat() / ref.frameHeightPx.coerceAtLeast(1).toFloat())
+            .coerceIn(0.45f, 2.4f)
+        var dstWf = if (aspect >= 1f) desiredMajor else desiredMajor * aspect
+        var dstHf = if (aspect >= 1f) desiredMajor / aspect else desiredMajor
+
+        // Uniform aspect-preserving fit inside safe playfield bounds
+        val maxAllowedW = safeW * 0.90f
+        val maxAllowedH = safeH * 0.90f
+        val fitRatio = kotlin.math.min(
+            if (dstWf > maxAllowedW) maxAllowedW / dstWf else 1f,
+            if (dstHf > maxAllowedH) maxAllowedH / dstHf else 1f,
+        )
+        dstWf *= fitRatio
+        dstHf *= fitRatio
+
+        val dstW = dstWf.roundToInt().coerceAtLeast(24)
+        val dstH = dstHf.roundToInt().coerceAtLeast(24)
+
+        val rawLeft = anchor.x - dstW * ref.originNormalized.x
+        val rawTop = anchor.y - dstH * ref.originNormalized.y
+        val clampedLeft = rawLeft.coerceIn(safeLeft, (safeRight - dstW).coerceAtLeast(safeLeft))
+        val clampedTop = rawTop.coerceIn(safeTop, (safeBottom - dstH).coerceAtLeast(safeTop))
+        val clampedCenter = Offset(
+            x = clampedLeft + dstW * ref.originNormalized.x,
+            y = clampedTop + dstH * ref.originNormalized.y,
+        )
+        val bloomRadius = (kotlin.math.max(dstW, dstH) * 0.34f).coerceIn(18f, safeH * 0.42f)
+
+        return VfxDynamicSheetPlacement(
+            dstLeft = clampedLeft.roundToInt(),
+            dstTop = clampedTop.roundToInt(),
+            dstWidth = dstW,
+            dstHeight = dstH,
+            clampedCenter = clampedCenter,
+            bloomRadiusPx = bloomRadius,
+        )
+    }
 
     /**
      * Renders Layer 0/1 VFX ([VfxRenderLayer.BATTLEFIELD_FLOOR] and [VfxRenderLayer.BEHIND_UNIT])
      * strictly underneath unit sprites so ground cracks, dust clouds, and summon pillars sit
-     * naturally behind fighters without covering silhouettes.
+     * naturally behind fighters without covering silhouettes or HUD bars.
      */
     fun DrawScope.drawBackgroundVfxPass(
         instances: List<ActiveVfxInstance>,
         quality: VfxQualityPreset,
         resolveAnchor: (String) -> Offset?,
         stageCenter: Offset,
+        metrics: VfxStageMetrics = VfxStageMetrics(
+            baseUnitSpanPx = (size.minDimension * 0.32f).coerceIn(88f, 220f),
+        ),
     ) {
         if (instances.isEmpty()) return
-        val px = (size.minDimension / 118f).coerceIn(2.2f, 5.5f)
+        val px = (metrics.baseUnitSpanPx / 36f).coerceIn(2.0f, 5.2f)
+        val baseUnitRatio = (metrics.baseUnitSpanPx / 136f).coerceIn(0.68f, 1.85f)
         instances.forEach { inst ->
             if (VfxRenderLayer.BATTLEFIELD_FLOOR !in inst.spec.activeLayers &&
                 VfxRenderLayer.BEHIND_UNIT !in inst.spec.activeLayers
@@ -58,17 +179,21 @@ object HdPixelVfxCanvasRenderer {
             val targets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
             val primary = inst.identity.primaryColor
             val secondary = inst.identity.secondaryColor
-            val s = inst.scaleMultiplier
+            val targetUnitScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }
+                ?: metrics.resolveUnitScale(inst.attackerId)
+            val s = inst.scaleMultiplier * baseUnitRatio * targetUnitScale.coerceIn(0.75f, 1.8f)
 
             when (inst.spec.pattern) {
                 VfxRenderPattern.BATTLEFIELD_CRACK_RESIDUE,
                 VfxRenderPattern.GROUND_DUST_SLAM,
                 -> {
                     targets.forEach { target ->
+                        val footY = (target.y + metrics.baseUnitSpanPx * 0.24f * targetUnitScale)
+                            .coerceAtMost(size.height - metrics.safeBottomPx)
                         drawPixelGroundFracture(
-                            center = Offset(target.x, target.y + 24f * s),
+                            center = Offset(target.x, footY),
                             px = px,
-                            radius = 36f * s,
+                            radius = 34f * s,
                             primary = primary,
                             secondary = secondary,
                             progress = p,
@@ -80,10 +205,13 @@ object HdPixelVfxCanvasRenderer {
                 VfxRenderPattern.POWER_ACTIVATION_PILLAR,
                 -> {
                     val anchor = resolveAnchor(inst.attackerId) ?: stageCenter
+                    val footY = (anchor.y + metrics.baseUnitSpanPx * 0.26f)
+                        .coerceAtMost(size.height - metrics.safeBottomPx)
                     drawPixelSkyPillar(
-                        footCenter = Offset(anchor.x, anchor.y + 26f),
+                        footCenter = Offset(anchor.x, footY),
+                        topClampY = metrics.safeTopPx * 0.5f,
                         px = px,
-                        widthPx = (if (inst.spec.pattern == VfxRenderPattern.ZORD_SUMMON_BEACON) 64f else 34f) * s,
+                        widthPx = (if (inst.spec.pattern == VfxRenderPattern.ZORD_SUMMON_BEACON) 56f else 32f) * s,
                         primary = primary,
                         secondary = secondary,
                         progress = p,
@@ -98,6 +226,7 @@ object HdPixelVfxCanvasRenderer {
     /**
      * Renders Layer 3 active combat VFX passes (Base Effect, Energy Core, Outer Glow, Particles,
      * Impact Flash, Smoke Aftermath) for all active [CombatVfxManager] instances.
+     * Dynamically scales to unit dimensions and respects all UI safe margins.
      */
     fun DrawScope.drawForegroundVfxPass(
         instances: List<ActiveVfxInstance>,
@@ -105,10 +234,13 @@ object HdPixelVfxCanvasRenderer {
         resolveAnchor: (String) -> Offset?,
         stageCenter: Offset,
         spriteSheetLookup: ((String) -> ImageBitmap?)? = null,
+        metrics: VfxStageMetrics = VfxStageMetrics(
+            baseUnitSpanPx = (size.minDimension * 0.32f).coerceIn(88f, 220f),
+        ),
     ) {
         if (instances.isEmpty()) return
-        val px = (size.minDimension / 118f).coerceIn(2.2f, 5.5f)
-        val viewportScale = (size.minDimension / 680f).coerceIn(0.65f, 1.85f)
+        val px = (metrics.baseUnitSpanPx / 36f).coerceIn(2.0f, 5.2f)
+        val baseUnitRatio = (metrics.baseUnitSpanPx / 136f).coerceIn(0.68f, 1.85f)
 
         instances.forEach { inst ->
             // Skip pure floor-only entries already drawn in background pass
@@ -128,45 +260,69 @@ object HdPixelVfxCanvasRenderer {
             val fade = recoveryFade(p) * inst.spec.alpha
             val particleCount = (inst.spec.particleConfig.count * quality.particleBudgetScale).roundToInt().coerceIn(3, 28)
 
-            // 1. Optional PNG Sprite-Sheet Frame Playback with safe fallback to HD Pixel Canvas layers
+            val casterScale = metrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
+            val targetScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }?.coerceIn(0.75f, 2.0f)
+                ?: casterScale
+            val dynamicScale = inst.scaleMultiplier * baseUnitRatio * targetScale
+
+            // 1. Bundled Transparent PNG Sprite-Sheet Frame Playback with Dynamic UI-Safe Scaling
             val sheetName = inst.spec.spriteSheet.drawableResName
             val sheetBitmap = if (!sheetName.isNullOrBlank()) spriteSheetLookup?.invoke(sheetName) else null
             if (sheetBitmap != null) {
                 val sheetAnchors = resolveSpriteSheetAnchors(inst, origin, targets, stageCenter)
-                val sheetScale = inst.scaleMultiplier * viewportScale *
-                    if (inst.spec.attachment == VfxAttachmentPoint.TEAM_AURA && targets.size > 1) 1.12f else 1.0f
+                val anchorScaleRatio = if (inst.spec.attachment == VfxAttachmentPoint.CASTER_ORIGIN ||
+                    inst.spec.attachment == VfxAttachmentPoint.CASTER_FEET
+                ) {
+                    casterScale
+                } else {
+                    targetScale
+                }
                 sheetAnchors.forEach { anchor ->
+                    val placement = computeDynamicSheetPlacement(
+                        ref = inst.spec.spriteSheet,
+                        spec = inst.spec,
+                        anchor = anchor,
+                        stageSize = size,
+                        unitScaleRatio = anchorScaleRatio,
+                        instanceScaleMultiplier = inst.scaleMultiplier,
+                        metrics = metrics,
+                        targetCount = targets.size,
+                    )
                     if (quality.enableOuterGlowPass && inst.spec.lightingConfig.enableLocalizedBloom) {
-                        val bloomRadius = (inst.spec.spriteSheet.frameWidthPx * 0.34f * sheetScale).coerceAtLeast(22f)
                         drawLocalizedBloom(
-                            center = anchor,
-                            radius = bloomRadius * inst.spec.lightingConfig.bloomRadiusMultiplier.coerceAtMost(1.5f),
+                            center = placement.clampedCenter,
+                            radius = placement.bloomRadiusPx * inst.spec.lightingConfig.bloomRadiusMultiplier.coerceAtMost(1.42f),
                             color = primary,
-                            alpha = inst.spec.lightingConfig.bloomAlpha * 0.72f * fade,
+                            alpha = inst.spec.lightingConfig.bloomAlpha * 0.68f * fade,
                         )
                     }
                     drawSpriteSheetFrame(
                         bitmap = sheetBitmap,
                         ref = inst.spec.spriteSheet,
                         frameIndex = inst.activeSpriteFrameIndex(),
-                        center = anchor,
-                        scale = sheetScale,
+                        placement = placement,
                         alpha = fade,
-                        flipHorizontal = shouldFlipSpriteSheet(inst.spec.pattern, origin, anchor, stageCenter),
+                        flipHorizontal = shouldFlipSpriteSheet(inst.spec.pattern, origin, placement.clampedCenter, stageCenter),
                     )
                 }
             }
 
             // 2. Stage 1: Preparation glint / charge ring at caster weapon tip or origin
             if (stage == VfxLifecycleStage.PREPARATION) {
-                val weaponTip = Offset(origin.x + (if (origin.x < size.width * 0.5f) 18f else -18f) * inst.scaleMultiplier, origin.y - 6f)
+                val tipOffset = metrics.baseUnitSpanPx * 0.18f * casterScale
+                val weaponTip = Offset(
+                    x = (origin.x + (if (origin.x < size.width * 0.5f) tipOffset else -tipOffset))
+                        .coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
+                    y = (origin.y - metrics.baseUnitSpanPx * 0.06f * casterScale)
+                        .coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+                )
                 drawPreparationChargeRing(
                     center = weaponTip,
                     px = px,
                     primary = primary,
                     secondary = secondary,
                     localProgress = localP,
-                    scale = inst.scaleMultiplier,
+                    scale = baseUnitRatio * casterScale,
                     enableBloom = quality.enableOuterGlowPass && inst.spec.lightingConfig.enableLocalizedBloom,
                 )
             }
@@ -191,7 +347,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -212,7 +368,7 @@ object HdPixelVfxCanvasRenderer {
                             progress = p,
                             boltCount = if (inst.spec.pattern == VfxRenderPattern.BLASTER_BARRAGE) 3 else if (inst.spec.pattern == VfxRenderPattern.BOW_ENERGY_VOLLEY) 2 else 1,
                             seed = idx,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -233,7 +389,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -248,7 +404,7 @@ object HdPixelVfxCanvasRenderer {
                             element = elem,
                             px = px,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -266,7 +422,7 @@ object HdPixelVfxCanvasRenderer {
                         primary = inst.spec.defaultPrimaryColor,
                         secondary = inst.spec.defaultSecondaryColor,
                         progress = p,
-                        scale = inst.scaleMultiplier,
+                        scale = dynamicScale,
                         enableBloom = quality.enableOuterGlowPass,
                     )
                 }
@@ -281,7 +437,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = inst.spec.defaultPrimaryColor,
                             secondary = inst.spec.defaultSecondaryColor,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                         )
                     }
                 }
@@ -298,7 +454,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = inst.spec.defaultPrimaryColor,
                             secondary = inst.spec.defaultSecondaryColor,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -317,7 +473,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -336,7 +492,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -355,7 +511,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -372,7 +528,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                         )
                     }
                 }
@@ -393,7 +549,7 @@ object HdPixelVfxCanvasRenderer {
                             primary = primary,
                             secondary = secondary,
                             progress = p,
-                            scale = inst.scaleMultiplier,
+                            scale = dynamicScale,
                             enableBloom = quality.enableOuterGlowPass,
                         )
                     }
@@ -403,7 +559,13 @@ object HdPixelVfxCanvasRenderer {
             // 4. Layer 5 & 7: Deterministic Crisp Pixel Particle Burst & Controlled Smoke Aftermath
             if (p >= inst.spec.timing.executionEnd * 0.7f) {
                 val particleT = ((p - inst.spec.timing.executionEnd * 0.7f) / (1f - inst.spec.timing.executionEnd * 0.7f)).coerceIn(0f, 1f)
-                val burstAnchor = targets.firstOrNull() ?: origin
+                val rawBurst = targets.firstOrNull() ?: origin
+                val burstAnchor = Offset(
+                    x = rawBurst.x.coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
+                    y = rawBurst.y.coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+                )
+                val safeSpread = (inst.spec.particleConfig.spreadRadiusDp * baseUnitRatio * 0.72f * dynamicScale)
+                    .coerceIn(18f, kotlin.math.min(size.width, size.height) * 0.24f)
                 drawDeterministicPixelParticles(
                     center = burstAnchor,
                     px = px * inst.spec.particleConfig.pixelSizeScale,
@@ -411,7 +573,7 @@ object HdPixelVfxCanvasRenderer {
                     shape = inst.spec.particleConfig.shape,
                     primary = primary,
                     secondary = secondary,
-                    spreadPx = inst.spec.particleConfig.spreadRadiusDp * (size.minDimension / 240f) * inst.scaleMultiplier,
+                    spreadPx = safeSpread,
                     riseBias = inst.spec.particleConfig.riseBias,
                     t = particleT,
                     alpha = fade,
@@ -423,26 +585,33 @@ object HdPixelVfxCanvasRenderer {
 
     /**
      * Draws clean, non-color-only persistent geometric status indicators for units carrying
-     * active [StatusEffectType] buffs or debuffs without covering character silhouettes.
+     * active [StatusEffectType] buffs or debuffs, dynamically positioned above each unit's helmet
+     * and clamped cleanly below top HUD bars so indicators never cover silhouettes or telemetry.
      */
     fun DrawScope.drawSustainedStatusIndicators(
         unit: CombatUnit,
         unitCenter: Offset,
         unitScale: Float,
         pulsePhase: Float,
+        safeTopPx: Float = 36f,
     ) {
         if (!unit.isAlive || unit.statuses.isEmpty()) return
-        val px = (2.1f * unitScale).coerceIn(2f, 4.5f)
-        val haloY = unitCenter.y - 30f * unitScale
+        val spriteSpanPx = (94f * unitScale).coerceIn(72f, 260f)
+        val px = (spriteSpanPx / 46f).coerceIn(2.0f, 4.2f)
+        val haloY = (unitCenter.y - spriteSpanPx * 0.54f).coerceAtLeast(safeTopPx + px * 4f)
+        val spacingPx = (spriteSpanPx * 0.16f).coerceIn(14f, 30f)
 
         unit.statuses.take(3).forEachIndexed { idx, active ->
-            val xOffset = (idx - (minOf(unit.statuses.size, 3) - 1) / 2f) * (16f * unitScale)
-            val anchor = Offset(unitCenter.x + xOffset, haloY + sin(pulsePhase * 6.283f + idx) * 2.5f)
+            val xOffset = (idx - (minOf(unit.statuses.size, 3) - 1) / 2f) * spacingPx
+            val anchor = Offset(
+                x = (unitCenter.x + xOffset).coerceIn(px * 5f, size.width - px * 5f),
+                y = haloY + sin(pulsePhase * 6.283f + idx) * (px * 0.7f),
+            )
             val glyph = CombatVfxRegistry.statusGlyphFor(active.type)
             val spec = CombatVfxRegistry.getById("vfx_status_${active.type.name.lowercase()}")
             val c1 = spec?.defaultPrimaryColor ?: VfxPaletteTokens.MorphinCrestGold
             val c2 = spec?.defaultSecondaryColor ?: Color.White
-            drawCompactStatusGlyph(anchor, glyph, px * 0.85f, c1, c2, pulsePhase)
+            drawCompactStatusGlyph(anchor, glyph, px * 0.88f, c1, c2, pulsePhase)
         }
     }
 
@@ -482,8 +651,7 @@ object HdPixelVfxCanvasRenderer {
         bitmap: ImageBitmap,
         ref: VfxSpriteSheetRef,
         frameIndex: Int,
-        center: Offset,
-        scale: Float,
+        placement: VfxDynamicSheetPlacement,
         alpha: Float,
         flipHorizontal: Boolean = false,
     ) {
@@ -493,18 +661,14 @@ object HdPixelVfxCanvasRenderer {
         val row = (frameIndex / cols).coerceAtMost(rows - 1)
         val srcW = (bitmap.width / cols).coerceAtLeast(1)
         val srcH = (bitmap.height / rows).coerceAtLeast(1)
-        val dstW = (ref.frameWidthPx * scale * 0.88f).roundToInt().coerceAtLeast(16)
-        val dstH = (ref.frameHeightPx * scale * 0.88f).roundToInt().coerceAtLeast(16)
-        val dstX = (center.x - dstW * ref.originNormalized.x).roundToInt()
-        val dstY = (center.y - dstH * ref.originNormalized.y).roundToInt()
         if (flipHorizontal) {
-            scale(scaleX = -1f, scaleY = 1f, pivot = center) {
+            scale(scaleX = -1f, scaleY = 1f, pivot = placement.clampedCenter) {
                 drawImage(
                     image = bitmap,
                     srcOffset = IntOffset(col * srcW, row * srcH),
                     srcSize = IntSize(srcW, srcH),
-                    dstOffset = IntOffset(dstX, dstY),
-                    dstSize = IntSize(dstW, dstH),
+                    dstOffset = IntOffset(placement.dstLeft, placement.dstTop),
+                    dstSize = IntSize(placement.dstWidth, placement.dstHeight),
                     alpha = alpha.coerceIn(0f, 1f),
                     filterQuality = FilterQuality.None,
                 )
@@ -514,8 +678,8 @@ object HdPixelVfxCanvasRenderer {
                 image = bitmap,
                 srcOffset = IntOffset(col * srcW, row * srcH),
                 srcSize = IntSize(srcW, srcH),
-                dstOffset = IntOffset(dstX, dstY),
-                dstSize = IntSize(dstW, dstH),
+                dstOffset = IntOffset(placement.dstLeft, placement.dstTop),
+                dstSize = IntSize(placement.dstWidth, placement.dstHeight),
                 alpha = alpha.coerceIn(0f, 1f),
                 filterQuality = FilterQuality.None,
             )
@@ -1152,6 +1316,7 @@ object HdPixelVfxCanvasRenderer {
 
     private fun DrawScope.drawPixelSkyPillar(
         footCenter: Offset,
+        topClampY: Float,
         px: Float,
         widthPx: Float,
         primary: Color,
@@ -1161,21 +1326,23 @@ object HdPixelVfxCanvasRenderer {
     ) {
         val fade = recoveryFade(progress)
         val pillarW = widthPx * (1f - progress * 0.35f)
-        if (enableBloom) drawLocalizedBloom(footCenter, pillarW * 1.5f, primary, 0.48f * fade)
+        val pillarTop = topClampY.coerceIn(0f, (footCenter.y - 16f).coerceAtLeast(0f))
+        val pillarH = (footCenter.y - pillarTop).coerceAtLeast(16f)
+        if (enableBloom) drawLocalizedBloom(footCenter, pillarW * 1.45f, primary, 0.44f * fade)
         drawRect(
-            color = primary.copy(alpha = fade * 0.36f),
-            topLeft = Offset(footCenter.x - pillarW * 0.5f, 0f),
-            size = Size(pillarW, footCenter.y),
+            color = primary.copy(alpha = fade * 0.34f),
+            topLeft = Offset(footCenter.x - pillarW * 0.5f, pillarTop),
+            size = Size(pillarW, pillarH),
         )
         drawRect(
-            color = secondary.copy(alpha = fade * 0.65f),
-            topLeft = Offset(footCenter.x - pillarW * 0.22f, 0f),
-            size = Size(pillarW * 0.44f, footCenter.y),
+            color = secondary.copy(alpha = fade * 0.62f),
+            topLeft = Offset(footCenter.x - pillarW * 0.22f, pillarTop),
+            size = Size(pillarW * 0.44f, pillarH),
         )
         drawRect(
             color = Color.White.copy(alpha = fade * 0.85f),
-            topLeft = Offset(footCenter.x - px, 0f),
-            size = Size(px * 2f, footCenter.y),
+            topLeft = Offset(footCenter.x - px, pillarTop),
+            size = Size(px * 2f, pillarH),
         )
     }
 

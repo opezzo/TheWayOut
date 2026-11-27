@@ -727,6 +727,8 @@ object ZordNineStatCatalog {
         "zord_samurai_star" to CombatStats(hp = 3240, speed = 112, accuracy = 112, attack = 332, defense = 172, rangedAttack = 338, rangedDefense = 176, specialAttack = 340, specialDefense = 178),
         // Auric the Conqueror (Giant Megazord-Scale Form): Ancient Tiki Guardian at Megazord scale — balanced with peer Megazords (high DEF/HP/Special ATK, deliberate ancient speed).
         "zord_auric_giant" to CombatStats(hp = 3540, speed = 88, accuracy = 106, attack = 336, defense = 194, rangedAttack = 268, rangedDefense = 186, specialAttack = 344, specialDefense = 192),
+        // Ninjor Battle Mode (Giant Megazord-Scale Samurai Form): High-tempo Temple samurai striker — strong ATK/SPD/Special ATK balanced with peer Megazords.
+        "zord_ninjor_battle_mode" to CombatStats(hp = 3420, speed = 96, accuracy = 108, attack = 352, defense = 186, rangedAttack = 284, rangedDefense = 182, specialAttack = 348, specialDefense = 188),
         // Tor the Shuttle Zord (Master Kaku Exclusive Carrier Zord): Colossal tortoise bastion — supreme HP/DEF/R.DEF fortress with twin shoulder cannons.
         "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
 

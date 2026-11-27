@@ -2881,13 +2881,13 @@ fun BattleResultOverlay(
             shape = com.example.ui.theme.ArcadePixelShapeMedium,
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 480.dp)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .widthIn(max = 500.dp)
+                .padding(horizontal = 10.dp, vertical = 12.dp),
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

@@ -1,7 +1,14 @@
 package com.example.ui.hd2d
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,6 +28,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.combat.CombatUnit
+import com.example.ui.hd2d.anim.HdSpriteAnimController
+import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
+import com.example.ui.hd2d.anim.HdSpriteAtlasStore
+import com.example.ui.hd2d.anim.HdZordAnimState
+import com.example.ui.hd2d.anim.drawHdAnimatedSpriteFrame
+import com.example.ui.hd2d.anim.drawHdSpriteVfxCue
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
@@ -92,6 +105,7 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     "zord_shogun_megazord",
     "zord_turbo_megazord",
     "zord_auric_giant",
+    "zord_ninjor_battle_mode",
     "combo_mega_dragonzord",
     "combo_shogun_megafalconzord",
     "combo_ninja_thunder_megazord",
@@ -116,6 +130,7 @@ fun DrawScope.drawHd2dZordSprite(
     isStaggered: Boolean = false,
     isBracing: Boolean = false,
     formId: String = "",
+    hdZordAnimState: HdZordAnimState? = null,
 ) {
     val staggerJitter = if (isStaggered) ((idleWave - 0.5f) * 6f * scale) else 0f
     val isCombinedMegazord = zordVisualFormFor(zordId, formId) == ZordVisualForm.COMBINED_MEGAZORD
@@ -136,12 +151,73 @@ fun DrawScope.drawHd2dZordSprite(
         center = Offset(c.x, c.y - 12f * s),
     )
 
+    // 1. Render HD Multi-Frame Mechanical Zord Sprite-Sheet Package when registered (prototype: Dragonzord)
+    val hdZordPkg = HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)
+    val hdZordResolvedState = if (hdZordPkg != null) {
+        hdZordAnimState ?: HdSpriteAnimationRegistry.resolveZordState(
+            isHit = isHit,
+            isAttacking = isAttacking,
+            isStaggered = isStaggered,
+            isBracing = isBracing,
+        )
+    } else {
+        null
+    }
+    val hdZordSequence = if (hdZordPkg != null && hdZordResolvedState != null) {
+        hdZordPkg.sequenceFor(hdZordResolvedState)
+    } else {
+        null
+    }
+    val hdZordAtlasBitmap = hdZordSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
+
     val approvedZordSpec = OverhaulPipelineCatalog.resolveForZord(zordId, formId)
-    val approvedZordBitmap = approvedZordSpec?.spriteDrawableRes?.let {
-        ApprovedRangerBitmapStore.loadDrawable(it)
+    val approvedZordBitmap = if (hdZordAtlasBitmap == null) {
+        approvedZordSpec?.spriteDrawableRes?.let {
+            ApprovedRangerBitmapStore.loadDrawable(it)
+        }
+    } else {
+        null
     }
 
-    if (approvedZordSpec != null && approvedZordBitmap != null) {
+    if (hdZordPkg != null && hdZordSequence != null && hdZordAtlasBitmap != null) {
+        val sample = HdSpriteAnimController.sampleNormalized(hdZordSequence, idleWave)
+        val ruleSpan = approvedZordSpec?.let {
+            it.scaleRule.baseReferenceSpanPx * it.scaleRule.displayScaleMultiplier
+        } ?: (136f * hdZordPkg.pivot.referenceScale)
+        val drawSize = ruleSpan * s * 1.06f
+        val groundCenter = Offset(
+            x = c.x,
+            y = c.y + drawSize * 0.37f,
+        )
+        val isLockedPreview = primaryColor == Color(0xFF525A6B)
+        val isDefeatState = hdZordResolvedState == HdZordAnimState.DEFEAT_SHUTDOWN
+        val zordFilter = when {
+            isLockedPreview -> ApprovedRangerBitmapStore.lockedDesaturationFilter
+            isDefeatState -> ApprovedRangerBitmapStore.lockedDesaturationFilter
+            else -> null
+        }
+        drawHdAnimatedSpriteFrame(
+            atlasBitmap = hdZordAtlasBitmap,
+            pkg = hdZordPkg,
+            sample = sample,
+            groundCenter = groundCenter,
+            drawWidthPx = drawSize,
+            drawHeightPx = drawSize,
+            alpha = if (isLockedPreview) 0.68f else if (isDefeatState) 0.88f else 1f,
+            colorFilter = zordFilter,
+        )
+        if (!isLockedPreview) {
+            drawHdSpriteVfxCue(
+                sample = sample,
+                pkg = hdZordPkg,
+                groundCenter = groundCenter,
+                drawWidthPx = drawSize,
+                drawHeightPx = drawSize,
+                primaryColor = primaryColor,
+                accentColor = accentColor,
+            )
+        }
+    } else if (approvedZordSpec != null && approvedZordBitmap != null) {
         val rule = approvedZordSpec.scaleRule
         val bobPx = sin(idleWave * PI).toFloat() * 3f * s
         val lungePx = if (isAttacking) 12f * s else 0f
@@ -2248,6 +2324,27 @@ fun Hd2dZordSprite(
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val form = zordVisualFormFor(zordId, formId)
+    val hdZordPkg = remember(zordId, formId) {
+        HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)
+    }
+    val liveIdleWave = if (hdZordPkg != null && !locked) {
+        val idleDuration = remember(hdZordPkg) {
+            hdZordPkg.sequenceFor(HdZordAnimState.IDLE_MECHANICAL).totalDurationMs.coerceIn(900, 2200)
+        }
+        val transition = rememberInfiniteTransition(label = "hdZordIdle_${zordId}_${formId}")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = idleDuration, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "hdZordIdlePhase",
+        )
+        phase
+    } else {
+        0.5f
+    }
     Canvas(
         modifier = modifier.semantics {
             contentDescription = if (locked) "$zordName locked pixel Zord" else "$zordName HD pixel Zord"
@@ -2280,9 +2377,10 @@ fun Hd2dZordSprite(
             zordId = zordId,
             primaryColor = if (locked) Color(0xFF525A6B) else primaryColor,
             accentColor = if (locked) Color(0xFF7B8599) else accentColor,
-            idleWave = 0.5f,
+            idleWave = liveIdleWave,
             scale = spriteScale,
             formId = formId,
+            hdZordAnimState = if (hdZordPkg != null) HdZordAnimState.IDLE_MECHANICAL else null,
         )
         if (locked) {
             drawRect(Color(0x88070910))

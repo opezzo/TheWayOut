@@ -29,6 +29,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.model.RangerDef
+import com.example.ui.hd2d.anim.HdRangerAnimState
+import com.example.ui.hd2d.anim.HdSpriteAnimController
+import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
+import com.example.ui.hd2d.anim.HdSpriteAtlasStore
+import com.example.ui.hd2d.anim.drawHdAnimatedSpriteFrame
+import com.example.ui.hd2d.anim.drawHdSpriteVfxCue
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import kotlinx.coroutines.launch
@@ -63,6 +69,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     victoryPoseVariant: Hd2dVictoryPoseVariant? = null,
     animCategory: RangerAnimCategory? = null,
     statusReaction: RangerStatusVisualReaction = RangerStatusVisualReaction.NONE,
+    hdRangerAnimState: HdRangerAnimState? = null,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -138,13 +145,66 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         center = Offset(spriteCenter.x, spriteCenter.y - 2f * scale),
     )
 
-    // 2. Render Exact Locked Approved PNG (e.g. MMPR Jason Option B) when available,
-    //    preserving full 11-category animation kinematics, hit flash, victory pose, and VFX.
-    //    Unapproved Rangers continue using the Option B procedural fallback until approved.
-    val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
-    val approvedBitmap = approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+    // 2. Render HD Multi-Frame Sprite-Sheet Animation Package when registered (prototype: MMPR Green Ranger)
+    val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+    val hdResolvedState = if (hdAnimPkg != null) {
+        hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
+            category = resolvedCategory,
+            pose = resolvedPose,
+            isActing = isActing,
+            isAttacking = effectiveAttacking,
+            isHit = effectiveHit,
+        )
+    } else {
+        null
+    }
+    val hdSequence = if (hdAnimPkg != null && hdResolvedState != null) {
+        hdAnimPkg.sequenceFor(hdResolvedState)
+    } else {
+        null
+    }
+    val hdAtlasBitmap = hdSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
 
-    if (approvedBitmap != null) {
+    // Fallback to exact locked approved static PNG (e.g. other approved Rangers) or Option B procedural fallback
+    val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
+    val approvedBitmap = if (hdAtlasBitmap == null) {
+        approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+    } else {
+        null
+    }
+
+    if (hdAnimPkg != null && hdSequence != null && hdAtlasBitmap != null) {
+        val sample = HdSpriteAnimController.sampleNormalized(hdSequence, idleWave)
+        val hdDrawSize = spriteSizePx * hdAnimPkg.pivot.referenceScale
+        // Ground-pinned alignment keeps feet locked cleanly onto combat/pedestal floor line
+        val groundCenter = Offset(
+            x = center.x,
+            y = center.y + spriteSizePx * 0.43f,
+        )
+        val hdFilter = when {
+            effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
+            else -> null
+        }
+        drawHdAnimatedSpriteFrame(
+            atlasBitmap = hdAtlasBitmap,
+            pkg = hdAnimPkg,
+            sample = sample,
+            groundCenter = groundCenter,
+            drawWidthPx = hdDrawSize,
+            drawHeightPx = hdDrawSize,
+            alpha = if (effectiveDefeat) 0.86f else 1f,
+            colorFilter = hdFilter,
+        )
+        drawHdSpriteVfxCue(
+            sample = sample,
+            pkg = hdAnimPkg,
+            groundCenter = groundCenter,
+            drawWidthPx = hdDrawSize,
+            drawHeightPx = hdDrawSize,
+            primaryColor = basePalette.weaponGlow,
+            accentColor = MorphinGold,
+        )
+    } else if (approvedBitmap != null) {
         val isMoving = resolvedCategory == RangerAnimCategory.MOVEMENT
         val victoryBob = if (effectiveVictory) (frame.bodyOffsetY * 0.020f) else 0f
         val victoryTilt = if (effectiveVictory) {
@@ -248,31 +308,11 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         )
     }
 
-    // 3. Decoupled Reusable Option B Pixel VFX & Status Visual Reactions aligned to sprite bounds
-    val vfxCell = spriteSizePx / 28f
-    val vfxOrigin = Offset(
-        x = spriteCenter.x - spriteSizePx * 0.50f,
-        y = spriteCenter.y - spriteSizePx * 0.50f,
-    )
-    drawRangerPixelVfx(
-        origin = vfxOrigin,
-        cell = vfxCell,
-        category = resolvedCategory,
-        motif = profile.energyMotif,
-        palette = basePalette,
-        phase = idleWave,
-        vfxIntensity = frame.vfxIntensity,
-        weaponTipX = if (effectiveAttacking) 21 else 6,
-        weaponTipY = if (effectiveAttacking) 12 else 5,
-        flourishGlint = frame.triggerFlourishGlint,
-    )
-
-    drawRangerStatusReactionOverlay(
-        origin = vfxOrigin,
-        cell = vfxCell,
-        reaction = statusReaction,
-        phase = idleWave,
-    )
+    // Note: Legacy per-sprite block-pixel VFX & duplicate status overlays have been removed.
+    // All combat VFX & geometric status indicators render exclusively through the centralized
+    // HD Pixel VFX Framework (CombatVfxManager + HdPixelVfxCanvasRenderer).
+    @Suppress("UNUSED_VARIABLE")
+    val unusedStatusReaction = statusReaction
 }
 
 /**
@@ -289,13 +329,30 @@ fun Hd2dRangerSpritePreview(
     animCategory: RangerAnimCategory = RangerAnimCategory.IDLE,
     interactiveTapFlourish: Boolean = true,
     showPedestal: Boolean = true,
+    hdRangerAnimState: HdRangerAnimState? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val sheet = remember(rangerId) { RangerAnimationCatalog.spriteSheetFor(rangerId) }
-    val cycleMs = remember(rangerId, animCategory) {
-        (sheet.sequences[animCategory]?.totalDurationMs ?: 1050).coerceIn(550, 1800)
+    val hdPkg = remember(rangerId, suitFormId) {
+        HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+    }
+    val cycleMs = remember(rangerId, suitFormId, animCategory, hdRangerAnimState) {
+        if (hdPkg != null) {
+            val mappedState = hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
+                category = animCategory,
+                pose = Hd2dRangerAnimPose.IDLE,
+                isActing = animCategory == RangerAnimCategory.SELECTION,
+                isAttacking = animCategory == RangerAnimCategory.BASIC_ATTACK ||
+                    animCategory == RangerAnimCategory.WEAPON_ATTACK ||
+                    animCategory == RangerAnimCategory.SIGNATURE_ATTACK,
+                isHit = animCategory == RangerAnimCategory.DAMAGE_REACTION,
+            )
+            hdPkg.sequenceFor(mappedState).totalDurationMs.coerceIn(550, 2200)
+        } else {
+            (sheet.sequences[animCategory]?.totalDurationMs ?: 1050).coerceIn(550, 1800)
+        }
     }
     val transition = rememberInfiniteTransition(
         label = "spritePreview_${rangerId}_${suitFormId ?: "classic"}_${animCategory.name}",
@@ -393,6 +450,7 @@ fun Hd2dRangerSpritePreview(
             pose = mappedPose,
             suitFormId = suitFormId,
             animCategory = activeCategory,
+            hdRangerAnimState = if (playingSelectionFlourish) null else hdRangerAnimState,
         )
     }
 }

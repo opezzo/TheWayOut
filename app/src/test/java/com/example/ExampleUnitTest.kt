@@ -107,7 +107,7 @@ class ExampleUnitTest {
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
         assertEquals(10, GameCatalog.comboAttacks.size)
-        assertEquals(20, GameCatalog.zords.size)
+        assertEquals(21, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }

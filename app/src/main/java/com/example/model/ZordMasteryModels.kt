@@ -825,6 +825,12 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_auric_75", "zord_auric_giant", 2, 75, "Key of Auric Resonance", "Unsealed conqueror power magnifies giant-scale saber output (+13% ATK, +13% Finisher).", MorphinGold, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.13f),
             ZordPassiveAbilityDef("zp_auric_100", "zord_auric_giant", 3, 100, "Ancient Conqueror Sovereignty", "Full Megazord-scale mastery of Auric the Conqueror (+15% HP, +15% ATK, +14% DEF, +16% Finisher).", MorphinGold, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.15f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.16f),
         ),
+        "zord_ninjor_battle_mode" to listOf(
+            ZordPassiveAbilityDef("zp_ninjor_bm_25", "zord_ninjor_battle_mode", 0, 25, "Crimson Kabuto Fury", "Battle Mode kabuto armor sharpens Ninjor's giant samurai offensive tempo (+9% HP, +10% ATK).", RangerCrimson, baseHpBonusPct = 0.09f, baseAtkBonusPct = 0.10f),
+            ZordPassiveAbilityDef("zp_ninjor_bm_50", "zord_ninjor_battle_mode", 1, 50, "Flame-N Spirit Reactor", "Blazing golden Flame-N chest crest accelerates combat charge (+7 SPD, +5 Charge/turn, +9% ATK).", MorphinGold, baseAtkBonusPct = 0.09f, baseSpdBonus = 7, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_ninjor_bm_75", "zord_ninjor_battle_mode", 2, 75, "Samurai Armor Resonance", "Gilded pauldrons and silver limbs fortify counter-strikes (+12% DEF, +13% Finisher).", Color(0xFF394072), baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.13f),
+            ZordPassiveAbilityDef("zp_ninjor_bm_100", "zord_ninjor_battle_mode", 3, 100, "Guardian of Power Battle Mode", "Peak Megazord-scale Temple samurai mastery (+14% HP, +16% ATK, +13% DEF, +16% Finisher).", RangerCrimson, baseHpBonusPct = 0.14f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.16f),
+        ),
         "zord_tor_shuttle" to listOf(
             ZordPassiveAbilityDef("zp_tor_25", "zord_tor_shuttle", 0, 25, "Hexagonal Jade Carapace", "Fortified emerald-gold tortoise shell plating (+12% HP, +12% DEF).", Color(0xFF0F5A38), baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),
             ZordPassiveAbilityDef("zp_tor_50", "zord_tor_shuttle", 1, 50, "Shuttle Bay Qi Repair Core", "Channels Master Kaku's restorative Qi through the carrier bay (+5 SPD, +6 Charge/turn, +8% HP).", Color(0xFFD4AF37), baseHpBonusPct = 0.08f, baseSpdBonus = 5, baseChargePerTurn = 6),

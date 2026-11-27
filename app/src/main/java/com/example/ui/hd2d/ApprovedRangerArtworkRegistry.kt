@@ -128,16 +128,16 @@ object ApprovedRangerArtworkRegistry {
         "mmpr_ninjor" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_ninjor",
             weaponId = "wpn_mmpr_ninjor",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (TV-Canon Indigo-Navy Ninjor Redesign)",
             spriteDrawableRes = R.drawable.img_ranger_mmpr_ninjor_option_b,
             weaponDrawableRes = R.drawable.img_weapon_mmpr_ninjor_option_b,
-            helmetSrcOffset = IntOffset(318, 42),
-            helmetSrcSize = IntSize(464, 464),
+            helmetSrcOffset = IntOffset(320, 56),
+            helmetSrcSize = IntSize(468, 468),
             spriteWidthPx = 1024,
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_ninjor/option_b.png",
-            sourceMd5 = "5f2e2ef0782fa282382b55d410973674",
+            sourceMd5 = "7ff20d98c91b2e65149979e6ba3dda45",
         ),
         "dino_red" to ApprovedRangerArtworkSpec(
             rangerId = "dino_red",
@@ -428,12 +428,12 @@ enum class OverhaulPhase(
     PHASE_2_ALTERNATE_SUITS(
         phaseNumber = 2,
         title = "Phase 2: Alternate Suit Form Assets",
-        summary = "31 Battle Pass, Tower, Expedition, Cred Shop & Combat Codex Suits upgraded in Option B HD rendering & VFX; 2/31 locked 1024×1024 custom suit PNGs (MMPR Green Metallic & White Tiger).",
+        summary = "32 Battle Pass, Tower, Expedition, Cred Shop & Combat Codex Suits upgraded in Option B HD rendering & VFX; 4/32 locked 1024×1024 custom suit PNGs (MMPR Green Metallic, White Tiger, Ninjor Legacy Shinobi & Battle Mode).",
     ),
     PHASE_3_ZORDS_AND_MEGAZORDS(
         phaseNumber = 3,
         title = "Phase 3: Zords, Megazords & Boss Assets",
-        summary = "Form-accurate combat/hangar/expedition VFX & Option B Zord scale rules active; Dragonzord, Dino Megazord, Mega Dragonzord, Dragonzord Battle Mode & Auric Giant Form 1024×1024 PNGs locked (5/24).",
+        summary = "Form-accurate combat/hangar/expedition VFX & Option B Zord scale rules active; Dragonzord, Dino Megazord, Mega Dragonzord, Dragonzord Battle Mode, Auric Giant Form & Ninjor Battle Mode 1024×1024 PNGs locked (6/25).",
     ),
     PHASE_4_POST_ASSET_CALIBRATION(
         phaseNumber = 4,
@@ -608,6 +608,46 @@ object OverhaulPipelineCatalog {
                 "2-stage enclosed negative-space transparency verified",
             ),
         ),
+        "suit_mmpr_ninjor_classic_shinobi" to SuitFormArtworkSpec(
+            suitFormId = "suit_mmpr_ninjor_classic_shinobi",
+            rangerId = "mmpr_ninjor",
+            suitName = "Azure Temple Shinobi",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_suit_suit_mmpr_ninjor_classic_shinobi_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_mmpr_ninjor_option_b.png",
+            spriteDrawableRes = R.drawable.img_suit_suit_mmpr_ninjor_classic_shinobi_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_mmpr_ninjor_option_b,
+            helmetSrcOffset = IntOffset(318, 42),
+            helmetSrcSize = IntSize(464, 464),
+            sourceArtifactFile = "gallery/suits/suit_mmpr_ninjor_classic_shinobi/option_b.png",
+            sourceMd5 = "5f2e2ef0782fa282382b55d410973674",
+            upgradesAppliedNow = listOf(
+                "Preserved original 1024x1024 Option B Azure V-Crest Shinobi PNG",
+                "Temple Ninja Katana paired weapon PNG",
+                "Exact original helmet portrait crop preserved",
+            ),
+        ),
+        "suit_mmpr_ninjor_battle" to SuitFormArtworkSpec(
+            suitFormId = "suit_mmpr_ninjor_battle",
+            rangerId = "mmpr_ninjor",
+            suitName = "Ninjor Battle Mode",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_ninjor_battle_mode_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_mmpr_ninjor_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_ninjor_battle_mode_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_mmpr_ninjor_option_b,
+            helmetSrcOffset = IntOffset(416, 66),
+            helmetSrcSize = IntSize(248, 248),
+            sourceArtifactFile = "gallery/zords/zord_ninjor_battle_mode/option_b.png",
+            sourceMd5 = "1524a3e7ee935afca2326ae7eb32d21b",
+            upgradesAppliedNow = listOf(
+                "Locked 1024x1024 Option B TV-canon right-facing Battle Mode Ninjor PNG",
+                "Crimson samurai kabuto, gold horseshoe crest & upright Flame-N chest emblem",
+                "2-stage enclosed negative-space transparency verified",
+            ),
+        ),
     )
 
     private val approvedZordFormsByKey: Map<String, ZordArtworkSpec> = mapOf(
@@ -695,6 +735,24 @@ object OverhaulPipelineCatalog {
             signatureVfxProfile = "GIANT CONQUEROR • Sword of Auric & Crimson Chest Orb",
             sourceArtifactFile = "gallery/zeo_auric/option_b.png",
             sourceMd5 = "bbfcc0539c6f2aefb7b57c5435c1d310",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_ninjor_battle_mode" to ZordArtworkSpec(
+            zordId = "zord_ninjor_battle_mode",
+            formId = "",
+            title = "Ninjor Battle Mode",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_ninjor_battle_mode_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_ninjor_battle_mode_option_b,
+            signatureVfxProfile = "GIANT BATTLE MODE • Crimson Samurai Kabuto & Temple Katana Fury",
+            sourceArtifactFile = "gallery/zords/zord_ninjor_battle_mode/option_b.png",
+            sourceMd5 = "1524a3e7ee935afca2326ae7eb32d21b",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -831,6 +889,7 @@ object ApprovedRangerBitmapStore {
         if (appContext == null) {
             appContext = context.applicationContext
         }
+        com.example.ui.hd2d.anim.HdSpriteAtlasStore.init(context)
     }
 
     fun loadDrawable(@DrawableRes resId: Int): ImageBitmap? {

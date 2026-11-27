@@ -489,7 +489,7 @@ object Hd2dRangerRegistry {
             capeStyle = Hd2dCapeStyle.NINJA_SCARF,
             weaponStyle = Hd2dWeaponStyle.TEMPLE_NINJA_SWORD,
             palette = buildHd2dPalette(
-                baseSuit = Color(0xFF1565C0),
+                baseSuit = Color(0xFF394072),
                 trimColor = MorphinGold,
                 visorColor = Color(0xFF0A1424),
                 weaponGlow = MorphinGold,
@@ -1285,6 +1285,18 @@ object Hd2dRangerRegistry {
                 bloomAccent = RangerCrimson,
             ).copy(
                 visorGlint = Color(0xFFFFD54F),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mmpr_ninjor_classic_shinobi" -> base.copy(
+            suitFormId = suitFormId,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1565C0),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0A1424),
+                weaponGlow = MorphinGold,
+                bloomAccent = CyberCyan,
+            ).copy(
                 trimHighlight = Color.White,
             ),
         )

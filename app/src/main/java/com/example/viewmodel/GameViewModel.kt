@@ -328,8 +328,11 @@ class GameViewModel(
             activeSquadIds = current,
             ownedZords = data.zords,
         )
-        val giantAuricUnequipped = data.profile.activeZordId == AuricConquerorRules.GIANT_ZORD_ID &&
-            sanitizedZordId != AuricConquerorRules.GIANT_ZORD_ID
+        val giantFormUnequipped = AuricConquerorRules.isCharacterGiantForm(data.profile.activeZordId) &&
+            sanitizedZordId != data.profile.activeZordId
+        val unequippedGiantName = GameCatalog.getZord(data.profile.activeZordId)?.name ?: "Giant Form"
+        val unequippedRangerName = AuricConquerorRules.requiredRangerForGiantForm(data.profile.activeZordId)
+            ?.let { GameCatalog.getRanger(it)?.name } ?: "Paired Ranger"
         viewModelScope.launch {
             repository.updateSquadFormation(current, normalizedFormation, sanitizedZordId)
                 .onSuccess {
@@ -339,8 +342,8 @@ class GameViewModel(
                         activeZordId = sanitizedZordId,
                     )
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
-                    if (giantAuricUnequipped) {
-                        _statusBanner.value = "Auric removed from formation — Giant Auric unequipped."
+                    if (giantFormUnequipped) {
+                        _statusBanner.value = "$unequippedRangerName removed from formation — $unequippedGiantName unequipped."
                     }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update squad" }
@@ -361,8 +364,11 @@ class GameViewModel(
             activeSquadIds = cleanSquad,
             ownedZords = data.zords,
         )
-        val giantAuricUnequipped = data.profile.activeZordId == AuricConquerorRules.GIANT_ZORD_ID &&
-            sanitizedZordId != AuricConquerorRules.GIANT_ZORD_ID
+        val giantFormUnequipped = AuricConquerorRules.isCharacterGiantForm(data.profile.activeZordId) &&
+            sanitizedZordId != data.profile.activeZordId
+        val unequippedGiantName = GameCatalog.getZord(data.profile.activeZordId)?.name ?: "Giant Form"
+        val unequippedRangerName = AuricConquerorRules.requiredRangerForGiantForm(data.profile.activeZordId)
+            ?.let { GameCatalog.getRanger(it)?.name } ?: "Paired Ranger"
         viewModelScope.launch {
             repository.updateSquadFormation(cleanSquad, normalized, sanitizedZordId)
                 .onSuccess {
@@ -372,8 +378,8 @@ class GameViewModel(
                         activeZordId = sanitizedZordId,
                     )
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
-                    _statusBanner.value = if (giantAuricUnequipped) {
-                        "Formation saved — Giant Auric unequipped because Auric is no longer in formation."
+                    _statusBanner.value = if (giantFormUnequipped) {
+                        "Formation saved — $unequippedGiantName unequipped because $unequippedRangerName is no longer in formation."
                     } else {
                         "6-Grid Battle Formation saved (${cleanSquad.size}/6 Rangers)!"
                     }
@@ -392,7 +398,7 @@ class GameViewModel(
         val formationValidation = AuricConquerorRules.validateEquipAttempt(zordId, data.profile.squadIds)
         if (formationValidation.isFailure) {
             _statusBanner.value = formationValidation.exceptionOrNull()?.localizedMessage
-                ?: "Requires Auric the Conqueror in your active Ranger formation."
+                ?: "Requires paired Ranger in your active Ranger formation."
             return
         }
         viewModelScope.launch {

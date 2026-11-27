@@ -882,6 +882,24 @@ object ZordCombatReworkCatalog {
             finDesc = "Channels colossal sentinel counter-light through the Sword of Auric!",
         ),
         megazord(
+            zordId = "zord_ninjor_battle_mode",
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Colossal Temple Katana Slash",
+            physMult = 1.30f,
+            physDesc = "Crushing two-handed samurai cleave with Ninjor's giant Temple Katana.",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Crimson Kabuto Flame-N Wave",
+            specMult = 2.24f,
+            specDesc = "Swiftly unleashes a blazing temple energy wave from the golden Flame-N chest emblem.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Samurai Tasset Parry",
+            defDesc = "Braces massive gilded pauldrons & tassets (+24% Shield & sharpens battle focus).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Battle Mode: Temple Fury Finisher!",
+            finMult = 3.60f,
+            finDesc = "Engulfs Ninjor's colossal blade in crimson-gold fire for a devastating samurai finisher!",
+        ),
+        megazord(
             zordId = "combo_mega_dragonzord",
             physClass = ZordMoveClassification.HEAVY,
             physName = "Dragon-Tyranno Cleave",
@@ -1288,6 +1306,12 @@ object ZordComponentCatalog {
             comp("zord_auric_giant", "crimson_orb", "Crimson Chest Orb", "Ancient Reactor", "Glowing red chest orb radiating 120-cap Megazord-scale Conqueror energy.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 66, 16, 9, 1),
             comp("zord_auric_giant", "tiki_mantle", "Carved Tiki Stone Mantle", "Guardian Armor", "Rigid golden-trimmed Tiki back cloak & shoulder finials bracing heavy blows.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 88, 8, 15, 0),
             comp("zord_auric_giant", "giant_saber", "Colossal Sword of Auric", "Conqueror Blade", "Giant-scale Majin Saber with ornate asymmetrical golden knuckle-guard.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 34, 21, 5, 1),
+        ),
+        "zord_ninjor_battle_mode" to listOf(
+            comp("zord_ninjor_battle_mode", "kabuto_crest", "Crimson Samurai Kabuto", "Battle Optics", "Red kabuto helmet & golden horseshoe N-crest locking onto titanic weakpoints.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 44, 15, 7, 3),
+            comp("zord_ninjor_battle_mode", "flame_n_core", "Flame-N Temple Core", "Fury Reactor", "Crimson-backed golden Flame-N chest emblem channeling blazing temple power.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 62, 18, 8, 2),
+            comp("zord_ninjor_battle_mode", "pauldron_tassets", "Gilded Samurai Pauldrons", "Battle Plating", "Oversized indigo-navy shoulder armor & flared samurai tassets deflecting blows.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 82, 10, 14, 0),
+            comp("zord_ninjor_battle_mode", "colossal_katana", "Colossal Temple Katana", "Samurai Blade", "Giant beveled steel katana & golden tsuba engineered for Temple Fury strikes.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 32, 23, 5, 1),
         ),
     )
 

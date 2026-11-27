@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.example.combat.ActiveStatus
 import com.example.combat.BattleMode
@@ -15,6 +17,7 @@ import com.example.combat.vfx.CombatVfxEventBridge
 import com.example.combat.vfx.CombatVfxEventType
 import com.example.combat.vfx.CombatVfxManager
 import com.example.combat.vfx.CombatVfxRegistry
+import com.example.combat.vfx.HdPixelVfxCanvasRenderer
 import com.example.combat.vfx.UltimateCinematicStage
 import com.example.combat.vfx.VfxCategory
 import com.example.combat.vfx.VfxEffectSpec
@@ -24,6 +27,7 @@ import com.example.combat.vfx.VfxPerformancePriority
 import com.example.combat.vfx.VfxQualityPreset
 import com.example.combat.vfx.VfxRenderPattern
 import com.example.combat.vfx.VfxSpriteSheetStore
+import com.example.combat.vfx.VfxStageMetrics
 import com.example.combat.vfx.VfxStageTiming
 import com.example.combat.vfx.VfxWeaponFamily
 import com.example.model.AbilityEffectType
@@ -467,5 +471,80 @@ class CombatVfxFrameworkTest {
             assertTrue("${spec.id} originNormalized must stay within 0..1", ref.originNormalized.x in 0f..1f && ref.originNormalized.y in 0f..1f)
         }
     }
+
+    @Test
+    fun dynamicScaling_preservesAspectRatio_scalesWithUnitAndViewport_andRespectsUiSafeBounds() {
+        val hitSpec = CombatVfxRegistry.getById("vfx_core_impact_flash")!!
+        val megaSpec = CombatVfxRegistry.getById("vfx_megazord_finisher_beam")!!
+
+        // Compact phone stage with top telemetry bar & bottom ribbon clearances
+        val phoneStage = Size(width = 960f, height = 620f)
+        val phoneMetrics = VfxStageMetrics(
+            baseUnitSpanPx = 148f,
+            safeTopPx = 88f,
+            safeBottomPx = 64f,
+            safeHorizontalPx = 24f,
+        )
+        // Edge anchor right near top-right HUD corner to verify safe UI clamping
+        val edgeAnchor = Offset(x = 920f, y = 70f)
+        val hitPlacement = HdPixelVfxCanvasRenderer.computeDynamicSheetPlacement(
+            ref = hitSpec.spriteSheet,
+            spec = hitSpec,
+            anchor = edgeAnchor,
+            stageSize = phoneStage,
+            unitScaleRatio = 1.0f,
+            instanceScaleMultiplier = hitSpec.scale,
+            metrics = phoneMetrics,
+        )
+        assertTrue("Left edge must stay inside safe horizontal margin", hitPlacement.dstLeft >= phoneMetrics.safeHorizontalPx.toInt())
+        assertTrue("Top edge must stay below top sky telemetry HUD", hitPlacement.dstTop >= phoneMetrics.safeTopPx.toInt())
+        assertTrue("Right edge must stay inside safe stage width", hitPlacement.dstLeft + hitPlacement.dstWidth <= (phoneStage.width - phoneMetrics.safeHorizontalPx).toInt() + 1)
+        assertTrue("Bottom edge must stay above bottom ribbon HUD", hitPlacement.dstTop + hitPlacement.dstHeight <= (phoneStage.height - phoneMetrics.safeBottomPx).toInt() + 1)
+
+        // Megazord colossal finisher scales distinctly larger than a standard Ranger hit while staying inside safe playfield
+        val megaPlacement = HdPixelVfxCanvasRenderer.computeDynamicSheetPlacement(
+            ref = megaSpec.spriteSheet,
+            spec = megaSpec,
+            anchor = Offset(phoneStage.width * 0.72f, phoneStage.height * 0.54f),
+            stageSize = phoneStage,
+            unitScaleRatio = 1.45f,
+            instanceScaleMultiplier = megaSpec.scale,
+            metrics = phoneMetrics,
+        )
+        assertTrue("Megazord VFX footprint must exceed standard hit spark", megaPlacement.dstWidth > hitPlacement.dstWidth)
+        assertTrue("Megazord VFX top must respect HUD safe top", megaPlacement.dstTop >= phoneMetrics.safeTopPx.toInt())
+        assertTrue("Megazord VFX bottom must respect HUD safe bottom", megaPlacement.dstTop + megaPlacement.dstHeight <= (phoneStage.height - phoneMetrics.safeBottomPx).toInt() + 1)
+
+        // Aspect ratio preservation check (360x300 = 1.2:1)
+        val expectedAspect = megaSpec.spriteSheet.frameWidthPx.toFloat() / megaSpec.spriteSheet.frameHeightPx.toFloat()
+        val actualAspect = megaPlacement.dstWidth.toFloat() / megaPlacement.dstHeight.toFloat()
+        assertTrue(
+            "Sprite sheet aspect ratio must be preserved (expected=$expectedAspect, actual=$actualAspect)",
+            kotlin.math.abs(expectedAspect - actualAspect) < 0.08f,
+        )
+
+        // Larger tablet stage scales VFX proportionally upward vs compact phone
+        val tabletStage = Size(width = 1800f, height = 1120f)
+        val tabletMetrics = phoneMetrics.copy(baseUnitSpanPx = 220f)
+        val tabletHitPlacement = HdPixelVfxCanvasRenderer.computeDynamicSheetPlacement(
+            ref = hitSpec.spriteSheet,
+            spec = hitSpec,
+            anchor = Offset(tabletStage.width * 0.65f, tabletStage.height * 0.55f),
+            stageSize = tabletStage,
+            unitScaleRatio = 1.0f,
+            instanceScaleMultiplier = hitSpec.scale,
+            metrics = tabletMetrics,
+        )
+        assertTrue("Tablet VFX should dynamically scale larger than compact phone VFX", tabletHitPlacement.dstWidth > hitPlacement.dstWidth)
+    }
+
+    @Test
+    fun legacyVfxRenderers_areCompletelyRemoved() {
+        val combatVfxClass = runCatching { Class.forName("com.example.combat.CombatVfxRendererKt") }.getOrNull()
+        val rangerPixelVfxClass = runCatching { Class.forName("com.example.ui.hd2d.RangerPixelVfxRendererKt") }.getOrNull()
+        assertNull("Legacy CombatVfxRenderer must not exist in compiled app", combatVfxClass)
+        assertNull("Legacy RangerPixelVfxRenderer must not exist in compiled app", rangerPixelVfxClass)
+    }
 }
+
 

@@ -1,11 +1,14 @@
 package com.example
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
 import com.example.combat.ActiveStatus
 import com.example.combat.WeaknessDiscoveryNotification
 import com.example.combat.ZordCommandDeck
@@ -218,5 +221,72 @@ class CombatOverhaulRobolectricUiTest {
         // Advance remaining 1.2 seconds -> timer finishes and triggers timeout
         composeRule.mainClock.advanceTimeBy(1200L)
         assertEquals(1, timeoutCount)
+    }
+
+    @Test
+    fun compactTurnOrderRailDisplaysNowBeforeNextRightToLeftAndClearsPopupsBeneath() {
+        val vm = CombatViewModel()
+        val mission = GameCatalog.missions.first { !it.isZordMission }
+        vm.startMissionBattle(
+            mission = mission,
+            profile = PlayerProfile(squadIds = listOf("mmpr_red", "mmpr_white", "mmpr_blue")),
+            ownedRangers = emptyList(),
+            ownedZords = emptyList(),
+            difficulty = StoryDifficulty.NORMAL,
+        )
+        val base = vm.battleState.value!!
+        val richState = base.copy(
+            weaknessNotifications = listOf(
+                WeaknessDiscoveryNotification(
+                    id = 99L,
+                    enemyKey = base.enemies.first().id,
+                    enemyName = base.enemies.first().name,
+                    weakness = StatusEffectType.BURN,
+                    message = "${base.enemies.first().name}: Weak to Burn!",
+                ),
+            ),
+        )
+        val queue = vm.computeTurnOrderQueue(richState)
+
+        composeRule.setContent {
+            RangerSagaTheme {
+                ActiveCombatScreen(
+                    state = richState,
+                    turnQueue = queue,
+                    onSelectEnemy = {},
+                    onRangerAttack = {},
+                    onUnleashCombo = {},
+                    onCallZordStrike = {},
+                    onZordAttack = {},
+                    onToggleAuto = {},
+                    onTurnTimeout = {},
+                    onExitBattle = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("turn_indicator_system").assertIsDisplayed()
+        composeRule.onNodeWithTag("turn_queue_rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("turn_slot_now").assertIsDisplayed()
+        composeRule.onNodeWithTag("turn_slot_next").assertIsDisplayed()
+        composeRule.onNodeWithTag("weakness_discovery_banner").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("${queue[0].name} acting now").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("${queue[1].name} next turn").assertIsDisplayed()
+
+        val turnBarBounds = composeRule.onNodeWithTag("turn_indicator_system").getUnclippedBoundsInRoot()
+        val nowBounds = composeRule.onNodeWithTag("turn_slot_now").getUnclippedBoundsInRoot()
+        val nextBounds = composeRule.onNodeWithTag("turn_slot_next").getUnclippedBoundsInRoot()
+        val bannerBounds = composeRule.onNodeWithTag("weakness_discovery_banner").getUnclippedBoundsInRoot()
+
+        val railBounds = composeRule.onNodeWithTag("turn_queue_rail").getUnclippedBoundsInRoot()
+        val turnBarHeight = turnBarBounds.bottom - turnBarBounds.top
+        val railHeight = railBounds.bottom - railBounds.top
+        assert(turnBarHeight <= 42.dp) {
+            "Expected compact single-line turn bar <= 42dp, was $turnBarHeight (rail=$railHeight, turnBar=$turnBarBounds, now=$nowBounds, banner=$bannerBounds)"
+        }
+        assert(nowBounds.left < nextBounds.left) { "NOW slot must lead to the left of NEXT slot for right-to-left slide" }
+        assert(turnBarBounds.bottom <= bannerBounds.top) { "Turn order bar must clear weakness popup beneath it" }
     }
 }

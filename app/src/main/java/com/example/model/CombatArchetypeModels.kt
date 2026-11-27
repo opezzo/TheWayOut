@@ -810,6 +810,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
+        // Ninjor Battle Mode (Giant Megazord Samurai Form): Independent Dual-Archetype Vanguard/Infiltrator -> +Attack (colossal katana fury) & +Speed (temple battle agility)
+        "zord_ninjor_battle_mode" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
         // Established Rank-100 Combinations (strictly preserved)
         "combo_mega_dragonzord" to ArchetypeProfile(
             primary = CombatArchetype.VANGUARD,

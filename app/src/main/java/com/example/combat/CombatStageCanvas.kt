@@ -89,6 +89,7 @@ import com.example.combat.vfx.CombatVfxManager
 import com.example.combat.vfx.HdPixelVfxCanvasRenderer
 import com.example.combat.vfx.VfxQualityPreset
 import com.example.combat.vfx.VfxSpriteSheetStore
+import com.example.combat.vfx.VfxStageMetrics
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.StatusEffectIconBadge
 import com.example.ui.components.ZordMoveClassBadge
@@ -639,6 +640,33 @@ fun CombatStageCanvas(
                     if (eIdx >= 0) liveEnemyPositions[eIdx] else null
                 }
             }
+            val resolveUnitScaleRatio: (String) -> Float = { unitId ->
+                val unit = state.allies.firstOrNull { it.id == unitId }
+                    ?: state.enemies.firstOrNull { it.id == unitId }
+                when {
+                    unit == null -> 1f
+                    unit.isMegazord -> (colossalSpriteScale / baseSpriteScale).coerceIn(1.25f, 1.85f) * 1.12f
+                    unit.isZord || unit.isGiant -> (colossalSpriteScale / baseSpriteScale).coerceIn(1.18f, 1.75f)
+                    unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS -> 1.18f
+                    unit.enemyVisualTier == com.example.model.EnemyVisualTier.MAJOR_ELITE -> 1.09f
+                    unit.enemyVisualTier == com.example.model.EnemyVisualTier.LESSER_ELITE -> 1.04f
+                    else -> 1f
+                }
+            }
+            val topHudClearancePx = with(density) {
+                (if (state.inZordPhase && state.lastZordClash != null) 54.dp else 36.dp).toPx()
+            }.coerceIn(28f, h * 0.24f)
+            val bottomHudClearancePx = with(density) {
+                (if (vfx?.bannerTitle != null) 34.dp else 18.dp).toPx()
+            }.coerceIn(14f, h * 0.18f)
+            val sideHudClearancePx = with(density) { 10.dp.toPx() }.coerceIn(8f, w * 0.08f)
+            val vfxStageMetrics = VfxStageMetrics(
+                baseUnitSpanPx = (94f * baseSpriteScale).coerceIn(72f, h * 0.52f),
+                resolveUnitScale = resolveUnitScaleRatio,
+                safeTopPx = topHudClearancePx,
+                safeBottomPx = bottomHudClearancePx,
+                safeHorizontalPx = sideHudClearancePx,
+            )
 
             // Layer 1B: Floor & Behind-Unit VFX (ground cracks, dust clouds, Zord summon pillars)
             if (activeManagedVfx.isNotEmpty()) {
@@ -648,6 +676,7 @@ fun CombatStageCanvas(
                         quality = vfxManager.qualityPreset,
                         resolveAnchor = resolveUnitAnchor,
                         stageCenter = Offset(w * 0.5f, h * 0.56f),
+                        metrics = vfxStageMetrics,
                     )
                 }
             }
@@ -734,8 +763,39 @@ fun CombatStageCanvas(
                         else -> com.example.ui.hd2d.RangerAnimCategory.IDLE
                     }
                     val animPhase = if (isAttacking || isHit) p else (idlePulse + idx * 0.31f) % 1f
-                    if (isAttacking) {
-                        drawDashAfterimages(pos, entry.basePos, unit.primaryColor, unit.isZord, scale = unitScale)
+                    val hdRangerState = if (!unit.isZord) {
+                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerState(
+                            category = if (!unit.isAlive) {
+                                com.example.ui.hd2d.RangerAnimCategory.DEFEAT
+                            } else if (state.result?.victory == true) {
+                                com.example.ui.hd2d.RangerAnimCategory.VICTORY
+                            } else {
+                                animCategory
+                            },
+                            pose = rangerPose,
+                            isActing = isActing,
+                            isAttacking = isAttacking,
+                            isHit = isHit,
+                            inCombat = true,
+                            vfxKind = if (isAttacking) vfx?.kind else null,
+                            abilityName = if (isAttacking) vfx?.abilityName else null,
+                        )
+                    } else {
+                        null
+                    }
+                    val hdZordState = if (unit.isZord) {
+                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordState(
+                            isHit = isHit,
+                            isAttacking = isAttacking,
+                            isMoving = isMoving,
+                            isVictory = state.result?.victory == true,
+                            isDefeat = !unit.isAlive,
+                            inCombat = true,
+                            zordAttackType = if (isAttacking) state.lastZordAttackType else null,
+                            abilityName = if (isAttacking) vfx?.abilityName else null,
+                        )
+                    } else {
+                        null
                     }
                     drawArticulatedCombatUnit(
                         center = pos,
@@ -747,6 +807,8 @@ fun CombatStageCanvas(
                         scaleMultiplier = unitScale,
                         rangerPose = rangerPose,
                         animCategory = animCategory,
+                        hdRangerAnimState = hdRangerState,
+                        hdZordAnimState = hdZordState,
                     )
                 } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn
@@ -783,9 +845,6 @@ fun CombatStageCanvas(
                         }
                     }
 
-                    if (isAttacking) {
-                        drawDashAfterimages(pos, entry.basePos, unit.primaryColor, isColossal, scale = unitScale)
-                    }
                     drawArticulatedCombatUnit(
                         center = pos,
                         unit = unit,
@@ -803,42 +862,30 @@ fun CombatStageCanvas(
                 state.allies.forEachIndexed { idx, unit ->
                     if (unit.isAlive && unit.statuses.isNotEmpty()) {
                         val unitScale = if (unit.isZord) colossalSpriteScale else baseSpriteScale
-                        drawSustainedStatusIndicators(unit, liveAllyPositions[idx], unitScale, idlePulse)
+                        drawSustainedStatusIndicators(
+                            unit = unit,
+                            unitCenter = liveAllyPositions[idx],
+                            unitScale = unitScale,
+                            pulsePhase = idlePulse,
+                            safeTopPx = vfxStageMetrics.safeTopPx,
+                        )
                     }
                 }
                 state.enemies.forEachIndexed { idx, unit ->
                     if (unit.isAlive && unit.statuses.isNotEmpty()) {
                         val unitScale = if (unit.isGiant || unit.isZord) colossalSpriteScale else baseSpriteScale
-                        drawSustainedStatusIndicators(unit, liveEnemyPositions[idx], unitScale, idlePulse)
+                        drawSustainedStatusIndicators(
+                            unit = unit,
+                            unitCenter = liveEnemyPositions[idx],
+                            unitScale = unitScale,
+                            pulsePhase = idlePulse,
+                            safeTopPx = vfxStageMetrics.safeTopPx,
+                        )
                     }
                 }
             }
 
-            // 3. LAYER 3: Active Attack VFX (Existing Signature Choreography + Centralized HD Pixel VFX Manager)
-            if (vfx != null && p < 0.98f) {
-                val attackerPos = state.allies.indexOfFirst { it.id == vfx.attackerId }
-                    .takeIf { it >= 0 }?.let { liveAllyPositions[it] }
-                    ?: state.enemies.indexOfFirst { it.id == vfx.attackerId }
-                        .takeIf { it >= 0 }?.let { liveEnemyPositions[it] }
-                    ?: Offset(w * 0.25f, h * 0.55f)
-
-                val targetPositions = vfx.targetIds.mapNotNull { tid ->
-                    val aIdx = state.allies.indexOfFirst { it.id == tid }
-                    if (aIdx >= 0) liveAllyPositions[aIdx]
-                    else {
-                        val eIdx = state.enemies.indexOfFirst { it.id == tid }
-                        if (eIdx >= 0) liveEnemyPositions[eIdx] else null
-                    }
-                }.ifEmpty { listOf(Offset(w * 0.75f, h * 0.55f)) }
-
-                drawUpgradedCombatVfx(
-                    vfx = vfx,
-                    p = p,
-                    origin = attackerPos,
-                    targets = targetPositions,
-                    stageSize = size,
-                )
-            }
+            // 3. LAYER 3: Exclusive Centralized HD Pixel-Art Combat VFX Manager Pass
             if (activeManagedVfx.isNotEmpty()) {
                 with(HdPixelVfxCanvasRenderer) {
                     drawForegroundVfxPass(
@@ -847,6 +894,7 @@ fun CombatStageCanvas(
                         resolveAnchor = resolveUnitAnchor,
                         stageCenter = Offset(w * 0.5f, h * 0.55f),
                         spriteSheetLookup = { resName -> VfxSpriteSheetStore.resolve(context, resName) },
+                        metrics = vfxStageMetrics,
                     )
                 }
             }
@@ -1010,7 +1058,7 @@ fun CombatStageCanvas(
                     modifier = Modifier.offset {
                         IntOffset(
                             x = (anchor.x - 46f).roundToInt().coerceIn(8, (stageWidthPx - 124f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(32),
+                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
                         )
                     },
                 ) {
@@ -1050,7 +1098,7 @@ fun CombatStageCanvas(
                     modifier = Modifier.offset {
                         IntOffset(
                             x = (anchor.x - 38f).roundToInt().coerceIn(8, (stageWidthPx - 100f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(32),
+                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
                         )
                     },
                 ) {
@@ -1072,7 +1120,7 @@ fun CombatStageCanvas(
             exit = fadeOut(tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 4.dp, start = 12.dp, end = 12.dp),
+                .padding(top = 34.dp, start = 12.dp, end = 12.dp),
         ) {
             visibleBossPhaseAlert?.let { alert ->
                 Surface(

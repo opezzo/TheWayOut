@@ -219,7 +219,10 @@ fun rememberCombatImpactState(
 }
 
 /**
- * Full-bleed impact flash & diagonal speed-glint overlay rendered briefly during hit-stop.
+ * Controlled HD Pixel Art with Cinematic Lighting hit-stop impact flash & stepped starburst glint.
+ * Uses the bundled `vfx_sheet_crit_impact` sprite sheet (`FilterQuality.None`) + `#05070C`-outlined
+ * pixel-snapped glint arms + localized radial bloom sized dynamically to the combat stage safe area
+ * so character silhouettes and HUD bars stay crisp and readable.
  */
 @Composable
 fun CombatHitStopFlashOverlay(
@@ -227,35 +230,74 @@ fun CombatHitStopFlashOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (impact.flashAlpha <= 0.01f && !impact.isHitStopped) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val critSheet = remember(context) {
+        com.example.combat.vfx.VfxSpriteSheetStore.resolve(context, "vfx_sheet_crit_impact")
+    }
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(
+        val cx = size.width * 0.66f
+        val cy = size.height * 0.50f
+        val safeSpan = kotlin.math.min(size.width, size.height)
+        val px = (safeSpan / 110f).coerceIn(2.2f, 5.0f)
+        val bloomRadius = (safeSpan * 0.42f).coerceAtLeast(48f)
+        val cappedFlash = impact.flashAlpha.coerceIn(0f, 0.42f)
+
+        // 1. Controlled localized impact bloom (never washes out HUD or silhouettes)
+        drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = impact.flashAlpha),
-                    impact.flashColor.copy(alpha = impact.flashAlpha * 0.55f),
+                    Color.White.copy(alpha = cappedFlash),
+                    impact.flashColor.copy(alpha = cappedFlash * 0.52f),
                     Color.Transparent,
                 ),
-                center = Offset(size.width * 0.65f, size.height * 0.48f),
-                radius = size.maxDimension * 0.75f,
+                center = Offset(cx, cy),
+                radius = bloomRadius,
             ),
+            radius = bloomRadius,
+            center = Offset(cx, cy),
         )
+
         if (impact.isHitStopped) {
-            // Crisp 90s Tokusatsu impact cross-glint
-            val cx = size.width * 0.68f
-            val cy = size.height * 0.48f
-            drawLine(
-                color = Color.White.copy(alpha = 0.85f),
-                start = Offset(cx - size.width * 0.35f, cy - size.height * 0.16f),
-                end = Offset(cx + size.width * 0.35f, cy + size.height * 0.16f),
-                strokeWidth = 6f,
-            )
-            drawLine(
-                color = MorphinGold.copy(alpha = 0.8f),
-                start = Offset(cx + size.width * 0.25f, cy - size.height * 0.22f),
-                end = Offset(cx - size.width * 0.25f, cy + size.height * 0.22f),
-                strokeWidth = 4f,
-            )
+            // 2. Bundled HD pixel-art impact sheet peak frame (nearest-neighbor crispness)
+            if (critSheet != null) {
+                val cols = 3
+                val rows = 3
+                val srcW = (critSheet.width / cols).coerceAtLeast(1)
+                val srcH = (critSheet.height / rows).coerceAtLeast(1)
+                val dstSize = (safeSpan * 0.40f).toInt().coerceIn(72, 240)
+                val dstLeft = (cx - dstSize * 0.5f).toInt().coerceIn(8, (size.width - dstSize - 8).toInt().coerceAtLeast(8))
+                val dstTop = (cy - dstSize * 0.5f).toInt().coerceIn(34, (size.height - dstSize - 16).toInt().coerceAtLeast(34))
+                drawImage(
+                    image = critSheet,
+                    srcOffset = androidx.compose.ui.unit.IntOffset(srcW, srcH), // Peak impact frame (cell 4)
+                    srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(dstLeft, dstTop),
+                    dstSize = androidx.compose.ui.unit.IntSize(dstSize, dstSize),
+                    alpha = 0.88f,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                )
+            }
+
+            // 3. Crisp #05070C ink-accented pixel-snapped cross-glint
+            val armHalf = (safeSpan * 0.16f).coerceIn(28f, 110f)
+            val steps = 10
+            for (s in -steps..steps) {
+                val frac = s.toFloat() / steps
+                val taper = (1f - kotlin.math.abs(frac) * 0.72f).coerceIn(0.35f, 1.15f)
+                val hx = kotlin.math.floor((cx + frac * armHalf) / px) * px
+                val hy = kotlin.math.floor((cy + frac * armHalf * 0.34f) / px) * px
+                drawRect(
+                    color = com.example.combat.vfx.VfxPaletteTokens.InkOutline.copy(alpha = 0.80f),
+                    topLeft = Offset(hx - px * 0.5f, hy - px * 0.5f),
+                    size = androidx.compose.ui.geometry.Size(px * (2.2f * taper), px * (2.2f * taper)),
+                )
+                drawRect(
+                    color = if (kotlin.math.abs(s) <= 3) Color.White.copy(alpha = 0.94f) else MorphinGold.copy(alpha = 0.88f),
+                    topLeft = Offset(hx, hy),
+                    size = androidx.compose.ui.geometry.Size(px * (1.3f * taper), px * (1.3f * taper)),
+                )
+            }
         }
     }
 }

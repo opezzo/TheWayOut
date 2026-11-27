@@ -477,6 +477,18 @@ object BattlePassCatalog {
             unlockSourceLabel = "Combat Codex • Goldar Dossier 100%",
         ),
         SuitFormDef(
+            id = "suit_mmpr_ninjor_classic_shinobi",
+            rangerId = "mmpr_ninjor",
+            name = "Azure Temple Shinobi",
+            subtitle = "Legacy V-Crest Ninja Garb",
+            description = "Ninjor's original azure shinobi attire with golden V-crest headband and white cloth ninja face wrap.",
+            primaryAccent = Color(0xFF1D4ED8),
+            trimAccent = MorphinGold,
+            spdBonus = 6,
+            atkBonusPercent = 7,
+            unlockSourceLabel = "Grid Cred Shop • 60 Creds",
+        ),
+        SuitFormDef(
             id = "suit_spd_red_swat",
             rangerId = "spd_red",
             name = "S.W.A.T. Tactical Red",
@@ -1159,6 +1171,14 @@ object BattlePassCatalog {
             category = PassRewardCategory.SUIT_FORM,
             credCost = 60,
             suitFormId = "suit_spd_shadow_swat",
+        ),
+        CredOfferingDef(
+            id = "cred_suit_ninjor_classic_shinobi",
+            title = "Azure Temple Shinobi",
+            subtitle = "Legacy Alternate Suit for Ninjor (+7% ATK, +6 SPD)",
+            category = PassRewardCategory.SUIT_FORM,
+            credCost = 60,
+            suitFormId = "suit_mmpr_ninjor_classic_shinobi",
         ),
         CredOfferingDef(
             id = "cred_cosmetic_plate_neon",

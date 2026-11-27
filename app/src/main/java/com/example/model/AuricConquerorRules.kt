@@ -1,54 +1,82 @@
 package com.example.model
 
 /**
- * Authoritative unified identity & formation-gating rules exclusively for
- * Auric the Conqueror (One Character, Two Scales: Humanoid Ranger + Giant Megazord Form).
+ * Authoritative unified identity & formation-gating rules for Character Giant Forms
+ * (One Character, Two Scales: Humanoid Ranger + Giant Megazord Form):
+ * - Auric the Conqueror (`zeo_auric`) <-> Giant Auric (`zord_auric_giant`)
+ * - Ninjor (`mmpr_ninjor`) <-> Ninjor Battle Mode (`zord_ninjor_battle_mode`)
  *
  * CRITICAL GAMEPLAY RULES:
- * 1. Auric the Conqueror (`zeo_auric`) and Giant Auric (`zord_auric_giant`) represent ONE
- *    unified character identity rendered at two scales using the SAME visual design.
- * 2. Both forms maintain strictly SEPARATE progression tracks (Ranger level/stars/weapon vs.
- *    Megazord rank/stars/prestige/components/passives) and independent dual-archetype profiles.
- * 3. Giant Auric (`zord_auric_giant`) is ONLY available, selectable, and deployable when
- *    Auric (`zeo_auric`) is included in the player's active Ranger formation.
- * 4. Removing Auric from the active formation or switching to a saved formation without Auric
- *    immediately invalidates Giant Auric selection and falls back to a valid ordinary Zord.
- * 5. This formation restriction applies EXCLUSIVELY to Auric — NEVER to any other Ranger or Zord.
+ * 1. Each paired Humanoid Ranger and Giant Megazord Form maintain strictly SEPARATE progression
+ *    tracks (Ranger level/stars/weapon vs. Megazord rank/stars/prestige/components/passives)
+ *    and independent dual-archetype profiles.
+ * 2. A Character Giant Form is ONLY available, selectable, and deployable when its paired
+ *    Ranger is included in the player's active Ranger formation.
+ * 3. Removing that Ranger from the active formation or switching to a saved formation without
+ *    them immediately invalidates the Giant Form selection and falls back to a valid ordinary Zord.
+ * 4. This formation restriction applies ONLY to Character Giant Forms — NEVER to ordinary Zords.
  */
 object AuricConquerorRules {
     const val RANGER_ID: String = "zeo_auric"
     const val GIANT_ZORD_ID: String = "zord_auric_giant"
     const val WEAPON_ID: String = "wpn_zeo_auric"
 
+    const val NINJOR_RANGER_ID: String = "mmpr_ninjor"
+    const val NINJOR_BATTLE_MODE_ZORD_ID: String = "zord_ninjor_battle_mode"
+
     const val FORMATION_REQUIREMENT_REASON: String =
         "Requires Auric the Conqueror in your active Ranger formation."
+    const val NINJOR_FORMATION_REQUIREMENT_REASON: String =
+        "Requires Ninjor in your active Ranger formation."
+
+    private val giantFormRequiredRangerByZordId: Map<String, String> = mapOf(
+        GIANT_ZORD_ID to RANGER_ID,
+        NINJOR_BATTLE_MODE_ZORD_ID to NINJOR_RANGER_ID,
+    )
+
+    private val giantFormByRangerId: Map<String, String> = mapOf(
+        RANGER_ID to GIANT_ZORD_ID,
+        NINJOR_RANGER_ID to NINJOR_BATTLE_MODE_ZORD_ID,
+    )
 
     fun isAuricRanger(rangerId: String): Boolean = rangerId == RANGER_ID
 
     fun isAuricGiant(zordId: String): Boolean = zordId == GIANT_ZORD_ID
 
+    fun isNinjorBattleMode(zordId: String): Boolean = zordId == NINJOR_BATTLE_MODE_ZORD_ID
+
+    fun isCharacterGiantForm(zordId: String): Boolean = zordId in giantFormRequiredRangerByZordId
+
+    fun requiredRangerForGiantForm(zordId: String): String? = giantFormRequiredRangerByZordId[zordId]
+
+    fun giantFormForRanger(rangerId: String): String? = giantFormByRangerId[rangerId]
+
     /**
-     * Checks whether [zordId] satisfies any Auric-specific formation requirement for [activeSquadIds].
-     * Always returns `true` for all ordinary Zords and Megazords so non-Auric units are untouched.
+     * Checks whether [zordId] satisfies any Character Giant Form formation requirement for [activeSquadIds].
+     * Always returns `true` for all ordinary Zords and Megazords so non-Giant-Form units are untouched.
      */
     fun isAvailableForFormation(
         zordId: String,
         activeSquadIds: Collection<String>,
     ): Boolean {
-        if (!isAuricGiant(zordId)) return true
-        return RANGER_ID in activeSquadIds
+        val requiredRanger = giantFormRequiredRangerByZordId[zordId] ?: return true
+        return requiredRanger in activeSquadIds
     }
 
     /**
      * Returns a user-facing explanation when [zordId] cannot be selected or deployed for [activeSquadIds],
-     * or `null` when valid. Always `null` for non-Auric Zords.
+     * or `null` when valid. Always `null` for ordinary Zords.
      */
     fun unavailabilityReason(
         zordId: String,
         activeSquadIds: Collection<String>,
     ): String? {
         if (isAvailableForFormation(zordId, activeSquadIds)) return null
-        return FORMATION_REQUIREMENT_REASON
+        return when (zordId) {
+            GIANT_ZORD_ID -> FORMATION_REQUIREMENT_REASON
+            NINJOR_BATTLE_MODE_ZORD_ID -> NINJOR_FORMATION_REQUIREMENT_REASON
+            else -> "Requires paired Ranger in your active Ranger formation."
+        }
     }
 
     /**
@@ -67,12 +95,11 @@ object AuricConquerorRules {
     }
 
     /**
-     * Sanitizes [activeZordId] whenever the active Ranger formation changes or before launching battle.
-     * - If [activeZordId] is NOT Giant Auric, returns [activeZordId] untouched.
-     * - If [activeZordId] IS Giant Auric and Auric IS in [activeSquadIds], returns [activeZordId].
-     * - If [activeZordId] IS Giant Auric and Auric is NOT in [activeSquadIds], invalidates Giant Auric
-     *   and falls back to the first unlocked ordinary Zord (preferring `zord_dino_megazord`), or
-     *   `"zord_dino_megazord"` if no unlocked list is provided.
+     * Sanitizes [requestedZordId] whenever the active Ranger formation changes or before launching battle.
+     * - If [requestedZordId] is NOT a Character Giant Form, returns [requestedZordId] untouched.
+     * - If [requestedZordId] IS a Character Giant Form and its paired Ranger IS in [activeSquadIds], returns it.
+     * - Otherwise invalidates it and falls back to the first unlocked ordinary Zord (preferring `zord_dino_megazord`),
+     *   or `"zord_dino_megazord"` if no unlocked list is provided.
      */
     fun sanitizeActiveZordForFormation(
         requestedZordId: String,
@@ -88,7 +115,7 @@ object AuricConquerorRules {
         if (preferred != null) return preferred
 
         val firstOtherUnlocked = ownedZords.firstOrNull {
-            it.unlocked && !isAuricGiant(it.zordId)
+            it.unlocked && isAvailableForFormation(it.zordId, activeSquadIds)
         }?.zordId
         return firstOtherUnlocked ?: "zord_dino_megazord"
     }

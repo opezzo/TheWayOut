@@ -1338,6 +1338,12 @@ private fun resolveRangerUnlockSource(rangerId: String): String {
 }
 
 private fun resolveZordUnlockSource(zordId: String): String {
+    if (zordId == "zord_auric_giant") {
+        return "Character Event • Auric the Conqueror (Giant Form)"
+    }
+    if (zordId == "zord_ninjor_battle_mode") {
+        return "Character Event • Temple of Power (Ninjor Battle Mode)"
+    }
     if (zordId == "zord_dragonzord_battle_mode") {
         return "Locked • Retrieval Source Pending"
     }

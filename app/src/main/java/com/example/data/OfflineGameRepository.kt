@@ -765,10 +765,23 @@ class OfflineGameRepository(
                         prestigeLevel = 0L,
                     )
                 }
+                val pairedGiantZordId = AuricConquerorRules.giantFormForRanger(targetRangerId)
+                if (pairedGiantZordId != null && nextZords.find { it.zordId == pairedGiantZordId }?.unlocked != true) {
+                    nextZords = updateOrAddZord(nextZords, pairedGiantZordId) { current ->
+                        current.copy(
+                            unlocked = true,
+                            level = maxOf(current.level, 1L),
+                            stars = maxOf(current.stars, 1L),
+                        )
+                    }
+                }
                 val rangerLabel = GameCatalog.getRanger(targetRangerId)?.title ?: targetRangerId
+                val giantNote = pairedGiantZordId?.let { gid ->
+                    GameCatalog.getZord(gid)?.name?.let { " + $it Giant Form unlocked!" }
+                }.orEmpty()
                 val postFarm = MaterialFarmingCatalog.postEventFarmForCampaign(unlockedEvent.id)
                 val farmNote = if (postFarm != null) " • Permanent ${postFarm.title} unlocked!" else ""
-                val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★) joined your Roster!$farmNote"
+                val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★) joined your Roster!$giantNote$farmNote"
                 masteryMessage = if (masteryMessage.isNullOrBlank()) {
                     unlockBanner
                 } else {

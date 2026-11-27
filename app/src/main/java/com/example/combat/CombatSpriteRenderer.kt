@@ -350,42 +350,10 @@ fun DrawScope.drawUnitFloorPedestalBars(
 }
 
 /**
- * Draws crisp translucent HD-2D pixel-block motion afterimages trailing behind a lunging unit.
- */
-fun DrawScope.drawDashAfterimages(
-    currentCenter: Offset,
-    originCenter: Offset,
-    accentColor: Color,
-    isGiant: Boolean,
-    scale: Float = 1f,
-) {
-    val dx = currentCenter.x - originCenter.x
-    if (kotlin.math.abs(dx) < 12f) return
-    val s = scale.coerceIn(0.85f, 2.4f)
-    val halfW = (if (isGiant) 30f else 15f) * s
-    val halfH = (if (isGiant) 44f else 24f) * s
-    for (ghost in 1..3) {
-        val frac = ghost / 4f
-        val gx = currentCenter.x - dx * frac
-        val gy = currentCenter.y - 4f * s
-        val alpha = (0.38f - ghost * 0.09f).coerceAtLeast(0.08f)
-        drawRect(
-            color = accentColor.copy(alpha = alpha),
-            topLeft = Offset(gx - halfW, gy - halfH),
-            size = Size(halfW * 2f, halfH * 2f),
-        )
-        drawRect(
-            color = Color.White.copy(alpha = alpha * 0.45f),
-            topLeft = Offset(gx - halfW * 0.6f, gy - halfH * 0.85f),
-            size = Size(halfW * 1.2f, halfH * 0.55f),
-        )
-    }
-}
-
-/**
  * Master entry point drawing any combat unit using its tailored sprite (HD-2D pixel-art
- * Rangers, articulated Villains, Megazords, and Giant Kaiju), idle/attack/hit animation
- * offsets, and active status effect auras.
+ * Rangers, articulated Villains, Megazords, and Giant Kaiju) and idle/attack/hit animation
+ * offsets. All hit sparks, status indicators, and combat VFX render exclusively through the
+ * centralized HD Pixel VFX Framework ([com.example.combat.vfx.HdPixelVfxCanvasRenderer]).
  */
 fun DrawScope.drawArticulatedCombatUnit(
     center: Offset,
@@ -397,6 +365,8 @@ fun DrawScope.drawArticulatedCombatUnit(
     scaleMultiplier: Float = 1f,
     rangerPose: Hd2dRangerAnimPose? = null,
     animCategory: RangerAnimCategory? = null,
+    hdRangerAnimState: com.example.ui.hd2d.anim.HdRangerAnimState? = null,
+    hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
@@ -427,6 +397,7 @@ fun DrawScope.drawArticulatedCombatUnit(
                 suitFormId = unit.suitFormId,
                 animCategory = animCategory,
                 statusReaction = statusReaction,
+                hdRangerAnimState = hdRangerAnimState,
             )
         }
         CombatSpriteArchetype.ALLY_MEGAZORD -> drawHeroicMegazord(
@@ -436,6 +407,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            hdZordAnimState = hdZordAnimState,
         )
         CombatSpriteArchetype.ENEMY_MINION -> drawVillainMinion(
             center = center,
@@ -470,24 +442,6 @@ fun DrawScope.drawArticulatedCombatUnit(
             scale = scaleMultiplier,
         )
     }
-
-    // Impact sparks bursting off a struck fighter
-    if (isHit) {
-        drawHitImpactSparks(
-            center = center,
-            isGiant = unit.isGiant || unit.isZord,
-            scale = scaleMultiplier,
-        )
-    }
-
-    // Visual status auras right on the fighter
-    drawUnitStatusAuras(
-        center = center,
-        unit = unit,
-        idleWave = idleWave,
-        isGiant = unit.isGiant || unit.isZord,
-        scale = scaleMultiplier,
-    )
 }
 
 private fun DrawScope.drawOptionBEnemyUnitSprite(
@@ -630,6 +584,7 @@ private fun DrawScope.drawHeroicMegazord(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
 ) {
     drawDetailedZordById(
         center = center,
@@ -641,6 +596,7 @@ private fun DrawScope.drawHeroicMegazord(
         idleWave = idleWave,
         scale = scale,
         formId = unit.zordFormId,
+        hdZordAnimState = hdZordAnimState,
     )
 }
 
@@ -654,6 +610,7 @@ internal fun DrawScope.drawDetailedZordById(
     idleWave: Float,
     scale: Float,
     formId: String = "",
+    hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
 ) {
     drawHd2dZordSprite(
         center = center,
@@ -665,6 +622,7 @@ internal fun DrawScope.drawDetailedZordById(
         idleWave = idleWave,
         scale = scale,
         formId = formId,
+        hdZordAnimState = hdZordAnimState,
     )
 }
 
@@ -769,252 +727,4 @@ private fun DrawScope.drawGiantKaijuBoss(
     )
 }
 
-private fun DrawScope.drawHitImpactSparks(
-    center: Offset,
-    isGiant: Boolean,
-    scale: Float = 1f,
-) {
-    val s = scale.coerceIn(0.85f, 2.4f)
-    val span = (if (isGiant) 52f else 34f) * s
-    for (i in 0 until 6) {
-        val angle = (i * 60.0 + 15.0) * (PI / 180.0)
-        drawLine(
-            color = if (i % 2 == 0) MorphinGold else Color.White,
-            start = Offset(
-                center.x + cos(angle).toFloat() * (span * 0.35f),
-                center.y - 8f * s + sin(angle).toFloat() * (span * 0.35f),
-            ),
-            end = Offset(
-                center.x + cos(angle).toFloat() * span,
-                center.y - 8f * s + sin(angle).toFloat() * span,
-            ),
-            strokeWidth = 3.5f * s.coerceAtMost(1.6f),
-            cap = StrokeCap.Round,
-        )
-    }
-}
 
-private fun DrawScope.drawUnitStatusAuras(
-    center: Offset,
-    unit: CombatUnit,
-    idleWave: Float,
-    isGiant: Boolean,
-    scale: Float = 1f,
-) {
-    if (unit.statuses.isEmpty()) return
-    val s = scale.coerceIn(0.85f, 2.4f)
-    val radius = (if (isGiant) 56f else 36f) * s
-    unit.statuses.forEach { status ->
-        when (status.type) {
-            StatusEffectType.SHIELD -> {
-                drawCircle(
-                    color = CyberCyan.copy(alpha = 0.20f),
-                    radius = radius,
-                    center = Offset(center.x, center.y - 6f * s),
-                )
-                drawCircle(
-                    color = CyberCyan.copy(alpha = 0.78f),
-                    radius = radius,
-                    center = Offset(center.x, center.y - 6f * s),
-                    style = Stroke(width = 2.5f * s.coerceAtMost(1.5f)),
-                )
-            }
-            StatusEffectType.BURN -> {
-                val emberLift = idleWave * 14f * s
-                drawCircle(
-                    color = Color(0xFFFF7043).copy(alpha = 0.85f),
-                    radius = 4.5f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x - 14f * s, center.y - 16f * s - emberLift),
-                )
-                drawCircle(
-                    color = MorphinGold.copy(alpha = 0.85f),
-                    radius = 3.5f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x + 15f * s, center.y - 8f * s - emberLift * 0.8f),
-                )
-            }
-            StatusEffectType.STUN -> {
-                val headY = center.y - (if (isGiant) 82f else 54f) * s
-                drawOval(
-                    color = MorphinGold.copy(alpha = 0.85f),
-                    topLeft = Offset(center.x - 18f * s, headY - 5f * s),
-                    size = Size(36f * s, 10f * s),
-                    style = Stroke(width = 2.2f * s.coerceAtMost(1.5f)),
-                )
-                val starAngle = idleWave * 2.0 * PI
-                drawCircle(
-                    color = Color.White,
-                    radius = 4f * s.coerceAtMost(1.5f),
-                    center = Offset(
-                        center.x + cos(starAngle).toFloat() * 18f * s,
-                        headY + sin(starAngle).toFloat() * 5f * s,
-                    ),
-                )
-            }
-            StatusEffectType.ARMOR_BREAK -> {
-                drawLine(
-                    color = DangerRed,
-                    start = Offset(center.x - 14f * s, center.y - 16f * s),
-                    end = Offset(center.x + 14f * s, center.y + 8f * s),
-                    strokeWidth = 2.8f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-            }
-            StatusEffectType.SLEEP -> {
-                val drift = idleWave * 16f * s
-                val headY = center.y - (if (isGiant) 80f else 52f) * s
-                drawCircle(
-                    color = Color(0xFFB388FF).copy(alpha = 0.78f),
-                    radius = 5.5f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x + 8f * s, headY - drift * 0.6f),
-                )
-                drawCircle(
-                    color = Color(0xFFD1C4E9).copy(alpha = 0.65f),
-                    radius = 3.5f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x + 18f * s, headY - 10f * s - drift),
-                )
-            }
-            StatusEffectType.POISON -> {
-                val lift = idleWave * 18f * s
-                drawCircle(
-                    color = Color(0xFF00E676).copy(alpha = 0.85f),
-                    radius = 4.2f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x - 12f * s, center.y - 4f * s - lift),
-                )
-                drawCircle(
-                    color = Color(0xFF76FF03).copy(alpha = 0.78f),
-                    radius = 3.2f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x + 13f * s, center.y + 4f * s - lift * 0.7f),
-                )
-            }
-            StatusEffectType.ATK_UP -> {
-                val rise = idleWave * 16f * s
-                drawCircle(
-                    color = MorphinGold.copy(alpha = 0.24f),
-                    radius = radius * 0.88f,
-                    center = Offset(center.x, center.y - 6f * s),
-                    style = Stroke(width = 2.2f * s.coerceAtMost(1.5f)),
-                )
-                drawLine(
-                    color = MorphinGold.copy(alpha = 0.9f),
-                    start = Offset(center.x - 14f * s, center.y + 8f * s - rise),
-                    end = Offset(center.x - 14f * s, center.y - 6f * s - rise),
-                    strokeWidth = 2.6f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = RangerCrimson.copy(alpha = 0.85f),
-                    start = Offset(center.x + 14f * s, center.y + 4f * s - rise * 0.8f),
-                    end = Offset(center.x + 14f * s, center.y - 10f * s - rise * 0.8f),
-                    strokeWidth = 2.6f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-            }
-            StatusEffectType.DEF_UP -> {
-                drawCircle(
-                    color = CyberCyan.copy(alpha = 0.16f),
-                    radius = radius * 0.96f,
-                    center = Offset(center.x, center.y - 6f * s),
-                )
-                drawCircle(
-                    color = DragonEmerald.copy(alpha = 0.8f),
-                    radius = radius * 0.96f,
-                    center = Offset(center.x, center.y - 6f * s),
-                    style = Stroke(width = 2.2f * s.coerceAtMost(1.5f)),
-                )
-            }
-            StatusEffectType.WEAKEN -> {
-                val sink = idleWave * 12f * s
-                drawCircle(
-                    color = Color(0xFFAB47BC).copy(alpha = 0.22f),
-                    radius = radius * 0.86f,
-                    center = Offset(center.x, center.y - 4f * s),
-                    style = Stroke(width = 2.0f * s.coerceAtMost(1.5f)),
-                )
-                drawLine(
-                    color = Color(0xFFCE93D8).copy(alpha = 0.88f),
-                    start = Offset(center.x - 12f * s, center.y - 16f * s + sink),
-                    end = Offset(center.x - 12f * s, center.y - 4f * s + sink),
-                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = Color(0xFFCE93D8).copy(alpha = 0.88f),
-                    start = Offset(center.x + 12f * s, center.y - 12f * s + sink),
-                    end = Offset(center.x + 12f * s, center.y + sink),
-                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-            }
-            StatusEffectType.ACCURACY_DOWN -> {
-                drawCircle(
-                    color = Color(0xFFFF8A65).copy(alpha = 0.72f),
-                    radius = radius * 0.72f,
-                    center = Offset(center.x, center.y - 10f * s),
-                    style = Stroke(width = 2.0f * s.coerceAtMost(1.5f)),
-                )
-            }
-            StatusEffectType.EVASION_UP -> {
-                val shift = (idleWave - 0.5f) * 14f * s
-                drawCircle(
-                    color = CyberCyan.copy(alpha = 0.45f),
-                    radius = radius * 0.90f,
-                    center = Offset(center.x + shift, center.y - 6f * s),
-                    style = Stroke(width = 1.8f * s.coerceAtMost(1.5f)),
-                )
-            }
-            StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.ENERGY_DRAIN -> {
-                val pulse = 0.75f + 0.25f * idleWave
-                drawCircle(
-                    color = Color(0xFF7C4DFF).copy(alpha = 0.55f * pulse),
-                    radius = radius * 0.92f,
-                    center = Offset(center.x, center.y - 6f * s),
-                    style = Stroke(width = 2.4f * s.coerceAtMost(1.5f)),
-                )
-            }
-            StatusEffectType.GRID_SUPPRESSION, StatusEffectType.MORPH_DISRUPTION, StatusEffectType.COMBAT_LOCKDOWN -> {
-                val ringColor = when (status.type) {
-                    StatusEffectType.GRID_SUPPRESSION -> DangerRed
-                    StatusEffectType.MORPH_DISRUPTION -> Color(0xFFE040FB)
-                    else -> Color(0xFFFF5252)
-                }
-                drawCircle(
-                    color = ringColor.copy(alpha = 0.20f),
-                    radius = radius * 1.02f,
-                    center = Offset(center.x, center.y - 6f * s),
-                )
-                drawLine(
-                    color = ringColor.copy(alpha = 0.85f),
-                    start = Offset(center.x - 16f * s, center.y - 18f * s),
-                    end = Offset(center.x + 16f * s, center.y + 10f * s),
-                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = ringColor.copy(alpha = 0.85f),
-                    start = Offset(center.x + 16f * s, center.y - 18f * s),
-                    end = Offset(center.x - 16f * s, center.y + 10f * s),
-                    strokeWidth = 2.4f * s.coerceAtMost(1.5f),
-                    cap = StrokeCap.Round,
-                )
-            }
-            StatusEffectType.CORRUPTION -> {
-                val lift = idleWave * 16f * s
-                drawCircle(
-                    color = Color(0xFFAA00FF).copy(alpha = 0.26f),
-                    radius = radius * 0.95f,
-                    center = Offset(center.x, center.y - 6f * s),
-                )
-                drawCircle(
-                    color = Color(0xFFE040FB).copy(alpha = 0.85f),
-                    radius = 4.5f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x - 13f * s, center.y - 4f * s - lift),
-                )
-                drawCircle(
-                    color = DangerRed.copy(alpha = 0.80f),
-                    radius = 3.8f * s.coerceAtMost(1.5f),
-                    center = Offset(center.x + 13f * s, center.y + 2f * s - lift * 0.8f),
-                )
-            }
-        }
-    }
-}

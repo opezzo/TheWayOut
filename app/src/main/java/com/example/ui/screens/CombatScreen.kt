@@ -289,7 +289,7 @@ fun ActiveCombatScreen(
                     scaleY = impactState.impactScale
                 }
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // 1. Clean Top Navigation & Controls Bar
             Row(
@@ -438,7 +438,7 @@ fun ActiveCombatScreen(
                         shape = RoundedCornerShape(999.dp),
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 6.dp, start = 12.dp, end = 12.dp)
+                            .padding(top = 34.dp, start = 12.dp, end = 12.dp)
                             .testTag("weakness_discovery_banner"),
                     ) {
                         Row(

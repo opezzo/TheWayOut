@@ -3240,6 +3240,48 @@ object GameCatalog {
             requiredFormationRangerId = AuricConquerorRules.RANGER_ID,
         ),
         ZordDef(
+            id = AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID,
+            name = "Ninjor Battle Mode",
+            season = RangerSeason.MMPR,
+            color = Color(0xFF394072),
+            accentColor = RangerCrimson,
+            role = "Giant Temple Samurai",
+            baseHp = 3420,
+            baseAtk = 352,
+            baseDef = 186,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Colossal Temple Katana Slash",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.14f,
+                breaksGuard = true,
+                description = "Heavy samurai downward cleave with Ninjor's giant Temple Katana (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Crimson Kabuto Flame-N Wave",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.92f,
+                inflictsBurn = true,
+                description = "Channels scorching temple energy through the golden Flame-N chest crest to sear giant foes.",
+            ),
+            finisher = ZordSkill(
+                name = "Battle Mode: Temple Fury Finisher!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.52f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Unleashes Ninjor's crimson samurai fury in full giant stature, cleaving titanic adversaries with a blazing shockwave!",
+            ),
+            isCharacterGiantForm = true,
+            requiredFormationRangerId = AuricConquerorRules.NINJOR_RANGER_ID,
+        ),
+        ZordDef(
             id = "zord_tor_shuttle",
             name = "Tor the Shuttle Zord",
             season = RangerSeason.MMPR,
@@ -3543,7 +3585,7 @@ object GameCatalog {
         val rarity = when (def.id) {
             "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
             "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle",
-            "zord_samurai_star", AuricConquerorRules.GIANT_ZORD_ID -> RangerRarity.LEGENDARY
+            "zord_samurai_star", AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

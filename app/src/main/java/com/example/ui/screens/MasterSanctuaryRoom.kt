@@ -3,9 +3,11 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -23,13 +25,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Shield
@@ -41,6 +47,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -63,10 +70,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.model.MasterId
 import com.example.model.MasterProgressSnapshot
 import com.example.model.PlayerProfile
@@ -101,6 +109,40 @@ internal enum class MasterRoomTab(val label: String) {
     CHALLENGES("Challenges"),
 }
 
+private data class MasterMilestoneEntry(
+    val level: Int,
+    val title: String,
+    val description: String,
+)
+
+private fun masterMilestonesFor(master: MasterId): List<MasterMilestoneEntry> = listOf(
+    MasterMilestoneEntry(
+        level = 2,
+        title = "Novice Tier & Master Title",
+        description = "Unlocks Novice Focus Tree tier and ${master.masterName}'s initiate title reward.",
+    ),
+    MasterMilestoneEntry(
+        level = 4,
+        title = "Adept Tier & Weapon Blueprint",
+        description = "Unlocks Adept Focus passives and signature weapon blueprint authorization.",
+    ),
+    MasterMilestoneEntry(
+        level = 6,
+        title = "Master Insignia & High-Tier Passives",
+        description = "Awards ${master.masterName}'s insignia and high-tier combat passive authorization.",
+    ),
+    MasterMilestoneEntry(
+        level = 8,
+        title = "Exclusive Zord: ${master.pairingZordTitle}",
+        description = "Unlocks ${master.pairingZordTitle} in the Reward Shop for your Zord Hangar.",
+    ),
+    MasterMilestoneEntry(
+        level = 10,
+        title = "Exclusive Ranger: ${master.pairingRangerTitle}",
+        description = "Unlocks ${master.pairingRangerTitle} and completes ${master.masterName}'s 100% Legacy.",
+    ),
+)
+
 internal fun masterPlaceholderIcon(master: MasterId): ImageVector = when (master) {
     MasterId.ZORDON -> Icons.Filled.AutoAwesome
     MasterId.GOSEI -> Icons.Filled.Shield
@@ -114,8 +156,9 @@ internal fun masterPlaceholderIcon(master: MasterId): ImageVector = when (master
  * Individual Master Sanctuary Room — accessible for ALL 6 Masters at any time from the
  * external Terra Venture station view.
  *
- * Houses that Master's bespoke animated Environment Chamber plus their room-scoped:
- * 1. Progression (Levels 1..10 & Milestones)
+ * Houses that Master's bespoke animated Environment Chamber (scaled down cleanly so
+ * Focus Tree & Challenges have generous, unobstructed scroll space) plus their room-scoped:
+ * 1. Progression (Clickable Level Banner -> Milestones Popup Menu + Master Summary)
  * 2. Focus Tree (PASSIVE EFFECTS ONLY — active only when committed to this Master)
  * 3. Challenges (Unique Master-specific objectives — completable when committed)
  */
@@ -134,6 +177,9 @@ internal fun MasterSanctuaryRoomView(
     BackHandler(onBack = onBack)
 
     var roomTab by remember(master.id) { mutableStateOf(MasterRoomTab.PROGRESSION) }
+    var showMilestonesDialog by remember(master.id) { mutableStateOf(false) }
+
+    val compactChamberMode = roomTab != MasterRoomTab.PROGRESSION
 
     Column(
         modifier = modifier
@@ -141,7 +187,7 @@ internal fun MasterSanctuaryRoomView(
             .background(ObsidianVoid)
             .testTag("master_room_${master.id}"),
     ) {
-        // Room Navigation & Commitment Header
+        // Compact Room Navigation & Commitment Header
         Surface(
             color = SteelSurface,
             border = BorderStroke(1.dp, master.accentColor.copy(alpha = 0.65f)),
@@ -150,7 +196,7 @@ internal fun MasterSanctuaryRoomView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -164,7 +210,7 @@ internal fun MasterSanctuaryRoomView(
                         .testTag("btn_back_to_station"),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -172,12 +218,12 @@ internal fun MasterSanctuaryRoomView(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Return to Terra Venture exterior",
                             tint = ArcadeNeonCyan,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = "STATION",
                             fontFamily = PixelifySansFamily,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = ArcadeNeonCyan,
                         )
@@ -191,7 +237,7 @@ internal fun MasterSanctuaryRoomView(
                     Text(
                         text = master.masterName.uppercase(),
                         fontFamily = PixelifySansFamily,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         maxLines = 1,
@@ -199,7 +245,7 @@ internal fun MasterSanctuaryRoomView(
                     )
                     Text(
                         text = master.roomTitle,
-                        fontSize = 9.5.sp,
+                        fontSize = 9.sp,
                         color = master.accentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -209,16 +255,16 @@ internal fun MasterSanctuaryRoomView(
                 when {
                     snapshot.isCommitted -> {
                         ArcadePixelBadge(
-                            text = "ACTIVE MENTOR",
+                            text = "ACTIVE",
                             accent = ArcadeNeonEmerald,
-                            fontSize = 8.5.sp,
+                            fontSize = 8.sp,
                         )
                     }
                     snapshot.is100PercentComplete -> {
                         ArcadePixelBadge(
                             text = "100% MASTERED",
                             accent = ArcadeNeonGold,
-                            fontSize = 8.5.sp,
+                            fontSize = 8.sp,
                         )
                     }
                     snapshot.canSwitchMaster -> {
@@ -229,7 +275,7 @@ internal fun MasterSanctuaryRoomView(
                                 contentColor = ObsidianVoid,
                             ),
                             shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("btn_commit_${master.id}"),
@@ -237,7 +283,7 @@ internal fun MasterSanctuaryRoomView(
                             Text(
                                 text = "COMMIT",
                                 fontFamily = PixelifySansFamily,
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                             )
                         }
@@ -246,48 +292,56 @@ internal fun MasterSanctuaryRoomView(
                         ArcadePixelBadge(
                             text = "VISITING",
                             accent = ArcadeNeonCyan,
-                            fontSize = 8.5.sp,
+                            fontSize = 8.sp,
                         )
                     }
                 }
             }
         }
 
-        // Bespoke Animated Master Chamber Hero Banner
+        // Compact, Tab-Adaptive Animated Master Chamber Hero Banner
+        // Shrinks to a sleek 72dp strip on Focus Tree & Challenges so players have wide, unobstructed scrolling.
         MasterEnvironmentChamberHero(
             master = master,
             snapshot = snapshot,
+            compactMode = compactChamberMode,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(
+                    horizontal = 10.dp,
+                    vertical = if (compactChamberMode) 4.dp else 6.dp,
+                ),
         )
 
-        // Commitment Status Guidance Strip when visiting an uncommitted Master
-        if (!snapshot.isCommitted && !snapshot.is100PercentComplete) {
+        // Compact Commitment Status Guidance Strip (shown on Progression only; Focus Tree & Challenges
+        // embed their contextual notice inside the scrollable list so it never crowds the viewport)
+        if (!compactChamberMode && !snapshot.isCommitted && !snapshot.is100PercentComplete) {
             val guidanceText = when {
                 activeCommittedMaster == null ->
-                    "NO ACTIVE MENTOR YET • EXPLORE FREELY OR TAP COMMIT TO TRAIN WITH ${master.masterName.uppercase()}"
+                    "NO ACTIVE MENTOR • EXPLORE OR TAP COMMIT TO TRAIN WITH ${master.masterName.uppercase()}"
                 snapshot.canSwitchMaster ->
-                    "${activeCommittedMaster.masterName.uppercase()} IS 100% MASTERED • TAP COMMIT TO BEGIN TRAINING WITH ${master.masterName.uppercase()}"
+                    "${activeCommittedMaster.masterName.uppercase()} 100% COMPLETE • TAP COMMIT TO TRAIN HERE"
                 else ->
-                    "VISITING CHAMBER • COMMITTED TO ${activeCommittedMaster.masterName.uppercase()} (REACH 100% COMPLETION TO SWITCH)"
+                    "VISITING • COMMITTED TO ${activeCommittedMaster.masterName.uppercase()} (REACH 100% TO SWITCH)"
             }
             val stripColor = if (snapshot.canSwitchMaster) ArcadeNeonGold else ArcadeNeonCyan
             Surface(
                 color = stripColor.copy(alpha = 0.12f),
-                border = BorderStroke(1.dp, stripColor.copy(alpha = 0.55f)),
-                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, stripColor.copy(alpha = 0.50f)),
+                shape = RoundedCornerShape(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 6.dp),
+                    .padding(horizontal = 10.dp)
+                    .padding(bottom = 4.dp),
             ) {
                 Text(
                     text = guidanceText,
-                    fontSize = 8.5.sp,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     color = stripColor,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
@@ -317,27 +371,33 @@ internal fun MasterSanctuaryRoomView(
                         Text(
                             text = tab.label.uppercase(),
                             fontFamily = PixelifySansFamily,
-                            fontSize = 10.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) master.accentColor else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    modifier = Modifier.testTag("room_tab_${tab.name.lowercase()}"),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("room_tab_${tab.name.lowercase()}"),
                 )
             }
         }
 
-        // Room Section Body
+        // Spacious Room Section Body
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp),
         ) {
             when (roomTab) {
                 MasterRoomTab.PROGRESSION -> MasterProgressionRoomSection(
                     master = master,
+                    profile = profile,
                     snapshot = snapshot,
+                    onOpenMilestones = { showMilestonesDialog = true },
                 )
                 MasterRoomTab.FOCUS_TREE -> MasterFocusTreeRoomSection(
                     master = master,
@@ -354,21 +414,31 @@ internal fun MasterSanctuaryRoomView(
             }
         }
     }
+
+    if (showMilestonesDialog) {
+        MasterMilestonesDialog(
+            master = master,
+            snapshot = snapshot,
+            onDismiss = { showMilestonesDialog = false },
+        )
+    }
 }
 
 /**
  * Bespoke Animated Environment Chamber Banner per Master.
- * Each Master has a distinct architectural layout, palette, lighting, and environmental animation.
+ * Adapts cleanly between a streamlined Progression showcase (132-142dp) and a slim
+ * atmospheric header strip (72dp) on Focus Tree & Challenges so lists remain completely unobstructed.
  */
 @Composable
 private fun MasterEnvironmentChamberHero(
     master: MasterId,
     snapshot: MasterProgressSnapshot,
+    compactMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "env_anim_${master.id}")
     val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
+        initialValue = 0.90f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(2000, easing = LinearEasing),
@@ -397,12 +467,23 @@ private fun MasterEnvironmentChamberHero(
         }
     }
 
+    val targetHeight = when {
+        compactMode -> 72.dp
+        master == MasterId.MASTER_KAKU -> 144.dp
+        else -> 134.dp
+    }
+    val animatedHeight by animateDpAsState(
+        targetValue = targetHeight,
+        animationSpec = spring(stiffness = 480f),
+        label = "chamber_hero_height",
+    )
+
     Card(
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.8.dp, master.accentColor.copy(alpha = pulse)),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.5.dp, master.accentColor.copy(alpha = pulse)),
         colors = CardDefaults.cardColors(containerColor = roomPalette.first()),
         modifier = modifier
-            .height(if (master == MasterId.MASTER_KAKU) 226.dp else 196.dp)
+            .height(animatedHeight)
             .testTag("master_environment_chamber_${master.id}"),
     ) {
         Box(
@@ -415,49 +496,49 @@ private fun MasterEnvironmentChamberHero(
                 val w = size.width
                 val h = size.height
                 val cx = w * 0.5f
-                val cy = h * 0.48f
+                val cy = h * 0.5f
                 when (master) {
                     MasterId.ZORDON -> {
-                        val tubeW = w * 0.28f
+                        val tubeW = w * 0.26f
                         drawRect(
                             brush = Brush.horizontalGradient(
-                                listOf(Color.Transparent, CyberCyan.copy(alpha = 0.26f * pulse), Color.Transparent),
+                                listOf(Color.Transparent, CyberCyan.copy(alpha = 0.24f * pulse), Color.Transparent),
                                 startX = cx - tubeW * 0.6f,
                                 endX = cx + tubeW * 0.6f,
                             ),
                             topLeft = Offset(cx - tubeW * 0.6f, 0f),
                             size = Size(tubeW * 1.2f, h),
                         )
-                        drawLine(CyberCyan.copy(alpha = 0.48f), Offset(cx - tubeW * 0.45f, 0f), Offset(cx - tubeW * 0.45f, h), 2.5f)
-                        drawLine(CyberCyan.copy(alpha = 0.48f), Offset(cx + tubeW * 0.45f, 0f), Offset(cx + tubeW * 0.45f, h), 2.5f)
-                        for (i in 0 until 5) {
-                            val y = h * 0.24f + i * (h * 0.11f)
-                            val barLen = (w * 0.14f) * (0.5f + 0.5f * sin((drift * 2f * PI + i).toFloat()))
-                            drawRect(MorphinGold.copy(alpha = 0.28f), Offset(14f, y), Size(barLen, 5f))
-                            drawRect(CyberCyan.copy(alpha = 0.28f), Offset(w - 14f - barLen, y), Size(barLen, 5f))
+                        drawLine(CyberCyan.copy(alpha = 0.45f), Offset(cx - tubeW * 0.45f, 0f), Offset(cx - tubeW * 0.45f, h), 2f)
+                        drawLine(CyberCyan.copy(alpha = 0.45f), Offset(cx + tubeW * 0.45f, 0f), Offset(cx + tubeW * 0.45f, h), 2f)
+                        for (i in 0 until 4) {
+                            val y = h * 0.22f + i * (h * 0.16f)
+                            val barLen = (w * 0.13f) * (0.5f + 0.5f * sin((drift * 2f * PI + i).toFloat()))
+                            drawRect(MorphinGold.copy(alpha = 0.26f), Offset(12f, y), Size(barLen, 4f))
+                            drawRect(CyberCyan.copy(alpha = 0.26f), Offset(w - 12f - barLen, y), Size(barLen, 4f))
                         }
-                        for (i in 0 until 9) {
-                            val py = h - ((drift * h + i * h * 0.12f) % h)
-                            val px = cx + sin((i * 1.9f + drift * 6f).toDouble()).toFloat() * (tubeW * 0.25f)
-                            drawCircle(Color.White.copy(alpha = 0.38f), radius = 2.8f, center = Offset(px, py))
+                        for (i in 0 until 7) {
+                            val py = h - ((drift * h + i * h * 0.15f) % h)
+                            val px = cx + sin((i * 1.9f + drift * 6f).toDouble()).toFloat() * (tubeW * 0.24f)
+                            drawCircle(Color.White.copy(alpha = 0.35f), radius = 2.4f, center = Offset(px, py))
                         }
                     }
 
                     MasterId.GOSEI -> {
-                        val pillarW = w * 0.13f
-                        drawRect(Color(0xFF3E3018).copy(alpha = 0.58f), Offset(0f, 0f), Size(pillarW, h))
-                        drawRect(Color(0xFF3E3018).copy(alpha = 0.58f), Offset(w - pillarW, 0f), Size(pillarW, h))
-                        for (row in 0 until 6) {
-                            val ny = h * 0.14f + row * (h * 0.12f)
-                            val glow = 0.25f + 0.35f * ((sin((drift * 2f * PI + row * 0.8f).toDouble()).toFloat() + 1f) * 0.5f)
-                            drawRect(MorphinGold.copy(alpha = glow), Offset(pillarW * 0.28f, ny), Size(pillarW * 0.44f, 8f))
-                            drawRect(DragonEmerald.copy(alpha = glow), Offset(w - pillarW * 0.72f, ny), Size(pillarW * 0.44f, 8f))
+                        val pillarW = w * 0.12f
+                        drawRect(Color(0xFF3E3018).copy(alpha = 0.55f), Offset(0f, 0f), Size(pillarW, h))
+                        drawRect(Color(0xFF3E3018).copy(alpha = 0.55f), Offset(w - pillarW, 0f), Size(pillarW, h))
+                        for (row in 0 until 5) {
+                            val ny = h * 0.14f + row * (h * 0.16f)
+                            val glow = 0.25f + 0.32f * ((sin((drift * 2f * PI + row * 0.8f).toDouble()).toFloat() + 1f) * 0.5f)
+                            drawRect(MorphinGold.copy(alpha = glow), Offset(pillarW * 0.28f, ny), Size(pillarW * 0.44f, 6f))
+                            drawRect(DragonEmerald.copy(alpha = glow), Offset(w - pillarW * 0.72f, ny), Size(pillarW * 0.44f, 6f))
                         }
                         drawRect(
-                            color = MorphinGold.copy(alpha = 0.24f * pulse),
-                            topLeft = Offset(cx - w * 0.26f, h * 0.14f),
-                            size = Size(w * 0.52f, h * 0.68f),
-                            style = Stroke(width = 2.5f),
+                            color = MorphinGold.copy(alpha = 0.22f * pulse),
+                            topLeft = Offset(cx - w * 0.26f, h * 0.12f),
+                            size = Size(w * 0.52f, h * 0.74f),
+                            style = Stroke(width = 2f),
                         )
                     }
 
@@ -465,81 +546,81 @@ private fun MasterEnvironmentChamberHero(
                         val fallX1 = w * 0.14f
                         val fallX2 = w * 0.86f
                         drawRect(
-                            brush = Brush.verticalGradient(listOf(CyberCyan.copy(alpha = 0.30f), DragonEmerald.copy(alpha = 0.08f))),
-                            topLeft = Offset(fallX1 - 12f, 0f),
-                            size = Size(24f, h * 0.85f),
+                            brush = Brush.verticalGradient(listOf(CyberCyan.copy(alpha = 0.28f), DragonEmerald.copy(alpha = 0.08f))),
+                            topLeft = Offset(fallX1 - 10f, 0f),
+                            size = Size(20f, h * 0.86f),
                         )
                         drawRect(
-                            brush = Brush.verticalGradient(listOf(CyberCyan.copy(alpha = 0.30f), DragonEmerald.copy(alpha = 0.08f))),
-                            topLeft = Offset(fallX2 - 12f, 0f),
-                            size = Size(24f, h * 0.85f),
+                            brush = Brush.verticalGradient(listOf(CyberCyan.copy(alpha = 0.28f), DragonEmerald.copy(alpha = 0.08f))),
+                            topLeft = Offset(fallX2 - 10f, 0f),
+                            size = Size(20f, h * 0.86f),
                         )
-                        for (ring in 0 until 4) {
-                            val progress = (drift + ring * 0.25f) % 1f
-                            val rx = w * (0.12f + progress * 0.34f)
-                            val ry = h * (0.06f + progress * 0.14f)
+                        for (ring in 0 until 3) {
+                            val progress = (drift + ring * 0.33f) % 1f
+                            val rx = w * (0.12f + progress * 0.30f)
+                            val ry = h * (0.07f + progress * 0.14f)
                             drawOval(
-                                color = CyberCyan.copy(alpha = (1f - progress) * 0.42f),
-                                topLeft = Offset(cx - rx, h * 0.78f - ry),
+                                color = CyberCyan.copy(alpha = (1f - progress) * 0.38f),
+                                topLeft = Offset(cx - rx, h * 0.76f - ry),
                                 size = Size(rx * 2f, ry * 2f),
-                                style = Stroke(width = 2f),
+                                style = Stroke(width = 1.8f),
                             )
                         }
-                        for (i in 0 until 7) {
-                            val px = (w * 0.1f) + ((i * 0.14f + drift * 0.35f) % 0.8f) * w
-                            val py = h * (0.20f + 0.58f * ((sin((i * 1.4f + drift * 5f).toDouble()).toFloat() + 1f) * 0.5f))
-                            drawCircle(DragonEmerald.copy(alpha = 0.48f), radius = 3.5f, center = Offset(px, py))
+                        for (i in 0 until 6) {
+                            val px = (w * 0.1f) + ((i * 0.15f + drift * 0.35f) % 0.8f) * w
+                            val py = h * (0.18f + 0.60f * ((sin((i * 1.4f + drift * 5f).toDouble()).toFloat() + 1f) * 0.5f))
+                            drawCircle(DragonEmerald.copy(alpha = 0.45f), radius = 3f, center = Offset(px, py))
                         }
                     }
 
                     MasterId.MASTER_KAKU -> {
-                        val latticeAlpha = 0.18f
+                        val latticeAlpha = 0.16f
                         for (c in 1 until 6) {
                             val x = w * (c.toFloat() / 6f)
-                            drawLine(Color(0xFFE5A93C).copy(alpha = latticeAlpha), Offset(x, 0f), Offset(x, h), 1.5f)
+                            drawLine(Color(0xFFE5A93C).copy(alpha = latticeAlpha), Offset(x, 0f), Offset(x, h), 1.4f)
                         }
-                        for (r in 1 until 6) {
-                            val y = h * (r.toFloat() / 6f)
-                            drawLine(Color(0xFFE5A93C).copy(alpha = latticeAlpha), Offset(0f, y), Offset(w, y), 1.5f)
+                        for (r in 1 until 5) {
+                            val y = h * (r.toFloat() / 5f)
+                            drawLine(Color(0xFFE5A93C).copy(alpha = latticeAlpha), Offset(0f, y), Offset(w, y), 1.4f)
                         }
-                        val hexR = h * 0.34f
+                        val hexR = h * 0.36f
                         for (i in 0 until 6) {
                             val a1 = drift * 2.0 * PI + i * (PI / 3.0)
                             val a2 = drift * 2.0 * PI + (i + 1) * (PI / 3.0)
                             drawLine(
-                                color = Color(0xFFE5A93C).copy(alpha = 0.48f * pulse),
+                                color = Color(0xFFE5A93C).copy(alpha = 0.45f * pulse),
                                 start = Offset(cx + cos(a1).toFloat() * hexR, cy + sin(a1).toFloat() * hexR),
                                 end = Offset(cx + cos(a2).toFloat() * hexR, cy + sin(a2).toFloat() * hexR),
-                                strokeWidth = 2.5f,
+                                strokeWidth = 2f,
                             )
                         }
-                        drawCircle(Color(0xFF0D5C3A).copy(alpha = 0.28f * pulse), radius = hexR * 0.78f, center = Offset(cx, cy))
+                        drawCircle(Color(0xFF0D5C3A).copy(alpha = 0.25f * pulse), radius = hexR * 0.78f, center = Offset(cx, cy))
                         for (orb in 0 until 3) {
                             val oa = drift * 2.0 * PI + orb * (2.0 * PI / 3.0)
                             drawCircle(
-                                Color(0xFFE5A93C).copy(alpha = 0.78f),
-                                radius = 4.5f,
+                                Color(0xFFE5A93C).copy(alpha = 0.75f),
+                                radius = 3.5f,
                                 center = Offset(cx + cos(oa).toFloat() * (hexR * 0.92f), cy + sin(oa).toFloat() * (hexR * 0.92f)),
                             )
                         }
                     }
 
                     MasterId.CAPTAIN_MITCHELL -> {
-                        val portR = minOf(w, h) * 0.44f
-                        drawCircle(Color(0xFF0A3954).copy(alpha = 0.38f), radius = portR, center = Offset(cx, cy))
-                        drawCircle(MetallicSilver.copy(alpha = 0.45f), radius = portR, center = Offset(cx, cy), style = Stroke(5f))
-                        drawCircle(RangerCrimson.copy(alpha = 0.38f * pulse), radius = portR * 0.88f, center = Offset(cx, cy), style = Stroke(2f))
+                        val portR = minOf(w, h) * 0.42f
+                        drawCircle(Color(0xFF0A3954).copy(alpha = 0.36f), radius = portR, center = Offset(cx, cy))
+                        drawCircle(MetallicSilver.copy(alpha = 0.42f), radius = portR, center = Offset(cx, cy), style = Stroke(4f))
+                        drawCircle(RangerCrimson.copy(alpha = 0.36f * pulse), radius = portR * 0.88f, center = Offset(cx, cy), style = Stroke(1.8f))
                         val sweepAngle = drift * 2.0 * PI
                         drawLine(
-                            color = ArcadeNeonEmerald.copy(alpha = 0.58f),
+                            color = ArcadeNeonEmerald.copy(alpha = 0.55f),
                             start = Offset(cx, cy),
-                            end = Offset(cx + cos(sweepAngle).toFloat() * portR * 0.86f, cy + sin(sweepAngle).toFloat() * portR * 0.86f),
-                            strokeWidth = 2.8f,
+                            end = Offset(cx + cos(sweepAngle).toFloat() * portR * 0.84f, cy + sin(sweepAngle).toFloat() * portR * 0.84f),
+                            strokeWidth = 2.4f,
                         )
-                        for (b in 0 until 8) {
-                            val by = h - ((drift * h * 1.1f + b * h * 0.14f) % h)
-                            val bx = (w * 0.12f) + (b % 2) * (w * 0.76f) + sin((b + drift * 4f).toDouble()).toFloat() * 12f
-                            drawCircle(CyberCyan.copy(alpha = 0.40f), radius = 3.5f + (b % 3) * 1.5f, center = Offset(bx, by), style = Stroke(1.5f))
+                        for (b in 0 until 6) {
+                            val by = h - ((drift * h * 1.1f + b * h * 0.17f) % h)
+                            val bx = (w * 0.12f) + (b % 2) * (w * 0.76f) + sin((b + drift * 4f).toDouble()).toFloat() * 10f
+                            drawCircle(CyberCyan.copy(alpha = 0.38f), radius = 3f + (b % 3) * 1.2f, center = Offset(bx, by), style = Stroke(1.3f))
                         }
                     }
 
@@ -547,25 +628,25 @@ private fun MasterEnvironmentChamberHero(
                         for (beam in -2..2) {
                             val bx = cx + beam * (w * 0.17f)
                             drawRect(
-                                brush = Brush.verticalGradient(listOf(ShadowViolet.copy(alpha = 0.26f * pulse), Color.Transparent)),
-                                topLeft = Offset(bx - 7f, 0f),
-                                size = Size(14f, h),
+                                brush = Brush.verticalGradient(listOf(ShadowViolet.copy(alpha = 0.24f * pulse), Color.Transparent)),
+                                topLeft = Offset(bx - 6f, 0f),
+                                size = Size(12f, h),
                             )
                         }
                         val rOuter = minOf(w, h) * 0.42f
-                        val rInner = minOf(w, h) * 0.28f
-                        drawCircle(ShadowViolet.copy(alpha = 0.48f), radius = rOuter, center = Offset(cx, cy), style = Stroke(2f))
-                        drawCircle(CyberCyan.copy(alpha = 0.48f), radius = rInner, center = Offset(cx, cy), style = Stroke(2f))
+                        val rInner = minOf(w, h) * 0.27f
+                        drawCircle(ShadowViolet.copy(alpha = 0.45f), radius = rOuter, center = Offset(cx, cy), style = Stroke(1.8f))
+                        drawCircle(CyberCyan.copy(alpha = 0.45f), radius = rInner, center = Offset(cx, cy), style = Stroke(1.8f))
                         for (i in 0 until 4) {
                             val a = drift * 2.0 * PI + i * (PI / 2.0)
                             drawCircle(
-                                Color.White.copy(alpha = 0.68f),
-                                radius = 4f,
+                                Color.White.copy(alpha = 0.65f),
+                                radius = 3.2f,
                                 center = Offset(cx + cos(a).toFloat() * rOuter, cy + sin(a).toFloat() * rOuter),
                             )
                             drawCircle(
-                                CyberCyan.copy(alpha = 0.68f),
-                                radius = 3.2f,
+                                CyberCyan.copy(alpha = 0.65f),
+                                radius = 2.6f,
                                 center = Offset(cx + cos(-a).toFloat() * rInner, cy + sin(-a).toFloat() * rInner),
                             )
                         }
@@ -573,81 +654,44 @@ private fun MasterEnvironmentChamberHero(
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            if (compactMode) {
+                // Sleek 72dp chamber strip for Focus Tree & Challenges — maximizes scroll viewport!
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ArcadePixelBadge(
-                        text = master.seasonName.uppercase(),
-                        accent = master.secondaryAccent,
-                        fontSize = 7.5.sp,
-                    )
-                    ArcadePixelBadge(
-                        text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/10 • ${snapshot.completionPercent}%" else "UNCOMMITTED",
-                        accent = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else master.accentColor,
-                        fontSize = 7.5.sp,
-                    )
-                }
-
-                // Centerpiece Master Placeholder Emblem + Philosophy
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Surface(
                         color = ObsidianVoid.copy(alpha = 0.88f),
-                        border = BorderStroke(2.dp, master.accentColor),
-                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, master.accentColor),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
-                            .size(82.dp)
+                            .size(44.dp)
                             .scale(pulse),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(
-                                    imageVector = masterPlaceholderIcon(master),
-                                    contentDescription = "${master.masterName} placeholder emblem",
-                                    tint = master.accentColor,
-                                    modifier = Modifier.size(32.dp),
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = "MASTER",
-                                    fontFamily = PixelifySansFamily,
-                                    fontSize = 7.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = master.accentColor,
-                                )
-                            }
+                            Icon(
+                                imageVector = masterPlaceholderIcon(master),
+                                contentDescription = "${master.masterName} emblem",
+                                tint = master.accentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
                             text = master.title.uppercase(),
                             fontFamily = PixelifySansFamily,
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = master.accentColor,
-                        )
-                        Text(
-                            text = "\"${master.philosophyDescription}\"",
-                            fontSize = 9.5.sp,
-                            lineHeight = 13.sp,
-                            color = TextPrimary,
-                            maxLines = 3,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
@@ -659,68 +703,175 @@ private fun MasterEnvironmentChamberHero(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
 
-                if (master == MasterId.MASTER_KAKU) {
-                    Surface(
-                        color = Color(0xFF0D5C3A).copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, Color(0xFFE5A93C)),
-                        shape = RoundedCornerShape(8.dp),
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        ArcadePixelBadge(
+                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/10" else "LV.0/10",
+                            accent = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else master.accentColor,
+                            fontSize = 7.5.sp,
+                        )
+                        Text(
+                            text = "${snapshot.completionPercent}% COMPLETE",
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+            } else {
+                // Compact Progression showcase (134dp / 144dp for Kaku) — rich atmosphere, zero bloat
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ArcadePixelBadge(
+                            text = master.seasonName.uppercase(),
+                            accent = master.secondaryAccent,
+                            fontSize = 7.sp,
+                        )
+                        ArcadePixelBadge(
+                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/10 • ${snapshot.completionPercent}%" else "UNCOMMITTED",
+                            accent = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else master.accentColor,
+                            fontSize = 7.sp,
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.88f),
+                            border = BorderStroke(1.8.dp, master.accentColor),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .size(56.dp)
+                                .scale(pulse),
                         ) {
-                            RangerPortraitThumbnail(
-                                rangerId = "ranger_turtle",
-                                rangerName = "Turtle Ranger",
-                                accentColor = Color(0xFFE5A93C),
-                                size = 28.dp,
+                            Box(contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = masterPlaceholderIcon(master),
+                                        contentDescription = "${master.masterName} placeholder emblem",
+                                        tint = master.accentColor,
+                                        modifier = Modifier.size(23.dp),
+                                    )
+                                    Text(
+                                        text = "MASTER",
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = 6.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = master.accentColor,
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = master.title.uppercase(),
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = master.accentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "CONFIRMED PROTEGE: TURTLE RANGER • HERMES SHIELD • TOR",
+                                text = "\"${master.philosophyDescription}\"",
+                                fontSize = 8.8.sp,
+                                lineHeight = 11.5.sp,
+                                color = TextPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Focus: ${master.specialization}",
                                 fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFE5A93C),
+                                fontWeight = FontWeight.SemiBold,
+                                color = ArcadeNeonGold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                } else {
-                    Surface(
-                        color = ObsidianVoid.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, master.accentColor.copy(alpha = 0.45f)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+
+                    if (master == MasterId.MASTER_KAKU) {
+                        Surface(
+                            color = Color(0xFF0D5C3A).copy(alpha = 0.48f),
+                            border = BorderStroke(1.dp, Color(0xFFE5A93C)),
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "RANGER: ${master.pairingRangerTitle}",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = master.accentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "ZORD: ${master.pairingZordTitle}",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ArcadeNeonGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                RangerPortraitThumbnail(
+                                    rangerId = "ranger_turtle",
+                                    rangerName = "Turtle Ranger",
+                                    accentColor = Color(0xFFE5A93C),
+                                    size = 22.dp,
+                                )
+                                Text(
+                                    text = "CONFIRMED PROTEGE: TURTLE RANGER • HERMES SHIELD • TOR",
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFE5A93C),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else {
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, master.accentColor.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "RANGER: ${master.pairingRangerTitle}",
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = master.accentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "ZORD: ${master.pairingZordTitle}",
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ArcadeNeonGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -731,120 +882,477 @@ private fun MasterEnvironmentChamberHero(
 
 /**
  * Room-Scoped Progression Tab for the visited Master.
+ * Pressing the Master Level Banner opens the dedicated Milestones popup menu.
  */
 @Composable
 private fun MasterProgressionRoomSection(
     master: MasterId,
+    profile: PlayerProfile,
     snapshot: MasterProgressSnapshot,
+    onOpenMilestones: () -> Unit,
 ) {
-    Column(
+    val milestones = remember(master) { masterMilestonesFor(master) }
+    val unlockedMilestonesCount = milestones.count { snapshot.currentLevel >= it.level }
+    val nextMilestone = milestones.firstOrNull { snapshot.currentLevel < it.level }
+
+    val activeNodeId = profile.activeMasterFocusNodes[master.id].orEmpty()
+    val activeNode = remember(master, activeNodeId) {
+        TerraVentureCatalog.focusBranches[master]
+            .orEmpty()
+            .flatMap { it.nodes }
+            .firstOrNull { it.id == activeNodeId }
+    }
+
+    LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Card(
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.5.dp, master.accentColor),
-            colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        // Clickable Master Level Banner — Opens the Milestones Popup Menu
+        item(key = "level_banner") {
+            Card(
+                onClick = onOpenMilestones,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.6.dp, master.accentColor),
+                colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("master_level_banner_${master.id}"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = if (snapshot.currentLevel > 0) {
-                            "MASTER LEVEL ${snapshot.currentLevel}/10"
-                        } else {
-                            "UNCOMMITTED • LEVEL 0/10"
-                        },
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcadeNeonGold,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (snapshot.currentLevel > 0) {
+                                "MASTER LEVEL ${snapshot.currentLevel}/10"
+                            } else {
+                                "UNCOMMITTED • LEVEL 0/10"
+                            },
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ArcadeNeonGold,
+                        )
+                        Text(
+                            text = "${snapshot.currentLevelXp}/${TerraVentureCatalog.XP_PER_LEVEL} XP",
+                            fontSize = 10.sp,
+                            color = ArcadeNeonCyan,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    ArcadeSegmentedBar(
+                        progress = snapshot.progressFractionToNextLevel,
+                        fillColor = master.accentColor,
+                        segments = 10,
+                        height = 8.dp,
                     )
-                    Text(
-                        text = "${snapshot.currentLevelXp}/${TerraVentureCatalog.XP_PER_LEVEL} XP",
-                        fontSize = 10.sp,
-                        color = ArcadeNeonCyan,
-                        fontWeight = FontWeight.Bold,
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Challenges: ${snapshot.completedChallengesCount}/${snapshot.totalChallengesCount} • ${snapshot.completionPercent}%",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else TextSecondary,
+                        )
+
+                        Surface(
+                            color = master.accentColor.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, master.accentColor.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.EmojiEvents,
+                                    contentDescription = "Open milestones",
+                                    tint = ArcadeNeonGold,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "MILESTONES ($unlockedMilestonesCount/${milestones.size})",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = master.accentColor,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
                 }
-                ArcadeSegmentedBar(
-                    progress = snapshot.progressFractionToNextLevel,
-                    fillColor = master.accentColor,
-                    segments = 10,
-                    height = 8.dp,
-                )
+            }
+        }
+
+        // Next Milestone Preview Card (also taps straight into Milestones Popup)
+        item(key = "next_milestone_preview") {
+            Surface(
+                onClick = onOpenMilestones,
+                color = SteelSurface,
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_open_milestones_preview_${master.id}"),
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = "Challenges: ${snapshot.completedChallengesCount}/${snapshot.totalChallengesCount}",
-                        fontSize = 9.sp,
-                        color = TextSecondary,
+                    Icon(
+                        imageVector = if (nextMilestone == null) Icons.Filled.CheckCircle else Icons.Filled.EmojiEvents,
+                        contentDescription = "Next milestone status",
+                        tint = if (nextMilestone == null) ArcadeNeonEmerald else ArcadeNeonGold,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Text(
-                        text = "Completion: ${snapshot.completionPercent}%",
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else TextPrimary,
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = if (nextMilestone == null) {
+                                "ALL MILESTONES UNLOCKED"
+                            } else {
+                                "NEXT MILESTONE • LEVEL ${nextMilestone.level}"
+                            },
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (nextMilestone == null) ArcadeNeonEmerald else ArcadeNeonCyan,
+                        )
+                        Text(
+                            text = nextMilestone?.title ?: "${master.masterName}'s Legacy Rewards fully unlocked.",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "View all milestones",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
         }
 
-        Text(
-            text = "${master.masterName.uppercase()} MILESTONES",
-            fontFamily = PixelifySansFamily,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = ArcadeNeonCyan,
-        )
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val milestones = listOf(
-                2 to "Level 2: Novice Focus Tree Tier & Master Title Reward",
-                4 to "Level 4: Adept Focus Tier & Signature Weapon Blueprint",
-                6 to "Level 6: Master Insignia & High-Tier Passive Authorization",
-                8 to "Level 8: Exclusive Zord Unlock (${master.pairingZordTitle})",
-                10 to "Level 10: Exclusive Ranger (${master.pairingRangerTitle}) & 100% Legacy",
-            )
-            items(milestones) { (lvl, desc) ->
-                val achieved = snapshot.currentLevel >= lvl
-                Surface(
-                    color = if (achieved) master.accentColor.copy(alpha = 0.16f) else SteelSurface,
-                    border = BorderStroke(1.dp, if (achieved) master.accentColor else BorderSteel),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
+        // Active Focus Passive Summary Card
+        item(key = "active_focus_summary") {
+            Surface(
+                color = SteelSurface,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (activeNode != null && snapshot.isCommitted) master.accentColor.copy(alpha = 0.7f) else BorderSteel,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = if (achieved) Icons.Filled.CheckCircle else Icons.Filled.Lock,
-                            contentDescription = if (achieved) "Milestone reached" else "Milestone locked",
-                            tint = if (achieved) ArcadeNeonEmerald else TextSecondary,
-                            modifier = Modifier.size(16.dp),
-                        )
                         Text(
-                            text = desc,
+                            text = "SELECTED FOCUS PASSIVE",
+                            fontFamily = PixelifySansFamily,
                             fontSize = 9.5.sp,
-                            fontWeight = if (achieved) FontWeight.Bold else FontWeight.Normal,
-                            color = if (achieved) TextPrimary else TextSecondary,
+                            fontWeight = FontWeight.Bold,
+                            color = master.accentColor,
+                        )
+                        ArcadePixelBadge(
+                            text = when {
+                                activeNode != null && snapshot.isCommitted -> "ACTIVE IN COMBAT"
+                                activeNode != null -> "SAVED"
+                                else -> "NONE SELECTED"
+                            },
+                            accent = if (activeNode != null && snapshot.isCommitted) ArcadeNeonEmerald else TextSecondary,
+                            fontSize = 7.5.sp,
                         )
                     }
+                    if (activeNode != null) {
+                        Text(
+                            text = "T${activeNode.tier}: ${activeNode.name}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                        )
+                        Text(
+                            text = activeNode.description,
+                            fontSize = 9.5.sp,
+                            lineHeight = 13.5.sp,
+                            color = TextSecondary,
+                        )
+                    } else {
+                        Text(
+                            text = "Open the Focus Tree tab to inspect and activate a passive effect for ${master.masterName}.",
+                            fontSize = 9.5.sp,
+                            lineHeight = 13.5.sp,
+                            color = TextSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Legacy Reward Pairing Card
+        item(key = "legacy_pairing_summary") {
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "${master.masterName.uppercase()} LEGACY REWARDS",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ArcadeNeonGold,
+                    )
+                    Text(
+                        text = "Level 8 Zord: ${master.pairingZordTitle}",
+                        fontSize = 9.5.sp,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "Level 10 Ranger: ${master.pairingRangerTitle}",
+                        fontSize = 9.5.sp,
+                        color = master.accentColor,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Dedicated Milestones Popup Menu opened by pressing the Level Banner in a Master's Progression tab.
+ */
+@Composable
+private fun MasterMilestonesDialog(
+    master: MasterId,
+    snapshot: MasterProgressSnapshot,
+    onDismiss: () -> Unit,
+) {
+    val milestones = remember(master) { masterMilestonesFor(master) }
+    val unlockedCount = milestones.count { snapshot.currentLevel >= it.level }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.8.dp, master.accentColor),
+            colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 520.dp)
+                .heightIn(max = 560.dp)
+                .testTag("master_milestones_dialog_${master.id}"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Dialog Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = "Master milestones",
+                            tint = ArcadeNeonGold,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "${master.masterName.uppercase()} MILESTONES",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcadeNeonGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Level ${snapshot.currentLevel}/10 • $unlockedCount/${milestones.size} Unlocked",
+                                fontSize = 9.5.sp,
+                                color = ArcadeNeonCyan,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("btn_close_milestones_icon"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close milestones popup",
+                            tint = TextSecondary,
+                        )
+                    }
+                }
+
+                ArcadeSegmentedBar(
+                    progress = unlockedCount.toFloat() / milestones.size.coerceAtLeast(1).toFloat(),
+                    fillColor = master.accentColor,
+                    segments = milestones.size,
+                    height = 8.dp,
+                )
+
+                // Spacious Scrollable Milestones List
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 2.dp),
+                ) {
+                    items(milestones, key = { it.level }) { entry ->
+                        val achieved = snapshot.currentLevel >= entry.level
+                        Surface(
+                            color = if (achieved) master.accentColor.copy(alpha = 0.16f) else SteelSurface,
+                            border = BorderStroke(
+                                width = if (achieved) 1.4.dp else 1.dp,
+                                color = if (achieved) master.accentColor else BorderSteel,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("milestone_item_${master.id}_lv${entry.level}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    color = if (achieved) ArcadeNeonEmerald.copy(alpha = 0.2f) else CommandDeck,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (achieved) ArcadeNeonEmerald else BorderSteel,
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.size(width = 48.dp, height = 40.dp),
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        Text(
+                                            text = "LV.${entry.level}",
+                                            fontFamily = PixelifySansFamily,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (achieved) ArcadeNeonEmerald else ArcadeNeonGold,
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = entry.title,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (achieved) TextPrimary else TextPrimary.copy(alpha = 0.85f),
+                                    )
+                                    Text(
+                                        text = entry.description,
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 13.sp,
+                                        color = TextSecondary,
+                                    )
+                                }
+
+                                Icon(
+                                    imageVector = if (achieved) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                                    contentDescription = if (achieved) "Milestone reached" else "Milestone locked",
+                                    tint = if (achieved) ArcadeNeonEmerald else TextSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Dismiss Button
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CommandDeck,
+                        contentColor = ArcadeNeonCyan,
+                    ),
+                    border = BorderStroke(1.dp, ArcadeNeonCyan.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_close_milestones_dialog"),
+                ) {
+                    Text(
+                        text = "CLOSE MILESTONES",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
@@ -854,6 +1362,7 @@ private fun MasterProgressionRoomSection(
 /**
  * Room-Scoped Focus Tree Tab for the visited Master.
  * Strictly PASSIVE EFFECTS ONLY. Interactive only for the currently committed Master.
+ * Contextual notice scrolls with the list so players have full, unobstructed space to browse every branch.
  */
 @Composable
 private fun MasterFocusTreeRoomSection(
@@ -865,45 +1374,63 @@ private fun MasterFocusTreeRoomSection(
     val branches = remember(master) { TerraVentureCatalog.focusBranches[master].orEmpty() }
     val activeNodeId = profile.activeMasterFocusNodes[master.id].orEmpty()
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("focus_tree_list_${master.id}"),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            color = SteelSurface.copy(alpha = 0.85f),
-            border = BorderStroke(1.dp, if (isCommitted) ArcadeNeonGold.copy(alpha = 0.6f) else BorderSteel),
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = if (isCommitted) {
-                    "PASSIVE EFFECTS ONLY: Select an active passive node below. Only your committed Master's Focus Tree applies in combat."
-                } else {
-                    "PREVIEW MODE (PASSIVE EFFECTS ONLY): Only your currently committed Master's Focus Tree can be activated. Commit to ${master.masterName} to activate these passives."
-                },
-                fontSize = 8.8.sp,
-                color = if (isCommitted) ArcadeNeonGold else ArcadeNeonCyan,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+        item(key = "focus_tree_notice") {
+            Surface(
+                color = SteelSurface.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, if (isCommitted) ArcadeNeonGold.copy(alpha = 0.55f) else BorderSteel),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (isCommitted) {
+                        "PASSIVE EFFECTS ONLY: Select one active passive node below. Applies in combat while committed to ${master.masterName}."
+                    } else {
+                        "PREVIEW MODE (PASSIVE EFFECTS ONLY): Commit to ${master.masterName} to activate these passives in combat."
+                    },
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp,
+                    color = if (isCommitted) ArcadeNeonGold else ArcadeNeonCyan,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(branches, key = { it.id }) { branch ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = branch.branchName.uppercase(),
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = master.accentColor,
-                    )
-                    Text(text = branch.description, fontSize = 8.5.sp, color = TextSecondary)
+        items(branches, key = { it.id }) { branch ->
+            Surface(
+                color = CommandDeck.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, master.accentColor.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = branch.branchName.uppercase(),
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = master.accentColor,
+                        )
+                        Text(
+                            text = branch.description,
+                            fontSize = 9.sp,
+                            lineHeight = 13.sp,
+                            color = TextSecondary,
+                        )
+                    }
 
                     branch.nodes.forEach { node ->
                         val isSelected = activeNodeId == node.id
@@ -916,35 +1443,58 @@ private fun MasterFocusTreeRoomSection(
                                 width = if (isActiveInCombat) 1.8.dp else 1.dp,
                                 color = if (isActiveInCombat) ArcadeNeonGold else BorderSteel,
                             ),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(9.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 52.dp)
                                 .testTag("focus_node_${node.id}"),
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
                                         Text(
                                             text = "T${node.tier}: ${node.name}",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isCommitted) TextPrimary else TextPrimary.copy(alpha = 0.85f),
                                         )
-                                        ArcadePixelBadge(text = "PASSIVE", accent = master.accentColor, fontSize = 7.sp)
+                                        ArcadePixelBadge(
+                                            text = "PASSIVE",
+                                            accent = master.accentColor,
+                                            fontSize = 7.sp,
+                                        )
                                     }
-                                    Text(text = node.description, fontSize = 9.sp, color = TextSecondary)
+                                    Text(
+                                        text = node.description,
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 13.5.sp,
+                                        color = TextSecondary,
+                                    )
                                 }
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(8.dp))
                                 when {
-                                    isActiveInCombat -> ArcadePixelBadge(text = "ACTIVE", accent = ArcadeNeonEmerald, fontSize = 8.sp)
-                                    isSelected -> ArcadePixelBadge(text = "SAVED", accent = TextSecondary, fontSize = 7.5.sp)
+                                    isActiveInCombat -> ArcadePixelBadge(
+                                        text = "ACTIVE",
+                                        accent = ArcadeNeonEmerald,
+                                        fontSize = 8.sp,
+                                    )
+                                    isSelected -> ArcadePixelBadge(
+                                        text = "SAVED",
+                                        accent = TextSecondary,
+                                        fontSize = 7.5.sp,
+                                    )
                                     !isCommitted -> Icon(
                                         imageVector = Icons.Filled.Lock,
                                         contentDescription = "Commit to activate passive",
@@ -964,6 +1514,7 @@ private fun MasterFocusTreeRoomSection(
 /**
  * Room-Scoped Challenges Tab for the visited Master.
  * Previewable for all Masters; completable only when committed to this Master.
+ * Preview notice scrolls with the list so players have full, unobstructed room to view & claim challenges.
  */
 @Composable
 private fun MasterChallengesRoomSection(
@@ -977,75 +1528,101 @@ private fun MasterChallengesRoomSection(
     }
     val completedIds = profile.completedMasterChallengeIds
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("challenges_list_${master.id}"),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (!isCommitted) {
-            Surface(
-                color = SteelSurface.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, BorderSteel),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = "PREVIEWING ${master.masterName.uppercase()}'S CHALLENGES: Commit to ${master.masterName} to progress and claim Master XP.",
-                    fontSize = 8.8.sp,
-                    color = ArcadeNeonCyan,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                )
+            item(key = "challenges_preview_notice") {
+                Surface(
+                    color = SteelSurface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "PREVIEWING ${master.masterName.uppercase()}'S CHALLENGES: Commit to ${master.masterName} to progress and claim Master XP.",
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp,
+                        color = ArcadeNeonCyan,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
             }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(challenges, key = { it.id }) { ch ->
-                val isDone = completedIds.contains(ch.id)
-                val progress = ch.evaluateProgress(profile).coerceAtMost(ch.targetCount)
-                Surface(
-                    color = if (isDone) ArcadeNeonEmerald.copy(alpha = 0.12f) else SteelSurface,
-                    border = BorderStroke(1.dp, if (isDone) ArcadeNeonEmerald else BorderSteel),
-                    shape = RoundedCornerShape(8.dp),
+        items(challenges, key = { it.id }) { ch ->
+            val isDone = completedIds.contains(ch.id)
+            val progress = ch.evaluateProgress(profile).coerceAtMost(ch.targetCount)
+            val progressFraction = if (ch.targetCount > 0) {
+                progress.toFloat() / ch.targetCount.toFloat()
+            } else {
+                0f
+            }
+
+            Surface(
+                color = if (isDone) ArcadeNeonEmerald.copy(alpha = 0.12f) else SteelSurface,
+                border = BorderStroke(
+                    width = if (isDone) 1.4.dp else 1.dp,
+                    color = if (isDone) ArcadeNeonEmerald else BorderSteel,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ch_item_${ch.id}"),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("ch_item_${ch.id}"),
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
                                 Text(
                                     text = ch.title,
                                     fontFamily = PixelifySansFamily,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                 )
-                                ArcadePixelBadge(text = "+${ch.xpAward} XP", accent = master.accentColor, fontSize = 7.5.sp)
+                                ArcadePixelBadge(
+                                    text = "+${ch.xpAward} XP",
+                                    accent = master.accentColor,
+                                    fontSize = 7.5.sp,
+                                )
                             }
-                            Text(text = ch.description, fontSize = 9.sp, color = TextSecondary)
                             Text(
-                                text = "Progress: $progress / ${ch.targetCount} • ${ch.theme}",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDone) ArcadeNeonEmerald else ArcadeNeonCyan,
+                                text = ch.description,
+                                fontSize = 9.5.sp,
+                                lineHeight = 13.5.sp,
+                                color = TextSecondary,
                             )
                         }
 
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(10.dp))
 
                         if (isDone) {
-                            ArcadePixelBadge(text = "COMPLETED", accent = ArcadeNeonEmerald, fontSize = 8.sp)
+                            ArcadePixelBadge(
+                                text = "COMPLETED",
+                                accent = ArcadeNeonEmerald,
+                                fontSize = 8.sp,
+                            )
                         } else {
                             Button(
                                 onClick = { onCompleteChallenge(ch.id) },
@@ -1056,17 +1633,44 @@ private fun MasterChallengesRoomSection(
                                     disabledContainerColor = CommandDeck,
                                     disabledContentColor = MetallicSilver,
                                 ),
-                                shape = RoundedCornerShape(6.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("btn_complete_ch_${ch.id}"),
                             ) {
                                 Text(
                                     text = if (isCommitted) "COMPLETE" else "LOCKED",
-                                    fontSize = 9.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             }
+                        }
+                    }
+
+                    // Clean visual progress track & readout
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ArcadeSegmentedBar(
+                            progress = if (isDone) 1f else progressFraction,
+                            fillColor = if (isDone) ArcadeNeonEmerald else master.accentColor,
+                            segments = 10,
+                            height = 5.dp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = ch.theme,
+                                fontSize = 8.sp,
+                                color = TextSecondary,
+                            )
+                            Text(
+                                text = "Progress: $progress / ${ch.targetCount}",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDone) ArcadeNeonEmerald else ArcadeNeonCyan,
+                            )
                         }
                     }
                 }

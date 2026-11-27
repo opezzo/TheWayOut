@@ -242,6 +242,17 @@ object ZordPartnershipCatalog {
             accentColor = MorphinGold,
         ),
         ZordRangerPartnershipDef(
+            zordId = "zord_ninjor_battle_mode",
+            designatedRangerId = "mmpr_ninjor",
+            passiveName = "Temple of Power Battle Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Battle Mode Rating & +19% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.19f,
+            accentColor = RangerCrimson,
+        ),
+        ZordRangerPartnershipDef(
             zordId = "zord_tor_shuttle",
             designatedRangerId = "ranger_turtle",
             passiveName = "Master Kaku's Tectonic Bastion Link",

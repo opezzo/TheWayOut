@@ -290,11 +290,14 @@ fun ZordHangarCard(
                         )
                     }
                     if (def.isCharacterGiantForm) {
+                        val pairedRangerName = def.requiredFormationRangerId
+                            ?.let { GameCatalog.getRanger(it)?.name }
+                            ?: "Paired Ranger"
                         Text(
                             text = if (formationAvailable) {
-                                "Formation Link Active: Auric the Conqueror Deployed"
+                                "Formation Link Active: $pairedRangerName Deployed"
                             } else {
-                                formationUnavailableReason ?: "Requires Auric the Conqueror in your active Ranger formation."
+                                formationUnavailableReason ?: "Requires $pairedRangerName in your active Ranger formation."
                             },
                             fontSize = 9.sp,
                             color = if (formationAvailable) SuccessGreen else RangerCrimson,

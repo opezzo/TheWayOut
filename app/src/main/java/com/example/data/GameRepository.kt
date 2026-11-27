@@ -987,10 +987,46 @@ class GameRepository(
                             ),
                         )
                     }
+                    val pairedGiantZordId = AuricConquerorRules.giantFormForRanger(targetRangerId)
+                    if (pairedGiantZordId != null) {
+                        val giantRef = userRef.collection("zords").document(pairedGiantZordId)
+                        val giantSnap = giantRef.get().await()
+                        if (!giantSnap.exists() || giantSnap.getBoolean("unlocked") != true) {
+                            if (giantSnap.exists()) {
+                                batch.update(
+                                    giantRef,
+                                    mapOf(
+                                        "unlocked" to true,
+                                        "updatedAt" to FieldValue.serverTimestamp(),
+                                    ),
+                                )
+                            } else {
+                                batch.set(
+                                    giantRef,
+                                    mapOf(
+                                        "userId" to uid,
+                                        "zordId" to pairedGiantZordId,
+                                        "unlocked" to true,
+                                        "shards" to 0L,
+                                        "level" to 1L,
+                                        "stars" to 1L,
+                                        "prestigeLevel" to 0L,
+                                        "reactorTier" to 1L,
+                                        "chassisTier" to 1L,
+                                        "createdAt" to FieldValue.serverTimestamp(),
+                                        "updatedAt" to FieldValue.serverTimestamp(),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                     val rangerLabel = GameCatalog.getRanger(targetRangerId)?.title ?: targetRangerId
+                    val giantNote = pairedGiantZordId?.let { gid ->
+                        GameCatalog.getZord(gid)?.name?.let { " + $it Giant Form unlocked!" }
+                    }.orEmpty()
                     val postFarm = MaterialFarmingCatalog.postEventFarmForCampaign(unlockedEvent.id)
                     val farmNote = if (postFarm != null) " • Permanent ${postFarm.title} unlocked!" else ""
-                    val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★) joined your Roster!$farmNote"
+                    val unlockBanner = "BASE RANGER UNLOCKED: $rangerLabel (Lv.${spec.level} • ${spec.stars}★) joined your Roster!$giantNote$farmNote"
                     masteryMessage = if (masteryMessage.isNullOrBlank()) {
                         unlockBanner
                     } else {

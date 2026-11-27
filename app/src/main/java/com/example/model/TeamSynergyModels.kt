@@ -1333,6 +1333,7 @@ object ZordSynergyCatalog {
         "zord_navy_beetle" to listOf("ninja_navy"),
         "zord_samurai_star" to listOf("ninja_green"),
         AuricConquerorRules.GIANT_ZORD_ID to listOf(AuricConquerorRules.RANGER_ID),
+        AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID to listOf(AuricConquerorRules.NINJOR_RANGER_ID),
         "zord_tor_shuttle" to listOf("ranger_turtle"),
     )
 
@@ -1356,6 +1357,7 @@ object ZordSynergyCatalog {
         "zord_shogun_megazord" -> 90
         "zord_thundersaurus" -> 88
         AuricConquerorRules.GIANT_ZORD_ID -> 88
+        AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> 96
         "zord_turbo_desert_thunder" -> 87
         "zord_dino_megazord" -> 86
         "zord_solaris_titan" -> 82

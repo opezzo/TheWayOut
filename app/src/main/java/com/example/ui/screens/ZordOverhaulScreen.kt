@@ -1860,18 +1860,21 @@ private fun ZordOverviewPanel(
             }
 
             if (def.isCharacterGiantForm) {
+                val pairedRangerName = def.requiredFormationRangerId
+                    ?.let { GameCatalog.getRanger(it)?.name }
+                    ?: "Paired Ranger"
                 Surface(
                     color = if (formationAvailable) SuccessGreen.copy(alpha = 0.14f) else RangerCrimson.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, if (formationAvailable) SuccessGreen else RangerCrimson),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("auric_giant_formation_status"),
+                        .testTag(if (def.id == AuricConquerorRules.GIANT_ZORD_ID) "auric_giant_formation_status" else "giant_form_formation_status_${def.id}"),
                 ) {
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = if (formationAvailable) {
-                                "GIANT FORM LINK ACTIVE • AURIC IN FORMATION"
+                                "GIANT FORM LINK ACTIVE • ${pairedRangerName.uppercase()} IN FORMATION"
                             } else {
                                 "GIANT FORM UNAVAILABLE"
                             },
@@ -1881,9 +1884,9 @@ private fun ZordOverviewPanel(
                         )
                         Text(
                             text = if (formationAvailable) {
-                                "Auric the Conqueror is deployed in your active Ranger formation and may fight at Megazord scale."
+                                "$pairedRangerName is deployed in your active Ranger formation and may fight at Megazord scale."
                             } else {
-                                formationUnavailableReason ?: "Requires Auric the Conqueror in your active Ranger formation."
+                                formationUnavailableReason ?: "Requires $pairedRangerName in your active Ranger formation."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary,

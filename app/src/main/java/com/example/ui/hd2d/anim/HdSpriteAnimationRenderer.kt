@@ -1,0 +1,294 @@
+package com.example.ui.hd2d.anim
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.example.combat.vfx.VfxPaletteTokens
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Crisp pixel-exact sprite-sheet frame renderer and reusable HD pixel-art VFX cue drawer for the
+ * Ranger Saga HD Sprite-Sheet Animation Framework.
+ *
+ * Key guarantees:
+ * - Renders sprite-sheet cells with `FilterQuality.None` (nearest-neighbor) so original HD
+ *   pixel-art density is preserved without bilinear blurring.
+ * - Aligns every frame to the character package's fixed [HdPivotPoint] and ground line so
+ *   switching between Idle, Attack, Hit, Victory, and Defeat never pops vertically.
+ * - All reusable Ranger and Dragonzord mechanical VFX cues strictly follow the Master Combat
+ *   VFX Framework visual standard: pixel-snapped (`floor(x/px)*px`) clusters, `#05070C` ink
+ *   accents, stepped highlight cores, and controlled localized radial bloom scaled dynamically
+ *   to the sprite's rendered footprint.
+ */
+fun DrawScope.drawHdAnimatedSpriteFrame(
+    atlasBitmap: ImageBitmap,
+    pkg: HdCharacterAnimPackage,
+    sample: HdSpriteAnimSample,
+    groundCenter: Offset,
+    drawWidthPx: Float,
+    drawHeightPx: Float,
+    alpha: Float = 1f,
+    colorFilter: ColorFilter? = null,
+) {
+    val atlas = sample.sequence.atlas
+    val col = atlas.cellColumn(sample.frameIndex)
+    val row = atlas.cellRow(sample.frameIndex)
+    val srcX = col * atlas.cellWidthPx
+    val srcY = row * atlas.cellHeightPx
+
+    if (srcX + atlas.cellWidthPx > atlasBitmap.width || srcY + atlas.cellHeightPx > atlasBitmap.height) {
+        return
+    }
+
+    val dstW = drawWidthPx.roundToInt().coerceAtLeast(1)
+    val dstH = drawHeightPx.roundToInt().coerceAtLeast(1)
+    val dstLeft = (groundCenter.x - drawWidthPx * pkg.pivot.normalizedX).roundToInt()
+    val dstTop = (groundCenter.y - drawHeightPx * pkg.pivot.groundAlignY).roundToInt()
+
+    drawImage(
+        image = atlasBitmap,
+        srcOffset = IntOffset(srcX, srcY),
+        srcSize = IntSize(atlas.cellWidthPx, atlas.cellHeightPx),
+        dstOffset = IntOffset(dstLeft, dstTop),
+        dstSize = IntSize(dstW, dstH),
+        alpha = alpha.coerceIn(0f, 1f),
+        colorFilter = colorFilter,
+        filterQuality = FilterQuality.None,
+    )
+}
+
+/**
+ * Reusable HD Pixel Art with Cinematic Lighting VFX cue pass decoupled from sprite sheets.
+ * Anchors effects dynamically onto the character's current cell frame coordinates and scales
+ * strictly proportionally to [drawWidthPx] so cues stay clean across every UI screen & arena.
+ */
+fun DrawScope.drawHdSpriteVfxCue(
+    sample: HdSpriteAnimSample,
+    pkg: HdCharacterAnimPackage,
+    groundCenter: Offset,
+    drawWidthPx: Float,
+    drawHeightPx: Float,
+    primaryColor: Color = DragonEmerald,
+    accentColor: Color = MorphinGold,
+) {
+    val frame = sample.frameMeta
+    if (frame.vfxCue == HdVfxCueType.NONE || frame.vfxIntensity <= 0.01f) return
+
+    val cellLeft = groundCenter.x - drawWidthPx * pkg.pivot.normalizedX
+    val cellTop = groundCenter.y - drawHeightPx * pkg.pivot.groundAlignY
+    val anchor = Offset(
+        x = cellLeft + drawWidthPx * frame.vfxAnchorX,
+        y = cellTop + drawHeightPx * frame.vfxAnchorY,
+    )
+    val px = (drawWidthPx / 44f).coerceIn(1.8f, 4.8f)
+    val intensity = frame.vfxIntensity.coerceIn(0.1f, 1f)
+    val phase = sample.normalizedProgress
+
+    when (frame.vfxCue) {
+        HdVfxCueType.NONE -> Unit
+
+        // --- RANGER REUSABLE HD PIXEL VFX CUES ---
+        HdVfxCueType.RANGER_GRID_SPARK -> {
+            drawControlledCueBloom(anchor, px * 6.5f, primaryColor, 0.36f * intensity)
+            drawOutlinedPixelStar(anchor, px * 1.25f, Color.White.copy(alpha = intensity), primaryColor.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_WEAPON_SLASH -> {
+            drawControlledCueBloom(anchor, px * 8.5f, primaryColor, 0.34f * intensity)
+            val arcR = px * 8.2f
+            val steps = 9
+            for (i in 0 until steps) {
+                val frac = i.toFloat() / (steps - 1)
+                val theta = (-58.0 + frac * 116.0) * PI / 180.0
+                val sx = anchor.x + cos(theta).toFloat() * arcR
+                val sy = anchor.y + sin(theta).toFloat() * arcR
+                val thick = (1f - kotlin.math.abs(frac - 0.5f) * 1.4f).coerceIn(0.45f, 1.25f)
+                snapCuePixel(sx - px * 0.5f, sy - px * 0.5f, 2.2f * thick, 2.2f * thick, px, VfxPaletteTokens.InkOutline.copy(alpha = 0.78f * intensity))
+                snapCuePixel(sx, sy, 1.5f * thick, 1.5f * thick, px, primaryColor.copy(alpha = 0.90f * intensity))
+                snapCuePixel(sx, sy, 0.85f * thick, 0.85f * thick, px, Color.White.copy(alpha = 0.95f * intensity))
+            }
+            drawOutlinedPixelStar(Offset(anchor.x + arcR * 0.55f, anchor.y - px * 1.8f), px * 1.15f, Color.White.copy(alpha = intensity), accentColor.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_MELODY_WAVE -> {
+            drawControlledCueBloom(anchor, px * 8f, primaryColor, 0.30f * intensity)
+            // Pixel-snapped acoustic diamond wave pulses + music sparkle motes
+            for (ring in 0..2) {
+                val r = px * (4.2f + ring * 3.0f + ((phase * 3f + ring * 0.33f) % 1f) * 2.8f)
+                val ringAlpha = (0.76f - ring * 0.20f) * intensity
+                val c = Offset(anchor.x + ring * px * 2.0f, anchor.y - ring * px * 0.5f)
+                val col = if (ring % 2 == 0) primaryColor.copy(alpha = ringAlpha) else accentColor.copy(alpha = ringAlpha)
+                drawPixelSteppedRing(c, r, r, 10, px * 0.85f, col)
+            }
+            drawOutlinedPixelMote(anchor.x + px * 4.5f, anchor.y - px * 3.5f, px, Color.White.copy(alpha = intensity))
+            drawOutlinedPixelMote(anchor.x + px * 8.0f, anchor.y - px * 6.0f, px * 1.1f, accentColor.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_RESONANCE_SURGE -> {
+            drawControlledCueBloom(anchor, px * 11.5f, primaryColor, 0.44f * intensity)
+            for (i in 0 until 6) {
+                val angle = (i * 60.0 + phase * 180.0) * PI / 180.0
+                val sx = anchor.x + cos(angle).toFloat() * px * 7.8f
+                val sy = anchor.y + sin(angle).toFloat() * px * 7.8f
+                drawOutlinedPixelMote(sx, sy, px * 1.15f, (if (i % 2 == 0) Color.White else accentColor).copy(alpha = intensity))
+            }
+            drawOutlinedPixelStar(anchor, px * 1.4f, Color.White.copy(alpha = intensity), accentColor.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_IMPACT_FLASH -> {
+            drawControlledCueBloom(anchor, px * 7.5f, accentColor, 0.38f * intensity)
+            drawOutlinedPixelStar(anchor, px * 1.85f, Color.White.copy(alpha = intensity), accentColor.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.RANGER_VICTORY_SHINE -> {
+            drawControlledCueBloom(anchor, px * 6.5f, accentColor, 0.30f * intensity)
+            drawOutlinedPixelStar(anchor, px * 1.55f, Color.White.copy(alpha = intensity), accentColor.copy(alpha = intensity))
+            drawOutlinedPixelStar(
+                Offset(anchor.x + px * 8.5f, anchor.y + px * 3.2f),
+                px * 1.0f,
+                Color.White.copy(alpha = intensity * 0.82f),
+                primaryColor.copy(alpha = intensity * 0.82f),
+            )
+        }
+
+        // --- DRAGONZORD 6 REUSABLE MECHANICAL HD PIXEL VFX CATEGORIES ---
+        HdVfxCueType.ZORD_DRILL_IMPACT -> {
+            drawControlledCueBloom(anchor, px * 8.5f, CyberCyan, 0.38f * intensity)
+            for (i in 0..2) {
+                val r = px * (3.8f + i * 2.8f)
+                val col = (if (i == 0) Color.White else CyberCyan).copy(alpha = (0.85f - i * 0.22f) * intensity)
+                drawPixelSteppedRing(anchor, r * 0.55f, r, 10, px * 0.9f, col)
+            }
+            for (i in 0 until 5) {
+                val ang = (-50.0 + i * 25.0) * PI / 180.0
+                val dist = px * (6.2f + (i % 2) * 3.0f)
+                val ex = anchor.x + cos(ang).toFloat() * dist
+                val ey = anchor.y + sin(ang).toFloat() * dist
+                drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.72f * intensity), anchor, Offset(ex, ey), strokeWidth = px * 1.7f, cap = StrokeCap.Square)
+                drawLine((if (i % 2 == 0) MorphinGold else Color.White).copy(alpha = intensity), anchor, Offset(ex, ey), strokeWidth = px * 0.9f, cap = StrokeCap.Square)
+            }
+        }
+
+        HdVfxCueType.ZORD_TAIL_SWEEP -> {
+            drawControlledCueBloom(anchor, px * 9.5f, primaryColor, 0.34f * intensity)
+            val rx = px * 10.5f
+            val ry = px * 6.5f
+            val steps = 10
+            for (i in 0 until steps) {
+                val frac = i.toFloat() / (steps - 1)
+                val theta = (-30.0 + frac * 110.0) * PI / 180.0
+                val sx = anchor.x - rx * 0.25f + cos(theta).toFloat() * rx
+                val sy = anchor.y + sin(theta).toFloat() * ry
+                snapCuePixel(sx - px * 0.6f, sy - px * 0.6f, 2.5f, 2.5f, px, VfxPaletteTokens.InkOutline.copy(alpha = 0.78f * intensity))
+                snapCuePixel(sx, sy, 1.8f, 1.8f, px, primaryColor.copy(alpha = 0.88f * intensity))
+                snapCuePixel(sx, sy, 0.95f, 0.95f, px, Color.White.copy(alpha = 0.94f * intensity))
+            }
+            drawOutlinedPixelMote(anchor.x + px * 3.8f, anchor.y + px * 1.8f, px * 1.25f, MorphinGold.copy(alpha = intensity))
+            drawOutlinedPixelMote(anchor.x + px * 6.5f, anchor.y - px * 1.8f, px * 1.1f, Color.White.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.ZORD_ENERGY_PULSE -> {
+            drawControlledCueBloom(anchor, px * 9.0f, RangerCrimson, 0.44f * intensity)
+            drawOutlinedPixelStar(anchor, px * 1.35f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.ZORD_MECHANICAL_IMPACT -> {
+            drawPixelSteppedRing(anchor, px * 9.5f, px * 2.4f, 12, px * 0.95f, MorphinGold.copy(alpha = 0.80f * intensity))
+            for (i in -2..2) {
+                val dx = i * px * 3.8f
+                val dy = -px * (2.2f + kotlin.math.abs(i) * 1.2f)
+                drawOutlinedPixelMote(anchor.x + dx, anchor.y + dy, px * 1.1f, (if (i % 2 == 0) Color.White else MorphinGold).copy(alpha = intensity))
+            }
+        }
+
+        HdVfxCueType.ZORD_ATTACK_FLASH -> {
+            drawControlledCueBloom(anchor, px * 9.0f, MorphinGold, 0.46f * intensity)
+            drawOutlinedPixelStar(anchor, px * 2.1f, Color.White.copy(alpha = intensity), MorphinGold.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.ZORD_SPECIAL_FINISHER -> {
+            drawControlledCueBloom(anchor, px * 12.5f, DragonEmerald, 0.46f * intensity)
+            for (i in 0 until 8) {
+                val angle = (i * 45.0 + phase * 120.0) * PI / 180.0
+                val inner = px * 3.8f
+                val outer = px * 11.2f
+                val st = Offset(anchor.x + cos(angle).toFloat() * inner, anchor.y + sin(angle).toFloat() * inner)
+                val en = Offset(anchor.x + cos(angle).toFloat() * outer, anchor.y + sin(angle).toFloat() * outer)
+                drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.72f * intensity), st, en, strokeWidth = px * 2.0f, cap = StrokeCap.Square)
+                drawLine((if (i % 2 == 0) MorphinGold else CyberCyan).copy(alpha = intensity), st, en, strokeWidth = px * 1.1f, cap = StrokeCap.Square)
+            }
+            drawOutlinedPixelStar(anchor, px * 1.7f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
+        }
+    }
+}
+
+private fun DrawScope.drawControlledCueBloom(center: Offset, radius: Float, color: Color, alpha: Float) {
+    if (alpha <= 0.01f || radius <= 2f) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.28f), Color.Transparent),
+            center = center,
+            radius = radius,
+        ),
+        radius = radius,
+        center = center,
+    )
+}
+
+private fun DrawScope.snapCuePixel(x: Float, y: Float, wUnits: Float, hUnits: Float, px: Float, color: Color) {
+    val sx = floor(x / px) * px
+    val sy = floor(y / px) * px
+    drawRect(color = color, topLeft = Offset(sx, sy), size = Size(wUnits * px + 0.35f, hUnits * px + 0.35f))
+}
+
+private fun DrawScope.drawOutlinedPixelMote(x: Float, y: Float, px: Float, core: Color) {
+    snapCuePixel(x - px * 0.45f, y - px * 0.45f, 1.9f, 1.9f, px, VfxPaletteTokens.InkOutline.copy(alpha = core.alpha * 0.85f))
+    snapCuePixel(x, y, 1.1f, 1.1f, px, core)
+}
+
+private fun DrawScope.drawPixelSteppedRing(
+    center: Offset,
+    rx: Float,
+    ry: Float,
+    segments: Int,
+    px: Float,
+    color: Color,
+) {
+    for (i in 0 until segments) {
+        val a = (i.toFloat() / segments) * 2.0 * PI
+        val x = center.x + cos(a).toFloat() * rx
+        val y = center.y + sin(a).toFloat() * ry
+        drawOutlinedPixelMote(x, y, px, color)
+    }
+}
+
+private fun DrawScope.drawOutlinedPixelStar(
+    center: Offset,
+    px: Float,
+    coreColor: Color,
+    armColor: Color,
+) {
+    val ink = VfxPaletteTokens.InkOutline.copy(alpha = coreColor.alpha * 0.80f)
+    snapCuePixel(center.x - px * 1.0f, center.y - px * 1.0f, 2.2f, 2.2f, px, ink)
+    snapCuePixel(center.x - px * 2.4f, center.y - px * 0.65f, 4.9f, 1.4f, px, ink)
+    snapCuePixel(center.x - px * 0.65f, center.y - px * 2.4f, 1.4f, 4.9f, px, ink)
+    snapCuePixel(center.x - px * 2.1f, center.y - px * 0.4f, 4.3f, 0.9f, px, armColor)
+    snapCuePixel(center.x - px * 0.4f, center.y - px * 2.1f, 0.9f, 4.3f, px, armColor)
+    snapCuePixel(center.x - px * 0.65f, center.y - px * 0.65f, 1.4f, 1.4f, px, coreColor)
+}

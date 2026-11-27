@@ -362,15 +362,15 @@ class AuricConquerorIntegrationTest {
     // =========================================================================
 
     @Test
-    fun suiteE_formationRestrictionIsStrictlyExclusiveToAuricAndExistingCatalogPreserved() {
-        assertEquals(42, GameCatalog.rangers.size)
-        assertEquals(19, GameCatalog.zords.size)
+    fun suiteE_formationRestrictionIsStrictlyExclusiveToCharacterGiantFormsAndExistingCatalogPreserved() {
+        assertEquals(43, GameCatalog.rangers.size)
+        assertEquals(21, GameCatalog.zords.size)
 
-        // Every single other Zord (all 18 non-Auric Zords) MUST remain 100% unrestricted regardless of formation!
+        // Every single ordinary Zord (all 19 non-Character-Giant-Form Zords) MUST remain 100% unrestricted!
         val randomSquad = listOf("mmpr_red", "spd_shadow")
-        val nonAuricZords = GameCatalog.zords.filter { it.id != AuricConquerorRules.GIANT_ZORD_ID }
-        assertEquals(18, nonAuricZords.size)
-        nonAuricZords.forEach { zord ->
+        val ordinaryZords = GameCatalog.zords.filter { !AuricConquerorRules.isCharacterGiantForm(it.id) }
+        assertEquals(19, ordinaryZords.size)
+        ordinaryZords.forEach { zord ->
             assertFalse("${zord.id} must NOT be flagged isCharacterGiantForm", zord.isCharacterGiantForm)
             assertNull("${zord.id} must NOT have a requiredFormationRangerId", zord.requiredFormationRangerId)
             assertTrue(
@@ -381,10 +381,91 @@ class AuricConquerorIntegrationTest {
             assertTrue(AuricConquerorRules.validateEquipAttempt(zord.id, randomSquad).isSuccess)
         }
 
-        // Giant Auric is excluded from ordinary supply pods/shops
+        // Character Giant Forms are excluded from ordinary supply pods/shops
         assertTrue(
             "Giant Auric must be excluded from standard Supply Pods",
             AuricConquerorRules.GIANT_ZORD_ID in LootPodEligibilityPolicy.excludedEventZordIds,
         )
+        assertTrue(
+            "Ninjor Battle Mode must be excluded from standard Supply Pods",
+            AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID in LootPodEligibilityPolicy.excludedEventZordIds,
+        )
+    }
+
+    // =========================================================================
+    // SUITE F: NINJOR REDESIGN, LEGACY ALTERNATE COSTUME & BATTLE MODE GIANT FORM
+    // =========================================================================
+
+    @Test
+    fun suiteF_ninjorRedesignLegacyAlternateCostumeAndBattleModeGiantFormWorkEndToEnd() = runBlocking {
+        // 1. Main redesigned Ninjor PNG + preserved legacy alternate costume PNG + Battle Mode PNG
+        val mainArt = ApprovedRangerArtworkRegistry.resolveForRanger(AuricConquerorRules.NINJOR_RANGER_ID)
+        val legacySuitArt = ApprovedRangerArtworkRegistry.resolveForRanger(
+            AuricConquerorRules.NINJOR_RANGER_ID,
+            suitFormId = "suit_mmpr_ninjor_classic_shinobi",
+        )
+        val battleSuitArt = ApprovedRangerArtworkRegistry.resolveForRanger(
+            AuricConquerorRules.NINJOR_RANGER_ID,
+            suitFormId = "suit_mmpr_ninjor_battle",
+        )
+        val battleModeGiantArt = OverhaulPipelineCatalog.resolveForZord(AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID)
+
+        assertNotNull("Redesigned main Ninjor sprite must be locked", mainArt)
+        assertNotNull("Preserved legacy Ninjor alternate costume must be locked", legacySuitArt)
+        assertNotNull("Battle Mode Ninjor alternate costume must be locked", battleSuitArt)
+        assertNotNull("Battle Mode Ninjor giant form sprite must be locked", battleModeGiantArt)
+
+        assertNotEquals(
+            "Main redesigned Ninjor sprite and legacy alternate costume must be distinct drawables",
+            mainArt!!.spriteDrawableRes,
+            legacySuitArt!!.spriteDrawableRes,
+        )
+        assertEquals(
+            "Legacy Ninjor alternate costume must preserve original MD5 verbatim",
+            "5f2e2ef0782fa282382b55d410973674",
+            legacySuitArt.sourceMd5,
+        )
+        assertEquals(
+            "Battle Mode giant form and Battle Mode suit form share the locked Battle Mode PNG",
+            battleModeGiantArt!!.spriteDrawableRes,
+            battleSuitArt!!.spriteDrawableRes,
+        )
+
+        // 2. Battle Mode Ninjor giant form formation-gating requires Ninjor in active squad
+        val giantDef = GameCatalog.getZord(AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID)
+        assertNotNull(giantDef)
+        assertTrue(giantDef!!.isCharacterGiantForm)
+        assertEquals(AuricConquerorRules.NINJOR_RANGER_ID, giantDef.requiredFormationRangerId)
+        assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor(giantDef.id))
+
+        val squadWithoutNinjor = listOf("mmpr_red", "mmpr_green", "zeo_gold")
+        val squadWithNinjor = listOf("mmpr_red", AuricConquerorRules.NINJOR_RANGER_ID, "zeo_gold")
+
+        assertFalse(AuricConquerorRules.isAvailableForFormation(giantDef.id, squadWithoutNinjor))
+        assertEquals(
+            AuricConquerorRules.NINJOR_FORMATION_REQUIREMENT_REASON,
+            AuricConquerorRules.unavailabilityReason(giantDef.id, squadWithoutNinjor),
+        )
+        assertTrue(AuricConquerorRules.isAvailableForFormation(giantDef.id, squadWithNinjor))
+        assertNull(AuricConquerorRules.unavailabilityReason(giantDef.id, squadWithNinjor))
+
+        val repo = OfflineGameRepository(InMemoryOfflineStorage())
+        assertTrue(repo.updateSquadAndZord(squadWithoutNinjor, giantDef.id).isFailure)
+        assertTrue(repo.updateSquadAndZord(squadWithNinjor, giantDef.id).isSuccess)
+        assertEquals(giantDef.id, repo.observeProfile("offline_commander").first()!!.activeZordId)
+
+        // 3. Independent Dual-Archetype & Megazord combat profile + 4 components + 4 passives
+        val rangerArch = ArchetypeCatalog.profileForRanger(AuricConquerorRules.NINJOR_RANGER_ID)
+        val battleArch = ArchetypeCatalog.profileForZord(giantDef.id)
+        assertTrue(battleArch.isDual)
+        assertNotEquals(rangerArch, battleArch)
+        assertEquals(CombatArchetype.VANGUARD, battleArch.primary)
+        assertEquals(CombatArchetype.INFILTRATOR, battleArch.secondary)
+
+        val combatProfile = ZordCombatReworkCatalog.profileFor(giantDef.id)
+        assertTrue(combatProfile.isMegazord)
+        assertEquals(4, combatProfile.moves.size)
+        assertEquals(4, ZordComponentCatalog.componentsFor(giantDef.id).size)
+        assertEquals(listOf(25, 50, 75, 100), ZordMasteryCatalog.passivesFor(giantDef.id).map { it.unlockRank })
     }
 }
