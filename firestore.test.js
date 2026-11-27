@@ -266,6 +266,14 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       specOpsChallengeProgress: { "2026-W47:weekly_clears": 1 },
       specOpsClaimedChallenges: ["2026-W47:weekly_clears"],
       specOpsShopPurchases: { spec_shop_ninja_green_unlock: 1 },
+      activeMasterId: "",
+      committedMasterIds: [],
+      completedMasterIds: [],
+      masterLevels: {},
+      masterXp: {},
+      completedMasterChallengeIds: [],
+      activeMasterFocusNodes: {},
+      claimedMasterRewardIds: [],
     })
   );
 
@@ -280,6 +288,58 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       specOpsClaimedChallenges: ["2026-W48:weekly_clears"],
       specOpsShopPurchases: { spec_shop_green_samurai_megazord: 1 },
       updatedAt: new Date(Date.now() - 350),
+    })
+  );
+
+  // Terra Venture Council of Masters: commitMaster, completeMasterChallenge, selectMasterFocusNode, claimMasterReward
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      activeMasterId: "master_kaku",
+      committedMasterIds: ["master_kaku"],
+      masterLevels: { master_kaku: 1 },
+      updatedAt: new Date(Date.now() - 340),
+    })
+  );
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      completedMasterChallengeIds: ["kaku_ch_1"],
+      masterXp: { master_kaku: 250 },
+      masterLevels: { master_kaku: 3 },
+      completedMasterIds: [],
+      updatedAt: new Date(Date.now() - 330),
+    })
+  );
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      activeMasterFocusNodes: { master_kaku: "kaku_b0_n1" },
+      updatedAt: new Date(Date.now() - 320),
+    })
+  );
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      claimedMasterRewardIds: ["kaku_rw_lv10"],
+      unlockedCosmeticIds: ["title_shogun_disciple"],
+      updatedAt: new Date(Date.now() - 310),
+    })
+  );
+
+  // Reject invalid Terra Venture Master field types
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      activeMasterId: 123,
+      updatedAt: new Date(Date.now() - 305),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      committedMasterIds: "master_kaku",
+      updatedAt: new Date(Date.now() - 305),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      masterLevels: ["not_a_map"],
+      updatedAt: new Date(Date.now() - 305),
     })
   );
 

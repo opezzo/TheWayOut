@@ -78,7 +78,15 @@ service cloud.firestore {
              d.get('specOpsDifficultyClears', {}) is map &&
              d.get('specOpsChallengeProgress', {}) is map &&
              d.get('specOpsClaimedChallenges', []) is list &&
-             d.get('specOpsShopPurchases', {}) is map;
+             d.get('specOpsShopPurchases', {}) is map &&
+             d.get('activeMasterId', '') is string &&
+             d.get('committedMasterIds', []) is list &&
+             d.get('completedMasterIds', []) is list &&
+             d.get('masterLevels', {}) is map &&
+             d.get('masterXp', {}) is map &&
+             d.get('completedMasterChallengeIds', []) is list &&
+             d.get('activeMasterFocusNodes', {}) is map &&
+             d.get('claimedMasterRewardIds', []) is list;
     }
 
     function isValidPlayerProfileCreate(userId) {
@@ -112,6 +120,9 @@ service cloud.firestore {
                'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
                'specOpsDifficultyClears', 'specOpsChallengeProgress',
                'specOpsClaimedChallenges', 'specOpsShopPurchases',
+               'activeMasterId', 'committedMasterIds', 'completedMasterIds',
+               'masterLevels', 'masterXp', 'completedMasterChallengeIds',
+               'activeMasterFocusNodes', 'claimedMasterRewardIds',
                'createdAt', 'updatedAt'
              ]) &&
              d.userId == userId &&
@@ -165,6 +176,9 @@ service cloud.firestore {
                'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
                'specOpsDifficultyClears', 'specOpsChallengeProgress',
                'specOpsClaimedChallenges', 'specOpsShopPurchases',
+               'activeMasterId', 'committedMasterIds', 'completedMasterIds',
+               'masterLevels', 'masterXp', 'completedMasterChallengeIds',
+               'activeMasterFocusNodes', 'claimedMasterRewardIds',
                'updatedAt'
              ]) &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
