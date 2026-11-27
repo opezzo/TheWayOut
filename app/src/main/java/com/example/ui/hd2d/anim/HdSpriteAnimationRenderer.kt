@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.example.combat.vfx.VfxPaletteTokens
@@ -45,6 +46,7 @@ fun DrawScope.drawHdAnimatedSpriteFrame(
     drawHeightPx: Float,
     alpha: Float = 1f,
     colorFilter: ColorFilter? = null,
+    flipHorizontal: Boolean = false,
 ) {
     val atlas = sample.sequence.atlas
     val col = atlas.cellColumn(sample.frameIndex)
@@ -61,16 +63,33 @@ fun DrawScope.drawHdAnimatedSpriteFrame(
     val dstLeft = (groundCenter.x - drawWidthPx * pkg.pivot.normalizedX).roundToInt()
     val dstTop = (groundCenter.y - drawHeightPx * pkg.pivot.groundAlignY).roundToInt()
 
-    drawImage(
-        image = atlasBitmap,
-        srcOffset = IntOffset(srcX, srcY),
-        srcSize = IntSize(atlas.cellWidthPx, atlas.cellHeightPx),
-        dstOffset = IntOffset(dstLeft, dstTop),
-        dstSize = IntSize(dstW, dstH),
-        alpha = alpha.coerceIn(0f, 1f),
-        colorFilter = colorFilter,
-        filterQuality = FilterQuality.None,
-    )
+    if (flipHorizontal) {
+        withTransform({
+            scale(scaleX = -1f, scaleY = 1f, pivot = groundCenter)
+        }) {
+            drawImage(
+                image = atlasBitmap,
+                srcOffset = IntOffset(srcX, srcY),
+                srcSize = IntSize(atlas.cellWidthPx, atlas.cellHeightPx),
+                dstOffset = IntOffset(dstLeft, dstTop),
+                dstSize = IntSize(dstW, dstH),
+                alpha = alpha.coerceIn(0f, 1f),
+                colorFilter = colorFilter,
+                filterQuality = FilterQuality.None,
+            )
+        }
+    } else {
+        drawImage(
+            image = atlasBitmap,
+            srcOffset = IntOffset(srcX, srcY),
+            srcSize = IntSize(atlas.cellWidthPx, atlas.cellHeightPx),
+            dstOffset = IntOffset(dstLeft, dstTop),
+            dstSize = IntSize(dstW, dstH),
+            alpha = alpha.coerceIn(0f, 1f),
+            colorFilter = colorFilter,
+            filterQuality = FilterQuality.None,
+        )
+    }
 }
 
 /**
@@ -86,6 +105,7 @@ fun DrawScope.drawHdSpriteVfxCue(
     drawHeightPx: Float,
     primaryColor: Color = DragonEmerald,
     accentColor: Color = MorphinGold,
+    flipHorizontal: Boolean = false,
 ) {
     val frame = sample.frameMeta
     if (frame.vfxCue == HdVfxCueType.NONE || frame.vfxIntensity <= 0.01f) return
@@ -100,7 +120,8 @@ fun DrawScope.drawHdSpriteVfxCue(
     val intensity = frame.vfxIntensity.coerceIn(0.1f, 1f)
     val phase = sample.normalizedProgress
 
-    when (frame.vfxCue) {
+    val renderCue: DrawScope.() -> Unit = {
+        when (frame.vfxCue) {
         HdVfxCueType.NONE -> Unit
 
         // --- RANGER REUSABLE HD PIXEL VFX CUES ---
@@ -235,6 +256,16 @@ fun DrawScope.drawHdSpriteVfxCue(
             }
             drawOutlinedPixelStar(anchor, px * 1.7f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
         }
+        }
+    }
+    if (flipHorizontal) {
+        withTransform({
+            scale(scaleX = -1f, scaleY = 1f, pivot = groundCenter)
+        }) {
+            renderCue()
+        }
+    } else {
+        renderCue()
     }
 }
 

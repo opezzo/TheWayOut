@@ -327,6 +327,16 @@ fun VictoryPresentationCard(
         ),
         label = "victory_hold_breath",
     )
+    // Continuous forward victory loop for looping HD sprite-sheet victory sequences (e.g. MMPR Green Ranger)
+    val hdVictoryLoopPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "victory_hd_loop",
+    )
 
     val frameAccent = when (spec.difficultyTier) {
         VictoryDifficultyTier.SPECIAL_TEAM -> ArcadeNeonGold
@@ -542,10 +552,9 @@ fun VictoryPresentationCard(
                                 size = Size(shadowW * 0.84f, shadowH * 0.72f),
                             )
 
-                            // Forward one-shot Victory Animation for HD sprite sheets (holds heroic pose on completion),
-                            // and smooth forward-into-hold victory pose for approved Option B catalog Rangers.
+                            // Forward Victory Animation: initial entrance sequence then smooth forward loop for HD sprite sheets
                             val spritePhase = if (hasHdAnimPkg) {
-                                animP.coerceIn(0f, 1f)
+                                if (animP < 0.999f) animP else (hdVictoryLoopPhase + idx * 0.09f) % 1f
                             } else if (animP < 0.99f) {
                                 animP
                             } else {

@@ -117,29 +117,34 @@ private data class MasterMilestoneEntry(
 
 private fun masterMilestonesFor(master: MasterId): List<MasterMilestoneEntry> = listOf(
     MasterMilestoneEntry(
-        level = 2,
-        title = "Novice Tier & Master Title",
-        description = "Unlocks Novice Focus Tree tier and ${master.masterName}'s initiate title reward.",
-    ),
-    MasterMilestoneEntry(
-        level = 4,
-        title = "Adept Tier & Weapon Blueprint",
-        description = "Unlocks Adept Focus passives and signature weapon blueprint authorization.",
-    ),
-    MasterMilestoneEntry(
-        level = 6,
-        title = "Master Insignia & High-Tier Passives",
-        description = "Awards ${master.masterName}'s insignia and high-tier combat passive authorization.",
-    ),
-    MasterMilestoneEntry(
-        level = 8,
-        title = "Exclusive Zord: ${master.pairingZordTitle}",
-        description = "Unlocks ${master.pairingZordTitle} in the Reward Shop for your Zord Hangar.",
-    ),
-    MasterMilestoneEntry(
         level = 10,
+        title = "Sanctuary Resonance (110% Passive)",
+        description = "Focus Tree passive potency increases by +10% every 10 Master levels, reaching 200% at Level 100.",
+    ),
+    MasterMilestoneEntry(
+        level = 20,
+        title = "Novice Mastery & Initiate Title",
+        description = "Unlocks ${master.masterName}'s initiate title reward in the Reward Shop (120% passive potency).",
+    ),
+    MasterMilestoneEntry(
+        level = 40,
+        title = "Adept Tier & Weapon Blueprint",
+        description = "Unlocks Tier 2 Adept Focus passives and signature weapon blueprint authorization (140% potency).",
+    ),
+    MasterMilestoneEntry(
+        level = 60,
+        title = "Master Insignia & Signature Passives",
+        description = "Awards ${master.masterName}'s insignia and unlocks Tier 3 Signature Focus Tree passives (160% potency).",
+    ),
+    MasterMilestoneEntry(
+        level = 80,
+        title = "Exclusive Zord: ${master.pairingZordTitle}",
+        description = "Unlocks ${master.pairingZordTitle} in the Reward Shop for your Zord Hangar (180% potency).",
+    ),
+    MasterMilestoneEntry(
+        level = 100,
         title = "Exclusive Ranger: ${master.pairingRangerTitle}",
-        description = "Unlocks ${master.pairingRangerTitle} and completes ${master.masterName}'s 100% Legacy.",
+        description = "Unlocks ${master.pairingRangerTitle}, 200% Peak Focus potency, and completes ${master.masterName}'s Level 100 Legacy.",
     ),
 )
 
@@ -709,7 +714,7 @@ private fun MasterEnvironmentChamberHero(
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         ArcadePixelBadge(
-                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/10" else "LV.0/10",
+                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}" else "LV.0/${TerraVentureCatalog.MAX_MASTER_LEVEL}",
                             accent = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else master.accentColor,
                             fontSize = 7.5.sp,
                         )
@@ -741,7 +746,7 @@ private fun MasterEnvironmentChamberHero(
                             fontSize = 7.sp,
                         )
                         ArcadePixelBadge(
-                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/10 • ${snapshot.completionPercent}%" else "UNCOMMITTED",
+                            text = if (snapshot.currentLevel > 0) "LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL} • ${snapshot.completionPercent}%" else "UNCOMMITTED",
                             accent = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else master.accentColor,
                             fontSize = 7.sp,
                         )
@@ -931,9 +936,9 @@ private fun MasterProgressionRoomSection(
                     ) {
                         Text(
                             text = if (snapshot.currentLevel > 0) {
-                                "MASTER LEVEL ${snapshot.currentLevel}/10"
+                                "MASTER LEVEL ${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}"
                             } else {
-                                "UNCOMMITTED • LEVEL 0/10"
+                                "UNCOMMITTED • LEVEL 0/${TerraVentureCatalog.MAX_MASTER_LEVEL}"
                             },
                             fontFamily = PixelifySansFamily,
                             fontSize = 13.5.sp,
@@ -941,9 +946,13 @@ private fun MasterProgressionRoomSection(
                             color = ArcadeNeonGold,
                         )
                         Text(
-                            text = "${snapshot.currentLevelXp}/${TerraVentureCatalog.XP_PER_LEVEL} XP",
+                            text = if (snapshot.isMaxLevel) {
+                                "MAX LEVEL"
+                            } else {
+                                "${snapshot.currentLevelXp}/${TerraVentureCatalog.XP_PER_LEVEL} XP"
+                            },
                             fontSize = 10.sp,
-                            color = ArcadeNeonCyan,
+                            color = if (snapshot.isMaxLevel) ArcadeNeonEmerald else ArcadeNeonCyan,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -1102,14 +1111,15 @@ private fun MasterProgressionRoomSection(
                         )
                     }
                     if (activeNode != null) {
+                        val potencyPct = TerraVentureCatalog.passiveScalePercent(snapshot.currentLevel)
                         Text(
-                            text = "T${activeNode.tier}: ${activeNode.name}",
+                            text = "T${activeNode.tier}: ${activeNode.name} • ${potencyPct}% Potency",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary,
                         )
                         Text(
-                            text = activeNode.description,
+                            text = "${activeNode.description} (Base: ${activeNode.statSummary} • Scaled by Master Level 1–100)",
                             fontSize = 9.5.sp,
                             lineHeight = 13.5.sp,
                             color = TextSecondary,
@@ -1148,12 +1158,12 @@ private fun MasterProgressionRoomSection(
                         color = ArcadeNeonGold,
                     )
                     Text(
-                        text = "Level 8 Zord: ${master.pairingZordTitle}",
+                        text = "Level 80 Zord: ${master.pairingZordTitle}",
                         fontSize = 9.5.sp,
                         color = TextPrimary,
                     )
                     Text(
-                        text = "Level 10 Ranger: ${master.pairingRangerTitle}",
+                        text = "Level 100 Ranger: ${master.pairingRangerTitle}",
                         fontSize = 9.5.sp,
                         color = master.accentColor,
                         fontWeight = FontWeight.SemiBold,
@@ -1224,7 +1234,7 @@ private fun MasterMilestonesDialog(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = "Level ${snapshot.currentLevel}/10 • $unlockedCount/${milestones.size} Unlocked",
+                                text = "Level ${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL} • $unlockedCount/${milestones.size} Unlocked",
                                 fontSize = 9.5.sp,
                                 color = ArcadeNeonCyan,
                                 fontWeight = FontWeight.SemiBold,
@@ -1257,7 +1267,8 @@ private fun MasterMilestonesDialog(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false),
+                        .weight(1f, fill = false)
+                        .testTag("master_milestones_list_${master.id}"),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(vertical = 2.dp),
                 ) {
@@ -1288,7 +1299,7 @@ private fun MasterMilestonesDialog(
                                         if (achieved) ArcadeNeonEmerald else BorderSteel,
                                     ),
                                     shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.size(width = 48.dp, height = 40.dp),
+                                    modifier = Modifier.size(width = 58.dp, height = 40.dp),
                                 ) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1373,6 +1384,9 @@ private fun MasterFocusTreeRoomSection(
 ) {
     val branches = remember(master) { TerraVentureCatalog.focusBranches[master].orEmpty() }
     val activeNodeId = profile.activeMasterFocusNodes[master.id].orEmpty()
+    val snapshot = remember(profile, master) { TerraVentureCatalog.computeSnapshot(master, profile) }
+    val currentLevel = snapshot.currentLevel
+    val potencyPct = TerraVentureCatalog.passiveScalePercent(currentLevel)
 
     LazyColumn(
         modifier = Modifier
@@ -1390,9 +1404,9 @@ private fun MasterFocusTreeRoomSection(
             ) {
                 Text(
                     text = if (isCommitted) {
-                        "PASSIVE EFFECTS ONLY: Select one active passive node below. Applies in combat while committed to ${master.masterName}."
+                        "PASSIVE EFFECTS ONLY • POTENCY $potencyPct% (LV.$currentLevel/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Tier 1 unlocks at Lv.1, Tier 2 at Lv.40, Tier 3 at Lv.60. Potency scales +10% every 10 Master levels up to 200%."
                     } else {
-                        "PREVIEW MODE (PASSIVE EFFECTS ONLY): Commit to ${master.masterName} to activate these passives in combat."
+                        "PREVIEW MODE (PASSIVE EFFECTS ONLY): Commit to ${master.masterName} to activate passives (Tier 2 at Lv.40, Tier 3 at Lv.60; scales to 200% at Lv.100)."
                     },
                     fontSize = 9.sp,
                     lineHeight = 13.sp,
@@ -1433,11 +1447,13 @@ private fun MasterFocusTreeRoomSection(
                     }
 
                     branch.nodes.forEach { node ->
+                        val isUnlockedForLevel = currentLevel >= node.requiredLevel
+                        val isSelectable = isCommitted && isUnlockedForLevel
                         val isSelected = activeNodeId == node.id
-                        val isActiveInCombat = isSelected && isCommitted
+                        val isActiveInCombat = isSelected && isSelectable
                         Surface(
-                            onClick = { if (isCommitted) onSelectNode(node.id) },
-                            enabled = isCommitted,
+                            onClick = { if (isSelectable) onSelectNode(node.id) },
+                            enabled = isSelectable,
                             color = if (isActiveInCombat) master.accentColor.copy(alpha = 0.22f) else SteelSurface,
                             border = BorderStroke(
                                 width = if (isActiveInCombat) 1.8.dp else 1.dp,
@@ -1468,11 +1484,11 @@ private fun MasterFocusTreeRoomSection(
                                             text = "T${node.tier}: ${node.name}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isCommitted) TextPrimary else TextPrimary.copy(alpha = 0.85f),
+                                            color = if (isSelectable) TextPrimary else TextPrimary.copy(alpha = 0.72f),
                                         )
                                         ArcadePixelBadge(
-                                            text = "PASSIVE",
-                                            accent = master.accentColor,
+                                            text = if (node.requiredLevel <= 1) "PASSIVE" else "LV.${node.requiredLevel}+",
+                                            accent = if (isUnlockedForLevel) master.accentColor else TextSecondary,
                                             fontSize = 7.sp,
                                         )
                                     }
@@ -1500,6 +1516,11 @@ private fun MasterFocusTreeRoomSection(
                                         contentDescription = "Commit to activate passive",
                                         tint = TextSecondary,
                                         modifier = Modifier.size(16.dp),
+                                    )
+                                    !isUnlockedForLevel -> ArcadePixelBadge(
+                                        text = "LV.${node.requiredLevel}",
+                                        accent = TextSecondary,
+                                        fontSize = 7.5.sp,
                                     )
                                 }
                             }

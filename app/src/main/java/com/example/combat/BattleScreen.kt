@@ -3043,7 +3043,8 @@ fun BattleResultOverlay(
                             RewardLine("Spec Ops Crystals$clearTag", "+${summary.specOpsCrystalsEarned}")
                         }
                         if (summary.keysEarned > 0) RewardLine("Supply Keys", "+${summary.keysEarned}")
-                        if (summary.alloysEarned > 0) RewardLine("Zord X-A Alloys", "+${summary.alloysEarned}")
+                        if (summary.coresEarned > 0) RewardLine("Upgrade Cores", "+${summary.coresEarned}")
+                        if (summary.alloysEarned > 0) RewardLine("X-A Crystal Alloy", "+${summary.alloysEarned}")
                         if (summary.materialXEarned > 0 || summary.materialYEarned > 0 || summary.materialZEarned > 0) {
                             val parts = buildList {
                                 if (summary.materialXEarned > 0) add("+${summary.materialXEarned} X")

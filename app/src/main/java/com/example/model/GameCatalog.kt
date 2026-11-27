@@ -299,6 +299,10 @@ data class MissionDef(
     val rewardGemAmount: Int = 0,
     val bonusLowerTierGemAmount: Int = 0,
     val rewardCores: Int = 2,
+    val rewardGridCreds: Int = 0,
+    val rewardMaterialX: Int = 0,
+    val rewardMaterialY: Int = 0,
+    val rewardMaterialZ: Int = 0,
     val recommendedLevel: Int = ((recommendedPower - 360).coerceAtLeast(0) / 24 + 1).coerceIn(1, 100),
 ) {
     val stageCode: String get() = title.substringBefore(":", id).trim()

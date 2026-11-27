@@ -56,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.combat.RetroAbilityIcon
 import com.example.model.ArchetypeCatalog
 import com.example.model.BaseCharacterUnlockSpec
@@ -64,14 +65,20 @@ import com.example.model.CampaignMissionDef
 import com.example.model.ChapterStarChestDef
 import com.example.model.CharacterEventCampaignDef
 import com.example.model.GameCatalog
+import com.example.model.GemTier
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MissionDef
 import com.example.model.OwnedRanger
 import com.example.model.PostEventFarmingMissionDef
 import com.example.model.SpecialCampaignCatalog
+import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.EnemyArchetypePreviewRow
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.components.UniversalMaterialBannerFlow
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -80,6 +87,7 @@ import com.example.ui.theme.MetallicChrome
 import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
@@ -646,7 +654,7 @@ private fun PostEventCrystalFarmingSubCard(
             width = if (isUnlocked) 1.4.dp else 1.dp,
             color = if (isUnlocked) farm.accentColor else BorderSteel,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("post_event_farm_card_${farm.id}"),
@@ -684,7 +692,7 @@ private fun PostEventCrystalFarmingSubCard(
                     Surface(
                         color = ObsidianVoid,
                         border = BorderStroke(1.dp, if (runsLeft > 0) DragonEmerald else BorderSteel),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = ArcadePixelShapeSmall,
                     ) {
                         Text(
                             text = "$runsLeft/${farm.maxDailyRuns} TODAY",
@@ -697,9 +705,26 @@ private fun PostEventCrystalFarmingSubCard(
                 }
             }
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ArcadePixelBadge(
+                    text = "SEPARATE REWARD POOL",
+                    accent = MorphinGold,
+                    fontSize = 8.5.sp,
+                )
+                ArcadePixelBadge(
+                    text = "LV.${farm.missionDef.recommendedLevel} • PWR ${farm.missionDef.recommendedPower}",
+                    accent = CyberCyan,
+                    fontSize = 8.5.sp,
+                )
+            }
+
             Text(
                 text = farm.title,
-                style = MaterialTheme.typography.titleSmall,
+                fontFamily = PixelifySansFamily,
+                fontSize = 14.sp,
                 color = TextPrimary,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -712,26 +737,83 @@ private fun PostEventCrystalFarmingSubCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
             )
-            Text(
-                text = "SEPARATE REWARD POOL: ${farm.rewardPoolLabel}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MorphinGold,
-                fontWeight = FontWeight.Bold,
-            )
+            UniversalMaterialBannerFlow(
+                modifier = Modifier.testTag("post_event_farm_rewards_${farm.id}"),
+            ) {
+                val m = farm.missionDef
+                if (m.rewardGemColor != null && m.rewardGemTier != null && m.rewardGemAmount > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                        gemColor = m.rewardGemColor,
+                        text = "+${m.rewardGemAmount} ${m.rewardGemColor.label} ${m.rewardGemTier.shortLabel}",
+                        accent = m.rewardGemColor.accent,
+                    )
+                    val lowerTier = when (m.rewardGemTier) {
+                        GemTier.SMALL -> null
+                        GemTier.MEDIUM -> GemTier.SMALL
+                        GemTier.LARGE -> GemTier.MEDIUM
+                        GemTier.SUPER_CHARGED -> GemTier.LARGE
+                    }
+                    if (lowerTier != null && m.bonusLowerTierGemAmount > 0) {
+                        PostEventRewardPill(
+                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                            gemColor = m.rewardGemColor,
+                            text = "+${m.bonusLowerTierGemAmount} ${m.rewardGemColor.label} ${lowerTier.shortLabel}",
+                            accent = m.rewardGemColor.accent,
+                        )
+                    }
+                }
+                if (m.rewardShardAmount > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.RANGER_SHARD,
+                        text = "+${m.rewardShardAmount} Shards",
+                    )
+                }
+                if (m.rewardCoins > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.POWER_COINS,
+                        text = "+${m.rewardCoins} Coins",
+                    )
+                }
+                if (m.rewardCrystals > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.MORPHIN_CRYSTALS,
+                        text = "+${m.rewardCrystals} Crystals",
+                    )
+                }
+                if (m.rewardAlloys > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.ZORD_ALLOY_XA,
+                        text = "+${m.rewardAlloys} X-A Alloy",
+                    )
+                }
+                if (m.rewardCores > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.UPGRADE_CORES,
+                        text = "+${m.rewardCores} Cores",
+                    )
+                }
+                if (m.rewardPassXp > 0) {
+                    PostEventRewardPill(
+                        kind = CanonicalResourceKind.PASS_XP,
+                        text = "+${m.rewardPassXp} Pass XP",
+                    )
+                }
+            }
 
             Button(
                 onClick = onDeploy,
                 enabled = canDeploy,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = farm.accentColor,
-                    contentColor = TextPrimary,
+                    contentColor = ObsidianVoid,
                     disabledContainerColor = MetallicGunmetal,
                     disabledContentColor = MetallicChrome,
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("deploy_post_event_farm_${farm.id}"),
             ) {
                 Icon(
@@ -746,12 +828,46 @@ private fun PostEventCrystalFarmingSubCard(
                         runsLeft <= 0 -> "DAILY LIMIT REACHED (0/${farm.maxDailyRuns})"
                         else -> "DEPLOY POST-EVENT FARM ($runsLeft/${farm.maxDailyRuns} LEFT)"
                     },
-                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PostEventRewardPill(
+    kind: CanonicalResourceKind,
+    text: String,
+    gemColor: com.example.model.GemColor? = null,
+    accent: Color = kind.accentColor,
+) {
+    Surface(
+        color = ObsidianVoid,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            CanonicalResourceIcon(
+                kind = kind,
+                gemColor = gemColor,
+                size = 14.dp,
+            )
+            Text(
+                text = text,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -883,7 +999,7 @@ private fun SpecialCampaignStageBriefing(
                 ""
             }
             Text(
-                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} XAZord • +${mission.rewardPassXp} Pass XP",
+                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} X-A Alloy • +${mission.rewardPassXp} Pass XP",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isFinalUnlockStage) MorphinGold else DragonEmerald,
                 fontWeight = FontWeight.Bold,

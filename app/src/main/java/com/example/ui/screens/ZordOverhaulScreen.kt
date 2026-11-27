@@ -280,7 +280,11 @@ fun ZordOverhaulScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MorphinGold,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -309,56 +313,78 @@ fun ZordOverhaulScreen(
                                 fontWeight = FontWeight.ExtraBold,
                             )
                         }
+                    }
+                }
 
-                        // Unified Zord Sort & Filter Dropdown
-                        Box {
-                            Surface(
-                                onClick = { zordSortMenuExpanded = true },
-                                color = SteelSurface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (zordFilterOption != ZordRosterFilterOption.ALL) CyberCyan else MorphinGold.copy(alpha = 0.75f),
-                                ),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 34.dp)
-                                    .testTag("zord_sort_dropdown"),
+                // Unified Zord Sort & Filter Dropdown
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        onClick = { zordSortMenuExpanded = true },
+                        color = SteelSurface,
+                        border = BorderStroke(
+                            1.dp,
+                            if (zordFilterOption != ZordRosterFilterOption.ALL) CyberCyan else MorphinGold.copy(alpha = 0.75f),
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("zord_sort_dropdown"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = "Sort and filter Zords",
-                                        tint = MorphinGold,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = "Sort: ${zordSortOption.label}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    if (zordFilterOption != ZordRosterFilterOption.ALL) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = "Sort and filter Zords",
+                                    tint = MorphinGold,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "Sort: ${zordSortOption.label}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (zordFilterOption != ZordRosterFilterOption.ALL) {
+                                    Surface(
+                                        color = CyberCyan.copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, CyberCyan),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
                                         Text(
-                                            text = "• ${zordFilterOption.label}",
+                                            text = zordFilterOption.label,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = CyberCyan,
                                             fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Filled.ArrowDropDown,
-                                        contentDescription = null,
-                                        tint = MorphinGold,
-                                        modifier = Modifier.size(16.dp),
-                                    )
                                 }
                             }
+                            Icon(
+                                imageVector = Icons.Filled.ArrowDropDown,
+                                contentDescription = "Open Zord sort and filter menu",
+                                tint = MorphinGold,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
 
-                            DropdownMenu(
+                    DropdownMenu(
                                 expanded = zordSortMenuExpanded,
                                 onDismissRequest = { zordSortMenuExpanded = false },
                                 containerColor = SteelElevated,
@@ -445,8 +471,6 @@ fun ZordOverhaulScreen(
                                 }
                             }
                         }
-                    }
-                }
 
                 // Group 1: Individual Zords (Dragonzord, White Falconzord)
                 Text(

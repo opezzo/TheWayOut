@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +71,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     animCategory: RangerAnimCategory? = null,
     statusReaction: RangerStatusVisualReaction = RangerStatusVisualReaction.NONE,
     hdRangerAnimState: HdRangerAnimState? = null,
+    flipHorizontal: Boolean = false,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -194,6 +196,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             drawHeightPx = hdDrawSize,
             alpha = if (effectiveDefeat) 0.86f else 1f,
             colorFilter = hdFilter,
+            flipHorizontal = flipHorizontal,
         )
         drawHdSpriteVfxCue(
             sample = sample,
@@ -203,6 +206,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             drawHeightPx = hdDrawSize,
             primaryColor = basePalette.weaponGlow,
             accentColor = MorphinGold,
+            flipHorizontal = flipHorizontal,
         )
     } else if (approvedBitmap != null) {
         val isMoving = resolvedCategory == RangerAnimCategory.MOVEMENT
@@ -369,13 +373,25 @@ fun Hd2dRangerSpritePreview(
 
     val scope = rememberCoroutineScope()
     var playingSelectionFlourish by remember(rangerId, suitFormId) { mutableStateOf(false) }
+    var flourishCycleIdx by remember(rangerId, suitFormId) { mutableIntStateOf(0) }
+    var activeFlourishHdState by remember(rangerId, suitFormId) { mutableStateOf<HdRangerAnimState?>(null) }
     val selectionAnim = remember(rangerId, suitFormId) { Animatable(0f) }
 
     val spec = remember(rangerId, fallbackDef, suitFormId) {
         Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     }
 
-    val activeCategory = if (playingSelectionFlourish) RangerAnimCategory.SELECTION else animCategory
+    val activeCategory = if (playingSelectionFlourish) {
+        when (activeFlourishHdState) {
+            HdRangerAnimState.BASIC_GRID_ATTACK -> RangerAnimCategory.BASIC_ATTACK
+            HdRangerAnimState.WEAPON_ATTACK -> RangerAnimCategory.WEAPON_ATTACK
+            HdRangerAnimState.UNIQUE_ABILITY, HdRangerAnimState.ULTIMATE_ABILITY -> RangerAnimCategory.SIGNATURE_ATTACK
+            HdRangerAnimState.VICTORY -> RangerAnimCategory.VICTORY
+            else -> RangerAnimCategory.SELECTION
+        }
+    } else {
+        animCategory
+    }
     val activePhase = if (playingSelectionFlourish) selectionAnim.value else loopPhase
 
     val tapModifier = if (interactiveTapFlourish) {
@@ -385,14 +401,36 @@ fun Hd2dRangerSpritePreview(
             indication = null,
             onClick = {
                 scope.launch {
-                    playingSelectionFlourish = true
-                    selectionAnim.snapTo(0f)
-                    val duration = sheet.sequences[RangerAnimCategory.SELECTION]?.totalDurationMs ?: 540
-                    selectionAnim.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = duration, easing = LinearEasing),
-                    )
-                    playingSelectionFlourish = false
+                    if (hdPkg != null) {
+                        val cycle = listOf(
+                            HdRangerAnimState.BASIC_GRID_ATTACK,
+                            HdRangerAnimState.WEAPON_ATTACK,
+                            HdRangerAnimState.UNIQUE_ABILITY,
+                            HdRangerAnimState.VICTORY,
+                        )
+                        val chosenState = cycle[flourishCycleIdx % cycle.size]
+                        flourishCycleIdx++
+                        activeFlourishHdState = chosenState
+                        playingSelectionFlourish = true
+                        selectionAnim.snapTo(0f)
+                        val duration = hdPkg.sequenceFor(chosenState).totalDurationMs
+                        selectionAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = duration, easing = LinearEasing),
+                        )
+                        playingSelectionFlourish = false
+                        activeFlourishHdState = null
+                    } else {
+                        activeFlourishHdState = null
+                        playingSelectionFlourish = true
+                        selectionAnim.snapTo(0f)
+                        val duration = sheet.sequences[RangerAnimCategory.SELECTION]?.totalDurationMs ?: 540
+                        selectionAnim.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(durationMillis = duration, easing = LinearEasing),
+                        )
+                        playingSelectionFlourish = false
+                    }
                 }
             },
         )
@@ -450,7 +488,7 @@ fun Hd2dRangerSpritePreview(
             pose = mappedPose,
             suitFormId = suitFormId,
             animCategory = activeCategory,
-            hdRangerAnimState = if (playingSelectionFlourish) null else hdRangerAnimState,
+            hdRangerAnimState = if (playingSelectionFlourish) activeFlourishHdState else hdRangerAnimState,
         )
     }
 }

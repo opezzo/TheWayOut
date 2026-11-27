@@ -1295,6 +1295,10 @@ class GameViewModel(
                         gemAmount = if (summary.victory) m.rewardGemAmount else 0,
                         bonusLowerTierGemAmount = if (summary.victory) m.bonusLowerTierGemAmount else 0,
                         storyDifficulty = cfg.difficulty,
+                        gridCredsDelta = summary.gridCredsEarned,
+                        materialXDelta = summary.materialXEarned,
+                        materialYDelta = summary.materialYEarned,
+                        materialZDelta = summary.materialZEarned,
                     ).onSuccess { masteryMessage ->
                         if (masteryMessage != null) {
                             _statusBanner.value = masteryMessage

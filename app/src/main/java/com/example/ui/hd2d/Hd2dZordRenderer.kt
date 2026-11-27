@@ -131,6 +131,7 @@ fun DrawScope.drawHd2dZordSprite(
     isBracing: Boolean = false,
     formId: String = "",
     hdZordAnimState: HdZordAnimState? = null,
+    flipHorizontal: Boolean = false,
 ) {
     val staggerJitter = if (isStaggered) ((idleWave - 0.5f) * 6f * scale) else 0f
     val isCombinedMegazord = zordVisualFormFor(zordId, formId) == ZordVisualForm.COMBINED_MEGAZORD
@@ -184,10 +185,10 @@ fun DrawScope.drawHd2dZordSprite(
         val ruleSpan = approvedZordSpec?.let {
             it.scaleRule.baseReferenceSpanPx * it.scaleRule.displayScaleMultiplier
         } ?: (136f * hdZordPkg.pivot.referenceScale)
-        val drawSize = ruleSpan * s * 1.06f
+        val drawSize = ruleSpan * s
         val groundCenter = Offset(
             x = c.x,
-            y = c.y + drawSize * 0.37f,
+            y = c.y + drawSize * 0.35f,
         )
         val isLockedPreview = primaryColor == Color(0xFF525A6B)
         val isDefeatState = hdZordResolvedState == HdZordAnimState.DEFEAT_SHUTDOWN
@@ -205,6 +206,7 @@ fun DrawScope.drawHd2dZordSprite(
             drawHeightPx = drawSize,
             alpha = if (isLockedPreview) 0.68f else if (isDefeatState) 0.88f else 1f,
             colorFilter = zordFilter,
+            flipHorizontal = flipHorizontal,
         )
         if (!isLockedPreview) {
             drawHdSpriteVfxCue(
@@ -215,6 +217,7 @@ fun DrawScope.drawHd2dZordSprite(
                 drawHeightPx = drawSize,
                 primaryColor = primaryColor,
                 accentColor = accentColor,
+                flipHorizontal = flipHorizontal,
             )
         }
     } else if (approvedZordSpec != null && approvedZordBitmap != null) {
@@ -2062,7 +2065,28 @@ fun DrawScope.drawHd2dGiantBossSprite(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdZordAnimState: HdZordAnimState? = null,
 ) {
+    val hdBossZordPkg = HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+    if (hdBossZordPkg != null) {
+        drawHd2dZordSprite(
+            center = center,
+            zordId = unit.id,
+            primaryColor = unit.primaryColor,
+            accentColor = unit.accentColor,
+            isHit = isHit,
+            isAttacking = isAttacking,
+            idleWave = idleWave,
+            scale = scale,
+            isStaggered = unit.isStaggered,
+            isBracing = unit.isBracing,
+            formId = unit.zordFormId,
+            hdZordAnimState = hdZordAnimState,
+            flipHorizontal = true,
+        )
+        return
+    }
+
     val s = scale * (if (isHit) 1.05f else 1f)
     val key = "${unit.id}_${unit.name}".lowercase()
     val bob = sin(idleWave * PI).toFloat() * 3.5f * s
@@ -2371,9 +2395,9 @@ fun Hd2dZordSprite(
             end = Offset(w, floorY),
             strokeWidth = 1.5f,
         )
-        val spriteScale = (minDim / 150f).coerceAtLeast(0.24f) * if (form == ZordVisualForm.COMBINED_MEGAZORD) 0.94f else 1.0f
+        val spriteScale = (minDim / 182f).coerceAtLeast(0.10f) * if (form == ZordVisualForm.COMBINED_MEGAZORD) 0.94f else 1.0f
         drawHd2dZordSprite(
-            center = Offset(w * 0.5f, h * 0.54f),
+            center = Offset(w * 0.5f, h * 0.50f),
             zordId = zordId,
             primaryColor = if (locked) Color(0xFF525A6B) else primaryColor,
             accentColor = if (locked) Color(0xFF7B8599) else accentColor,

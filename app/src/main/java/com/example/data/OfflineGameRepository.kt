@@ -583,6 +583,10 @@ class OfflineGameRepository(
         gemAmount: Int,
         bonusLowerTierGemAmount: Int,
         storyDifficulty: StoryDifficulty,
+        gridCredsDelta: Int,
+        materialXDelta: Int,
+        materialYDelta: Int,
+        materialZDelta: Int,
     ): Result<String?> = mutateSnapshot { snap ->
         val p = snap.profile
         val todayKey = DailyMissionCatalog.currentUtcDateKey()
@@ -605,6 +609,10 @@ class OfflineGameRepository(
         val effCores = if (dailyFarmAllowed) coresDelta else 0
         val effPlayerXp = if (dailyFarmAllowed) playerXpDelta else 0
         val effShards = if (dailyFarmAllowed) shardAmount else 0
+        val effGridCreds = if (dailyFarmAllowed) gridCredsDelta else 0
+        val effMatX = if (dailyFarmAllowed) materialXDelta else 0
+        val effMatY = if (dailyFarmAllowed) materialYDelta else 0
+        val effMatZ = if (dailyFarmAllowed) materialZDelta else 0
 
         val newXp = p.xp + effPlayerXp
         val levelGain = newXp / 200L
@@ -690,6 +698,12 @@ class OfflineGameRepository(
             masteryMessage = if (masteryMessage.isNullOrBlank()) gemSummary else "$gemSummary • $masteryMessage"
         }
 
+        val nextZordMaterials = p.zordMaterials.toMutableMap().apply {
+            if (effMatX > 0) this[ZordMaterialId.X.key] = (this[ZordMaterialId.X.key] ?: 0L) + effMatX
+            if (effMatY > 0) this[ZordMaterialId.Y.key] = (this[ZordMaterialId.Y.key] ?: 0L) + effMatY
+            if (effMatZ > 0) this[ZordMaterialId.Z.key] = (this[ZordMaterialId.Z.key] ?: 0L) + effMatZ
+        }
+
         val baseNextProfile = p.copy(
             level = updatedLevel,
             xp = remainingXp,
@@ -698,6 +712,8 @@ class OfflineGameRepository(
             supplyKeys = max(0L, p.supplyKeys + effKeys),
             zordAlloys = max(0L, p.zordAlloys + effAlloys),
             upgradeCores = max(0L, p.upgradeCores + effCores + bonusCores),
+            gridCreds = max(0L, p.gridCreds + effGridCreds),
+            zordMaterials = nextZordMaterials,
             colorGems = updatedColorGems,
             completedMissions = if (isMissionVictory) p.completedMissions + 1L else p.completedMissions,
             totalBattlesWon = if (isBattleVictory) max(p.totalBattlesWon, p.completedMissions) + 1L else max(p.totalBattlesWon, p.completedMissions),
@@ -707,6 +723,22 @@ class OfflineGameRepository(
             dailyCrystalTrialRuns = updatedTrialRuns,
         )
         var nextProfile = applyActivePassXp(baseNextProfile, effPassXp.toLong())
+        val masterXpAward = if (dailyFarmAllowed) {
+            com.example.model.TerraVentureCatalog.battleMasterXpReward(
+                isVictory = isBattleVictory,
+                starsEarned = starsEarned,
+                difficulty = storyDifficulty,
+            )
+        } else {
+            0L
+        }
+        com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), masterXpAward)?.let { mOut ->
+            nextProfile = nextProfile.copy(
+                masterLevels = mOut.newLevelsMap,
+                masterXp = mOut.newXpMap,
+                completedMasterIds = mOut.newCompletedIds,
+            )
+        }
 
         if (isBattleVictory) {
             val increments = mutableMapOf(DailyMissionCategory.CAMPAIGN_WIN to 1L)
@@ -1086,7 +1118,7 @@ class OfflineGameRepository(
         val passXpGain = if (victory) 80L else 35L
         val nowSec = System.currentTimeMillis() / 1000L
 
-        val nextProfile = applyActivePassXp(
+        var nextProfile = applyActivePassXp(
             applyDailyIncrements(
                 p.copy(
                     pvpRating = newRating,
@@ -1098,6 +1130,15 @@ class OfflineGameRepository(
             ),
             passXpGain,
         )
+        if (victory) {
+            com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), 80L)?.let { mOut ->
+                nextProfile = nextProfile.copy(
+                    masterLevels = mOut.newLevelsMap,
+                    masterXp = mOut.newXpMap,
+                    completedMasterIds = mOut.newCompletedIds,
+                )
+            }
+        }
         val newLog = OfflinePvpLogDto(
             id = "offline_pvp_${System.currentTimeMillis()}",
             opponentName = opponentName.take(40).ifBlank { "Holo-Sim Rival" },
@@ -1671,24 +1712,24 @@ class OfflineGameRepository(
         }
         val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
             ?: throw IllegalArgumentException("Challenge not found.")
+        if (challengeId in snap.profile.completedMasterChallengeIds) {
+            throw IllegalStateException("${challenge.title} is already completed.")
+        }
         val completedChallenges = (snap.profile.completedMasterChallengeIds + challengeId).distinct()
-        val currentXp = (snap.profile.masterXp[masterId] ?: 0L) + challenge.xpAward
-        val currentLvl = (snap.profile.masterLevels[masterId] ?: 1L)
-        val levelsGained = (currentXp / com.example.model.TerraVentureCatalog.XP_PER_LEVEL)
-        val newLvl = (currentLvl + levelsGained).coerceAtMost(com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong())
-        val remXp = currentXp % com.example.model.TerraVentureCatalog.XP_PER_LEVEL
-        val newXpMap = snap.profile.masterXp.toMutableMap().apply { put(masterId, remXp) }
-        val newLvlMap = snap.profile.masterLevels.toMutableMap().apply { put(masterId, newLvl) }
-        val masterChallenges = com.example.model.TerraVentureCatalog.challenges.filter { it.masterId.id == masterId }
-        val allDone = masterChallenges.all { it.id in completedChallenges } && newLvl >= com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL
-        val newCompleted = if (allDone) (snap.profile.completedMasterIds + masterId).distinct() else snap.profile.completedMasterIds
-
+        val domainAfterChallenge = snap.profile.toDomain().copy(
+            completedMasterChallengeIds = completedChallenges,
+        )
+        val outcome = com.example.model.TerraVentureCatalog.applyMasterXp(
+            profile = domainAfterChallenge,
+            xpDelta = challenge.xpAward,
+            extraCompletedChallengeIds = completedChallenges,
+        )
         snap.copy(
             profile = snap.profile.copy(
                 completedMasterChallengeIds = completedChallenges,
-                masterXp = newXpMap,
-                masterLevels = newLvlMap,
-                completedMasterIds = newCompleted,
+                masterXp = outcome?.newXpMap ?: snap.profile.masterXp,
+                masterLevels = outcome?.newLevelsMap ?: snap.profile.masterLevels,
+                completedMasterIds = outcome?.newCompletedIds ?: snap.profile.completedMasterIds,
             ),
         ) to "Completed ${challenge.title}! +${challenge.xpAward} Master XP"
     }
@@ -1701,10 +1742,18 @@ class OfflineGameRepository(
         if (snap.profile.activeMasterId != masterId) {
             throw IllegalStateException("Only your currently committed Master's Focus Tree can be active.")
         }
+        val master = com.example.model.MasterId.fromIdOrNull(masterId)
+            ?: throw IllegalArgumentException("Unknown Master.")
+        val node = com.example.model.TerraVentureCatalog.findFocusNode(master, nodeId)
+            ?: throw IllegalArgumentException("Focus node not found.")
+        val currentLvl = (snap.profile.masterLevels[masterId] ?: 1L).toInt()
+        if (currentLvl < node.requiredLevel) {
+            throw IllegalStateException("Reach ${master.masterName} Level ${node.requiredLevel} to unlock ${node.title}.")
+        }
         val newNodes = snap.profile.activeMasterFocusNodes.toMutableMap().apply { put(masterId, nodeId) }
         snap.copy(
             profile = snap.profile.copy(activeMasterFocusNodes = newNodes),
-        ) to "Focus Tree Passive active."
+        ) to "${node.title} Focus Passive active!"
     }
 
     override suspend fun claimMasterReward(
@@ -2483,7 +2532,7 @@ class OfflineGameRepository(
             nextCombatStats["tower_hidden_zord_clears"] = (nextCombatStats["tower_hidden_zord_clears"] ?: 0L) + 1L
         }
 
-        val nextProfile = applyActivePassXp(
+        var nextProfile = applyActivePassXp(
             p.copy(
                 towerProgress = nextProgress,
                 claimedTowerMilestones = nextClaimedMilestones,
@@ -2500,6 +2549,15 @@ class OfflineGameRepository(
             ),
             rewards.passXp.toLong(),
         )
+        val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
+            (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
+        com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), towerMasterXp)?.let { mOut ->
+            nextProfile = nextProfile.copy(
+                masterLevels = mOut.newLevelsMap,
+                masterXp = mOut.newXpMap,
+                completedMasterIds = mOut.newCompletedIds,
+            )
+        }
         var nextRangers = snap.rangers
         if (!rewards.featuredShardRangerId.isNullOrBlank() && rewards.featuredShardAmount > 0) {
             nextRangers = updateOrAddRanger(nextRangers, rewards.featuredShardRangerId) {
@@ -3606,7 +3664,7 @@ class OfflineGameRepository(
             challengeProg["zord_ops_clears"] = (challengeProg["zord_ops_clears"] ?: 0L) + 1L
         }
 
-        val nextP = p.copy(
+        var nextP = p.copy(
             specOpsCrystals = p.specOpsCrystals + crystalsEarned,
             powerCoins = p.powerCoins + coinsEarned,
             zordAlloys = p.zordAlloys + alloysEarned,
@@ -3620,6 +3678,14 @@ class OfflineGameRepository(
             specOpsClaimedChallenges = claimedChallenges,
             specOpsShopPurchases = shopPurchases,
         )
+        val specOpsMasterXp = 120L + difficulty.ordinal * 40L
+        com.example.model.TerraVentureCatalog.applyMasterXp(nextP.toDomain(), specOpsMasterXp)?.let { mOut ->
+            nextP = nextP.copy(
+                masterLevels = mOut.newLevelsMap,
+                masterXp = mOut.newXpMap,
+                completedMasterIds = mOut.newCompletedIds,
+            )
+        }
         var nextRangers = snap.rangers
         var nextZords = snap.zords
         if (shardQty > 0L && op.rewardShardTargetId.isNotBlank()) {

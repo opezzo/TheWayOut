@@ -3,25 +3,34 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.InMemoryOfflineStorage
 import com.example.data.OfflineGameRepository
 import com.example.model.CampaignCatalog
+import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.GameCatalog
+import com.example.model.GemColor
+import com.example.model.MasterId
+import com.example.model.MaterialFarmingCatalog
 import com.example.model.ZordComponentCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
 import com.example.ui.hd2d.OverhaulPipelineCatalog
 import com.example.ui.screens.CommandScreen
+import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.RangerDetailScreen
 import com.example.ui.screens.RosterScreen
 import com.example.ui.screens.SpecialOpsTabContent
+import com.example.ui.screens.TerraVentureScreen
 import com.example.ui.screens.ZordOverhaulScreen
 import com.example.ui.screens.ZordOverhaulSection
 import com.example.ui.theme.RangerSagaTheme
@@ -109,11 +118,21 @@ class UiCleanupAndOrientationRobolectricTest {
         composeRule.onNodeWithTag("roster_sort_dropdown").assertTextContains("Sort: Name")
         composeRule.onNodeWithTag("roster_sort_power").assertDoesNotExist()
 
-        // Switch to Zords tab and confirm the unified sort/filter dropdown is present and pinned inventory banner is removed
+        // Switch to Zords tab and confirm the unified sort/filter dropdown is present, compact vertically, and pinned inventory banner is removed
         composeRule.onNodeWithTag("subtab_zords").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("zord_overhaul_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("zord_sort_dropdown").assertIsDisplayed()
+        composeRule.onNodeWithTag("zord_sort_dropdown").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("zord_filter_megazords_only").performClick()
+        composeRule.waitForIdle()
+        val zordDropdownNode = composeRule.onNodeWithTag("zord_sort_dropdown").fetchSemanticsNode()
+        val zordDropdownHeightDp = zordDropdownNode.size.height / composeRule.density.density
+        assertTrue(
+            "Zord sort/filter button should remain single-line compact (height=${zordDropdownHeightDp}dp)",
+            zordDropdownHeightDp in 44f..56f,
+        )
         composeRule.onNodeWithTag("zord_pinned_currency_bar").assertDoesNotExist()
         composeRule.onNodeWithTag("zord_inventory_toggle").assertDoesNotExist()
         composeRule.onNodeWithTag("zord_categorized_inventory_drawer").assertDoesNotExist()
@@ -246,6 +265,12 @@ class UiCleanupAndOrientationRobolectricTest {
             starCoinBadge.positionInRoot.x > shardBadge.positionInRoot.x &&
                 starNode.size.width >= shardBadge.size.width + starCoinBadge.size.width,
         )
+
+        // Animation selector strip on the main Ranger ID banner is removed while live sprite stays visible
+        composeRule.onNodeWithTag("ranger_detail_live_sprite_$unlockedRangerId").assertIsDisplayed()
+        listOf("idle", "selection", "weapon_attack", "signature_attack", "victory").forEach { key ->
+            composeRule.onNodeWithTag("ranger_anim_preview_$key").assertDoesNotExist()
+        }
     }
 
     @Test
@@ -325,5 +350,134 @@ class UiCleanupAndOrientationRobolectricTest {
         }
         assertEquals("Left upper quadrant should have no sword-tip pixels", 0, swordTipLeftCount)
         assertTrue("Right upper quadrant must contain forward Power Sword tip", swordTipRightCount > 100)
+    }
+
+    @Test
+    fun eventsTab_materialFarmsReflectCurrentMaterialsCurrenciesAndStandards() {
+        val data = buildTestDashboardData()
+
+        composeRule.setContent {
+            RangerSagaTheme {
+                EventsScreen(
+                    data = data,
+                    onLaunchMission = {},
+                    onClaimChapterChest = {},
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("events_screen_list")
+            .performScrollToNode(hasTestTag("color_crystal_trials_section"))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("color_crystal_trials_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("color_crystal_vault_strip").assertIsDisplayed()
+        ColorCrystalTrialCatalog.trialsForColor(GemColor.RED).forEach { trial ->
+            composeRule.onNodeWithTag("crystal_trial_card_${trial.id}", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("crystal_trial_rewards_${trial.id}", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("deploy_crystal_trial_${trial.id}", useUnmergedTree = true).assertExists()
+        }
+
+        composeRule.onNodeWithTag("events_screen_list")
+            .performScrollToNode(hasTestTag("material_farming_events_section"))
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("material_farming_events_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("material_farming_vault_strip").assertIsDisplayed()
+
+        MaterialFarmingCatalog.materialEvents.forEach { event ->
+            composeRule.onNodeWithTag("material_farm_card_${event.id}", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("material_farm_rewards_${event.id}", useUnmergedTree = true).assertExists()
+            composeRule.onNodeWithTag("deploy_material_farm_${event.id}", useUnmergedTree = true).assertExists()
+        }
+
+        // Legacy XAZord string should not appear on the Events tab
+        assertEquals(
+            0,
+            composeRule.onAllNodes(hasText("XAZord", substring = true, ignoreCase = true)).fetchSemanticsNodes().size,
+        )
+    }
+
+    @Test
+    fun terraVentureAndMasterRoom_reflectMaxLevel100MilestonesFocusTiersAndRewardGates() {
+        val base = buildTestDashboardData()
+        val data = base.copy(
+            profile = base.profile.copy(
+                activeMasterId = MasterId.MASTER_KAKU.id,
+                committedMasterIds = listOf(MasterId.MASTER_KAKU.id),
+                masterLevels = mapOf(MasterId.MASTER_KAKU.id to 45L),
+                masterXp = mapOf(MasterId.MASTER_KAKU.id to 50L),
+                activeMasterFocusNodes = mapOf(MasterId.MASTER_KAKU.id to "kaku_b0_n1"),
+            ),
+        )
+
+        composeRule.setContent {
+            RangerSagaTheme {
+                TerraVentureScreen(
+                    data = data,
+                    onCommitMaster = {},
+                    onCompleteChallenge = { _, _ -> },
+                    onSelectFocusNode = { _, _ -> },
+                    onClaimReward = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("terra_venture_screen").assertIsDisplayed()
+        assertTrue(
+            composeRule.onAllNodes(hasText("/100", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        assertEquals(
+            0,
+            composeRule.onAllNodes(hasText("/10", substring = true))
+                .fetchSemanticsNodes()
+                .count { node ->
+                    val texts = node.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }
+                    texts.any { it.text.contains("/10") && !it.text.contains("/100") }
+                },
+        )
+
+        // Check Reward Shop level gates (20/40 unlocked at Lv.45, 80 locked)
+        composeRule.onNodeWithTag("tv_tab_reward_shop").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv2_title").assertTextContains("CLAIM")
+        composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv4_weapon").assertTextContains("CLAIM")
+        composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv8_zord").assertTextContains("LOCKED")
+
+        // Return to Council and enter Master Kaku's Sanctuary Room
+        composeRule.onNodeWithTag("tv_tab_council").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("station_master_pin_master_kaku").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("master_room_master_kaku").assertIsDisplayed()
+        composeRule.onNodeWithTag("master_level_banner_master_kaku").assertTextContains("MASTER LEVEL 45/100", substring = true)
+
+        // Open Milestones dialog and verify 10..100 milestones
+        composeRule.onNodeWithTag("master_level_banner_master_kaku").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("master_milestones_dialog_master_kaku").assertIsDisplayed()
+        listOf(10, 20, 40, 60, 80, 100).forEach { lvl ->
+            composeRule.onNodeWithTag("master_milestones_list_master_kaku")
+                .performScrollToNode(hasTestTag("milestone_item_master_kaku_lv$lvl"))
+            composeRule.onNodeWithTag("milestone_item_master_kaku_lv$lvl", useUnmergedTree = true).assertExists()
+        }
+        composeRule.onNodeWithTag("btn_close_milestones_dialog").performClick()
+        composeRule.waitForIdle()
+
+        // Switch to Focus Tree and verify potency + tier badges
+        composeRule.onNodeWithTag("room_tab_focus_tree").performClick()
+        composeRule.waitForIdle()
+        assertTrue(
+            composeRule.onAllNodes(hasText("POTENCY 140%", substring = true)).fetchSemanticsNodes().isNotEmpty(),
+        )
+        composeRule.onNodeWithTag("focus_tree_list_master_kaku")
+            .performScrollToNode(hasTestTag("focus_node_kaku_b0_n2"))
+        composeRule.onNodeWithTag("focus_node_kaku_b0_n2").assertTextContains("LV.40+", substring = true)
+        composeRule.onNodeWithTag("focus_tree_list_master_kaku")
+            .performScrollToNode(hasTestTag("focus_node_kaku_b0_n3"))
+        composeRule.onNodeWithTag("focus_node_kaku_b0_n3").assertTextContains("LV.60+", substring = true)
     }
 }

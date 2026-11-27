@@ -329,7 +329,7 @@ private fun TerraVentureHeader(
                         text = when {
                             activeMaster == null -> "SELECT MENTOR"
                             isDone -> "100% COMPLETE"
-                            else -> "LV.${activeSnapshot?.currentLevel ?: 1}/10"
+                            else -> "LV.${activeSnapshot?.currentLevel ?: 1}/${TerraVentureCatalog.MAX_MASTER_LEVEL}"
                         },
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -419,7 +419,7 @@ private fun TerraVentureExteriorCouncilSection(
                     )
                     Text(
                         text = if (activeMaster != null && activeSnapshot != null) {
-                            "Lv.${activeSnapshot.currentLevel}/10 • ${activeSnapshot.completionPercent}% Complete • Tap any module to visit"
+                            "Lv.${activeSnapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL} • ${activeSnapshot.completionPercent}% Complete • Tap any module to visit"
                         } else {
                             "Tap any Master on Terra Venture to explore their chamber & commit."
                         },
@@ -768,7 +768,7 @@ private fun MasterRewardShopSection(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = "NO CURRENCY REQUIRED (${selectedMaster.masterName.uppercase()} • LV.${snapshot.currentLevel}/10): Rewards unlock automatically by Master Level and stay permanently owned.",
+                text = "NO CURRENCY REQUIRED (${selectedMaster.masterName.uppercase()} • LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Rewards unlock automatically by Master Level and stay permanently owned.",
                 fontSize = 8.8.sp,
                 color = ArcadeNeonCyan,
                 fontWeight = FontWeight.SemiBold,

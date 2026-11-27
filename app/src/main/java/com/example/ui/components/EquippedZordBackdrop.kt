@@ -98,6 +98,9 @@ fun EquippedZordBackdropAnimation(
         zordVisualFormFor(resolvedZordId, activeFormId)
     }
 
+    val hdZordPkg = remember(resolvedZordId, activeFormId) {
+        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(resolvedZordId, activeFormId)
+    }
     val transition = rememberInfiniteTransition(label = "equippedZordBackdrop_${resolvedZordId}_${activeFormId}")
     val idleWave by transition.animateFloat(
         initialValue = 0f,
@@ -107,6 +110,19 @@ fun EquippedZordBackdropAnimation(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "zordIdleWave",
+    )
+    val hdZordIdleMs = remember(hdZordPkg) {
+        hdZordPkg?.sequenceFor(com.example.ui.hd2d.anim.HdZordAnimState.IDLE_MECHANICAL)
+            ?.totalDurationMs?.coerceIn(900, 2200) ?: 1410
+    }
+    val hdZordPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = hdZordIdleMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "zordHdPhase",
     )
     val energySweep by transition.animateFloat(
         initialValue = 0f,
@@ -174,8 +190,9 @@ fun EquippedZordBackdropAnimation(
                 drawLine(gridColor.copy(alpha = 0.13f), Offset(topX, horizonY), Offset(botX, h), strokeWidth = 1f)
             }
 
-            // Live HD-2D Zord / Megazord sprite floating gently in the stage backdrop
-            val bobPx = sin(idleWave * PI).toFloat() * 4.dp.toPx()
+            // Live HD-2D Zord / Megazord sprite in stage backdrop (ground-pinned for HD sprite sheets)
+            val hasHdZord = hdZordPkg != null
+            val bobPx = if (hasHdZord) 0f else sin(idleWave * PI).toFloat() * 4.dp.toPx()
             val scaleFactor = (min(w, h) / 140f).coerceIn(0.65f, 2.35f) *
                 when (visualForm) {
                     ZordVisualForm.COMBINED_MEGAZORD -> 1.04f
@@ -191,11 +208,12 @@ fun EquippedZordBackdropAnimation(
                 accentColor = accentColor,
                 isHit = false,
                 isAttacking = false,
-                idleWave = idleWave,
+                idleWave = if (hasHdZord) hdZordPhase else idleWave,
                 scale = scaleFactor,
                 isStaggered = false,
                 isBracing = false,
                 formId = activeFormId,
+                hdZordAnimState = if (hasHdZord) com.example.ui.hd2d.anim.HdZordAnimState.IDLE_MECHANICAL else null,
             )
 
             // Rising pixel energy motes synced to Zord reactor color

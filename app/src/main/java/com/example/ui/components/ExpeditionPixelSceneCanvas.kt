@@ -77,6 +77,18 @@ fun ExpeditionPixelSceneCanvas(
     val deployedDef = remember(deployedRangerId) { deployedRangerId?.let { GameCatalog.getRanger(it) } }
     val deployedZordDef = remember(deployedZordId) { deployedZordId?.let { GameCatalog.getZord(it) } }
 
+    val featuredHasHd = remember(featuredRangerId) {
+        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(featuredRangerId, null) != null
+    }
+    val deployedHasHd = remember(deployedRangerId, deployedRangerSuitId) {
+        deployedRangerId != null &&
+            com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(deployedRangerId, deployedRangerSuitId) != null
+    }
+    val deployedZordHasHd = remember(deployedZordDef?.id) {
+        deployedZordDef != null &&
+            com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(deployedZordDef.id, "") != null
+    }
+
     val transition = rememberInfiniteTransition(label = "expedition_scene_$expeditionId")
     val scrollPhase by transition.animateFloat(
         initialValue = 0f,
@@ -95,6 +107,24 @@ fun ExpeditionPixelSceneCanvas(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "idle_wave",
+    )
+    val hdRangerLoopPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isReadyToClaim) 1200 else 980, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "hd_ranger_loop_phase",
+    )
+    val hdZordLoopPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isReadyToClaim) 1200 else if (isDeployed) 1110 else 1410, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "hd_zord_loop_phase",
     )
 
     Box(
@@ -197,7 +227,7 @@ fun ExpeditionPixelSceneCanvas(
             // 5. Featured Mission Ranger (Always present on left; leads patrol or co-operates when assisted)
             val featuredCenter = Offset(
                 x = if (isDeployed) w * 0.25f else w * 0.36f,
-                y = h * 0.67f - bob,
+                y = if (featuredHasHd) h * 0.67f else h * 0.67f - bob,
             )
             val featuredPose = when {
                 isReadyToClaim -> Hd2dRangerAnimPose.VICTORY
@@ -209,21 +239,31 @@ fun ExpeditionPixelSceneCanvas(
                 isDeployed -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
                 else -> com.example.ui.hd2d.RangerAnimCategory.IDLE
             }
+            val featuredHdState = if (featuredHasHd) {
+                when {
+                    isReadyToClaim -> com.example.ui.hd2d.anim.HdRangerAnimState.VICTORY
+                    isDeployed -> com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE
+                    else -> com.example.ui.hd2d.anim.HdRangerAnimState.STANDARD_IDLE
+                }
+            } else {
+                null
+            }
             drawHd2dRangerBattleSprite(
                 center = featuredCenter,
                 rangerId = featuredRangerId,
                 fallbackDef = featuredDef,
-                idleWave = idleWave,
+                idleWave = if (featuredHasHd) hdRangerLoopPhase else idleWave,
                 scale = spriteScale,
                 pose = featuredPose,
                 animCategory = featuredAnimCategory,
+                hdRangerAnimState = featuredHdState,
             )
 
             // 6. Player-Deployed Assisting Ranger (Side-by-side assisting, never replacing Featured Ranger)
             if (isDeployed && deployedRangerId != null) {
                 val deployedCenter = Offset(
                     x = if (deployedZordDef != null) w * 0.52f else w * 0.62f,
-                    y = h * 0.68f - (bob * 1.25f),
+                    y = if (deployedHasHd) h * 0.68f else h * 0.68f - (bob * 1.25f),
                 )
                 val deployedPose = when {
                     isReadyToClaim -> Hd2dRangerAnimPose.VICTORY
@@ -235,20 +275,32 @@ fun ExpeditionPixelSceneCanvas(
                     idleWave > 0.65f -> com.example.ui.hd2d.RangerAnimCategory.WEAPON_ATTACK
                     else -> com.example.ui.hd2d.RangerAnimCategory.MOVEMENT
                 }
+                val deployedHdState = if (deployedHasHd) {
+                    when {
+                        isReadyToClaim -> com.example.ui.hd2d.anim.HdRangerAnimState.VICTORY
+                        else -> com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE
+                    }
+                } else {
+                    null
+                }
                 drawHd2dRangerBattleSprite(
                     center = deployedCenter,
                     rangerId = deployedRangerId,
                     fallbackDef = deployedDef,
-                    idleWave = 1f - idleWave,
+                    idleWave = if (deployedHasHd) (hdRangerLoopPhase + 0.35f) % 1f else 1f - idleWave,
                     scale = spriteScale * 1.03f,
                     pose = deployedPose,
                     suitFormId = deployedRangerSuitId,
                     animCategory = deployedAnimCategory,
+                    hdRangerAnimState = deployedHdState,
                 )
 
                 // 7. Deployed Zord Pixel Unit + Partnership Resonance Link
                 if (deployedZordDef != null) {
-                    val zordCenter = Offset(x = w * 0.81f, y = h * 0.58f - (bob * 0.8f))
+                    val zordCenter = Offset(
+                        x = w * 0.81f,
+                        y = if (deployedZordHasHd) h * 0.58f else h * 0.58f - (bob * 0.8f),
+                    )
                     if (partnershipActive) {
                         // Golden resonance link between Player Ranger and Partner Zord
                         drawLine(
@@ -274,6 +326,15 @@ fun ExpeditionPixelSceneCanvas(
                             center = zordCenter,
                         )
                     }
+                    val hdZordState = if (deployedZordHasHd) {
+                        when {
+                            isReadyToClaim -> com.example.ui.hd2d.anim.HdZordAnimState.VICTORY
+                            isDeployed -> com.example.ui.hd2d.anim.HdZordAnimState.MOVEMENT_WALK
+                            else -> com.example.ui.hd2d.anim.HdZordAnimState.IDLE_MECHANICAL
+                        }
+                    } else {
+                        null
+                    }
                     drawHd2dZordSprite(
                         center = zordCenter,
                         zordId = deployedZordDef.id,
@@ -281,8 +342,9 @@ fun ExpeditionPixelSceneCanvas(
                         accentColor = deployedZordDef.accentColor,
                         isHit = false,
                         isAttacking = isReadyToClaim,
-                        idleWave = idleWave,
+                        idleWave = if (deployedZordHasHd) hdZordLoopPhase else idleWave,
                         scale = zordScale,
+                        hdZordAnimState = hdZordState,
                     )
                 }
             }

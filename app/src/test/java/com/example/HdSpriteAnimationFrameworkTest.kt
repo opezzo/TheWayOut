@@ -319,5 +319,130 @@ class HdSpriteAnimationFrameworkTest {
                 abilityName = "Dragonzord Fighting Mode Overdrive",
             ),
         )
+        assertEquals(
+            HdZordAnimState.TAIL_ATTACK,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isAttacking = true,
+                inCombat = true,
+                zordAttackType = null,
+                abilityName = "Tail Whip",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.BATTLE_STANCE,
+            HdSpriteAnimationRegistry.resolveZordState(
+                isHit = false,
+                isAttacking = false,
+                isBracing = true,
+                inCombat = true,
+                abilityName = "Harbor Scale Aegis",
+            ),
+        )
+        assertEquals(
+            HdZordAnimState.IDLE_MECHANICAL,
+            HdSpriteAnimationRegistry.resolveZordState(inCombat = false),
+        )
+        assertEquals(
+            HdZordAnimState.DEFEAT_SHUTDOWN,
+            HdSpriteAnimationRegistry.resolveZordState(isDefeat = true, inCombat = true),
+        )
+    }
+
+    @Test
+    fun combatPhaseRemapping_coversFullOneShotAttackAndHitFrameRangesWithoutCutoff() {
+        val atkStart = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = true,
+            isHit = false,
+            vfxProgress = 0.0f,
+            hdLoopPhase = 0.2f,
+            proceduralLoopPhase = 0.5f,
+            hasHdPackage = true,
+        )
+        val atkEnd = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = true,
+            isHit = false,
+            vfxProgress = 0.78f,
+            hdLoopPhase = 0.2f,
+            proceduralLoopPhase = 0.5f,
+            hasHdPackage = true,
+        )
+        assertEquals(0.0f, atkStart, 0.001f)
+        assertEquals(1.0f, atkEnd, 0.001f)
+
+        val ultSeq = HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.ULTIMATE_ABILITY)
+        val drillSeq = HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(HdZordAnimState.DRILL_ATTACK)
+        assertEquals(0, HdSpriteAnimController.sampleNormalized(ultSeq, atkStart).frameIndex)
+        assertEquals(ultSeq.frameCount - 1, HdSpriteAnimController.sampleNormalized(ultSeq, atkEnd).frameIndex)
+        assertEquals(0, HdSpriteAnimController.sampleNormalized(drillSeq, atkStart).frameIndex)
+        assertEquals(drillSeq.frameCount - 1, HdSpriteAnimController.sampleNormalized(drillSeq, atkEnd).frameIndex)
+
+        val hitStart = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = false,
+            isHit = true,
+            vfxProgress = 0.22f,
+            hdLoopPhase = 0.4f,
+            proceduralLoopPhase = 0.5f,
+            hasHdPackage = true,
+        )
+        val hitEnd = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = false,
+            isHit = true,
+            vfxProgress = 0.76f,
+            hdLoopPhase = 0.4f,
+            proceduralLoopPhase = 0.5f,
+            hasHdPackage = true,
+        )
+        assertEquals(0.0f, hitStart, 0.001f)
+        assertEquals(1.0f, hitEnd, 0.001f)
+
+        val rangerHitSeq = HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.HIT_REACTION)
+        val zordHitSeq = HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(HdZordAnimState.HIT_REACTION)
+        assertEquals(0, HdSpriteAnimController.sampleNormalized(rangerHitSeq, hitStart).frameIndex)
+        assertEquals(rangerHitSeq.frameCount - 1, HdSpriteAnimController.sampleNormalized(rangerHitSeq, hitEnd).frameIndex)
+        assertEquals(0, HdSpriteAnimController.sampleNormalized(zordHitSeq, hitStart).frameIndex)
+        assertEquals(zordHitSeq.frameCount - 1, HdSpriteAnimController.sampleNormalized(zordHitSeq, hitEnd).frameIndex)
+
+        // Looping HD idle wraps forward cleanly in [0, 1)
+        val wrappedIdle = HdSpriteAnimationRegistry.resolveCombatSpritePhase(
+            isAttacking = false,
+            isHit = false,
+            vfxProgress = 0.0f,
+            hdLoopPhase = 1.25f,
+            proceduralLoopPhase = 0.9f,
+            hasHdPackage = true,
+        )
+        assertEquals(0.25f, wrappedIdle, 0.001f)
+    }
+
+    @Test
+    fun combatPrewarmAtlasSets_stayWellUnderCacheBudget() {
+        val rangerCombatKeys = listOf(
+            HdRangerAnimState.BATTLE_IDLE.stateKey,
+            HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
+            HdRangerAnimState.WEAPON_ATTACK.stateKey,
+            HdRangerAnimState.UNIQUE_ABILITY.stateKey,
+            HdRangerAnimState.HIT_REACTION.stateKey,
+        )
+        val zordCombatKeys = listOf(
+            HdZordAnimState.BATTLE_STANCE.stateKey,
+            HdZordAnimState.DRILL_ATTACK.stateKey,
+            HdZordAnimState.TAIL_ATTACK.stateKey,
+            HdZordAnimState.BASIC_ATTACK.stateKey,
+            HdZordAnimState.HIT_REACTION.stateKey,
+        )
+        val rangerPrewarmBytes = rangerCombatKeys.sumOf {
+            HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(it).atlas.decodedBytesRgba8888
+        }
+        val zordPrewarmBytes = zordCombatKeys.sumOf {
+            HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(it).atlas.decodedBytesRgba8888
+        }
+        assertTrue(
+            "Ranger prewarm RAM ($rangerPrewarmBytes B) exceeds cache limit",
+            rangerPrewarmBytes <= HdSpriteAtlasStore.MAX_CACHE_BYTES / 2L,
+        )
+        assertTrue(
+            "Zord prewarm RAM ($zordPrewarmBytes B) exceeds cache limit",
+            zordPrewarmBytes <= HdSpriteAtlasStore.MAX_CACHE_BYTES / 2L,
+        )
     }
 }

@@ -1,6 +1,8 @@
 package com.example.combat
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -17,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +49,8 @@ import com.example.ui.hd2d.OptionBEnemyRenderer
 import com.example.ui.hd2d.OptionBSpriteBitmapCache
 import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.hd2d.RangerAnimationCatalog
+import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
+import com.example.ui.hd2d.anim.HdZordAnimState
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
 import com.example.ui.hd2d.drawHd2dZordSprite
@@ -440,6 +445,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            hdZordAnimState = hdZordAnimState,
         )
     }
 }
@@ -641,6 +647,12 @@ fun ZordArtPreview(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     remember(context) { com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context) }
+    val hdZordPkg = remember(zordId, formId) {
+        HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)
+    }
+    val hdIdleMs = remember(hdZordPkg) {
+        hdZordPkg?.sequenceFor(HdZordAnimState.IDLE_MECHANICAL)?.totalDurationMs?.coerceIn(900, 2200) ?: 1410
+    }
     val infinite = rememberInfiniteTransition(label = "zordPreview_$zordId")
     val idleWave by infinite.animateFloat(
         initialValue = 0f,
@@ -651,9 +663,21 @@ fun ZordArtPreview(
         ),
         label = "zordPreviewWave",
     )
+    val hdIdleWave by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(hdIdleMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "zordHdPreviewWave",
+    )
 
     val scope = rememberCoroutineScope()
     var flourishActive by remember(zordId, formId) { mutableStateOf(false) }
+    var flourishCycleIdx by remember(zordId, formId) { mutableIntStateOf(0) }
+    var activeHdFlourishState by remember(zordId, formId) { mutableStateOf<HdZordAnimState?>(null) }
+    val flourishAnim = remember(zordId, formId) { Animatable(0f) }
     val interactionSource = remember { MutableInteractionSource() }
 
     Canvas(
@@ -663,9 +687,32 @@ fun ZordArtPreview(
                 indication = null,
                 onClick = {
                     scope.launch {
-                        flourishActive = true
-                        delay(520)
-                        flourishActive = false
+                        if (hdZordPkg != null) {
+                            val cycle = listOf(
+                                HdZordAnimState.DRILL_ATTACK,
+                                HdZordAnimState.TAIL_ATTACK,
+                                HdZordAnimState.BASIC_ATTACK,
+                                HdZordAnimState.SPECIAL_ATTACK,
+                                HdZordAnimState.VICTORY,
+                            )
+                            val nextState = cycle[flourishCycleIdx % cycle.size]
+                            flourishCycleIdx++
+                            activeHdFlourishState = nextState
+                            flourishActive = true
+                            flourishAnim.snapTo(0f)
+                            val dur = hdZordPkg.sequenceFor(nextState).totalDurationMs
+                            flourishAnim.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = dur, easing = LinearEasing),
+                            )
+                            flourishActive = false
+                            activeHdFlourishState = null
+                        } else {
+                            activeHdFlourishState = null
+                            flourishActive = true
+                            delay(520)
+                            flourishActive = false
+                        }
                     }
                 },
             )
@@ -675,8 +722,8 @@ fun ZordArtPreview(
     ) {
         val w = size.width
         val h = size.height
-        val s = (min(w, h) / 172f).coerceIn(0.45f, 1.35f)
-        val center = Offset(w * 0.50f, h * 0.57f)
+        val s = (min(w, h) / 184f).coerceIn(0.45f, 3.2f)
+        val center = Offset(w * 0.50f, h * 0.55f)
 
         // Glowing hangar floor pad
         drawOval(
@@ -695,16 +742,27 @@ fun ZordArtPreview(
             style = Stroke(width = 2f * s),
         )
 
+        val resolvedWave = if (hdZordPkg != null) {
+            if (flourishActive) flourishAnim.value else hdIdleWave
+        } else {
+            idleWave
+        }
+        val resolvedHdState = if (hdZordPkg != null) {
+            activeHdFlourishState ?: HdZordAnimState.IDLE_MECHANICAL
+        } else {
+            null
+        }
         drawDetailedZordById(
             center = center,
             zordId = zordId,
             primaryColor = primaryColor,
             accentColor = accentColor,
             isHit = false,
-            isAttacking = flourishActive,
-            idleWave = idleWave,
+            isAttacking = flourishActive && activeHdFlourishState != HdZordAnimState.VICTORY,
+            idleWave = resolvedWave,
             scale = s,
             formId = formId,
+            hdZordAnimState = resolvedHdState,
         )
     }
 }
@@ -716,6 +774,7 @@ private fun DrawScope.drawGiantKaijuBoss(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdZordAnimState: HdZordAnimState? = null,
 ) {
     drawHd2dGiantBossSprite(
         center = center,
@@ -724,6 +783,7 @@ private fun DrawScope.drawGiantKaijuBoss(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        hdZordAnimState = hdZordAnimState,
     )
 }
 

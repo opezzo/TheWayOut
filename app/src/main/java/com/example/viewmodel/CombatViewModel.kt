@@ -87,6 +87,7 @@ import com.example.model.ZordMoveClassification
 import com.example.model.ZordMoveSlotRole
 import com.example.model.AdditiveStatModifiers
 import com.example.model.AdditiveStatPipeline
+import com.example.model.TerraVentureCatalog
 import com.example.model.CombatStats
 import com.example.model.DamageCategory
 import com.example.model.DamageFormulaEngine
@@ -569,6 +570,7 @@ class CombatViewModel : ViewModel() {
                     gridSlot = formationMap[id] ?: 0,
                     synergy = synergy,
                     suitFormId = profile.equippedSuits[id],
+                    profile = profile,
                 )
             }
 
@@ -719,6 +721,7 @@ class CombatViewModel : ViewModel() {
                 gridSlot = formationMap[id] ?: 0,
                 synergy = synergy,
                 suitFormId = profile.equippedSuits[id],
+                profile = profile,
             )
         }
         val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
@@ -850,6 +853,7 @@ class CombatViewModel : ViewModel() {
                 gridSlot = formationMap[id] ?: 0,
                 synergy = synergy,
                 suitFormId = profile.equippedSuits[id],
+                profile = profile,
             )
         }
         val (_, deployedTowerZordDef, zordPassive) = buildActiveZordDeployment(
@@ -933,6 +937,7 @@ class CombatViewModel : ViewModel() {
                     gridSlot = formationMap[id] ?: 0,
                     synergy = synergy,
                     suitFormId = profile.equippedSuits[id],
+                    profile = profile,
                 )
             }
 
@@ -2217,6 +2222,7 @@ class CombatViewModel : ViewModel() {
                     primaryColor = zordDef.color,
                     secondaryColor = zordDef.accentColor,
                     bannerTitle = "ZORD SUPPORT: ${zordDef.name}!",
+                    abilityName = zordDef.beamCannon.name,
                     damageNumbers = dmgMap,
                     isCrit = true,
                 ),
@@ -2503,6 +2509,7 @@ class CombatViewModel : ViewModel() {
                     primaryColor = zordUnit.primaryColor,
                     secondaryColor = zordUnit.accentColor,
                     bannerTitle = if (isFinisher) "MEGAZORD FINISHER: ${moveDef.name}!" else moveDef.name,
+                    abilityName = moveDef.name,
                     damageNumbers = if (isDefenseMove) emptyMap() else mapOf(boss.id to finalDmg),
                     isCrit = isFinisher || clashOutcome == ZordMatchupOutcome.ADVANTAGE,
                     archetype = zordUnit.archetypeProfile.primary,
@@ -3223,6 +3230,10 @@ class CombatViewModel : ViewModel() {
                         passXpEarned = (m.rewardPassXp * mult).roundToInt(),
                         alloysEarned = m.rewardAlloys,
                         coresEarned = m.rewardCores,
+                        gridCredsEarned = m.rewardGridCreds,
+                        materialXEarned = m.rewardMaterialX,
+                        materialYEarned = m.rewardMaterialY,
+                        materialZEarned = m.rewardMaterialZ,
                         playerXpEarned = 110,
                         shardTargetName = shardName,
                         shardAmount = m.rewardShardAmount,
@@ -3522,6 +3533,7 @@ class CombatViewModel : ViewModel() {
         gridSlot: Int = 0,
         synergy: SquadSynergySummary? = null,
         suitFormId: String? = null,
+        profile: PlayerProfile? = null,
     ): CombatUnit {
         val def = GameCatalog.getRanger(rangerId) ?: GameCatalog.rangers.first()
         val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
@@ -3530,6 +3542,11 @@ class CombatViewModel : ViewModel() {
         val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
         val weaponStats = SignatureWeaponCatalog.computeStats(SignatureWeaponCatalog.weaponFor(def.id), weaponRank)
         val mastery = RangerMasteryCatalog.evaluate(def.id, lvl)
+        val masterBonuses = if (isAlly && profile != null) {
+            TerraVentureCatalog.evaluateCombatBonuses(profile)
+        } else {
+            null
+        }
 
         // Single unified additive 9-stat calculation pipeline (1:1 parity with Ranger Detail UI)
         val computedStats = AdditiveStatPipeline.computeRangerStats(
@@ -3537,10 +3554,12 @@ class CombatViewModel : ViewModel() {
             owned = owned,
             synergy = synergy,
             suitFormId = suitFormId,
+            extraModifiers = masterBonuses?.statModifiers ?: AdditiveStatModifiers.ZERO,
         )
 
-        val startEp = (30 + weaponStats.startEpBonus + (synergy?.totalStartEpBonus ?: 0) + mastery.totalStartEpBonus).coerceIn(0, 100)
-        val critBonus = weaponStats.critBonusPercent + (synergy?.totalCritBonusPct ?: 0) + mastery.totalCritBonusPct
+        val maxEpCap = 100 + (masterBonuses?.maxEpBonus ?: 0)
+        val startEp = (30 + weaponStats.startEpBonus + (synergy?.totalStartEpBonus ?: 0) + mastery.totalStartEpBonus + (masterBonuses?.startEpBonus ?: 0)).coerceIn(0, maxEpCap)
+        val critBonus = weaponStats.critBonusPercent + (synergy?.totalCritBonusPct ?: 0) + mastery.totalCritBonusPct + (masterBonuses?.critBonusPct ?: 0)
         val openingStatuses = if (mastery.grantOpeningShield) {
             listOf(ActiveStatus(StatusEffectType.SHIELD, 2))
         } else {
@@ -3553,11 +3572,17 @@ class CombatViewModel : ViewModel() {
             weaponLevel = weaponRank,
             equippedIds = equippedEnhancements,
         )
+        val epCostReduce = masterBonuses?.epCostReduction ?: 0
         val enhancedMoves = def.moves.map { baseMove ->
-            WeaponOverhaulCatalog.applyEnhancementsToMove(
+            val weapMove = WeaponOverhaulCatalog.applyEnhancementsToMove(
                 move = baseMove,
                 equipped = equippedEnhancementDefs,
             )
+            if (epCostReduce > 0 && weapMove.epCost > 0) {
+                weapMove.copy(epCost = (weapMove.epCost - epCostReduce).coerceAtLeast(1))
+            } else {
+                weapMove
+            }
         }
         val ranks = enhancedMoves.indices.associateWith { slot ->
             MoveProgressionCatalog.moveRank(owned, slot)
@@ -3571,7 +3596,7 @@ class CombatViewModel : ViewModel() {
             hp = computedStats.hp,
             maxHp = computedStats.hp,
             ep = startEp,
-            maxEp = 100,
+            maxEp = maxEpCap,
             atk = computedStats.attack,
             def = computedStats.defense,
             spd = computedStats.speed,
@@ -3589,10 +3614,10 @@ class CombatViewModel : ViewModel() {
             unlockedStars = stars,
             critBonusPct = critBonus,
             season = def.season,
-            armorPiercePct = mastery.armorPiercePct,
+            armorPiercePct = mastery.armorPiercePct + (masterBonuses?.armorPiercePct ?: 0f),
             lifestealPct = mastery.lifestealPct,
             turnEpRegen = mastery.turnEpRegen,
-            bonusDamagePct = mastery.bonusDamagePct,
+            bonusDamagePct = mastery.bonusDamagePct + (masterBonuses?.comboDamageBonusPct ?: 0f),
             archetypeProfile = def.archetypeProfile,
             suitFormId = suitFormId,
             weaponLevel = weaponRank,

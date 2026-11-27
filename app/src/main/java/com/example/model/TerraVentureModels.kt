@@ -171,14 +171,23 @@ data class MasterFocusNodeDef(
     val id: String,
     val masterId: MasterId,
     val branchIndex: Int, // 0, 1, or 2
-    val tier: Int, // 1 (Intro), 2 (Milestone), 3 (Signature)
+    val tier: Int, // 1 (Novice Lv.1), 2 (Adept Lv.40), 3 (Signature Lv.60)
     val title: String,
     val passiveDescription: String,
     val statSummary: String,
     val isSignature: Boolean = false,
+    val requiredLevel: Int = requiredLevelForTier(tier),
 ) {
     val name: String get() = title
     val description: String get() = passiveDescription
+
+    companion object {
+        fun requiredLevelForTier(tier: Int): Int = when (tier) {
+            1 -> 1
+            2 -> 40
+            else -> 60
+        }
+    }
 }
 
 data class MasterFocusBranchDef(
@@ -223,19 +232,117 @@ data class MasterProgressSnapshot(
 ) {
     val currentLevel: Int get() = level
     val is100PercentComplete: Boolean get() = isCompleted
+    val isMaxLevel: Boolean get() = level >= TerraVentureCatalog.MAX_MASTER_LEVEL
     val currentLevelXp: Long get() = currentXp
-    val totalXp: Long get() = currentXp + (level - 1).coerceAtLeast(0) * 100L
+    val totalXp: Long get() = currentXp + (level - 1).coerceAtLeast(0) * TerraVentureCatalog.XP_PER_LEVEL
     val progressFractionToNextLevel: Float get() = progressFraction
+    val passiveScaleMultiplier: Float get() = TerraVentureCatalog.passiveScaleMultiplier(level)
 }
+
+data class MasterXpGainOutcome(
+    val masterId: String,
+    val xpAdded: Long,
+    val oldLevel: Int,
+    val newLevel: Int,
+    val remXp: Long,
+    val leveledUp: Boolean,
+    val completedNow: Boolean,
+    val newLevelsMap: Map<String, Long>,
+    val newXpMap: Map<String, Long>,
+    val newCompletedIds: List<String>,
+)
+
+data class MasterCombatPassiveBonuses(
+    val statModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
+    val critBonusPct: Int = 0,
+    val startEpBonus: Int = 0,
+    val maxEpBonus: Int = 0,
+    val epCostReduction: Int = 0,
+    val armorPiercePct: Float = 0f,
+    val comboDamageBonusPct: Float = 0f,
+    val roundHpRegenPct: Float = 0f,
+    val passiveScaleMultiplier: Float = 1.0f,
+)
 
 object TerraVentureCatalog {
 
-    const val MAX_MASTER_LEVEL = 10
+    const val MAX_MASTER_LEVEL = 100
     const val XP_PER_LEVEL = 100L
+    const val FOCUS_TIER_1_LEVEL = 1
+    const val FOCUS_TIER_2_LEVEL = 40
+    const val FOCUS_TIER_3_LEVEL = 60
 
     val masters: List<MasterId> get() = MasterId.entries
 
     fun getMaster(id: String): MasterId = MasterId.fromId(id)
+
+    fun passiveScaleMultiplier(level: Int): Float {
+        val clamped = level.coerceIn(0, MAX_MASTER_LEVEL)
+        return 1.0f + (clamped / 10) * 0.10f
+    }
+
+    fun passiveScalePercent(level: Int): Int =
+        (passiveScaleMultiplier(level) * 100f).toInt()
+
+    fun battleMasterXpReward(
+        isVictory: Boolean,
+        starsEarned: Int = 1,
+        difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+    ): Long {
+        if (!isVictory) return 0L
+        val starBonus = starsEarned.coerceIn(1, 3).toLong() * 25L
+        val diffBonus = when (difficulty) {
+            StoryDifficulty.NORMAL -> 0L
+            StoryDifficulty.HARD -> 25L
+            StoryDifficulty.EXPERT -> 50L
+            StoryDifficulty.NIGHTMARE -> 100L
+        }
+        return 75L + starBonus + diffBonus
+    }
+
+    fun findFocusNode(masterId: MasterId, nodeId: String): MasterFocusNodeDef? =
+        focusBranches[masterId].orEmpty().flatMap { it.nodes }.firstOrNull { it.id == nodeId }
+
+    fun applyMasterXp(
+        profile: PlayerProfile,
+        xpDelta: Long,
+        extraCompletedChallengeIds: List<String> = profile.completedMasterChallengeIds,
+    ): MasterXpGainOutcome? {
+        val activeId = profile.activeMasterId
+        if (activeId.isBlank() || MasterId.fromIdOrNull(activeId) == null) return null
+        if (xpDelta <= 0L && extraCompletedChallengeIds == profile.completedMasterChallengeIds) return null
+
+        val oldLvl = (profile.masterLevels[activeId] ?: 1L).toInt().coerceIn(1, MAX_MASTER_LEVEL)
+        val totalXpPool = if (oldLvl >= MAX_MASTER_LEVEL) 0L else (profile.masterXp[activeId] ?: 0L) + xpDelta.coerceAtLeast(0L)
+        val levelsGained = (totalXpPool / XP_PER_LEVEL).toInt()
+        val newLvl = (oldLvl + levelsGained).coerceAtMost(MAX_MASTER_LEVEL)
+        val remXp = if (newLvl >= MAX_MASTER_LEVEL) 0L else totalXpPool % XP_PER_LEVEL
+
+        val newXpMap = profile.masterXp.toMutableMap().apply { put(activeId, remXp) }
+        val newLvlMap = profile.masterLevels.toMutableMap().apply { put(activeId, newLvl.toLong()) }
+        val masterChallenges = challenges.filter { it.masterId.id == activeId }
+        val allDone = masterChallenges.isNotEmpty() &&
+            masterChallenges.all { it.id in extraCompletedChallengeIds } &&
+            newLvl >= MAX_MASTER_LEVEL
+        val newCompleted = if (allDone) {
+            (profile.completedMasterIds + activeId).distinct()
+        } else {
+            profile.completedMasterIds
+        }
+
+        return MasterXpGainOutcome(
+            masterId = activeId,
+            xpAdded = xpDelta.coerceAtLeast(0L),
+            oldLevel = oldLvl,
+            newLevel = newLvl,
+            remXp = remXp,
+            leveledUp = newLvl > oldLvl,
+            completedNow = allDone && activeId !in profile.completedMasterIds,
+            newLevelsMap = newLvlMap,
+            newXpMap = newXpMap,
+            newCompletedIds = newCompleted,
+        )
+    }
 
     fun computeSnapshot(
         profile: PlayerProfile,
@@ -251,7 +358,7 @@ object TerraVentureCatalog {
             title = "Way of the Tortoise Guard",
             description = "Absorb or mitigate 15 incoming attacks using Grid Shields, DEF buffs, or Vanguard positioning.",
             targetCount = 15,
-            xpAward = 60L,
+            xpAward = 250L,
             theme = "Defensive Mastery",
             evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L)).coerceAtLeast(0L).toInt() },
         ),
@@ -261,7 +368,7 @@ object TerraVentureCatalog {
             title = "Lotus Qi Harmony",
             description = "Achieve 5 battle victories with your complete squad surviving.",
             targetCount = 5,
-            xpAward = 70L,
+            xpAward = 300L,
             theme = "Tactical Survival",
             evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon.coerceAtMost(5L)).toInt() },
         ),
@@ -271,7 +378,7 @@ object TerraVentureCatalog {
             title = "Dojo Martial Kata",
             description = "Execute 20 basic martial palm and weapon strikes (0-EP Slot 0 actions) in combat.",
             targetCount = 20,
-            xpAward = 60L,
+            xpAward = 350L,
             theme = "Combat Fundamentals",
             evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + 12L).toInt() },
         ),
@@ -281,7 +388,7 @@ object TerraVentureCatalog {
             title = "Tectonic Carrier Resonance",
             description = "Deploy any Heavy or Carrier Megazord into combat 5 times.",
             targetCount = 5,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Zord Utilization",
             evaluateProgress = { (it.combatStats["zord_deploys"] ?: 3L).toInt() },
         ),
@@ -291,7 +398,7 @@ object TerraVentureCatalog {
             title = "Heavenly Armor Shatter",
             description = "Inflict Armor Break on enemy targets 8 times using martial or shield strikes.",
             targetCount = 8,
-            xpAward = 75L,
+            xpAward = 450L,
             theme = "Armor Penetration",
             evaluateProgress = { (it.combatStats["armor_breaks_applied"] ?: 6L).toInt() },
         ),
@@ -301,7 +408,7 @@ object TerraVentureCatalog {
             title = "Grandmaster Qi Enlightenment",
             description = "Win 12 battles in Campaign, Battle Tower, or Special Ops under Master Kaku's mentorship.",
             targetCount = 12,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
@@ -313,7 +420,7 @@ object TerraVentureCatalog {
             title = "Grid Relay Calibration",
             description = "Complete 8 Campaign missions across any season.",
             targetCount = 8,
-            xpAward = 60L,
+            xpAward = 250L,
             theme = "Grid Restoration",
             evaluateProgress = { it.completedMissions.toInt().coerceAtMost(8) },
         ),
@@ -323,7 +430,7 @@ object TerraVentureCatalog {
             title = "Eltarian Squad Synergy",
             description = "Deploy a formation featuring at least 3 Rangers sharing the same season or color class.",
             targetCount = 3,
-            xpAward = 70L,
+            xpAward = 300L,
             theme = "Team Composition",
             evaluateProgress = { 3 },
         ),
@@ -333,7 +440,7 @@ object TerraVentureCatalog {
             title = "Pair Attack Convergence",
             description = "Execute 6 Pair Combo Attacks in combat.",
             targetCount = 6,
-            xpAward = 80L,
+            xpAward = 350L,
             theme = "Combat Synergy",
             evaluateProgress = { 6 },
         ),
@@ -343,7 +450,7 @@ object TerraVentureCatalog {
             title = "Megazord Sequence Activation",
             description = "Unleash a Megazord Finisher 5 times.",
             targetCount = 5,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Zord Utilization",
             evaluateProgress = { 5 },
         ),
@@ -353,7 +460,7 @@ object TerraVentureCatalog {
             title = "Dark Citadel Defiance",
             description = "Reach Floor 10+ in any Battle Tower tier.",
             targetCount = 10,
-            xpAward = 85L,
+            xpAward = 450L,
             theme = "Tactical Mastery",
             evaluateProgress = { 10 },
         ),
@@ -363,7 +470,7 @@ object TerraVentureCatalog {
             title = "Guardian of Eltar",
             description = "Achieve 15 total combat victories under Zordon's mentorship.",
             targetCount = 15,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(15) },
         ),
@@ -375,7 +482,7 @@ object TerraVentureCatalog {
             title = "Earth Core Endurance",
             description = "Deploy a Vanguard or Sentinel Ranger in 8 battles.",
             targetCount = 8,
-            xpAward = 60L,
+            xpAward = 250L,
             theme = "Earth Fortitude",
             evaluateProgress = { 8 },
         ),
@@ -385,7 +492,7 @@ object TerraVentureCatalog {
             title = "Power Card Overcharge",
             description = "Accumulate 200 total Morphin EP across battles.",
             targetCount = 200,
-            xpAward = 70L,
+            xpAward = 300L,
             theme = "Energy Mastery",
             evaluateProgress = { 200 },
         ),
@@ -395,7 +502,7 @@ object TerraVentureCatalog {
             title = "Elemental Storm Conflux",
             description = "Inflict Burn, Stun, or Poison 10 times.",
             targetCount = 10,
-            xpAward = 80L,
+            xpAward = 350L,
             theme = "Elemental Attack",
             evaluateProgress = { 10 },
         ),
@@ -405,7 +512,7 @@ object TerraVentureCatalog {
             title = "Unyielding Groundion Bastion",
             description = "Win 5 battles with a team defense value above 400.",
             targetCount = 5,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Defensive Fortitude",
             evaluateProgress = { 5 },
         ),
@@ -415,7 +522,7 @@ object TerraVentureCatalog {
             title = "Prismatic Color Trials",
             description = "Complete 6 Color Crystal Trial runs.",
             targetCount = 6,
-            xpAward = 85L,
+            xpAward = 450L,
             theme = "Trial Mastery",
             evaluateProgress = { 6 },
         ),
@@ -425,7 +532,7 @@ object TerraVentureCatalog {
             title = "Earth's Last Line of Defense",
             description = "Achieve 12 battle victories under Gosei's guidance.",
             targetCount = 12,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
@@ -437,7 +544,7 @@ object TerraVentureCatalog {
             title = "Call of the Wild Zord",
             description = "Deploy an Animal-motif Zord in 8 combats.",
             targetCount = 8,
-            xpAward = 65L,
+            xpAward = 250L,
             theme = "Animal Symbiosis",
             evaluateProgress = { 8 },
         ),
@@ -447,7 +554,7 @@ object TerraVentureCatalog {
             title = "Sacred Spring Mending",
             description = "Restore 1500 total squad HP using healing and sanctuary abilities.",
             targetCount = 1500,
-            xpAward = 70L,
+            xpAward = 300L,
             theme = "Healing Harmony",
             evaluateProgress = { 1500 },
         ),
@@ -457,7 +564,7 @@ object TerraVentureCatalog {
             title = "Lunar Wolf Redemption",
             description = "Complete 5 battles featuring high-speed Infiltrator Rangers.",
             targetCount = 5,
-            xpAward = 75L,
+            xpAward = 350L,
             theme = "Lunar Agility",
             evaluateProgress = { 5 },
         ),
@@ -467,7 +574,7 @@ object TerraVentureCatalog {
             title = "Predazord Spear Awakening",
             description = "Perform 6 Zord Beam Cannon attacks.",
             targetCount = 6,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Zord Combat",
             evaluateProgress = { 6 },
         ),
@@ -477,7 +584,7 @@ object TerraVentureCatalog {
             title = "Animarium Song of Peace",
             description = "Cleanse status debuffs from squad members 6 times.",
             targetCount = 6,
-            xpAward = 85L,
+            xpAward = 450L,
             theme = "Status Purge",
             evaluateProgress = { 6 },
         ),
@@ -487,7 +594,7 @@ object TerraVentureCatalog {
             title = "Animarium Sovereign",
             description = "Win 12 battles under Princess Shayla's mentorship.",
             targetCount = 12,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
@@ -499,7 +606,7 @@ object TerraVentureCatalog {
             title = "Emergency Siren Protocol",
             description = "Complete 5 Expeditions or Special Ops deployments.",
             targetCount = 5,
-            xpAward = 65L,
+            xpAward = 250L,
             theme = "Tactical Dispatch",
             evaluateProgress = { 5 },
         ),
@@ -509,7 +616,7 @@ object TerraVentureCatalog {
             title = "Titanium Laser Discipline",
             description = "Deliver 25 Ranged strikes using blaster or laser weapons.",
             targetCount = 25,
-            xpAward = 70L,
+            xpAward = 300L,
             theme = "Ranged Firepower",
             evaluateProgress = { 25 },
         ),
@@ -519,7 +626,7 @@ object TerraVentureCatalog {
             title = "Sub-Surface Defense Grid",
             description = "Survive 3 boss encounters with zero Ranger casualties.",
             targetCount = 3,
-            xpAward = 80L,
+            xpAward = 350L,
             theme = "Crisis Resilience",
             evaluateProgress = { 3 },
         ),
@@ -529,7 +636,7 @@ object TerraVentureCatalog {
             title = "Max Solar Array Recharge",
             description = "Gain 150 total Ultimate Energy across battles.",
             targetCount = 150,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Solar Energy",
             evaluateProgress = { 150 },
         ),
@@ -539,7 +646,7 @@ object TerraVentureCatalog {
             title = "Rescue Armor Reinforcement",
             description = "Upgrade any Signature Weapon 3 times.",
             targetCount = 3,
-            xpAward = 85L,
+            xpAward = 450L,
             theme = "Arsenal Upgrades",
             evaluateProgress = { 3 },
         ),
@@ -549,7 +656,7 @@ object TerraVentureCatalog {
             title = "Mariner Bay Vanguard",
             description = "Win 12 battles under Captain Mitchell's command.",
             targetCount = 12,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
@@ -561,7 +668,7 @@ object TerraVentureCatalog {
             title = "Chamber of Questions",
             description = "Consult Alpha 5 Tactical Guide 3 times.",
             targetCount = 3,
-            xpAward = 60L,
+            xpAward = 250L,
             theme = "Tactical Wisdom",
             evaluateProgress = { 3 },
         ),
@@ -571,7 +678,7 @@ object TerraVentureCatalog {
             title = "Purity of Purpose",
             description = "Win 4 battles without using more than 30 total Morphin EP per combat.",
             targetCount = 4,
-            xpAward = 75L,
+            xpAward = 300L,
             theme = "EP Efficiency",
             evaluateProgress = { 4 },
         ),
@@ -581,7 +688,7 @@ object TerraVentureCatalog {
             title = "Solaris Golden Horizon",
             description = "Deploy a Gold or Mystic Ranger in 6 battles.",
             targetCount = 6,
-            xpAward = 75L,
+            xpAward = 350L,
             theme = "Solar Conflux",
             evaluateProgress = { 6 },
         ),
@@ -591,7 +698,7 @@ object TerraVentureCatalog {
             title = "Solar Streak Trans-Warp",
             description = "Perform 8 High-Speed attacks or Evasion Up actions.",
             targetCount = 8,
-            xpAward = 80L,
+            xpAward = 400L,
             theme = "Velocity Focus",
             evaluateProgress = { 8 },
         ),
@@ -601,7 +708,7 @@ object TerraVentureCatalog {
             title = "Inquiris Mind Mirror",
             description = "Exploit enemy elemental or archetype weaknesses 10 times.",
             targetCount = 10,
-            xpAward = 85L,
+            xpAward = 450L,
             theme = "Weakness Analysis",
             evaluateProgress = { 10 },
         ),
@@ -611,7 +718,7 @@ object TerraVentureCatalog {
             title = "Voice of the Cosmos",
             description = "Win 12 battles under Dimitria's guidance.",
             targetCount = 12,
-            xpAward = 100L,
+            xpAward = 750L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
@@ -826,36 +933,36 @@ object TerraVentureCatalog {
             MasterRewardItemDef(
                 id = "kaku_rew_lv2_title",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 2,
+                requiredLevel = 20,
                 title = "Title: Disciple of Qi",
-                subtitle = "Earned at Master Kaku Level 2.",
+                subtitle = "Earned at Master Kaku Level 20.",
                 category = MasterRewardCategory.TITLE,
                 targetId = "title_disciple_qi",
             ),
             MasterRewardItemDef(
                 id = "kaku_rew_lv4_weapon",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 4,
+                requiredLevel = 40,
                 title = "Hermes Shield Weapon Blueprint",
-                subtitle = "Sacred vanguard shield worn on the left forearm. Includes weapon-specific active move Hermes Aegis Deflection.",
+                subtitle = "Earned at Level 40. Sacred vanguard shield worn on the left forearm with Hermes Aegis Deflection.",
                 category = MasterRewardCategory.WEAPON,
                 targetId = "wpn_turtle_hermes",
             ),
             MasterRewardItemDef(
                 id = "kaku_rew_lv6_insignia",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 6,
+                requiredLevel = 60,
                 title = "Master Kaku Lotus Insignia & Archives",
-                subtitle = "Exclusive Master profile emblem and unlocked dojo dialogue lore.",
+                subtitle = "Earned at Level 60. Exclusive Master profile emblem and unlocked dojo dialogue lore.",
                 category = MasterRewardCategory.INSIGNIA,
                 targetId = "insignia_kaku_lotus",
             ),
             MasterRewardItemDef(
                 id = "kaku_rew_lv8_zord",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 8,
+                requiredLevel = 80,
                 title = "Exclusive Zord: Tor the Shuttle Zord",
-                subtitle = "Heavy emerald-and-gold turtle carrier mecha with dual deck cannons and full Zord progression.",
+                subtitle = "Earned at Level 80. Heavy emerald-and-gold turtle carrier mecha with dual deck cannons and full Zord progression.",
                 category = MasterRewardCategory.EXCLUSIVE_ZORD,
                 isExclusiveZord = true,
                 targetId = "zord_tor_shuttle",
@@ -863,9 +970,9 @@ object TerraVentureCatalog {
             MasterRewardItemDef(
                 id = "kaku_rew_lv10_ranger",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 10,
+                requiredLevel = 100,
                 title = "Exclusive Ranger: Original Turtle Ranger",
-                subtitle = "Original Master-exclusive Ranger paired with Tor and Hermes. Features full 3-move combat kit and White Ranger suit lineage.",
+                subtitle = "Earned at Level 100. Original Master-exclusive Ranger paired with Tor and Hermes. Features full 3-move combat kit.",
                 category = MasterRewardCategory.EXCLUSIVE_RANGER,
                 isExclusiveRanger = true,
                 targetId = "ranger_turtle",
@@ -873,9 +980,9 @@ object TerraVentureCatalog {
             MasterRewardItemDef(
                 id = "kaku_rew_legacy_capstone",
                 masterId = MasterId.MASTER_KAKU,
-                requiredLevel = 10,
+                requiredLevel = 100,
                 title = "Master Kaku 100% Qi Legacy Capstone",
-                subtitle = "Permanently retained legacy reward for 100% completion: Account Title 'Grandmaster of the Morphin Turtle' + permanent +3% global squad armor.",
+                subtitle = "Permanently retained legacy reward for Level 100 + all challenges: Account Title 'Grandmaster of the Morphin Turtle' + permanent +3% global squad armor.",
                 category = MasterRewardCategory.LEGACY,
                 isLegacy = true,
                 targetId = "legacy_master_kaku",
@@ -884,46 +991,121 @@ object TerraVentureCatalog {
 
         // Previewable rewards for other Masters (clearly showing proposed status where applicable)
         MasterId.ZORDON to listOf(
-            MasterRewardItemDef("zordon_rew_lv2", MasterId.ZORDON, 2, "Title: Eltar Initiate", "Level 2 Reward.", MasterRewardCategory.TITLE, targetId = "title_eltar_initiate"),
-            MasterRewardItemDef("zordon_rew_lv4", MasterId.ZORDON, 4, "Astro Blaster Alternate Blueprint", "Level 4 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_astro_alt"),
-            MasterRewardItemDef("zordon_rew_lv6", MasterId.ZORDON, 6, "Zordon's Wisdom Insignia", "Level 6 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_zordon"),
-            MasterRewardItemDef("zordon_rew_lv8", MasterId.ZORDON, 8, "Exclusive Zord: Artillatron (Proposed)", "Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_artillatron"),
-            MasterRewardItemDef("zordon_rew_lv10", MasterId.ZORDON, 10, "Exclusive Ranger: Phantom Ranger (Proposed)", "Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_phantom"),
-            MasterRewardItemDef("zordon_rew_legacy", MasterId.ZORDON, 10, "Zordon 100% Morphin Legacy Capstone", "Permanent +3% Squad Combo DMG & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_zordon"),
+            MasterRewardItemDef("zordon_rew_lv2", MasterId.ZORDON, 20, "Title: Eltar Initiate", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_eltar_initiate"),
+            MasterRewardItemDef("zordon_rew_lv4", MasterId.ZORDON, 40, "Astro Blaster Alternate Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_astro_alt"),
+            MasterRewardItemDef("zordon_rew_lv6", MasterId.ZORDON, 60, "Zordon's Wisdom Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_zordon"),
+            MasterRewardItemDef("zordon_rew_lv8", MasterId.ZORDON, 80, "Exclusive Zord: Artillatron (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_artillatron"),
+            MasterRewardItemDef("zordon_rew_lv10", MasterId.ZORDON, 100, "Exclusive Ranger: Phantom Ranger (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_phantom"),
+            MasterRewardItemDef("zordon_rew_legacy", MasterId.ZORDON, 100, "Zordon 100% Morphin Legacy Capstone", "Permanent +3% Squad Combo DMG & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_zordon"),
         ),
         MasterId.GOSEI to listOf(
-            MasterRewardItemDef("gosei_rew_lv2", MasterId.GOSEI, 2, "Title: Earth Defender", "Level 2 Reward.", MasterRewardCategory.TITLE, targetId = "title_earth_defender"),
-            MasterRewardItemDef("gosei_rew_lv4", MasterId.GOSEI, 4, "Gosei Great Saber Blueprint", "Level 4 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_gosei_saber"),
-            MasterRewardItemDef("gosei_rew_lv6", MasterId.GOSEI, 6, "Guardian Head Insignia", "Level 6 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_gosei"),
-            MasterRewardItemDef("gosei_rew_lv8", MasterId.GOSEI, 8, "Exclusive Zord: Groundion (Proposed)", "Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_groundion"),
-            MasterRewardItemDef("gosei_rew_lv10", MasterId.GOSEI, 10, "Exclusive Ranger: Gosei Knight (Proposed)", "Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_gosei_knight"),
-            MasterRewardItemDef("gosei_rew_legacy", MasterId.GOSEI, 10, "Gosei 100% Earth Legacy Capstone", "Permanent +3% Squad DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_gosei"),
+            MasterRewardItemDef("gosei_rew_lv2", MasterId.GOSEI, 20, "Title: Earth Defender", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_earth_defender"),
+            MasterRewardItemDef("gosei_rew_lv4", MasterId.GOSEI, 40, "Gosei Great Saber Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_gosei_saber"),
+            MasterRewardItemDef("gosei_rew_lv6", MasterId.GOSEI, 60, "Guardian Head Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_gosei"),
+            MasterRewardItemDef("gosei_rew_lv8", MasterId.GOSEI, 80, "Exclusive Zord: Groundion (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_groundion"),
+            MasterRewardItemDef("gosei_rew_lv10", MasterId.GOSEI, 100, "Exclusive Ranger: Gosei Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_gosei_knight"),
+            MasterRewardItemDef("gosei_rew_legacy", MasterId.GOSEI, 100, "Gosei 100% Earth Legacy Capstone", "Permanent +3% Squad DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_gosei"),
         ),
         MasterId.PRINCESS_SHAYLA to listOf(
-            MasterRewardItemDef("shayla_rew_lv2", MasterId.PRINCESS_SHAYLA, 2, "Title: Animarium Guardian", "Level 2 Reward.", MasterRewardCategory.TITLE, targetId = "title_animarium_guardian"),
-            MasterRewardItemDef("shayla_rew_lv4", MasterId.PRINCESS_SHAYLA, 4, "Lunar Cue Weapon Blueprint", "Level 4 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_lunar_cue"),
-            MasterRewardItemDef("shayla_rew_lv6", MasterId.PRINCESS_SHAYLA, 6, "Sacred Spring Insignia", "Level 6 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_shayla"),
-            MasterRewardItemDef("shayla_rew_lv8", MasterId.PRINCESS_SHAYLA, 8, "Exclusive Zord: Predazord (Proposed)", "Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_predazord"),
-            MasterRewardItemDef("shayla_rew_lv10", MasterId.PRINCESS_SHAYLA, 10, "Exclusive Ranger: Lunar Wolf (Proposed)", "Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_lunar_wolf"),
-            MasterRewardItemDef("shayla_rew_legacy", MasterId.PRINCESS_SHAYLA, 10, "Shayla 100% Wild Legacy Capstone", "Permanent +3% Squad HP & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_shayla"),
+            MasterRewardItemDef("shayla_rew_lv2", MasterId.PRINCESS_SHAYLA, 20, "Title: Animarium Guardian", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_animarium_guardian"),
+            MasterRewardItemDef("shayla_rew_lv4", MasterId.PRINCESS_SHAYLA, 40, "Lunar Cue Weapon Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_lunar_cue"),
+            MasterRewardItemDef("shayla_rew_lv6", MasterId.PRINCESS_SHAYLA, 60, "Sacred Spring Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_shayla"),
+            MasterRewardItemDef("shayla_rew_lv8", MasterId.PRINCESS_SHAYLA, 80, "Exclusive Zord: Predazord (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_predazord"),
+            MasterRewardItemDef("shayla_rew_lv10", MasterId.PRINCESS_SHAYLA, 100, "Exclusive Ranger: Lunar Wolf (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_lunar_wolf"),
+            MasterRewardItemDef("shayla_rew_legacy", MasterId.PRINCESS_SHAYLA, 100, "Shayla 100% Wild Legacy Capstone", "Permanent +3% Squad HP & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_shayla"),
         ),
         MasterId.CAPTAIN_MITCHELL to listOf(
-            MasterRewardItemDef("mitchell_rew_lv2", MasterId.CAPTAIN_MITCHELL, 2, "Title: Lightspeed Specialist", "Level 2 Reward.", MasterRewardCategory.TITLE, targetId = "title_lightspeed_specialist"),
-            MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 4, "Titanium Laser Alternate Blueprint", "Level 4 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
-            MasterRewardItemDef("mitchell_rew_lv6", MasterId.CAPTAIN_MITCHELL, 6, "Aquabase Siren Insignia", "Level 6 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_mitchell"),
-            MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 8, "Exclusive Zord: Max Solarzord (Proposed)", "Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
-            MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 10, "Exclusive Ranger: Titanium Ranger (Proposed)", "Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
-            MasterRewardItemDef("mitchell_rew_legacy", MasterId.CAPTAIN_MITCHELL, 10, "Mitchell 100% Rescue Legacy Capstone", "Permanent +3% Squad Ranged DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_mitchell"),
+            MasterRewardItemDef("mitchell_rew_lv2", MasterId.CAPTAIN_MITCHELL, 20, "Title: Lightspeed Specialist", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_lightspeed_specialist"),
+            MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 40, "Titanium Laser Alternate Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
+            MasterRewardItemDef("mitchell_rew_lv6", MasterId.CAPTAIN_MITCHELL, 60, "Aquabase Siren Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_mitchell"),
+            MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 80, "Exclusive Zord: Max Solarzord (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
+            MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 100, "Exclusive Ranger: Titanium Ranger (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
+            MasterRewardItemDef("mitchell_rew_legacy", MasterId.CAPTAIN_MITCHELL, 100, "Mitchell 100% Rescue Legacy Capstone", "Permanent +3% Squad Ranged DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_mitchell"),
         ),
         MasterId.DIMITRIA to listOf(
-            MasterRewardItemDef("dimitria_rew_lv2", MasterId.DIMITRIA, 2, "Title: Inquiris Seeker", "Level 2 Reward.", MasterRewardCategory.TITLE, targetId = "title_inquiris_seeker"),
-            MasterRewardItemDef("dimitria_rew_lv4", MasterId.DIMITRIA, 4, "Solar Streak Conductor Blueprint", "Level 4 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_solar_conductor"),
-            MasterRewardItemDef("dimitria_rew_lv6", MasterId.DIMITRIA, 6, "Crystalline Oracle Insignia", "Level 6 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_dimitria"),
-            MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 8, "Exclusive Zord: Solar Streak (Proposed)", "Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solar_streak"),
-            MasterRewardItemDef("dimitria_rew_lv10", MasterId.DIMITRIA, 10, "Exclusive Ranger: Solaris Knight (Proposed)", "Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "mystic_gold"),
-            MasterRewardItemDef("dimitria_rew_legacy", MasterId.DIMITRIA, 10, "Dimitria 100% Oracle Legacy Capstone", "Permanent -2 Squad EP Cost & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_dimitria"),
+            MasterRewardItemDef("dimitria_rew_lv2", MasterId.DIMITRIA, 20, "Title: Inquiris Seeker", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_inquiris_seeker"),
+            MasterRewardItemDef("dimitria_rew_lv4", MasterId.DIMITRIA, 40, "Solar Streak Conductor Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_solar_conductor"),
+            MasterRewardItemDef("dimitria_rew_lv6", MasterId.DIMITRIA, 60, "Crystalline Oracle Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_dimitria"),
+            MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 80, "Exclusive Zord: Solar Streak (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solar_streak"),
+            MasterRewardItemDef("dimitria_rew_lv10", MasterId.DIMITRIA, 100, "Exclusive Ranger: Solaris Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "mystic_gold"),
+            MasterRewardItemDef("dimitria_rew_legacy", MasterId.DIMITRIA, 100, "Dimitria 100% Oracle Legacy Capstone", "Permanent -2 Squad EP Cost & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_dimitria"),
         ),
     )
+
+    fun evaluateCombatBonuses(profile: PlayerProfile): MasterCombatPassiveBonuses {
+        var mods = AdditiveStatModifiers.ZERO
+        var critBonus = 0
+        var startEp = 0
+        var maxEp = 0
+        var epCostReduction = 0
+        var armorPierce = 0f
+        var comboDamage = 0f
+        var roundRegen = 0f
+
+        // 1. Permanent Legacy Capstones from 100% Completed Masters
+        profile.completedMasterIds.forEach { masterKey ->
+            when (MasterId.fromIdOrNull(masterKey)) {
+                MasterId.MASTER_KAKU -> {
+                    mods += AdditiveStatModifiers(defensePct = 0.03f, rangedDefensePct = 0.03f, specialDefensePct = 0.03f)
+                }
+                MasterId.ZORDON -> comboDamage += 0.03f
+                MasterId.GOSEI -> mods += AdditiveStatModifiers(defensePct = 0.03f)
+                MasterId.PRINCESS_SHAYLA -> mods += AdditiveStatModifiers(hpPct = 0.03f)
+                MasterId.CAPTAIN_MITCHELL -> mods += AdditiveStatModifiers(rangedDefensePct = 0.03f)
+                MasterId.DIMITRIA -> epCostReduction += 2
+                null -> Unit
+            }
+        }
+
+        // 2. Active Committed Master's Selected Focus Tree Passive (scaled 1.0x..2.0x across Levels 1..100)
+        val activeMaster = MasterId.fromIdOrNull(profile.activeMasterId)
+        val activeLevel = if (activeMaster != null) {
+            (profile.masterLevels[activeMaster.id] ?: 1L).toInt().coerceIn(1, MAX_MASTER_LEVEL)
+        } else {
+            0
+        }
+        val scale = passiveScaleMultiplier(activeLevel)
+        if (activeMaster != null) {
+            val nodeId = profile.activeMasterFocusNodes[activeMaster.id].orEmpty()
+            val node = findFocusNode(activeMaster, nodeId)
+            if (node != null && activeLevel >= node.requiredLevel) {
+                when (node.id) {
+                    "kaku_b0_n1" -> mods += AdditiveStatModifiers(defensePct = 0.08f * scale)
+                    "kaku_b2_n1" -> mods += AdditiveStatModifiers(hpPct = 0.10f * scale)
+                    "kaku_b2_n3" -> roundRegen += 0.06f * scale
+                    "zordon_b0_n1" -> comboDamage += 0.12f * scale
+                    "zordon_b0_n2" -> startEp += (5f * scale).toInt()
+                    "zordon_b1_n1" -> mods += AdditiveStatModifiers(accuracyFlat = (6f * scale).toInt())
+                    "gosei_b0_n1" -> mods += AdditiveStatModifiers(defensePct = 0.08f * scale)
+                    "gosei_b1_n2" -> mods += AdditiveStatModifiers(speedFlat = (6f * scale).toInt())
+                    "gosei_b2_n2" -> maxEp += (20f * scale).toInt()
+                    "shayla_b0_n1" -> mods += AdditiveStatModifiers(attackPct = 0.06f * scale, rangedAttackPct = 0.06f * scale, specialAttackPct = 0.06f * scale)
+                    "shayla_b0_n3" -> critBonus += (8f * scale).toInt()
+                    "shayla_b1_n1" -> roundRegen += 0.03f * scale
+                    "shayla_b2_n2" -> armorPierce += 0.10f * scale
+                    "mitchell_b0_n1" -> mods += AdditiveStatModifiers(rangedDefensePct = 0.12f * scale)
+                    "mitchell_b1_n1" -> mods += AdditiveStatModifiers(speedFlat = (8f * scale).toInt())
+                    "mitchell_b2_n1" -> mods += AdditiveStatModifiers(rangedAttackPct = 0.08f * scale)
+                    "dimitria_b0_n1" -> epCostReduction += (2f * scale).toInt()
+                    "dimitria_b1_n1" -> mods += AdditiveStatModifiers(specialDefensePct = 0.10f * scale)
+                    "dimitria_b2_n1" -> critBonus += (6f * scale).toInt()
+                    "dimitria_b2_n2" -> mods += AdditiveStatModifiers(speedFlat = (7f * scale).toInt())
+                }
+            }
+        }
+
+        return MasterCombatPassiveBonuses(
+            statModifiers = mods,
+            critBonusPct = critBonus,
+            startEpBonus = startEp,
+            maxEpBonus = maxEp,
+            epCostReduction = epCostReduction,
+            armorPiercePct = armorPierce,
+            comboDamageBonusPct = comboDamage,
+            roundHpRegenPct = roundRegen,
+            passiveScaleMultiplier = scale,
+        )
+    }
 
     fun computeSnapshot(
         masterId: MasterId,
@@ -937,7 +1119,11 @@ object TerraVentureCatalog {
         val lvl = (profile.masterLevels[masterId.id] ?: if (hasStarted) 1L else 0L)
             .toInt()
             .coerceIn(0, MAX_MASTER_LEVEL)
-        val xp = profile.masterXp[masterId.id] ?: 0L
+        val xp = if (lvl >= MAX_MASTER_LEVEL) {
+            0L
+        } else {
+            (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, XP_PER_LEVEL - 1L)
+        }
         val masterChallenges = challenges.filter { it.masterId == masterId }
         val completedChallenges = masterChallenges.count {
             it.id in profile.completedMasterChallengeIds
@@ -967,7 +1153,7 @@ object TerraVentureCatalog {
             level = lvl,
             currentXp = xp,
             xpForNextLevel = XP_PER_LEVEL,
-            progressFraction = (xp.toFloat() / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f),
+            progressFraction = if (lvl >= MAX_MASTER_LEVEL) 1f else (xp.toFloat() / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f),
             completedChallengesCount = completedChallenges,
             totalChallengesCount = masterChallenges.size,
             completionPercent = completionPercent,

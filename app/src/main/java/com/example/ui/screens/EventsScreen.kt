@@ -64,6 +64,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
@@ -71,13 +72,21 @@ import androidx.compose.material.icons.filled.StarBorder
 import com.example.R
 import com.example.combat.ZordArtPreview
 import com.example.model.GameCatalog
+import com.example.model.MaterialFarmType
 import com.example.model.MaterialFarmingCatalog
 import com.example.model.MaterialFarmingEventDef
 import com.example.model.MissionDef
 import com.example.model.PlayerProfile
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.ZordEventCampaignDef
+import com.example.model.ZordMaterialCatalog
+import com.example.model.ZordMaterialId
+import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.UniversalMaterialBannerFlow
 import com.example.ui.state.ColorCrystalTrialsUiTempState
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -87,6 +96,7 @@ import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.SuccessGreen
@@ -163,7 +173,7 @@ fun EventsScreen(
             )
         }
 
-        // 5. Dedicated Material Farming Events (Power Coins, Upgrade Cores, XAZord Crystals, Morphin Supply)
+        // 5. Dedicated Material Farming Events (Power Coins, Upgrade Cores, X-A Alloys, Zord Mat X/Y/Z, Morphin Supply, Grid Creds)
         item(key = "material_farming_events_section") {
             MaterialFarmingEventsSection(
                 profile = data.profile,
@@ -362,11 +372,102 @@ private fun EventsHubHeroBanner(
     }
 }
 
+private data class MaterialFarmRewardEntry(
+    val kind: CanonicalResourceKind,
+    val amount: Int,
+    val ownedBalance: Long,
+)
+
+private fun MaterialFarmType.canonicalKind(): CanonicalResourceKind = when (this) {
+    MaterialFarmType.POWER_COINS -> CanonicalResourceKind.POWER_COINS
+    MaterialFarmType.UPGRADE_CORES -> CanonicalResourceKind.UPGRADE_CORES
+    MaterialFarmType.ZORD_ALLOY_XA -> CanonicalResourceKind.ZORD_ALLOY_XA
+    MaterialFarmType.ZORD_MATERIALS -> CanonicalResourceKind.ZORD_MAT_X
+    MaterialFarmType.MORPHIN_SUPPLY -> CanonicalResourceKind.MORPHIN_CRYSTALS
+    MaterialFarmType.GRID_CREDS -> CanonicalResourceKind.GRID_CREDS
+}
+
+private fun buildMaterialFarmRewards(
+    mission: MissionDef,
+    profile: PlayerProfile,
+): List<MaterialFarmRewardEntry> = buildList {
+    if (mission.rewardCoins > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.POWER_COINS, mission.rewardCoins, profile.powerCoins))
+    }
+    if (mission.rewardCores > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.UPGRADE_CORES, mission.rewardCores, profile.upgradeCores))
+    }
+    if (mission.rewardAlloys > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.ZORD_ALLOY_XA, mission.rewardAlloys, profile.zordAlloys))
+    }
+    if (mission.rewardMaterialX > 0) {
+        add(
+            MaterialFarmRewardEntry(
+                CanonicalResourceKind.ZORD_MAT_X,
+                mission.rewardMaterialX,
+                ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.X),
+            ),
+        )
+    }
+    if (mission.rewardMaterialY > 0) {
+        add(
+            MaterialFarmRewardEntry(
+                CanonicalResourceKind.ZORD_MAT_Y,
+                mission.rewardMaterialY,
+                ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Y),
+            ),
+        )
+    }
+    if (mission.rewardMaterialZ > 0) {
+        add(
+            MaterialFarmRewardEntry(
+                CanonicalResourceKind.ZORD_MAT_Z,
+                mission.rewardMaterialZ,
+                ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Z),
+            ),
+        )
+    }
+    if (mission.rewardCrystals > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.MORPHIN_CRYSTALS, mission.rewardCrystals, profile.morphinCrystals))
+    }
+    if (mission.rewardKeys > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.SUPPLY_KEYS, mission.rewardKeys, profile.supplyKeys))
+    }
+    if (mission.rewardGridCreds > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.GRID_CREDS, mission.rewardGridCreds, profile.gridCreds))
+    }
+    if (mission.rewardPassXp > 0) {
+        add(MaterialFarmRewardEntry(CanonicalResourceKind.PASS_XP, mission.rewardPassXp, profile.passXp))
+    }
+}
+
 @Composable
 private fun MaterialFarmingEventsSection(
     profile: PlayerProfile,
     onLaunchMission: (MissionDef) -> Unit,
 ) {
+    val vaultBalances = remember(
+        profile.powerCoins,
+        profile.upgradeCores,
+        profile.zordAlloys,
+        profile.zordMaterials,
+        profile.morphinCrystals,
+        profile.supplyKeys,
+        profile.gridCreds,
+    ) {
+        listOf(
+            Triple(CanonicalResourceKind.POWER_COINS, "Coins", profile.powerCoins),
+            Triple(CanonicalResourceKind.UPGRADE_CORES, "Cores", profile.upgradeCores),
+            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "X-A Alloy", profile.zordAlloys),
+            Triple(CanonicalResourceKind.ZORD_MAT_X, "Mat X", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.X)),
+            Triple(CanonicalResourceKind.ZORD_MAT_Y, "Mat Y", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Y)),
+            Triple(CanonicalResourceKind.ZORD_MAT_Z, "Mat Z", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Z)),
+            Triple(CanonicalResourceKind.MORPHIN_CRYSTALS, "Crystals", profile.morphinCrystals),
+            Triple(CanonicalResourceKind.SUPPLY_KEYS, "Keys", profile.supplyKeys),
+            Triple(CanonicalResourceKind.GRID_CREDS, "Grid Creds", profile.gridCreds),
+        )
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -380,28 +481,30 @@ private fun MaterialFarmingEventsSection(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Build,
-                    contentDescription = null,
-                    tint = DragonEmerald,
-                    modifier = Modifier.size(18.dp),
+                CanonicalResourceIcon(
+                    kind = CanonicalResourceKind.ZORD_ALLOY_XA,
+                    size = 18.dp,
                 )
                 Text(
                     text = "MATERIAL FARMING EVENTS",
-                    style = MaterialTheme.typography.titleMedium,
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 15.sp,
                     color = DragonEmerald,
                     fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Surface(
                 color = CommandDeck,
-                border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
-                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.75f)),
+                shape = ArcadePixelShapeSmall,
             ) {
                 Text(
-                    text = "3 RUNS / DAY • UTC",
+                    text = "${com.example.model.ColorCrystalTrialCatalog.MAX_DAILY_RUNS_PER_TRIAL}/DAY • UTC RESET",
                     style = MaterialTheme.typography.labelSmall,
                     color = MorphinGold,
                     fontWeight = FontWeight.ExtraBold,
@@ -411,10 +514,60 @@ private fun MaterialFarmingEventsSection(
         }
 
         Text(
-            text = "Dedicated daily farming operations for Power Coins, Upgrade Cores, XAZord Crystals, and Morphin Supply caches.",
+            text = "Daily 6v6 tactical operations for Power Coins, Upgrade Cores, X-A Crystal Alloys, Zord Materials (X/Y/Z), Morphin Supply Keys, and Grid Creds.",
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary,
         )
+
+        // Live Current Material & Currency Stockpile Strip
+        Card(
+            colors = CardDefaults.cardColors(containerColor = CommandDeck),
+            border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.55f)),
+            shape = ArcadePixelShapeSmall,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("material_farming_vault_strip"),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "CURRENT MATERIAL & CURRENCY VAULT",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                UniversalMaterialBannerFlow {
+                    vaultBalances.forEach { (kind, label, amount) ->
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.55f)),
+                            shape = ArcadePixelShapeSmall,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                CanonicalResourceIcon(
+                                    kind = kind,
+                                    size = 14.dp,
+                                    contentDescription = label,
+                                )
+                                Text(
+                                    text = "$label: $amount",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         MaterialFarmingCatalog.materialEvents.forEach { event ->
             MaterialFarmingEventCard(
@@ -434,51 +587,112 @@ private fun MaterialFarmingEventCard(
 ) {
     val runsLeft = MaterialFarmingCatalog.runsRemainingToday(profile, event.missionDef.id)
     val canDeploy = runsLeft > 0
+    val primaryKind = remember(event.materialType) { event.materialType.canonicalKind() }
+    val rewards = remember(
+        event.id,
+        profile.powerCoins,
+        profile.upgradeCores,
+        profile.zordAlloys,
+        profile.zordMaterials,
+        profile.morphinCrystals,
+        profile.supplyKeys,
+        profile.gridCreds,
+        profile.passXp,
+    ) {
+        buildMaterialFarmRewards(event.missionDef, profile)
+    }
+    val foeArchetypes = remember(event.missionDef.id) {
+        event.missionDef.enemies.map { foe ->
+            ArchetypeCatalog.profileForEnemy(foe.id, foe.name, foe.tier)
+        }
+    }
+    val hasPhaseBoss = remember(event.missionDef.id) {
+        event.missionDef.enemies.any { foe ->
+            ArchetypeCatalog.isSpecialPhaseBoss(foe.id, foe.name)
+        }
+    }
 
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(1.3.dp, event.accentColor.copy(alpha = if (canDeploy) 0.8f else 0.35f)),
-        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, event.accentColor.copy(alpha = if (canDeploy) 0.85f else 0.35f)),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("material_farm_card_${event.id}"),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                // Canonical Resource Sprite Emblem
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(1.3.dp, event.accentColor),
+                    shape = ArcadePixelShapeSmall,
+                    modifier = Modifier.size(46.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (event.materialType == MaterialFarmType.ZORD_MATERIALS) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_MAT_X, size = 14.dp)
+                                    CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_MAT_Y, size = 14.dp)
+                                }
+                                CanonicalResourceIcon(kind = CanonicalResourceKind.ZORD_MAT_Z, size = 14.dp)
+                            }
+                        } else if (event.materialType == MaterialFarmType.MORPHIN_SUPPLY) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                CanonicalResourceIcon(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, size = 17.dp)
+                                CanonicalResourceIcon(kind = CanonicalResourceKind.SUPPLY_KEYS, size = 17.dp)
+                            }
+                        } else {
+                            CanonicalResourceIcon(
+                                kind = primaryKind,
+                                size = 28.dp,
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Surface(
-                            color = event.accentColor.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, event.accentColor),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = event.materialType.shortBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = event.accentColor,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                        Text(
-                            text = event.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = TextPrimary,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        ArcadePixelBadge(
+                            text = event.materialType.shortBadge,
+                            accent = event.accentColor,
+                            fontSize = 8.5.sp,
+                        )
+                        ArcadePixelBadge(
+                            text = "LV.${event.missionDef.recommendedLevel} • PWR ${event.missionDef.recommendedPower}",
+                            accent = CyberCyan,
+                            fontSize = 8.5.sp,
                         )
                     }
+                    Text(
+                        text = event.title,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 14.sp,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = event.subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -487,60 +701,124 @@ private fun MaterialFarmingEventCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+
                 Surface(
                     color = CommandDeck,
                     border = BorderStroke(1.dp, if (canDeploy) DragonEmerald else BorderSteel),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = ArcadePixelShapeSmall,
                 ) {
                     Text(
                         text = "$runsLeft/${event.maxDailyRuns} LEFT",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (canDeploy) DragonEmerald else TextSecondary,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                     )
                 }
             }
 
-            Row(
+            // Enemy Archetype Preview
+            EnemyArchetypePreviewRow(
+                profiles = foeArchetypes,
+                hasSpecialPhaseBoss = hasPhaseBoss,
+            )
+
+            // Rectangular Horizontal Reward Banners (Current Standards)
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.7f)),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = event.rewardSummary,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = onDeploy,
-                    enabled = canDeploy,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = event.accentColor,
-                        contentColor = ObsidianVoid,
-                        disabledContainerColor = MetallicGunmetal,
-                        disabledContentColor = MetallicChrome,
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("deploy_material_farm_${event.id}"),
+                Column(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (canDeploy) "DEPLOY" else "LIMIT 0/${event.maxDailyRuns}",
-                        style = MaterialTheme.typography.labelMedium,
+                        text = "GUARANTEED OPERATION REWARDS",
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                    UniversalMaterialBannerFlow(
+                        modifier = Modifier.testTag("material_farm_rewards_${event.id}"),
+                    ) {
+                        rewards.forEach { reward ->
+                            MaterialFarmRewardChip(reward = reward)
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDeploy,
+                enabled = canDeploy,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = event.accentColor,
+                    contentColor = ObsidianVoid,
+                    disabledContainerColor = MetallicGunmetal,
+                    disabledContentColor = MetallicChrome,
+                ),
+                shape = ArcadePixelShapeSmall,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("deploy_material_farm_${event.id}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (canDeploy) "DEPLOY ${event.materialType.shortBadge} FARM ($runsLeft/${event.maxDailyRuns})" else "DAILY LIMIT REACHED (0/${event.maxDailyRuns})",
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaterialFarmRewardChip(
+    reward: MaterialFarmRewardEntry,
+) {
+    Surface(
+        color = ObsidianVoid,
+        border = BorderStroke(1.dp, reward.kind.accentColor.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CanonicalResourceIcon(
+                kind = reward.kind,
+                size = 16.dp,
+                contentDescription = reward.kind.displayName,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "+${reward.amount} ${reward.kind.shortName}",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = reward.kind.accentColor,
+                    maxLines = 1,
+                )
+                if (reward.kind != CanonicalResourceKind.PASS_XP) {
+                    Text(
+                        text = "Vault: ${reward.ownedBalance}",
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextSecondary,
+                        maxLines = 1,
                     )
                 }
             }
@@ -1210,7 +1488,7 @@ private fun ZordCampaignStageBriefing(
                 ""
             }
             Text(
-                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} XAZord • +${mission.rewardPassXp} Pass XP",
+                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} X-A Alloy • +${mission.rewardPassXp} Pass XP",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isFinalUnlockStage) MorphinGold else DragonEmerald,
                 fontWeight = FontWeight.Bold,
@@ -1271,13 +1549,25 @@ private fun PostEventZordShardFarmingSubCard(
     finalMissionCode: String,
     onDeploy: () -> Unit,
 ) {
+    val missionDef = remember(farmMission.id) { farmMission.toMissionDef() }
+    val foeArchetypes = remember(farmMission.id) {
+        farmMission.allDisplayedOpponents.map { foe ->
+            ArchetypeCatalog.profileForEnemy(foe.id, foe.name, foe.tier)
+        }
+    }
+    val hasPhaseBoss = remember(farmMission.id) {
+        farmMission.allDisplayedOpponents.any { foe ->
+            ArchetypeCatalog.isSpecialPhaseBoss(foe.id, foe.name)
+        }
+    }
+
     Surface(
         color = CommandDeck,
         border = BorderStroke(
             width = if (isUnlocked) 1.4.dp else 1.dp,
             color = if (isUnlocked) CyberCyan else BorderSteel,
         ),
-        shape = RoundedCornerShape(14.dp),
+        shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("zord_event_shard_farm_${farmMission.id}"),
@@ -1298,7 +1588,7 @@ private fun PostEventZordShardFarmingSubCard(
                 ) {
                     Icon(
                         imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.Lock,
-                        contentDescription = null,
+                        contentDescription = if (isUnlocked) "Zord shard farm unlocked" else "Zord shard farm locked",
                         tint = if (isUnlocked) CyberCyan else MetallicChrome,
                         modifier = Modifier.size(16.dp),
                     )
@@ -1315,7 +1605,7 @@ private fun PostEventZordShardFarmingSubCard(
                     Surface(
                         color = ObsidianVoid,
                         border = BorderStroke(1.dp, DragonEmerald),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = ArcadePixelShapeSmall,
                     ) {
                         Text(
                             text = "UNLIMITED RUNS",
@@ -1328,9 +1618,26 @@ private fun PostEventZordShardFarmingSubCard(
                 }
             }
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ArcadePixelBadge(
+                    text = "ZORD SHARD FARM",
+                    accent = MorphinGold,
+                    fontSize = 8.5.sp,
+                )
+                ArcadePixelBadge(
+                    text = "LV.${missionDef.recommendedLevel} • PWR ${missionDef.recommendedPower}",
+                    accent = CyberCyan,
+                    fontSize = 8.5.sp,
+                )
+            }
+
             Text(
                 text = farmMission.title,
-                style = MaterialTheme.typography.titleSmall,
+                fontFamily = PixelifySansFamily,
+                fontSize = 14.sp,
                 color = TextPrimary,
                 fontWeight = FontWeight.ExtraBold,
             )
@@ -1344,6 +1651,58 @@ private fun PostEventZordShardFarmingSubCard(
                 color = TextSecondary,
             )
 
+            EnemyArchetypePreviewRow(
+                profiles = foeArchetypes,
+                hasSpecialPhaseBoss = hasPhaseBoss,
+            )
+
+            UniversalMaterialBannerFlow(
+                modifier = Modifier.testTag("zord_event_shard_farm_rewards_${farmMission.id}"),
+            ) {
+                if (shardRewardAmount > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.ZORD_SHARD,
+                        text = "+$shardRewardAmount $featuredZordName Shards",
+                    )
+                }
+                if (missionDef.rewardCoins > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.POWER_COINS,
+                        text = "+${missionDef.rewardCoins} Coins",
+                    )
+                }
+                if (missionDef.rewardCrystals > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.MORPHIN_CRYSTALS,
+                        text = "+${missionDef.rewardCrystals} Crystals",
+                    )
+                }
+                if (missionDef.rewardKeys > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.SUPPLY_KEYS,
+                        text = "+${missionDef.rewardKeys} Key",
+                    )
+                }
+                if (missionDef.rewardAlloys > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.ZORD_ALLOY_XA,
+                        text = "+${missionDef.rewardAlloys} X-A Alloy",
+                    )
+                }
+                if (missionDef.rewardCores > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.UPGRADE_CORES,
+                        text = "+${missionDef.rewardCores} Cores",
+                    )
+                }
+                if (missionDef.rewardPassXp > 0) {
+                    ZordFarmRewardPill(
+                        kind = CanonicalResourceKind.PASS_XP,
+                        text = "+${missionDef.rewardPassXp} Pass XP",
+                    )
+                }
+            }
+
             Button(
                 onClick = onDeploy,
                 enabled = isUnlocked,
@@ -1353,10 +1712,10 @@ private fun PostEventZordShardFarmingSubCard(
                     disabledContainerColor = MetallicGunmetal,
                     disabledContentColor = MetallicChrome,
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = ArcadePixelShapeSmall,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("deploy_zord_shard_farm_${farmMission.id}"),
             ) {
                 Icon(
@@ -1371,12 +1730,44 @@ private fun PostEventZordShardFarmingSubCard(
                     } else {
                         "CLEAR $finalMissionCode TO UNLOCK SHARD FARM"
                     },
-                    style = MaterialTheme.typography.labelLarge,
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ZordFarmRewardPill(
+    kind: CanonicalResourceKind,
+    text: String,
+) {
+    Surface(
+        color = ObsidianVoid,
+        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.65f)),
+        shape = ArcadePixelShapeSmall,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            CanonicalResourceIcon(
+                kind = kind,
+                size = 14.dp,
+                contentDescription = kind.displayName,
+            )
+            Text(
+                text = text,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = kind.accentColor,
+                maxLines = 1,
+            )
         }
     }
 }

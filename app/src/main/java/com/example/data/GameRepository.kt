@@ -717,6 +717,10 @@ class GameRepository(
         gemAmount: Int,
         bonusLowerTierGemAmount: Int,
         storyDifficulty: StoryDifficulty,
+        gridCredsDelta: Int,
+        materialXDelta: Int,
+        materialYDelta: Int,
+        materialZDelta: Int,
     ): Result<String?> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val userRef = db.collection("users").document(uid)
@@ -740,6 +744,10 @@ class GameRepository(
             val effCores = if (dailyFarmAllowed) coresDelta else 0
             val effPlayerXp = if (dailyFarmAllowed) playerXpDelta else 0
             val effShards = if (dailyFarmAllowed) shardAmount else 0
+            val effGridCreds = if (dailyFarmAllowed) gridCredsDelta else 0
+            val effMatX = if (dailyFarmAllowed) materialXDelta else 0
+            val effMatY = if (dailyFarmAllowed) materialYDelta else 0
+            val effMatZ = if (dailyFarmAllowed) materialZDelta else 0
 
             val newXp = profile.xp + effPlayerXp
             val levelGain = (newXp / 200L)
@@ -806,11 +814,33 @@ class GameRepository(
                 "supplyKeys" to max(0L, profile.supplyKeys + effKeys),
                 "zordAlloys" to max(0L, profile.zordAlloys + effAlloys),
                 "upgradeCores" to max(0L, profile.upgradeCores + effCores + bonusCores),
+                "gridCreds" to max(0L, profile.gridCreds + effGridCreds),
                 "completedMissions" to if (isMissionVictory) profile.completedMissions + 1L else profile.completedMissions,
                 "totalBattlesWon" to if (isBattleVictory) max(profile.totalBattlesWon, profile.completedMissions) + 1L else max(profile.totalBattlesWon, profile.completedMissions),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
+            if (effMatX > 0 || effMatY > 0 || effMatZ > 0) {
+                val nextMats = profile.zordMaterials.toMutableMap()
+                if (effMatX > 0) nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + effMatX
+                if (effMatY > 0) nextMats[ZordMaterialId.Y.key] = (nextMats[ZordMaterialId.Y.key] ?: 0L) + effMatY
+                if (effMatZ > 0) nextMats[ZordMaterialId.Z.key] = (nextMats[ZordMaterialId.Z.key] ?: 0L) + effMatZ
+                userUpdates["zordMaterials"] = nextMats
+            }
             userUpdates.putAll(buildActivePassXpUpdates(profile, effPassXp))
+            val masterXpAward = if (dailyFarmAllowed) {
+                com.example.model.TerraVentureCatalog.battleMasterXpReward(
+                    isVictory = isBattleVictory,
+                    starsEarned = starsEarned,
+                    difficulty = storyDifficulty,
+                )
+            } else {
+                0L
+            }
+            com.example.model.TerraVentureCatalog.applyMasterXp(profile, masterXpAward)?.let { mOut ->
+                userUpdates["masterLevels"] = mOut.newLevelsMap
+                userUpdates["masterXp"] = mOut.newXpMap
+                userUpdates["completedMasterIds"] = mOut.newCompletedIds
+            }
             if (updatedMissionStars != null) {
                 userUpdates["missionStars"] = updatedMissionStars
             }
@@ -1497,6 +1527,13 @@ class GameRepository(
             )
             pvpUserUpdates.putAll(buildActivePassXpUpdates(profile, passXpGain.toInt()))
             pvpUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.PVP_MATCH to 1L)))
+            if (victory) {
+                com.example.model.TerraVentureCatalog.applyMasterXp(profile, 80L)?.let { mOut ->
+                    pvpUserUpdates["masterLevels"] = mOut.newLevelsMap
+                    pvpUserUpdates["masterXp"] = mOut.newXpMap
+                    pvpUserUpdates["completedMasterIds"] = mOut.newCompletedIds
+                }
+            }
             batch.update(userRef, pvpUserUpdates)
             batch.set(
                 logRef,
@@ -3339,6 +3376,13 @@ class GameRepository(
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             userUpdates.putAll(buildActivePassXpUpdates(profile, rewards.passXp))
+            val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
+                (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
+            com.example.model.TerraVentureCatalog.applyMasterXp(profile, towerMasterXp)?.let { mOut ->
+                userUpdates["masterLevels"] = mOut.newLevelsMap
+                userUpdates["masterXp"] = mOut.newXpMap
+                userUpdates["completedMasterIds"] = mOut.newCompletedIds
+            }
             batch.update(userRef, userUpdates)
 
             if (!rewards.featuredShardRangerId.isNullOrBlank() && rewards.featuredShardAmount > 0) {
@@ -5069,24 +5113,28 @@ class GameRepository(
                 baseChallengeProg["zord_ops_clears"] = (baseChallengeProg["zord_ops_clears"] ?: 0L) + 1L
             }
 
-            batch.update(
-                userRef,
-                mapOf(
-                    "specOpsCrystals" to (profile.specOpsCrystals + crystalsEarned),
-                    "powerCoins" to (profile.powerCoins + coinsEarned),
-                    "zordAlloys" to (profile.zordAlloys + alloysEarned),
-                    "upgradeCores" to (profile.upgradeCores + coresEarned),
-                    "passXp" to (profile.passXp + passXpEarned),
-                    "totalBattlesWon" to (profile.totalBattlesWon + 1L),
-                    "specOpsWeekKey" to weekKey,
-                    "specOpsWeeklyClears" to baseWeeklyClears,
-                    "specOpsDifficultyClears" to baseDiffClears,
-                    "specOpsChallengeProgress" to baseChallengeProg,
-                    "specOpsClaimedChallenges" to baseClaimedChallenges,
-                    "specOpsShopPurchases" to baseShopPurchases,
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                ),
+            val specOpsUpdates = mutableMapOf<String, Any>(
+                "specOpsCrystals" to (profile.specOpsCrystals + crystalsEarned),
+                "powerCoins" to (profile.powerCoins + coinsEarned),
+                "zordAlloys" to (profile.zordAlloys + alloysEarned),
+                "upgradeCores" to (profile.upgradeCores + coresEarned),
+                "passXp" to (profile.passXp + passXpEarned),
+                "totalBattlesWon" to (profile.totalBattlesWon + 1L),
+                "specOpsWeekKey" to weekKey,
+                "specOpsWeeklyClears" to baseWeeklyClears,
+                "specOpsDifficultyClears" to baseDiffClears,
+                "specOpsChallengeProgress" to baseChallengeProg,
+                "specOpsClaimedChallenges" to baseClaimedChallenges,
+                "specOpsShopPurchases" to baseShopPurchases,
+                "updatedAt" to FieldValue.serverTimestamp(),
             )
+            val specOpsMasterXp = 120L + difficulty.ordinal * 40L
+            com.example.model.TerraVentureCatalog.applyMasterXp(profile, specOpsMasterXp)?.let { mOut ->
+                specOpsUpdates["masterLevels"] = mOut.newLevelsMap
+                specOpsUpdates["masterXp"] = mOut.newXpMap
+                specOpsUpdates["completedMasterIds"] = mOut.newCompletedIds
+            }
+            batch.update(userRef, specOpsUpdates)
 
             if (shardQty > 0L && op.rewardShardTargetId.isNotBlank()) {
                 if (op.isZordShardReward) {
@@ -5423,26 +5471,24 @@ class GameRepository(
         }
         val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
             ?: return Result.failure(IllegalArgumentException("Challenge not found."))
+        if (challengeId in profile.completedMasterChallengeIds) {
+            return Result.failure(IllegalStateException("${challenge.title} is already completed."))
+        }
         val completedChallenges = (profile.completedMasterChallengeIds + challengeId).distinct()
-        val currentXp = (profile.masterXp[masterId] ?: 0L) + challenge.xpAward
-        val currentLvl = (profile.masterLevels[masterId] ?: 1L)
-        val levelsGained = (currentXp / com.example.model.TerraVentureCatalog.XP_PER_LEVEL)
-        val newLvl = (currentLvl + levelsGained).coerceAtMost(com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong())
-        val remXp = currentXp % com.example.model.TerraVentureCatalog.XP_PER_LEVEL
-        val newXpMap = profile.masterXp.toMutableMap().apply { put(masterId, remXp) }
-        val newLvlMap = profile.masterLevels.toMutableMap().apply { put(masterId, newLvl) }
-        val masterChallenges = com.example.model.TerraVentureCatalog.challenges.filter { it.masterId.id == masterId }
-        val allDone = masterChallenges.all { it.id in completedChallenges } && newLvl >= com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL
-        val newCompleted = if (allDone) (profile.completedMasterIds + masterId).distinct() else profile.completedMasterIds
+        val outcome = com.example.model.TerraVentureCatalog.applyMasterXp(
+            profile = profile.copy(completedMasterChallengeIds = completedChallenges),
+            xpDelta = challenge.xpAward,
+            extraCompletedChallengeIds = completedChallenges,
+        )
 
         val userRef = db.collection("users").document(uid)
         return try {
             userRef.update(
                 mapOf(
                     "completedMasterChallengeIds" to completedChallenges,
-                    "masterXp" to newXpMap,
-                    "masterLevels" to newLvlMap,
-                    "completedMasterIds" to newCompleted,
+                    "masterXp" to (outcome?.newXpMap ?: profile.masterXp),
+                    "masterLevels" to (outcome?.newLevelsMap ?: profile.masterLevels),
+                    "completedMasterIds" to (outcome?.newCompletedIds ?: profile.completedMasterIds),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -5464,6 +5510,14 @@ class GameRepository(
         if (profile.activeMasterId != masterId) {
             return Result.failure(IllegalStateException("Only your currently committed Master's Focus Tree can be active."))
         }
+        val master = com.example.model.MasterId.fromIdOrNull(masterId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Master."))
+        val node = com.example.model.TerraVentureCatalog.findFocusNode(master, nodeId)
+            ?: return Result.failure(IllegalArgumentException("Focus node not found."))
+        val currentLvl = (profile.masterLevels[masterId] ?: 1L).toInt()
+        if (currentLvl < node.requiredLevel) {
+            return Result.failure(IllegalStateException("Reach ${master.masterName} Level ${node.requiredLevel} to unlock ${node.title}."))
+        }
         val newNodes = profile.activeMasterFocusNodes.toMutableMap().apply { put(masterId, nodeId) }
         val userRef = db.collection("users").document(uid)
         return try {
@@ -5473,7 +5527,7 @@ class GameRepository(
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
-            Result.success("Focus Tree Passive active.")
+            Result.success("${node.title} Focus Passive active!")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

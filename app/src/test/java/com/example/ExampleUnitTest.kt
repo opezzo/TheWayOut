@@ -1634,8 +1634,9 @@ class ExampleUnitTest {
 
     @Test
     fun materialFarmingEventsAndPermanentPostEventFarmsEnforceUnlockAndDailyLimits() = runTest {
-        assertEquals(4, MaterialFarmingCatalog.materialEvents.size)
+        assertEquals(6, MaterialFarmingCatalog.materialEvents.size)
         assertEquals(4, MaterialFarmingCatalog.postEventFarmingMissions.size)
+        assertTrue(MaterialFarmingCatalog.materialEvents.none { it.title.contains("XAZord") || it.subtitle.contains("XAZord") || it.rewardSummary.contains("XAZord") })
 
         val spaceBlueFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.CAMPAIGN_ID)!!
         val ninjorFarm = MaterialFarmingCatalog.postEventFarmForCampaign(SpecialCampaignCatalog.NINJOR_CAMPAIGN_ID)!!
@@ -1649,7 +1650,7 @@ class ExampleUnitTest {
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
         var profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
 
-        // 1. Run XAZord Crystal Quarry Material Farming Event 3 times -> daily limit hits 0/3
+        // 1. Run X-A Crystal Alloy Quarry Material Farming Event 3 times -> daily limit hits 0/3
         val xazordEvent = MaterialFarmingCatalog.materialEvents.first { it.id == "mat_farm_xazord_crystals" }
         val alloysBefore = profile.zordAlloys
         repeat(xazordEvent.maxDailyRuns) {
@@ -1675,6 +1676,60 @@ class ExampleUnitTest {
         assertEquals(alloysBefore + xazordEvent.missionDef.rewardAlloys * 3L, profile.zordAlloys)
         assertEquals(0, MaterialFarmingCatalog.runsRemainingToday(profile, xazordEvent.missionDef.id))
         assertEquals(3, MaterialFarmingCatalog.runsRemainingToday(profile, xazordEvent.missionDef.id, todayKey = "2099-01-01"))
+
+        // 1b. Run Zord Component Forge (X/Y/Z) and Grid Creds Exchange Relay -> grants Zord Materials X/Y/Z and Grid Creds
+        val zordMatEvent = MaterialFarmingCatalog.materialEvents.first { it.id == "mat_farm_zord_materials" }
+        val matXBefore = com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.X)
+        val matYBefore = com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.Y)
+        val matZBefore = com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.Z)
+        assertTrue(
+            repo.recordBattleRewards(
+                profile = profile,
+                coinsDelta = zordMatEvent.missionDef.rewardCoins,
+                crystalsDelta = zordMatEvent.missionDef.rewardCrystals,
+                keysDelta = 0,
+                passXpDelta = zordMatEvent.missionDef.rewardPassXp,
+                alloysDelta = zordMatEvent.missionDef.rewardAlloys,
+                coresDelta = zordMatEvent.missionDef.rewardCores,
+                playerXpDelta = 50,
+                shardTargetId = "",
+                shardAmount = 0,
+                isZordShard = false,
+                isMissionVictory = true,
+                missionId = zordMatEvent.missionDef.id,
+                materialXDelta = zordMatEvent.missionDef.rewardMaterialX,
+                materialYDelta = zordMatEvent.missionDef.rewardMaterialY,
+                materialZDelta = zordMatEvent.missionDef.rewardMaterialZ,
+            ).isSuccess,
+        )
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertEquals(matXBefore + zordMatEvent.missionDef.rewardMaterialX, com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.X))
+        assertEquals(matYBefore + zordMatEvent.missionDef.rewardMaterialY, com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.Y))
+        assertEquals(matZBefore + zordMatEvent.missionDef.rewardMaterialZ, com.example.model.ZordMaterialCatalog.materialBalance(profile, com.example.model.ZordMaterialId.Z))
+
+        val credsEvent = MaterialFarmingCatalog.materialEvents.first { it.id == "mat_farm_grid_creds" }
+        val credsBefore = profile.gridCreds
+        assertTrue(
+            repo.recordBattleRewards(
+                profile = profile,
+                coinsDelta = credsEvent.missionDef.rewardCoins,
+                crystalsDelta = credsEvent.missionDef.rewardCrystals,
+                keysDelta = 0,
+                passXpDelta = credsEvent.missionDef.rewardPassXp,
+                alloysDelta = credsEvent.missionDef.rewardAlloys,
+                coresDelta = credsEvent.missionDef.rewardCores,
+                playerXpDelta = 50,
+                shardTargetId = "",
+                shardAmount = 0,
+                isZordShard = false,
+                isMissionVictory = true,
+                missionId = credsEvent.missionDef.id,
+                gridCredsDelta = credsEvent.missionDef.rewardGridCreds,
+            ).isSuccess,
+        )
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertEquals(credsBefore + credsEvent.missionDef.rewardGridCreds, profile.gridCreds)
+        assertEquals(2, MaterialFarmingCatalog.runsRemainingToday(profile, credsEvent.missionDef.id))
 
         // 2. Clear In Space Blue final stage -> permanently unlocks Space Blue Post-Event Crystal Farm
         assertTrue(

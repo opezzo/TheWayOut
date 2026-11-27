@@ -10,10 +10,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Authoritative registry for the HD Sprite-Sheet Animation Framework.
  *
- * CONTROLLED PROTOTYPE BOUNDARY:
- * Strictly limited to TWO approved test subjects pending Prototype Approval Gate review:
- *   1. MMPR Green Ranger (`mmpr_green` — base classic suit only; 9 complete sequences)
- *   2. Dragonzord (`zord_dragonzord` — base TV-canon mechanical dinosaur only; 10 complete sequences)
+ * APPROVED PRODUCTION SUBJECTS:
+ *   1. MMPR Green Ranger (`mmpr_green` — base classic suit only; 9 approved sequences, 116 frames)
+ *   2. Dragonzord (`zord_dragonzord` — base TV-canon mechanical dinosaur only; 10 approved sequences, 120 frames)
  *
  * All other Rangers, Zords, Megazords, Enemies, Bosses, and alternate suit forms remain untouched
  * and continue using their existing approved rendering pipelines automatically.
@@ -968,6 +967,25 @@ object HdSpriteAnimationRegistry {
         }
         if (isBracing || inCombat) return HdZordAnimState.BATTLE_STANCE
         return HdZordAnimState.IDLE_MECHANICAL
+    }
+
+    /**
+     * Remaps active battle VFX timelines (`0f..0.78f` attack window, `0.22f..0.76f` hit window)
+     * into full `0f..1f` normalized animation phases so one-shot attack and hit sprite sheets play
+     * all frames without early truncation, while looping HD idles wrap forward cleanly.
+     */
+    fun resolveCombatSpritePhase(
+        isAttacking: Boolean,
+        isHit: Boolean,
+        vfxProgress: Float,
+        hdLoopPhase: Float,
+        proceduralLoopPhase: Float,
+        hasHdPackage: Boolean,
+    ): Float = when {
+        isAttacking -> (vfxProgress / 0.78f).coerceIn(0f, 1f)
+        isHit -> ((vfxProgress - 0.22f) / 0.54f).coerceIn(0f, 1f)
+        hasHdPackage -> ((hdLoopPhase % 1f) + 1f) % 1f
+        else -> proceduralLoopPhase
     }
 
     private fun uniformFrames(count: Int, durationMs: Int): List<HdAnimFrameMeta> =

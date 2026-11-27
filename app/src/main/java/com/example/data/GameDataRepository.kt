@@ -81,6 +81,10 @@ interface GameDataRepository {
         gemAmount: Int = 0,
         bonusLowerTierGemAmount: Int = 0,
         storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+        gridCredsDelta: Int = 0,
+        materialXDelta: Int = 0,
+        materialYDelta: Int = 0,
+        materialZDelta: Int = 0,
     ): Result<String?>
 
     suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>
