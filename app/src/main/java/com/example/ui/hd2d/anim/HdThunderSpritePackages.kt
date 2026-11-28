@@ -146,7 +146,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_idle,
             resourceName = "hd_anim_ninja_navy_idle",
-            md5Hash = "cd946d495ff7184b48faa1515e286ab0",
+            md5Hash = "7462e95e3329ac8ee796b01eab104e91",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -158,7 +158,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_battle_idle,
             resourceName = "hd_anim_ninja_navy_battle_idle",
-            md5Hash = "868eb48f9a352180bff52d7cbf10ba19",
+            md5Hash = "d8d2b4f2ca05ed7dc3ae99d7e5d404b6",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -167,6 +167,8 @@ internal object HdThunderSpritePackages {
             rows = 2,
             frameCount = 10,
         ),
+        battleIdleSparkAnchorX = 0.25f,
+        battleIdleSparkAnchorY = 0.34f,
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_basic_attack,
             resourceName = "hd_anim_ninja_navy_basic_attack",
@@ -669,6 +671,8 @@ internal object HdThunderSpritePackages {
         hitAtlas: HdAtlasSheetMeta,
         victoryAtlas: HdAtlasSheetMeta,
         defeatAtlas: HdAtlasSheetMeta,
+        battleIdleSparkAnchorX: Float = 0.30f,
+        battleIdleSparkAnchorY: Float = 0.44f,
     ): HdCharacterAnimPackage = HdCharacterAnimPackage(
         entityId = entityId,
         entityClass = HdEntityClass.RANGER,
@@ -704,9 +708,9 @@ internal object HdThunderSpritePackages {
                         frameIndex = idx,
                         durationMs = if (idx == 0 || idx == 5) 105 else 85,
                         vfxCue = if (idx == 4 || idx == 9) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE,
-                        vfxAnchorX = 0.30f,
-                        vfxAnchorY = 0.44f,
-                        vfxIntensity = if (idx == 4 || idx == 9) 0.45f else 0f,
+                        vfxAnchorX = battleIdleSparkAnchorX,
+                        vfxAnchorY = battleIdleSparkAnchorY,
+                        vfxIntensity = if (idx == 4 || idx == 9) 0.42f else 0f,
                     )
                 },
                 looping = true,

@@ -156,6 +156,16 @@ enum class MasterRewardCategory(val label: String) {
     LEGACY("Master Legacy Capstone"),
 }
 
+enum class MasterChallengeCadence(
+    val label: String,
+    val badgeLabel: String,
+    val resetHint: String,
+) {
+    DAILY("Daily", "DAILY", "Resets every day"),
+    WEEKLY("Weekly", "WEEKLY", "Resets every week"),
+    PERMANENT("Permanent", "PERMANENT", "One-time legacy trial"),
+}
+
 data class MasterChallengeDef(
     val id: String,
     val masterId: MasterId,
@@ -164,6 +174,7 @@ data class MasterChallengeDef(
     val targetCount: Int,
     val xpAward: Long,
     val theme: String,
+    val cadence: MasterChallengeCadence = MasterChallengeCadence.PERMANENT,
     val evaluateProgress: (PlayerProfile) -> Int,
 )
 
@@ -171,11 +182,12 @@ data class MasterFocusNodeDef(
     val id: String,
     val masterId: MasterId,
     val branchIndex: Int, // 0, 1, or 2
-    val tier: Int, // 1 (Novice Lv.1), 2 (Adept Lv.40), 3 (Signature Lv.60)
+    val tier: Int, // 1 (Novice Lv.1), 2 (Adept Lv.40), 3 (Signature Lv.60), 4 (Grandmaster Lv.80)
     val title: String,
     val passiveDescription: String,
     val statSummary: String,
     val isSignature: Boolean = false,
+    val isGrandmaster: Boolean = tier >= 4,
     val requiredLevel: Int = requiredLevelForTier(tier),
 ) {
     val name: String get() = title
@@ -185,7 +197,8 @@ data class MasterFocusNodeDef(
         fun requiredLevelForTier(tier: Int): Int = when (tier) {
             1 -> 1
             2 -> 40
-            else -> 60
+            3 -> 60
+            else -> 80
         }
     }
 }
@@ -229,6 +242,10 @@ data class MasterProgressSnapshot(
     val isCompleted: Boolean,
     val canSwitchMaster: Boolean,
     val activeNodeId: String?,
+    val completedDailyCount: Int = 0,
+    val totalDailyCount: Int = 0,
+    val completedWeeklyCount: Int = 0,
+    val totalWeeklyCount: Int = 0,
 ) {
     val currentLevel: Int get() = level
     val is100PercentComplete: Boolean get() = isCompleted
@@ -255,6 +272,7 @@ data class MasterXpGainOutcome(
 data class MasterCombatPassiveBonuses(
     val statModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
     val critBonusPct: Int = 0,
+    val evasionBonusPct: Int = 0,
     val startEpBonus: Int = 0,
     val maxEpBonus: Int = 0,
     val epCostReduction: Int = 0,
@@ -271,10 +289,74 @@ object TerraVentureCatalog {
     const val FOCUS_TIER_1_LEVEL = 1
     const val FOCUS_TIER_2_LEVEL = 40
     const val FOCUS_TIER_3_LEVEL = 60
+    const val FOCUS_TIER_4_LEVEL = 80
 
     val masters: List<MasterId> get() = MasterId.entries
 
     fun getMaster(id: String): MasterId = MasterId.fromId(id)
+
+    fun currentDailyKey(nowMs: Long = System.currentTimeMillis()): String {
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = nowMs
+        }
+        val year = cal.get(java.util.Calendar.YEAR)
+        val month = cal.get(java.util.Calendar.MONTH) + 1
+        val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        return "%04d-%02d-%02d".format(year, month, day)
+    }
+
+    fun currentWeeklyKey(nowMs: Long = System.currentTimeMillis()): String {
+        val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            firstDayOfWeek = java.util.Calendar.MONDAY
+            minimalDaysInFirstWeek = 4
+            timeInMillis = nowMs
+        }
+        val year = cal.get(java.util.Calendar.YEAR)
+        val week = cal.get(java.util.Calendar.WEEK_OF_YEAR)
+        return "%04d-W%02d".format(year, week)
+    }
+
+    fun challengeClaimKey(
+        challenge: MasterChallengeDef,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): String = when (challenge.cadence) {
+        MasterChallengeCadence.PERMANENT -> challenge.id
+        MasterChallengeCadence.DAILY -> "${challenge.id}@daily:$dayKey"
+        MasterChallengeCadence.WEEKLY -> "${challenge.id}@weekly:$weekKey"
+    }
+
+    fun isChallengeCompleted(
+        challenge: MasterChallengeDef,
+        completedIds: List<String>,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Boolean = challengeClaimKey(challenge, dayKey, weekKey) in completedIds
+
+    fun recordChallengeClaim(
+        completedIds: List<String>,
+        challenge: MasterChallengeDef,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): List<String> {
+        val claimKey = challengeClaimKey(challenge, dayKey, weekKey)
+        val pruned = when (challenge.cadence) {
+            MasterChallengeCadence.PERMANENT -> completedIds
+            MasterChallengeCadence.DAILY -> completedIds.filterNot { it.startsWith("${challenge.id}@daily:") }
+            MasterChallengeCadence.WEEKLY -> completedIds.filterNot { it.startsWith("${challenge.id}@weekly:") }
+        }
+        return (pruned + claimKey).distinct()
+    }
+
+    fun challengesFor(
+        masterId: MasterId,
+        cadence: MasterChallengeCadence? = null,
+    ): List<MasterChallengeDef> = challenges.filter { ch ->
+        ch.masterId == masterId && (cadence == null || ch.cadence == cadence)
+    }
+
+    fun permanentChallengesFor(masterId: MasterId): List<MasterChallengeDef> =
+        challengesFor(masterId, MasterChallengeCadence.PERMANENT)
 
     fun passiveScaleMultiplier(level: Int): Float {
         val clamped = level.coerceIn(0, MAX_MASTER_LEVEL)
@@ -320,9 +402,11 @@ object TerraVentureCatalog {
 
         val newXpMap = profile.masterXp.toMutableMap().apply { put(activeId, remXp) }
         val newLvlMap = profile.masterLevels.toMutableMap().apply { put(activeId, newLvl.toLong()) }
-        val masterChallenges = challenges.filter { it.masterId.id == activeId }
-        val allDone = masterChallenges.isNotEmpty() &&
-            masterChallenges.all { it.id in extraCompletedChallengeIds } &&
+        val permanentMasterChallenges = challenges.filter {
+            it.masterId.id == activeId && it.cadence == MasterChallengeCadence.PERMANENT
+        }
+        val allDone = permanentMasterChallenges.isNotEmpty() &&
+            permanentMasterChallenges.all { it.id in extraCompletedChallengeIds } &&
             newLvl >= MAX_MASTER_LEVEL
         val newCompleted = if (allDone) {
             (profile.completedMasterIds + activeId).distinct()
@@ -349,9 +433,55 @@ object TerraVentureCatalog {
         masterId: String,
     ): MasterProgressSnapshot = computeSnapshot(MasterId.fromId(masterId), profile)
 
-    // Master-specific challenge library (6 unique challenges per master)
+    // Master-specific challenge library: 2 Daily + 2 Weekly + 6 Permanent per master (60 total)
     val challenges: List<MasterChallengeDef> = listOf(
-        // Master Kaku Challenges (Qi, Tortoise, Defense, Tor)
+        // ============================================================
+        // MASTER KAKU — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "kaku_d1_daily_guard",
+            masterId = MasterId.MASTER_KAKU,
+            title = "Daily Tortoise Guard Kata",
+            description = "Raise Grid Shields or brace against 3 incoming hits in combat today.",
+            targetCount = 3,
+            xpAward = 75L,
+            theme = "Daily Qi Defense",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(3) },
+        ),
+        MasterChallengeDef(
+            id = "kaku_d2_daily_sparring",
+            masterId = MasterId.MASTER_KAKU,
+            title = "Daily Lotus Dojo Sparring",
+            description = "Win 2 disciplined battles today while preserving your squad's Qi balance.",
+            targetCount = 2,
+            xpAward = 100L,
+            theme = "Daily Martial Focus",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon.coerceAtMost(2L)).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "kaku_w1_iron_fortress",
+            masterId = MasterId.MASTER_KAKU,
+            title = "Weekly Lotus Fortress",
+            description = "Achieve 6 flawless or high-defense victories under Master Kaku's Qi doctrine this week.",
+            targetCount = 6,
+            xpAward = 200L,
+            theme = "Weekly Defensive Mastery",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
+        ),
+        MasterChallengeDef(
+            id = "kaku_w2_carrier_doctrine",
+            masterId = MasterId.MASTER_KAKU,
+            title = "Weekly Tectonic Carrier Trial",
+            description = "Deploy Heavy/Carrier Zords or shatter enemy armor 6 times across weekly sorties.",
+            targetCount = 6,
+            xpAward = 250L,
+            theme = "Weekly Zord & Armor Break",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["armor_breaks_applied"] ?: 0L)).toInt().coerceAtMost(6) },
+        ),
         MasterChallengeDef(
             id = "kaku_c1_tortoise_guard",
             masterId = MasterId.MASTER_KAKU,
@@ -413,7 +543,53 @@ object TerraVentureCatalog {
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
 
-        // Zordon Challenges
+        // ============================================================
+        // ZORDON — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "zordon_d1_grid_patrol",
+            masterId = MasterId.ZORDON,
+            title = "Daily Grid Relay Patrol",
+            description = "Complete 2 Campaign or Battle Tower engagements to stabilize Eltar's Grid relays.",
+            targetCount = 2,
+            xpAward = 75L,
+            theme = "Daily Grid Stability",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.completedMissions.coerceAtMost(2L)).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "zordon_d2_combo_sync",
+            masterId = MasterId.ZORDON,
+            title = "Daily Squad Convergence",
+            description = "Unleash 2 Pair Combo Attacks in combat to strengthen team Morphin resonance.",
+            targetCount = 2,
+            xpAward = 100L,
+            theme = "Daily Squad Synergy",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { (it.combatStats["combo_attacks_used"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "zordon_w1_eltar_campaign",
+            masterId = MasterId.ZORDON,
+            title = "Weekly Eltarian Command",
+            description = "Win 8 Campaign missions or Battle Tower floors under Zordon's strategic oversight this week.",
+            targetCount = 8,
+            xpAward = 200L,
+            theme = "Weekly Command Duty",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+        ),
+        MasterChallengeDef(
+            id = "zordon_w2_megazord_alliance",
+            masterId = MasterId.ZORDON,
+            title = "Weekly Megazord Unity",
+            description = "Activate 4 Megazord Finishers or deploy combined Zord squads across weekly battles.",
+            targetCount = 4,
+            xpAward = 250L,
+            theme = "Weekly Megazord Conduit",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(4) },
+        ),
         MasterChallengeDef(
             id = "zordon_c1_relay",
             masterId = MasterId.ZORDON,
@@ -475,7 +651,53 @@ object TerraVentureCatalog {
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(15) },
         ),
 
-        // Gosei Challenges
+        // ============================================================
+        // GOSEI — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "gosei_d1_earth_watch",
+            masterId = MasterId.GOSEI,
+            title = "Daily Earth Bastion Watch",
+            description = "Complete 1 Color Crystal Trial or Vanguard battle defending Earth's core today.",
+            targetCount = 1,
+            xpAward = 75L,
+            theme = "Daily Earth Fortitude",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.dailyCrystalTrialRuns.values.sum()) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(1) },
+        ),
+        MasterChallengeDef(
+            id = "gosei_d2_power_cards",
+            masterId = MasterId.GOSEI,
+            title = "Daily Power Card Surge",
+            description = "Build 60 Morphin EP through disciplined card channeling across today's battles.",
+            targetCount = 60,
+            xpAward = 100L,
+            theme = "Daily Energy Channeling",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 30L).toInt().coerceAtMost(60) },
+        ),
+        MasterChallengeDef(
+            id = "gosei_w1_prismatic_trials",
+            masterId = MasterId.GOSEI,
+            title = "Weekly Guardian Crystal Trials",
+            description = "Complete 4 Color Crystal Trials or elemental combat victories this week.",
+            targetCount = 4,
+            xpAward = 200L,
+            theme = "Weekly Elemental Conflux",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { (it.dailyCrystalTrialRuns.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(4) },
+        ),
+        MasterChallengeDef(
+            id = "gosei_w2_terra_endurance",
+            masterId = MasterId.GOSEI,
+            title = "Weekly Earth Sentinel",
+            description = "Achieve 8 victories protecting the Morphing Grid with elemental resilience this week.",
+            targetCount = 8,
+            xpAward = 250L,
+            theme = "Weekly Tectonic Bastion",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+        ),
         MasterChallengeDef(
             id = "gosei_c1_earth",
             masterId = MasterId.GOSEI,
@@ -537,7 +759,53 @@ object TerraVentureCatalog {
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
 
-        // Princess Shayla Challenges
+        // ============================================================
+        // PRINCESS SHAYLA — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "shayla_d1_wild_call",
+            masterId = MasterId.PRINCESS_SHAYLA,
+            title = "Daily Wild Zord Attunement",
+            description = "Deploy a Zord in 2 battles today to commune with the Animarium Wild Spirits.",
+            targetCount = 2,
+            xpAward = 75L,
+            theme = "Daily Wild Symbiosis",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "shayla_d2_spring_blessing",
+            masterId = MasterId.PRINCESS_SHAYLA,
+            title = "Daily Sacred Spring Renewal",
+            description = "Win 2 battles today while sustaining squad health through healing or sanctuary synergy.",
+            targetCount = 2,
+            xpAward = 100L,
+            theme = "Daily Animarium Healing",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "shayla_w1_animarium_awakening",
+            masterId = MasterId.PRINCESS_SHAYLA,
+            title = "Weekly Wild Spirit Awakening",
+            description = "Deploy Animal or Wild Zords 6 times across Campaign, Tower, or Special Ops this week.",
+            targetCount = 6,
+            xpAward = 200L,
+            theme = "Weekly Animal Kinship",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
+        ),
+        MasterChallengeDef(
+            id = "shayla_w2_sanctuary_harmony",
+            masterId = MasterId.PRINCESS_SHAYLA,
+            title = "Weekly Song of Harmony",
+            description = "Achieve 7 victories restoring balance and purifying debuffs across your Ranger squad.",
+            targetCount = 7,
+            xpAward = 250L,
+            theme = "Weekly Sanctuary Harmony",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(7) },
+        ),
         MasterChallengeDef(
             id = "shayla_c1_wild",
             masterId = MasterId.PRINCESS_SHAYLA,
@@ -599,7 +867,53 @@ object TerraVentureCatalog {
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
 
-        // Captain Mitchell Challenges
+        // ============================================================
+        // CAPTAIN MITCHELL — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "mitchell_d1_rescue_sortie",
+            masterId = MasterId.CAPTAIN_MITCHELL,
+            title = "Daily Lightspeed Sortie",
+            description = "Complete 2 rescue battles or Expeditions today with Mariner Bay readiness.",
+            targetCount = 2,
+            xpAward = 75L,
+            theme = "Daily Crisis Dispatch",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: 0L) + it.completedExpeditionCounts.values.sum()).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "mitchell_d2_precision_fire",
+            masterId = MasterId.CAPTAIN_MITCHELL,
+            title = "Daily Rescue Calibration",
+            description = "Execute 8 disciplined weapon or ranged strikes in live combat today.",
+            targetCount = 8,
+            xpAward = 100L,
+            theme = "Daily Tactical Firepower",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L) * 4L).toInt().coerceAtMost(8) },
+        ),
+        MasterChallengeDef(
+            id = "mitchell_w1_aquabase_ops",
+            masterId = MasterId.CAPTAIN_MITCHELL,
+            title = "Weekly Aquabase Operations",
+            description = "Clear 4 Special Ops, Expeditions, or Rescue missions this week.",
+            targetCount = 4,
+            xpAward = 200L,
+            theme = "Weekly Rescue Logistics",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { (it.specOpsWeeklyClears.values.sum() + it.completedExpeditionCounts.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(4) },
+        ),
+        MasterChallengeDef(
+            id = "mitchell_w2_solar_overdrive",
+            masterId = MasterId.CAPTAIN_MITCHELL,
+            title = "Weekly Max Solar Protocol",
+            description = "Win 6 battles charging Ultimate Energy and deploying heavy rescue firepower this week.",
+            targetCount = 6,
+            xpAward = 250L,
+            theme = "Weekly Solar Overdrive",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(6) },
+        ),
         MasterChallengeDef(
             id = "mitchell_c1_lightspeed",
             masterId = MasterId.CAPTAIN_MITCHELL,
@@ -661,7 +975,53 @@ object TerraVentureCatalog {
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
 
-        // Dimitria Challenges
+        // ============================================================
+        // DIMITRIA — Daily, Weekly & Permanent Challenges
+        // ============================================================
+        MasterChallengeDef(
+            id = "dimitria_d1_morning_inquiry",
+            masterId = MasterId.DIMITRIA,
+            title = "Daily Question of Clarity",
+            description = "Win 2 battles today with disciplined Morphin EP conservation and tactical poise.",
+            targetCount = 2,
+            xpAward = 75L,
+            theme = "Daily EP Clarity",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+        ),
+        MasterChallengeDef(
+            id = "dimitria_d2_weakness_insight",
+            masterId = MasterId.DIMITRIA,
+            title = "Daily Inquiris Insight",
+            description = "Trigger 4 precision strikes, critical hits, or weakness exploits in combat today.",
+            targetCount = 4,
+            xpAward = 100L,
+            theme = "Daily Tactical Insight",
+            cadence = MasterChallengeCadence.DAILY,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 2L).toInt().coerceAtMost(4) },
+        ),
+        MasterChallengeDef(
+            id = "dimitria_w1_inquiris_trials",
+            masterId = MasterId.DIMITRIA,
+            title = "Weekly Trials of Inquiris",
+            description = "Achieve 6 victories applying measured, energy-efficient tactics across any mode this week.",
+            targetCount = 6,
+            xpAward = 200L,
+            theme = "Weekly Efficiency Mastery",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(6) },
+        ),
+        MasterChallengeDef(
+            id = "dimitria_w2_cosmic_horizon",
+            masterId = MasterId.DIMITRIA,
+            title = "Weekly Solaris Precision",
+            description = "Complete 8 battles exploiting high-speed openings and enemy vulnerabilities this week.",
+            targetCount = 8,
+            xpAward = 250L,
+            theme = "Weekly Velocity & Insight",
+            cadence = MasterChallengeCadence.WEEKLY,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+        ),
         MasterChallengeDef(
             id = "dimitria_c1_inquiry",
             masterId = MasterId.DIMITRIA,
@@ -724,7 +1084,7 @@ object TerraVentureCatalog {
         ),
     )
 
-    // Master Focus Trees: STRICTLY PASSIVE EFFECTS ONLY!
+    // Master Focus Trees: STRICTLY PASSIVE EFFECTS ONLY! (Tiers 1..4 across all 3 branches for every Master)
     // No active moves, attacks, combat skills, or ultimate abilities.
     val focusBranches: Map<MasterId, List<MasterFocusBranchDef>> = mapOf(
         MasterId.MASTER_KAKU to listOf(
@@ -748,8 +1108,8 @@ object TerraVentureCatalog {
                         branchIndex = 0,
                         tier = 2,
                         title = "Tectonic Anchor",
-                        passiveDescription = "Reduces all incoming critical strike damage taken by 15%.",
-                        statSummary = "-15% Incoming Crit Damage",
+                        passiveDescription = "Increases Physical Defense by +10% and reduces incoming critical strike damage taken by 15%.",
+                        statSummary = "+10% DEF & -15% Crit Taken",
                     ),
                     MasterFocusNodeDef(
                         id = "kaku_b0_n3",
@@ -757,9 +1117,20 @@ object TerraVentureCatalog {
                         branchIndex = 0,
                         tier = 3,
                         title = "Master's Heavenly Shell",
-                        passiveDescription = "When squad members drop below 40% HP, grant an automatic 15% Grid Shield for 2 turns.",
-                        statSummary = "Auto 15% Shield at Low HP",
+                        passiveDescription = "Increases Physical & Special Defense by +11%; below 40% HP, grants an automatic 15% Grid Shield.",
+                        statSummary = "+11% Phys/Spec DEF & Low-HP Shield",
                         isSignature = true,
+                    ),
+                    MasterFocusNodeDef(
+                        id = "kaku_b0_n4",
+                        masterId = MasterId.MASTER_KAKU,
+                        branchIndex = 0,
+                        tier = 4,
+                        title = "Eternal Tor Bastion",
+                        passiveDescription = "Increases all squad Physical, Ranged, and Special Defense by +14% and reduces incoming crit damage by 20%.",
+                        statSummary = "+14% All DEF & -20% Crit Taken",
+                        isSignature = true,
+                        isGrandmaster = true,
                     ),
                 ),
             ),
@@ -774,8 +1145,8 @@ object TerraVentureCatalog {
                         branchIndex = 1,
                         tier = 1,
                         title = "Qi Buffer",
-                        passiveDescription = "When guarding or taking a defensive reaction, gain +3 bonus Morphin EP.",
-                        statSummary = "+3 EP on Defensive Reaction",
+                        passiveDescription = "Start combat with +4 Morphin EP and gain +3 bonus EP on defensive reactions.",
+                        statSummary = "+4 Start EP & +3 Guard EP",
                     ),
                     MasterFocusNodeDef(
                         id = "kaku_b1_n2",
@@ -783,8 +1154,8 @@ object TerraVentureCatalog {
                         branchIndex = 1,
                         tier = 2,
                         title = "Deflective Palm",
-                        passiveDescription = "Squad members gain +10% Counter-Attack chance when attacked in melee range.",
-                        statSummary = "+10% Melee Counter Chance",
+                        passiveDescription = "Squad gains +10% melee counter chance and +8% Physical Attack.",
+                        statSummary = "+10% Counter & +8% ATK",
                     ),
                     MasterFocusNodeDef(
                         id = "kaku_b1_n3",
@@ -792,9 +1163,20 @@ object TerraVentureCatalog {
                         branchIndex = 1,
                         tier = 3,
                         title = "Mirror of the Great Turtle",
-                        passiveDescription = "Reflect 12% of all direct attack damage back at the attacking enemy.",
-                        statSummary = "12% Damage Reflection",
+                        passiveDescription = "Reflect 12% of direct attack damage back at attackers and increase Special Defense by +10%.",
+                        statSummary = "12% Reflect & +10% Spec DEF",
                         isSignature = true,
+                    ),
+                    MasterFocusNodeDef(
+                        id = "kaku_b1_n4",
+                        masterId = MasterId.MASTER_KAKU,
+                        branchIndex = 1,
+                        tier = 4,
+                        title = "Heavenly Qi Equilibrium",
+                        passiveDescription = "Reflects 16% of direct damage, grants +8 starting Morphin EP, and increases Special & Physical Attack by +12%.",
+                        statSummary = "16% Reflect, +8 EP & +12% ATK",
+                        isSignature = true,
+                        isGrandmaster = true,
                     ),
                 ),
             ),
@@ -818,8 +1200,8 @@ object TerraVentureCatalog {
                         branchIndex = 2,
                         tier = 2,
                         title = "Rejuvenating Spring",
-                        passiveDescription = "All incoming healing and regenerative effects on the squad are amplified by +14%.",
-                        statSummary = "+14% Healing Received",
+                        passiveDescription = "Amplifies incoming healing by +14% and increases Squad Max HP by +12%.",
+                        statSummary = "+14% Healing & +12% Max HP",
                     ),
                     MasterFocusNodeDef(
                         id = "kaku_b2_n3",
@@ -827,102 +1209,128 @@ object TerraVentureCatalog {
                         branchIndex = 2,
                         tier = 3,
                         title = "Longevity of the Sacred Beast",
-                        passiveDescription = "At the start of every combat wave, all squad members regenerate 6% Max HP.",
-                        statSummary = "6% HP Wave Regen",
+                        passiveDescription = "At the start of every combat round, all squad members regenerate 6% Max HP.",
+                        statSummary = "6% HP Round Regen",
                         isSignature = true,
+                    ),
+                    MasterFocusNodeDef(
+                        id = "kaku_b2_n4",
+                        masterId = MasterId.MASTER_KAKU,
+                        branchIndex = 2,
+                        tier = 4,
+                        title = "Immortal Lotus Root",
+                        passiveDescription = "Increases Squad Maximum HP by +18% and regenerates 8% Max HP each combat round.",
+                        statSummary = "+18% Max HP & 8% Round Regen",
+                        isSignature = true,
+                        isGrandmaster = true,
                     ),
                 ),
             ),
         ),
 
-        // Focus trees for Zordon, Gosei, Shayla, Mitchell, Dimitria with purely passive effects
+        // Focus trees for Zordon, Gosei, Shayla, Mitchell, Dimitria with strictly passive effects (Tiers 1..4)
         MasterId.ZORDON to listOf(
             MasterFocusBranchDef(0, "Grid Harmonic Bond", "Squad synergy amplifications.", listOf(
                 MasterFocusNodeDef("zordon_b0_n1", MasterId.ZORDON, 0, 1, "Grid Link", "Increases team combo damage by +12%.", "+12% Combo DMG"),
                 MasterFocusNodeDef("zordon_b0_n2", MasterId.ZORDON, 0, 2, "Harmonic Surge", "Starting Morphin EP increased by +5 for all allies.", "+5 Starting EP"),
-                MasterFocusNodeDef("zordon_b0_n3", MasterId.ZORDON, 0, 3, "Eltar Nexus", "Pair attacks generate +10 bonus Ultimate Energy.", "+10 Ult Energy on Combo", true),
+                MasterFocusNodeDef("zordon_b0_n3", MasterId.ZORDON, 0, 3, "Eltar Nexus", "Pair attacks deal +16% bonus combo damage and generate +10 bonus Ultimate Energy.", "+16% Combo & +10 Ult", true),
+                MasterFocusNodeDef("zordon_b0_n4", MasterId.ZORDON, 0, 4, "Morphin Grid Singularity", "Increases team Pair Combo damage by +22% and grants +12 starting Morphin EP to all allies.", "+22% Combo DMG & +12 Start EP", true, true),
             )),
             MasterFocusBranchDef(1, "Command Authority", "Tactical precision and leader resilience.", listOf(
                 MasterFocusNodeDef("zordon_b1_n1", MasterId.ZORDON, 1, 1, "Tactical Overview", "Increases squad accuracy by +6%.", "+6% Accuracy"),
-                MasterFocusNodeDef("zordon_b1_n2", MasterId.ZORDON, 1, 2, "Command Ward", "Reduces incoming AoE damage by 12%.", "-12% AoE DMG Taken"),
-                MasterFocusNodeDef("zordon_b1_n3", MasterId.ZORDON, 1, 3, "Beacon of Courage", "Squad resists Stun and Sleep by +25%.", "+25% Crowd Control Resist", true),
+                MasterFocusNodeDef("zordon_b1_n2", MasterId.ZORDON, 1, 2, "Command Ward", "Reduces incoming AoE damage by 12% and increases all Defense stats by +6%.", "-12% AoE & +6% All DEF"),
+                MasterFocusNodeDef("zordon_b1_n3", MasterId.ZORDON, 1, 3, "Beacon of Courage", "Squad resists Stun and Sleep by +25% and gains +9% Accuracy.", "+25% CC Resist & +9% ACC", true),
+                MasterFocusNodeDef("zordon_b1_n4", MasterId.ZORDON, 1, 4, "Eltarian Supreme Vigil", "Increases squad Accuracy by +12%, all Defense stats by +10%, and Crowd Control resistance by +35%.", "+12% ACC, +10% All DEF, +35% CC Resist", true, true),
             )),
             MasterFocusBranchDef(2, "Zord Conduit", "Amplified Megazord readiness and energy throughput.", listOf(
-                MasterFocusNodeDef("zordon_b2_n1", MasterId.ZORDON, 2, 1, "Zord Uplink", "Megazords start combat with +15 Charge.", "+15 Starting Zord Charge"),
-                MasterFocusNodeDef("zordon_b2_n2", MasterId.ZORDON, 2, 2, "Overdrive Transmit", "Increases Megazord attack multiplier by +10%.", "+10% Megazord ATK"),
-                MasterFocusNodeDef("zordon_b2_n3", MasterId.ZORDON, 2, 3, "Titan Vanguard", "Megazord finishers grant a 20% team barrier for 2 turns.", "20% Barrier on Finisher", true),
+                MasterFocusNodeDef("zordon_b2_n1", MasterId.ZORDON, 2, 1, "Zord Uplink", "Megazords start combat with +15 Charge and allies gain +4% ATK.", "+15 Zord Charge & +4% ATK"),
+                MasterFocusNodeDef("zordon_b2_n2", MasterId.ZORDON, 2, 2, "Overdrive Transmit", "Increases Megazord and squad attack multiplier by +10%.", "+10% Squad/Zord ATK"),
+                MasterFocusNodeDef("zordon_b2_n3", MasterId.ZORDON, 2, 3, "Titan Vanguard", "Megazord finishers grant a 20% team barrier and increase Max HP by +10%.", "20% Barrier & +10% HP", true),
+                MasterFocusNodeDef("zordon_b2_n4", MasterId.ZORDON, 2, 4, "Zordon's Eternal Armada", "Increases Squad & Megazord Attack Power by +14%, Max HP by +10%, and grants +25 Starting Zord Charge.", "+14% ATK, +10% HP, +25 Zord Charge", true, true),
             )),
         ),
 
         MasterId.GOSEI to listOf(
             MasterFocusBranchDef(0, "Tectonic Bastion", "Earth defense passives.", listOf(
-                MasterFocusNodeDef("gosei_b0_n1", MasterId.GOSEI, 0, 1, "Stone Armor", "Squad Defense +8%.", "+8% DEF"),
-                MasterFocusNodeDef("gosei_b0_n2", MasterId.GOSEI, 0, 2, "Granite Guard", "Armor Break duration reduced by 1 turn.", "-1 Turn Armor Break"),
-                MasterFocusNodeDef("gosei_b0_n3", MasterId.GOSEI, 0, 3, "Earth Bastion", "When shielded, gain +15% damage reduction.", "+15% Shield DMG Reduction", true),
+                MasterFocusNodeDef("gosei_b0_n1", MasterId.GOSEI, 0, 1, "Stone Armor", "Squad Physical Defense +8%.", "+8% DEF"),
+                MasterFocusNodeDef("gosei_b0_n2", MasterId.GOSEI, 0, 2, "Granite Guard", "Armor Break duration reduced by 1 turn and Squad Defense +10%.", "-1 Armor Break & +10% DEF"),
+                MasterFocusNodeDef("gosei_b0_n3", MasterId.GOSEI, 0, 3, "Earth Bastion", "When shielded, gain +15% damage reduction and +12% Special Defense.", "+15% Shield DR & +12% Spec DEF", true),
+                MasterFocusNodeDef("gosei_b0_n4", MasterId.GOSEI, 0, 4, "Tectonic Sovereign Aegis", "Increases Squad Physical & Special Defense by +15% and Maximum HP by +10%.", "+15% Phys/Spec DEF & +10% HP", true, true),
             )),
             MasterFocusBranchDef(1, "Elemental Surge", "Elemental conflux amplification.", listOf(
-                MasterFocusNodeDef("gosei_b1_n1", MasterId.GOSEI, 1, 1, "Spark of Nature", "Status effect damage over time +15%.", "+15% DoT DMG"),
+                MasterFocusNodeDef("gosei_b1_n1", MasterId.GOSEI, 1, 1, "Spark of Nature", "Status effect damage over time +15% and Special Attack +6%.", "+15% DoT & +6% Spec ATK"),
                 MasterFocusNodeDef("gosei_b1_n2", MasterId.GOSEI, 1, 2, "Gale Velocity", "Squad Speed +6.", "+6 Speed"),
-                MasterFocusNodeDef("gosei_b1_n3", MasterId.GOSEI, 1, 3, "Prismatic Overload", "Exploiting weaknesses grants +4 bonus EP.", "+4 EP on Weakness Hit", true),
+                MasterFocusNodeDef("gosei_b1_n3", MasterId.GOSEI, 1, 3, "Prismatic Overload", "Exploiting weaknesses grants +4 bonus EP and increases Special Attack by +10%.", "+4 Weakness EP & +10% Spec ATK", true),
+                MasterFocusNodeDef("gosei_b1_n4", MasterId.GOSEI, 1, 4, "Elemental Nexus Convergence", "Increases Squad Speed by +12, Special Attack by +14%, and elemental DoT potency by +25%.", "+12 SPD, +14% Spec ATK, +25% DoT", true, true),
             )),
             MasterFocusBranchDef(2, "Card Channeling", "Energy storage and efficiency.", listOf(
-                MasterFocusNodeDef("gosei_b2_n1", MasterId.GOSEI, 2, 1, "Card Draw", "Basic attacks build +3 additional EP.", "+3 EP on Basic"),
-                MasterFocusNodeDef("gosei_b2_n2", MasterId.GOSEI, 2, 2, "Morphin Reserve", "Max EP capacity increased to 120.", "+20 Max EP"),
-                MasterFocusNodeDef("gosei_b2_n3", MasterId.GOSEI, 2, 3, "Megaforce Awakening", "First special move each combat costs 50% less EP.", "-50% First Special Cost", true),
+                MasterFocusNodeDef("gosei_b2_n1", MasterId.GOSEI, 2, 1, "Card Draw", "Basic attacks build +3 additional EP and allies start with +4 EP.", "+3 Basic EP & +4 Start EP"),
+                MasterFocusNodeDef("gosei_b2_n2", MasterId.GOSEI, 2, 2, "Morphin Reserve", "Max EP capacity increased by +20.", "+20 Max EP"),
+                MasterFocusNodeDef("gosei_b2_n3", MasterId.GOSEI, 2, 3, "Megaforce Awakening", "First special move costs 50% less EP and all move EP costs reduced by 1.", "-50% 1st Special & -1 EP Cost", true),
+                MasterFocusNodeDef("gosei_b2_n4", MasterId.GOSEI, 2, 4, "Legendary Power Card Vault", "Increases Max EP capacity by +35, starting EP by +10, and reduces all move EP costs by 2.", "+35 Max EP, +10 Start EP, -2 EP Cost", true, true),
             )),
         ),
 
         MasterId.PRINCESS_SHAYLA to listOf(
             MasterFocusBranchDef(0, "Primal Symbiosis", "Animal Zord resonance.", listOf(
                 MasterFocusNodeDef("shayla_b0_n1", MasterId.PRINCESS_SHAYLA, 0, 1, "Beast Kinship", "Squad ATK +6% when an Animal Zord is active.", "+6% ATK with Animal Zord"),
-                MasterFocusNodeDef("shayla_b0_n2", MasterId.PRINCESS_SHAYLA, 0, 2, "Wild Roar", "Enemy turn speed reduced by 4 on wave start.", "-4 Enemy Turn Speed"),
+                MasterFocusNodeDef("shayla_b0_n2", MasterId.PRINCESS_SHAYLA, 0, 2, "Wild Roar", "Enemy turn speed reduced by 4 on wave start and Squad Speed +5.", "-4 Enemy SPD & +5 Squad SPD"),
                 MasterFocusNodeDef("shayla_b0_n3", MasterId.PRINCESS_SHAYLA, 0, 3, "Apex Predator", "Critical strike chance increased by +8%.", "+8% Crit Chance", true),
+                MasterFocusNodeDef("shayla_b0_n4", MasterId.PRINCESS_SHAYLA, 0, 4, "Sovereign of the Wild Zords", "Increases Squad Physical, Ranged, and Special ATK by +12% and Critical Strike Chance by +14%.", "+12% All ATK & +14% Crit", true, true),
             )),
             MasterFocusBranchDef(1, "Animarium Waters", "Regenerative sanctuary passives.", listOf(
                 MasterFocusNodeDef("shayla_b1_n1", MasterId.PRINCESS_SHAYLA, 1, 1, "Spring Dew", "Squad regenerates 3% Max HP per combat round.", "3% Round HP Regen"),
-                MasterFocusNodeDef("shayla_b1_n2", MasterId.PRINCESS_SHAYLA, 1, 2, "Purifying Mist", "50% chance to automatically cleanse 1 debuff at turn start.", "50% Debuff Cleanse"),
-                MasterFocusNodeDef("shayla_b1_n3", MasterId.PRINCESS_SHAYLA, 1, 3, "Song of Resurgence", "Prevents lethal damage once per battle, retaining 1 HP and gaining a Shield.", "Cheat Death Shield", true),
+                MasterFocusNodeDef("shayla_b1_n2", MasterId.PRINCESS_SHAYLA, 1, 2, "Purifying Mist", "50% chance to cleanse 1 debuff at turn start and Squad Max HP +8%.", "50% Cleanse & +8% HP"),
+                MasterFocusNodeDef("shayla_b1_n3", MasterId.PRINCESS_SHAYLA, 1, 3, "Song of Resurgence", "Prevents lethal damage once per battle and regenerates 5% Max HP per round.", "Cheat Death & 5% Regen", true),
+                MasterFocusNodeDef("shayla_b1_n4", MasterId.PRINCESS_SHAYLA, 1, 4, "Eternal Animarium Fountain", "Increases Squad Maximum HP by +14% and regenerates 7% Max HP every combat round.", "+14% Max HP & 7% Round Regen", true, true),
             )),
             MasterFocusBranchDef(2, "Lunar Crescent", "Moonlit agility and counter-strikes.", listOf(
                 MasterFocusNodeDef("shayla_b2_n1", MasterId.PRINCESS_SHAYLA, 2, 1, "Moonshadow", "Evasion rate increased by +7%.", "+7% Evasion"),
                 MasterFocusNodeDef("shayla_b2_n2", MasterId.PRINCESS_SHAYLA, 2, 2, "Wolf Fang", "Physical attacks pierce 10% enemy defense.", "+10% Armor Pierce"),
-                MasterFocusNodeDef("shayla_b2_n3", MasterId.PRINCESS_SHAYLA, 2, 3, "Crescent Eclipse", "Dodging an attack immediately grants +12 Morphin EP.", "+12 EP on Dodge", true),
+                MasterFocusNodeDef("shayla_b2_n3", MasterId.PRINCESS_SHAYLA, 2, 3, "Crescent Eclipse", "Dodging an attack grants +12 Morphin EP and increases Evasion by +9%.", "+12 Dodge EP & +9% Evasion", true),
+                MasterFocusNodeDef("shayla_b2_n4", MasterId.PRINCESS_SHAYLA, 2, 4, "Full Moon Apex Instinct", "Increases Squad Evasion by +12%, Armor Pierce by +18%, and Squad Speed by +10.", "+12% EVA, +18% Pierce, +10 SPD", true, true),
             )),
         ),
 
         MasterId.CAPTAIN_MITCHELL to listOf(
             MasterFocusBranchDef(0, "Tactical Armor", "Rescue gear hardening.", listOf(
                 MasterFocusNodeDef("mitchell_b0_n1", MasterId.CAPTAIN_MITCHELL, 0, 1, "Rescue Plating", "Ranged Defense +12%.", "+12% Ranged DEF"),
-                MasterFocusNodeDef("mitchell_b0_n2", MasterId.CAPTAIN_MITCHELL, 0, 2, "Emergency Flare", "Enemy accuracy reduced by 5%.", "-5% Enemy ACC"),
-                MasterFocusNodeDef("mitchell_b0_n3", MasterId.CAPTAIN_MITCHELL, 0, 3, "Titanium Alloy", "Damage taken while guarding reduced by 30%.", "-30% Guard DMG Taken", true),
+                MasterFocusNodeDef("mitchell_b0_n2", MasterId.CAPTAIN_MITCHELL, 0, 2, "Emergency Flare", "Enemy accuracy reduced by 5% and Squad Evasion +5%.", "-5% Enemy ACC & +5% EVA"),
+                MasterFocusNodeDef("mitchell_b0_n3", MasterId.CAPTAIN_MITCHELL, 0, 3, "Titanium Alloy", "Damage taken while guarding reduced by 30% and Physical Defense +12%.", "-30% Guard DMG & +12% DEF", true),
+                MasterFocusNodeDef("mitchell_b0_n4", MasterId.CAPTAIN_MITCHELL, 0, 4, "Aquabase Titanium Hull", "Increases Squad Ranged & Physical Defense by +18% and Maximum HP by +10%.", "+18% Ranged/Phys DEF & +10% HP", true, true),
             )),
             MasterFocusBranchDef(1, "Crisis Protocol", "Turn efficiency and counter-measures.", listOf(
                 MasterFocusNodeDef("mitchell_b1_n1", MasterId.CAPTAIN_MITCHELL, 1, 1, "Rapid Response", "Squad Speed +8 on round 1.", "+8 Round 1 Speed"),
-                MasterFocusNodeDef("mitchell_b1_n2", MasterId.CAPTAIN_MITCHELL, 1, 2, "Overdrive Battery", "Ultimate Energy generation increased by +15%.", "+15% Ult Energy Gain"),
-                MasterFocusNodeDef("mitchell_b1_n3", MasterId.CAPTAIN_MITCHELL, 1, 3, "Code Red Vanguard", "When any ally drops below 25% HP, immediately give all allies +20% ATK.", "+20% Clutch ATK", true),
+                MasterFocusNodeDef("mitchell_b1_n2", MasterId.CAPTAIN_MITCHELL, 1, 2, "Overdrive Battery", "Ultimate Energy generation increased by +15% and +6 starting EP.", "+15% Ult Gain & +6 EP"),
+                MasterFocusNodeDef("mitchell_b1_n3", MasterId.CAPTAIN_MITCHELL, 1, 3, "Code Red Vanguard", "When any ally drops below 25% HP, all allies gain +20% ATK; passive +8% ATK.", "+20% Clutch ATK & +8% ATK", true),
+                MasterFocusNodeDef("mitchell_b1_n4", MasterId.CAPTAIN_MITCHELL, 1, 4, "Lightspeed Command Overclock", "Increases Squad Speed by +14, Accuracy by +10%, and Ultimate Energy gain by +20%.", "+14 SPD, +10% ACC, +20% Ult Gain", true, true),
             )),
             MasterFocusBranchDef(2, "Rescue Arsenal", "Heavy firepower and munitions.", listOf(
                 MasterFocusNodeDef("mitchell_b2_n1", MasterId.CAPTAIN_MITCHELL, 2, 1, "Calibrated Laser", "Ranged attack damage +8%.", "+8% Ranged DMG"),
-                MasterFocusNodeDef("mitchell_b2_n2", MasterId.CAPTAIN_MITCHELL, 2, 2, "Heavy Munitions", "Burn and explosive effects deal +20% damage.", "+20% Burn/Explosion DMG"),
-                MasterFocusNodeDef("mitchell_b2_n3", MasterId.CAPTAIN_MITCHELL, 2, 3, "Solar Cannon Overload", "Zord beam cannons ignore 25% of target defense.", "+25% Zord Beam Pierce", true),
+                MasterFocusNodeDef("mitchell_b2_n2", MasterId.CAPTAIN_MITCHELL, 2, 2, "Heavy Munitions", "Burn and explosive effects deal +20% damage and Ranged ATK +10%.", "+20% Burn & +10% Ranged ATK"),
+                MasterFocusNodeDef("mitchell_b2_n3", MasterId.CAPTAIN_MITCHELL, 2, 3, "Solar Cannon Overload", "Zord beam cannons and Ranger attacks ignore 15% of target defense.", "+15% Armor Pierce", true),
+                MasterFocusNodeDef("mitchell_b2_n4", MasterId.CAPTAIN_MITCHELL, 2, 4, "Max Solar Array Overdrive", "Increases Squad Ranged Attack by +16% and pierces 20% of enemy Defense on all attacks.", "+16% Ranged ATK & +20% Armor Pierce", true, true),
             )),
         ),
 
         MasterId.DIMITRIA to listOf(
             MasterFocusBranchDef(0, "Clarity of Mind", "Efficient energy and decision advantage.", listOf(
                 MasterFocusNodeDef("dimitria_b0_n1", MasterId.DIMITRIA, 0, 1, "Calm Reflection", "All move EP costs reduced by 2.", "-2 All Move EP Cost"),
-                MasterFocusNodeDef("dimitria_b0_n2", MasterId.DIMITRIA, 0, 2, "Mind Mirror", "Damage dealt to targets with active debuffs +12%.", "+12% DMG vs Debuffed"),
-                MasterFocusNodeDef("dimitria_b0_n3", MasterId.DIMITRIA, 0, 3, "Inquiris Transcendence", "Special attacks have a 25% chance to refund their full EP cost.", "25% EP Refund Chance", true),
+                MasterFocusNodeDef("dimitria_b0_n2", MasterId.DIMITRIA, 0, 2, "Mind Mirror", "Damage dealt to targets with active debuffs +12% and Special ATK +8%.", "+12% vs Debuffed & +8% Spec ATK"),
+                MasterFocusNodeDef("dimitria_b0_n3", MasterId.DIMITRIA, 0, 3, "Inquiris Transcendence", "Special attacks have a 25% EP refund chance and move EP costs reduced by 3.", "25% Refund & -3 EP Cost", true),
+                MasterFocusNodeDef("dimitria_b0_n4", MasterId.DIMITRIA, 0, 4, "Oracle of Perfect Efficiency", "Reduces all move EP costs by 4 and grants +10 starting Morphin EP to all allies.", "-4 Move EP Cost & +10 Start EP", true, true),
             )),
             MasterFocusBranchDef(1, "Radiant Column", "Crystalline energy and purification.", listOf(
                 MasterFocusNodeDef("dimitria_b1_n1", MasterId.DIMITRIA, 1, 1, "Prismatic Shield", "Squad Special Defense +10%.", "+10% Special DEF"),
-                MasterFocusNodeDef("dimitria_b1_n2", MasterId.DIMITRIA, 1, 2, "Lustral Water", "Incoming healing +15%.", "+15% Healing Received"),
-                MasterFocusNodeDef("dimitria_b1_n3", MasterId.DIMITRIA, 1, 3, "Aura of Inquiris", "All allies are immune to EP Disruption and Energy Drain.", "EP Disruption Immunity", true),
+                MasterFocusNodeDef("dimitria_b1_n2", MasterId.DIMITRIA, 1, 2, "Lustral Water", "Incoming healing +15% and 3% HP round regeneration.", "+15% Healing & 3% Regen"),
+                MasterFocusNodeDef("dimitria_b1_n3", MasterId.DIMITRIA, 1, 3, "Aura of Inquiris", "All allies resist EP Disruption and gain +14% Special Defense.", "EP Immunity & +14% Spec DEF", true),
+                MasterFocusNodeDef("dimitria_b1_n4", MasterId.DIMITRIA, 1, 4, "Crystalline Sanctum of Inquiris", "Increases Squad Special Defense by +18%, Max HP by +10%, and regenerates 5% HP each round.", "+18% Spec DEF, +10% HP, 5% Regen", true, true),
             )),
             MasterFocusBranchDef(2, "Solar Horizon", "High-velocity insight and precision.", listOf(
                 MasterFocusNodeDef("dimitria_b2_n1", MasterId.DIMITRIA, 2, 1, "Solar Sight", "Squad Critical Strike rate +6%.", "+6% Crit Chance"),
                 MasterFocusNodeDef("dimitria_b2_n2", MasterId.DIMITRIA, 2, 2, "Insight Acceleration", "Squad turn speed +7.", "+7 Speed"),
-                MasterFocusNodeDef("dimitria_b2_n3", MasterId.DIMITRIA, 2, 3, "Cosmic Enlightenment", "Exploiting an enemy weakness deals 25% bonus critical damage.", "+25% Crit vs Weakness", true),
+                MasterFocusNodeDef("dimitria_b2_n3", MasterId.DIMITRIA, 2, 3, "Cosmic Enlightenment", "Exploiting weaknesses deals +25% bonus crit damage and Critical Strike rate +9%.", "+25% Weakness Crit & +9% Crit", true),
+                MasterFocusNodeDef("dimitria_b2_n4", MasterId.DIMITRIA, 2, 4, "Solaris Cosmic Apex", "Increases Squad Critical Strike rate by +12%, Speed by +12, and Special Attack by +12%.", "+12% Crit, +12 SPD, +12% Spec ATK", true, true),
             )),
         ),
     )
@@ -1035,6 +1443,7 @@ object TerraVentureCatalog {
     fun evaluateCombatBonuses(profile: PlayerProfile): MasterCombatPassiveBonuses {
         var mods = AdditiveStatModifiers.ZERO
         var critBonus = 0
+        var evasionBonus = 0
         var startEp = 0
         var maxEp = 0
         var epCostReduction = 0
@@ -1070,26 +1479,134 @@ object TerraVentureCatalog {
             val node = findFocusNode(activeMaster, nodeId)
             if (node != null && activeLevel >= node.requiredLevel) {
                 when (node.id) {
+                    // Master Kaku (Tiers 1..4)
                     "kaku_b0_n1" -> mods += AdditiveStatModifiers(defensePct = 0.08f * scale)
+                    "kaku_b0_n2" -> mods += AdditiveStatModifiers(defensePct = 0.10f * scale)
+                    "kaku_b0_n3" -> mods += AdditiveStatModifiers(defensePct = 0.11f * scale, specialDefensePct = 0.11f * scale)
+                    "kaku_b0_n4" -> mods += AdditiveStatModifiers(defensePct = 0.14f * scale, rangedDefensePct = 0.14f * scale, specialDefensePct = 0.14f * scale)
+                    "kaku_b1_n1" -> startEp += (4f * scale).toInt()
+                    "kaku_b1_n2" -> mods += AdditiveStatModifiers(attackPct = 0.08f * scale)
+                    "kaku_b1_n3" -> mods += AdditiveStatModifiers(specialDefensePct = 0.10f * scale)
+                    "kaku_b1_n4" -> {
+                        startEp += (8f * scale).toInt()
+                        mods += AdditiveStatModifiers(attackPct = 0.12f * scale, specialAttackPct = 0.12f * scale)
+                    }
                     "kaku_b2_n1" -> mods += AdditiveStatModifiers(hpPct = 0.10f * scale)
+                    "kaku_b2_n2" -> mods += AdditiveStatModifiers(hpPct = 0.12f * scale)
                     "kaku_b2_n3" -> roundRegen += 0.06f * scale
+                    "kaku_b2_n4" -> {
+                        mods += AdditiveStatModifiers(hpPct = 0.18f * scale)
+                        roundRegen += 0.08f * scale
+                    }
+
+                    // Zordon (Tiers 1..4)
                     "zordon_b0_n1" -> comboDamage += 0.12f * scale
                     "zordon_b0_n2" -> startEp += (5f * scale).toInt()
+                    "zordon_b0_n3" -> comboDamage += 0.16f * scale
+                    "zordon_b0_n4" -> {
+                        comboDamage += 0.22f * scale
+                        startEp += (12f * scale).toInt()
+                    }
                     "zordon_b1_n1" -> mods += AdditiveStatModifiers(accuracyFlat = (6f * scale).toInt())
+                    "zordon_b1_n2" -> mods += AdditiveStatModifiers(defensePct = 0.06f * scale, rangedDefensePct = 0.06f * scale, specialDefensePct = 0.06f * scale)
+                    "zordon_b1_n3" -> mods += AdditiveStatModifiers(accuracyFlat = (9f * scale).toInt())
+                    "zordon_b1_n4" -> mods += AdditiveStatModifiers(
+                        accuracyFlat = (12f * scale).toInt(),
+                        defensePct = 0.10f * scale,
+                        rangedDefensePct = 0.10f * scale,
+                        specialDefensePct = 0.10f * scale,
+                    )
+                    "zordon_b2_n1" -> mods += AdditiveStatModifiers(attackPct = 0.04f * scale)
+                    "zordon_b2_n2" -> mods += AdditiveStatModifiers(attackPct = 0.10f * scale, rangedAttackPct = 0.10f * scale, specialAttackPct = 0.10f * scale)
+                    "zordon_b2_n3" -> mods += AdditiveStatModifiers(hpPct = 0.10f * scale)
+                    "zordon_b2_n4" -> mods += AdditiveStatModifiers(
+                        attackPct = 0.14f * scale,
+                        rangedAttackPct = 0.14f * scale,
+                        specialAttackPct = 0.14f * scale,
+                        hpPct = 0.10f * scale,
+                    )
+
+                    // Gosei (Tiers 1..4)
                     "gosei_b0_n1" -> mods += AdditiveStatModifiers(defensePct = 0.08f * scale)
+                    "gosei_b0_n2" -> mods += AdditiveStatModifiers(defensePct = 0.10f * scale)
+                    "gosei_b0_n3" -> mods += AdditiveStatModifiers(specialDefensePct = 0.12f * scale)
+                    "gosei_b0_n4" -> mods += AdditiveStatModifiers(defensePct = 0.15f * scale, specialDefensePct = 0.15f * scale, hpPct = 0.10f * scale)
+                    "gosei_b1_n1" -> mods += AdditiveStatModifiers(specialAttackPct = 0.06f * scale)
                     "gosei_b1_n2" -> mods += AdditiveStatModifiers(speedFlat = (6f * scale).toInt())
+                    "gosei_b1_n3" -> mods += AdditiveStatModifiers(specialAttackPct = 0.10f * scale)
+                    "gosei_b1_n4" -> mods += AdditiveStatModifiers(speedFlat = (12f * scale).toInt(), specialAttackPct = 0.14f * scale)
+                    "gosei_b2_n1" -> startEp += (4f * scale).toInt()
                     "gosei_b2_n2" -> maxEp += (20f * scale).toInt()
+                    "gosei_b2_n3" -> epCostReduction += (1f * scale).toInt().coerceAtLeast(1)
+                    "gosei_b2_n4" -> {
+                        maxEp += (35f * scale).toInt()
+                        startEp += (10f * scale).toInt()
+                        epCostReduction += (2f * scale).toInt()
+                    }
+
+                    // Princess Shayla (Tiers 1..4)
                     "shayla_b0_n1" -> mods += AdditiveStatModifiers(attackPct = 0.06f * scale, rangedAttackPct = 0.06f * scale, specialAttackPct = 0.06f * scale)
+                    "shayla_b0_n2" -> mods += AdditiveStatModifiers(speedFlat = (5f * scale).toInt())
                     "shayla_b0_n3" -> critBonus += (8f * scale).toInt()
+                    "shayla_b0_n4" -> {
+                        mods += AdditiveStatModifiers(attackPct = 0.12f * scale, rangedAttackPct = 0.12f * scale, specialAttackPct = 0.12f * scale)
+                        critBonus += (14f * scale).toInt()
+                    }
                     "shayla_b1_n1" -> roundRegen += 0.03f * scale
+                    "shayla_b1_n2" -> mods += AdditiveStatModifiers(hpPct = 0.08f * scale)
+                    "shayla_b1_n3" -> roundRegen += 0.05f * scale
+                    "shayla_b1_n4" -> {
+                        mods += AdditiveStatModifiers(hpPct = 0.14f * scale)
+                        roundRegen += 0.07f * scale
+                    }
+                    "shayla_b2_n1" -> evasionBonus += (7f * scale).toInt()
                     "shayla_b2_n2" -> armorPierce += 0.10f * scale
+                    "shayla_b2_n3" -> evasionBonus += (9f * scale).toInt()
+                    "shayla_b2_n4" -> {
+                        evasionBonus += (12f * scale).toInt()
+                        mods += AdditiveStatModifiers(speedFlat = (10f * scale).toInt())
+                        armorPierce += 0.18f * scale
+                    }
+
+                    // Captain Mitchell (Tiers 1..4)
                     "mitchell_b0_n1" -> mods += AdditiveStatModifiers(rangedDefensePct = 0.12f * scale)
+                    "mitchell_b0_n2" -> evasionBonus += (5f * scale).toInt()
+                    "mitchell_b0_n3" -> mods += AdditiveStatModifiers(defensePct = 0.12f * scale)
+                    "mitchell_b0_n4" -> mods += AdditiveStatModifiers(rangedDefensePct = 0.18f * scale, defensePct = 0.18f * scale, hpPct = 0.10f * scale)
                     "mitchell_b1_n1" -> mods += AdditiveStatModifiers(speedFlat = (8f * scale).toInt())
+                    "mitchell_b1_n2" -> startEp += (6f * scale).toInt()
+                    "mitchell_b1_n3" -> mods += AdditiveStatModifiers(attackPct = 0.08f * scale, rangedAttackPct = 0.08f * scale)
+                    "mitchell_b1_n4" -> mods += AdditiveStatModifiers(speedFlat = (14f * scale).toInt(), accuracyFlat = (10f * scale).toInt())
                     "mitchell_b2_n1" -> mods += AdditiveStatModifiers(rangedAttackPct = 0.08f * scale)
+                    "mitchell_b2_n2" -> mods += AdditiveStatModifiers(rangedAttackPct = 0.10f * scale)
+                    "mitchell_b2_n3" -> armorPierce += 0.15f * scale
+                    "mitchell_b2_n4" -> {
+                        mods += AdditiveStatModifiers(rangedAttackPct = 0.16f * scale)
+                        armorPierce += 0.20f * scale
+                    }
+
+                    // Dimitria (Tiers 1..4)
                     "dimitria_b0_n1" -> epCostReduction += (2f * scale).toInt()
+                    "dimitria_b0_n2" -> mods += AdditiveStatModifiers(specialAttackPct = 0.08f * scale)
+                    "dimitria_b0_n3" -> epCostReduction += (3f * scale).toInt()
+                    "dimitria_b0_n4" -> {
+                        epCostReduction += (4f * scale).toInt()
+                        startEp += (10f * scale).toInt()
+                    }
                     "dimitria_b1_n1" -> mods += AdditiveStatModifiers(specialDefensePct = 0.10f * scale)
+                    "dimitria_b1_n2" -> roundRegen += 0.03f * scale
+                    "dimitria_b1_n3" -> mods += AdditiveStatModifiers(specialDefensePct = 0.14f * scale)
+                    "dimitria_b1_n4" -> {
+                        mods += AdditiveStatModifiers(specialDefensePct = 0.18f * scale, hpPct = 0.10f * scale)
+                        roundRegen += 0.05f * scale
+                    }
                     "dimitria_b2_n1" -> critBonus += (6f * scale).toInt()
                     "dimitria_b2_n2" -> mods += AdditiveStatModifiers(speedFlat = (7f * scale).toInt())
+                    "dimitria_b2_n3" -> critBonus += (9f * scale).toInt()
+                    "dimitria_b2_n4" -> {
+                        critBonus += (12f * scale).toInt()
+                        mods += AdditiveStatModifiers(speedFlat = (12f * scale).toInt(), specialAttackPct = 0.12f * scale)
+                    }
                 }
             }
         }
@@ -1097,6 +1614,7 @@ object TerraVentureCatalog {
         return MasterCombatPassiveBonuses(
             statModifiers = mods,
             critBonusPct = critBonus,
+            evasionBonusPct = evasionBonus,
             startEpBonus = startEp,
             maxEpBonus = maxEp,
             epCostReduction = epCostReduction,
@@ -1110,6 +1628,8 @@ object TerraVentureCatalog {
     fun computeSnapshot(
         masterId: MasterId,
         profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
     ): MasterProgressSnapshot {
         val isCommitted = profile.activeMasterId == masterId.id
         val hasStarted = isCommitted ||
@@ -1124,19 +1644,27 @@ object TerraVentureCatalog {
         } else {
             (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, XP_PER_LEVEL - 1L)
         }
-        val masterChallenges = challenges.filter { it.masterId == masterId }
-        val completedChallenges = masterChallenges.count {
-            it.id in profile.completedMasterChallengeIds
+        val permanentChallenges = challengesFor(masterId, MasterChallengeCadence.PERMANENT)
+        val dailyChallenges = challengesFor(masterId, MasterChallengeCadence.DAILY)
+        val weeklyChallenges = challengesFor(masterId, MasterChallengeCadence.WEEKLY)
+        val completedPermanent = permanentChallenges.count {
+            isChallengeCompleted(it, profile.completedMasterChallengeIds, dayKey, weekKey)
+        }
+        val completedDaily = dailyChallenges.count {
+            isChallengeCompleted(it, profile.completedMasterChallengeIds, dayKey, weekKey)
+        }
+        val completedWeekly = weeklyChallenges.count {
+            isChallengeCompleted(it, profile.completedMasterChallengeIds, dayKey, weekKey)
         }
         val isCompleted = profile.completedMasterIds.contains(masterId.id) ||
-            (lvl >= MAX_MASTER_LEVEL && masterChallenges.isNotEmpty() && completedChallenges >= masterChallenges.size)
+            (lvl >= MAX_MASTER_LEVEL && permanentChallenges.isNotEmpty() && completedPermanent >= permanentChallenges.size)
         val completionPercent = when {
             isCompleted -> 100
             !hasStarted -> 0
             else -> {
                 val levelPercent = (lvl.toFloat() / MAX_MASTER_LEVEL.toFloat()) * 50f
-                val challengePercent = if (masterChallenges.isEmpty()) 0f else {
-                    (completedChallenges.toFloat() / masterChallenges.size.toFloat()) * 50f
+                val challengePercent = if (permanentChallenges.isEmpty()) 0f else {
+                    (completedPermanent.toFloat() / permanentChallenges.size.toFloat()) * 50f
                 }
                 (levelPercent + challengePercent).toInt().coerceIn(5, 99)
             }
@@ -1154,13 +1682,17 @@ object TerraVentureCatalog {
             currentXp = xp,
             xpForNextLevel = XP_PER_LEVEL,
             progressFraction = if (lvl >= MAX_MASTER_LEVEL) 1f else (xp.toFloat() / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f),
-            completedChallengesCount = completedChallenges,
-            totalChallengesCount = masterChallenges.size,
+            completedChallengesCount = completedPermanent,
+            totalChallengesCount = permanentChallenges.size,
             completionPercent = completionPercent,
             isCommitted = isCommitted,
             isCompleted = isCompleted,
             canSwitchMaster = canSwitchMaster,
             activeNodeId = profile.activeMasterFocusNodes[masterId.id],
+            completedDailyCount = completedDaily,
+            totalDailyCount = dailyChallenges.size,
+            completedWeeklyCount = completedWeekly,
+            totalWeeklyCount = weeklyChallenges.size,
         )
     }
 }

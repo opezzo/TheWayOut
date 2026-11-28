@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.MasterChallengeCadence
 import com.example.model.MasterId
 import com.example.model.MasterProgressSnapshot
 import com.example.model.PlayerProfile
@@ -82,6 +83,9 @@ import com.example.model.TerraVentureCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.hd2d.MentorExpressionState
+import com.example.ui.hd2d.MentorExpressiveSpritePreview
+import com.example.ui.hd2d.MentorSpriteCatalog
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonEmerald
 import com.example.ui.theme.ArcadeNeonGold
@@ -138,8 +142,8 @@ private fun masterMilestonesFor(master: MasterId): List<MasterMilestoneEntry> = 
     ),
     MasterMilestoneEntry(
         level = 80,
-        title = "Exclusive Zord: ${master.pairingZordTitle}",
-        description = "Unlocks ${master.pairingZordTitle} in the Reward Shop for your Zord Hangar (180% potency).",
+        title = "Tier 4 Grandmaster Passives & Zord: ${master.pairingZordTitle}",
+        description = "Unlocks Tier 4 Grandmaster Focus Tree passives and ${master.pairingZordTitle} in the Reward Shop (180% potency).",
     ),
     MasterMilestoneEntry(
         level = 100,
@@ -183,6 +187,7 @@ internal fun MasterSanctuaryRoomView(
 
     var roomTab by remember(master.id) { mutableStateOf(MasterRoomTab.PROGRESSION) }
     var showMilestonesDialog by remember(master.id) { mutableStateOf(false) }
+    var activeExpression by remember(master.id) { mutableStateOf(MentorExpressionState.DEFAULT_IDLE) }
 
     val compactChamberMode = roomTab != MasterRoomTab.PROGRESSION
 
@@ -310,6 +315,8 @@ internal fun MasterSanctuaryRoomView(
             master = master,
             snapshot = snapshot,
             compactMode = compactChamberMode,
+            expression = activeExpression,
+            onSelectExpression = { activeExpression = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
@@ -439,6 +446,8 @@ private fun MasterEnvironmentChamberHero(
     master: MasterId,
     snapshot: MasterProgressSnapshot,
     compactMode: Boolean,
+    expression: MentorExpressionState,
+    onSelectExpression: (MentorExpressionState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "env_anim_${master.id}")
@@ -473,9 +482,9 @@ private fun MasterEnvironmentChamberHero(
     }
 
     val targetHeight = when {
-        compactMode -> 72.dp
-        master == MasterId.MASTER_KAKU -> 144.dp
-        else -> 134.dp
+        compactMode -> 74.dp
+        master == MasterId.MASTER_KAKU -> 178.dp
+        else -> 168.dp
     }
     val animatedHeight by animateDpAsState(
         targetValue = targetHeight,
@@ -672,16 +681,13 @@ private fun MasterEnvironmentChamberHero(
                         color = ObsidianVoid.copy(alpha = 0.88f),
                         border = BorderStroke(1.5.dp, master.accentColor),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .size(44.dp)
-                            .scale(pulse),
+                        modifier = Modifier.size(50.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = masterPlaceholderIcon(master),
-                                contentDescription = "${master.masterName} emblem",
-                                tint = master.accentColor,
-                                modifier = Modifier.size(22.dp),
+                            MentorExpressiveSpritePreview(
+                                master = master,
+                                expression = expression,
+                                size = 46.dp,
                             )
                         }
                     }
@@ -752,35 +758,27 @@ private fun MasterEnvironmentChamberHero(
                         )
                     }
 
+                    val mentorSpec = remember(master) { MentorSpriteCatalog.specFor(master) }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        // Slightly larger front-facing non-combat expressive Mentor sprite showcase
                         Surface(
-                            color = ObsidianVoid.copy(alpha = 0.88f),
+                            color = ObsidianVoid.copy(alpha = 0.90f),
                             border = BorderStroke(1.8.dp, master.accentColor),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .size(56.dp)
-                                .scale(pulse),
+                                .size(70.dp)
+                                .testTag("mentor_sprite_preview_${master.id}"),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        imageVector = masterPlaceholderIcon(master),
-                                        contentDescription = "${master.masterName} placeholder emblem",
-                                        tint = master.accentColor,
-                                        modifier = Modifier.size(23.dp),
-                                    )
-                                    Text(
-                                        text = "MASTER",
-                                        fontFamily = PixelifySansFamily,
-                                        fontSize = 6.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = master.accentColor,
-                                    )
-                                }
+                                MentorExpressiveSpritePreview(
+                                    master = master,
+                                    expression = expression,
+                                    size = 66.dp,
+                                )
                             }
                         }
 
@@ -789,9 +787,9 @@ private fun MasterEnvironmentChamberHero(
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
-                                text = master.title.uppercase(),
+                                text = "${master.title.uppercase()} • ${mentorSpec.personalityIdleTitle.uppercase()}",
                                 fontFamily = PixelifySansFamily,
-                                fontSize = 9.5.sp,
+                                fontSize = 8.8.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = master.accentColor,
                                 maxLines = 1,
@@ -799,20 +797,46 @@ private fun MasterEnvironmentChamberHero(
                             )
                             Text(
                                 text = "\"${master.philosophyDescription}\"",
-                                fontSize = 8.8.sp,
-                                lineHeight = 11.5.sp,
+                                fontSize = 8.6.sp,
+                                lineHeight = 11.2.sp,
                                 color = TextPrimary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = "Focus: ${master.specialization}",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ArcadeNeonGold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            // Interactive front-facing expression preview strip (Default / Happy / Sad / Serious)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 2.dp),
+                            ) {
+                                listOf(
+                                    MentorExpressionState.DEFAULT_IDLE,
+                                    MentorExpressionState.HAPPY,
+                                    MentorExpressionState.SAD,
+                                    MentorExpressionState.SERIOUS,
+                                ).forEach { state ->
+                                    val selectedExpr = expression == state
+                                    Surface(
+                                        onClick = { onSelectExpression(state) },
+                                        color = if (selectedExpr) master.accentColor.copy(alpha = 0.28f) else ObsidianVoid.copy(alpha = 0.78f),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selectedExpr) ArcadeNeonGold else BorderSteel,
+                                        ),
+                                        shape = RoundedCornerShape(5.dp),
+                                        modifier = Modifier.testTag("mentor_expr_${master.id}_${state.stateKey}"),
+                                    ) {
+                                        Text(
+                                            text = state.shortChip,
+                                            fontFamily = PixelifySansFamily,
+                                            fontSize = 6.8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selectedExpr) ArcadeNeonGold else TextSecondary,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -970,10 +994,13 @@ private fun MasterProgressionRoomSection(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Challenges: ${snapshot.completedChallengesCount}/${snapshot.totalChallengesCount} • ${snapshot.completionPercent}%",
-                            fontSize = 9.sp,
+                            text = "Permanent: ${snapshot.completedChallengesCount}/${snapshot.totalChallengesCount} • Daily: ${snapshot.completedDailyCount}/${snapshot.totalDailyCount} • Weekly: ${snapshot.completedWeeklyCount}/${snapshot.totalWeeklyCount}",
+                            fontSize = 8.2.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (snapshot.is100PercentComplete) ArcadeNeonEmerald else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
 
                         Surface(
@@ -1404,9 +1431,9 @@ private fun MasterFocusTreeRoomSection(
             ) {
                 Text(
                     text = if (isCommitted) {
-                        "PASSIVE EFFECTS ONLY • POTENCY $potencyPct% (LV.$currentLevel/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Tier 1 unlocks at Lv.1, Tier 2 at Lv.40, Tier 3 at Lv.60. Potency scales +10% every 10 Master levels up to 200%."
+                        "PASSIVE EFFECTS ONLY • POTENCY $potencyPct% (LV.$currentLevel/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Tier 1 (Lv.1), Tier 2 (Lv.40), Tier 3 (Lv.60), Tier 4 Grandmaster (Lv.80). Potency scales +10% every 10 levels up to 200%."
                     } else {
-                        "PREVIEW MODE (PASSIVE EFFECTS ONLY): Commit to ${master.masterName} to activate passives (Tier 2 at Lv.40, Tier 3 at Lv.60; scales to 200% at Lv.100)."
+                        "PREVIEW MODE (PASSIVE EFFECTS ONLY): Commit to ${master.masterName} to activate passives across Tiers 1–4 (Lv.1 / Lv.40 / Lv.60 / Lv.80; scales to 200% at Lv.100)."
                     },
                     fontSize = 9.sp,
                     lineHeight = 13.sp,
@@ -1451,13 +1478,23 @@ private fun MasterFocusTreeRoomSection(
                         val isSelectable = isCommitted && isUnlockedForLevel
                         val isSelected = activeNodeId == node.id
                         val isActiveInCombat = isSelected && isSelectable
+                        val tierAccent = if (node.tier >= 4) ArcadeNeonGold else master.accentColor
                         Surface(
                             onClick = { if (isSelectable) onSelectNode(node.id) },
                             enabled = isSelectable,
-                            color = if (isActiveInCombat) master.accentColor.copy(alpha = 0.22f) else SteelSurface,
+                            color = when {
+                                isActiveInCombat -> tierAccent.copy(alpha = 0.22f)
+                                node.tier >= 4 -> ArcadePanelDeep
+                                else -> SteelSurface
+                            },
                             border = BorderStroke(
-                                width = if (isActiveInCombat) 1.8.dp else 1.dp,
-                                color = if (isActiveInCombat) ArcadeNeonGold else BorderSteel,
+                                width = if (isActiveInCombat || node.tier >= 4) 1.6.dp else 1.dp,
+                                color = when {
+                                    isActiveInCombat -> ArcadeNeonGold
+                                    node.tier >= 4 && isUnlockedForLevel -> ArcadeNeonGold.copy(alpha = 0.70f)
+                                    node.tier >= 4 -> ArcadeNeonGold.copy(alpha = 0.32f)
+                                    else -> BorderSteel
+                                },
                             ),
                             shape = RoundedCornerShape(9.dp),
                             modifier = Modifier
@@ -1484,11 +1521,19 @@ private fun MasterFocusTreeRoomSection(
                                             text = "T${node.tier}: ${node.name}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isSelectable) TextPrimary else TextPrimary.copy(alpha = 0.72f),
+                                            color = if (isSelectable) {
+                                                if (node.tier >= 4) ArcadeNeonGold else TextPrimary
+                                            } else {
+                                                TextPrimary.copy(alpha = 0.72f)
+                                            },
                                         )
                                         ArcadePixelBadge(
-                                            text = if (node.requiredLevel <= 1) "PASSIVE" else "LV.${node.requiredLevel}+",
-                                            accent = if (isUnlockedForLevel) master.accentColor else TextSecondary,
+                                            text = when {
+                                                node.tier >= 4 -> "T4 GRANDMASTER • LV.${node.requiredLevel}+"
+                                                node.requiredLevel <= 1 -> "PASSIVE"
+                                                else -> "LV.${node.requiredLevel}+"
+                                            },
+                                            accent = if (isUnlockedForLevel) tierAccent else TextSecondary,
                                             fontSize = 7.sp,
                                         )
                                     }
@@ -1534,8 +1579,8 @@ private fun MasterFocusTreeRoomSection(
 
 /**
  * Room-Scoped Challenges Tab for the visited Master.
+ * Supports Daily, Weekly, and Permanent mentor-specific challenges with cadence selector tabs.
  * Previewable for all Masters; completable only when committed to this Master.
- * Preview notice scrolls with the list so players have full, unobstructed room to view & claim challenges.
  */
 @Composable
 private fun MasterChallengesRoomSection(
@@ -1544,10 +1589,14 @@ private fun MasterChallengesRoomSection(
     isCommitted: Boolean,
     onCompleteChallenge: (String) -> Unit,
 ) {
-    val challenges = remember(master) {
-        TerraVentureCatalog.challenges.filter { it.masterId == master }
+    var selectedCadence by remember(master.id) { mutableStateOf(MasterChallengeCadence.DAILY) }
+    val allMasterChallenges = remember(master) {
+        TerraVentureCatalog.challengesFor(master)
     }
     val completedIds = profile.completedMasterChallengeIds
+    val filteredChallenges = remember(allMasterChallenges, selectedCadence) {
+        allMasterChallenges.filter { it.cadence == selectedCadence }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -1556,33 +1605,96 @@ private fun MasterChallengesRoomSection(
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (!isCommitted) {
-            item(key = "challenges_preview_notice") {
-                Surface(
-                    color = SteelSurface.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, BorderSteel),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "PREVIEWING ${master.masterName.uppercase()}'S CHALLENGES: Commit to ${master.masterName} to progress and claim Master XP.",
-                        fontSize = 9.sp,
-                        lineHeight = 13.sp,
-                        color = ArcadeNeonCyan,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    )
+        item(key = "challenge_cadence_selector") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MasterChallengeCadence.entries.forEach { cadence ->
+                    val group = allMasterChallenges.filter { it.cadence == cadence }
+                    val doneCount = group.count { TerraVentureCatalog.isChallengeCompleted(it, completedIds) }
+                    val isSelected = selectedCadence == cadence
+                    val cadenceColor = when (cadence) {
+                        MasterChallengeCadence.DAILY -> ArcadeNeonCyan
+                        MasterChallengeCadence.WEEKLY -> ArcadeNeonGold
+                        MasterChallengeCadence.PERMANENT -> master.accentColor
+                    }
+                    Surface(
+                        onClick = { selectedCadence = cadence },
+                        color = if (isSelected) cadenceColor.copy(alpha = 0.22f) else CommandDeck,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.6.dp else 1.dp,
+                            color = if (isSelected) cadenceColor else BorderSteel,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_challenge_cadence_${cadence.name.lowercase()}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = cadence.badgeLabel,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) cadenceColor else TextSecondary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "$doneCount/${group.size}",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (doneCount >= group.size && group.isNotEmpty()) ArcadeNeonEmerald else TextPrimary,
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        items(challenges, key = { it.id }) { ch ->
-            val isDone = completedIds.contains(ch.id)
+        item(key = "challenges_cadence_notice") {
+            Surface(
+                color = SteelSurface.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, if (isCommitted) master.accentColor.copy(alpha = 0.45f) else BorderSteel),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = if (!isCommitted) {
+                        "PREVIEWING ${master.masterName.uppercase()}'S ${selectedCadence.badgeLabel} CHALLENGES (${selectedCadence.resetHint}): Commit to progress and claim Master XP."
+                    } else {
+                        when (selectedCadence) {
+                            MasterChallengeCadence.DAILY -> "DAILY TRIALS (${selectedCadence.resetHint}): Repeatable daily Master XP tailored to ${master.masterName}'s doctrine."
+                            MasterChallengeCadence.WEEKLY -> "WEEKLY TRIALS (${selectedCadence.resetHint}): High-yield weekly objectives aligned with ${master.specialization}."
+                            MasterChallengeCadence.PERMANENT -> "PERMANENT LEGACY TRIALS: Complete all ${filteredChallenges.size} permanent challenges + Level 100 for 100% Master Completion."
+                        }
+                    },
+                    fontSize = 8.8.sp,
+                    lineHeight = 12.8.sp,
+                    color = if (isCommitted) ArcadeNeonGold else ArcadeNeonCyan,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
+        }
+
+        items(filteredChallenges, key = { it.id }) { ch ->
+            val isDone = TerraVentureCatalog.isChallengeCompleted(ch, completedIds)
             val progress = ch.evaluateProgress(profile).coerceAtMost(ch.targetCount)
             val progressFraction = if (ch.targetCount > 0) {
                 progress.toFloat() / ch.targetCount.toFloat()
             } else {
                 0f
+            }
+            val cadenceAccent = when (ch.cadence) {
+                MasterChallengeCadence.DAILY -> ArcadeNeonCyan
+                MasterChallengeCadence.WEEKLY -> ArcadeNeonGold
+                MasterChallengeCadence.PERMANENT -> master.accentColor
             }
 
             Surface(
@@ -1615,19 +1727,24 @@ private fun MasterChallengesRoomSection(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Text(
-                                    text = ch.title,
-                                    fontFamily = PixelifySansFamily,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextPrimary,
+                                ArcadePixelBadge(
+                                    text = ch.cadence.badgeLabel,
+                                    accent = cadenceAccent,
+                                    fontSize = 6.8.sp,
                                 )
                                 ArcadePixelBadge(
                                     text = "+${ch.xpAward} XP",
                                     accent = master.accentColor,
-                                    fontSize = 7.5.sp,
+                                    fontSize = 7.2.sp,
                                 )
                             }
+                            Text(
+                                text = ch.title,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                            )
                             Text(
                                 text = ch.description,
                                 fontSize = 9.5.sp,
@@ -1640,9 +1757,13 @@ private fun MasterChallengesRoomSection(
 
                         if (isDone) {
                             ArcadePixelBadge(
-                                text = "COMPLETED",
+                                text = when (ch.cadence) {
+                                    MasterChallengeCadence.DAILY -> "CLAIMED TODAY"
+                                    MasterChallengeCadence.WEEKLY -> "CLAIMED WEEK"
+                                    MasterChallengeCadence.PERMANENT -> "COMPLETED"
+                                },
                                 accent = ArcadeNeonEmerald,
-                                fontSize = 8.sp,
+                                fontSize = 7.5.sp,
                             )
                         } else {
                             Button(
@@ -1673,7 +1794,7 @@ private fun MasterChallengesRoomSection(
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         ArcadeSegmentedBar(
                             progress = if (isDone) 1f else progressFraction,
-                            fillColor = if (isDone) ArcadeNeonEmerald else master.accentColor,
+                            fillColor = if (isDone) ArcadeNeonEmerald else cadenceAccent,
                             segments = 10,
                             height = 5.dp,
                         )
@@ -1682,7 +1803,7 @@ private fun MasterChallengesRoomSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = ch.theme,
+                                text = "${ch.theme} • ${ch.cadence.resetHint}",
                                 fontSize = 8.sp,
                                 color = TextSecondary,
                             )

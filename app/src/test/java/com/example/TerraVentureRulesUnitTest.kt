@@ -100,6 +100,7 @@ class TerraVentureRulesUnitTest {
         assertEquals(1, TerraVentureCatalog.FOCUS_TIER_1_LEVEL)
         assertEquals(40, TerraVentureCatalog.FOCUS_TIER_2_LEVEL)
         assertEquals(60, TerraVentureCatalog.FOCUS_TIER_3_LEVEL)
+        assertEquals(80, TerraVentureCatalog.FOCUS_TIER_4_LEVEL)
 
         TerraVentureCatalog.masters.forEach { master ->
             val rewards = TerraVentureCatalog.rewardsByMaster[master].orEmpty()
@@ -109,16 +110,68 @@ class TerraVentureRulesUnitTest {
                 rewards.map { it.requiredLevel },
             )
 
-            val masterChallenges = TerraVentureCatalog.challenges.filter { it.masterId == master }
-            assertEquals(6, masterChallenges.size)
-            assertEquals(2500L, masterChallenges.sumOf { it.xpAward })
+            val dailyChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.DAILY)
+            val weeklyChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.WEEKLY)
+            val permanentChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.PERMANENT)
+            assertEquals("Expected 2 daily challenges for ${master.id}", 2, dailyChallenges.size)
+            assertEquals("Expected 2 weekly challenges for ${master.id}", 2, weeklyChallenges.size)
+            assertEquals("Expected 6 permanent challenges for ${master.id}", 6, permanentChallenges.size)
+            assertEquals(2500L, permanentChallenges.sumOf { it.xpAward })
 
             val branches = TerraVentureCatalog.focusBranches[master].orEmpty()
             assertEquals(3, branches.size)
             branches.forEach { branch ->
-                assertEquals(listOf(1, 40, 60), branch.nodes.map { it.requiredLevel })
+                assertEquals(
+                    "Each branch for ${master.id} must have Tiers 1..4 at Lv.1, 40, 60, 80",
+                    listOf(1, 40, 60, 80),
+                    branch.nodes.map { it.requiredLevel },
+                )
+                assertEquals(listOf(1, 2, 3, 4), branch.nodes.map { it.tier })
+                assertTrue(branch.nodes.last().isGrandmaster)
             }
         }
+    }
+
+    @Test
+    fun dailyAndWeeklyChallengesRepeatAcrossCalendarPeriodsWithoutBlockingPermanentCompletion() {
+        val dailyChallenge = TerraVentureCatalog.challengesFor(
+            MasterId.MASTER_KAKU,
+            com.example.model.MasterChallengeCadence.DAILY,
+        ).first()
+        val weeklyChallenge = TerraVentureCatalog.challengesFor(
+            MasterId.MASTER_KAKU,
+            com.example.model.MasterChallengeCadence.WEEKLY,
+        ).first()
+
+        // Claiming on Day 1 marks done on Day 1, but allows fresh completion on Day 2
+        val afterDay1 = TerraVentureCatalog.recordChallengeClaim(
+            completedIds = emptyList(),
+            challenge = dailyChallenge,
+            dayKey = "2026-11-28",
+            weekKey = "2026-W48",
+        )
+        assertTrue(TerraVentureCatalog.isChallengeCompleted(dailyChallenge, afterDay1, dayKey = "2026-11-28"))
+        assertFalse(TerraVentureCatalog.isChallengeCompleted(dailyChallenge, afterDay1, dayKey = "2026-11-29"))
+
+        // Recording Day 2 prunes Day 1 token so the list stays bounded
+        val afterDay2 = TerraVentureCatalog.recordChallengeClaim(
+            completedIds = afterDay1,
+            challenge = dailyChallenge,
+            dayKey = "2026-11-29",
+            weekKey = "2026-W48",
+        )
+        assertEquals(1, afterDay2.count { it.startsWith("${dailyChallenge.id}@daily:") })
+        assertTrue(TerraVentureCatalog.isChallengeCompleted(dailyChallenge, afterDay2, dayKey = "2026-11-29"))
+
+        // Weekly challenge repeats cleanly across ISO week boundaries
+        val afterWeek48 = TerraVentureCatalog.recordChallengeClaim(
+            completedIds = emptyList(),
+            challenge = weeklyChallenge,
+            dayKey = "2026-11-28",
+            weekKey = "2026-W48",
+        )
+        assertTrue(TerraVentureCatalog.isChallengeCompleted(weeklyChallenge, afterWeek48, weekKey = "2026-W48"))
+        assertFalse(TerraVentureCatalog.isChallengeCompleted(weeklyChallenge, afterWeek48, weekKey = "2026-W49"))
     }
 
     @Test
@@ -130,10 +183,11 @@ class TerraVentureRulesUnitTest {
         assertTrue(repo.commitMaster(profile, MasterId.MASTER_KAKU.id).isSuccess)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
 
-        // At Lv.1, Tier 1 node succeeds while Tier 2 (Lv.40) and Tier 3 (Lv.60) are rejected
+        // At Lv.1, Tier 1 node succeeds while Tier 2 (Lv.40), Tier 3 (Lv.60), and Tier 4 (Lv.80) are rejected
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n1").isSuccess)
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n2").isFailure)
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n3").isFailure)
+        assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n4").isFailure)
 
         // Battle rewards, Tower, Special Ops, and PvP victories grant Master XP
         assertTrue(
@@ -158,9 +212,9 @@ class TerraVentureRulesUnitTest {
         assertEquals(2L, profile.masterLevels[MasterId.MASTER_KAKU.id])
         assertEquals(75L, profile.masterXp[MasterId.MASTER_KAKU.id])
 
-        // Complete all 6 Kaku challenges (+2,500 XP = +25 levels), verifying duplicate claim is a safe no-op
-        val kakuChallenges = TerraVentureCatalog.challenges.filter { it.masterId == MasterId.MASTER_KAKU }
-        kakuChallenges.forEach { ch ->
+        // Complete all 6 permanent Kaku challenges (+2,500 XP = +25 levels), verifying duplicate claim is rejected
+        val kakuPermanentChallenges = TerraVentureCatalog.permanentChallengesFor(MasterId.MASTER_KAKU)
+        kakuPermanentChallenges.forEach { ch ->
             assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, ch.id).isSuccess)
             profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         }
@@ -169,10 +223,22 @@ class TerraVentureRulesUnitTest {
         assertEquals(27L, levelAfterChallenges)
         assertEquals(75L, xpAfterChallenges)
 
-        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuChallenges.first().id).isFailure)
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuPermanentChallenges.first().id).isFailure)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertEquals(levelAfterChallenges, profile.masterLevels[MasterId.MASTER_KAKU.id])
         assertEquals(xpAfterChallenges, profile.masterXp[MasterId.MASTER_KAKU.id])
+
+        // Daily challenge can also be claimed once today for +75 XP
+        val kakuDaily = TerraVentureCatalog.challengesFor(
+            MasterId.MASTER_KAKU,
+            com.example.model.MasterChallengeCadence.DAILY,
+        ).first()
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isSuccess)
+        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertEquals(28L, profile.masterLevels[MasterId.MASTER_KAKU.id])
+        assertEquals(50L, profile.masterXp[MasterId.MASTER_KAKU.id])
+        // Duplicate daily claim same day is rejected
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isFailure)
 
         // Push up to Lv.100 via Tower Expert clears + Special Ops + PvP
         repeat(41) { idx ->
@@ -217,16 +283,18 @@ class TerraVentureRulesUnitTest {
         assertTrue(finalSnap.is100PercentComplete)
         assertTrue(MasterId.MASTER_KAKU.id in profile.completedMasterIds)
 
-        // At Lv.100, Tier 2 & Tier 3 Focus nodes now activate cleanly
+        // At Lv.100, Tier 2, Tier 3, AND Tier 4 Grandmaster Focus nodes now activate cleanly
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n2").isSuccess)
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n3").isSuccess)
+        assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n4").isSuccess)
     }
 
     @Test
-    fun masterFocusPassivesScaleAcrossLevels1To100AndApplyInCombat() {
+    fun masterFocusPassivesScaleAcrossLevels1To100AndTier4AppliesInCombat() {
         assertEquals(1.0f, TerraVentureCatalog.passiveScaleMultiplier(1), 0.001f)
         assertEquals(1.4f, TerraVentureCatalog.passiveScaleMultiplier(40), 0.001f)
         assertEquals(1.6f, TerraVentureCatalog.passiveScaleMultiplier(60), 0.001f)
+        assertEquals(1.8f, TerraVentureCatalog.passiveScaleMultiplier(80), 0.001f)
         assertEquals(2.0f, TerraVentureCatalog.passiveScaleMultiplier(100), 0.001f)
 
         val lv1Profile = PlayerProfile(
@@ -238,11 +306,43 @@ class TerraVentureRulesUnitTest {
         val lv100Profile = lv1Profile.copy(
             masterLevels = mapOf(MasterId.MASTER_KAKU.id to 100L),
         )
+        val lv100Tier4Profile = lv100Profile.copy(
+            activeMasterFocusNodes = mapOf(MasterId.MASTER_KAKU.id to "kaku_b0_n4"),
+        )
 
         val lv1Bonus = TerraVentureCatalog.evaluateCombatBonuses(lv1Profile)
         val lv100Bonus = TerraVentureCatalog.evaluateCombatBonuses(lv100Profile)
+        val tier4Bonus = TerraVentureCatalog.evaluateCombatBonuses(lv100Tier4Profile)
         assertEquals(0.08f, lv1Bonus.statModifiers.defensePct, 0.001f)
         assertEquals(0.16f, lv100Bonus.statModifiers.defensePct, 0.001f)
+        assertEquals(0.28f, tier4Bonus.statModifiers.defensePct, 0.001f)
+        assertEquals(0.28f, tier4Bonus.statModifiers.rangedDefensePct, 0.001f)
+        assertEquals(0.28f, tier4Bonus.statModifiers.specialDefensePct, 0.001f)
+
+        // Verify all 18 Tier 4 Grandmaster passives across all 6 Mentors produce non-zero combat bonuses at Lv.80
+        TerraVentureCatalog.masters.forEach { master ->
+            val tier4Nodes = TerraVentureCatalog.focusBranches[master].orEmpty().map { it.nodes.last() }
+            assertEquals(3, tier4Nodes.size)
+            tier4Nodes.forEach { node ->
+                val p = PlayerProfile(
+                    activeMasterId = master.id,
+                    committedMasterIds = listOf(master.id),
+                    masterLevels = mapOf(master.id to 80L),
+                    activeMasterFocusNodes = mapOf(master.id to node.id),
+                )
+                val b = TerraVentureCatalog.evaluateCombatBonuses(p)
+                val hasAnyEffect = b.statModifiers != com.example.model.AdditiveStatModifiers.ZERO ||
+                    b.critBonusPct > 0 ||
+                    b.evasionBonusPct > 0 ||
+                    b.startEpBonus > 0 ||
+                    b.maxEpBonus > 0 ||
+                    b.epCostReduction > 0 ||
+                    b.armorPiercePct > 0f ||
+                    b.comboDamageBonusPct > 0f ||
+                    b.roundHpRegenPct > 0f
+                assertTrue("Tier 4 node ${node.id} must yield an active combat passive bonus at Lv.80", hasAnyEffect)
+            }
+        }
 
         // CombatViewModel applies scaled Master DEF passive to launched player Ranger units
         val baseVm = com.example.viewmodel.CombatViewModel()
@@ -258,11 +358,101 @@ class TerraVentureRulesUnitTest {
         val masterVm = com.example.viewmodel.CombatViewModel()
         masterVm.startMissionBattle(
             mission = mission,
-            profile = lv100Profile.copy(squadIds = listOf("mmpr_red")),
+            profile = lv100Tier4Profile.copy(squadIds = listOf("mmpr_red")),
             ownedRangers = emptyList(),
             ownedZords = emptyList(),
         )
         val boostedDef = masterVm.battleState.value!!.allies.first().def
-        assertTrue("Lv.100 Master Focus passive should raise combat unit DEF ($boostedDef > $baseDef)", boostedDef > baseDef)
+        assertTrue("Lv.100 Tier 4 Master Focus passive should raise combat unit DEF ($boostedDef > $baseDef)", boostedDef > baseDef)
+    }
+
+    @Test
+    fun mentorSpriteSpecsEnforceFrontFacingOversizedNonCombatExpressiveStandards() {
+        val specs = com.example.ui.hd2d.MentorSpriteCatalog.allSpecs
+        assertEquals(6, specs.size)
+        val requiredExpressions = setOf(
+            com.example.ui.hd2d.MentorExpressionState.DEFAULT_IDLE,
+            com.example.ui.hd2d.MentorExpressionState.HAPPY,
+            com.example.ui.hd2d.MentorExpressionState.SAD,
+            com.example.ui.hd2d.MentorExpressionState.SERIOUS,
+        )
+        specs.forEach { spec ->
+            assertEquals(com.example.ui.hd2d.MentorOrientation.FRONT_FACING, spec.orientation)
+            assertTrue("Mentor ${spec.masterId} must be slightly larger than normal sprites", spec.scaleMultiplier > 1.0f)
+            assertTrue("Mentor ${spec.masterId} cell must exceed standard 256px Ranger cell", spec.canvasCellPx > 256)
+            assertTrue("Mentor ${spec.masterId} must be non-combat", spec.isNonCombat)
+            assertFalse("Mentor ${spec.masterId} must not have combat animations", spec.hasCombatAnimations)
+            assertTrue(spec.personalityIdleDescription.isNotBlank())
+            val presentStates = spec.expressions.map { it.expression }.toSet()
+            requiredExpressions.forEach { req ->
+                assertTrue("Mentor ${spec.masterId} missing expression $req", req in presentStates)
+            }
+        }
+    }
+
+    @Test
+    fun mentorHdOptionBSpritesAndExpressiveSheetsAudit() {
+        val drawableDir = listOf(
+            java.io.File("src/main/res/drawable-nodpi"),
+            java.io.File("app/src/main/res/drawable-nodpi"),
+        ).first { it.isDirectory }
+
+        fun md5Hex(file: java.io.File): String {
+            val md = java.security.MessageDigest.getInstance("MD5")
+            val digest = md.digest(file.readBytes())
+            return digest.joinToString("") { "%02x".format(it) }
+        }
+
+        val specs = com.example.ui.hd2d.MentorSpriteCatalog.allSpecs
+        assertEquals(6, specs.size)
+        specs.forEach { spec ->
+            // 1. Audit 1024x1024 front-facing Option B master PNG
+            val masterFile = java.io.File(drawableDir, "${spec.masterResourceName}.png")
+            assertTrue("Missing mentor master ${masterFile.path}", masterFile.exists())
+            assertEquals("MD5 mismatch for ${masterFile.name}", spec.masterMd5, md5Hex(masterFile))
+            val masterImg = javax.imageio.ImageIO.read(masterFile)
+            assertEquals("Master width must be 1024 for ${masterFile.name}", 1024, masterImg.width)
+            assertEquals("Master height must be 1024 for ${masterFile.name}", 1024, masterImg.height)
+            assertTrue("Master must have alpha for ${masterFile.name}", masterImg.colorModel.hasAlpha())
+            assertEquals("Master (0,0) must be transparent", 0, (masterImg.getRGB(0, 0) ushr 24) and 0xFF)
+
+            // 2. Audit 1728x1728 (6x6 grid of 288x288 cells) expressive sprite sheet
+            val sheetFile = java.io.File(drawableDir, "${spec.expressionSheetResourceName}.png")
+            assertTrue("Missing mentor expression sheet ${sheetFile.path}", sheetFile.exists())
+            assertEquals("MD5 mismatch for ${sheetFile.name}", spec.expressionSheetMd5, md5Hex(sheetFile))
+            val sheetImg = javax.imageio.ImageIO.read(sheetFile)
+            val expectedW = spec.expressionSheetColumns * spec.canvasCellPx
+            val expectedH = spec.expressionSheetRows * spec.canvasCellPx
+            assertEquals("Sheet width mismatch for ${sheetFile.name}", expectedW, sheetImg.width)
+            assertEquals("Sheet height mismatch for ${sheetFile.name}", expectedH, sheetImg.height)
+            assertTrue("Sheet must have alpha for ${sheetFile.name}", sheetImg.colorModel.hasAlpha())
+            assertEquals("Sheet (0,0) must be transparent", 0, (sheetImg.getRGB(0, 0) ushr 24) and 0xFF)
+
+            val cellPx = spec.canvasCellPx
+            for (row in 0 until spec.expressionSheetRows) {
+                for (col in 0 until spec.expressionSheetColumns) {
+                    val ox = col * cellPx
+                    val oy = row * cellPx
+                    var minX = cellPx
+                    var minY = cellPx
+                    var maxX = -1
+                    var maxY = -1
+                    for (y in 0 until cellPx) {
+                        for (x in 0 until cellPx) {
+                            if (((sheetImg.getRGB(ox + x, oy + y) ushr 24) and 0xFF) > 12) {
+                                if (x < minX) minX = x
+                                if (y < minY) minY = y
+                                if (x > maxX) maxX = x
+                                if (y > maxY) maxY = y
+                            }
+                        }
+                    }
+                    assertTrue(
+                        "Mentor sheet ${sheetFile.name} cell ($col,$row) empty or clipped: ($minX,$minY)-($maxX,$maxY)",
+                        maxX >= minX && minX >= 4 && minY >= 4 && maxX <= cellPx - 5 && maxY <= cellPx - 5,
+                    )
+                }
+            }
+        }
     }
 }

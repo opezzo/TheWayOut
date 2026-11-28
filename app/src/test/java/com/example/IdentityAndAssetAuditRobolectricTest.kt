@@ -211,7 +211,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(24, locked.size)
+        assertEquals(28, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -470,13 +470,100 @@ class IdentityAndAssetAuditRobolectricTest {
     }
 
     @Test
+    fun samuraiStarChopperAndBattleModeMeetStrictCanonConnectivityAndTransparencyRules() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        listOf(
+            "chopper" to listOf(489 to 414, 648 to 417),
+            "battle" to listOf(632 to 484),
+        ).forEach { (formId, negativeSpaceChecks) ->
+            val spec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_samurai_star", formId)
+            assertNotNull("Expected locked Samurai Star spec for form=$formId", spec)
+            val img = context.resources.openRawResource(spec!!.spriteDrawableRes!!).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing Samurai Star PNG for form=$formId", img)
+            val w = img.width
+            val h = img.height
+            assertEquals(1024, w)
+            assertEquals(1024, h)
+            assertTrue("Samurai Star $formId must have RGBA alpha", img.colorModel.hasAlpha())
+            assertEquals(0, (img.getRGB(0, 0) ushr 24) and 0xFF)
+
+            // Verify single 8-connected opaque silhouette (zero floating rotor smears or stray pixels)
+            val visited = BooleanArray(w * h)
+            val queue = IntArray(w * h)
+            var opaqueTotal = 0
+            var bestComponentSize = 0
+            var crimsonShurikenPx = 0
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    val idx = y * w + x
+                    val argb = img.getRGB(x, y)
+                    val a = (argb ushr 24) and 0xFF
+                    if (a >= 128) {
+                        opaqueTotal++
+                        val r = (argb ushr 16) and 0xFF
+                        val g = (argb ushr 8) and 0xFF
+                        val b = argb and 0xFF
+                        if (r > 130 && r > g + 55 && r > b + 55) crimsonShurikenPx++
+                    }
+                    if (a >= 128 && !visited[idx]) {
+                        var head = 0
+                        var tail = 0
+                        visited[idx] = true
+                        queue[tail++] = idx
+                        while (head < tail) {
+                            val cur = queue[head++]
+                            val cx = cur % w
+                            val cy = cur / w
+                            for (dy in -1..1) {
+                                val ny = cy + dy
+                                if (ny !in 0 until h) continue
+                                for (dx in -1..1) {
+                                    if (dx == 0 && dy == 0) continue
+                                    val nx = cx + dx
+                                    if (nx !in 0 until w) continue
+                                    val nIdx = ny * w + nx
+                                    if (!visited[nIdx] && ((img.getRGB(nx, ny) ushr 24) and 0xFF) >= 128) {
+                                        visited[nIdx] = true
+                                        queue[tail++] = nIdx
+                                    }
+                                }
+                            }
+                        }
+                        if (tail > bestComponentSize) bestComponentSize = tail
+                    }
+                }
+            }
+            assertTrue("Samurai Star $formId must have substantial opaque area", bestComponentSize > 250_000)
+            assertTrue(
+                "Samurai Star $formId must feature the TV-canon giant crimson-red shuriken rotor (found $crimsonShurikenPx px)",
+                crimsonShurikenPx > 12_000,
+            )
+            assertEquals(
+                "Samurai Star $formId must be a single 8-connected opaque silhouette with zero detached debris",
+                opaqueTotal,
+                bestComponentSize,
+            )
+
+            negativeSpaceChecks.forEach { (px, py) ->
+                assertEquals(
+                    "Enclosed negative-space pocket ($px,$py) in Samurai Star $formId must be transparent",
+                    0,
+                    (img.getRGB(px, py) ushr 24) and 0xFF,
+                )
+            }
+        }
+    }
+
+    @Test
     fun all21ApprovedSpritesDecodeCleanlyThroughApprovedRangerBitmapStore() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 24 Locked Base Rangers + 24 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Thunder Rangers)
+        // 28 Locked Base Rangers + 28 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Ninja Storm Rangers)
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(24, baseSpecs.size)
+        assertEquals(28, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -504,7 +591,7 @@ class IdentityAndAssetAuditRobolectricTest {
             )
         }
 
-        // 9 Overhauled Zord / Megazord PNGs
+        // 11 Overhauled Zord / Megazord PNGs
         val lockedZords = listOf(
             "zord_dragonzord",
             "zord_dino_megazord",
@@ -515,8 +602,9 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_crimson_beetle",
             "zord_navy_beetle",
             "combo_ninja_thunder_megazord",
+            "zord_samurai_star",
         )
-        assertEquals(9, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(11, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)

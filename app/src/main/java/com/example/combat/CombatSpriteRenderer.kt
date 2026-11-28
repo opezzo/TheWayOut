@@ -312,6 +312,19 @@ fun DrawScope.drawUnitFloorPedestalBars(
                 center = Offset(barLeft + barWidth + 4.5f, barTop + totalHeight * 0.5f),
             )
         }
+        if (!unit.isZord && (unit.isModeChanged || unit.modeChangeCharge >= 100)) {
+            val modeColor = if (unit.isModeChanged) DragonEmerald else CyberCyan
+            drawCircle(
+                color = ObsidianVoid,
+                radius = 4.2f,
+                center = Offset(barLeft - 4.5f, barTop + totalHeight * 0.5f),
+            )
+            drawCircle(
+                color = modeColor,
+                radius = 3.2f,
+                center = Offset(barLeft - 4.5f, barTop + totalHeight * 0.5f),
+            )
+        }
     } else if (showStaggerBar) {
         val staggerTop = barTop + hpBarHeight + 1.5f
         drawRoundRect(

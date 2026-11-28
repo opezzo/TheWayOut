@@ -633,8 +633,11 @@ object OptionBRangerChibiRenderer {
             layer.fillRect(cx - 3, topY + 7, 6, 4, OPTION_B_GOLD_MID)
         }
         if (spec.hasShoulderSpikes) {
-            layer.fillDiamond(cx - 16, topY + 3, 4, 4, OPTION_B_GOLD_HI)
-            layer.fillDiamond(cx + 16, topY + 3, 4, 4, OPTION_B_GOLD_HI)
+            // Serrated Super Dino spikes protruding from shoulders
+            layer.fillDiamond(cx - 17, topY + 2, 5, 5, OPTION_B_WHITE_HI)
+            layer.fillDiamond(cx - 14, topY - 1, 4, 4, OPTION_B_GOLD_HI)
+            layer.fillDiamond(cx + 17, topY + 2, 5, 5, OPTION_B_WHITE_HI)
+            layer.fillDiamond(cx + 14, topY - 1, 4, 4, OPTION_B_GOLD_HI)
         }
 
         // --- Suit-Specific Belt System (MMPR Morpher Belt restricted strictly to MMPR suits) ---
@@ -860,13 +863,8 @@ object OptionBRangerChibiRenderer {
                 )
             }
             Hd2dHelmetStyle.NINJA_SAMURAI -> {
-                // Swept Gold Samurai Kabuto Crescent Horns!
-                layer.fillPolygon(
-                    intArrayOf(ox(0f), ox(-18f), ox(-6f), ox(6f), ox(18f)),
-                    intArrayOf(oy(-14f), oy(-25f), oy(-18f), oy(-18f), oy(-25f)),
-                    OPTION_B_GOLD_MID,
-                )
-                layer.fillDiamond(ox(2f), oy(-18f), (3 * sx).roundToInt().coerceAtLeast(2), (3 * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_HI)
+                // Ninja Storm Green Samurai Ranger has NO kabuto crescent horns in base or super mode;
+                // features the iconic 4-point shuriken star visor in base, rotating 180° into the 5-point crown in Super Samurai Mode.
             }
             Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
                 // Sculpted gold Y-forked Rhinoceros Beetle horn rising from Crimson Thunder helmet!
@@ -1084,6 +1082,35 @@ object OptionBRangerChibiRenderer {
             layer.drawLine(ox(-3.0f), oy(3.1f), ox(11.0f), oy(3.1f), OPTION_B_GOLD_HI, 1)
             layer.drawLine(ox(-2.0f), oy(5.8f), ox(10.0f), oy(5.8f), OPTION_B_GOLD_HI, 1)
             layer.drawLine(ox(4.0f), oy(0.0f), ox(4.0f), oy(6.4f), OPTION_B_GOLD_HI, 2)
+        }
+
+        // Ninja Storm Green Samurai 4-point Shuriken Star (Base) vs 180°-Rotated 5-Point Crown (Super Samurai)
+        if (spec.helmetStyle == Hd2dHelmetStyle.NINJA_SAMURAI) {
+            if (spec.suitFormId == "suit_ninja_green_super_samurai") {
+                // 180°-rotated jagged 5-point crown-topped black visor outlined in gold & white
+                val crownXs = intArrayOf(
+                    ox(-12f), ox(-9f), ox(-6f), ox(-3f), ox(0f), ox(3f), ox(6f), ox(9f), ox(12f), ox(15f),
+                    ox(14f), ox(2f), ox(-11f),
+                )
+                val crownYs = intArrayOf(
+                    oy(0f), oy(-4f), oy(-1f), oy(-5f), oy(-1f), oy(-6f), oy(-1f), oy(-5f), oy(-1f), oy(-4f),
+                    oy(6f), oy(7f), oy(5f),
+                )
+                layer.fillPolygon(crownXs, crownYs, pal.visorDark)
+                for (i in 0 until crownXs.size - 3) {
+                    layer.drawLine(crownXs[i], crownYs[i], crownXs[i + 1], crownYs[i + 1], OPTION_B_GOLD_HI, 1)
+                }
+            } else {
+                // 4-point black shuriken star visor outlined in gold
+                val starXs = intArrayOf(ox(3f), ox(7f), ox(17f), ox(9f), ox(3f), ox(-3f), ox(-13f), ox(-1f))
+                val starYs = intArrayOf(oy(-4f), oy(1f), oy(4f), oy(7f), oy(12f), oy(7f), oy(4f), oy(1f))
+                layer.fillPolygon(starXs, starYs, pal.visorDark)
+                for (i in starXs.indices) {
+                    val next = (i + 1) % starXs.size
+                    layer.drawLine(starXs[i], starYs[i], starXs[next], starYs[next], OPTION_B_GOLD_MID, 1)
+                }
+                layer.fillDiamond(ox(3f), oy(4f), 3, 3, OPTION_B_GOLD_HI)
+            }
         }
 
         // Serrated Silver Tyranno Teeth notches biting into the visor rim (exact option_b.png signature!)

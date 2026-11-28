@@ -1268,8 +1268,11 @@ class CombatViewModel : ViewModel() {
                     val casterEpGain = if (updatedCaster.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
                         (move.epGain * 0.55f).roundToInt()
                     } else move.epGain
-                    allies[state.activeAllyIndex] = updatedCaster.copy(
-                        ep = (updatedCaster.ep - move.epCost + casterEpGain).coerceIn(0, updatedCaster.maxEp),
+                    allies[state.activeAllyIndex] = addModeChangeCharge(
+                        updatedCaster.copy(
+                            ep = (updatedCaster.ep - move.epCost + casterEpGain).coerceIn(0, updatedCaster.maxEp),
+                        ),
+                        com.example.model.RangerModeChangeCatalog.CHARGE_ON_GRID_POWER,
                     )
                     val affixTag = if (alignedTriggerCount > 0) " • ${def.season.badgeCode} Team Affix x$alignedTriggerCount!" else ""
                     val healTag = if (totalHealed > 0) " (+$totalHealed HP)" else ""
@@ -1368,8 +1371,11 @@ class CombatViewModel : ViewModel() {
                     val debuffEpGain = if (attacker.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
                         ((move.epGain + bonusCasterEp) * 0.55f).roundToInt()
                     } else move.epGain + bonusCasterEp
-                    allies[state.activeAllyIndex] = attacker.copy(
-                        ep = (attacker.ep - move.epCost + debuffEpGain).coerceIn(0, attacker.maxEp),
+                    allies[state.activeAllyIndex] = addModeChangeCharge(
+                        attacker.copy(
+                            ep = (attacker.ep - move.epCost + debuffEpGain).coerceIn(0, attacker.maxEp),
+                        ),
+                        com.example.model.RangerModeChangeCatalog.CHARGE_ON_GRID_POWER,
                     )
                     val affixTag = if (alignedHits > 0) " • ${def.season.badgeCode} Counter-Affix x$alignedHits!" else ""
                     _battleState.value = state.copy(
@@ -1543,13 +1549,21 @@ class CombatViewModel : ViewModel() {
                 isGridSuppressed = hasGridSuppression,
             )
 
-            allies[state.activeAllyIndex] = attacker.copy(
-                hp = min(attacker.maxHp, attacker.hp + lifestealHeal),
-                ep = updatedEp,
-                statuses = attackerStatuses,
-                ultimateEnergy = (attacker.ultimateEnergy + ultGain).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
-                lastBasicMoveSlot = if (isBasicMove) moveIndex else null,
-                consecutiveBasicUses = nextConsecutiveBasics,
+            val coreChargeDelta = if (move.isGridPower) {
+                com.example.model.RangerModeChangeCatalog.CHARGE_ON_GRID_POWER
+            } else {
+                com.example.model.RangerModeChangeCatalog.CHARGE_ON_CORE_MOVE
+            }
+            allies[state.activeAllyIndex] = addModeChangeCharge(
+                attacker.copy(
+                    hp = min(attacker.maxHp, attacker.hp + lifestealHeal),
+                    ep = updatedEp,
+                    statuses = attackerStatuses,
+                    ultimateEnergy = (attacker.ultimateEnergy + ultGain).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
+                    lastBasicMoveSlot = if (isBasicMove) moveIndex else null,
+                    consecutiveBasicUses = nextConsecutiveBasics,
+                ),
+                coreChargeDelta,
             )
 
             // Apply Grid Power / Move team benefits (heals, barriers, buffs, EP, debuff cleanse)
@@ -1802,11 +1816,14 @@ class CombatViewModel : ViewModel() {
                 isGridSuppressed = suppressed,
             )
             val caster = allies[state.activeAllyIndex]
-            allies[state.activeAllyIndex] = caster.copy(
-                weaponAbilityCooldown = ability.cooldownTurns,
-                ultimateEnergy = (caster.ultimateEnergy + ultGain).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
-                consecutiveBasicUses = 0,
-                lastBasicMoveSlot = null,
+            allies[state.activeAllyIndex] = addModeChangeCharge(
+                caster.copy(
+                    weaponAbilityCooldown = ability.cooldownTurns,
+                    ultimateEnergy = (caster.ultimateEnergy + ultGain).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
+                    consecutiveBasicUses = 0,
+                    lastBasicMoveSlot = null,
+                ),
+                com.example.model.RangerModeChangeCatalog.CHARGE_ON_WEAPON_ABILITY,
             )
 
             inBattleAdaptation = inBattleAdaptation.recordPlayerAction(
@@ -2022,6 +2039,82 @@ class CombatViewModel : ViewModel() {
             delay(1480L)
             advanceAfterPlayerAction()
         }
+    }
+
+    /**
+     * Executes the active Ranger's in-battle Mode Change transformation (Super Samurai Mode or Super Dino Mode).
+     * Requires 100% Mode Change charge.
+     * Plays the Ranger's bespoke transformation animation and sound aura, shifts their live battle sprite
+     * to transformedSuitFormId, applies 9-stat combat shift + instant barrier & EP restore, and swaps
+     * core moves without consuming the player's turn!
+     */
+    fun performModeChange() {
+        val state = _battleState.value ?: return
+        if (!state.isPlayerTurn || state.isAnimating || state.result != null || state.inZordPhase) return
+        val activeAlly = state.allies.getOrNull(state.activeAllyIndex) ?: return
+        val spec = com.example.model.RangerModeChangeCatalog.specFor(activeAlly.id) ?: return
+        if (activeAlly.isModeChanged || activeAlly.modeChangeCharge < spec.maxCharge) return
+
+        viewModelScope.launch {
+            val allies = state.allies.toMutableList()
+            val bonusBarrier = (activeAlly.maxHp * spec.instantBarrierPctMaxHp).roundToInt()
+            val newBarrier = (activeAlly.barrierShieldHp + bonusBarrier).coerceAtMost((activeAlly.maxHp * 0.50f).roundToInt())
+            val newEp = (activeAlly.ep + spec.instantEpRestore).coerceIn(0, activeAlly.maxEp)
+
+            val transformed = activeAlly.copy(
+                isModeChanged = true,
+                modeChangeCharge = 100,
+                suitFormId = spec.transformedSuitFormId,
+                atk = (activeAlly.atk * spec.atkMultiplier).roundToInt(),
+                def = (activeAlly.def * spec.defMultiplier).roundToInt(),
+                rangedAtk = (activeAlly.rangedAtk * spec.rangedAtkMultiplier).roundToInt(),
+                rangedDef = (activeAlly.rangedDef * spec.rangedDefMultiplier).roundToInt(),
+                specialAtk = (activeAlly.specialAtk * spec.specialAtkMultiplier).roundToInt(),
+                specialDef = (activeAlly.specialDef * spec.specialDefMultiplier).roundToInt(),
+                spd = (activeAlly.spd + spec.speedDelta).coerceAtLeast(1),
+                accuracy = (activeAlly.accuracy + spec.accuracyDelta).coerceIn(50, 150),
+                critBonusPct = (activeAlly.critBonusPct + spec.critBonusDeltaPct).coerceIn(0, 80),
+                evasionBuffPct = (activeAlly.evasionBuffPct + spec.evasionBonusDeltaPct).coerceIn(-30, 45),
+                barrierShieldHp = newBarrier,
+                ep = newEp,
+                moves = spec.alternateMoves,
+            )
+            allies[state.activeAllyIndex] = transformed
+
+            val logMessage = "MODE CHANGE! ${activeAlly.name} transformed into ${spec.modeName}! (${spec.transformationCallout}) ${spec.statSummaryLabel}"
+            _battleState.value = state.copy(
+                allies = allies,
+                isAnimating = true,
+                combatLog = listOf(logMessage) + state.combatLog,
+                activeVfx = CombatVfxState(
+                    id = ++vfxCounter,
+                    kind = VfxKind.MODE_CHANGE,
+                    attackerId = activeAlly.id,
+                    targetIds = listOf(activeAlly.id),
+                    primaryColor = spec.primaryAuraColor,
+                    secondaryColor = spec.secondaryAuraColor,
+                    bannerTitle = spec.transformationTitle,
+                    abilityName = spec.modeName,
+                    vfxEffectId = "vfx_summon_power_activation",
+                    archetype = activeAlly.archetypeProfile.primary,
+                ),
+            )
+            delay(1150L)
+            // After transformation animation finishes, player keeps their turn on the SAME Ranger to attack!
+            val refreshedState = _battleState.value ?: return@launch
+            _battleState.value = refreshedState.copy(
+                isAnimating = false,
+                activeVfx = null,
+                isPlayerTurn = true,
+            )
+        }
+    }
+
+    private fun addModeChangeCharge(unit: CombatUnit, delta: Int): CombatUnit {
+        if (!unit.isAlly || unit.isZord || unit.isModeChanged) return unit
+        if (!com.example.model.RangerModeChangeCatalog.hasModeChange(unit.id)) return unit
+        val newCharge = (unit.modeChangeCharge + delta).coerceIn(0, 100)
+        return unit.copy(modeChangeCharge = newCharge)
     }
 
     fun performRangerAttack(category: AttackCategory) {
@@ -2758,8 +2851,11 @@ class CombatViewModel : ViewModel() {
             }
 
             val resolution = StatusEffectEngine.resolveTurnStart(ally)
-            val afterTick = resolution.updatedUnit.copy(
-                statuses = StatusEffectEngine.decrementAtTurnEnd(resolution.updatedUnit.statuses),
+            val afterTick = addModeChangeCharge(
+                resolution.updatedUnit.copy(
+                    statuses = StatusEffectEngine.decrementAtTurnEnd(resolution.updatedUnit.statuses),
+                ),
+                com.example.model.RangerModeChangeCatalog.CHARGE_ON_TURN_START,
             )
             val updatedAllies = current.allies.toMutableList()
             updatedAllies[idx] = afterTick
@@ -2955,6 +3051,10 @@ class CombatViewModel : ViewModel() {
                 val stressedComp = stressedList[compIdx]
                 updatedTarget = updatedTarget.copy(battleComponents = stressedList)
                 stressLog = " (${stressedComp.name} -> ${stressedComp.condition.label})"
+            }
+
+            if (target.isAlly && enemyHit && finalDmg > 0) {
+                updatedTarget = addModeChangeCharge(updatedTarget, com.example.model.RangerModeChangeCatalog.CHARGE_ON_DAMAGE_TAKEN)
             }
 
             allies[targetIdx] = updatedTarget
@@ -3548,12 +3648,14 @@ class CombatViewModel : ViewModel() {
             null
         }
 
+        val effectiveSuit = suitFormId?.takeUnless { com.example.model.RangerModeChangeCatalog.isModeChangeSuitForm(it) }
+
         // Single unified additive 9-stat calculation pipeline (1:1 parity with Ranger Detail UI)
         val computedStats = AdditiveStatPipeline.computeRangerStats(
             rangerDef = def,
             owned = owned,
             synergy = synergy,
-            suitFormId = suitFormId,
+            suitFormId = effectiveSuit,
             extraModifiers = masterBonuses?.statModifiers ?: AdditiveStatModifiers.ZERO,
         )
 
@@ -3619,10 +3721,12 @@ class CombatViewModel : ViewModel() {
             turnEpRegen = mastery.turnEpRegen,
             bonusDamagePct = mastery.bonusDamagePct + (masterBonuses?.comboDamageBonusPct ?: 0f),
             archetypeProfile = def.archetypeProfile,
-            suitFormId = suitFormId,
+            suitFormId = effectiveSuit,
             weaponLevel = weaponRank,
             equippedEnhancementIds = equippedEnhancements,
             ultimateEnergy = 0, // Strictly resets at the start of every battle!
+            modeChangeCharge = 0,
+            isModeChanged = false,
         )
     }
 

@@ -5479,10 +5479,13 @@ class GameRepository(
         }
         val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
             ?: return Result.failure(IllegalArgumentException("Challenge not found."))
-        if (challengeId in profile.completedMasterChallengeIds) {
-            return Result.failure(IllegalStateException("${challenge.title} is already completed."))
+        if (com.example.model.TerraVentureCatalog.isChallengeCompleted(challenge, profile.completedMasterChallengeIds)) {
+            return Result.failure(IllegalStateException("${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle."))
         }
-        val completedChallenges = (profile.completedMasterChallengeIds + challengeId).distinct()
+        val completedChallenges = com.example.model.TerraVentureCatalog.recordChallengeClaim(
+            completedIds = profile.completedMasterChallengeIds,
+            challenge = challenge,
+        )
         val outcome = com.example.model.TerraVentureCatalog.applyMasterXp(
             profile = profile.copy(completedMasterChallengeIds = completedChallenges),
             xpDelta = challenge.xpAward,
@@ -5500,7 +5503,7 @@ class GameRepository(
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
-            Result.success("Completed ${challenge.title}! +${challenge.xpAward} Master XP")
+            Result.success("Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

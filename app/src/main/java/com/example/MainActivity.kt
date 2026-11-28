@@ -809,6 +809,7 @@ private fun RangerSagaShell(
                 onRangerUltimate = combatViewModel::performRangerUltimate,
                 onUnleashCombo = combatViewModel::unleashComboAttack,
                 onCallZordStrike = combatViewModel::callPvpZordStrike,
+                onTriggerModeChange = combatViewModel::performModeChange,
                 onZordAttack = combatViewModel::performZordAttack,
                 onZordAction = combatViewModel::performZordAction,
                 onActivateZordArenaObject = combatViewModel::activateZordArenaObject,

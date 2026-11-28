@@ -174,6 +174,7 @@ fun BattleScreen(
         }
     },
     onActivateZordArenaObject: () -> Unit = {},
+    onTriggerModeChange: () -> Unit = {},
     onToggleAuto: () -> Unit,
     onExitBattle: () -> Unit,
 ) {
@@ -205,6 +206,8 @@ fun BattleScreen(
                 val active = state.allies.getOrNull(state.activeAllyIndex)
                 val ep = active?.ep ?: 0
                 when {
+                    active != null && !active.isModeChanged && active.modeChangeCharge >= 100 &&
+                        com.example.model.RangerModeChangeCatalog.hasModeChange(active.id) -> onTriggerModeChange()
                     state.comboGauge >= 100 -> onUnleashCombo()
                     state.mode == BattleMode.PVP && state.zordGauge >= 100 -> onCallZordStrike()
                     ep >= 40 -> onRangerAttack(AttackCategory.SPECIAL)
@@ -396,6 +399,7 @@ fun BattleScreen(
                     onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
                     onCallZordStrike = onCallZordStrike,
+                    onTriggerModeChange = onTriggerModeChange,
                 )
             }
         }
@@ -475,11 +479,13 @@ fun RangerCommandDeck(
     onRangerUltimate: () -> Unit = {},
     onUnleashCombo: () -> Unit,
     onCallZordStrike: () -> Unit,
+    onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
     onIntelMenuOpenChanged: (Boolean) -> Unit = {},
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
+    val modeChangeSpec = activeUnit?.let { com.example.model.RangerModeChangeCatalog.specFor(it.id) }
     val activeMoves = activeUnit?.moves?.ifEmpty { rangerDef?.moves.orEmpty() }
         ?: rangerDef?.moves.orEmpty()
     val canAct = state.isPlayerTurn && !state.isAnimating && state.result == null && activeUnit != null
@@ -821,6 +827,17 @@ fun RangerCommandDeck(
             // 3 Core Moves (2 bespoke core moves + Slot 2 Unique Grid Power) + Independent Weapon Ability
             if (activeMoves.size >= 3) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (modeChangeSpec != null && activeUnit != null) {
+                        ModeChangeCommandBar(
+                            spec = modeChangeSpec,
+                            charge = activeUnit.modeChangeCharge,
+                            isTransformed = activeUnit.isModeChanged,
+                            canAct = canAct,
+                            onTriggerModeChange = onTriggerModeChange,
+                            modifier = Modifier.testTag("mode_change_dock_section"),
+                        )
+                    }
+
                     // Row 1: Core Move 1 & Core Move 2
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2110,6 +2127,152 @@ private fun WeaponAbilityActionButton(
                         modifier = Modifier.padding(start = 4.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ModeChangeCommandBar(
+    spec: com.example.model.RangerModeChangeSpec,
+    charge: Int,
+    isTransformed: Boolean,
+    canAct: Boolean,
+    onTriggerModeChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val progress by animateFloatAsState(
+        targetValue = (charge / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "modeChangeChargeProgress",
+    )
+    val isReady = !isTransformed && charge >= 100
+    val infiniteTransition = rememberInfiniteTransition(label = "modeChangePulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isReady && canAct) 1.03f else 1f,
+        animationSpec = infiniteRepeatable(tween(440), RepeatMode.Reverse),
+        label = "modeChangePulseScale",
+    )
+
+    Surface(
+        color = if (isTransformed) spec.primaryAuraColor.copy(alpha = 0.16f) else CommandDeck,
+        border = BorderStroke(
+            width = if (isReady || isTransformed) 1.4.dp else 1.dp,
+            color = when {
+                isTransformed -> spec.primaryAuraColor
+                isReady -> spec.secondaryAuraColor
+                else -> BorderSteel
+            },
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (isTransformed || isReady) spec.secondaryAuraColor else TextSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = if (isTransformed) {
+                            "⚡ ${spec.modeName.uppercase()} ACTIVE"
+                        } else {
+                            "MODE CHANGE: ${spec.modeName.uppercase()}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isTransformed || isReady) spec.secondaryAuraColor else TextPrimary,
+                    )
+                }
+                Text(
+                    text = when {
+                        isTransformed -> "TRANSFORMED"
+                        isReady -> "100% READY"
+                        else -> "$charge%"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = when {
+                        isTransformed -> spec.primaryAuraColor
+                        isReady -> spec.secondaryAuraColor
+                        else -> TextSecondary
+                    },
+                )
+            }
+
+            if (isTransformed) {
+                Text(
+                    text = spec.statSummaryLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 10.sp,
+                    color = TextPrimary.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("mode_change_active_badge"),
+                )
+            } else if (isReady) {
+                Button(
+                    onClick = onTriggerModeChange,
+                    enabled = canAct,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = spec.primaryAuraColor,
+                        contentColor = ObsidianVoid,
+                        disabledContainerColor = SteelElevated,
+                        disabledContentColor = TextSecondary,
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                        .testTag("mode_change_button"),
+                ) {
+                    Text(
+                        text = "⚡ TRIGGER ${spec.modeName.uppercase()} (${spec.transformationTitle})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = spec.primaryAuraColor,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+                Text(
+                    text = "Charges +15/turn • +30 on Core Move • +40 on Weapon • +20 on damage taken",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 9.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

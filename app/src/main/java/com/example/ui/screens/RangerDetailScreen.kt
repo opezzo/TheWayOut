@@ -52,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.combat.RetroAbilityIconBadge
 import com.example.model.Ability
 import com.example.model.AbilityEffectType
@@ -64,6 +65,8 @@ import com.example.model.PlayerProfile
 import com.example.model.RangerDef
 import com.example.model.RangerMasteryBonuses
 import com.example.model.RangerMasteryCatalog
+import com.example.model.RangerModeChangeCatalog
+import com.example.model.RangerModeChangeSpec
 import com.example.model.RangerStarAndPrestigeCatalog
 import com.example.model.RangerUniqueAbilityDef
 import com.example.model.SignatureWeaponCatalog
@@ -166,7 +169,8 @@ fun RangerDetailScreen(
         firestoreRanger.comboPartnerId?.let { GameCatalog.getRanger(it) }
     }
 
-    val suitForms = remember(def.id) { BattlePassCatalog.suitsForRanger(def.id) }
+    val suitForms = remember(def.id) { BattlePassCatalog.equippableSuitsForRanger(def.id) }
+    val modeChangeSpec = remember(def.id) { RangerModeChangeCatalog.specFor(def.id) }
     val equippedSuit = BattlePassCatalog.equippedSuitForRanger(data.profile, def.id)
 
     val weaponDef = remember(def.id) { SignatureWeaponCatalog.weaponFor(def.id) }
@@ -787,6 +791,16 @@ fun RangerDetailScreen(
                     unlockedSuitIds = data.profile.unlockedSuitIds,
                     equippedSuitId = equippedSuit?.id,
                     onEquipSuit = onEquipSuit,
+                )
+            }
+        }
+
+        // 4.1 In-Battle Mode Change Showcase Card (Super Samurai Mode / Super Dino Mode)
+        if (modeChangeSpec != null) {
+            item {
+                RangerModeChangeShowcaseCard(
+                    spec = modeChangeSpec,
+                    baseDef = def,
                 )
             }
         }
@@ -1716,6 +1730,216 @@ private fun AlternateSuitArmoryCard(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangerModeChangeShowcaseCard(
+    spec: RangerModeChangeSpec,
+    baseDef: RangerDef,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("ranger_mode_change_showcase_card"),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, spec.primaryAuraColor.copy(alpha = 0.85f)),
+        colors = CardDefaults.cardColors(containerColor = CommandDeck),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Mode Change",
+                        tint = spec.primaryAuraColor,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "IN-BATTLE MODE CHANGE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = spec.primaryAuraColor,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.sp,
+                        )
+                        Text(
+                            text = spec.modeName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+                }
+                Surface(
+                    color = spec.primaryAuraColor.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, spec.primaryAuraColor.copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = spec.shortBadgeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = spec.primaryAuraColor,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SteelElevated.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(1.5.dp, spec.primaryAuraColor),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.size(68.dp),
+                ) {
+                    Hd2dRangerSpritePreview(
+                        rangerId = baseDef.id,
+                        rangerName = spec.modeName,
+                        fallbackDef = baseDef,
+                        suitFormId = spec.transformedSuitFormId,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = spec.transformationTitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "\"${spec.transformationCallout}!\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = spec.transformationChoreographyDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                    Text(
+                        text = "9-STAT COMBAT SHIFT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberCyan,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = spec.statSummaryLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SuccessGreen,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Instant Surge: +${(spec.instantBarrierPctMaxHp * 100).toInt()}% Max HP Barrier & +${spec.instantEpRestore} EP on activation (Free Action, preserves turn).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+
+            Text(
+                text = "ENHANCED SIGNATURE MOVES",
+                style = MaterialTheme.typography.labelSmall,
+                color = MorphinGold,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.8f.sp,
+            )
+            spec.alternateMoves.forEach { move ->
+                Surface(
+                    color = SteelElevated,
+                    border = BorderStroke(1.dp, BorderSteel),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = move.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (move.isGridPower) {
+                                    Surface(
+                                        color = CyberCyan.copy(alpha = 0.2f),
+                                        shape = RoundedCornerShape(4.dp),
+                                    ) {
+                                        Text(
+                                            text = "GRID POWER",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CyberCyan,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = move.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = "${move.epCost} EP",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
                     }
                 }
             }

@@ -10,9 +10,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Authoritative registry for the HD Sprite-Sheet Animation Framework.
  *
- * APPROVED PRODUCTION SUBJECTS:
- *   1. MMPR Green Ranger (`mmpr_green` — base classic suit only; 9 approved sequences, 116 frames)
- *   2. Dragonzord (`zord_dragonzord` — base TV-canon mechanical dinosaur only; 10 approved sequences, 120 frames)
+ * APPROVED PRODUCTION SUBJECTS (HIGH-FLUIDITY PILOT SUBJECTS):
+ *   1. MMPR Green Ranger (`mmpr_green` — base classic suit only; 9 sequences, 188 frames @ 16–24 FPS)
+ *   2. Dragonzord (`zord_dragonzord` — base TV-canon mechanical dinosaur only; 10 sequences, 212 frames @ 13–20 FPS)
  *
  * All other Rangers, Zords, Megazords, Enemies, Bosses, and alternate suit forms remain untouched
  * and continue using their existing approved rendering pipelines automatically.
@@ -48,107 +48,14 @@ object HdSpriteAnimationRegistry {
         defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
         sourceMastersDirectory = "hd_anim_sources/mmpr_green",
         sequences = linkedMapOf(
-            // 1. Standard Idle — 8 frames (target 6–10)
+            // 1. Standard Idle — 16 frames @ 16 FPS (High-Fluidity Pilot)
             HdRangerAnimState.STANDARD_IDLE.stateKey to HdAnimSequenceMeta(
                 stateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
                 displayName = "Standard Idle",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_idle,
                     resourceName = "hd_anim_mmpr_green_idle",
-                    md5Hash = "1112983e0b6f66ccf50f4292dff163af",
-                    atlasWidthPx = 1024,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 4,
-                    rows = 2,
-                    frameCount = 8,
-                ),
-                nominalFps = 8f,
-                frames = uniformFrames(8, 125),
-                looping = true,
-                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
-                transitions = rangerInterruptibleTransitions(),
-            ),
-            // 2. Battle-Ready Idle — 10 frames (target 8–12)
-            HdRangerAnimState.BATTLE_IDLE.stateKey to HdAnimSequenceMeta(
-                stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                displayName = "Battle-Ready Idle",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_mmpr_green_battle_idle,
-                    resourceName = "hd_anim_mmpr_green_battle_idle",
-                    md5Hash = "ad837848a8995358f1aa77c1fc5f0958",
-                    atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 5,
-                    rows = 2,
-                    frameCount = 10,
-                ),
-                nominalFps = 11f,
-                frames = List(10) { idx ->
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = if (idx == 0 || idx == 5) 105 else 85,
-                        vfxCue = if (idx == 4 || idx == 9) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE,
-                        vfxAnchorX = 0.28f,
-                        vfxAnchorY = 0.44f,
-                        vfxIntensity = if (idx == 4 || idx == 9) 0.42f else 0f,
-                    )
-                },
-                looping = true,
-                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
-                transitions = rangerInterruptibleTransitions(),
-            ),
-            // 3. Basic Grid Power Attack (Dragon Kick Flurry) — 12 frames (target 10–16)
-            HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
-                displayName = "Dragon Kick Flurry",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_mmpr_green_basic_attack,
-                    resourceName = "hd_anim_mmpr_green_basic_attack",
-                    md5Hash = "851a8e0766e771810717b1176be690b5",
-                    atlasWidthPx = 1024,
-                    atlasHeightPx = 768,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 4,
-                    rows = 3,
-                    frameCount = 12,
-                ),
-                nominalFps = 15f,
-                frames = listOf(
-                    HdAnimFrameMeta(0, 75),
-                    HdAnimFrameMeta(1, 80),
-                    HdAnimFrameMeta(2, 60),
-                    HdAnimFrameMeta(3, 55, HdVfxCueType.RANGER_GRID_SPARK, 0.72f, 0.56f, 0.55f),
-                    HdAnimFrameMeta(4, 55, HdVfxCueType.RANGER_GRID_SPARK, 0.78f, 0.52f, 0.85f),
-                    HdAnimFrameMeta(5, 75, HdVfxCueType.RANGER_IMPACT_FLASH, 0.82f, 0.48f, 1.00f, isImpactFrame = true),
-                    HdAnimFrameMeta(6, 70, HdVfxCueType.RANGER_GRID_SPARK, 0.80f, 0.50f, 0.85f, isImpactFrame = true),
-                    HdAnimFrameMeta(7, 65, HdVfxCueType.RANGER_GRID_SPARK, 0.76f, 0.54f, 0.55f),
-                    HdAnimFrameMeta(8, 65),
-                    HdAnimFrameMeta(9, 70),
-                    HdAnimFrameMeta(10, 75),
-                    HdAnimFrameMeta(11, 80),
-                ),
-                looping = false,
-                nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
-                transitions = listOf(
-                    HdAnimTransitionRule(HdRangerAnimState.HIT_REACTION.stateKey, true, 0f),
-                    HdAnimTransitionRule(HdRangerAnimState.DEFEAT.stateKey, true, 0f),
-                    HdAnimTransitionRule(HdRangerAnimState.BATTLE_IDLE.stateKey, true, 0.85f),
-                ),
-            ),
-            // 4. Dragon Dagger Attack — 16 frames (target 12–20)
-            HdRangerAnimState.WEAPON_ATTACK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
-                displayName = "Dragon Dagger Strike",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_mmpr_green_weapon_attack,
-                    resourceName = "hd_anim_mmpr_green_weapon_attack",
-                    md5Hash = "3ab7afc4061cad6f361928ca153749e2",
+                    md5Hash = "425f7b0537a1457b03e59f2c8f479175",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -158,20 +65,127 @@ object HdSpriteAnimationRegistry {
                     frameCount = 16,
                 ),
                 nominalFps = 16f,
-                frames = List(16) { idx ->
+                frames = uniformFrames(16, 62),
+                looping = true,
+                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
+                transitions = rangerInterruptibleTransitions(),
+            ),
+            // 2. Battle-Ready Idle — 20 frames @ 20 FPS (High-Fluidity Pilot)
+            HdRangerAnimState.BATTLE_IDLE.stateKey to HdAnimSequenceMeta(
+                stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+                displayName = "Battle-Ready Idle",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_mmpr_green_battle_idle,
+                    resourceName = "hd_anim_mmpr_green_battle_idle",
+                    md5Hash = "25f2818aaa74257d07fe7affcbc46ccc",
+                    atlasWidthPx = 1280,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 5,
+                    rows = 4,
+                    frameCount = 20,
+                ),
+                nominalFps = 20f,
+                frames = List(20) { idx ->
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = if (idx == 0 || idx == 10) 56 else 48,
+                        vfxCue = if (idx == 8 || idx == 18) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE,
+                        vfxAnchorX = 0.28f,
+                        vfxAnchorY = 0.44f,
+                        vfxIntensity = if (idx == 8 || idx == 18) 0.42f else 0f,
+                    )
+                },
+                looping = true,
+                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
+                transitions = rangerInterruptibleTransitions(),
+            ),
+            // 3. Basic Grid Power Attack (Dragon Kick Flurry) — 20 frames @ 22 FPS (High-Fluidity Pilot)
+            HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
+                displayName = "Dragon Kick Flurry",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_mmpr_green_basic_attack,
+                    resourceName = "hd_anim_mmpr_green_basic_attack",
+                    md5Hash = "3d7667239e51e0a90c658b1fcdb60edf",
+                    atlasWidthPx = 1280,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 5,
+                    rows = 4,
+                    frameCount = 20,
+                ),
+                nominalFps = 22f,
+                frames = List(20) { idx ->
                     val dur = when (idx) {
-                        in 0..2 -> 70
-                        in 5..8 -> 55
-                        else -> 65
+                        in 0..3 -> 48
+                        in 4..7 -> 40
+                        in 8..11 -> 46
+                        else -> 48
                     }
                     val cue = when (idx) {
-                        in 4..10 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                        in 6..7, in 10..12 -> HdVfxCueType.RANGER_GRID_SPARK
+                        8, 9 -> HdVfxCueType.RANGER_IMPACT_FLASH
                         else -> HdVfxCueType.NONE
                     }
                     val intensity = when (idx) {
-                        6, 7 -> 1.0f
-                        5, 8 -> 0.80f
-                        4, 9, 10 -> 0.48f
+                        8, 9 -> 1.0f
+                        7, 10 -> 0.85f
+                        6, 11, 12 -> 0.55f
+                        else -> 0f
+                    }
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = dur,
+                        vfxCue = cue,
+                        vfxAnchorX = if (idx >= 8) 0.82f else 0.74f,
+                        vfxAnchorY = if (idx >= 8) 0.48f else 0.54f,
+                        vfxIntensity = intensity,
+                        isImpactFrame = idx == 8 || idx == 9,
+                    )
+                },
+                looping = false,
+                nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
+                transitions = listOf(
+                    HdAnimTransitionRule(HdRangerAnimState.HIT_REACTION.stateKey, true, 0f),
+                    HdAnimTransitionRule(HdRangerAnimState.DEFEAT.stateKey, true, 0f),
+                    HdAnimTransitionRule(HdRangerAnimState.BATTLE_IDLE.stateKey, true, 0.85f),
+                ),
+            ),
+            // 4. Dragon Dagger Attack — 24 frames @ 24 FPS (High-Fluidity Pilot)
+            HdRangerAnimState.WEAPON_ATTACK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
+                displayName = "Dragon Dagger Strike",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_mmpr_green_weapon_attack,
+                    resourceName = "hd_anim_mmpr_green_weapon_attack",
+                    md5Hash = "719bbc58bb705cb4fa5562d15c050db0",
+                    atlasWidthPx = 1536,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 6,
+                    rows = 4,
+                    frameCount = 24,
+                ),
+                nominalFps = 24f,
+                frames = List(24) { idx ->
+                    val dur = when (idx) {
+                        in 0..4 -> 46
+                        in 8..13 -> 38
+                        else -> 44
+                    }
+                    val cue = when (idx) {
+                        in 6..15 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                        else -> HdVfxCueType.NONE
+                    }
+                    val intensity = when (idx) {
+                        9, 10, 11 -> 1.0f
+                        8, 12 -> 0.82f
+                        6, 7, 13, 14, 15 -> 0.50f
                         else -> 0f
                     }
                     HdAnimFrameMeta(
@@ -181,7 +195,7 @@ object HdSpriteAnimationRegistry {
                         vfxAnchorX = 0.78f,
                         vfxAnchorY = 0.40f,
                         vfxIntensity = intensity,
-                        isImpactFrame = idx == 6 || idx == 7,
+                        isImpactFrame = idx == 9 || idx == 10 || idx == 11,
                     )
                 },
                 looping = false,
@@ -193,37 +207,37 @@ object HdSpriteAnimationRegistry {
                     HdAnimTransitionRule(HdRangerAnimState.BATTLE_IDLE.stateKey, true, 0.85f),
                 ),
             ),
-            // 5. Unique Ability (Dragon Dagger Melody) — 18 frames (target 16–24)
+            // 5. Unique Ability (Dragon Dagger Melody) — 24 frames @ 20 FPS (High-Fluidity Pilot)
             HdRangerAnimState.UNIQUE_ABILITY.stateKey to HdAnimSequenceMeta(
                 stateKey = HdRangerAnimState.UNIQUE_ABILITY.stateKey,
                 displayName = "Dragon Dagger Melody",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_unique_ability,
                     resourceName = "hd_anim_mmpr_green_unique_ability",
-                    md5Hash = "7e1cbed70bcee5f121039f16a8e72931",
+                    md5Hash = "1962233c07b711bc8f30e80c67798259",
                     atlasWidthPx = 1536,
-                    atlasHeightPx = 768,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
                     columns = 6,
-                    rows = 3,
-                    frameCount = 18,
+                    rows = 4,
+                    frameCount = 24,
                 ),
-                nominalFps = 14f,
-                frames = List(18) { idx ->
+                nominalFps = 20f,
+                frames = List(24) { idx ->
                     val dur = when (idx) {
-                        in 3..12 -> 75
-                        in 13..15 -> 65
-                        else -> 70
+                        in 5..15 -> 52
+                        in 16..19 -> 46
+                        else -> 50
                     }
                     val cue = when {
-                        idx in 3..13 -> HdVfxCueType.RANGER_MELODY_WAVE
-                        idx in 14..15 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                        idx in 4..16 -> HdVfxCueType.RANGER_MELODY_WAVE
+                        idx in 17..20 -> HdVfxCueType.RANGER_WEAPON_SLASH
                         else -> HdVfxCueType.NONE
                     }
                     val intensity = when {
-                        idx in 5..11 -> 0.95f
-                        idx in 3..4 || idx in 12..15 -> 0.55f
+                        idx in 7..14 -> 0.95f
+                        idx in 4..6 || idx in 15..20 -> 0.58f
                         else -> 0f
                     }
                     HdAnimFrameMeta(
@@ -233,7 +247,7 @@ object HdSpriteAnimationRegistry {
                         vfxAnchorX = 0.66f,
                         vfxAnchorY = 0.42f,
                         vfxIntensity = intensity,
-                        isImpactFrame = idx == 8 || idx == 11,
+                        isImpactFrame = idx == 10 || idx == 14,
                     )
                 },
                 looping = false,
@@ -245,50 +259,50 @@ object HdSpriteAnimationRegistry {
                     HdAnimTransitionRule(HdRangerAnimState.BATTLE_IDLE.stateKey, true, 0.85f),
                 ),
             ),
-            // 6. Ultimate Ability (Emerald Dragon Resonance) — 24 frames (target 24–36)
+            // 6. Ultimate Ability (Emerald Dragon Resonance) — 32 frames @ 22 FPS (High-Fluidity Pilot)
             HdRangerAnimState.ULTIMATE_ABILITY.stateKey to HdAnimSequenceMeta(
                 stateKey = HdRangerAnimState.ULTIMATE_ABILITY.stateKey,
                 displayName = "Emerald Dragon Resonance",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_ultimate,
                     resourceName = "hd_anim_mmpr_green_ultimate",
-                    md5Hash = "084d8b5e1654ed09d9e6ecc127d27d72",
-                    atlasWidthPx = 1536,
+                    md5Hash = "d0871c3308de83268b14ac4d176adfbf",
+                    atlasWidthPx = 2048,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
-                    columns = 6,
+                    columns = 8,
                     rows = 4,
-                    frameCount = 24,
+                    frameCount = 32,
                 ),
-                nominalFps = 16f,
-                frames = List(24) { idx ->
+                nominalFps = 22f,
+                frames = List(32) { idx ->
                     val dur = when (idx) {
-                        in 0..3 -> 70
-                        in 4..11 -> 65
-                        in 12..18 -> 55
-                        in 19..21 -> 60
-                        else -> 75
+                        in 0..4 -> 48
+                        in 5..12 -> 46
+                        in 13..24 -> 40
+                        in 25..28 -> 44
+                        else -> 50
                     }
                     val cue = when (idx) {
-                        in 4..11 -> HdVfxCueType.RANGER_MELODY_WAVE
-                        in 12..21 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                        in 5..12 -> HdVfxCueType.RANGER_MELODY_WAVE
+                        in 13..27 -> HdVfxCueType.RANGER_RESONANCE_SURGE
                         else -> HdVfxCueType.NONE
                     }
                     val intensity = when (idx) {
-                        in 13..19 -> 1.0f
-                        in 6..12, 20, 21 -> 0.78f
-                        4, 5 -> 0.45f
+                        in 16..24 -> 1.0f
+                        in 7..15, in 25..27 -> 0.80f
+                        5, 6 -> 0.48f
                         else -> 0f
                     }
                     HdAnimFrameMeta(
                         frameIndex = idx,
                         durationMs = dur,
                         vfxCue = cue,
-                        vfxAnchorX = if (idx <= 11) 0.62f else 0.78f,
-                        vfxAnchorY = if (idx <= 11) 0.44f else 0.46f,
+                        vfxAnchorX = if (idx <= 12) 0.62f else 0.78f,
+                        vfxAnchorY = if (idx <= 12) 0.44f else 0.46f,
                         vfxIntensity = intensity,
-                        isImpactFrame = idx == 14 || idx == 15 || idx == 19,
+                        isImpactFrame = idx == 17 || idx == 21 || idx == 24,
                     )
                 },
                 looping = false,
@@ -299,44 +313,14 @@ object HdSpriteAnimationRegistry {
                     HdAnimTransitionRule(HdRangerAnimState.BATTLE_IDLE.stateKey, true, 0.90f),
                 ),
             ),
-            // 7. Hit Reaction — 6 frames (target 5–8)
+            // 7. Hit Reaction — 12 frames @ 22 FPS (High-Fluidity Pilot)
             HdRangerAnimState.HIT_REACTION.stateKey to HdAnimSequenceMeta(
                 stateKey = HdRangerAnimState.HIT_REACTION.stateKey,
                 displayName = "Hit Reaction",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_hit,
                     resourceName = "hd_anim_mmpr_green_hit",
-                    md5Hash = "bad9ddb25e490cc521d889f6ac228d50",
-                    atlasWidthPx = 768,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 3,
-                    rows = 2,
-                    frameCount = 6,
-                ),
-                nominalFps = 14f,
-                frames = listOf(
-                    HdAnimFrameMeta(0, 65, HdVfxCueType.RANGER_IMPACT_FLASH, 0.50f, 0.48f, 1.0f, isImpactFrame = true),
-                    HdAnimFrameMeta(1, 80, HdVfxCueType.RANGER_IMPACT_FLASH, 0.48f, 0.50f, 0.7f),
-                    HdAnimFrameMeta(2, 85),
-                    HdAnimFrameMeta(3, 75),
-                    HdAnimFrameMeta(4, 70),
-                    HdAnimFrameMeta(5, 70),
-                ),
-                looping = false,
-                nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
-                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
-                transitions = rangerInterruptibleTransitions(),
-            ),
-            // 8. Victory Animation — 12 frames (target 10–16)
-            HdRangerAnimState.VICTORY.stateKey to HdAnimSequenceMeta(
-                stateKey = HdRangerAnimState.VICTORY.stateKey,
-                displayName = "Victory Salute",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_mmpr_green_victory,
-                    resourceName = "hd_anim_mmpr_green_victory",
-                    md5Hash = "8dda7659d3437c5f61f8cbfc2ff235f6",
+                    md5Hash = "cf26085bb8499d07761f2affa7df455a",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 768,
                     cellWidthPx = CELL_PX,
@@ -345,15 +329,57 @@ object HdSpriteAnimationRegistry {
                     rows = 3,
                     frameCount = 12,
                 ),
-                nominalFps = 10f,
+                nominalFps = 22f,
                 frames = List(12) { idx ->
                     HdAnimFrameMeta(
                         frameIndex = idx,
-                        durationMs = if (idx >= 5) 110 else 85,
-                        vfxCue = if (idx in 4..10) HdVfxCueType.RANGER_VICTORY_SHINE else HdVfxCueType.NONE,
+                        durationMs = when (idx) {
+                            0, 1 -> 44
+                            in 2..5 -> 50
+                            else -> 46
+                        },
+                        vfxCue = if (idx <= 2) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                        vfxAnchorX = 0.50f,
+                        vfxAnchorY = 0.48f,
+                        vfxIntensity = when (idx) {
+                            0 -> 1.0f
+                            1 -> 0.78f
+                            2 -> 0.50f
+                            else -> 0f
+                        },
+                        isImpactFrame = idx == 0 || idx == 1,
+                    )
+                },
+                looping = false,
+                nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+                weightProfile = HdMotionWeightProfile.AGILE_MARTIAL,
+                transitions = rangerInterruptibleTransitions(),
+            ),
+            // 8. Victory Animation — 24 frames @ 18 FPS (High-Fluidity Pilot)
+            HdRangerAnimState.VICTORY.stateKey to HdAnimSequenceMeta(
+                stateKey = HdRangerAnimState.VICTORY.stateKey,
+                displayName = "Victory Salute",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_mmpr_green_victory,
+                    resourceName = "hd_anim_mmpr_green_victory",
+                    md5Hash = "1d9e2d6326c6749d62e3e0db1e5998c4",
+                    atlasWidthPx = 1536,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 6,
+                    rows = 4,
+                    frameCount = 24,
+                ),
+                nominalFps = 18f,
+                frames = List(24) { idx ->
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = if (idx >= 10) 58 else 52,
+                        vfxCue = if (idx in 8..20) HdVfxCueType.RANGER_VICTORY_SHINE else HdVfxCueType.NONE,
                         vfxAnchorX = 0.30f,
                         vfxAnchorY = 0.24f,
-                        vfxIntensity = if (idx in 5..9) 0.90f else if (idx == 4 || idx == 10) 0.50f else 0f,
+                        vfxIntensity = if (idx in 10..18) 0.90f else if (idx in 8..20) 0.52f else 0f,
                     )
                 },
                 looping = true,
@@ -362,31 +388,31 @@ object HdSpriteAnimationRegistry {
                     HdAnimTransitionRule(HdRangerAnimState.STANDARD_IDLE.stateKey, true, 0f),
                 ),
             ),
-            // 9. Defeat Animation — 10 frames (target 8–14)
+            // 9. Defeat Animation — 16 frames @ 16 FPS (High-Fluidity Pilot)
             HdRangerAnimState.DEFEAT.stateKey to HdAnimSequenceMeta(
                 stateKey = HdRangerAnimState.DEFEAT.stateKey,
                 displayName = "Defeat",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_defeat,
                     resourceName = "hd_anim_mmpr_green_defeat",
-                    md5Hash = "b549be1673fdee2134384534cc9540a6",
-                    atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
+                    md5Hash = "1c489865355ce4b4980f58fd9cddbd91",
+                    atlasWidthPx = 1024,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
-                    columns = 5,
-                    rows = 2,
-                    frameCount = 10,
+                    columns = 4,
+                    rows = 4,
+                    frameCount = 16,
                 ),
-                nominalFps = 10f,
-                frames = List(10) { idx ->
+                nominalFps = 16f,
+                frames = List(16) { idx ->
                     HdAnimFrameMeta(
                         frameIndex = idx,
-                        durationMs = if (idx <= 2) 80 else 115,
-                        vfxCue = if (idx == 0) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                        durationMs = if (idx <= 3) 56 else 68,
+                        vfxCue = if (idx == 0 || idx == 1) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
                         vfxAnchorX = 0.50f,
                         vfxAnchorY = 0.52f,
-                        vfxIntensity = if (idx == 0) 0.85f else 0f,
+                        vfxIntensity = if (idx == 0) 0.85f else if (idx == 1) 0.55f else 0f,
                         isImpactFrame = idx == 0,
                     )
                 },
@@ -401,9 +427,8 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Exact Dragonzord (`zord_dragonzord`, TV-canon mechanical dinosaur) HD animation package.
-     * Preserves Dragonzord's head/crest, emerald-teal armor, gold chest chevron with 5 red chest orbs,
-     * 3-fingered missile knuckles, silver legs, and segmented drill tail across all 10 required sequences.
-     * Deliberately slower, heavier anticipation, weight transfer, and hydraulic impact timing than Rangers.
+     * Upgraded to High-Fluidity Pilot density (212 frames across 10 sequences @ 13–20 FPS) while
+     * strictly preserving heavier per-frame mechanical weight transfer than agile Rangers.
      */
     val dragonzordPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
         entityId = PROTOTYPE_ZORD_ID,
@@ -420,205 +445,14 @@ object HdSpriteAnimationRegistry {
         defaultCombatIdleStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
         sourceMastersDirectory = "hd_anim_sources/zord_dragonzord",
         sequences = linkedMapOf(
-            // 1. Idle Mechanical Animation — 10 frames
+            // 1. Idle Mechanical Animation — 16 frames @ 13 FPS (High-Fluidity Pilot)
             HdZordAnimState.IDLE_MECHANICAL.stateKey to HdAnimSequenceMeta(
                 stateKey = HdZordAnimState.IDLE_MECHANICAL.stateKey,
                 displayName = "Idle Mechanical",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_idle,
                     resourceName = "hd_anim_zord_dragonzord_idle",
-                    md5Hash = "50418a8b717a58e6fca71089111d7261",
-                    atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 5,
-                    rows = 2,
-                    frameCount = 10,
-                ),
-                nominalFps = 7f,
-                frames = List(10) { idx ->
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = if (idx == 0 || idx == 5) 165 else 135,
-                        vfxCue = if (idx == 4 || idx == 5) HdVfxCueType.ZORD_ENERGY_PULSE else HdVfxCueType.NONE,
-                        vfxAnchorX = 0.56f,
-                        vfxAnchorY = 0.44f,
-                        vfxIntensity = if (idx == 4 || idx == 5) 0.45f else 0f,
-                    )
-                },
-                looping = true,
-                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
-                transitions = zordInterruptibleTransitions(),
-            ),
-            // 2. Battle-Ready Stance — 10 frames
-            HdZordAnimState.BATTLE_STANCE.stateKey to HdAnimSequenceMeta(
-                stateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-                displayName = "Battle-Ready Stance",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_zord_dragonzord_battle_stance,
-                    resourceName = "hd_anim_zord_dragonzord_battle_stance",
-                    md5Hash = "01eca18bd40a1e47c42e25f918cd991a",
-                    atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 5,
-                    rows = 2,
-                    frameCount = 10,
-                ),
-                nominalFps = 8f,
-                frames = List(10) { idx ->
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = if (idx == 4 || idx == 5) 140 else 115,
-                        vfxCue = if (idx in 4..6) HdVfxCueType.ZORD_ENERGY_PULSE else HdVfxCueType.NONE,
-                        vfxAnchorX = 0.58f,
-                        vfxAnchorY = 0.44f,
-                        vfxIntensity = if (idx == 5) 0.65f else if (idx == 4 || idx == 6) 0.40f else 0f,
-                    )
-                },
-                looping = true,
-                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
-                transitions = zordInterruptibleTransitions(),
-            ),
-            // 3. Walking / Mechanical Stomp Movement — 10 frames
-            HdZordAnimState.MOVEMENT_WALK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdZordAnimState.MOVEMENT_WALK.stateKey,
-                displayName = "Heavy Mechanical Stomp",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_zord_dragonzord_walk,
-                    resourceName = "hd_anim_zord_dragonzord_walk",
-                    md5Hash = "91ca51e326a4221ae676010241c4867f",
-                    atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 5,
-                    rows = 2,
-                    frameCount = 10,
-                ),
-                nominalFps = 9f,
-                frames = List(10) { idx ->
-                    val stompImpact = idx == 5 || idx == 9
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = if (stompImpact) 135 else 105,
-                        vfxCue = if (stompImpact) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
-                        vfxAnchorX = if (idx == 5) 0.64f else 0.42f,
-                        vfxAnchorY = 0.90f,
-                        vfxIntensity = if (stompImpact) 0.72f else 0f,
-                        isImpactFrame = stompImpact,
-                    )
-                },
-                looping = true,
-                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
-                transitions = zordInterruptibleTransitions(),
-            ),
-            // 4. Basic Attack (Finger Missile Salvo / Heavy Strike) — 12 frames
-            HdZordAnimState.BASIC_ATTACK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdZordAnimState.BASIC_ATTACK.stateKey,
-                displayName = "Finger Missile Salvo",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_zord_dragonzord_basic_attack,
-                    resourceName = "hd_anim_zord_dragonzord_basic_attack",
-                    md5Hash = "8e321431833ad92c1c9596c2f88832b7",
-                    atlasWidthPx = 1024,
-                    atlasHeightPx = 768,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 4,
-                    rows = 3,
-                    frameCount = 12,
-                ),
-                nominalFps = 11f,
-                frames = List(12) { idx ->
-                    val dur = when (idx) {
-                        in 0..2 -> 105
-                        in 4..7 -> 80
-                        else -> 95
-                    }
-                    val cue = when (idx) {
-                        4, 6 -> HdVfxCueType.ZORD_ATTACK_FLASH
-                        5, 7, 8 -> HdVfxCueType.ZORD_ENERGY_PULSE
-                        else -> HdVfxCueType.NONE
-                    }
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = dur,
-                        vfxCue = cue,
-                        vfxAnchorX = 0.84f,
-                        vfxAnchorY = 0.44f,
-                        vfxIntensity = when (idx) {
-                            4, 6 -> 1.0f
-                            5, 7 -> 0.82f
-                            8 -> 0.55f
-                            else -> 0f
-                        },
-                        isImpactFrame = idx == 4 || idx == 6,
-                    )
-                },
-                looping = false,
-                nextStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
-                transitions = zordAttackTransitions(),
-            ),
-            // 5. Tail Attack — 14 frames
-            HdZordAnimState.TAIL_ATTACK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdZordAnimState.TAIL_ATTACK.stateKey,
-                displayName = "Tail Whip Slam",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_zord_dragonzord_tail_attack,
-                    resourceName = "hd_anim_zord_dragonzord_tail_attack",
-                    md5Hash = "266ba9584a1c594d6dd52dd7bc98623b",
-                    atlasWidthPx = 1024,
-                    atlasHeightPx = 1024,
-                    cellWidthPx = CELL_PX,
-                    cellHeightPx = CELL_PX,
-                    columns = 4,
-                    rows = 4,
-                    frameCount = 14,
-                ),
-                nominalFps = 12f,
-                frames = List(14) { idx ->
-                    val dur = when (idx) {
-                        in 0..3 -> 95
-                        in 5..8 -> 70
-                        else -> 90
-                    }
-                    val cue = when (idx) {
-                        in 5..9 -> HdVfxCueType.ZORD_TAIL_SWEEP
-                        10 -> HdVfxCueType.ZORD_MECHANICAL_IMPACT
-                        else -> HdVfxCueType.NONE
-                    }
-                    HdAnimFrameMeta(
-                        frameIndex = idx,
-                        durationMs = dur,
-                        vfxCue = cue,
-                        vfxAnchorX = 0.86f,
-                        vfxAnchorY = 0.66f,
-                        vfxIntensity = when (idx) {
-                            6, 7 -> 1.0f
-                            5, 8, 9 -> 0.76f
-                            10 -> 0.60f
-                            else -> 0f
-                        },
-                        isImpactFrame = idx == 6 || idx == 7,
-                    )
-                },
-                looping = false,
-                nextStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
-                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
-                transitions = zordAttackTransitions(),
-            ),
-            // 6. Drill Attack — 16 frames
-            HdZordAnimState.DRILL_ATTACK.stateKey to HdAnimSequenceMeta(
-                stateKey = HdZordAnimState.DRILL_ATTACK.stateKey,
-                displayName = "Drill Tail Slam",
-                atlas = HdAtlasSheetMeta(
-                    drawableRes = R.drawable.hd_anim_zord_dragonzord_drill_attack,
-                    resourceName = "hd_anim_zord_dragonzord_drill_attack",
-                    md5Hash = "6203cbe8c0b377d7e81255933b04bbf6",
+                    md5Hash = "5c177815c03d8e093e84cba61ad3c3f4",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -629,14 +463,205 @@ object HdSpriteAnimationRegistry {
                 ),
                 nominalFps = 13f,
                 frames = List(16) { idx ->
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = if (idx == 0 || idx == 8) 82 else 74,
+                        vfxCue = if (idx in 6..9) HdVfxCueType.ZORD_ENERGY_PULSE else HdVfxCueType.NONE,
+                        vfxAnchorX = 0.56f,
+                        vfxAnchorY = 0.44f,
+                        vfxIntensity = if (idx == 7 || idx == 8) 0.48f else if (idx == 6 || idx == 9) 0.30f else 0f,
+                    )
+                },
+                looping = true,
+                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
+                transitions = zordInterruptibleTransitions(),
+            ),
+            // 2. Battle-Ready Stance — 16 frames @ 14 FPS (High-Fluidity Pilot)
+            HdZordAnimState.BATTLE_STANCE.stateKey to HdAnimSequenceMeta(
+                stateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+                displayName = "Battle-Ready Stance",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_zord_dragonzord_battle_stance,
+                    resourceName = "hd_anim_zord_dragonzord_battle_stance",
+                    md5Hash = "ace39ca036f293d6e2a780ec9e4f4047",
+                    atlasWidthPx = 1024,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 4,
+                    rows = 4,
+                    frameCount = 16,
+                ),
+                nominalFps = 14f,
+                frames = List(16) { idx ->
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = if (idx == 7 || idx == 8) 76 else 68,
+                        vfxCue = if (idx in 6..10) HdVfxCueType.ZORD_ENERGY_PULSE else HdVfxCueType.NONE,
+                        vfxAnchorX = 0.58f,
+                        vfxAnchorY = 0.44f,
+                        vfxIntensity = if (idx == 8) 0.68f else if (idx in 6..10) 0.42f else 0f,
+                    )
+                },
+                looping = true,
+                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
+                transitions = zordInterruptibleTransitions(),
+            ),
+            // 3. Walking / Mechanical Stomp Movement — 20 frames @ 16 FPS (High-Fluidity Pilot)
+            HdZordAnimState.MOVEMENT_WALK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdZordAnimState.MOVEMENT_WALK.stateKey,
+                displayName = "Heavy Mechanical Stomp",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_zord_dragonzord_walk,
+                    resourceName = "hd_anim_zord_dragonzord_walk",
+                    md5Hash = "c63713c107bf1b62cfdc4fd17fec4a31",
+                    atlasWidthPx = 1280,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 5,
+                    rows = 4,
+                    frameCount = 20,
+                ),
+                nominalFps = 16f,
+                frames = List(20) { idx ->
+                    val stompImpact = idx == 9 || idx == 18
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = if (stompImpact) 74 else 60,
+                        vfxCue = if (stompImpact) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
+                        vfxAnchorX = if (idx == 9) 0.64f else 0.42f,
+                        vfxAnchorY = 0.90f,
+                        vfxIntensity = if (stompImpact) 0.72f else 0f,
+                        isImpactFrame = stompImpact,
+                    )
+                },
+                looping = true,
+                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
+                transitions = zordInterruptibleTransitions(),
+            ),
+            // 4. Basic Attack (Finger Missile Salvo / Heavy Strike) — 20 frames @ 18 FPS (High-Fluidity Pilot)
+            HdZordAnimState.BASIC_ATTACK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdZordAnimState.BASIC_ATTACK.stateKey,
+                displayName = "Finger Missile Salvo",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_zord_dragonzord_basic_attack,
+                    resourceName = "hd_anim_zord_dragonzord_basic_attack",
+                    md5Hash = "971ae332fd108392fbb4f9c0422da569",
+                    atlasWidthPx = 1280,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 5,
+                    rows = 4,
+                    frameCount = 20,
+                ),
+                nominalFps = 18f,
+                frames = List(20) { idx ->
                     val dur = when (idx) {
-                        in 0..2 -> 95
-                        in 4..11 -> 65
-                        else -> 90
+                        in 0..4 -> 62
+                        in 7..13 -> 52
+                        else -> 58
                     }
                     val cue = when (idx) {
-                        in 4..11 -> HdVfxCueType.ZORD_DRILL_IMPACT
-                        12 -> HdVfxCueType.ZORD_ATTACK_FLASH
+                        7, 10, 13 -> HdVfxCueType.ZORD_ATTACK_FLASH
+                        8, 9, 11, 12, 14 -> HdVfxCueType.ZORD_ENERGY_PULSE
+                        else -> HdVfxCueType.NONE
+                    }
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = dur,
+                        vfxCue = cue,
+                        vfxAnchorX = 0.84f,
+                        vfxAnchorY = 0.44f,
+                        vfxIntensity = when (idx) {
+                            7, 10, 13 -> 1.0f
+                            8, 9, 11, 12 -> 0.82f
+                            14 -> 0.55f
+                            else -> 0f
+                        },
+                        isImpactFrame = idx == 7 || idx == 10 || idx == 13,
+                    )
+                },
+                looping = false,
+                nextStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
+                transitions = zordAttackTransitions(),
+            ),
+            // 5. Tail Attack — 24 frames @ 19 FPS (High-Fluidity Pilot)
+            HdZordAnimState.TAIL_ATTACK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdZordAnimState.TAIL_ATTACK.stateKey,
+                displayName = "Tail Whip Slam",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_zord_dragonzord_tail_attack,
+                    resourceName = "hd_anim_zord_dragonzord_tail_attack",
+                    md5Hash = "75552408c337d31b81e0851dd726c642",
+                    atlasWidthPx = 1536,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 6,
+                    rows = 4,
+                    frameCount = 24,
+                ),
+                nominalFps = 19f,
+                frames = List(24) { idx ->
+                    val dur = when (idx) {
+                        in 0..5 -> 60
+                        in 8..15 -> 48
+                        else -> 56
+                    }
+                    val cue = when (idx) {
+                        in 8..15 -> HdVfxCueType.ZORD_TAIL_SWEEP
+                        16, 17 -> HdVfxCueType.ZORD_MECHANICAL_IMPACT
+                        else -> HdVfxCueType.NONE
+                    }
+                    HdAnimFrameMeta(
+                        frameIndex = idx,
+                        durationMs = dur,
+                        vfxCue = cue,
+                        vfxAnchorX = 0.86f,
+                        vfxAnchorY = 0.66f,
+                        vfxIntensity = when (idx) {
+                            10, 11, 12 -> 1.0f
+                            8, 9, 13, 14, 15 -> 0.78f
+                            16, 17 -> 0.60f
+                            else -> 0f
+                        },
+                        isImpactFrame = idx == 10 || idx == 11 || idx == 12,
+                    )
+                },
+                looping = false,
+                nextStateKey = HdZordAnimState.BATTLE_STANCE.stateKey,
+                weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
+                transitions = zordAttackTransitions(),
+            ),
+            // 6. Drill Attack — 24 frames @ 20 FPS (High-Fluidity Pilot)
+            HdZordAnimState.DRILL_ATTACK.stateKey to HdAnimSequenceMeta(
+                stateKey = HdZordAnimState.DRILL_ATTACK.stateKey,
+                displayName = "Drill Tail Slam",
+                atlas = HdAtlasSheetMeta(
+                    drawableRes = R.drawable.hd_anim_zord_dragonzord_drill_attack,
+                    resourceName = "hd_anim_zord_dragonzord_drill_attack",
+                    md5Hash = "fcd4fbbced17fcc36043196b3a7d690a",
+                    atlasWidthPx = 1536,
+                    atlasHeightPx = 1024,
+                    cellWidthPx = CELL_PX,
+                    cellHeightPx = CELL_PX,
+                    columns = 6,
+                    rows = 4,
+                    frameCount = 24,
+                ),
+                nominalFps = 20f,
+                frames = List(24) { idx ->
+                    val dur = when (idx) {
+                        in 0..4 -> 58
+                        in 6..16 -> 46
+                        else -> 56
+                    }
+                    val cue = when (idx) {
+                        in 6..16 -> HdVfxCueType.ZORD_DRILL_IMPACT
+                        17, 18 -> HdVfxCueType.ZORD_ATTACK_FLASH
                         else -> HdVfxCueType.NONE
                     }
                     HdAnimFrameMeta(
@@ -646,12 +671,12 @@ object HdSpriteAnimationRegistry {
                         vfxAnchorX = 0.88f,
                         vfxAnchorY = 0.64f,
                         vfxIntensity = when (idx) {
-                            5, 8, 11 -> 1.0f
-                            in 4..11 -> 0.78f
-                            12 -> 0.55f
+                            8, 12, 15 -> 1.0f
+                            in 6..16 -> 0.80f
+                            17, 18 -> 0.55f
                             else -> 0f
                         },
-                        isImpactFrame = idx == 5 || idx == 8 || idx == 11,
+                        isImpactFrame = idx == 8 || idx == 12 || idx == 15,
                     )
                 },
                 looping = false,
@@ -659,49 +684,49 @@ object HdSpriteAnimationRegistry {
                 weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
                 transitions = zordAttackTransitions(),
             ),
-            // 7. Special Attack (Dragonzord Overdrive) — 18 frames
+            // 7. Special Attack (Dragonzord Overdrive) — 32 frames @ 18 FPS (High-Fluidity Pilot)
             HdZordAnimState.SPECIAL_ATTACK.stateKey to HdAnimSequenceMeta(
                 stateKey = HdZordAnimState.SPECIAL_ATTACK.stateKey,
                 displayName = "Dragonzord Overdrive",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_special_attack,
                     resourceName = "hd_anim_zord_dragonzord_special_attack",
-                    md5Hash = "f9d341733da19abd7e02f4cb85aa5ad5",
-                    atlasWidthPx = 1536,
-                    atlasHeightPx = 768,
+                    md5Hash = "2534be2b2a7809d04b6cfa89944e524b",
+                    atlasWidthPx = 2048,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
-                    columns = 6,
-                    rows = 3,
-                    frameCount = 18,
+                    columns = 8,
+                    rows = 4,
+                    frameCount = 32,
                 ),
-                nominalFps = 12f,
-                frames = List(18) { idx ->
+                nominalFps = 18f,
+                frames = List(32) { idx ->
                     val dur = when (idx) {
-                        in 0..3 -> 95
-                        in 4..10 -> 75
-                        in 11..15 -> 70
-                        else -> 100
+                        in 0..5 -> 60
+                        in 6..17 -> 52
+                        in 18..26 -> 50
+                        else -> 62
                     }
                     val cue = when (idx) {
-                        in 1..3 -> HdVfxCueType.ZORD_ENERGY_PULSE
-                        in 4..10 -> HdVfxCueType.ZORD_SPECIAL_FINISHER
-                        in 11..15 -> HdVfxCueType.ZORD_DRILL_IMPACT
+                        in 2..6 -> HdVfxCueType.ZORD_ENERGY_PULSE
+                        in 7..18 -> HdVfxCueType.ZORD_SPECIAL_FINISHER
+                        in 19..27 -> HdVfxCueType.ZORD_DRILL_IMPACT
                         else -> HdVfxCueType.NONE
                     }
                     HdAnimFrameMeta(
                         frameIndex = idx,
                         durationMs = dur,
                         vfxCue = cue,
-                        vfxAnchorX = if (idx <= 10) 0.78f else 0.88f,
-                        vfxAnchorY = if (idx <= 10) 0.42f else 0.62f,
+                        vfxAnchorX = if (idx <= 18) 0.78f else 0.88f,
+                        vfxAnchorY = if (idx <= 18) 0.42f else 0.62f,
                         vfxIntensity = when (idx) {
-                            in 5..9, 13, 14 -> 1.0f
-                            4, 10, 11, 12, 15 -> 0.76f
-                            in 1..3 -> 0.55f
+                            in 9..16, in 21..24 -> 1.0f
+                            7, 8, in 17..20, in 25..27 -> 0.78f
+                            in 2..6 -> 0.58f
                             else -> 0f
                         },
-                        isImpactFrame = idx == 5 || idx == 8 || idx == 13,
+                        isImpactFrame = idx == 10 || idx == 15 || idx == 22,
                     )
                 },
                 looping = false,
@@ -709,32 +734,36 @@ object HdSpriteAnimationRegistry {
                 weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
                 transitions = zordAttackTransitions(),
             ),
-            // 8. Hit Reaction — 8 frames
+            // 8. Hit Reaction — 16 frames @ 18 FPS (High-Fluidity Pilot)
             HdZordAnimState.HIT_REACTION.stateKey to HdAnimSequenceMeta(
                 stateKey = HdZordAnimState.HIT_REACTION.stateKey,
                 displayName = "Armored Hit Recoil",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_hit,
                     resourceName = "hd_anim_zord_dragonzord_hit",
-                    md5Hash = "7a310e1b090f1914e29f6692b6f48d1c",
+                    md5Hash = "e3b83000b779f60bdac17ca92ba58e79",
                     atlasWidthPx = 1024,
-                    atlasHeightPx = 512,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
                     columns = 4,
-                    rows = 2,
-                    frameCount = 8,
+                    rows = 4,
+                    frameCount = 16,
                 ),
-                nominalFps = 11f,
-                frames = List(8) { idx ->
+                nominalFps = 18f,
+                frames = List(16) { idx ->
                     HdAnimFrameMeta(
                         frameIndex = idx,
-                        durationMs = if (idx <= 2) 95 else 85,
-                        vfxCue = if (idx <= 1) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
+                        durationMs = if (idx <= 4) 60 else 54,
+                        vfxCue = if (idx <= 3) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
                         vfxAnchorX = 0.52f,
                         vfxAnchorY = 0.46f,
-                        vfxIntensity = if (idx == 0) 1.0f else if (idx == 1) 0.65f else 0f,
-                        isImpactFrame = idx == 0,
+                        vfxIntensity = when (idx) {
+                            0, 1 -> 1.0f
+                            2, 3 -> 0.65f
+                            else -> 0f
+                        },
+                        isImpactFrame = idx == 0 || idx == 1,
                     )
                 },
                 looping = false,
@@ -742,35 +771,35 @@ object HdSpriteAnimationRegistry {
                 weightProfile = HdMotionWeightProfile.HEAVY_MECHANICAL,
                 transitions = zordInterruptibleTransitions(),
             ),
-            // 9. Victory Animation — 12 frames
+            // 9. Victory Animation — 24 frames @ 16 FPS (High-Fluidity Pilot)
             HdZordAnimState.VICTORY.stateKey to HdAnimSequenceMeta(
                 stateKey = HdZordAnimState.VICTORY.stateKey,
                 displayName = "Triumphant Roar",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_victory,
                     resourceName = "hd_anim_zord_dragonzord_victory",
-                    md5Hash = "129a684b66495e52f42be78e0a7ccede",
-                    atlasWidthPx = 1024,
-                    atlasHeightPx = 768,
+                    md5Hash = "0f54ea0cf3e758b6ef4fb63c8b70ee66",
+                    atlasWidthPx = 1536,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
-                    columns = 4,
-                    rows = 3,
-                    frameCount = 12,
+                    columns = 6,
+                    rows = 4,
+                    frameCount = 24,
                 ),
-                nominalFps = 9f,
-                frames = List(12) { idx ->
+                nominalFps = 16f,
+                frames = List(24) { idx ->
                     HdAnimFrameMeta(
                         frameIndex = idx,
-                        durationMs = if (idx in 4..8) 120 else 95,
+                        durationMs = if (idx in 8..16) 66 else 58,
                         vfxCue = when {
-                            idx == 2 -> HdVfxCueType.ZORD_MECHANICAL_IMPACT
-                            idx in 4..10 -> HdVfxCueType.ZORD_ENERGY_PULSE
+                            idx == 4 -> HdVfxCueType.ZORD_MECHANICAL_IMPACT
+                            idx in 8..20 -> HdVfxCueType.ZORD_ENERGY_PULSE
                             else -> HdVfxCueType.NONE
                         },
-                        vfxAnchorX = if (idx == 2) 0.52f else 0.68f,
-                        vfxAnchorY = if (idx == 2) 0.90f else 0.36f,
-                        vfxIntensity = if (idx in 4..8) 0.90f else if (idx == 2 || idx == 9 || idx == 10) 0.55f else 0f,
+                        vfxAnchorX = if (idx == 4) 0.52f else 0.68f,
+                        vfxAnchorY = if (idx == 4) 0.90f else 0.36f,
+                        vfxIntensity = if (idx in 8..16) 0.90f else if (idx == 4 || idx in 17..20) 0.55f else 0f,
                     )
                 },
                 looping = true,
@@ -779,31 +808,31 @@ object HdSpriteAnimationRegistry {
                     HdAnimTransitionRule(HdZordAnimState.IDLE_MECHANICAL.stateKey, true, 0f),
                 ),
             ),
-            // 10. Defeat / Mechanical Shutdown — 10 frames
+            // 10. Defeat / Mechanical Shutdown — 20 frames @ 14 FPS (High-Fluidity Pilot)
             HdZordAnimState.DEFEAT_SHUTDOWN.stateKey to HdAnimSequenceMeta(
                 stateKey = HdZordAnimState.DEFEAT_SHUTDOWN.stateKey,
                 displayName = "Mechanical Shutdown",
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_defeat,
                     resourceName = "hd_anim_zord_dragonzord_defeat",
-                    md5Hash = "32709d0482998c9096dbc500a30de1e4",
+                    md5Hash = "d0d3dffb64c54728db74500bced11d5b",
                     atlasWidthPx = 1280,
-                    atlasHeightPx = 512,
+                    atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
                     cellHeightPx = CELL_PX,
                     columns = 5,
-                    rows = 2,
-                    frameCount = 10,
+                    rows = 4,
+                    frameCount = 20,
                 ),
-                nominalFps = 8f,
-                frames = List(10) { idx ->
+                nominalFps = 14f,
+                frames = List(20) { idx ->
                     HdAnimFrameMeta(
                         frameIndex = idx,
-                        durationMs = if (idx <= 2) 100 else 135,
-                        vfxCue = if (idx == 0 || idx == 2) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
+                        durationMs = if (idx <= 4) 64 else 76,
+                        vfxCue = if (idx == 0 || idx == 4) HdVfxCueType.ZORD_MECHANICAL_IMPACT else HdVfxCueType.NONE,
                         vfxAnchorX = 0.50f,
                         vfxAnchorY = 0.50f,
-                        vfxIntensity = if (idx == 0) 0.95f else if (idx == 2) 0.55f else 0f,
+                        vfxIntensity = if (idx == 0) 0.95f else if (idx == 4) 0.55f else 0f,
                         isImpactFrame = idx == 0,
                     )
                 },
@@ -821,21 +850,33 @@ object HdSpriteAnimationRegistry {
     val crimsonBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.crimsonBeetleZordPackage
     val navyBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.navyBeetleZordPackage
     val thunderMegazordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.thunderMegazordPackage
+    val ninjaRedPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.redWindRangerPackage
+    val ninjaBluePackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.blueWindRangerPackage
+    val ninjaYellowPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.yellowWindRangerPackage
+    val ninjaGreenPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.greenSamuraiRangerBasePackage
+    val ninjaGreenSuperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.greenSamuraiRangerSuperPackage
+    val samuraiStarChopperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarChopperPackage
+    val samuraiStarBattlePackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarBattlePackage
 
-    private val builtInPackages: Map<String, HdCharacterAnimPackage> = mapOf(
+    private val builtInPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
         "ninja_crimson" to ninjaCrimsonPackage,
         "ninja_navy" to ninjaNavyPackage,
+        "ninja_red" to ninjaRedPackage,
+        "ninja_blue" to ninjaBluePackage,
+        "ninja_yellow" to ninjaYellowPackage,
+        "ninja_green" to ninjaGreenPackage,
+        "ninja_green_super" to ninjaGreenSuperPackage,
         PROTOTYPE_ZORD_ID to dragonzordPackage,
         "zord_crimson_beetle" to crimsonBeetleZordPackage,
         "zord_navy_beetle" to navyBeetleZordPackage,
         "combo_ninja_thunder_megazord" to thunderMegazordPackage,
+        "zord_samurai_star_chopper" to samuraiStarChopperPackage,
+        "zord_samurai_star_battle" to samuraiStarBattlePackage,
     )
 
     /**
-     * All entity IDs currently registered in the HD Sprite-Sheet Animation Framework:
-     * `mmpr_green`, `ninja_crimson`, `ninja_navy`, `zord_dragonzord`,
-     * `zord_crimson_beetle`, `zord_navy_beetle`, and `combo_ninja_thunder_megazord`.
+     * All entity IDs currently registered in the HD Sprite-Sheet Animation Framework.
      */
     fun registeredEntityIds(): Set<String> = builtInPackages.keys + runtimeOverrides.keys
 
@@ -844,13 +885,15 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Resolves an HD sprite-sheet package for a Ranger.
-     * Strictly returns `null` for non-registered Rangers and alternate costume forms (e.g. Drakkon,
-     * Armored, Metallic) so no unapproved costume is ever overwritten.
+     * Supports `ninja_green` in both Base Armored Form and Super Samurai Mode (`suit_ninja_green_super_samurai`).
      */
     fun resolveRangerPackage(
         rangerId: String,
         suitFormId: String? = null,
     ): HdCharacterAnimPackage? {
+        if (rangerId == "ninja_green" && suitFormId.equals("suit_ninja_green_super_samurai", ignoreCase = true)) {
+            return runtimeOverrides["ninja_green_super"] ?: ninjaGreenSuperPackage
+        }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||
             suitFormId.equals("standard", ignoreCase = true)
@@ -860,13 +903,23 @@ object HdSpriteAnimationRegistry {
     }
 
     /**
-     * Resolves an HD sprite-sheet package for a Zord or Megazord.
-     * Strictly returns `null` for non-registered Zords and alternate transformation forms.
+     * Resolves an HD sprite-sheet package for a Zord or Megazord, including both forms of
+     * Green Samurai Ranger's `zord_samurai_star` (`chopper` and `battle`).
      */
     fun resolveZordPackage(
         zordId: String,
         formId: String = "",
     ): HdCharacterAnimPackage? {
+        if (zordId == "zord_samurai_star" || zordId == "zord_samurai_star_chopper") {
+            return if (formId.equals("battle", ignoreCase = true) || formId.equals("megazord", ignoreCase = true)) {
+                runtimeOverrides["zord_samurai_star_battle"] ?: samuraiStarBattlePackage
+            } else {
+                runtimeOverrides["zord_samurai_star_chopper"] ?: samuraiStarChopperPackage
+            }
+        }
+        if (zordId == "zord_samurai_star_battle") {
+            return runtimeOverrides["zord_samurai_star_battle"] ?: samuraiStarBattlePackage
+        }
         val isBaseForm = formId.isBlank() ||
             formId.equals("standard", ignoreCase = true) ||
             formId.equals("classic", ignoreCase = true)
@@ -890,7 +943,8 @@ object HdSpriteAnimationRegistry {
     }
 
     /**
-     * Maps existing Ranger combat & presentation states cleanly into all 9 [HdRangerAnimState] values.
+     * Maps existing Ranger combat & presentation states cleanly into all [HdRangerAnimState] values
+     * (including [HdRangerAnimState.MODE_TRANSFORM] for in-battle Mode Changes).
      */
     fun resolveRangerState(
         category: RangerAnimCategory,
@@ -907,6 +961,9 @@ object HdSpriteAnimationRegistry {
         }
         if (category == RangerAnimCategory.VICTORY || pose == Hd2dRangerAnimPose.VICTORY) {
             return HdRangerAnimState.VICTORY
+        }
+        if (vfxKind == VfxKind.MODE_CHANGE) {
+            return HdRangerAnimState.MODE_TRANSFORM
         }
         if (isHit || category == RangerAnimCategory.DAMAGE_REACTION || pose == Hd2dRangerAnimPose.HIT) {
             return HdRangerAnimState.HIT_REACTION
@@ -1013,6 +1070,24 @@ object HdSpriteAnimationRegistry {
         isHit -> ((vfxProgress - 0.22f) / 0.54f).coerceIn(0f, 1f)
         hasHdPackage -> ((hdLoopPhase % 1f) + 1f) % 1f
         else -> proceduralLoopPhase
+    }
+
+    /**
+     * Computes a smooth normalized `0f..1f` loop phase from a monotonic elapsed millisecond clock
+     * paced strictly to the sequence's authored [HdAnimSequenceMeta.totalDurationMs], so high-fluidity
+     * 16–32 frame animations play at their exact authored FPS rather than a hardcoded global timer.
+     */
+    fun resolveLoopPhaseForSequence(
+        sequence: HdAnimSequenceMeta?,
+        elapsedMs: Long,
+        staggerFraction: Float = 0f,
+        fallbackLoopPhase: Float = 0f,
+    ): Float {
+        val dur = sequence?.totalDurationMs ?: return ((fallbackLoopPhase % 1f) + 1f) % 1f
+        if (dur <= 0) return 0f
+        val raw = (elapsedMs.toDouble() / dur.toDouble()) + staggerFraction.toDouble()
+        val wrapped = raw - kotlin.math.floor(raw)
+        return wrapped.toFloat().coerceIn(0f, 0.9999f)
     }
 
     private fun uniformFrames(count: Int, durationMs: Int): List<HdAnimFrameMeta> =

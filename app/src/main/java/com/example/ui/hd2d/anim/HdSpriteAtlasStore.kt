@@ -30,12 +30,12 @@ data class HdSpriteAtlasTelemetry(
  * Performance & Memory Guarantees:
  * - Decodes transparent RGBA PNG atlases with `inScaled = false` and `Bitmap.Config.ARGB_8888`,
  *   preserving exact 1:1 pixel density without Android DPI auto-resampling bloat.
- * - Enforces a strict 36 MB LRU byte budget so loading multiple sequences never triggers OOM
- *   even on constrained Android devices.
+ * - Enforces a strict 64 MB LRU byte budget so high-fluidity 16-32 frame sequences and multi-unit
+ *   combat prewarm stay resident without triggering OOM even on constrained Android devices.
  * - Gracefully handles uninitialized JVM/preview environments without throwing exceptions.
  */
 object HdSpriteAtlasStore {
-    const val MAX_CACHE_BYTES: Int = 36 * 1024 * 1024 // 36 MB hard ceiling
+    const val MAX_CACHE_BYTES: Int = 64 * 1024 * 1024 // 64 MB hard ceiling
 
     @Volatile
     private var appContext: Context? = null

@@ -188,6 +188,19 @@ fun DrawScope.drawHdSpriteVfxCue(
             )
         }
 
+        HdVfxCueType.RANGER_MODE_TRANSFORM_FLASH -> {
+            drawControlledCueBloom(anchor, px * 9.5f, MorphinGold, 0.45f * intensity)
+            drawControlledCueBloom(anchor, px * 6.5f, primaryColor, 0.52f * intensity)
+            drawOutlinedPixelStar(anchor, px * 2.2f, Color.White.copy(alpha = intensity), MorphinGold.copy(alpha = intensity))
+            for (i in 0 until 6) {
+                val ang = (i * 60.0) * PI / 180.0
+                val dist = px * (5.5f + (i % 2) * 2.5f)
+                val sx = anchor.x + cos(ang).toFloat() * dist
+                val sy = anchor.y + sin(ang).toFloat() * dist
+                snapCuePixel(sx, sy, 1.6f, 1.6f, px, primaryColor.copy(alpha = intensity))
+            }
+        }
+
         // --- DRAGONZORD 6 REUSABLE MECHANICAL HD PIXEL VFX CATEGORIES ---
         HdVfxCueType.ZORD_DRILL_IMPACT -> {
             drawControlledCueBloom(anchor, px * 8.5f, CyberCyan, 0.38f * intensity)

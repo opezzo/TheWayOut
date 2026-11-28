@@ -42,6 +42,21 @@ enum class HdRangerAnimState(
     HIT_REACTION("ranger_hit_reaction", "Hit Reaction"),
     VICTORY("ranger_victory", "Victory"),
     DEFEAT("ranger_defeat", "Defeat"),
+    MODE_TRANSFORM("ranger_mode_transform", "Mode Change Transformation");
+
+    companion object {
+        val coreNineStates: List<HdRangerAnimState> = listOf(
+            STANDARD_IDLE,
+            BATTLE_IDLE,
+            BASIC_GRID_ATTACK,
+            WEAPON_ATTACK,
+            UNIQUE_ABILITY,
+            ULTIMATE_ABILITY,
+            HIT_REACTION,
+            VICTORY,
+            DEFEAT,
+        )
+    }
 }
 
 /**
@@ -106,6 +121,7 @@ enum class HdVfxCueType {
     RANGER_RESONANCE_SURGE,
     RANGER_IMPACT_FLASH,
     RANGER_VICTORY_SHINE,
+    RANGER_MODE_TRANSFORM_FLASH,
 
     // Zord / Dragonzord reusable VFX cues (6 required categories)
     ZORD_DRILL_IMPACT,

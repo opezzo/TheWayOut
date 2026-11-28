@@ -139,6 +139,7 @@ fun ActiveCombatScreen(
     onWeaponAbility: () -> Unit = {},
     onRangerUltimate: () -> Unit = {},
     onCallZordStrike: () -> Unit,
+    onTriggerModeChange: () -> Unit = {},
     onZordAttack: (ZordAttackType) -> Unit,
     onZordAction: (String) -> Unit = { actionKey ->
         when (actionKey.lowercase()) {
@@ -223,7 +224,13 @@ fun ActiveCombatScreen(
                 val moves = active?.moves.orEmpty()
                 val weaponLevel = active?.weaponLevel ?: 1
                 val lockedDown = active?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
-                if (active != null &&
+                val canModeChange = active != null &&
+                    !active.isModeChanged &&
+                    active.modeChangeCharge >= 100 &&
+                    com.example.model.RangerModeChangeCatalog.specFor(active.id) != null
+                if (canModeChange) {
+                    onTriggerModeChange()
+                } else if (active != null &&
                     WeaponOverhaulCatalog.isUltimateUnlocked(weaponLevel) &&
                     active.ultimateEnergy >= 100
                 ) {
@@ -494,6 +501,7 @@ fun ActiveCombatScreen(
                     onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
                     onCallZordStrike = onCallZordStrike,
+                    onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onIntelMenuOpenChanged = { isIntelMenuOpen = it },
                 )

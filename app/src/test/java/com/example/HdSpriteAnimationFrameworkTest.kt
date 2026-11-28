@@ -1,6 +1,9 @@
 package com.example
 
+import com.example.combat.vfx.CombatVfxEventBridge
 import com.example.combat.VfxKind
+import com.example.model.BattlePassCatalog
+import com.example.model.RangerModeChangeCatalog
 import com.example.model.ZordAttackType
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.RangerAnimCategory
@@ -45,10 +48,17 @@ class HdSpriteAnimationFrameworkTest {
                 "mmpr_green",
                 "ninja_crimson",
                 "ninja_navy",
+                "ninja_red",
+                "ninja_blue",
+                "ninja_yellow",
+                "ninja_green",
+                "ninja_green_super",
                 "zord_dragonzord",
                 "zord_crimson_beetle",
                 "zord_navy_beetle",
                 "combo_ninja_thunder_megazord",
+                "zord_samurai_star_chopper",
+                "zord_samurai_star_battle",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
@@ -56,11 +66,18 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "classic"))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_crimson", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_red", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_blue", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_yellow", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_green", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_green", "suit_ninja_green_super_samurai"))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "standard"))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_crimson_beetle", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_navy_beetle", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("combo_ninja_thunder_megazord", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_samurai_star_chopper", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_samurai_star_battle", ""))
 
         // Alternate costumes and non-registered entities must remain untouched
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "drakkon"))
@@ -75,13 +92,12 @@ class HdSpriteAnimationFrameworkTest {
 
     @Test
     fun mmprGreenAndThunderRangerPackages_satisfyAllNineSequencesAndTargetFrameRanges() {
-        val rangerPackages = listOf(
-            HdSpriteAnimationRegistry.mmprGreenPackage,
+        val thunderRangerPackages = listOf(
             HdSpriteAnimationRegistry.ninjaCrimsonPackage,
             HdSpriteAnimationRegistry.ninjaNavyPackage,
         )
 
-        val expectedRanges = mapOf(
+        val standardRanges = mapOf(
             HdRangerAnimState.STANDARD_IDLE to 6..10,
             HdRangerAnimState.BATTLE_IDLE to 8..12,
             HdRangerAnimState.BASIC_GRID_ATTACK to 10..16,
@@ -93,10 +109,36 @@ class HdSpriteAnimationFrameworkTest {
             HdRangerAnimState.DEFEAT to 8..14,
         )
 
-        rangerPackages.forEach { pkg ->
+        val highFluidityPilotRanges = mapOf(
+            HdRangerAnimState.STANDARD_IDLE to 16..24,
+            HdRangerAnimState.BATTLE_IDLE to 16..24,
+            HdRangerAnimState.BASIC_GRID_ATTACK to 18..28,
+            HdRangerAnimState.WEAPON_ATTACK to 20..30,
+            HdRangerAnimState.UNIQUE_ABILITY to 20..30,
+            HdRangerAnimState.ULTIMATE_ABILITY to 28..36,
+            HdRangerAnimState.HIT_REACTION to 10..16,
+            HdRangerAnimState.VICTORY to 20..28,
+            HdRangerAnimState.DEFEAT to 14..20,
+        )
+
+        val pilotRanger = HdSpriteAnimationRegistry.mmprGreenPackage
+        assertEquals(HdEntityClass.RANGER, pilotRanger.entityClass)
+        assertEquals(9, pilotRanger.sequences.size)
+        assertEquals(188, pilotRanger.sequences.values.sumOf { it.frameCount })
+        highFluidityPilotRanges.forEach { (state, range) ->
+            val seq = pilotRanger.sequences[state.stateKey]
+            assertNotNull("Missing ${pilotRanger.entityId} sequence: $state", seq)
+            assertTrue(
+                "${pilotRanger.entityId} $state frameCount=${seq!!.frameCount} outside high-fluidity target $range",
+                seq.frameCount in range,
+            )
+            assertEquals(seq.frameCount, seq.atlas.frameCount)
+        }
+
+        thunderRangerPackages.forEach { pkg ->
             assertEquals(HdEntityClass.RANGER, pkg.entityClass)
             assertEquals(9, pkg.sequences.size)
-            expectedRanges.forEach { (state, range) ->
+            standardRanges.forEach { (state, range) ->
                 val seq = pkg.sequences[state.stateKey]
                 assertNotNull("Missing ${pkg.entityId} sequence: $state", seq)
                 assertTrue(
@@ -185,8 +227,8 @@ class HdSpriteAnimationFrameworkTest {
                 val decodedRam = atlas.decodedBytesRgba8888
                 if (decodedRam > maxSingleAtlasRamBytes) maxSingleAtlasRamBytes = decodedRam
                 assertTrue(
-                    "Single atlas RAM (${decodedRam}B) exceeds 6.5MB ceiling for ${file.name}",
-                    decodedRam <= 6_500_000L,
+                    "Single atlas RAM (${decodedRam}B) exceeds 8.5MB ceiling for ${file.name}",
+                    decodedRam <= 8_600_000L,
                 )
 
                 // Verify corner transparency and per-cell zero-clipping safety bounds
@@ -221,11 +263,11 @@ class HdSpriteAnimationFrameworkTest {
             }
         }
 
-        assertEquals(67, totalSheetsAudited)
-        assertEquals(828, totalFramesAudited)
-        assertTrue("Total disk size ($totalDiskBytes B) must stay under 25 MB", totalDiskBytes < 25_000_000L)
+        assertEquals(134, totalSheetsAudited)
+        assertEquals(1844, totalFramesAudited)
+        assertTrue("Total disk size ($totalDiskBytes B) must stay under 50 MB", totalDiskBytes < 50_000_000L)
         assertTrue(
-            "Max single atlas RAM ($maxSingleAtlasRamBytes B) must fit comfortably in 36 MB LRU cache",
+            "Max single atlas RAM ($maxSingleAtlasRamBytes B) must fit comfortably in 64 MB LRU cache",
             maxSingleAtlasRamBytes * 4L <= HdSpriteAtlasStore.MAX_CACHE_BYTES.toLong(),
         )
     }
@@ -295,7 +337,7 @@ class HdSpriteAnimationFrameworkTest {
         val defeatSample = rangerCtrl.advance(10_000f)
         assertTrue(defeatSample.isCompleted)
         assertEquals(HdRangerAnimState.DEFEAT.stateKey, rangerCtrl.currentStateKey)
-        assertEquals(9, defeatSample.frameIndex)
+        assertEquals(15, defeatSample.frameIndex)
 
         // Dragonzord drill attack transitions cleanly to BATTLE_STANCE
         val zordCtrl = HdSpriteAnimController(HdSpriteAnimationRegistry.dragonzordPackage)
@@ -615,5 +657,252 @@ class HdSpriteAnimationFrameworkTest {
             "Zord prewarm RAM ($zordPrewarmBytes B) exceeds cache limit",
             zordPrewarmBytes <= HdSpriteAtlasStore.MAX_CACHE_BYTES / 2L,
         )
+    }
+
+    @Test
+    fun modeChangeSystem_coversAllFiveRangersAndProperlyExcludesSuits() {
+        assertEquals(5, RangerModeChangeCatalog.allSpecs.size)
+
+        val greenSamurai = RangerModeChangeCatalog.specFor("ninja_green")
+        assertNotNull("Green Samurai spec must exist", greenSamurai)
+        assertEquals("Super Samurai Mode", greenSamurai!!.modeName)
+        assertEquals("suit_ninja_green_super_samurai", greenSamurai.transformedSuitFormId)
+        assertEquals(16, HdSpriteAnimationRegistry.ninjaGreenPackage.sequenceFor(HdRangerAnimState.MODE_TRANSFORM).frameCount)
+
+        val dinoRed = RangerModeChangeCatalog.specFor("dino_red")
+        assertNotNull("Dino Red Super Dino spec must exist", dinoRed)
+        assertEquals("suit_dino_red_super", dinoRed!!.transformedSuitFormId)
+
+        val dinoBlack = RangerModeChangeCatalog.specFor("dino_black")
+        assertNotNull("Dino Black Super Dino spec must exist", dinoBlack)
+        assertEquals("suit_dino_black_super", dinoBlack!!.transformedSuitFormId)
+
+        val dinoYellow = RangerModeChangeCatalog.specFor("dino_yellow")
+        assertNotNull("Dino Yellow Super Dino spec must exist", dinoYellow)
+
+        val dinoWhite = RangerModeChangeCatalog.specFor("dino_white")
+        assertNotNull("Dino White Super Dino spec must exist", dinoWhite)
+
+        // Equippable suits must strictly exclude In-Battle Mode Change suits
+        val greenEquippable = BattlePassCatalog.equippableSuitsForRanger("ninja_green")
+        assertTrue(greenEquippable.none { it.id == "suit_ninja_green_super_samurai" })
+
+        val dinoRedEquippable = BattlePassCatalog.equippableSuitsForRanger("dino_red")
+        assertTrue(dinoRedEquippable.none { it.id == "suit_dino_red_super" })
+
+        // VFX kind mapping
+        val dummyUnit = com.example.combat.CombatUnit(
+            id = "ninja_green",
+            name = "Green Samurai Ranger",
+            isAlly = true,
+            isZord = false,
+            isGiant = false,
+            maxHp = 1000,
+            hp = 1000,
+            ep = 0,
+            maxEp = 100,
+            atk = 150,
+            def = 100,
+            spd = 100,
+            primaryColor = androidx.compose.ui.graphics.Color.Green,
+            accentColor = androidx.compose.ui.graphics.Color.Yellow,
+        )
+        val dummyState = com.example.combat.BattleState(
+            mode = com.example.combat.BattleMode.MISSION,
+            title = "Test",
+            inZordPhase = false,
+            allies = listOf(dummyUnit),
+            enemies = emptyList(),
+            activeCombo = com.example.model.GameCatalog.comboAttacks.first(),
+        )
+        val vfx = com.example.combat.CombatVfxState(
+            id = 99L,
+            kind = VfxKind.MODE_CHANGE,
+            attackerId = "ninja_green",
+            targetIds = listOf("ninja_green"),
+            primaryColor = androidx.compose.ui.graphics.Color.Green,
+            secondaryColor = androidx.compose.ui.graphics.Color.Yellow,
+        )
+        val event = CombatVfxEventBridge.toPrimaryCombatEvent(vfx, dummyState)
+        assertEquals(com.example.combat.vfx.CombatVfxEventType.BUFF_APPLIED, event.eventType)
+    }
+
+    @Test
+    fun navyThunderIdleAndBattleIdle_areGroundPinnedAndFreeOfPoseTeleportGlitches() {
+        val nodpi = resolveNodpiDir()
+        val pkg = HdSpriteAnimationRegistry.ninjaNavyPackage
+        val idleSeqs = listOf(
+            pkg.sequenceFor(HdRangerAnimState.STANDARD_IDLE),
+            pkg.sequenceFor(HdRangerAnimState.BATTLE_IDLE),
+        )
+
+        idleSeqs.forEach { seq ->
+            val atlas = seq.atlas
+            val img = ImageIO.read(File(nodpi, "${atlas.resourceName}.png"))
+            assertNotNull(img)
+
+            var baselineFeetMinX = -1
+            var baselineFeetMaxX = -1
+            var baselineFeetMaxY = -1
+            val cells = ArrayList<IntArray>(atlas.frameCount)
+
+            for (f in 0 until atlas.frameCount) {
+                val x0 = atlas.cellColumn(f) * atlas.cellWidthPx
+                val y0 = atlas.cellRow(f) * atlas.cellHeightPx
+                val pixels = IntArray(atlas.cellWidthPx * atlas.cellHeightPx)
+                img.getRGB(x0, y0, atlas.cellWidthPx, atlas.cellHeightPx, pixels, 0, atlas.cellWidthPx)
+                cells.add(pixels)
+
+                // Check lower boots zone (y = 218..240) remains strictly ground-pinned across all frames
+                var fMinX = atlas.cellWidthPx
+                var fMaxX = -1
+                var fMaxY = -1
+                for (cy in 218..240) {
+                    for (cx in 0 until atlas.cellWidthPx) {
+                        val a = (pixels[cy * atlas.cellWidthPx + cx] ushr 24) and 0xFF
+                        if (a > 64) {
+                            if (cx < fMinX) fMinX = cx
+                            if (cx > fMaxX) fMaxX = cx
+                            if (cy > fMaxY) fMaxY = cy
+                        }
+                    }
+                }
+                if (f == 0) {
+                    baselineFeetMinX = fMinX
+                    baselineFeetMaxX = fMaxX
+                    baselineFeetMaxY = fMaxY
+                } else {
+                    assertTrue(
+                        "Boot horizontal drift detected in ${atlas.resourceName} frame $f: ($fMinX..$fMaxX) vs ($baselineFeetMinX..$baselineFeetMaxX)",
+                        kotlin.math.abs(fMinX - baselineFeetMinX) <= 1 && kotlin.math.abs(fMaxX - baselineFeetMaxX) <= 1,
+                    )
+                    assertEquals(
+                        "Boot ground-line y changed in ${atlas.resourceName} frame $f",
+                        baselineFeetMaxY,
+                        fMaxY,
+                    )
+                }
+            }
+
+            // Ensure no single-frame pose-teleport glitch (mean RGBA delta per channel stays smooth)
+            for (f in 0 until atlas.frameCount) {
+                val cur = cells[f]
+                val nxt = cells[(f + 1) % atlas.frameCount]
+                var sumSq = 0.0
+                for (i in cur.indices) {
+                    val c1 = cur[i]
+                    val c2 = nxt[i]
+                    val da = (((c1 ushr 24) and 0xFF) - ((c2 ushr 24) and 0xFF)).toDouble()
+                    val dr = (((c1 ushr 16) and 0xFF) - ((c2 ushr 16) and 0xFF)).toDouble()
+                    val dg = (((c1 ushr 8) and 0xFF) - ((c2 ushr 8) and 0xFF)).toDouble()
+                    val db = ((c1 and 0xFF) - (c2 and 0xFF)).toDouble()
+                    sumSq += (da * da + dr * dr + dg * dg + db * db) * 0.25
+                }
+                val rmseNorm = kotlin.math.sqrt(sumSq / cur.size) / 255.0
+                assertTrue(
+                    "Glitchy frame jump in ${atlas.resourceName} f$f->f${(f + 1) % atlas.frameCount}: rmse=$rmseNorm",
+                    rmseNorm < 0.145,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun highFluidityPilotSubjects_mmprGreenAndDragonzord_areSmoothGroundPinnedAndPacedBySequenceDuration() {
+        val nodpi = resolveNodpiDir()
+        assertEquals(188, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(212, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
+
+        val pilotIdleSeqs = listOf(
+            HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.STANDARD_IDLE),
+            HdSpriteAnimationRegistry.mmprGreenPackage.sequenceFor(HdRangerAnimState.BATTLE_IDLE),
+            HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(HdZordAnimState.IDLE_MECHANICAL),
+            HdSpriteAnimationRegistry.dragonzordPackage.sequenceFor(HdZordAnimState.BATTLE_STANCE),
+        )
+
+        pilotIdleSeqs.forEach { seq ->
+            assertTrue("High-fluidity idle ${seq.atlas.resourceName} must have >= 16 frames", seq.frameCount >= 16)
+            val atlas = seq.atlas
+            val img = ImageIO.read(File(nodpi, "${atlas.resourceName}.png"))
+            assertNotNull(img)
+
+            var baselineFeetMaxY = -1
+            val cells = ArrayList<IntArray>(atlas.frameCount)
+            for (f in 0 until atlas.frameCount) {
+                val x0 = atlas.cellColumn(f) * atlas.cellWidthPx
+                val y0 = atlas.cellRow(f) * atlas.cellHeightPx
+                val pixels = IntArray(atlas.cellWidthPx * atlas.cellHeightPx)
+                img.getRGB(x0, y0, atlas.cellWidthPx, atlas.cellHeightPx, pixels, 0, atlas.cellWidthPx)
+                cells.add(pixels)
+
+                var fMaxY = -1
+                for (cy in 214..246) {
+                    for (cx in 0 until atlas.cellWidthPx) {
+                        val a = (pixels[cy * atlas.cellWidthPx + cx] ushr 24) and 0xFF
+                        if (a > 64 && cy > fMaxY) fMaxY = cy
+                    }
+                }
+                if (f == 0) {
+                    baselineFeetMaxY = fMaxY
+                } else {
+                    assertTrue(
+                        "Ground-line drift > 1px in ${atlas.resourceName} frame $f: $fMaxY vs $baselineFeetMaxY",
+                        kotlin.math.abs(fMaxY - baselineFeetMaxY) <= 1,
+                    )
+                }
+            }
+
+            // High-fluidity idles must transition smoothly between consecutive frames (and across loop seam)
+            val centroids = cells.map { px ->
+                var sx = 0.0
+                var sy = 0.0
+                var count = 0
+                for (cy in 0 until atlas.cellHeightPx) {
+                    for (cx in 0 until atlas.cellWidthPx) {
+                        if (((px[cy * atlas.cellWidthPx + cx] ushr 24) and 0xFF) > 64) {
+                            sx += cx
+                            sy += cy
+                            count++
+                        }
+                    }
+                }
+                assertTrue("Empty frame in ${atlas.resourceName}", count > 0)
+                Pair(sx / count, sy / count)
+            }
+            for (f in 0 until atlas.frameCount) {
+                val nextIdx = (f + 1) % atlas.frameCount
+                val cur = cells[f]
+                val nxt = cells[nextIdx]
+                var sumSq = 0.0
+                for (i in cur.indices) {
+                    val c1 = cur[i]
+                    val c2 = nxt[i]
+                    val da = (((c1 ushr 24) and 0xFF) - ((c2 ushr 24) and 0xFF)).toDouble()
+                    val dr = (((c1 ushr 16) and 0xFF) - ((c2 ushr 16) and 0xFF)).toDouble()
+                    val dg = (((c1 ushr 8) and 0xFF) - ((c2 ushr 8) and 0xFF)).toDouble()
+                    val db = ((c1 and 0xFF) - (c2 and 0xFF)).toDouble()
+                    sumSq += (da * da + dr * dr + dg * dg + db * db) * 0.25
+                }
+                val rmseNorm = kotlin.math.sqrt(sumSq / cur.size) / 255.0
+                assertTrue(
+                    "Rough frame jump in high-fluidity ${atlas.resourceName} f$f->f$nextIdx: rmse=$rmseNorm",
+                    rmseNorm < 0.18,
+                )
+                val (cx1, cy1) = centroids[f]
+                val (cx2, cy2) = centroids[nextIdx]
+                val centroidStep = kotlin.math.hypot(cx2 - cx1, cy2 - cy1)
+                assertTrue(
+                    "Abrupt centroid jump in high-fluidity ${atlas.resourceName} f$f->f$nextIdx: step=$centroidStep px",
+                    centroidStep <= 3.5,
+                )
+            }
+
+            // Sequence-duration-aware loop clock must reach half cycle at totalDurationMs / 2
+            val halfDur = (seq.totalDurationMs / 2).toLong()
+            val halfPhase = HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(seq, halfDur, 0f)
+            assertEquals(0.5f, halfPhase, 0.015f)
+            val fullWrap = HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(seq, seq.totalDurationMs.toLong(), 0f)
+            assertEquals(0.0f, fullWrap, 0.015f)
+        }
     }
 }

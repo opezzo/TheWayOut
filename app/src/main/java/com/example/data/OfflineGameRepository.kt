@@ -1712,10 +1712,13 @@ class OfflineGameRepository(
         }
         val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
             ?: throw IllegalArgumentException("Challenge not found.")
-        if (challengeId in snap.profile.completedMasterChallengeIds) {
-            throw IllegalStateException("${challenge.title} is already completed.")
+        if (com.example.model.TerraVentureCatalog.isChallengeCompleted(challenge, snap.profile.completedMasterChallengeIds)) {
+            throw IllegalStateException("${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle.")
         }
-        val completedChallenges = (snap.profile.completedMasterChallengeIds + challengeId).distinct()
+        val completedChallenges = com.example.model.TerraVentureCatalog.recordChallengeClaim(
+            completedIds = snap.profile.completedMasterChallengeIds,
+            challenge = challenge,
+        )
         val domainAfterChallenge = snap.profile.toDomain().copy(
             completedMasterChallengeIds = completedChallenges,
         )
@@ -1731,7 +1734,7 @@ class OfflineGameRepository(
                 masterLevels = outcome?.newLevelsMap ?: snap.profile.masterLevels,
                 completedMasterIds = outcome?.newCompletedIds ?: snap.profile.completedMasterIds,
             ),
-        ) to "Completed ${challenge.title}! +${challenge.xpAward} Master XP"
+        ) to "Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP"
     }
 
     override suspend fun selectMasterFocusNode(

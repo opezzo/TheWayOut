@@ -94,6 +94,7 @@ data class SuitFormDef(
     val defBonusPercent: Int = 0,
     val spdBonus: Int = 0,
     val unlockSourceLabel: String,
+    val isModeChangeForm: Boolean = false,
 ) {
     fun statSummary(): String {
         val parts = mutableListOf<String>()
@@ -255,6 +256,7 @@ object BattlePassCatalog {
             hpBonusPercent = 6,
             defBonusPercent = 8,
             unlockSourceLabel = "Morphin Wave Pass • Rank 12",
+            isModeChangeForm = true,
         ),
         SuitFormDef(
             id = "suit_mmpr_green_white_tiger",
@@ -402,6 +404,7 @@ object BattlePassCatalog {
             atkBonusPercent = 8,
             spdBonus = 5,
             unlockSourceLabel = "Combat Codex • Zeltrax Dossier 100%",
+            isModeChangeForm = true,
         ),
         SuitFormDef(
             id = "suit_dino_yellow_super",
@@ -414,6 +417,7 @@ object BattlePassCatalog {
             spdBonus = 8,
             atkBonusPercent = 6,
             unlockSourceLabel = "Combat Codex • Tyrannodrone Dossier 100%",
+            isModeChangeForm = true,
         ),
         SuitFormDef(
             id = "suit_dino_white_super",
@@ -426,6 +430,7 @@ object BattlePassCatalog {
             atkBonusPercent = 9,
             defBonusPercent = 6,
             unlockSourceLabel = "Combat Codex • Mesogog's Dino Lab 100%",
+            isModeChangeForm = true,
         ),
         // ---- Combat Codex Rewards: Leftover Canon Alternate Costumes (Non-Battlizer, Non-Pass) ----
         SuitFormDef(
@@ -619,6 +624,7 @@ object BattlePassCatalog {
             atkBonusPercent = 8,
             spdBonus = 9,
             unlockSourceLabel = "Combat Codex • Eye Guy Dossier 100%",
+            isModeChangeForm = true,
         ),
     )
 
@@ -1344,10 +1350,13 @@ object BattlePassCatalog {
 
     fun suitsForRanger(rangerId: String): List<SuitFormDef> = suitForms.filter { it.rangerId == rangerId }
 
+    fun equippableSuitsForRanger(rangerId: String): List<SuitFormDef> =
+        suitForms.filter { it.rangerId == rangerId && !it.isModeChangeForm }
+
     fun equippedSuitForRanger(profile: PlayerProfile, rangerId: String): SuitFormDef? {
         val suitId = profile.equippedSuits[rangerId] ?: return null
         if (suitId !in profile.unlockedSuitIds) return null
-        return getSuitForm(suitId)?.takeIf { it.rangerId == rangerId }
+        return getSuitForm(suitId)?.takeIf { it.rangerId == rangerId && !it.isModeChangeForm }
     }
 
     fun currentRank(passXp: Long): Int = (passXp / XP_PER_RANK.toLong()).toInt().coerceIn(0, MAX_BASE_RANK)

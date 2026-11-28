@@ -59,7 +59,7 @@ fun resolveCombatImpactSpec(
             impactFlashAlpha = 0.50f,
             zoomScale = 1.048f,
         )
-        VfxKind.COMBO, VfxKind.ZORD_FINISHER -> CombatImpactSpec(
+        VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.MODE_CHANGE -> CombatImpactSpec(
             impactDelayMs = 150L,
             hitStopDurationMs = 215L,
             shakeAmplitudeDp = 24f,

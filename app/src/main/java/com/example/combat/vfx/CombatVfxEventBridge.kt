@@ -75,6 +75,7 @@ object CombatVfxEventBridge {
         val eventType = when {
             vfx.isZordSummon -> CombatVfxEventType.ZORD_SUMMONED
             vfx.kind == VfxKind.ULTIMATE -> CombatVfxEventType.ULTIMATE_ACTIVATED
+            vfx.kind == VfxKind.MODE_CHANGE -> CombatVfxEventType.BUFF_APPLIED
             vfx.kind == VfxKind.BOSS_PHASE_SHIFT -> CombatVfxEventType.BOSS_PHASE_SHIFT
             vfx.abilityEffectType == AbilityEffectType.HEAL -> CombatVfxEventType.HEALING_APPLIED
             vfx.abilityEffectType == AbilityEffectType.SHIELD -> CombatVfxEventType.SHIELD_ACTIVATED

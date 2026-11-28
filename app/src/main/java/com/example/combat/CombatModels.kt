@@ -166,6 +166,9 @@ data class CombatUnit(
     /** Battle-only ephemeral component integrity; resets 100% every battle with zero repairs/persistence. */
     val battleComponents: List<BattleComponentState> = emptyList(),
     val isBracing: Boolean = false,
+    // === In-Battle Mode Change System (Super Samurai Mode / Super Dino Mode) ===
+    val modeChangeCharge: Int = 0,
+    val isModeChanged: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
 
@@ -197,6 +200,7 @@ enum class VfxKind {
     ENEMY_STRIKE,
     ENEMY_ABILITY,
     BOSS_PHASE_SHIFT,
+    MODE_CHANGE,
 }
 
 data class CombatVfxState(
