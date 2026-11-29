@@ -1095,6 +1095,114 @@ object OverhaulPipelineCatalog {
                 verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
+        "zord_turbo_red_lightning" to ZordArtworkSpec(
+            zordId = "zord_turbo_red_lightning",
+            formId = "",
+            title = "Red Lightning Turbozord",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_red_lightning_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_red_lightning_option_b,
+            signatureVfxProfile = "HYPER-SPEED RACER • Nitro Chassis, Dual Foglamps & Gullwing Spoiler",
+            sourceArtifactFile = "gallery/zords/zord_turbo_red_lightning/option_b.png",
+            sourceMd5 = "689459afc92a2885b99e36e0dbd83b17",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.02f,
+                verticalAnchorOffsetFactor = -0.02f,
+            ),
+        ),
+        "zord_turbo_mountain_blaster" to ZordArtworkSpec(
+            zordId = "zord_turbo_mountain_blaster",
+            formId = "",
+            title = "Mountain Blaster Turbozord",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_mountain_blaster_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_mountain_blaster_option_b,
+            signatureVfxProfile = "ALL-TERRAIN BRUISER • Heavy Bullbar, Roof Spotlight Bar & Rollcage Spotlight",
+            sourceArtifactFile = "gallery/zords/zord_turbo_mountain_blaster/option_b.png",
+            sourceMd5 = "f705548ce6285273da27ec35fd79dd94",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.03f,
+            ),
+        ),
+        "zord_turbo_desert_thunder" to ZordArtworkSpec(
+            zordId = "zord_turbo_desert_thunder",
+            formId = "",
+            title = "Desert Thunder Turbozord",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_desert_thunder_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_desert_thunder_option_b,
+            signatureVfxProfile = "ARMORED SIEGE RIG • Pushbar Spotlights, White Lower Cladding & 6-Wheel Traction",
+            sourceArtifactFile = "gallery/zords/zord_turbo_desert_thunder/option_b.png",
+            sourceMd5 = "2915ad2bc3c185c8fe3b82001beb541f",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.03f,
+            ),
+        ),
+        "zord_turbo_dune_star" to ZordArtworkSpec(
+            zordId = "zord_turbo_dune_star",
+            formId = "",
+            title = "Dune Star Turbozord",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_dune_star_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_dune_star_option_b,
+            signatureVfxProfile = "KINETIC FLANKER • Tubular Bullbar, Flared Arches & Desert Paddle Wheels",
+            sourceArtifactFile = "gallery/zords/zord_turbo_dune_star/option_b.png",
+            sourceMd5 = "8fd6a87bc407b3439b31627eafbc0f48",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.02f,
+                verticalAnchorOffsetFactor = -0.02f,
+            ),
+        ),
+        "zord_turbo_wind_chaser" to ZordArtworkSpec(
+            zordId = "zord_turbo_wind_chaser",
+            formId = "",
+            title = "Wind Chaser Turbozord",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_wind_chaser_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_wind_chaser_option_b,
+            signatureVfxProfile = "SLIPSTREAM INTERCEPTOR • Aerodynamic Nose, Rose Waistline Stripe & Aero Scoop",
+            sourceArtifactFile = "gallery/zords/zord_turbo_wind_chaser/option_b.png",
+            sourceMd5 = "a3a4bb12a3ce27c7d919d91c62ff60c6",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.02f,
+                verticalAnchorOffsetFactor = -0.02f,
+            ),
+        ),
+        "zord_turbo_megazord" to ZordArtworkSpec(
+            zordId = "zord_turbo_megazord",
+            formId = "",
+            title = "Turbo Megazord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_turbo_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_turbo_megazord_option_b,
+            signatureVfxProfile = "FIVE-TURBO TITAN • Turbo Tire Shield, Turbo Megazord Saber & 5-Headlight Chest Core",
+            sourceArtifactFile = "gallery/zords/zord_turbo_megazord/option_b.png",
+            sourceMd5 = "b58d9523840dddd4bb934dd148507fd7",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
         "zord_samurai_star" to ZordArtworkSpec(
             zordId = "zord_samurai_star",
             formId = "chopper",
@@ -1429,7 +1537,14 @@ object OverhaulPipelineCatalog {
 object ApprovedRangerBitmapStore {
     @Volatile
     private var appContext: Context? = null
-    private val cache = ConcurrentHashMap<Int, ImageBitmap>()
+    private const val MAX_CACHE_BYTES = 32 * 1024 * 1024 // 32 MB bounded ceiling
+
+    private val cache: android.util.LruCache<Int, ImageBitmap> = object : android.util.LruCache<Int, ImageBitmap>(MAX_CACHE_BYTES) {
+        override fun sizeOf(key: Int, value: ImageBitmap): Int {
+            val bytes = value.width.toLong() * value.height.toLong() * 4L
+            return bytes.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        }
+    }
 
     val lockedDesaturationFilter: ColorFilter = ColorFilter.colorMatrix(
         ColorMatrix().apply {
@@ -1445,7 +1560,9 @@ object ApprovedRangerBitmapStore {
     }
 
     fun loadDrawable(@DrawableRes resId: Int): ImageBitmap? {
-        cache[resId]?.let { return it }
+        synchronized(cache) {
+            cache.get(resId)?.let { return it }
+        }
         val ctx = appContext ?: return null
         return try {
             val opts = BitmapFactory.Options().apply {
@@ -1453,9 +1570,18 @@ object ApprovedRangerBitmapStore {
             }
             val bitmap = BitmapFactory.decodeResource(ctx.resources, resId, opts) ?: return null
             val imageBitmap = bitmap.asImageBitmap()
-            cache.putIfAbsent(resId, imageBitmap) ?: imageBitmap
+            synchronized(cache) {
+                cache.put(resId, imageBitmap)
+            }
+            imageBitmap
         } catch (_: Throwable) {
             null
+        }
+    }
+
+    fun clearCache() {
+        synchronized(cache) {
+            cache.evictAll()
         }
     }
 }

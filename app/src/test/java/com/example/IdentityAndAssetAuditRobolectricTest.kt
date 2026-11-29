@@ -608,7 +608,7 @@ class IdentityAndAssetAuditRobolectricTest {
             }
         }
 
-        // 17 Overhauled Zord / Megazord PNG forms
+        // 23 Overhauled Zord / Megazord PNG forms
         val lockedZords = listOf(
             "zord_dragonzord",
             "zord_dino_megazord",
@@ -624,8 +624,14 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_red_dragon_thunder",
             "zord_robo_racer",
             "zord_robo_racer:cruiser",
+            "zord_turbo_red_lightning",
+            "zord_turbo_mountain_blaster",
+            "zord_turbo_desert_thunder",
+            "zord_turbo_dune_star",
+            "zord_turbo_wind_chaser",
+            "zord_turbo_megazord",
         )
-        assertEquals(17, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(23, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -698,6 +704,12 @@ class IdentityAndAssetAuditRobolectricTest {
         if (!com.example.ai.isFirebaseInitialized(context)) {
             assertEquals(null, auth)
         }
+    }
+
+    @org.junit.After
+    fun tearDown() {
+        com.example.ui.hd2d.ApprovedRangerBitmapStore.clearCache()
+        System.gc()
     }
 }
 

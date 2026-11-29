@@ -429,7 +429,12 @@ class RangerAnimationSystemTest {
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
         assertEquals(35, pipelineReport.lockedBaseRangers)
         assertEquals(9, pipelineReport.lockedSuitFormPngs)
-        assertEquals(17, pipelineReport.lockedZordPngs)
+        assertEquals(23, pipelineReport.lockedZordPngs)
+
+        val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
+        assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)
+        assertEquals("b58d9523840dddd4bb934dd148507fd7", turboMegazordSpec!!.sourceMd5)
+        assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, turboMegazordSpec.visualForm)
 
         // Unapproved Batch 2 Rangers must NOT be marked approved in production yet
         listOf("in_space_red", "mystic_red").forEach { unapprovedId ->

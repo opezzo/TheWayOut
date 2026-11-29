@@ -23,7 +23,7 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth != null && request.auth.uid == userId;
     }
 
     function isValidStringList(list, maxLen) {
@@ -37,115 +37,19 @@ service cloud.firestore {
              (!('expeditionPassXp' in d) || (d.expeditionPassXp is int && d.expeditionPassXp >= 0)) &&
              (!('activeFormationSlot' in d) || (d.activeFormationSlot is int && d.activeFormationSlot >= 0 && d.activeFormationSlot <= 2)) &&
              (!('specOpsCrystals' in d) || (d.specOpsCrystals is int && d.specOpsCrystals >= 0)) &&
-             d.get('leaderboardOptIn', false) is bool &&
-             d.get('activeCombinedZordId', '') is string &&
-             d.get('dailyResetKey', '') is string &&
-             d.get('equippedTitleId', '') is string &&
-             d.get('equippedPlateId', '') is string &&
-             d.get('favoriteRangerId', '') is string &&
-             d.get('activeSeasonPassId', '') is string &&
-             d.get('equippedZordCosmeticId', '') is string &&
-             d.get('equippedAbilityVfxId', '') is string &&
-             d.get('unlockedSuitIds', []) is list &&
-             d.get('equippedSuits', {}) is map &&
-             d.get('completedPassActs', []) is list &&
-             d.get('squadFormation', {}) is map &&
-             d.get('colorGems', {}) is map &&
-             d.get('missionStars', {}) is map &&
-             d.get('claimedChapterChests', []) is list &&
-             d.get('dailyProgress', {}) is map &&
-             d.get('dailyCrystalTrialRuns', {}) is map &&
-             d.get('claimedDailyMissionIds', []) is list &&
-             d.get('zordMaterials', {}) is map &&
-             d.get('towerProgress', {}) is map &&
-             d.get('claimedTowerMilestones', []) is list &&
-             d.get('passXpByTrack', {}) is map &&
-             d.get('combatStats', {}) is map &&
-             d.get('unlockedCosmeticIds', []) is list &&
-             d.get('friendUids', []) is list &&
-             d.get('savedFormations', {}) is map && d.get('savedFormations', {}).size() <= 5 &&
-             d.get('activeExpeditions', {}) is map && d.get('activeExpeditions', {}).size() <= 16 &&
-             d.get('completedExpeditionCounts', {}) is map &&
-             d.get('claimedExpeditionPassLevels', []) is list && d.get('claimedExpeditionPassLevels', []).size() <= 1200 &&
-             d.get('expeditionStats', {}) is map &&
-             d.get('missionSelectedDifficulties', {}) is map &&
-             d.get('missionDifficultyClears', []) is list &&
-             d.get('codexDiscoveries', {}) is map &&
-             d.get('claimedCodexRewards', []) is list &&
-             d.get('bossAdaptationMemory', {}) is map &&
-             d.get('specOpsWeekKey', '') is string &&
-             d.get('specOpsWeeklyClears', {}) is map &&
-             d.get('specOpsDifficultyClears', {}) is map &&
-             d.get('specOpsChallengeProgress', {}) is map &&
-             d.get('specOpsClaimedChallenges', []) is list &&
-             d.get('specOpsShopPurchases', {}) is map &&
-             d.get('activeMasterId', '') is string &&
-             d.get('committedMasterIds', []) is list &&
-             d.get('completedMasterIds', []) is list &&
-             d.get('masterLevels', {}) is map &&
-             d.get('masterXp', {}) is map &&
-             d.get('completedMasterChallengeIds', []) is list &&
-             d.get('activeMasterFocusNodes', {}) is map &&
-             d.get('claimedMasterRewardIds', []) is list &&
-             d.get('claimedBattlizerSelections', {}) is map &&
-             d.get('activityBestStars', {}) is map &&
-             d.get('activityBestScores', {}) is map &&
-             d.get('completedCampaignActs', []) is list &&
-             d.get('claimedActCompletionRewards', []) is list &&
-             d.get('claimedActMilestones', []) is list &&
-             d.get('completedActChallenges', []) is list &&
-             d.get('claimedActChallenges', []) is list &&
-             d.get('claimedActMasteryRewards', []) is list &&
-             d.get('claimedStarMilestones', []) is list &&
-             d.get('expeditionBestStars', {}) is map &&
-             d.get('expeditionBestScores', {}) is map &&
-             d.get('expeditionLegacyGrades', {}) is map;
+             (!('leaderboardOptIn' in d) || d.leaderboardOptIn is bool) &&
+             (!('missionStars' in d) || d.missionStars is map) &&
+             (!('dailyProgress' in d) || d.dailyProgress is map) &&
+             (!('missionSelectedDifficulties' in d) || d.missionSelectedDifficulties is map) &&
+             (!('activeMasterId' in d) || d.activeMasterId is string) &&
+             (!('committedMasterIds' in d) || d.committedMasterIds is list) &&
+             (!('masterLevels' in d) || d.masterLevels is map) &&
+             (!('specOpsWeeklyClears' in d) || d.specOpsWeeklyClears is map) &&
+             (!('specOpsClaimedChallenges' in d) || d.specOpsClaimedChallenges is list);
     }
 
-    function isValidPlayerProfileCreate(userId) {
-      let d = request.resource.data;
-      return d.keys().hasAll([
-               'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-               'passXp', 'passPremiumUnlocked', 'claimedPassTiers', 'squadIds',
-               'activeZordId', 'clanId', 'completedMissions', 'raidAttacksToday',
-               'createdAt', 'updatedAt'
-             ]) &&
-             d.keys().hasOnly([
-               'userId', 'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-               'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
-               'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
-               'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
-               'missionStars', 'claimedChapterChests',
-               'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
-               'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
-               'raidAttacksToday',
-               'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
-               'activeSeasonPassId', 'passXpByTrack', 'combatStats',
-               'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
-               'friendUids', 'leaderboardOptIn',
-               'activeFormationSlot', 'savedFormations',
-               'expeditionGems', 'activeExpeditions', 'completedExpeditionCounts',
-               'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
-               'missionSelectedDifficulties', 'missionDifficultyClears',
-               'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
-               'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
-               'specOpsDifficultyClears', 'specOpsChallengeProgress',
-               'specOpsClaimedChallenges', 'specOpsShopPurchases',
-               'activeMasterId', 'committedMasterIds', 'completedMasterIds',
-               'masterLevels', 'masterXp', 'completedMasterChallengeIds',
-               'activeMasterFocusNodes', 'claimedMasterRewardIds',
-               'claimedBattlizerSelections',
-               'activityBestStars', 'activityBestScores', 'completedCampaignActs',
-               'claimedActCompletionRewards', 'claimedActMilestones',
-               'completedActChallenges', 'claimedActChallenges',
-               'claimedActMasteryRewards', 'claimedStarMilestones',
-               'expeditionBestStars', 'expeditionBestScores', 'expeditionLegacyGrades',
-               'createdAt', 'updatedAt'
-             ]) &&
-             d.userId == userId &&
-             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30 &&
+    function isValidCoreProfile(d) {
+      return d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30 &&
              d.level is int && d.level >= 1 && d.level <= 200 &&
              d.xp is int && d.xp >= 0 &&
              d.powerCoins is int && d.powerCoins >= 0 &&
@@ -157,14 +61,21 @@ service cloud.firestore {
              d.pvpWins is int && d.pvpWins >= 0 &&
              d.passXp is int && d.passXp >= 0 &&
              d.passPremiumUnlocked is bool &&
-             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 2500 &&
-             d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
-             d.activeZordId is string && d.activeZordId.size() <= 64 &&
-             d.clanId is string && d.clanId.size() <= 128 &&
+             d.claimedPassTiers is list &&
+             d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 &&
+             d.activeZordId is string &&
+             d.clanId is string &&
              d.completedMissions is int && d.completedMissions >= 0 &&
-             d.raidAttacksToday is int && d.raidAttacksToday >= 0 &&
+             d.raidAttacksToday is int && d.raidAttacksToday >= 0;
+    }
+
+    function isValidPlayerProfileCreate(userId) {
+      let d = request.resource.data;
+      return d.userId == userId &&
+             d.get('isAdmin', null) == null &&
              d.createdAt is timestamp && d.createdAt <= request.time &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             isValidCoreProfile(d) &&
              isValidPlayerProfileOptionals(d);
     }
 
@@ -172,59 +83,13 @@ service cloud.firestore {
       let d = request.resource.data;
       let prev = resource.data;
       return d.userId == prev.userId &&
-             (!('createdAt' in prev) || d.createdAt == prev.createdAt) &&
-             d.diff(prev).affectedKeys().hasOnly([
-               'callsign', 'level', 'xp', 'powerCoins', 'morphinCrystals',
-               'supplyKeys', 'upgradeCores', 'zordAlloys', 'pvpRating', 'pvpWins',
-               'passXp', 'passPremiumUnlocked', 'claimedPassTiers',
-               'gridCreds', 'unlockedSuitIds', 'equippedSuits', 'completedPassActs',
-               'squadIds', 'squadFormation', 'colorGems', 'activeZordId', 'activeCombinedZordId', 'clanId', 'completedMissions',
-               'missionStars', 'claimedChapterChests',
-               'dailyResetKey', 'dailyProgress', 'claimedDailyMissionIds',
-               'dailyCrystalTrialRuns', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId', 'totalBattlesWon',
-               'raidAttacksToday',
-               'zordMaterials', 'towerProgress', 'claimedTowerMilestones',
-               'activeSeasonPassId', 'passXpByTrack', 'combatStats',
-               'unlockedCosmeticIds', 'equippedZordCosmeticId', 'equippedAbilityVfxId',
-               'friendUids', 'leaderboardOptIn',
-               'activeFormationSlot', 'savedFormations',
-               'expeditionGems', 'activeExpeditions', 'completedExpeditionCounts',
-               'expeditionPassXp', 'claimedExpeditionPassLevels', 'expeditionStats',
-               'missionSelectedDifficulties', 'missionDifficultyClears',
-               'codexDiscoveries', 'claimedCodexRewards', 'bossAdaptationMemory',
-               'specOpsCrystals', 'specOpsWeekKey', 'specOpsWeeklyClears',
-               'specOpsDifficultyClears', 'specOpsChallengeProgress',
-               'specOpsClaimedChallenges', 'specOpsShopPurchases',
-               'activeMasterId', 'committedMasterIds', 'completedMasterIds',
-               'masterLevels', 'masterXp', 'completedMasterChallengeIds',
-               'activeMasterFocusNodes', 'claimedMasterRewardIds',
-               'claimedBattlizerSelections',
-               'activityBestStars', 'activityBestScores', 'completedCampaignActs',
-               'claimedActCompletionRewards', 'claimedActMilestones',
-               'completedActChallenges', 'claimedActChallenges',
-               'claimedActMasteryRewards', 'claimedStarMilestones',
-               'expeditionBestStars', 'expeditionBestScores', 'expeditionLegacyGrades',
-               'updatedAt'
-             ]) &&
+             d.get('createdAt', null) == prev.get('createdAt', null) &&
+             d.get('isAdmin', null) == null &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
-             d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30 &&
-             d.level is int && d.level >= 1 && d.level <= 200 &&
-             d.xp is int && d.xp >= 0 &&
-             d.powerCoins is int && d.powerCoins >= 0 &&
-             d.morphinCrystals is int && d.morphinCrystals >= 0 &&
-             d.supplyKeys is int && d.supplyKeys >= 0 &&
-             d.upgradeCores is int && d.upgradeCores >= 0 &&
-             d.zordAlloys is int && d.zordAlloys >= 0 &&
-             d.pvpRating is int && d.pvpRating >= 0 &&
-             d.pvpWins is int && d.pvpWins >= 0 &&
-             d.passXp is int && d.passXp >= 0 &&
-             d.passPremiumUnlocked is bool &&
-             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 2500 &&
-             d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
-             d.activeZordId is string && d.activeZordId.size() <= 64 &&
-             d.clanId is string && d.clanId.size() <= 128 &&
-             d.completedMissions is int && d.completedMissions >= 0 &&
-             d.raidAttacksToday is int && d.raidAttacksToday >= 0 &&
+             (!('callsign' in d) || (d.callsign is string && d.callsign.size() >= 2 && d.callsign.size() <= 30)) &&
+             (!('level' in d) || (d.level is int && d.level >= 1 && d.level <= 200)) &&
+             (!('powerCoins' in d) || (d.powerCoins is int && d.powerCoins >= 0)) &&
+             (!('xp' in d) || (d.xp is int && d.xp >= 0)) &&
              isValidPlayerProfileOptionals(d);
     }
 
