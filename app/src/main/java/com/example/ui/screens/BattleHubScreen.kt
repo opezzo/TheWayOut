@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.model.ActMissionDef
+import com.example.model.ComicSceneDef
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.SpecialOpsDifficulty
@@ -52,9 +54,14 @@ import com.example.viewmodel.GameDashboardData
 fun BattleHubScreen(
     data: GameDashboardData,
     onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onLaunchActMission: (ActMissionDef, StoryDifficulty) -> Unit = { m, d -> onLaunchMission(m.toMissionDef(), d) },
     onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
     onClaimAllChapterChests: (String) -> Unit = {},
+    onClaimActMilestone: (String, String) -> Unit = { _, _ -> },
+    onClaimActChallenge: (String, String) -> Unit = { _, _ -> },
+    onClaimActMastery: (String) -> Unit = {},
+    onReplayCutscene: (ComicSceneDef) -> Unit = {},
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
@@ -99,9 +106,14 @@ fun BattleHubScreen(
             0 -> CampaignScreen(
                 data = data,
                 onLaunchMission = onLaunchMission,
+                onLaunchActMission = onLaunchActMission,
                 onSelectDifficulty = onSelectDifficulty,
                 onClaimChapterChest = onClaimChapterChest,
                 onClaimAllChapterChests = onClaimAllChapterChests,
+                onClaimActMilestone = onClaimActMilestone,
+                onClaimActChallenge = onClaimActChallenge,
+                onClaimActMastery = onClaimActMastery,
+                onReplayCutscene = onReplayCutscene,
                 onClaimDailyMission = onClaimDailyMission,
                 onClaimDailyBonusCrate = onClaimDailyBonusCrate,
                 onClaimAllDailyRewards = onClaimAllDailyRewards,

@@ -185,7 +185,7 @@ fun BattleScreen(
             delay(520L)
             if (state.inZordPhase) {
                 val zord = state.allies.firstOrNull()
-                val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id) }
+                val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id, it.zordFormId) }
                 val zordEp = zord?.ep ?: 0
                 val hpRatio = if (zord != null && zord.maxHp > 0) zord.hp.toFloat() / zord.maxHp else 1f
                 val chosenMove = profile?.moves
@@ -389,6 +389,7 @@ fun BattleScreen(
                     onZordAttack = onZordAttack,
                     onZordAction = onZordAction,
                     onActivateZordArenaObject = onActivateZordArenaObject,
+                    onTriggerModeChange = onTriggerModeChange,
                 )
             } else {
                 RangerCommandDeck(
@@ -1101,13 +1102,14 @@ fun ZordCommandDeck(
         }
     },
     onActivateZordArenaObject: () -> Unit = {},
+    onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
 ) {
     val activeZord = state.allies.firstOrNull()
     val zordDef = activeZord?.let { GameCatalog.getZord(it.id) }
     val comboDef = activeZord?.let { ZordCombinationCatalog.getCombination(it.id) }
-    val profile = remember(activeZord?.id) {
-        ZordCombatReworkCatalog.profileFor(activeZord?.id ?: "zord_dino_megazord")
+    val profile = remember(activeZord?.id, activeZord?.zordFormId) {
+        ZordCombatReworkCatalog.profileFor(activeZord?.id ?: "zord_dino_megazord", activeZord?.zordFormId)
     }
     val zordAccentColor = zordDef?.color ?: comboDef?.primaryColor ?: MorphinGold
     val charge = activeZord?.ep ?: 0
@@ -1432,6 +1434,18 @@ fun ZordCommandDeck(
                         }
                     }
                 }
+            }
+
+            // 4b. Zord Mode Change Bar (Eligible Multi-Form Zords only: 0..100 charge, free-turn transform)
+            val zordModeChangeSpec = activeZord?.let { com.example.model.ZordModeChangeCatalog.specFor(it.id) }
+            if (activeZord != null && zordModeChangeSpec != null) {
+                ZordModeChangeCommandBar(
+                    spec = zordModeChangeSpec,
+                    currentFormId = activeZord.zordFormId,
+                    charge = activeZord.modeChangeCharge,
+                    canAct = canAct,
+                    onTriggerModeChange = onTriggerModeChange,
+                )
             }
 
             // 5. Offensive / Command Action Deck:
@@ -2269,6 +2283,131 @@ fun ModeChangeCommandBar(
                     text = "Charges +15/turn • +30 on Core Move • +40 on Weapon • +20 on damage taken",
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 9.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZordModeChangeCommandBar(
+    spec: com.example.model.ZordModeChangeSpec,
+    currentFormId: String,
+    charge: Int,
+    canAct: Boolean,
+    onTriggerModeChange: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val progress by animateFloatAsState(
+        targetValue = (charge / spec.maxCharge.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f),
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "zordModeChangeProgress",
+    )
+    val isReady = charge >= spec.maxCharge
+    val isAlternateActive = currentFormId.equals(spec.alternateFormId, ignoreCase = true)
+    val activeFormLabel = if (isAlternateActive) spec.alternateFormName else spec.baseFormName
+    val nextFormLabel = spec.targetFormName(currentFormId)
+    val infiniteTransition = rememberInfiniteTransition(label = "zordModeChangePulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isReady && canAct) 1.03f else 1f,
+        animationSpec = infiniteRepeatable(tween(440), RepeatMode.Reverse),
+        label = "zordModeChangePulseScale",
+    )
+
+    Surface(
+        color = if (isAlternateActive) spec.primaryAuraColor.copy(alpha = 0.16f) else ObsidianVoid.copy(alpha = 0.72f),
+        border = BorderStroke(
+            width = if (isReady || isAlternateActive) 1.4.dp else 1.dp,
+            color = when {
+                isReady -> spec.secondaryAuraColor
+                isAlternateActive -> spec.primaryAuraColor
+                else -> BorderSteel
+            },
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AutoAwesome,
+                        contentDescription = null,
+                        tint = if (isReady || isAlternateActive) spec.secondaryAuraColor else TextSecondary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = "MODE CHANGE • ${activeFormLabel.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isReady || isAlternateActive) spec.secondaryAuraColor else TextPrimary,
+                    )
+                }
+                Text(
+                    text = if (isReady) "100% READY" else "$charge%",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isReady) spec.secondaryAuraColor else TextSecondary,
+                )
+            }
+            if (isReady) {
+                Button(
+                    onClick = onTriggerModeChange,
+                    enabled = canAct,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = spec.primaryAuraColor,
+                        contentColor = Color.White,
+                        disabledContainerColor = SteelElevated,
+                        disabledContentColor = TextSecondary,
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .graphicsLayer {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                        .testTag("zord_mode_change_button"),
+                ) {
+                    Text(
+                        text = "⚡ SHIFT TO ${nextFormLabel.uppercase()} (FREE TURN)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = spec.primaryAuraColor,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+                Text(
+                    text = "Charges +15/turn • +30 on Zord Strike • +35 on Signature • +20 on hit",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 8.5.sp,
                     color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -3148,35 +3287,121 @@ fun BattleResultOverlay(
                     )
                 }
 
-                if (summary.mode == BattleMode.MISSION && summary.victory && summary.starsEarned > 0) {
+                val breakdown = summary.performanceBreakdown
+                if (breakdown != null || (summary.mode == BattleMode.MISSION && summary.victory && summary.starsEarned > 0)) {
+                    val displayedStars = (breakdown?.stars ?: summary.starsEarned).coerceIn(0, 5)
+                    val starAccent = com.example.model.PerformanceRatingConfig.starAccentColor(displayedStars)
                     Surface(
                         color = CommandDeck,
                         shape = com.example.ui.theme.ArcadePixelShapeSmall,
-                        border = BorderStroke(1.5.dp, MorphinGold),
+                        border = BorderStroke(1.5.dp, if (summary.victory) starAccent else DangerRed),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("battle_result_stars"),
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                (1..3).forEach { starIndex ->
-                                    val earned = starIndex <= summary.starsEarned
+                                (1..5).forEach { starIndex ->
+                                    val earned = starIndex <= displayedStars
                                     Icon(
                                         imageVector = if (earned) Icons.Filled.Star else Icons.Filled.StarBorder,
                                         contentDescription = if (earned) "Star $starIndex earned" else "Star $starIndex unearned",
-                                        tint = if (earned) MorphinGold else BorderSteel,
-                                        modifier = Modifier.size(26.dp),
+                                        tint = if (earned) starAccent else BorderSteel,
+                                        modifier = Modifier.size(24.dp),
                                     )
                                 }
                             }
-                            if (summary.starCriteriaText.isNotBlank()) {
+                            if (breakdown != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${displayedStars}★ RATING • ${breakdown.totalScore} / 1,000 PTS",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = starAccent,
+                                    )
+                                    if (summary.isNewRecord && summary.victory) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Surface(
+                                            color = DragonEmerald.copy(alpha = 0.22f),
+                                            border = BorderStroke(1.dp, DragonEmerald),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "NEW RECORD!",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = DragonEmerald,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                if (summary.previousBestStars > 0 || summary.previousBestScore > 0) {
+                                    Text(
+                                        text = "Best on ${summary.storyDifficulty.label}: ${maxOf(summary.previousBestStars, displayedStars)}★ (${maxOf(summary.previousBestScore, breakdown.totalScore)}/1000)" +
+                                            if (breakdown.pointsToNextStar > 0) " • ${breakdown.pointsToNextStar} pts to ${displayedStars + 1}★" else " • MAX RATING",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    breakdown.categories.forEach { cat ->
+                                        val frac = if (cat.max <= 0) 0f else (cat.earned.toFloat() / cat.max.toFloat()).coerceIn(0f, 1f)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                text = cat.label,
+                                                fontSize = 9.sp,
+                                                color = TextSecondary,
+                                                modifier = Modifier.width(104.dp),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            LinearProgressIndicator(
+                                                progress = { frac },
+                                                color = starAccent,
+                                                trackColor = ObsidianVoid,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp)),
+                                            )
+                                            Text(
+                                                text = "${cat.earned}/${cat.max}",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (breakdown.antiExploitNotes.isNotEmpty()) {
+                                    Text(
+                                        text = breakdown.antiExploitNotes.joinToString(" • "),
+                                        fontSize = 9.sp,
+                                        color = CyberCyan,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            } else if (summary.starCriteriaText.isNotBlank()) {
                                 Text(
                                     text = summary.starCriteriaText,
                                     style = MaterialTheme.typography.labelSmall,
@@ -3184,6 +3409,83 @@ fun BattleResultOverlay(
                                     textAlign = TextAlign.Center,
                                 )
                             }
+                            if (summary.protectedAllyHpPct != null || summary.usedModeChange) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    summary.protectedAllyHpPct?.let { pct ->
+                                        Surface(
+                                            color = DragonEmerald.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, DragonEmerald),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "KAKU HP ${(pct * 100f).toInt()}%",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = DragonEmerald,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                    if (summary.usedModeChange) {
+                                        Surface(
+                                            color = CyberCyan.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, CyberCyan),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "MODE CHANGE BONUS",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CyberCyan,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (summary.victory && (summary.actFinaleCompleted || summary.newlyUnlockedRangerId != null)) {
+                    Surface(
+                        color = MorphinGold.copy(alpha = 0.14f),
+                        border = BorderStroke(1.5.dp, MorphinGold),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("battle_result_act_unlocks_banner"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "ACT I COMPLETE • PERMANENT UNLOCKS EARNED",
+                                fontFamily = com.example.ui.theme.PixelifySansFamily,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                            Text(
+                                text = "• Dairanger Red (Lv.1 • 1★ Base) permanently added to your Roster",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "• Act I Unrestricted Squad Replay unlocked for higher scores",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CyberCyan,
+                            )
+                            Text(
+                                text = "• Permanent Red Dragon Thunder Zord Event unlocked in Special Events",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = DragonEmerald,
+                            )
                         }
                     }
                 }

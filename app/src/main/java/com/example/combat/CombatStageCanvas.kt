@@ -58,6 +58,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -66,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import com.example.ui.hd2d.drawApprovedPixelAsset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,11 +98,17 @@ import com.example.ui.components.StatusEffectIconBadge
 import com.example.ui.components.ZordMoveClassBadge
 import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
+import com.example.ui.theme.ArcadeCabinetDark
+import com.example.ui.theme.ArcadeNeonCyan
+import com.example.ui.theme.ArcadeNeonGold
+import com.example.ui.theme.ArcadePanelDeep
+import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.SteelSurface
@@ -691,13 +700,24 @@ fun CombatStageCanvas(
             @Suppress("UNUSED_VARIABLE")
             val frameObserver = vfxFrameTick
             val activeManagedVfx = vfxManager.activeInstances()
+            val protectedAllyAnchor = if (!state.inZordPhase && state.protectedAlly != null) {
+                Offset(w * 0.22f, h * 0.78f)
+            } else {
+                null
+            }
             val resolveUnitAnchor: (String) -> Offset? = { unitId ->
                 val aIdx = state.allies.indexOfFirst { it.id == unitId }
                 if (aIdx >= 0) {
                     liveAllyPositions[aIdx]
                 } else {
                     val eIdx = state.enemies.indexOfFirst { it.id == unitId }
-                    if (eIdx >= 0) liveEnemyPositions[eIdx] else null
+                    if (eIdx >= 0) {
+                        liveEnemyPositions[eIdx]
+                    } else if (state.protectedAlly?.id == unitId) {
+                        protectedAllyAnchor
+                    } else {
+                        null
+                    }
                 }
             }
             val resolveUnitScaleRatio: (String) -> Float = { unitId ->
@@ -783,6 +803,55 @@ fun CombatStageCanvas(
                     }
                 }
             }.sortedBy { it.y }
+
+            if (!state.inZordPhase && state.protectedAlly != null && protectedAllyAnchor != null) {
+                val guarded = state.protectedAlly
+                val guardedHit = guarded.isHit ||
+                    (vfx != null && guarded.id in vfx.targetIds && (isHitStopped || p in 0.20f..0.76f))
+                val padW = w * 0.16f
+                val padH = h * 0.085f
+                val padColor = if (guarded.hpFraction <= 0.35f) DangerRed else DragonEmerald
+                drawOval(
+                    color = padColor.copy(alpha = 0.24f),
+                    topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
+                    size = Size(padW, padH),
+                )
+                drawOval(
+                    color = padColor.copy(alpha = 0.72f),
+                    topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
+                    size = Size(padW, padH),
+                    style = Stroke(width = 2.2f),
+                )
+                val downedBitmap = ApprovedRangerBitmapStore.loadDrawable(guarded.downedSpriteRes)
+                val spriteSpan = 86f * baseSpriteScale
+                val recoilX = if (guardedHit) -6f else 0f
+                val hitFilter = if (guardedHit) {
+                    ColorFilter.colorMatrix(
+                        ColorMatrix().apply {
+                            setToScale(1.45f, 0.70f, 0.70f, 1f)
+                        },
+                    )
+                } else {
+                    null
+                }
+                if (downedBitmap != null) {
+                    drawApprovedPixelAsset(
+                        bitmap = downedBitmap,
+                        centerX = protectedAllyAnchor.x + recoilX,
+                        centerY = protectedAllyAnchor.y - 4f * baseSpriteScale,
+                        drawWidthPx = spriteSpan,
+                        drawHeightPx = spriteSpan,
+                        alpha = if (guarded.isAlive) 1f else 0.35f,
+                        colorFilter = hitFilter,
+                    )
+                } else {
+                    drawCircle(
+                        color = guarded.accentColor,
+                        radius = 18f * baseSpriteScale,
+                        center = protectedAllyAnchor,
+                    )
+                }
+            }
 
             sortedSprites.forEach { entry ->
                 val unit = entry.unit
@@ -1077,6 +1146,51 @@ fun CombatStageCanvas(
             }
         }
 
+        if (!state.inZordPhase && state.protectedAlly != null) {
+            val guarded = state.protectedAlly
+            val hudColor = pokemonStyleHpColor(guarded.hpFraction)
+            Surface(
+                color = ArcadeCabinetDark.copy(alpha = 0.94f),
+                border = BorderStroke(1.5.dp, hudColor),
+                shape = ArcadePixelShapeSmall,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 8.dp, bottom = 22.dp)
+                    .testTag("protected_ally_hud"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "PROTECT ${guarded.name.uppercase()}",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ArcadeNeonGold,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "${guarded.hp}/${guarded.maxHp}",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = hudColor,
+                            maxLines = 1,
+                        )
+                    }
+                    PokemonArcadeHealthBar(
+                        hpFraction = guarded.hpFraction,
+                        modifier = Modifier.width(132.dp),
+                    )
+                }
+            }
+        }
+
         // Docked Top-Edge Tactical Lock-On Telemetry Strip (Sits in the top sky margin above all sprites!)
         val displayedAlly = remember(state.allies, state.activeAllyIndex, state.selectedAllyTargetIndex, activeHasSingleAllySupport) {
             if (activeHasSingleAllySupport) {
@@ -1122,9 +1236,9 @@ fun CombatStageCanvas(
             if (state.inZordPhase && state.lastZordClash != null) {
                 val clash = state.lastZordClash
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.80f),
-                    border = BorderStroke(1.dp, clash.outcome.accentColor.copy(alpha = 0.85f)),
-                    shape = RoundedCornerShape(999.dp),
+                    color = ArcadeCabinetDark.copy(alpha = 0.92f),
+                    border = BorderStroke(1.2.dp, clash.outcome.accentColor.copy(alpha = 0.90f)),
+                    shape = ArcadePixelShapeSmall,
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
                         .testTag("zord_last_clash_badge"),
@@ -1136,13 +1250,15 @@ fun CombatStageCanvas(
                     ) {
                         Text(
                             text = "LAST CLASH",
+                            fontFamily = PixelifySansFamily,
                             fontSize = 7.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary,
                         )
                         ZordMoveClassBadge(classification = clash.playerClassification, compact = true)
                         Text(
-                            text = "vs",
+                            text = "VS",
+                            fontFamily = PixelifySansFamily,
                             fontSize = 7.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary,
@@ -1150,6 +1266,7 @@ fun CombatStageCanvas(
                         ZordMoveClassBadge(classification = clash.enemyClassification, compact = true)
                         Text(
                             text = clash.outcome.shortBadge,
+                            fontFamily = PixelifySansFamily,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = clash.outcome.accentColor,
@@ -1175,6 +1292,8 @@ fun CombatStageCanvas(
                     .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
                     ?: state.allies.indexOfFirst { it.id == targetId }
                         .takeIf { it >= 0 }?.let { allyBasePositions[it] }
+                    ?: state.protectedAlly?.takeIf { it.id == targetId }
+                        ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
                     ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
                 val hits = vfx.perHitDamages[targetId].orEmpty()
                 val isMultiHit = hits.size > 1
@@ -1218,6 +1337,8 @@ fun CombatStageCanvas(
                     .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
                     ?: state.allies.indexOfFirst { it.id == targetId }
                         .takeIf { it >= 0 }?.let { allyBasePositions[it] }
+                    ?: state.protectedAlly?.takeIf { it.id == targetId }
+                        ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
                     ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
                 Surface(
                     color = ObsidianVoid.copy(alpha = 0.75f),
@@ -1360,9 +1481,9 @@ fun CombatStageCanvas(
 }
 
 /**
- * Slim single-line telemetry bar docked in the top sky margin of the battlefield stage.
- * Displays the active/selected Ranger and the locked/attacking Enemy stats, status badges,
- * and archetype matchup indicators without placing any text boxes over the sprites.
+ * Option B 1990s Arcade HD-2D information bubbles docked in the top sky margin of the battlefield stage.
+ * Pairs Pokémon-style color-shifting health bars (Green >50%, Amber 21%..50%, Crimson <=20%) with
+ * clean numerical HP readouts, status badges, and archetype matchup indicators without covering sprites.
  */
 @Composable
 private fun TacticalStageSkyTelemetryBar(
@@ -1380,51 +1501,69 @@ private fun TacticalStageSkyTelemetryBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left Pill: Active Ranger (or Active Zord)
+        // Left Information Bubble: Active Ranger (or Active Zord)
         if (ally != null) {
-            val allyAccent = if (allyIsSupportTarget) CyberCyan else DragonEmerald
+            val allyAccent = if (allyIsSupportTarget) ArcadeNeonCyan else DragonEmerald
+            val allyHpFraction = (ally.hp.toFloat() / ally.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val allyShieldFraction = (ally.barrierShieldHp.toFloat() / ally.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val allyHpColor = pokemonStyleHpColor(allyHpFraction)
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, allyAccent.copy(alpha = 0.78f)),
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                color = ArcadeCabinetDark.copy(alpha = 0.92f),
+                border = BorderStroke(1.4.dp, allyAccent.copy(alpha = 0.85f)),
+                shape = ArcadePixelShapeSmall,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("battle_ally_info_bubble"),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Column(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp),
                 ) {
-                    Text(
-                        text = ally.name,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ally.statuses.take(2).forEach { st ->
-                        StatusEffectIconBadge(
-                            type = st.type,
-                            turnsRemaining = st.turnsRemaining,
-                            stacks = st.stacks,
-                            compact = true,
-                            onClick = { onInspectStatus(st) },
-                        )
-                    }
-                    if (ally.barrierShieldHp > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         Text(
-                            text = "+${ally.barrierShieldHp}",
-                            fontSize = 8.sp,
+                            text = ally.name.uppercase(),
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ally.statuses.take(2).forEach { st ->
+                            StatusEffectIconBadge(
+                                type = st.type,
+                                turnsRemaining = st.turnsRemaining,
+                                stacks = st.stacks,
+                                compact = true,
+                                onClick = { onInspectStatus(st) },
+                            )
+                        }
+                        if (ally.barrierShieldHp > 0) {
+                            Text(
+                                text = "+${ally.barrierShieldHp}",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CyberCyan,
+                            )
+                        }
+                        Text(
+                            text = "${ally.hp}/${ally.maxHp}",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = allyHpColor,
+                            maxLines = 1,
                         )
                     }
-                    Text(
-                        text = "${ally.hp}/${ally.maxHp}",
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = SuccessGreen,
+                    PokemonArcadeHealthBar(
+                        hpFraction = allyHpFraction,
+                        shieldFraction = allyShieldFraction,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -1432,9 +1571,12 @@ private fun TacticalStageSkyTelemetryBar(
             Spacer(modifier = Modifier.weight(1f))
         }
 
-        // Right Pill: Locked Enemy Target (never reveals upcoming Zord move classification!)
+        // Right Information Bubble: Locked Enemy Target (never reveals upcoming Zord move classification!)
         if (enemy != null) {
-            val enemyAccent = if (isEnemyTurn) RangerCrimson else MorphinGold
+            val enemyAccent = if (isEnemyTurn) RangerCrimson else ArcadeNeonGold
+            val enemyHpFraction = (enemy.hp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val enemyShieldFraction = (enemy.barrierShieldHp.toFloat() / enemy.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+            val enemyHpColor = pokemonStyleHpColor(enemyHpFraction)
             val matchupIndicator = if (activeAttackerProfile != null) {
                 when (ArchetypeMatchupEngine.evaluate(activeAttackerProfile, enemy.archetypeProfile).verdict) {
                     MatchupVerdict.ADVANTAGE -> "▲" to DragonEmerald
@@ -1445,81 +1587,206 @@ private fun TacticalStageSkyTelemetryBar(
             } else null
 
             Surface(
-                color = ObsidianVoid.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, enemyAccent.copy(alpha = 0.85f)),
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.weight(1f),
+                color = ArcadeCabinetDark.copy(alpha = 0.92f),
+                border = BorderStroke(1.4.dp, enemyAccent.copy(alpha = 0.88f)),
+                shape = ArcadePixelShapeSmall,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("battle_enemy_info_bubble"),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Column(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.GpsFixed,
-                        contentDescription = null,
-                        tint = enemyAccent,
-                        modifier = Modifier.size(10.dp),
-                    )
-                    if (enemy.enemyVisualTier != com.example.model.EnemyVisualTier.STANDARD) {
-                        Text(
-                            text = enemy.enemyVisualTier.shortBadge,
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = enemy.enemyVisualTier.accentColor,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.GpsFixed,
+                            contentDescription = null,
+                            tint = enemyAccent,
+                            modifier = Modifier.size(10.dp),
                         )
-                    }
-                    Text(
-                        text = enemy.name,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isEnemyTurn) RangerCrimson else MorphinGold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (inZordPhase && enemy.isStaggered) {
+                        if (enemy.enemyVisualTier != com.example.model.EnemyVisualTier.STANDARD) {
+                            Text(
+                                text = enemy.enemyVisualTier.shortBadge,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = enemy.enemyVisualTier.accentColor,
+                            )
+                        }
                         Text(
-                            text = "STAGGERED",
-                            fontSize = 8.sp,
+                            text = enemy.name.uppercase(),
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = if (isEnemyTurn) RangerCrimson else ArcadeNeonGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
-                    } else if (inZordPhase && enemy.maxStagger > 0) {
+                        if (inZordPhase && enemy.isStaggered) {
+                            Text(
+                                text = "STAGGERED",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                        } else if (inZordPhase && enemy.maxStagger > 0) {
+                            Text(
+                                text = "STG ${enemy.staggerMeter}%",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CyberCyan,
+                            )
+                        }
+                        enemy.statuses.take(2).forEach { st ->
+                            StatusEffectIconBadge(
+                                type = st.type,
+                                turnsRemaining = st.turnsRemaining,
+                                stacks = st.stacks,
+                                compact = true,
+                                onClick = { onInspectStatus(st) },
+                            )
+                        }
+                        if (matchupIndicator != null) {
+                            Text(
+                                text = matchupIndicator.first,
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = matchupIndicator.second,
+                            )
+                        }
                         Text(
-                            text = "STG ${enemy.staggerMeter}%",
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
-                        )
-                    }
-                    enemy.statuses.take(2).forEach { st ->
-                        StatusEffectIconBadge(
-                            type = st.type,
-                            turnsRemaining = st.turnsRemaining,
-                            stacks = st.stacks,
-                            compact = true,
-                            onClick = { onInspectStatus(st) },
-                        )
-                    }
-                    if (matchupIndicator != null) {
-                        Text(
-                            text = matchupIndicator.first,
+                            text = "${enemy.hp}/${enemy.maxHp}",
+                            fontFamily = PixelifySansFamily,
                             fontSize = 8.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = matchupIndicator.second,
+                            fontWeight = FontWeight.Bold,
+                            color = enemyHpColor,
+                            maxLines = 1,
                         )
                     }
-                    Text(
-                        text = "${enemy.hp}/${enemy.maxHp}",
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DangerRed,
+                    PokemonArcadeHealthBar(
+                        hpFraction = enemyHpFraction,
+                        shieldFraction = enemyShieldFraction,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
         } else {
             Spacer(modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+private fun pokemonStyleHpColor(hpFraction: Float): Color = when {
+    hpFraction > 0.50f -> Color(0xFF22C55E)
+    hpFraction > 0.20f -> Color(0xFFFACC15)
+    else -> Color(0xFFEF4444)
+}
+
+private fun pokemonStyleHpHighlightColor(hpFraction: Float): Color = when {
+    hpFraction > 0.50f -> Color(0xFF86EFAC)
+    hpFraction > 0.20f -> Color(0xFFFEF08A)
+    else -> Color(0xFFFCA5A5)
+}
+
+/**
+ * Pokémon-style color-shifting arcade health bar with an inline "HP" pixel badge,
+ * 3-stage color shift (Green >50%, Amber 21%..50%, Crimson <=20%), top specular shine,
+ * and 25%/50%/75% pixel gauge ticks aligned with the Option B 1990s Arcade HD-2D Art Bible.
+ */
+@Composable
+private fun PokemonArcadeHealthBar(
+    hpFraction: Float,
+    shieldFraction: Float = 0f,
+    modifier: Modifier = Modifier,
+) {
+    val clampedHp by animateFloatAsState(
+        targetValue = hpFraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "pokemonHpFill",
+    )
+    val clampedShield = shieldFraction.coerceIn(0f, 1f)
+    val fillColor = pokemonStyleHpColor(clampedHp)
+    val highlightColor = pokemonStyleHpHighlightColor(clampedHp)
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Surface(
+            color = Color(0xFF05070C),
+            border = BorderStroke(0.8.dp, ArcadeNeonGold.copy(alpha = 0.80f)),
+            shape = ArcadePixelShapeSmall,
+        ) {
+            Text(
+                text = "HP",
+                fontFamily = PixelifySansFamily,
+                fontSize = 7.sp,
+                fontWeight = FontWeight.Black,
+                color = ArcadeNeonGold,
+                modifier = Modifier.padding(horizontal = 3.5.dp, vertical = 0.5.dp),
+            )
+        }
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .height(6.dp),
+        ) {
+            val w = size.width
+            val h = size.height
+            // Outer ink-black pixel frame (#05070C)
+            drawRect(
+                color = Color(0xFF05070C),
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+            )
+            // Missing HP recessed track
+            val inset = 1.dp.toPx()
+            val trackW = (w - inset * 2f).coerceAtLeast(1f)
+            val trackH = (h - inset * 2f).coerceAtLeast(1f)
+            drawRect(
+                color = Color(0xFF161E31),
+                topLeft = Offset(inset, inset),
+                size = Size(trackW, trackH),
+            )
+            if (clampedHp > 0f) {
+                val fillW = (trackW * clampedHp).coerceAtLeast(2f)
+                drawRect(
+                    color = fillColor,
+                    topLeft = Offset(inset, inset),
+                    size = Size(fillW, trackH),
+                )
+                drawRect(
+                    color = highlightColor.copy(alpha = 0.85f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(fillW, (trackH * 0.32f).coerceAtLeast(1f)),
+                )
+            }
+            if (clampedShield > 0f) {
+                val shieldW = (trackW * clampedShield).coerceAtLeast(3f).coerceAtMost(trackW)
+                drawRect(
+                    color = CyberCyan.copy(alpha = 0.92f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(shieldW, (trackH * 0.42f).coerceAtLeast(1.2f)),
+                )
+            }
+            // 25% / 50% / 75% arcade pixel ticks
+            for (i in 1..3) {
+                val tx = inset + trackW * (i * 0.25f)
+                drawRect(
+                    color = Color(0xFF05070C).copy(alpha = 0.55f),
+                    topLeft = Offset(tx - 0.5f, inset),
+                    size = Size(1f, trackH),
+                )
+            }
         }
     }
 }

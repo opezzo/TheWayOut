@@ -428,6 +428,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_turtle_hermes", "ranger_turtle", "Hermes Aegis Deflection", 5, 3, 12, MoveStyle.SUPPORT, MoveRange.ALLY_ALL, 0f, 1,
             teamBarrierPercent = 0.22f, teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2, cleanseTeamDebuffs = true,
             description = "Raises the sacred Hermes shield: grants 22% Barrier, DEF Up (2t), and cleanses squad debuffs."),
+        WeaponActiveAbilityDef("wa_dairanger_red", "dairanger_red", "Dairen Rod Star Thrust", 5, 3, 14, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.72f, 3,
+            statusEffect = StatusEffectType.BURN, statusDuration = 2, armorIgnorePct = 0.22f,
+            description = "3-hit crimson Dairen Rod thrust piercing 22% DEF and igniting targets with Burn (2t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -838,6 +841,12 @@ object WeaponOverhaulCatalog {
             teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 3, cleanseTeamDebuffs = true,
             primaryColor = Color(0xFF0F5A38), secondaryColor = Color(0xFFD4AF37),
             description = "Channels Master Kaku's Heavenly Qi through Hermes: shatters enemy armor (3t), heals squad 24% HP, cleanses debuffs, and raises a 30% Jade Carapace Barrier + DEF Up (3t)."),
+        RangerUltimateDef("ult_dairanger_red", "dairanger_red", "Heavenly Fire Star: Dragon Qi Meteor",
+            "BLAZING HEAVENLY FIRE STAR — RYURANGER!", UltimateRole.FINISHER, UltimateCinematicStyle.CRIMSON_SLASH_NOVA,
+            MoveRange.ALL_ENEMIES, 3.22f, 5, StatusEffectType.BURN, 3,
+            teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 3,
+            primaryColor = RangerCrimson, secondaryColor = MorphinGold,
+            description = "5-hit Star Sword & Heavenly Fire Qi eruption scorching all enemies with Burn (3t) and igniting squad ATK Up (3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

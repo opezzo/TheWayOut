@@ -14,6 +14,7 @@ import com.example.model.BattleTowerId
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionCompletionReport
 import com.example.model.ExpeditionDifficulty
 import com.example.model.GameCatalog
@@ -432,7 +433,24 @@ class GameViewModel(
 
     fun canLaunchMission(missionId: String): String? {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return null
+        val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
+        if (actMission != null && !EarthPrimeCampaignCatalog.isMissionUnlocked(data.profile, actMission)) {
+            return "Mission ${actMission.missionCode} is locked! Complete the previous Earth Prime Act I mission first."
+        }
+        val gatedZordEvent = SpecialCampaignCatalog.zordEventCampaigns.find { evt ->
+            evt.chapter.missions.any { it.id == missionId }
+        }
+        if (gatedZordEvent != null &&
+            !SpecialCampaignCatalog.isZordEventUnlockedForProfile(gatedZordEvent, data.profile)
+        ) {
+            return "${gatedZordEvent.title} is locked! Complete Earth Prime Act I first to permanently unlock this event."
+        }
         val zordShardFarmEvent = SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId)
+        if (zordShardFarmEvent != null &&
+            !SpecialCampaignCatalog.isZordEventUnlockedForProfile(zordShardFarmEvent, data.profile)
+        ) {
+            return "${zordShardFarmEvent.title} is locked! Complete Earth Prime Act I first to permanently unlock this event."
+        }
         if (zordShardFarmEvent != null &&
             !SpecialCampaignCatalog.isZordEventFinalBossCleared(zordShardFarmEvent, data.profile.missionStars)
         ) {
@@ -829,7 +847,7 @@ class GameViewModel(
 
     fun claimAllPassRewards(
         trackId: SeasonPassTrackId = (dashboardState.value as? UiState.Success)?.data?.profile?.let {
-            BattlePassCatalog.activeTrack(it)
+            BattlePassCatalog.activeSeasonPassTrack(it)
         } ?: SeasonPassTrackId.GENERAL,
     ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
@@ -837,6 +855,18 @@ class GameViewModel(
             repository.claimAllPassRewards(data.profile, trackId)
                 .onSuccess { summary -> _statusBanner.value = summary }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Claim All failed" }
+        }
+    }
+
+    fun claimSeasonPassBattlizerSelection(
+        trackId: SeasonPassTrackId,
+        battlizerId: String,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimSeasonPassBattlizerSelection(data.profile, trackId, battlizerId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Battlizer selection unavailable" }
         }
     }
 
@@ -1225,7 +1255,6 @@ class GameViewModel(
     fun setZordForm(owned: OwnedZord, formId: String) {
         viewModelScope.launch {
             repository.setZordForm(owned, formId)
-                .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Transformation failed" }
         }
     }
@@ -1299,6 +1328,9 @@ class GameViewModel(
                         materialXDelta = summary.materialXEarned,
                         materialYDelta = summary.materialYEarned,
                         materialZDelta = summary.materialZEarned,
+                        performanceScore = summary.performanceBreakdown?.totalScore ?: 0,
+                        protectedAllyHpPct = summary.protectedAllyHpPct,
+                        usedModeChange = summary.usedModeChange,
                     ).onSuccess { masteryMessage ->
                         if (masteryMessage != null) {
                             _statusBanner.value = masteryMessage
@@ -1447,6 +1479,33 @@ class GameViewModel(
                     bossAdaptationUpdates = summary.bossAdaptationUpdates,
                 )
             }
+        }
+    }
+
+    fun claimActMilestone(actId: String, milestoneId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimActMilestone(data.profile, actId, milestoneId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Milestone not yet unlocked" }
+        }
+    }
+
+    fun claimActChallenge(actId: String, challengeId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimActChallenge(data.profile, actId, challengeId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Challenge not yet completed" }
+        }
+    }
+
+    fun claimActMastery(actId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimActMastery(data.profile, actId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Act Mastery requirements not yet met" }
         }
     }
 

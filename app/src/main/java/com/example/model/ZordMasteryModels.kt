@@ -79,7 +79,7 @@ object ZordCollectionCatalog {
         "zord_crimson_beetle",
         "zord_navy_beetle",
         "zord_samurai_star",
-        "zord_tor_shuttle",
+        "zord_red_dragon_thunder",
     )
 
     fun categoryFor(zordId: String): ZordCollectionCategory =
@@ -836,6 +836,12 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_tor_50", "zord_tor_shuttle", 1, 50, "Shuttle Bay Qi Repair Core", "Channels Master Kaku's restorative Qi through the carrier bay (+5 SPD, +6 Charge/turn, +8% HP).", Color(0xFFD4AF37), baseHpBonusPct = 0.08f, baseSpdBonus = 5, baseChargePerTurn = 6),
             ZordPassiveAbilityDef("zp_tor_75", "zord_tor_shuttle", 2, 75, "Twin Shoulder Volley Calibration", "Synchronizes armored shoulder cannons for heavy bombardment (+13% ATK, +13% Finisher).", CyberCyan, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.13f),
             ZordPassiveAbilityDef("zp_tor_100", "zord_tor_shuttle", 3, 100, "Unbreakable Shuttle Fortress", "Peak Warrior Mode tortoise bastion mastery (+18% HP, +14% ATK, +16% DEF, +16% Finisher).", Color(0xFF0F5A38), baseHpBonusPct = 0.18f, baseAtkBonusPct = 0.14f, baseDefBonusPct = 0.16f, baseFinisherBonusPct = 0.16f),
+        ),
+        "zord_red_dragon_thunder" to listOf(
+            ZordPassiveAbilityDef("zp_red_dragon_25", "zord_red_dragon_thunder", 0, 25, "Celestial Dragon Scales", "Tempered crimson thunder armor boosts vitality and strike power (+10% HP, +11% ATK).", RangerCrimson, baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_red_dragon_50", "zord_red_dragon_thunder", 1, 50, "Heavenly Qi Furnace", "Accelerates Dragon-to-Warrior transformation tempo (+8 SPD, +6 Charge/turn, +9% ATK).", MorphinGold, baseAtkBonusPct = 0.09f, baseSpdBonus = 8, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_red_dragon_75", "zord_red_dragon_thunder", 2, 75, "Power Staff Thunder Resonance", "Empowers Warrior Mode staff cleaves and Dragon Fire (+12% DEF, +14% Finisher).", RangerCrimson, baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.14f),
+            ZordPassiveAbilityDef("zp_red_dragon_100", "zord_red_dragon_thunder", 3, 100, "Sovereign Red Dragon Thunder", "Peak dual-form Dragon & Warrior Mode mastery (+16% HP, +16% ATK, +14% DEF, +18% Finisher).", MorphinGold, baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.18f),
         ),
     )
 

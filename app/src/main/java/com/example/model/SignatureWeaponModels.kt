@@ -806,6 +806,21 @@ object SignatureWeaponCatalog {
             startEpBonus = 10,
             accentColor = Color(0xFF0F5A38),
         ),
+        SignatureWeaponDef(
+            id = "wpn_dairanger_red",
+            rangerId = "dairanger_red",
+            name = "Star Sword & Dairen Rod",
+            archetype = "Heavenly Fire Martial Blade",
+            passiveTitle = "Heavenly Fire Qi Mastery",
+            passiveDescription = "Channels blazing Dragon Qi through the tasseled Star Sword and Dairen Rod, elevating strike precision and Morphin EP momentum.",
+            baseAtkBonus = 30,
+            baseHpBonus = 85,
+            baseDefBonus = 14,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 12,
+            startEpBonus = 12,
+            accentColor = RangerCrimson,
+        ),
     )
 
     private val weaponsByRangerId: Map<String, SignatureWeaponDef> = allWeapons.associateBy { it.rangerId }

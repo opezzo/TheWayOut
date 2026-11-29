@@ -624,6 +624,25 @@ object OptionBRangerChibiRenderer {
                 )
                 layer.fillDiamond(cx, chestY, 5, 4, 0xFF7C3AED.toInt())
             }
+            Hd2dChestStyle.TURBO_CHEVRON -> {
+                // Reference-canon Power Rangers Turbo chest: suit-colored torso, gold collar yoke with black trim,
+                // silver/cyan micro-badge, and bold black-framed gold chest trapezoid
+                layer.fillRect(cx - 5, topY + 1, 11, 3, OPTION_B_INK_ARGB)
+                layer.fillRect(cx - 4, topY + 1, 9, 2, OPTION_B_GOLD_HI)
+                layer.fillRect(cx - 3, topY + 4, 7, 1, OPTION_B_SILVER_HI)
+                layer.fillRoundRect(cx - 6, chestY - 2, 13, 6, 1, OPTION_B_INK_ARGB)
+                layer.fillRect(cx - 4, chestY - 1, 9, 4, OPTION_B_GOLD_HI)
+                layer.fillRect(cx - 4, chestY + 1, 9, 2, OPTION_B_GOLD_MID)
+            }
+            Hd2dChestStyle.CENTURION_ARMOR -> {
+                // Reference-canon Blue Centurion chest: cobalt/gunmetal police armor breastplate, gold-edged black
+                // diagonal Sam Browne duty strap, and gold/silver Police Star badge
+                layer.fillRoundRect(cx - 10, topY + 3, 20, 12, 2, 0xFF141822.toInt())
+                layer.fillRect(cx - 9, topY + 4, 9, 10, pal.base)
+                layer.drawLine(cx - 9, topY + 3, cx + 9, waistY - 4, 0xFF141822.toInt(), 3)
+                layer.drawLine(cx - 9, topY + 3, cx + 9, waistY - 4, OPTION_B_GOLD_MID, 1)
+                layer.fillDiamond(cx + 4, chestY - 1, 2, 2, OPTION_B_GOLD_HI)
+            }
         }
 
         // Alternate Suit Form Overlays (SWAT vest, shoulder spikes)
@@ -685,6 +704,21 @@ object OptionBRangerChibiRenderer {
                 layer.drawLine(cx - 12, beltY, cx + 12, beltY, OPTION_B_GOLD_MID, 1)
                 layer.fillRoundRect(cx - 5, beltY, 10, 5, 1, OPTION_B_GOLD_MID)
                 layer.fillRect(cx - 3, beltY + 1, 6, 3, OPTION_B_GOLD_HI)
+            }
+            spec.chestStyle == Hd2dChestStyle.TURBO_CHEVRON -> {
+                // White Turbo belt with gleaming gold rectangular Turbo buckle & red core accent
+                layer.fillRect(cx - 12, beltY + 1, 24, 5, OPTION_B_WHITE_HI)
+                layer.drawLine(cx - 12, beltY + 1, cx + 12, beltY + 1, OPTION_B_INK_ARGB, 1)
+                layer.drawLine(cx - 12, beltY + 6, cx + 12, beltY + 6, OPTION_B_INK_ARGB, 1)
+                layer.fillRoundRect(cx - 5, beltY, 10, 6, 1, OPTION_B_GOLD_HI)
+                layer.fillRect(cx - 2, beltY + 2, 4, 2, RangerCrimson.toArgb())
+            }
+            spec.chestStyle == Hd2dChestStyle.CENTURION_ARMOR -> {
+                // Metallic silver/black robotic Centurion utility belt with cyan police core
+                layer.fillRect(cx - 12, beltY + 1, 24, 5, OPTION_B_SILVER_MID)
+                layer.drawLine(cx - 12, beltY + 1, cx + 12, beltY + 1, OPTION_B_INK_ARGB, 1)
+                layer.fillRoundRect(cx - 5, beltY, 10, 6, 1, 0xFF141822.toInt())
+                layer.fillRect(cx - 3, beltY + 2, 6, 2, CyberCyan.toArgb())
             }
             else -> {
                 // Non-MMPR season belt (sleek white/trim utility belt + rectangular clasp, no MMPR Power Coin)
@@ -1001,6 +1035,18 @@ object OptionBRangerChibiRenderer {
                 layer.fillDiamond(ox(5f), oy(-7f), (4.5f * sx).roundToInt().coerceAtLeast(3), (5.5f * sy).roundToInt().coerceAtLeast(3), OPTION_B_GOLD_HI)
                 layer.fillDiamond(ox(5f), oy(-7f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.4f * sy).roundToInt().coerceAtLeast(2), 0xFFD32F2F.toInt())
                 layer.setPx(ox(4f), oy(-8f), 0xFFFFCDD2.toInt())
+            }
+            Hd2dHelmetStyle.DAIRANGER_RYU -> {
+                // Heavenly Fire Star golden dragon forehead emblem & black center stripe
+                layer.drawLine(ox(4f), oy(-18f), ox(4f), oy(-8f), OPTION_B_INK_ARGB, 3)
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(4f), ox(15f), ox(4f)),
+                    intArrayOf(oy(-10f), oy(-15f), oy(-10f), oy(-5f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.drawLine(ox(-12f), oy(-12f), ox(-6f), oy(-8f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(15f), oy(-12f), ox(10f), oy(-8f), OPTION_B_GOLD_HI, 1)
+                layer.fillDiamond(ox(4f), oy(-10f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.8f * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_HI)
             }
             Hd2dHelmetStyle.CENTURION_VISOR -> {
                 // Iconic Red & Cyan Police Siren Beacons on forehead!

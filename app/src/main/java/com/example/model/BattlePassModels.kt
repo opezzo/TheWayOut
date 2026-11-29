@@ -10,6 +10,11 @@ import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.RangerYellow
 import com.example.ui.theme.ShadowViolet
 
+enum class PassSystemKind {
+    SEASON_PASS,
+    TOWER_BATTLE_PASS,
+}
+
 enum class SeasonPassTrackId(
     val id: String,
     val title: String,
@@ -18,34 +23,145 @@ enum class SeasonPassTrackId(
     val accentColor: Color,
     val claimPrefix: String,
     val capstoneRangerId: String? = null,
+    val systemKind: PassSystemKind = PassSystemKind.SEASON_PASS,
+    val gemColor: GemColor? = null,
+    val associatedTowerId: BattleTowerId? = null,
+    val xpPerRank: Int = BattlePassCatalog.XP_PER_RANK,
 ) {
+    // Season Pass 1 — Reference Pass (100% Untouched)
     GENERAL(
         id = "general",
         title = "Morphin Wave Season Pass",
-        shortLabel = "Season Pass",
+        shortLabel = "Season Pass 1",
         subtitle = "200 Ranks + Prestige • Alt Suit Forms, Shards, Materials & Grid Creds",
         accentColor = MorphinGold,
         claimPrefix = "F_",
         capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = null,
+        associatedTowerId = null,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     ),
+
+    // Six New Color-Themed Season Passes (Tuned progression: 125 XP/Rank, 3-Choice Battlizer Finale)
+    COLOR_RED(
+        id = "season_crimson",
+        title = "Crimson Flame Season Pass",
+        shortLabel = "Crimson",
+        subtitle = "200 Ranks • Crimson Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = RangerCrimson,
+        claimPrefix = "COLOR_RED_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.RED,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+    COLOR_BLUE(
+        id = "season_cobalt",
+        title = "Cobalt Surge Season Pass",
+        shortLabel = "Cobalt",
+        subtitle = "200 Ranks • Cobalt Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = RangerBlue,
+        claimPrefix = "COLOR_BLUE_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.BLUE,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+    COLOR_GREEN(
+        id = "season_emerald",
+        title = "Emerald Dragon Season Pass",
+        shortLabel = "Emerald",
+        subtitle = "200 Ranks • Emerald Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = DragonEmerald,
+        claimPrefix = "COLOR_GREEN_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.GREEN,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+    COLOR_YELLOW(
+        id = "season_solar",
+        title = "Solar Thunder Season Pass",
+        shortLabel = "Solar",
+        subtitle = "200 Ranks • Solar Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = RangerYellow,
+        claimPrefix = "COLOR_YELLOW_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.YELLOW,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+    COLOR_BLACK(
+        id = "season_obsidian",
+        title = "Obsidian Shadow Season Pass",
+        shortLabel = "Obsidian",
+        subtitle = "200 Ranks • Obsidian Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = Color(0xFF94A3B8),
+        claimPrefix = "COLOR_BLACK_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.BLACK,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+    COLOR_GOLD(
+        id = "season_aurelia",
+        title = "Aurelia Sovereign Season Pass",
+        shortLabel = "Aurelia",
+        subtitle = "200 Ranks • Aurelia Rangers, Crystals, Gems & Rank 200 Battlizer Selection",
+        accentColor = MorphinGold,
+        claimPrefix = "COLOR_GOLD_",
+        capstoneRangerId = null,
+        systemKind = PassSystemKind.SEASON_PASS,
+        gemColor = GemColor.GOLD,
+        associatedTowerId = null,
+        xpPerRank = ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK,
+    ),
+
+    // Tower Battle Passes — Relocated Exclusively Into Their Respective Tower Blades
     STANDARD_TOWER(
         id = "standard_tower",
-        title = "Standard Tower Pass",
+        title = "Standard Tower Battle Pass",
         shortLabel = "Standard Tower",
         subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Purple Wolf Ranger (RJ)",
         accentColor = ShadowViolet,
         claimPrefix = "STANDARD_TOWER_",
         capstoneRangerId = "jungle_purple",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.STANDARD,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     ),
     ADVANCED_TOWER(
         id = "advanced_tower",
-        title = "Advanced Tower Pass",
+        title = "Advanced Tower Battle Pass",
         shortLabel = "Advanced Tower",
         subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Gold Zeo Ranger",
         accentColor = MorphinGold,
         claimPrefix = "ADVANCED_TOWER_",
         capstoneRangerId = "zeo_gold",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.ADVANCED,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     );
+
+    val isSeasonPass: Boolean
+        get() = systemKind == PassSystemKind.SEASON_PASS
+
+    val isTowerBattlePass: Boolean
+        get() = systemKind == PassSystemKind.TOWER_BATTLE_PASS
+
+    val isColorSeasonPass: Boolean
+        get() = systemKind == PassSystemKind.SEASON_PASS && gemColor != null
+
+    val maxBaseXp: Long
+        get() = BattlePassCatalog.MAX_BASE_RANK.toLong() * xpPerRank.toLong()
 
     fun rankClaimKey(rank: Int): String = "$claimPrefix$rank"
 
@@ -209,7 +325,7 @@ data class SeasonalPassProgressSnapshot(
     val claimableCount: Int,
 ) {
     val isPrestigeActive: Boolean
-        get() = currentXp >= BattlePassCatalog.MAX_BASE_XP.toLong()
+        get() = currentXp >= trackId.maxBaseXp
 }
 
 object BattlePassCatalog {
@@ -1052,8 +1168,23 @@ object BattlePassCatalog {
         featuredSuitId = "suit_zeo_gold_sovereign",
     )
 
+    val seasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isSeasonPass }
+
+    val colorSeasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isColorSeasonPass }
+
+    val towerBattlePassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isTowerBattlePass }
+
+    fun battlePassForTower(towerId: BattleTowerId): SeasonPassTrackId? =
+        towerBattlePassTracks.find { it.associatedTowerId == towerId }
+
     fun ranksForTrack(trackId: SeasonPassTrackId): List<FreePassRankDef> = when (trackId) {
         SeasonPassTrackId.GENERAL -> freeRanks
+        SeasonPassTrackId.COLOR_RED -> ColorSeasonPassCatalog.crimsonRanks
+        SeasonPassTrackId.COLOR_BLUE -> ColorSeasonPassCatalog.cobaltRanks
+        SeasonPassTrackId.COLOR_GREEN -> ColorSeasonPassCatalog.emeraldRanks
+        SeasonPassTrackId.COLOR_YELLOW -> ColorSeasonPassCatalog.solarRanks
+        SeasonPassTrackId.COLOR_BLACK -> ColorSeasonPassCatalog.obsidianRanks
+        SeasonPassTrackId.COLOR_GOLD -> ColorSeasonPassCatalog.aureliaRanks
         SeasonPassTrackId.STANDARD_TOWER -> standardTowerRanks
         SeasonPassTrackId.ADVANCED_TOWER -> advancedTowerRanks
     }
@@ -1331,6 +1462,18 @@ object BattlePassCatalog {
         SeasonPassTrackId.fromId(profile.activeSeasonPassId)
 
     /**
+     * Returns the player's currently active Season Pass (always a [PassSystemKind.SEASON_PASS]).
+     * Legacy profiles that previously had a Tower Battle Pass selected gracefully default to
+     * Season Pass 1 (`GENERAL`) while preserving all saved Tower Battle Pass XP intact.
+     */
+    fun activeSeasonPassTrack(profile: PlayerProfile): SeasonPassTrackId =
+        activeTrack(profile).takeIf { it.isSeasonPass } ?: SeasonPassTrackId.GENERAL
+
+    fun xpPerRankForTrack(trackId: SeasonPassTrackId): Int = trackId.xpPerRank
+
+    fun maxBaseXpForTrack(trackId: SeasonPassTrackId): Long = trackId.maxBaseXp
+
+    /**
      * Reads saved XP for a specific pass track while remaining 100% compatible with legacy saves
      * that only populated `profile.passXp`.
      */
@@ -1359,15 +1502,18 @@ object BattlePassCatalog {
         return getSuitForm(suitId)?.takeIf { it.rangerId == rangerId && !it.isModeChangeForm }
     }
 
-    fun currentRank(passXp: Long): Int = (passXp / XP_PER_RANK.toLong()).toInt().coerceIn(0, MAX_BASE_RANK)
+    fun currentRank(
+        passXp: Long,
+        trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
+    ): Int = (passXp / trackId.xpPerRank.toLong()).toInt().coerceIn(0, MAX_BASE_RANK)
 
     fun prestigeStatus(
         passXp: Long,
         claimedKeys: List<String>,
         trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
     ): PrestigeCredStatus {
-        val extraXp = (passXp - MAX_BASE_XP.toLong()).coerceAtLeast(0L)
-        val prestigeCount = (extraXp / XP_PER_RANK.toLong()).toInt()
+        val extraXp = (passXp - trackId.maxBaseXp).coerceAtLeast(0L)
+        val prestigeCount = (extraXp / trackId.xpPerRank.toLong()).toInt()
         val nextClaimable = (1..prestigeCount).firstOrNull { offset ->
             val rankNum = MAX_BASE_RANK + offset
             trackId.prestigeClaimKey(rankNum) !in claimedKeys
@@ -1421,15 +1567,16 @@ object BattlePassCatalog {
     ): SeasonalPassProgressSnapshot {
         val xp = xpForTrack(profile, trackId)
         val ranks = ranksForTrack(trackId)
-        val baseRank = currentRank(xp)
+        val tierSpan = trackId.xpPerRank
+        val maxBaseXp = trackId.maxBaseXp
+        val baseRank = currentRank(xp, trackId)
         val prestige = prestigeStatus(xp, profile.claimedPassTiers, trackId)
         val currentLevel = baseRank + prestige.unlockedPrestigeRanks
         val nextTierLevel = currentLevel + 1
-        val tierSpan = XP_PER_RANK
         val xpIntoTier = (xp % tierSpan.toLong()).toInt()
         val remainingXp = (tierSpan - xpIntoTier).coerceIn(1, tierSpan)
         val tierFraction = (xpIntoTier.toFloat() / tierSpan.toFloat()).coerceIn(0f, 1f)
-        val seasonFraction = (xp.toFloat() / MAX_BASE_XP.toFloat()).coerceIn(0f, 1f)
+        val seasonFraction = (xp.toFloat() / maxBaseXp.toFloat()).coerceIn(0f, 1f)
         val nextTierDef = ranks.firstOrNull { xp < it.requiredXp.toLong() }
 
         val spotlightRanks = when (trackId) {
@@ -1455,6 +1602,7 @@ object BattlePassCatalog {
                 150 to "Sovereign",
                 200 to "Gold Zeo Ranger",
             )
+            else -> ColorSeasonPassCatalog.themeSpec(trackId)?.spotlightLabels ?: emptyList()
         }
         val nextUpcomingMilestoneRank = spotlightRanks
             .mapNotNull { (rank, _) -> ranks.find { it.rank == rank } }
@@ -1506,19 +1654,36 @@ object BattlePassCatalog {
         profile: PlayerProfile,
         rangers: List<OwnedRanger>,
         zords: List<OwnedZord>,
-        trackId: SeasonPassTrackId = activeTrack(profile),
+        trackId: SeasonPassTrackId = activeSeasonPassTrack(profile),
     ): Int {
         val xp = xpForTrack(profile, trackId)
         val ranks = ranksForTrack(trackId)
         val rankClaims = ranks.count { rank ->
             xp >= rank.requiredXp && trackId.rankClaimKey(rank.rank) !in profile.claimedPassTiers
         }
-        val actClaims = acts.count { act ->
-            val p = evaluateActProgress(act, profile, rangers, zords)
-            p.isCompleted && !p.isClaimed
+        val actClaims = if (trackId.isSeasonPass) {
+            acts.count { act ->
+                val p = evaluateActProgress(act, profile, rangers, zords)
+                p.isCompleted && !p.isClaimed
+            }
+        } else {
+            0
         }
         val prestigeClaim = if (prestigeStatus(xp, profile.claimedPassTiers, trackId).nextClaimableRank != null) 1 else 0
         return rankClaims + actClaims + prestigeClaim
+    }
+
+    fun countClaimableRewardsForTrackOnly(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+    ): Int {
+        val xp = xpForTrack(profile, trackId)
+        val ranks = ranksForTrack(trackId)
+        val rankClaims = ranks.count { rank ->
+            xp >= rank.requiredXp && trackId.rankClaimKey(rank.rank) !in profile.claimedPassTiers
+        }
+        val prestigeClaim = if (prestigeStatus(xp, profile.claimedPassTiers, trackId).nextClaimableRank != null) 1 else 0
+        return rankClaims + prestigeClaim
     }
 
     fun claimableBaseRanksForTrack(
@@ -1537,8 +1702,8 @@ object BattlePassCatalog {
         trackId: SeasonPassTrackId,
     ): List<Int> {
         val xp = xpForTrack(profile, trackId)
-        val extraXp = (xp - MAX_BASE_XP.toLong()).coerceAtLeast(0L)
-        val prestigeCount = (extraXp / XP_PER_RANK.toLong()).toInt()
+        val extraXp = (xp - trackId.maxBaseXp).coerceAtLeast(0L)
+        val prestigeCount = (extraXp / trackId.xpPerRank.toLong()).toInt()
         if (prestigeCount <= 0) return emptyList()
         val claimedSet = profile.claimedPassTiers.toSet()
         return (1..prestigeCount).mapNotNull { offset ->

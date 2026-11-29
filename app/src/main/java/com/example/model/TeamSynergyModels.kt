@@ -973,6 +973,92 @@ object TeamSynergyEngine {
                 season = RangerSeason.TURBO,
             )
         }
+        RangerSeason.DAIRANGER -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_dairanger_duo",
+                name = "Heavenly Fire Twin Qi Strike",
+                rangerAId = "dairanger_red",
+                rangerBId = "mmpr_white",
+                multiplier = 2.55f,
+                isAoe = false,
+                effectSummary = "DUO • 255% 3-Hit Dragon Qi Slash + Burn (2t)",
+                visualDescription = "Channeling ancient Earth Prime Qi, allied warriors strike together in blazing crimson arcs.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = MorphinGold,
+                hitCount = 3,
+                range = MoveRange.MELEE_FRONT,
+                style = MoveStyle.MELEE,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.DAIRANGER,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_dairanger_trio",
+                name = "Mythical Qi Triad Burst",
+                rangerAId = "dairanger_red",
+                rangerBId = "mmpr_white",
+                multiplier = 2.95f,
+                isAoe = true,
+                effectSummary = "TRIO • 295% 4-Hit Column Barrage + Armor Break & Shield",
+                visualDescription = "Heavenly Fire Star Qi erupts in sweeping flame vortices across enemy lines.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = MorphinGold,
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.MELEE,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.DAIRANGER,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_dairanger_quad",
+                name = "Star Sword Quad Formation",
+                rangerAId = "dairanger_red",
+                rangerBId = "mmpr_white",
+                multiplier = 3.35f,
+                isAoe = true,
+                effectSummary = "QUAD • 335% 5-Hit All-Grid Qi Tempest + Burn & Team Shield",
+                visualDescription = "Four Qi-linked Guardians summon radiant Heavenly Dragons across the Morphin battlefield.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 3,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = MorphinGold,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.DAIRANGER,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_dairanger_full",
+                name = "Heavenly Star Sovereign Volley",
+                rangerAId = "dairanger_red",
+                rangerBId = "mmpr_white",
+                multiplier = 3.80f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 380% 6-Hit Dragon Qi Cataclysm + Stun & 20% Heal",
+                visualDescription = "Full Heavenly Fire Star unison channels the Red Dragon's primal flame across every foe.",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = RangerCrimson,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.DAIRANGER,
+            )
+        }
     }
 
     /**
@@ -1335,12 +1421,14 @@ object ZordSynergyCatalog {
         AuricConquerorRules.GIANT_ZORD_ID to listOf(AuricConquerorRules.RANGER_ID),
         AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID to listOf(AuricConquerorRules.NINJOR_RANGER_ID),
         "zord_tor_shuttle" to listOf("ranger_turtle"),
+        "zord_red_dragon_thunder" to listOf("dairanger_red"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
         "zord_tor_shuttle" -> 84
+        "zord_red_dragon_thunder" -> 106
         "zord_white_falcon" -> 104
         "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102

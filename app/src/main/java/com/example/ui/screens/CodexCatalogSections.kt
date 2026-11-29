@@ -680,10 +680,11 @@ private fun CodexZordEntryCard(
 ) {
     val archetype = remember(zord.id) { ArchetypeCatalog.profileForZord(zord.id) }
     val baseStats = remember(zord.id) { ZordNineStatCatalog.baseStatsFor(zord.id) }
-    val visualForm = remember(zord.id) { zordVisualFormFor(zord.id) }
+    val visualForm = remember(zord.id, activeFormId) { zordVisualFormFor(zord.id, activeFormId) }
     val unlockSource = remember(zord.id) { resolveZordUnlockSource(zord.id) }
-    val isMegazord = remember(zord.id) {
-        com.example.model.ZordCombatReworkCatalog.profileFor(zord.id).isMegazord ||
+    val isMegazord = remember(zord.id, activeFormId) {
+        com.example.model.ZordCombatReworkCatalog.profileFor(zord.id, activeFormId).isMegazord ||
+            com.example.model.ZordCollectionCatalog.categoryFor(zord.id) == com.example.model.ZordCollectionCategory.MEGAZORD ||
             zord.name.contains("Megazord", ignoreCase = true) ||
             zord.isCharacterGiantForm
     }
@@ -818,7 +819,9 @@ private fun CodexZordEntryCard(
 
             if (expanded) {
                 NineStatGridPanel(stats = baseStats, profile = archetype)
-                val combatProfile = remember(zord.id) { ZordCombatReworkCatalog.profileFor(zord.id) }
+                val combatProfile = remember(zord.id, activeFormId) {
+                    ZordCombatReworkCatalog.profileFor(zord.id, activeFormId)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

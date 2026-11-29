@@ -106,10 +106,6 @@ fun SpecialOpsTabContent(
     }
     val selectedDifficultyByOp = remember(weekKey) { mutableStateMapOf<String, SpecialOpsDifficulty>() }
     var pendingPurchaseListing by remember { mutableStateOf<SpecialOpsShopListing?>(null) }
-    var showClassicDeployments by remember { mutableStateOf(false) }
-    val setShowClassicDeployments: (Boolean) -> Unit = { show ->
-        showClassicDeployments = show
-    }
 
     val claimableChallengeCount = remember(weeklyChallenges, data.profile, isCurrentWeekSaved) {
         weeklyChallenges.count { ch ->

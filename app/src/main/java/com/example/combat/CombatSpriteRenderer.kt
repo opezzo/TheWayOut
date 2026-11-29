@@ -234,75 +234,100 @@ fun DrawScope.drawUnitFloorPedestalBars(
     val showStaggerBar = !unit.isAlly && (unit.isGiant || unit.isZord) && unit.maxStagger > 0
     val staggerFraction = (unit.staggerMeter.toFloat() / unit.maxStagger.coerceAtLeast(1)).coerceIn(0f, 1f)
 
-    // Sleek dark chassis backing on the floor pad rim
+    // Option B 90s Arcade beveled dark chassis plate on the floor pad rim
     val totalHeight = when {
         unit.isAlly -> hpBarHeight + epBarHeight + 3f
         showStaggerBar -> hpBarHeight + epBarHeight + 3f
         else -> hpBarHeight + 2f
     }
-    drawRoundRect(
-        color = ObsidianVoid.copy(alpha = 0.88f),
-        topLeft = Offset(barLeft - 2f, barTop - 1.5f),
-        size = Size(barWidth + 4f, totalHeight + 3f),
-        cornerRadius = CornerRadius(4f, 4f),
+    // Outer ink-black pixel outline (#05070C)
+    drawRect(
+        color = Color(0xFF05070C),
+        topLeft = Offset(barLeft - 3f, barTop - 2.5f),
+        size = Size(barWidth + 6f, totalHeight + 5f),
     )
-    if (isHighlighted) {
-        drawRoundRect(
-            color = highlightColor.copy(alpha = 0.92f),
-            topLeft = Offset(barLeft - 2f, barTop - 1.5f),
-            size = Size(barWidth + 4f, totalHeight + 3f),
-            cornerRadius = CornerRadius(4f, 4f),
-            style = Stroke(width = 1.6f),
-        )
+    // Inner dark slate cabinet plate (#0A0E17)
+    drawRect(
+        color = Color(0xFF0A0E17).copy(alpha = 0.94f),
+        topLeft = Offset(barLeft - 1.5f, barTop - 1f),
+        size = Size(barWidth + 3f, totalHeight + 2f),
+    )
+    val rimColor = if (isHighlighted) {
+        highlightColor.copy(alpha = 0.95f)
+    } else if (unit.isAlly) {
+        CyberCyan.copy(alpha = 0.45f)
+    } else {
+        MorphinGold.copy(alpha = 0.45f)
     }
+    drawRect(
+        color = rimColor,
+        topLeft = Offset(barLeft - 1.5f, barTop - 1f),
+        size = Size(barWidth + 3f, totalHeight + 2f),
+        style = Stroke(width = if (isHighlighted) 1.6f else 1f),
+    )
 
-    // High-contrast missing HP track + vibrant HP Fill
+    // Pokémon-style color-shifting HP bar for ALL entities (Green >50%, Amber 21%..50%, Red <=20%)
     val hpColor = when {
-        !unit.isAlly -> DangerRed
-        hpFraction > 0.45f -> DragonEmerald
-        hpFraction > 0.22f -> MorphinGold
-        else -> DangerRed
+        hpFraction > 0.50f -> Color(0xFF22C55E)
+        hpFraction > 0.20f -> Color(0xFFFACC15)
+        else -> Color(0xFFEF4444)
     }
-    drawRoundRect(
-        color = Color.Black.copy(alpha = 0.70f),
+    val hpHighlightColor = when {
+        hpFraction > 0.50f -> Color(0xFF86EFAC)
+        hpFraction > 0.20f -> Color(0xFFFEF08A)
+        else -> Color(0xFFFCA5A5)
+    }
+    drawRect(
+        color = Color(0xFF141B2D),
         topLeft = Offset(barLeft, barTop),
         size = Size(barWidth, hpBarHeight),
-        cornerRadius = CornerRadius(3f, 3f),
     )
     if (hpFraction > 0f) {
-        drawRoundRect(
+        val fillWidth = (barWidth * hpFraction).coerceAtLeast(2f)
+        drawRect(
             color = hpColor,
             topLeft = Offset(barLeft, barTop),
-            size = Size(barWidth * hpFraction, hpBarHeight),
-            cornerRadius = CornerRadius(3f, 3f),
+            size = Size(fillWidth, hpBarHeight),
+        )
+        // Top 1px arcade specular highlight strip
+        drawRect(
+            color = hpHighlightColor.copy(alpha = 0.85f),
+            topLeft = Offset(barLeft, barTop),
+            size = Size(fillWidth, (hpBarHeight * 0.30f).coerceAtLeast(1.2f)),
+        )
+    }
+    // Crisp 25% / 50% / 75% arcade pixel gauge notches
+    for (notch in 1..3) {
+        val nx = barLeft + barWidth * (notch * 0.25f)
+        drawRect(
+            color = Color(0xFF05070C).copy(alpha = 0.55f),
+            topLeft = Offset(nx - 0.5f, barTop),
+            size = Size(1f, hpBarHeight),
         )
     }
     // Crisp cyan shield barrier overlay when barrierShieldHp > 0
     if (barrierFraction > 0f) {
         val shieldWidth = (barWidth * barrierFraction).coerceAtLeast(4f).coerceAtMost(barWidth)
-        drawRoundRect(
-            color = CyberCyan.copy(alpha = 0.92f),
+        drawRect(
+            color = CyberCyan.copy(alpha = 0.94f),
             topLeft = Offset(barLeft, barTop),
             size = Size(shieldWidth, (hpBarHeight * 0.42f).coerceAtLeast(2f)),
-            cornerRadius = CornerRadius(2f, 2f),
         )
     }
 
     // EP / EN Fill for Ally Rangers & Zords, or Stagger Bar for Giant Kaiju Bosses
     if (unit.isAlly) {
         val epTop = barTop + hpBarHeight + 1.5f
-        drawRoundRect(
-            color = Color.Black.copy(alpha = 0.55f),
+        drawRect(
+            color = Color(0xFF141B2D),
             topLeft = Offset(barLeft, epTop),
             size = Size(barWidth, epBarHeight),
-            cornerRadius = CornerRadius(2f, 2f),
         )
         if (epFraction > 0f) {
-            drawRoundRect(
+            drawRect(
                 color = if (unit.isZord) MorphinGold else RangerYellow,
                 topLeft = Offset(barLeft, epTop),
                 size = Size(barWidth * epFraction, epBarHeight),
-                cornerRadius = CornerRadius(2f, 2f),
             )
         }
         if (!unit.isZord && unit.ultimateEnergy >= 100) {
@@ -327,18 +352,16 @@ fun DrawScope.drawUnitFloorPedestalBars(
         }
     } else if (showStaggerBar) {
         val staggerTop = barTop + hpBarHeight + 1.5f
-        drawRoundRect(
-            color = Color.Black.copy(alpha = 0.55f),
+        drawRect(
+            color = Color(0xFF141B2D),
             topLeft = Offset(barLeft, staggerTop),
             size = Size(barWidth, epBarHeight),
-            cornerRadius = CornerRadius(2f, 2f),
         )
         if (staggerFraction > 0f || unit.isStaggered) {
-            drawRoundRect(
+            drawRect(
                 color = if (unit.isStaggered) MorphinGold else CyberCyan,
                 topLeft = Offset(barLeft, staggerTop),
                 size = Size(if (unit.isStaggered) barWidth else barWidth * staggerFraction, epBarHeight),
-                cornerRadius = CornerRadius(2f, 2f),
             )
         }
     }

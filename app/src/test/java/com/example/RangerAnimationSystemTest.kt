@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(43, report.totalRangersAudited)
+        assertEquals(44, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(43 * 11, report.totalSequencesBuilt)
+        assertEquals(44 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -60,10 +60,10 @@ class RangerAnimationSystemTest {
     @Test
     fun everyRangerHasUniqueVictoryChoreographyAndRichPersonalityDiversity() {
         val report = RangerAnimationCatalog.auditAllRangers()
-        // Every single one of the 43 Rangers has a unique named victory choreography!
+        // Every single one of the 44 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            43,
+            44,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)
@@ -318,6 +318,17 @@ class RangerAnimationSystemTest {
             "alien_black" to Triple("wpn_alien_black", "gallery/alien_black/option_b.png", "b9c944de85afc9aa5aa3ab0fe97512e3"),
             "ninja_crimson" to Triple("wpn_ninja_crimson", "gallery/ninja_crimson/option_b.png", "6e66eb37eed719fb0b00504d87d4ff6e"),
             "ninja_navy" to Triple("wpn_ninja_navy", "gallery/ninja_navy/option_b.png", "c00b1de21a69a3e543e8448adf01b099"),
+            "ninja_red" to Triple("wpn_ninja_red", "gallery/ninja_red/option_b.png", "a35064d530df762e11cd2cf65c263efd"),
+            "ninja_blue" to Triple("wpn_ninja_blue", "gallery/ninja_blue/option_b.png", "4025265ce6f651e1ad91dced51362eaf"),
+            "ninja_yellow" to Triple("wpn_ninja_yellow", "gallery/ninja_yellow/option_b.png", "ed2de823e0bf253ee1d1f10a414580bf"),
+            "ninja_green" to Triple("wpn_ninja_green", "gallery/ninja_green/option_b.png", "ce72a98838510d2f954f70b4fedd4c86"),
+            "dairanger_red" to Triple("wpn_dairanger_red", "gallery/dairanger_red/option_b.png", "0acb59b97eaa077773f21cdae5b2e66d"),
+            "turbo_green" to Triple("wpn_turbo_green", "gallery/turbo_green/option_b.png", "aa391369d73cfabd2ac529d2f287da66"),
+            "turbo_pink" to Triple("wpn_turbo_pink", "gallery/turbo_pink/option_b.png", "eb2d6099de31742d9ebfcc0ebfde2009"),
+            "turbo_red" to Triple("wpn_turbo_red", "gallery/turbo_red/option_b.png", "7af4dcf9058e08533c8e7926bfe874f8"),
+            "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "aa8436635cc36bd17ef5e841542cf4a7"),
+            "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "b09bff6bff6cdd048b95ec264f4f5ee2"),
+            "turbo_blue_centurion" to Triple("wpn_turbo_blue_centurion", "gallery/turbo_blue_centurion/option_b.png", "44803b13b8daaa83b483a98615628af4"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -416,12 +427,12 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(24, pipelineReport.lockedBaseRangers)
-        assertEquals(4, pipelineReport.lockedSuitFormPngs)
-        assertEquals(9, pipelineReport.lockedZordPngs)
+        assertEquals(35, pipelineReport.lockedBaseRangers)
+        assertEquals(9, pipelineReport.lockedSuitFormPngs)
+        assertEquals(17, pipelineReport.lockedZordPngs)
 
         // Unapproved Batch 2 Rangers must NOT be marked approved in production yet
-        listOf("ninja_red", "in_space_red", "turbo_red").forEach { unapprovedId ->
+        listOf("in_space_red", "mystic_red").forEach { unapprovedId ->
             assertFalse("$unapprovedId must not be locked approved yet", ApprovedRangerArtworkRegistry.isLockedApproved(unapprovedId))
             assertNull(ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId))
         }

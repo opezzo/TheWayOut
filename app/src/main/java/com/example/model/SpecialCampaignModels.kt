@@ -63,6 +63,8 @@ data class ZordEventCampaignDef(
     val shardFarmRewardAmount: Int,
     val baseUnlockSpec: BaseZordUnlockSpec = BaseZordUnlockSpec(),
     val unlockSummary: String,
+    val requiresActCompletionId: String? = null,
+    val isPermanentPostActEvent: Boolean = false,
 ) {
     val title: String get() = chapter.title
     val subtitle: String get() = chapter.synopsis
@@ -105,6 +107,11 @@ object SpecialCampaignCatalog {
     const val WHITE_FALCON_CAMPAIGN_ID = "sp_zord_white_falcon"
     const val WHITE_FALCON_FINAL_MISSION_ID = "special_white_falcon_m3"
     const val WHITE_FALCON_SHARD_FARM_MISSION_ID = "special_white_falcon_shard_farm"
+
+    const val RED_DRAGON_ZORD_ID = EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID
+    const val RED_DRAGON_CAMPAIGN_ID = EarthPrimeCampaignCatalog.RED_DRAGON_EVENT_ID
+    const val RED_DRAGON_FINAL_MISSION_ID = "special_red_dragon_m3"
+    const val RED_DRAGON_SHARD_FARM_MISSION_ID = "special_red_dragon_shard_farm"
 
     val inSpaceSilverCampaign: CampaignChapterDef = CampaignChapterDef(
         id = CAMPAIGN_ID,
@@ -1013,6 +1020,170 @@ object SpecialCampaignCatalog {
         unlockSummary = "Complete Stage WF-3 to directly unlock White Falconzord (Lv. 1 • 1★ • No Shard Gate), then farm Stage WF-FARM for 5-Star & Prestige shards! Compatible with Shogun Megazord at Rank 100.",
     )
 
+    val redDragonThunderZordCampaign: CampaignChapterDef = CampaignChapterDef(
+        id = RED_DRAGON_CAMPAIGN_ID,
+        chapterNumber = 0,
+        title = "Trial of the Celestial Dragon: Red Dragon Thunder Zord",
+        eraLabel = "EARTH PRIME • PERMANENT ZORD EVENT",
+        villainFaction = "Grid Anomaly Vanguard",
+        synopsis = "Permanently unlocked after completing Earth Prime Act I! Reconnect Dairanger Red's Heavenly Fire Qi with the Morphin Grid to earn the permanent Red Dragon Thunder Zord (Dragon Form & Warrior Mode via In-Combat Mode Change). This event never expires.",
+        requiredPreviousStars = 0,
+        prerequisiteBossMissionId = null,
+        accentColor = RangerCrimson,
+        missions = listOf(
+            CampaignMissionDef(
+                id = "special_red_dragon_m1",
+                chapterId = RED_DRAGON_CAMPAIGN_ID,
+                missionCode = "RD-1",
+                missionIndex = 0,
+                title = "Echoes of the Crimson Rift",
+                subtitle = "Track the residual Grid Portal signature left behind by the Red Dragon Thunder Zord.",
+                recommendedPower = 620,
+                recommendedLevel = 10,
+                opponents = listOf(
+                    CampaignOpponentDef("rd_rift_1", "Rift Hound Alpha", OpponentTier.MINOR, "Grid Anomaly Force", 560, 88, 42, 96, Color(0xFF475569)),
+                    CampaignOpponentDef("rd_rift_2", "Rift Hound Beta", OpponentTier.MINOR, "Grid Anomaly Force", 580, 90, 44, 98, Color(0xFF64748B)),
+                    CampaignOpponentDef("rd_anchor", "Crimson Rift Keeper", OpponentTier.MAJOR, "Grid Anomaly Force", 880, 118, 56, 100, RangerCrimson),
+                ),
+                rewardCoins = 310,
+                rewardCrystals = 38,
+                rewardKeys = 1,
+                rewardPassXp = 100,
+                rewardAlloys = 3,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 220,
+                firstThreeStarCrystals = 25,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = "special_red_dragon_m2",
+                chapterId = RED_DRAGON_CAMPAIGN_ID,
+                missionCode = "RD-2",
+                missionIndex = 1,
+                title = "Crucible of Heavenly Fire",
+                subtitle = "Defeat the Anomaly Warden trying to sever the Thunder Zord's link to Earth Prime.",
+                recommendedPower = 780,
+                recommendedLevel = 14,
+                opponents = listOf(
+                    CampaignOpponentDef("rd_guard_1", "Portal Breaker", OpponentTier.MINOR, "Grid Anomaly Force", 660, 102, 48, 100, Color(0xFF7C3AED)),
+                    CampaignOpponentDef("rd_guard_2", "Grid Nullifier", OpponentTier.MAJOR, "Grid Anomaly Force", 980, 128, 60, 104, CyberCyan),
+                    CampaignOpponentDef("rd_warden", "Anomaly Flame Warden", OpponentTier.BOSS, "Grid Anomaly Force", 1220, 146, 68, 106, RangerCrimson),
+                ),
+                rewardCoins = 410,
+                rewardCrystals = 48,
+                rewardKeys = 1,
+                rewardPassXp = 130,
+                rewardAlloys = 4,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 300,
+                firstThreeStarCrystals = 35,
+                firstThreeStarShards = 0,
+            ),
+            CampaignMissionDef(
+                id = RED_DRAGON_FINAL_MISSION_ID,
+                chapterId = RED_DRAGON_CAMPAIGN_ID,
+                missionCode = "RD-3",
+                missionIndex = 2,
+                title = "Bond of the Red Dragon Thunder Zord",
+                subtitle = "Defeat the Portal Colossus to permanently unlock the Red Dragon Thunder Zord (Dragon & Warrior Modes)!",
+                recommendedPower = 940,
+                recommendedLevel = 18,
+                opponents = listOf(
+                    CampaignOpponentDef("rd_elite_1", "Rift Lancer Elite", OpponentTier.MINOR, "Grid Anomaly Force", 700, 106, 52, 102, Color(0xFF475569)),
+                    CampaignOpponentDef("rd_elite_2", "Portal Storm Herald", OpponentTier.MAJOR, "Grid Anomaly Force", 1120, 142, 68, 106, MorphinGold),
+                    CampaignOpponentDef("rd_overlord", "Rift Overlord", OpponentTier.BOSS, "Grid Anomaly Force", 1480, 162, 80, 110, RangerCrimson),
+                ),
+                giantBoss = CampaignOpponentDef(
+                    id = "rd_giant_colossus",
+                    name = "Portal-Forged Thunder Colossus",
+                    tier = OpponentTier.GIANT_BOSS,
+                    faction = "Grid Anomaly Force",
+                    hp = 2900,
+                    atk = 240,
+                    def = 126,
+                    spd = 102,
+                    color = RangerCrimson,
+                ),
+                rewardCoins = 560,
+                rewardCrystals = 75,
+                rewardKeys = 2,
+                rewardPassXp = 175,
+                rewardAlloys = 6,
+                rewardShardTargetId = "",
+                rewardShardAmount = 0,
+                firstThreeStarCoins = 420,
+                firstThreeStarCrystals = 60,
+                firstThreeStarShards = 0,
+            ),
+        ),
+        starChests = listOf(
+            ChapterStarChestDef("chest_sp_red_dragon_3", RED_DRAGON_CAMPAIGN_ID, 3, "Dragon Scale Cache", 450, 50, 1, 3, "", 0),
+            ChapterStarChestDef("chest_sp_red_dragon_6", RED_DRAGON_CAMPAIGN_ID, 6, "Thunder Qi Vault", 800, 90, 2, 5, "", 0),
+            ChapterStarChestDef("chest_sp_red_dragon_9", RED_DRAGON_CAMPAIGN_ID, 9, "Celestial Dragon Reliquary", 1300, 150, 3, 8, RED_DRAGON_ZORD_ID, 10, isZordShard = true),
+        ),
+    )
+
+    val redDragonShardFarmMission: CampaignMissionDef = CampaignMissionDef(
+        id = RED_DRAGON_SHARD_FARM_MISSION_ID,
+        chapterId = RED_DRAGON_CAMPAIGN_ID,
+        missionCode = "RD-FARM",
+        missionIndex = 3,
+        title = "Repeatable: Red Dragon Thunder Shard Trial",
+        subtitle = "Unlocked after RD-3! Replay anytime to earn +8 Red Dragon Thunder Zord Shards per clear.",
+        recommendedPower = 960,
+        recommendedLevel = 20,
+        opponents = listOf(
+            CampaignOpponentDef("rdf_guard_1", "Rift Striker", OpponentTier.MINOR, "Grid Anomaly Force", 660, 100, 50, 102, Color(0xFF64748B)),
+            CampaignOpponentDef("rdf_guard_2", "Rift Sentinel", OpponentTier.MAJOR, "Grid Anomaly Force", 1060, 138, 66, 106, RangerCrimson),
+        ),
+        giantBoss = CampaignOpponentDef(
+            id = "rdf_giant_construct",
+            name = "Anomaly Dragon Construct",
+            tier = OpponentTier.GIANT_BOSS,
+            faction = "Grid Anomaly Force",
+            hp = 2780,
+            atk = 232,
+            def = 122,
+            spd = 100,
+            color = MorphinGold,
+        ),
+        rewardCoins = 440,
+        rewardCrystals = 40,
+        rewardKeys = 1,
+        rewardPassXp = 130,
+        rewardAlloys = 4,
+        rewardShardTargetId = RED_DRAGON_ZORD_ID,
+        rewardShardAmount = 8,
+        isZordShardReward = true,
+        firstThreeStarCoins = 260,
+        firstThreeStarCrystals = 30,
+        firstThreeStarShards = 0,
+    )
+
+    val redDragonThunderZordEvent: ZordEventCampaignDef = ZordEventCampaignDef(
+        id = RED_DRAGON_CAMPAIGN_ID,
+        featuredZordId = RED_DRAGON_ZORD_ID,
+        eventBadge = "PERMANENT ZORD EVENT • RED DRAGON THUNDER ZORD",
+        bannerRes = R.drawable.img_campaign_act1_poster,
+        accentColor = RangerCrimson,
+        chapter = redDragonThunderZordCampaign,
+        finalUnlockMissionId = RED_DRAGON_FINAL_MISSION_ID,
+        shardFarmMission = redDragonShardFarmMission,
+        shardFarmRewardAmount = 8,
+        baseUnlockSpec = BaseZordUnlockSpec(
+            level = 1L,
+            stars = 1L,
+            prestigeLevel = 0L,
+            reactorTier = 1L,
+            chassisTier = 1L,
+        ),
+        unlockSummary = "Unlocks permanently after completing Earth Prime Act I! Clear Stage RD-3 to permanently acquire Red Dragon Thunder Zord (Dragon Form & Warrior Mode via In-Combat Mode Change), then replay RD-FARM anytime.",
+        requiresActCompletionId = EarthPrimeCampaignCatalog.ACT_1_ID,
+        isPermanentPostActEvent = true,
+    )
+
     /**
      * Master list of all Character Unlock Event Campaigns displayed in the Events Tab.
      */
@@ -1027,10 +1198,16 @@ object SpecialCampaignCatalog {
      * Master list of all Zord Unlock Event Campaigns displayed in the Events Tab.
      */
     val zordEventCampaigns: List<ZordEventCampaignDef> = listOf(
+        redDragonThunderZordEvent,
         whiteFalconZordEvent,
     )
 
-    val eventRangerIds: Set<String> = eventCampaigns.map { it.featuredRangerId }.toSet()
+    fun isZordEventUnlockedForProfile(event: ZordEventCampaignDef, profile: PlayerProfile): Boolean {
+        val reqAct = event.requiresActCompletionId ?: return true
+        return EarthPrimeCampaignCatalog.isActStoryCompleted(profile, reqAct)
+    }
+
+    val eventRangerIds: Set<String> = eventCampaigns.map { it.featuredRangerId }.toSet() + EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
     val eventZordIds: Set<String> = zordEventCampaigns.map { it.featuredZordId }.toSet()
 
     fun findEventById(eventId: String): CharacterEventCampaignDef? =

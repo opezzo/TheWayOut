@@ -86,7 +86,20 @@ service cloud.firestore {
              d.get('masterXp', {}) is map &&
              d.get('completedMasterChallengeIds', []) is list &&
              d.get('activeMasterFocusNodes', {}) is map &&
-             d.get('claimedMasterRewardIds', []) is list;
+             d.get('claimedMasterRewardIds', []) is list &&
+             d.get('claimedBattlizerSelections', {}) is map &&
+             d.get('activityBestStars', {}) is map &&
+             d.get('activityBestScores', {}) is map &&
+             d.get('completedCampaignActs', []) is list &&
+             d.get('claimedActCompletionRewards', []) is list &&
+             d.get('claimedActMilestones', []) is list &&
+             d.get('completedActChallenges', []) is list &&
+             d.get('claimedActChallenges', []) is list &&
+             d.get('claimedActMasteryRewards', []) is list &&
+             d.get('claimedStarMilestones', []) is list &&
+             d.get('expeditionBestStars', {}) is map &&
+             d.get('expeditionBestScores', {}) is map &&
+             d.get('expeditionLegacyGrades', {}) is map;
     }
 
     function isValidPlayerProfileCreate(userId) {
@@ -123,6 +136,12 @@ service cloud.firestore {
                'activeMasterId', 'committedMasterIds', 'completedMasterIds',
                'masterLevels', 'masterXp', 'completedMasterChallengeIds',
                'activeMasterFocusNodes', 'claimedMasterRewardIds',
+               'claimedBattlizerSelections',
+               'activityBestStars', 'activityBestScores', 'completedCampaignActs',
+               'claimedActCompletionRewards', 'claimedActMilestones',
+               'completedActChallenges', 'claimedActChallenges',
+               'claimedActMasteryRewards', 'claimedStarMilestones',
+               'expeditionBestStars', 'expeditionBestScores', 'expeditionLegacyGrades',
                'createdAt', 'updatedAt'
              ]) &&
              d.userId == userId &&
@@ -138,7 +157,7 @@ service cloud.firestore {
              d.pvpWins is int && d.pvpWins >= 0 &&
              d.passXp is int && d.passXp >= 0 &&
              d.passPremiumUnlocked is bool &&
-             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 750 &&
+             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 2500 &&
              d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
              d.activeZordId is string && d.activeZordId.size() <= 64 &&
              d.clanId is string && d.clanId.size() <= 128 &&
@@ -179,6 +198,12 @@ service cloud.firestore {
                'activeMasterId', 'committedMasterIds', 'completedMasterIds',
                'masterLevels', 'masterXp', 'completedMasterChallengeIds',
                'activeMasterFocusNodes', 'claimedMasterRewardIds',
+               'claimedBattlizerSelections',
+               'activityBestStars', 'activityBestScores', 'completedCampaignActs',
+               'claimedActCompletionRewards', 'claimedActMilestones',
+               'completedActChallenges', 'claimedActChallenges',
+               'claimedActMasteryRewards', 'claimedStarMilestones',
+               'expeditionBestStars', 'expeditionBestScores', 'expeditionLegacyGrades',
                'updatedAt'
              ]) &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
@@ -194,7 +219,7 @@ service cloud.firestore {
              d.pvpWins is int && d.pvpWins >= 0 &&
              d.passXp is int && d.passXp >= 0 &&
              d.passPremiumUnlocked is bool &&
-             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 750 &&
+             d.claimedPassTiers is list && d.claimedPassTiers.size() <= 2500 &&
              d.squadIds is list && d.squadIds.size() >= 1 && d.squadIds.size() <= 6 && d.squadIds[0] is string &&
              d.activeZordId is string && d.activeZordId.size() <= 64 &&
              d.clanId is string && d.clanId.size() <= 128 &&

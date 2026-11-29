@@ -20,6 +20,7 @@ enum class RangerSeason(val label: String, val badgeCode: String, val accent: Co
     JUNGLE_FURY("Jungle Fury", "JUNGLE", ShadowViolet),
     ZEO("Zeo", "ZEO", MorphinGold),
     TURBO("Power Rangers Turbo", "TURBO", RangerCrimson),
+    DAIRANGER("Dairanger", "DAI", RangerCrimson),
 }
 
 enum class StatusEffectType(
@@ -304,6 +305,15 @@ data class MissionDef(
     val rewardMaterialY: Int = 0,
     val rewardMaterialZ: Int = 0,
     val recommendedLevel: Int = ((recommendedPower - 360).coerceAtLeast(0) / 24 + 1).coerceIn(1, 100),
+    val chapter: Int = 1,
+    val missionIndex: Int = 0,
+    val protectedAlly: ProtectedAllyDef? = null,
+    val isRescueObjective: Boolean = false,
+    val targetTurns: Int = 6,
+    val actId: String? = null,
+    val forcedTrialRangerId: String? = null,
+    val forcedStoryZordId: String? = null,
+    val forcedStoryZordFormId: String? = null,
 ) {
     val stageCode: String get() = title.substringBefore(":", id).trim()
     val bossName: String get() = giantBoss?.name ?: enemies.lastOrNull()?.name ?: "Command Boss"
@@ -1343,6 +1353,52 @@ object GameCatalog {
             gemColor = GemColor.GREEN,
         ),
 
+        // Earth Prime Campaign Act I Permanent Reward — Dairanger Red (RyuRanger)
+        RangerDef(
+            id = "dairanger_red",
+            name = "Dairanger Red",
+            title = "Heavenly Fire Star • RyuRanger",
+            season = RangerSeason.DAIRANGER,
+            color = RangerCrimson,
+            visorColor = Color(0xFF101820),
+            role = "Qi Martial Striker",
+            baseHp = 1090,
+            baseAtk = 162,
+            baseDef = 96,
+            baseSpd = 114,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Dragon Qi Palm",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.05f,
+                description = "Focused Heavenly Fire Star martial combo channeling blazing Dragon Qi (+20 Morphin EP).",
+            ),
+            melee = RangerSkill(
+                name = "Star Sword Cyclone",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.65f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Rapid spinning slashes with the tasseled Star Sword that cleave through enemy armor.",
+            ),
+            special = RangerSkill(
+                name = "Heavenly Fire Dragon Wave",
+                category = AttackCategory.SPECIAL,
+                epCost = 35,
+                epGain = 0,
+                multiplier = 2.22f,
+                isAoe = true,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                description = "Channels surging crimson dragon fire through the Dairen Rod, scorching all foes with Burn.",
+            ),
+            gemColor = GemColor.RED,
+        ),
+
         // 9. Dino Thunder — Dino White (Trent Fernandez • Dual Archetype: Infiltrator–Vanguard)
         RangerDef(
             id = "dino_white",
@@ -2204,7 +2260,7 @@ object GameCatalog {
         ),
         RangerDef(
             id = "turbo_blue_centurion",
-            name = "Blue Centurion",
+            name = "Blue Senturion",
             title = "Intergalactic Law Enforcer (Allied Hero)",
             season = RangerSeason.TURBO,
             color = Color(0xFF0284C7),
@@ -3322,6 +3378,46 @@ object GameCatalog {
                 multiplier = 3.2f,
                 breaksGuard = true,
                 description = "Tor transforms into Colossal Fortress mode, crushing the opposition under impenetrable shell plating.",
+            ),
+        ),
+        ZordDef(
+            id = "zord_red_dragon_thunder",
+            name = "Red Dragon Thunder Zord",
+            season = RangerSeason.DAIRANGER,
+            color = RangerCrimson,
+            accentColor = MorphinGold,
+            role = "Transformable Dragon / Warrior Zord",
+            baseHp = 3560,
+            baseAtk = 324,
+            baseDef = 176,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Coiling Dragon Claw",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 26,
+                multiplier = 1.12f,
+                breaksGuard = false,
+                description = "Serpentine crimson dragon swoops through the skyline with twin clawed strikes (+26 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Celestial Dragon Fire Breath",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.72f,
+                inflictsBurn = true,
+                description = "Unleashes a roaring torrent of crimson-gold Thunder Dragon flames inflicting Burn.",
+            ),
+            finisher = ZordSkill(
+                name = "Red Dragon Thunder Tempest",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.25f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Coils skyward in crackling thunderbolts before descending in a catastrophic crimson dragon blitz!",
             ),
         ),
     )

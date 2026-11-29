@@ -51,7 +51,9 @@ import com.example.combat.TurnQueueEntry
 import com.example.combat.UltimateCinematicOverlay
 import com.example.combat.ZordCommandDeck
 import com.example.combat.rememberCombatImpactState
+import com.example.model.ActMissionDef
 import com.example.model.AttackCategory
+import com.example.model.ComicSceneDef
 import com.example.model.MissionDef
 import com.example.model.MoveRange
 import com.example.model.SpecialOpsDifficulty
@@ -84,9 +86,14 @@ import kotlinx.coroutines.delay
 fun CombatScreen(
     data: GameDashboardData,
     onLaunchMission: (MissionDef, StoryDifficulty) -> Unit,
+    onLaunchActMission: (ActMissionDef, StoryDifficulty) -> Unit = { m, d -> onLaunchMission(m.toMissionDef(), d) },
     onSelectDifficulty: (String, StoryDifficulty) -> Unit = { _, _ -> },
     onClaimChapterChest: (String) -> Unit,
     onClaimAllChapterChests: (String) -> Unit = {},
+    onClaimActMilestone: (String, String) -> Unit = { _, _ -> },
+    onClaimActChallenge: (String, String) -> Unit = { _, _ -> },
+    onClaimActMastery: (String) -> Unit = {},
+    onReplayCutscene: (ComicSceneDef) -> Unit = {},
     onClaimDailyMission: (String) -> Unit = {},
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
@@ -99,9 +106,14 @@ fun CombatScreen(
     BattleHubScreen(
         data = data,
         onLaunchMission = onLaunchMission,
+        onLaunchActMission = onLaunchActMission,
         onSelectDifficulty = onSelectDifficulty,
         onClaimChapterChest = onClaimChapterChest,
         onClaimAllChapterChests = onClaimAllChapterChests,
+        onClaimActMilestone = onClaimActMilestone,
+        onClaimActChallenge = onClaimActChallenge,
+        onClaimActMastery = onClaimActMastery,
+        onReplayCutscene = onReplayCutscene,
         onClaimDailyMission = onClaimDailyMission,
         onClaimDailyBonusCrate = onClaimDailyBonusCrate,
         onClaimAllDailyRewards = onClaimAllDailyRewards,
@@ -200,10 +212,18 @@ fun ActiveCombatScreen(
             delay(520L)
             if (state.inZordPhase) {
                 val zord = state.allies.firstOrNull()
-                val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id) }
+                val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id, it.zordFormId) }
                 val zordEp = zord?.ep ?: 0
-                if (profile != null) {
-                    val affordable = profile.moves.filter { zordEp >= it.energyCost }
+                val zordModeSpec = zord?.let { com.example.model.ZordModeChangeCatalog.specFor(it.id) }
+                val canZordModeChange = zord != null &&
+                    zordModeSpec != null &&
+                    zord.modeChangeCharge >= zordModeSpec.maxCharge &&
+                    !zord.zordFormId.equals(zordModeSpec.alternateFormId, ignoreCase = true)
+                if (canZordModeChange) {
+                    onTriggerModeChange()
+                } else if (profile != null) {
+                    val activeMoves = zord?.zordMoves?.takeIf { it.isNotEmpty() } ?: profile.moves
+                    val affordable = activeMoves.filter { zordEp >= it.energyCost }
                     val lowHp = zord != null && zord.hp < (zord.maxHp * 0.45f)
                     val chosenMove = affordable.firstOrNull { it.role == ZordMoveSlotRole.FINISHER }
                         ?: (if (lowHp) affordable.firstOrNull { it.role == ZordMoveSlotRole.DEFENSE } else null)
@@ -212,7 +232,7 @@ fun ActiveCombatScreen(
                         }
                         ?: affordable.firstOrNull { it.role != ZordMoveSlotRole.DEFENSE }
                         ?: affordable.firstOrNull()
-                        ?: profile.moves.firstOrNull()
+                        ?: activeMoves.firstOrNull()
                     if (chosenMove != null) {
                         onZordAction(chosenMove.actionKey)
                     }
@@ -490,6 +510,7 @@ fun ActiveCombatScreen(
                     onZordAttack = onZordAttack,
                     onZordAction = onZordAction,
                     onActivateZordArenaObject = onActivateZordArenaObject,
+                    onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                 )
             } else {

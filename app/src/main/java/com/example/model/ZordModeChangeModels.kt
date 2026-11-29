@@ -1,0 +1,329 @@
+package com.example.model
+
+import androidx.compose.ui.graphics.Color
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
+
+/**
+ * Defines in-combat Zord Mode Change behavior for Zords with verified alternate forms.
+ *
+ * Reuses the EXACT meter charging and activation rules established by Ninja Storm Green Ranger's
+ * [RangerModeChangeCatalog]:
+ * - Meter range: 0..100 ([maxCharge] = 100)
+ * - Turn-start gain: [RangerModeChangeCatalog.CHARGE_ON_TURN_START] (15)
+ * - Attack / action gain: [RangerModeChangeCatalog.CHARGE_ON_CORE_MOVE] (30) / [RangerModeChangeCatalog.CHARGE_ON_GRID_POWER] (35)
+ * - Damage-taken gain: [RangerModeChangeCatalog.CHARGE_ON_DAMAGE_TAKEN] (20)
+ * - Activation at 100%: transforms mid-battle without consuming the turn, triggers transformation VFX,
+ *   swaps form visuals & stats, grants an instant tactical shield + EN surge, and switches to the target
+ *   form's combat moveset!
+ */
+data class ZordModeChangeSpec(
+    val zordId: String,
+    val baseFormId: String,
+    val baseFormName: String,
+    val alternateFormId: String,
+    val alternateFormName: String,
+    val shortBadgeLabel: String,
+    val transformationTitle: String,
+    val transformationCallout: String,
+    val reverseTransformationTitle: String,
+    val reverseTransformationCallout: String,
+    val primaryAuraColor: Color,
+    val secondaryAuraColor: Color,
+    val maxCharge: Int = 100,
+    val instantBarrierPctMaxHp: Float = 0.16f,
+    val instantEnRestore: Int = 20,
+    val allowBidirectionalSwap: Boolean = true,
+    val alternateMoves: List<ZordCombatMoveDef>,
+) {
+    fun nextFormId(currentFormId: String): String =
+        if (currentFormId.equals(alternateFormId, ignoreCase = true) && allowBidirectionalSwap) {
+            baseFormId
+        } else {
+            alternateFormId
+        }
+
+    fun targetFormName(currentFormId: String): String =
+        if (nextFormId(currentFormId).equals(alternateFormId, ignoreCase = true)) {
+            alternateFormName
+        } else {
+            baseFormName
+        }
+
+    fun calloutForTarget(targetFormId: String): Pair<String, String> =
+        if (targetFormId.equals(alternateFormId, ignoreCase = true)) {
+            transformationTitle to transformationCallout
+        } else {
+            reverseTransformationTitle to reverseTransformationCallout
+        }
+}
+
+/**
+ * Authoritative catalog of Zords eligible for in-combat Mode Change.
+ *
+ * Full Roster Audit Result:
+ * - Eligible alternate-form Zords (3 total):
+ *   1. `zord_red_dragon_thunder` — Red Dragon Thunder Zord (Dragon Form <-> Warrior/Robot Form)
+ *   2. `zord_robo_racer` — Robo Racer (Patrol Cruiser Mode <-> Robo Racer Battle Mode)
+ *   3. `zord_samurai_star` — Samurai Star Zord (Samurai Star Chopper <-> Samurai Star Battle Mode)
+ * - Audited single-form / distinct-unit Zords (NOT invented alternate forms):
+ *   - `zord_dragonzord` & `zord_dragonzord_battle_mode` (distinct individual vs 4-Zord combined Megazord)
+ *   - `zord_tor_shuttle`, `zord_dino_megazord`, `zord_thundersaurus`, `zord_delta_squad`,
+ *     `zord_solaris_titan`, `zord_shogun_megazord`, `zord_white_falcon`, 5 Turbo Zords,
+ *     `zord_turbo_megazord`, `zord_crimson_beetle`, `zord_navy_beetle`, `zord_auric_giant`,
+ *     `zord_ninjor_battle_mode`.
+ */
+object ZordModeChangeCatalog {
+
+    const val MAX_CHARGE: Int = 100
+    const val CHARGE_ON_TURN_START: Int = RangerModeChangeCatalog.CHARGE_ON_TURN_START
+    const val CHARGE_ON_ACTION: Int = RangerModeChangeCatalog.CHARGE_ON_CORE_MOVE
+    const val CHARGE_ON_SIGNATURE: Int = RangerModeChangeCatalog.CHARGE_ON_GRID_POWER
+    const val CHARGE_ON_DAMAGE_TAKEN: Int = RangerModeChangeCatalog.CHARGE_ON_DAMAGE_TAKEN
+
+    val specsByZordId: Map<String, ZordModeChangeSpec> = listOf(
+        // =====================================================================
+        // 1. RED DRAGON THUNDER ZORD: DRAGON FORM <-> WARRIOR / ROBOT FORM
+        // =====================================================================
+        ZordModeChangeSpec(
+            zordId = "zord_red_dragon_thunder",
+            baseFormId = "dragon",
+            baseFormName = "Dragon Form",
+            alternateFormId = "robot",
+            alternateFormName = "Warrior Mode",
+            shortBadgeLabel = "WARRIOR MODE",
+            transformationTitle = "RED DRAGON WARRIOR MODE!",
+            transformationCallout = "Red Dragon Thunderzord — Transform to Warrior Mode!",
+            reverseTransformationTitle = "RED DRAGON FORM!",
+            reverseTransformationCallout = "Red Dragon Thunderzord — Shift to Celestial Dragon Form!",
+            primaryAuraColor = RangerCrimson,
+            secondaryAuraColor = MorphinGold,
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 24,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Thunder Staff Whirlwind",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.32f,
+                    armorPiercePct = 0.14f,
+                    description = "Spins the twin-tipped Red Dragon Power Staff in a rapid crimson martial blitz (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Dragon Chest Qi Burst",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 20,
+                    baseEnergyGain = 8,
+                    multiplier = 1.72f,
+                    shieldPercent = 0.22f,
+                    stabilizesComponent = true,
+                    description = "Braces behind the golden-staff guard while unleashing Dragon-Crest Qi shockwaves (+22% Shield & Stabilize).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Warrior Mode: Thunder Staff Finisher",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 2.65f,
+                    armorPiercePct = 0.28f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Ignites the Red Dragon Power Staff in lightning-crimson fire to shatter giant defenses!",
+                ),
+            ),
+        ),
+
+        // =====================================================================
+        // 2. ROBO RACER: PATROL CRUISER MODE <-> ROBO RACER BATTLE MODE
+        // =====================================================================
+        ZordModeChangeSpec(
+            zordId = "zord_robo_racer",
+            baseFormId = "cruiser",
+            baseFormName = "Patrol Cruiser Mode",
+            alternateFormId = "battle",
+            alternateFormName = "Battle Mode",
+            shortBadgeLabel = "BATTLE MODE",
+            transformationTitle = "ROBO RACER BATTLE MODE!",
+            transformationCallout = "Intergalactic Siren Protocol — Deploy Battle Mode!",
+            reverseTransformationTitle = "PATROL CRUISER MODE!",
+            reverseTransformationCallout = "Robo Racer — Shift to High-Speed Patrol Cruiser!",
+            primaryAuraColor = CyberCyan,
+            secondaryAuraColor = Color(0xFF38BDF8),
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 20,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Synergizer Riot Baton Strike",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.28f,
+                    description = "Upright Robo Racer swings its electrified baton with law-enforcement precision (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Intergalactic Riot Shield Lock",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 18,
+                    baseEnergyGain = 8,
+                    multiplier = 1.62f,
+                    shieldPercent = 0.24f,
+                    stabilizesComponent = true,
+                    description = "Raises the Synergizer Riot Shield to counter giant blows and stabilize systems (+24% Shield).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Robo Blaster Justice Verdict",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 42,
+                    baseEnergyGain = 0,
+                    multiplier = 2.58f,
+                    armorPiercePct = 0.24f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Unleashes a full-power Battle Mode Robo Blaster containment salvo that shatters Guard.",
+                ),
+            ),
+        ),
+
+        // =====================================================================
+        // 3. SAMURAI STAR ZORD: CHOPPER MODE <-> SAMURAI STAR BATTLE MODE
+        // =====================================================================
+        ZordModeChangeSpec(
+            zordId = "zord_samurai_star",
+            baseFormId = "chopper",
+            baseFormName = "Samurai Star Chopper",
+            alternateFormId = "battle",
+            alternateFormName = "Battle Mode",
+            shortBadgeLabel = "BATTLE MODE",
+            transformationTitle = "SAMURAI STAR MEGAZORD!",
+            transformationCallout = "Samurai Star Chopper — Transform to Battle Mode!",
+            reverseTransformationTitle = "SAMURAI STAR CHOPPER!",
+            reverseTransformationCallout = "Samurai Star — Shift to Aerial Chopper Mode!",
+            primaryAuraColor = DragonEmerald,
+            secondaryAuraColor = MorphinGold,
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 22,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Shuriken Rotor Cleave",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.32f,
+                    armorPiercePct = 0.14f,
+                    description = "Slashes with the forearm-mounted crimson ninja-star rotor shield (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Crimson Star Guard Counter",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 18,
+                    baseEnergyGain = 8,
+                    multiplier = 1.66f,
+                    shieldPercent = 0.22f,
+                    stabilizesComponent = true,
+                    description = "Spins the torso shuriken deflector to absorb blows and stabilize systems (+22% Shield).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Emerald Cyclone Shuriken Slash",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 2.62f,
+                    armorPiercePct = 0.26f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Channels emerald samurai lightning through the giant spinning shuriken chest blade for a finishing cleave!",
+                ),
+            ),
+        ),
+        ZordModeChangeSpec(
+            zordId = "zord_tor_shuttle",
+            baseFormId = "carrier",
+            baseFormName = "Shuttle Carrier Mode",
+            alternateFormId = "battle",
+            alternateFormName = "Tor Battle Mode",
+            shortBadgeLabel = "BATTLE MODE",
+            transformationTitle = "TOR WARRIOR BATTLE MODE!",
+            transformationCallout = "Tor the Shuttlezord — Transform to Colossal Battle Mode!",
+            reverseTransformationTitle = "TOR SHUTTLE CARRIER MODE!",
+            reverseTransformationCallout = "Tor the Shuttlezord — Shift to Armored Carrier Mode!",
+            primaryAuraColor = DragonEmerald,
+            secondaryAuraColor = MorphinGold,
+            instantBarrierPctMaxHp = 0.20f,
+            instantEnRestore = 25,
+            alternateMoves = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle").moves,
+        ),
+    ).associateBy { it.zordId }
+
+    val auditedSingleFormZordIds: Set<String> = setOf(
+        "zord_dino_megazord",
+        "zord_dragonzord",
+        "zord_dragonzord_battle_mode",
+        "zord_thundersaurus",
+        "zord_delta_squad",
+        "zord_solaris_titan",
+        "zord_shogun_megazord",
+        "zord_white_falcon",
+        "zord_turbo_red_lightning",
+        "zord_turbo_mountain_blaster",
+        "zord_turbo_desert_thunder",
+        "zord_turbo_dune_star",
+        "zord_turbo_wind_chaser",
+        "zord_turbo_megazord",
+        "zord_crimson_beetle",
+        "zord_navy_beetle",
+        "zord_auric_giant",
+        "zord_ninjor_battle_mode",
+    )
+
+    val allSpecs: List<ZordModeChangeSpec>
+        get() = specsByZordId.values.toList()
+
+    fun specFor(zordId: String): ZordModeChangeSpec? = specsByZordId[zordId]
+
+    fun hasModeChange(zordId: String): Boolean = specsByZordId.containsKey(zordId)
+
+    /**
+     * Resolves the active move list for a Zord in combat, honoring its active form.
+     */
+    fun movesForActiveForm(zordId: String, activeFormId: String?): List<ZordCombatMoveDef>? {
+        val spec = specsByZordId[zordId] ?: return null
+        return if (activeFormId.equals(spec.alternateFormId, ignoreCase = true)) {
+            spec.alternateMoves
+        } else {
+            null // Base form uses ZordCombatReworkCatalog.profileFor(zordId, activeFormId).moves
+        }
+    }
+}

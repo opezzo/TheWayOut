@@ -872,9 +872,13 @@ fun ZordEventCampaignCard(
     var selectedStageIndex by remember(initialStageIndex) { mutableIntStateOf(initialStageIndex) }
     var expanded by remember { mutableStateOf(defaultExpanded) }
 
+    val isEventUnlocked = remember(event, profile.completedCampaignActs, missionStars) {
+        SpecialCampaignCatalog.isZordEventUnlockedForProfile(event, profile)
+    }
     val selectedMission = campaign.missions.getOrElse(selectedStageIndex) { campaign.missions.first() }
     val selectedMissionStars = CampaignCatalog.earnedStarsForMission(selectedMission.id, missionStars)
-    val selectedMissionUnlocked = SpecialCampaignCatalog.isZordEventStageUnlocked(event, selectedMission, missionStars)
+    val selectedMissionUnlocked = isEventUnlocked &&
+        SpecialCampaignCatalog.isZordEventStageUnlocked(event, selectedMission, missionStars)
     val featuredZordName = zordDef?.name ?: event.featuredZordName
 
     Card(
@@ -1075,6 +1079,51 @@ fun ZordEventCampaignCard(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (!isEventUnlocked) {
+                        Surface(
+                            color = RangerCrimson.copy(alpha = 0.16f),
+                            border = BorderStroke(1.2.dp, RangerCrimson),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("zord_event_act_lock_banner_${event.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Lock,
+                                    contentDescription = "Locked behind Earth Prime Act I",
+                                    tint = RangerCrimson,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = "LOCKED • Complete Earth Prime Act I (Mission 1-9) to permanently unlock this Event!",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    } else if (event.isPermanentPostActEvent) {
+                        Surface(
+                            color = DragonEmerald.copy(alpha = 0.15f),
+                            border = BorderStroke(1.dp, DragonEmerald),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "PERMANENT EVENT • Unlocked via Earth Prime Act I Completion",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DragonEmerald,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+
                     Text(
                         text = campaign.synopsis,
                         style = MaterialTheme.typography.bodySmall,
@@ -1198,7 +1247,8 @@ fun ZordEventCampaignCard(
                         ) {
                             campaign.missions.forEachIndexed { index, mission ->
                                 val stageStars = CampaignCatalog.earnedStarsForMission(mission.id, missionStars)
-                                val stageUnlocked = SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, missionStars)
+                                val stageUnlocked = isEventUnlocked &&
+                                    SpecialCampaignCatalog.isZordEventStageUnlocked(event, mission, missionStars)
                                 val isSelected = index == selectedStageIndex
                                 val isFinalStage = mission.id == event.finalUnlockMissionId
                                 val borderColor = when {

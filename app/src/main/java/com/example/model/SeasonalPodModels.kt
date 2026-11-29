@@ -55,6 +55,7 @@ object LootPodEligibilityPolicy {
             "turbo_yellow",
             "turbo_pink",
             "turbo_blue_centurion",
+            "dairanger_red",
         )
 
     /**
@@ -71,6 +72,7 @@ object LootPodEligibilityPolicy {
             "zord_turbo_megazord",
             "zord_robo_racer",
             "zord_samurai_star",
+            "zord_red_dragon_thunder",
             AuricConquerorRules.GIANT_ZORD_ID,
             AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID,
         )
@@ -199,6 +201,16 @@ object SeasonalPodCatalog {
             subtitle = "Disabled — Turbo Rangers & Zords are exclusively earned via Expeditions and the Expedition Shop",
             signatureZordId = "zord_turbo_megazord",
             crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.GREEN, GemColor.YELLOW),
+            accentColor = RangerCrimson,
+            enabled = false,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.DAIRANGER,
+            id = "pod_dairanger",
+            name = "Gosei Sentai Dairanger Pod",
+            subtitle = "Disabled — Dairanger Red is exclusively unlocked by completing Earth Prime Campaign Act I",
+            signatureZordId = "zord_red_dragon_thunder",
+            crystalColors = listOf(GemColor.RED, GemColor.GOLD),
             accentColor = RangerCrimson,
             enabled = false,
         ),

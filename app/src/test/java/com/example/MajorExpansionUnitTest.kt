@@ -218,7 +218,7 @@ class MajorExpansionUnitTest {
 
     @Test
     fun allThirtyRangersHaveDistinctHelmetsWeaponChoreographiesAndFullProgressData() {
-        assertEquals(43, GameCatalog.rangers.size)
+        assertEquals(44, GameCatalog.rangers.size)
         val helmetStyles = mutableSetOf<Any>()
         val choreographies = mutableSetOf<Hd2dWeaponChoreography>()
 
@@ -236,7 +236,7 @@ class MajorExpansionUnitTest {
         }
 
         // Every single Ranger has an individualized helmet & multiple weapon choreographies are represented
-        assertEquals(43, helmetStyles.size)
+        assertEquals(44, helmetStyles.size)
         assertTrue("Expected at least 5 distinct weapon attack choreographies", choreographies.size >= 5)
     }
 
@@ -380,7 +380,7 @@ class MajorExpansionUnitTest {
         assertEquals("pod_alien", alienPod.id)
         assertEquals("zord_shogun_megazord", alienPod.signatureZordId)
         assertEquals(7, SeasonalPodCatalog.pods.size)
-        assertEquals(10, SeasonalPodCatalog.allPodDefs.size)
+        assertEquals(11, SeasonalPodCatalog.allPodDefs.size)
 
         // 2. Stress test 80 real pod openings (Standard + MMPR + In Space + Alien) WITH Ninjor & In Space Silver ALREADY UNLOCKED
         val repo = OfflineGameRepository(InMemoryOfflineStorage())

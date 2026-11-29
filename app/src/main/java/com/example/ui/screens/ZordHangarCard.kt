@@ -124,7 +124,13 @@ fun ZordHangarCard(
     val combinationsInvolving = remember(def.id) { ZordCombinationCatalog.combinationsInvolving(def.id) }
     val shardStatus = remember(def.id, owned) { ZordMasteryCatalog.evaluateShardCollection(def, owned) }
     val zordArchetype = remember(def.id) { ArchetypeCatalog.profileForZord(def.id) }
-    val combatProfile = remember(def.id) { ZordCombatReworkCatalog.profileFor(def.id) }
+    val transformSpec = remember(def.id) { ZordTransformationCatalog.specFor(def.id) }
+    val activeForm = remember(def.id, owned?.selectedFormId) {
+        ZordTransformationCatalog.activeFormFor(def.id, owned)
+    }
+    val combatProfile = remember(def.id, activeForm?.formId) {
+        ZordCombatReworkCatalog.profileFor(def.id, activeForm?.formId)
+    }
     val zordComponents = remember(def.id) { ZordComponentCatalog.componentsFor(def.id) }
     val totalComponentLevels = remember(def.id, owned) {
         zordComponents.sumOf { ZordComponentCatalog.componentLevel(owned, it.id) }
@@ -139,10 +145,6 @@ fun ZordHangarCard(
     }
     val prestigeCoinCost = remember(starPrestigeBonus.prestigeLevel) {
         ZordStarAndPrestigeCatalog.prestigeCoinCost(starPrestigeBonus.prestigeLevel)
-    }
-    val transformSpec = remember(def.id) { ZordTransformationCatalog.specFor(def.id) }
-    val activeForm = remember(def.id, owned?.selectedFormId) {
-        ZordTransformationCatalog.activeFormFor(def.id, owned)
     }
 
     val isMegazord = combatProfile.isMegazord || def.name.contains("Megazord", ignoreCase = true) || def.isCharacterGiantForm
@@ -375,6 +377,7 @@ fun ZordHangarCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            val inCombatModeSpec = remember(def.id) { com.example.model.ZordModeChangeCatalog.specFor(def.id) }
                             Text(
                                 text = "ACTIVE FORM: ${activeForm.displayName.uppercase()}",
                                 fontSize = 9.5.sp,
@@ -388,6 +391,16 @@ fun ZordHangarCard(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (inCombatModeSpec != null) {
+                                Text(
+                                    text = "⚡ IN-COMBAT MODE CHANGE: ${inCombatModeSpec.baseFormName} ↔ ${inCombatModeSpec.alternateFormName}",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         if (unlocked && onToggleForm != null) {
                             OutlinedButton(

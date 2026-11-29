@@ -70,7 +70,7 @@ class OverhaulV8UnitTest {
         assertEquals("turbo_red", byPowerDesc.first().def.id)
 
         // Search + Ownership + Season + Color + Archetype filters
-        val searchTurbo = RosterOrganizer.filterAndSort(entries, RosterFilterState(searchQuery = "centurion"))
+        val searchTurbo = RosterOrganizer.filterAndSort(entries, RosterFilterState(searchQuery = "senturion"))
         assertEquals(1, searchTurbo.size)
         assertEquals("turbo_blue_centurion", searchTurbo.first().def.id)
 

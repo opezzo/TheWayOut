@@ -12,11 +12,13 @@ import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.DailyMissionCatalog
 import com.example.model.DailyMissionCategory
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionCatalog
 import com.example.model.ExpeditionCompletionReport
 import com.example.model.ExpeditionDifficulty
 import com.example.model.ExpeditionEngine
 import com.example.model.ExpeditionGrade
+import com.example.model.PerformanceRatingConfig
 import com.example.model.ExpeditionPassCatalog
 import com.example.model.ExpeditionShopCatalog
 import com.example.model.AuricConquerorRules
@@ -197,6 +199,19 @@ private data class OfflineProfileDto(
     val completedMasterChallengeIds: List<String> = emptyList(),
     val activeMasterFocusNodes: Map<String, String> = emptyMap(),
     val claimedMasterRewardIds: List<String> = emptyList(),
+    val claimedBattlizerSelections: Map<String, String> = emptyMap(),
+    val activityBestStars: Map<String, Long> = emptyMap(),
+    val activityBestScores: Map<String, Long> = emptyMap(),
+    val completedCampaignActs: List<String> = emptyList(),
+    val claimedActCompletionRewards: List<String> = emptyList(),
+    val claimedActMilestones: List<String> = emptyList(),
+    val completedActChallenges: List<String> = emptyList(),
+    val claimedActChallenges: List<String> = emptyList(),
+    val claimedActMasteryRewards: List<String> = emptyList(),
+    val claimedStarMilestones: List<String> = emptyList(),
+    val expeditionBestStars: Map<String, Long> = emptyMap(),
+    val expeditionBestScores: Map<String, Long> = emptyMap(),
+    val expeditionLegacyGrades: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -587,6 +602,9 @@ class OfflineGameRepository(
         materialXDelta: Int,
         materialYDelta: Int,
         materialZDelta: Int,
+        performanceScore: Int,
+        protectedAllyHpPct: Float?,
+        usedModeChange: Boolean,
     ): Result<String?> = mutateSnapshot { snap ->
         val p = snap.profile
         val todayKey = DailyMissionCatalog.currentUtcDateKey()
@@ -622,18 +640,56 @@ class OfflineGameRepository(
         var bonusCoins = 0
         var bonusCrystals = 0
         var bonusCores = 0
-        var bonusShards = 0
+        var bonusKeys = 0
         var masteryMessage: String? = null
+        var bonusShards = 0
         var updatedMissionStars = p.missionStars
         var updatedDifficultyClears = p.missionDifficultyClears
+        var updatedActivityBestStars = p.activityBestStars
+        var updatedActivityBestScores = p.activityBestScores
+        var updatedClaimedStarMilestones = p.claimedStarMilestones
+        var updatedCompletedActs = p.completedCampaignActs
+        var updatedClaimedActRewards = p.claimedActCompletionRewards
+        var updatedCompletedActChallenges = p.completedActChallenges
+        var actUnlockRangerId: String? = null
 
         if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
-            val clampedStars = starsEarned.coerceIn(1, 3).toLong()
+            val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
+            val clampedLegacyStars = starsEarned.coerceIn(1, 3).toLong()
             val prevStars = p.missionStars[missionId] ?: 0L
-            val bestStars = max(prevStars, clampedStars)
+            val bestStars = max(prevStars, clampedLegacyStars)
             updatedMissionStars = p.missionStars + (missionId to bestStars)
 
-            if (bestStars >= 3L && prevStars < 3L) {
+            // Five-Star Performance Rating System (never lowers previous best stars or score)
+            val fiveStarValue = starsEarned.coerceIn(1, PerformanceRatingConfig.MAX_STARS).toLong()
+            val recordKey = PerformanceRatingConfig.storyRecordKey(missionId, storyDifficulty)
+            val prevBestFiveStars = p.activityBestStars[recordKey] ?: 0L
+            val nextBestFiveStars = max(prevBestFiveStars, fiveStarValue)
+            updatedActivityBestStars = p.activityBestStars + (recordKey to nextBestFiveStars)
+
+            if (performanceScore > 0) {
+                val prevBestScore = p.activityBestScores[recordKey] ?: 0L
+                val nextBestScore = max(prevBestScore, performanceScore.coerceIn(0, PerformanceRatingConfig.MAX_SCORE).toLong())
+                updatedActivityBestScores = p.activityBestScores + (recordKey to nextBestScore)
+            }
+
+            if (isEarthPrimeMission) {
+                val nextMilestones = updatedClaimedStarMilestones.toMutableList()
+                PerformanceRatingConfig.missionStarMilestones.forEach { ms ->
+                    val msKey = PerformanceRatingConfig.starMilestoneClaimKey(missionId, storyDifficulty, ms.milestoneStars)
+                    if (nextBestFiveStars >= ms.milestoneStars.toLong() && msKey !in nextMilestones) {
+                        nextMilestones += msKey
+                        bonusCoins += ms.powerCoins
+                        bonusCrystals += ms.morphinCrystals
+                        bonusCores += ms.upgradeCores
+                    }
+                }
+                updatedClaimedStarMilestones = nextMilestones.distinct()
+
+                if (missionId == EarthPrimeCampaignCatalog.ACT_1_M6 && (protectedAllyHpPct ?: 0f) >= 0.75f) {
+                    updatedCompletedActChallenges = (updatedCompletedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT1_PROTECT_PERFECT).distinct()
+                }
+            } else if (bestStars >= 3L && prevStars < 3L) {
                 val campaignMission = CampaignCatalog.findMissionById(missionId)
                 if (campaignMission != null) {
                     bonusCoins += campaignMission.firstThreeStarCoins
@@ -649,6 +705,7 @@ class OfflineGameRepository(
                 if (storyDifficulty != StoryDifficulty.NORMAL) {
                     val campMission = CampaignCatalog.findMissionById(missionId)?.toMissionDef()
                         ?: GameCatalog.missions.firstOrNull { it.id == missionId }
+                        ?: EarthPrimeCampaignCatalog.missionById(missionId)?.toMissionDef()
                     if (campMission != null) {
                         val preview = StoryDifficultyEngine.previewRewards(
                             baseMission = campMission,
@@ -660,6 +717,27 @@ class OfflineGameRepository(
                         bonusCores += preview.firstClearBonusCores
                         val diffMsg = "${storyDifficulty.label} First Clear! +${preview.firstClearBonusCoins} Coins, +${preview.firstClearBonusCrystals} Crystals & +${preview.firstClearBonusCores} Cores!"
                         masteryMessage = if (masteryMessage.isNullOrBlank()) diffMsg else "$masteryMessage • $diffMsg"
+                    }
+                }
+            }
+
+            // Act I Completion: Permanent Dairanger Red + Unrestricted Replay + Permanent Red Dragon Zord Event
+            val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
+            if (actMission != null && actMission.isActFinale) {
+                val actDef = EarthPrimeCampaignCatalog.actById(actMission.actId)
+                if (actDef != null) {
+                    val alreadyCompletedAct = actDef.id in updatedCompletedActs
+                    updatedCompletedActs = (updatedCompletedActs + actDef.id).distinct()
+                    if (!alreadyCompletedAct && actDef.id !in updatedClaimedActRewards) {
+                        updatedClaimedActRewards = (updatedClaimedActRewards + actDef.id).distinct()
+                        val pkg = actDef.completionPackage
+                        bonusCoins += pkg.powerCoins
+                        bonusCrystals += pkg.morphinCrystals
+                        bonusKeys += pkg.supplyKeys
+                        bonusCores += pkg.upgradeCores
+                        actUnlockRangerId = pkg.permanentRangerId
+                        val actBanner = "${actDef.actNumeral} COMPLETE! Permanent Dairanger Red, Unrestricted Replay & Red Dragon Thunder Zord Event unlocked!"
+                        masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
                     }
                 }
             }
@@ -709,7 +787,7 @@ class OfflineGameRepository(
             xp = remainingXp,
             powerCoins = max(0L, p.powerCoins + effCoins + bonusCoins),
             morphinCrystals = max(0L, p.morphinCrystals + effCrystals + bonusCrystals),
-            supplyKeys = max(0L, p.supplyKeys + effKeys),
+            supplyKeys = max(0L, p.supplyKeys + effKeys + bonusKeys),
             zordAlloys = max(0L, p.zordAlloys + effAlloys),
             upgradeCores = max(0L, p.upgradeCores + effCores + bonusCores),
             gridCreds = max(0L, p.gridCreds + effGridCreds),
@@ -721,6 +799,12 @@ class OfflineGameRepository(
             missionDifficultyClears = updatedDifficultyClears,
             dailyResetKey = todayKey,
             dailyCrystalTrialRuns = updatedTrialRuns,
+            activityBestStars = updatedActivityBestStars,
+            activityBestScores = updatedActivityBestScores,
+            claimedStarMilestones = updatedClaimedStarMilestones,
+            completedCampaignActs = updatedCompletedActs,
+            claimedActCompletionRewards = updatedClaimedActRewards,
+            completedActChallenges = updatedCompletedActChallenges,
         )
         var nextProfile = applyActivePassXp(baseNextProfile, effPassXp.toLong())
         val masterXpAward = if (dailyFarmAllowed) {
@@ -845,6 +929,22 @@ class OfflineGameRepository(
                     unlockBanner
                 } else {
                     "$unlockBanner • $masteryMessage"
+                }
+            }
+        }
+
+        // Earth Prime Act Completion Permanent Ranger Unlock (e.g., Dairanger Red on Act I clear)
+        if (!actUnlockRangerId.isNullOrBlank()) {
+            val alreadyUnlocked = nextRangers.find { it.rangerId == actUnlockRangerId }?.unlocked == true
+            if (!alreadyUnlocked) {
+                nextRangers = updateOrAddRanger(nextRangers, actUnlockRangerId) { current ->
+                    current.copy(
+                        unlocked = true,
+                        shards = max(current.shards, 0L),
+                        level = max(current.level, 1L),
+                        stars = max(current.stars, 1L),
+                        prestigeLevel = current.prestigeLevel,
+                    )
                 }
             }
         }
@@ -2136,7 +2236,7 @@ class OfflineGameRepository(
             }
 
             val nextProfile = p.copy(
-                claimedPassTiers = (p.claimedPassTiers + key).take(750),
+                claimedPassTiers = (p.claimedPassTiers + key).take(2500),
                 powerCoins = p.powerCoins + rankDef.powerCoins,
                 morphinCrystals = p.morphinCrystals + rankDef.morphinCrystals,
                 supplyKeys = p.supplyKeys + rankDef.supplyKeys,
@@ -2183,12 +2283,12 @@ class OfflineGameRepository(
         val status = BattlePassCatalog.prestigeStatus(trackXp, p.claimedPassTiers, trackId)
         val nextRank = status.nextClaimableRank
             ?: throw IllegalStateException("Earn more Standing beyond Rank ${BattlePassCatalog.MAX_BASE_RANK} to unlock Prestige Grid Creds!")
-        if (p.claimedPassTiers.size >= 750) {
+        if (p.claimedPassTiers.size >= 2500) {
             throw IllegalStateException("Max season Prestige ranks claimed!")
         }
         val key = trackId.prestigeClaimKey(nextRank)
         val nextProfile = p.copy(
-            claimedPassTiers = (p.claimedPassTiers + key).take(750),
+            claimedPassTiers = (p.claimedPassTiers + key).take(2500),
             gridCreds = p.gridCreds + status.credRewardPerRank,
         )
         snap.copy(profile = nextProfile) to nextRank
@@ -2200,7 +2300,7 @@ class OfflineGameRepository(
     ): Result<String> = mutateSnapshot { snap ->
         val p = snap.profile
         val domain = p.toDomain()
-        val remainingCap = (750 - p.claimedPassTiers.size).coerceAtLeast(0)
+        val remainingCap = (2500 - p.claimedPassTiers.size).coerceAtLeast(0)
         if (remainingCap <= 0) {
             throw IllegalStateException("Max season pass claim entries reached!")
         }
@@ -2278,7 +2378,7 @@ class OfflineGameRepository(
         }
 
         val nextProfile = p.copy(
-            claimedPassTiers = (p.claimedPassTiers + addedKeys).distinct().take(750),
+            claimedPassTiers = (p.claimedPassTiers + addedKeys).distinct().take(2500),
             powerCoins = p.powerCoins + coinsDelta,
             morphinCrystals = p.morphinCrystals + crystalsDelta,
             supplyKeys = p.supplyKeys + keysDelta,
@@ -2302,6 +2402,35 @@ class OfflineGameRepository(
         }
         val summary = "Claimed All (${trackId.shortLabel}): ${parts.joinToString(" • ")}"
         snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to summary
+    }
+
+    override suspend fun claimSeasonPassBattlizerSelection(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+        battlizerId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val domain = p.toDomain()
+        val selectionDef = com.example.model.ColorSeasonPassCatalog.battlizerSelectionFor(trackId)
+            ?: throw IllegalArgumentException("This pass does not have a Battlizer Selection reward.")
+        if (!com.example.model.ColorSeasonPassCatalog.isSelectionUnlocked(domain, trackId)) {
+            throw IllegalStateException("Reach Rank ${selectionDef.requiredRank} on ${trackId.title} to unlock the Battlizer Selection!")
+        }
+        if (p.claimedBattlizerSelections.containsKey(trackId.id)) {
+            throw IllegalStateException("Battlizer Selection for ${trackId.title} has already been claimed.")
+        }
+        val chosenSlot = selectionDef.implementedSlots.find { it.battlizerId == battlizerId }
+            ?: throw IllegalStateException("This Battlizer slot is reserved for a future release and cannot be claimed yet.")
+        val nextSelections = p.claimedBattlizerSelections.toMutableMap().apply {
+            put(trackId.id, chosenSlot.battlizerId)
+        }
+        val nextSuits = (p.unlockedSuitIds + chosenSlot.battlizerId).distinct().take(200)
+        snap.copy(
+            profile = p.copy(
+                claimedBattlizerSelections = nextSelections,
+                unlockedSuitIds = nextSuits,
+            ),
+        ) to "Unlocked ${chosenSlot.title} exclusively from ${trackId.title}!"
     }
 
     override suspend fun claimPassAct(
@@ -2552,6 +2681,14 @@ class OfflineGameRepository(
             ),
             rewards.passXp.toLong(),
         )
+        // Route Tower Battle Pass XP directly to this Tower's dedicated Battle Pass
+        val towerPassTrack = BattlePassCatalog.battlePassForTower(towerId)
+        if (towerPassTrack != null && BattlePassCatalog.activeTrack(domain) != towerPassTrack) {
+            val updatedMap = nextProfile.passXpByTrack.toMutableMap()
+            val prevTowerXp = BattlePassCatalog.xpForTrack(nextProfile.toDomain(), towerPassTrack)
+            updatedMap[towerPassTrack.id] = (prevTowerXp + rewards.passXp.toLong()).coerceAtLeast(0L)
+            nextProfile = nextProfile.copy(passXpByTrack = updatedMap)
+        }
         val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
             (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
         com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), towerMasterXp)?.let { mOut ->
@@ -2867,16 +3004,21 @@ class OfflineGameRepository(
             if (deployment.zordId.isNotBlank()) {
                 this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] = (this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade in setOf(ExpeditionGrade.S, ExpeditionGrade.A, ExpeditionGrade.B)) {
+            if (preview.projectedStars >= 3) {
                 this[ExpeditionCatalog.STAT_GRADE_B_PLUS] = (this[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade == ExpeditionGrade.S) {
+            if (preview.projectedStars >= 5) {
                 this[ExpeditionCatalog.STAT_GRADE_S] = (this[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
             }
             if (def.isFeaturedSeason) {
                 this[ExpeditionCatalog.STAT_TURBO_COMPLETED] = (this[ExpeditionCatalog.STAT_TURBO_COMPLETED] ?: 0L) + 1L
             }
         }
+        val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
+        val prevBestStars = (p.expeditionBestStars[expRecordKey] ?: 0L).toInt()
+        val nextBestStars = p.expeditionBestStars + (expRecordKey to max(prevBestStars.toLong(), preview.projectedStars.toLong()))
+        val prevBestScore = p.expeditionBestScores[expRecordKey] ?: 0L
+        val nextBestScores = p.expeditionBestScores + (expRecordKey to max(prevBestScore, preview.projectedScore.toLong()))
 
         val nextColorGems = p.colorGems.toMutableMap()
         val crystalKey = preview.colorCrystalColor.crystalKey(GemTier.SMALL)
@@ -2917,12 +3059,19 @@ class OfflineGameRepository(
             completedExpeditionCounts = nextCounts,
             expeditionPassXp = nextPassXp,
             expeditionStats = nextStats,
+            expeditionBestStars = nextBestStars,
+            expeditionBestScores = nextBestScores,
         )
         val newPassLevel = ExpeditionPassCatalog.computeSnapshot(nextProfile.toDomain()).currentLevel
         val report = ExpeditionCompletionReport(
             expeditionId = def.id,
             expeditionTitle = def.title,
             difficulty = difficulty,
+            starsEarned = preview.projectedStars,
+            performanceScore = preview.projectedScore,
+            previousBestStars = prevBestStars,
+            isNewStarRecord = preview.projectedStars > prevBestStars,
+            performanceBreakdown = preview.performanceBreakdown,
             grade = preview.projectedGrade,
             partnershipActivated = preview.partnership.isActive,
             partnershipName = preview.partnership.definition?.passiveName?.takeIf { preview.partnership.isActive },
@@ -2968,6 +3117,8 @@ class OfflineGameRepository(
         val nextActive = p.activeExpeditions.toMutableMap()
         val nextCounts = p.completedExpeditionCounts.toMutableMap()
         val nextStats = p.expeditionStats.toMutableMap()
+        val nextBestStars = p.expeditionBestStars.toMutableMap()
+        val nextBestScores = p.expeditionBestScores.toMutableMap()
         var nextRangers = snap.rangers
         var claimedCount = 0
 
@@ -3001,17 +3152,21 @@ class OfflineGameRepository(
             nextCounts[def.id] = prevCount + 1L
             nextActive.remove(def.id)
 
+            val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
+            nextBestStars[expRecordKey] = max(nextBestStars[expRecordKey] ?: 0L, preview.projectedStars.toLong())
+            nextBestScores[expRecordKey] = max(nextBestScores[expRecordKey] ?: 0L, preview.projectedScore.toLong())
+
             nextStats[ExpeditionCatalog.STAT_TOTAL_COMPLETED] =
                 (nextStats[ExpeditionCatalog.STAT_TOTAL_COMPLETED] ?: 0L) + 1L
             if (deployment.zordId.isNotBlank()) {
                 nextStats[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] =
                     (nextStats[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade in setOf(ExpeditionGrade.S, ExpeditionGrade.A, ExpeditionGrade.B)) {
+            if (preview.projectedStars >= 3) {
                 nextStats[ExpeditionCatalog.STAT_GRADE_B_PLUS] =
                     (nextStats[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade == ExpeditionGrade.S) {
+            if (preview.projectedStars >= 5) {
                 nextStats[ExpeditionCatalog.STAT_GRADE_S] =
                     (nextStats[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
             }
@@ -3049,6 +3204,8 @@ class OfflineGameRepository(
             completedExpeditionCounts = nextCounts,
             expeditionPassXp = p.expeditionPassXp + totalPassXp,
             expeditionStats = nextStats,
+            expeditionBestStars = nextBestStars,
+            expeditionBestScores = nextBestScores,
         )
         val parts = buildList {
             if (totalGems > 0L) add("+$totalGems Exp Gems")
@@ -3387,6 +3544,19 @@ class OfflineGameRepository(
         completedMasterChallengeIds = completedMasterChallengeIds,
         activeMasterFocusNodes = activeMasterFocusNodes,
         claimedMasterRewardIds = claimedMasterRewardIds,
+        claimedBattlizerSelections = claimedBattlizerSelections,
+        activityBestStars = activityBestStars,
+        activityBestScores = activityBestScores,
+        completedCampaignActs = completedCampaignActs,
+        claimedActCompletionRewards = claimedActCompletionRewards,
+        claimedActMilestones = claimedActMilestones,
+        completedActChallenges = completedActChallenges,
+        claimedActChallenges = claimedActChallenges,
+        claimedActMasteryRewards = claimedActMasteryRewards,
+        claimedStarMilestones = claimedStarMilestones,
+        expeditionBestStars = expeditionBestStars,
+        expeditionBestScores = expeditionBestScores,
+        expeditionLegacyGrades = expeditionLegacyGrades,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(
@@ -3828,6 +3998,89 @@ class OfflineGameRepository(
             }
         }
         snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to summary
+    }
+
+    override suspend fun claimActMilestone(
+        profile: PlayerProfile,
+        actId: String,
+        milestoneId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: throw IllegalArgumentException("Unknown Campaign Act: $actId")
+        val milestone = act.milestones.find { it.id == milestoneId }
+            ?: throw IllegalArgumentException("Unknown Act Milestone: $milestoneId")
+        val p = snap.profile
+        if (milestoneId in p.claimedActMilestones) {
+            throw IllegalStateException("Milestone already claimed.")
+        }
+        val domain = p.toDomain()
+        val earnedStars = EarthPrimeCampaignCatalog.earnedStarsForAct(domain, actId)
+        val required = milestone.requiredStarsFor(act.maxStars)
+        if (earnedStars < required) {
+            throw IllegalStateException("Need $required★ in ${act.actNumeral} to claim ${milestone.title} (currently $earnedStars★).")
+        }
+        val nextP = p.copy(
+            powerCoins = p.powerCoins + milestone.rewardCoins.toLong(),
+            morphinCrystals = p.morphinCrystals + milestone.rewardCrystals.toLong(),
+            supplyKeys = p.supplyKeys + milestone.rewardSupplyKeys.toLong(),
+            zordAlloys = p.zordAlloys + milestone.rewardZordAlloys.toLong(),
+            claimedActMilestones = (p.claimedActMilestones + milestoneId).distinct(),
+        )
+        snap.copy(profile = nextP) to
+            "Claimed ${milestone.title}: +${milestone.rewardCoins} Coins • +${milestone.rewardCrystals} Crystals • +${milestone.rewardSupplyKeys} Keys • +${milestone.rewardZordAlloys} Alloys!"
+    }
+
+    override suspend fun claimActChallenge(
+        profile: PlayerProfile,
+        actId: String,
+        challengeId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: throw IllegalArgumentException("Unknown Campaign Act: $actId")
+        val challenge = act.challenges.find { it.id == challengeId }
+            ?: throw IllegalArgumentException("Unknown Act Challenge: $challengeId")
+        val p = snap.profile
+        if (challengeId in p.claimedActChallenges) {
+            throw IllegalStateException("Challenge reward already claimed.")
+        }
+        val domain = p.toDomain()
+        if (!challenge.isCompleted(domain)) {
+            throw IllegalStateException("Complete '${challenge.title}' before claiming its reward.")
+        }
+        val nextP = p.copy(
+            powerCoins = p.powerCoins + challenge.rewardCoins.toLong(),
+            morphinCrystals = p.morphinCrystals + challenge.rewardCrystals.toLong(),
+            upgradeCores = p.upgradeCores + challenge.rewardCores.toLong(),
+            completedActChallenges = (p.completedActChallenges + challengeId).distinct(),
+            claimedActChallenges = (p.claimedActChallenges + challengeId).distinct(),
+        )
+        snap.copy(profile = nextP) to
+            "Claimed ${challenge.title}: +${challenge.rewardCoins} Coins • +${challenge.rewardCrystals} Crystals • +${challenge.rewardCores} Cores!"
+    }
+
+    override suspend fun claimActMastery(
+        profile: PlayerProfile,
+        actId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: throw IllegalArgumentException("Unknown Campaign Act: $actId")
+        val p = snap.profile
+        if (actId in p.claimedActMasteryRewards) {
+            throw IllegalStateException("${act.actNumeral} Mastery already claimed.")
+        }
+        val snapshot = EarthPrimeCampaignCatalog.evaluateActProgress(p.toDomain(), actId)
+        if (!snapshot.masteryUnlocked) {
+            throw IllegalStateException("Reach ${act.mastery.requiredStarPercent}% Stars and ${act.mastery.requiredCompletedChallenges} Challenges in ${act.actNumeral} first.")
+        }
+        val m = act.mastery
+        val nextP = p.copy(
+            powerCoins = p.powerCoins + m.rewardCoins.toLong(),
+            morphinCrystals = p.morphinCrystals + m.rewardCrystals.toLong(),
+            supplyKeys = p.supplyKeys + m.rewardSupplyKeys.toLong(),
+            claimedActMasteryRewards = (p.claimedActMasteryRewards + actId).distinct(),
+        )
+        snap.copy(profile = nextP) to
+            "Claimed ${m.title}: +${m.rewardCoins} Coins • +${m.rewardCrystals} Crystals • +${m.rewardSupplyKeys} Keys!"
     }
 
     private fun OfflineZordDto.toDomain(): OwnedZord = OwnedZord(

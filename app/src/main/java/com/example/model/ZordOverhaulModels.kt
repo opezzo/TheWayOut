@@ -735,6 +735,91 @@ object ZordCombatReworkCatalog {
                 description = "Unleashes spinning shuriken-rotor fire and twin emerald nose lasers.",
             ),
         ),
+        individual(
+            zordId = "zord_red_dragon_thunder",
+            missingReason = "Lacks Guard in Dragon Form: celestial aerial striker relies on serpentine speed and scorching flame breath — shift to Warrior Mode for Guard!",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Coiling Dragon Claw",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 20,
+                multiplier = 1.18f,
+                armorPiercePct = 0.10f,
+                description = "Sweeps downward with articulated crimson-gold talons in serpentine flight (+20 EN).",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Celestial Dragon Fire Breath",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 20,
+                baseEnergyGain = 0,
+                multiplier = 1.66f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                description = "Breathes a roaring crimson thunder-flame stream that shatters Guard and inflicts Burn.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Red Dragon Thunder Tempest",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.26f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.18f,
+                description = "Coils around the battlefield in blazing golden thunder before diving through giant enemies!",
+            ),
+        ),
+        individual(
+            zordId = "zord_tor_shuttle",
+            missingReason = "Lacks Quick in Shuttle Carrier Mode: colossal tortoise carrier chassis relies on impenetrable hexagonal shell plating and heavy horn cannon bombardment — transform into Battle Mode for full 4-move Megazord combat rules!",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Heavy Tread Tremor",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = 0,
+                baseEnergyGain = 16,
+                multiplier = 1.18f,
+                shieldPercent = 0.14f,
+                description = "Advances on armored carrier treads while bracing hexagonal shell plates (+14% Shield & +Energy by Clash).",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Hexagonal Shell Fortress Lock",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 18,
+                baseEnergyGain = 0,
+                multiplier = 1.54f,
+                shieldPercent = 0.24f,
+                stabilizesComponent = true,
+                description = "Retracts into its emerald tortoise carapace (+24% Shield, stabilizes stressed components, and repels impact).",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Twin Horn Cannon Bombardment",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.24f,
+                breaksGuard = true,
+                armorPiercePct = 0.20f,
+                description = "Unleashes a thunderous synchronized artillery salvo from Tor's twin lateral cannons and cranial horn laser!",
+            ),
+        ),
 
         // === 11 MEGAZORDS & RANK-100 COMBINATIONS (Strictly 4 Moves, All 3 Classifications, 120 EN Cap) ===
         megazord(
@@ -955,8 +1040,37 @@ object ZordCombatReworkCatalog {
         ),
     ).associateBy { it.zordId }
 
-    fun profileFor(zordId: String): ZordCombatProfile =
-        profiles[zordId] ?: profiles.getValue("zord_dino_megazord")
+    /**
+     * Tor the Shuttlezord Battle Mode (Carrier Megazord Form):
+     * Follows full Megazord combat rules (4 moves across Physical/Special/Defense/Finisher,
+     * all 3 Quick/Heavy/Guard classifications, and 120 EN cap), whereas base Carrier Mode
+     * follows standard 3-move Zord rules (80 EN cap).
+     */
+    private val torBattleModeProfile: ZordCombatProfile = megazord(
+        zordId = "zord_tor_shuttle",
+        physClass = ZordMoveClassification.HEAVY,
+        physName = "Warrior Claw & Tread Crush",
+        physMult = 1.28f,
+        physDesc = "Slams upright 3-clawed gauntlets and fortress treads into the target (+Energy by Clash).",
+        specClass = ZordMoveClassification.QUICK,
+        specName = "Shoulder Cannon Rapid Barrage",
+        specMult = 2.20f,
+        specDesc = "Fires high-velocity twin shoulder turrets and cranial horn laser to pierce armor and inflict Burn.",
+        defClass = ZordMoveClassification.GUARD,
+        defName = "Jade Carapace Docking Aegis",
+        defDesc = "Seals the upright hexagonal tortoise shell and Red Dragon docking bay (+24% Shield & cools systems).",
+        finClass = ZordMoveClassification.HEAVY,
+        finName = "Shuttle Defense Carrier Slam!",
+        finMult = 3.58f,
+        finDesc = "Channels maximum emerald-gold carrier reactor power into an earth-shattering fortress body slam!",
+    )
+
+    fun profileFor(zordId: String, formId: String? = null): ZordCombatProfile {
+        if (zordId == "zord_tor_shuttle" && (formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true))) {
+            return torBattleModeProfile
+        }
+        return profiles[zordId] ?: profiles.getValue("zord_dino_megazord")
+    }
 
     fun allProfiles(): List<ZordCombatProfile> = profiles.values.toList()
 }
@@ -1312,6 +1426,12 @@ object ZordComponentCatalog {
             comp("zord_ninjor_battle_mode", "flame_n_core", "Flame-N Temple Core", "Fury Reactor", "Crimson-backed golden Flame-N chest emblem channeling blazing temple power.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 62, 18, 8, 2),
             comp("zord_ninjor_battle_mode", "pauldron_tassets", "Gilded Samurai Pauldrons", "Battle Plating", "Oversized indigo-navy shoulder armor & flared samurai tassets deflecting blows.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 82, 10, 14, 0),
             comp("zord_ninjor_battle_mode", "colossal_katana", "Colossal Temple Katana", "Samurai Blade", "Giant beveled steel katana & golden tsuba engineered for Temple Fury strikes.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 32, 23, 5, 1),
+        ),
+        "zord_red_dragon_thunder" to listOf(
+            comp("zord_red_dragon_thunder", "dragon_horns", "Celestial Dragon Crest", "Optic & Flame", "Twin golden dragon horns and glowing visor sensors sharpening Dragon-Form strikes.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 44, 16, 6, 3),
+            comp("zord_red_dragon_thunder", "qi_furnace", "Thunder Qi Reactor", "Transform Core", "Ancient crimson-gold core fueling seamless Dragon-to-Warrior Mode shifts.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 60, 17, 8, 2),
+            comp("zord_red_dragon_thunder", "dragon_scales", "Articulated Dragon Scales", "Thunder Hull", "Segmented crimson and matte-black dragon plates folding into Warrior Mode armor.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 78, 10, 13, 1),
+            comp("zord_red_dragon_thunder", "power_staff", "Red Dragon Power Staff", "Warrior Weapon", "Twin-tipped crimson-gold martial staff wielded in Warrior Mode finishers.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 34, 21, 5, 2),
         ),
     )
 

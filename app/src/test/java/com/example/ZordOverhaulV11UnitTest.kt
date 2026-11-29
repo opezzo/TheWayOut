@@ -114,16 +114,28 @@ class ZordOverhaulV11UnitTest {
             "zord_turbo_wind_chaser",
             "zord_robo_racer",
             "zord_samurai_star",
+            "zord_tor_shuttle",
         )
         individualIds.forEach { id ->
             val p = ZordCombatReworkCatalog.profileFor(id)
-            assertFalse("$id must be Individual Zord", p.isMegazord)
+            assertFalse("$id must be Individual Zord in base form", p.isMegazord)
             assertEquals(80, p.maxEnergy)
             assertEquals("$id must have strictly 3 moves", 3, p.moves.size)
             assertEquals(0, p.moves[0].energyCost)
             assertTrue(p.moves[2].energyCost >= 36)
             assertEquals("$id must have strictly 2 of 3 classifications", 2, p.availableClassifications.size)
             assertFalse("$id missing reason should explain tactical specialization", p.missingClassificationReason.isNullOrBlank())
+        }
+
+        // Carrier Zords are classified as MEGAZORD in the collection; Tor's base Carrier Mode follows 3-move Zord rules while Battle Mode follows 4-move Megazord rules
+        assertEquals(com.example.model.ZordCollectionCategory.MEGAZORD, com.example.model.ZordCollectionCatalog.categoryFor("zord_tor_shuttle"))
+        val torBattle = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle")
+        assertTrue("Tor Battle Mode must follow Megazord rules", torBattle.isMegazord)
+        assertEquals(120, torBattle.maxEnergy)
+        assertEquals(3, torBattle.availableClassifications.size)
+        assertEquals(4, torBattle.moves.size)
+        MegazordActionCategory.entries.forEach { cat ->
+            assertTrue("Tor Battle Mode missing category $cat", torBattle.moves.any { it.megazordCategory == cat })
         }
 
         val megazordIds = listOf(

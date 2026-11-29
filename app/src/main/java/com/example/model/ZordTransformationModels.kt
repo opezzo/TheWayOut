@@ -145,6 +145,79 @@ object ZordTransformationCatalog {
                 ),
             ),
         ),
+        "zord_red_dragon_thunder" to TransformableZordSpec(
+            zordId = "zord_red_dragon_thunder",
+            defaultFormId = "dragon",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "dragon",
+                    displayName = "Red Dragon Thunder Zord (Dragon Form)",
+                    shortLabel = "DRAGON FORM",
+                    roleTag = "Celestial Flame Dragon",
+                    description = "Serpentine Eastern mechanical dragon excelling in aerial Speed, fiery Special Attack, and sweeping Dragon Breath.",
+                    accentColor = Color(0xFFDC2626),
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.10f,
+                        specialAttackPct = 0.10f,
+                        accuracyPct = 0.06f,
+                        defensePct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "robot",
+                    displayName = "Red Dragon Thunder Zord (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "Thunder Staff Martial Mech",
+                    description = "Transformed bipedal crimson warrior wielding its twin-tipped Power Staff for crushing Melee Attack and fortified Defense.",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.06f,
+                        attackPct = 0.12f,
+                        defensePct = 0.09f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
+        "zord_tor_shuttle" to TransformableZordSpec(
+            zordId = "zord_tor_shuttle",
+            defaultFormId = "carrier",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "carrier",
+                    displayName = "Tor the Shuttlezord (Carrier Mode)",
+                    shortLabel = "CARRIER MODE",
+                    roleTag = "Armored Shuttle Carrier",
+                    description = "Quadruped armored tortoise carrier with hexagonal jade carapace plating and twin horn cannons. Base Carrier Mode follows standard 3-move Zord combat rules (80 EN cap).",
+                    accentColor = Color(0xFF15803D),
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.08f,
+                        defensePct = 0.10f,
+                        rangedDefensePct = 0.08f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "battle",
+                    displayName = "Tor the Shuttlezord (Battle Mode)",
+                    shortLabel = "BATTLE MODE",
+                    roleTag = "Colossal Warrior Megazord",
+                    description = "Upright bipedal Carrier Megazord towering over the battlefield with shoulder turrets, central Red Dragon docking bay core, and full 4-move Megazord combat rules (120 EN cap).",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.12f,
+                        attackPct = 0.12f,
+                        specialAttackPct = 0.10f,
+                        defensePct = 0.10f,
+                        speedPct = -0.06f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
     )
 
     fun isTransformable(zordId: String): Boolean = zordId in specsByZordId

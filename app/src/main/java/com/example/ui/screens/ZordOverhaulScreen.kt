@@ -1210,7 +1210,12 @@ fun ZordOverhaulScreen(
                 item(key = "zord_abilities_panel") {
                     val rank = (selectedOwned?.level ?: 1L).toInt()
                     val passives = remember(selectedDef.id) { ZordMasteryCatalog.passivesFor(selectedDef.id) }
-                    val combatProfile = remember(selectedDef.id) { ZordCombatReworkCatalog.profileFor(selectedDef.id) }
+                    val activeForm = remember(selectedDef.id, selectedOwned?.selectedFormId) {
+                        ZordTransformationCatalog.activeFormFor(selectedDef.id, selectedOwned)
+                    }
+                    val combatProfile = remember(selectedDef.id, activeForm?.formId) {
+                        ZordCombatReworkCatalog.profileFor(selectedDef.id, activeForm?.formId)
+                    }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.testTag("zord_abilities_panel"),
@@ -1313,6 +1318,42 @@ fun ZordOverhaulScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextSecondary,
                                     )
+                                }
+                            }
+                        }
+
+                        com.example.model.ZordModeChangeCatalog.specFor(selectedDef.id)?.let { modeSpec ->
+                            Surface(
+                                color = modeSpec.primaryAuraColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.2.dp, modeSpec.secondaryAuraColor),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("zord_in_combat_mode_change_panel"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "⚡ IN-COMBAT MODE CHANGE (${modeSpec.baseFormName.uppercase()} ↔ ${modeSpec.alternateFormName.uppercase()})",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = modeSpec.secondaryAuraColor,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "Charges 0..100% during Zord combat (+15/turn, +30 Strike, +35 Signature, +20 Hit). Shifting forms is a free action that grants +${(modeSpec.instantBarrierPctMaxHp * 100).toInt()}% Max HP Shield & +${modeSpec.instantEnRestore} EN.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextPrimary,
+                                    )
+                                    modeSpec.alternateMoves.forEach { altMove ->
+                                        Text(
+                                            text = "• ${modeSpec.alternateFormName}: ${altMove.name} (${altMove.classification.label}, ${altMove.multiplier}x)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MorphinGold,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
                         }

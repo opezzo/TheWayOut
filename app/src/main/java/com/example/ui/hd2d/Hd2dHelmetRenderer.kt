@@ -174,16 +174,20 @@ fun Hd2dRangerHelmetArtwork(
             val sidePx = min(w, h) * gridScale
             val cell = (sidePx / 24f).coerceAtLeast(1f)
             val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.55f) else 0f
-            val approvedBitmap = approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
-            if (approvedSpec != null && approvedBitmap != null) {
+            val approvedBitmap = approvedSpec?.spriteDrawableRes?.let {
+                ApprovedRangerBitmapStore.loadDrawable(it)
+            }
+            if (approvedBitmap != null) {
+                val srcOffset = approvedSpec.helmetSrcOffset
+                val srcSize = approvedSpec.helmetSrcSize
                 drawApprovedPixelAsset(
                     bitmap = approvedBitmap,
                     centerX = w * 0.50f,
                     centerY = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
                     drawWidthPx = sidePx * 1.06f,
                     drawHeightPx = sidePx * 1.06f,
-                    srcOffset = approvedSpec.helmetSrcOffset,
-                    srcSize = approvedSpec.helmetSrcSize,
+                    srcOffset = srcOffset,
+                    srcSize = srcSize,
                     alpha = if (locked) 0.62f else 1f,
                     colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
                 )

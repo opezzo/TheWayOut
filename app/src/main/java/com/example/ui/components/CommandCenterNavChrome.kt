@@ -120,6 +120,7 @@ data class CommandNavItem(
     val icon: ImageVector,
     val selected: Boolean,
     val onClick: () -> Unit,
+    val compactLabel: String = label,
 )
 
 /**
@@ -1039,21 +1040,27 @@ fun CommandCenterBottomNavBar(
 
         val isDenseBar = items.size >= 6
         val isUltraDenseBar = items.size >= 7
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = if (isUltraDenseBar) 4.dp else if (isDenseBar) 5.dp else 8.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isUltraDenseBar) 3.dp else if (isDenseBar) 4.dp else 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            items.forEach { item ->
-                CommandConsoleNavKey(
-                    item = item,
-                    dense = isDenseBar,
-                    ultraDense = isUltraDenseBar,
-                    modifier = Modifier.weight(1f),
-                )
+            val useCompactLabels = maxWidth < 430.dp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (isUltraDenseBar) 3.dp else if (isDenseBar) 4.dp else 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { item ->
+                    CommandConsoleNavKey(
+                        item = item,
+                        dense = isDenseBar,
+                        ultraDense = isUltraDenseBar,
+                        useCompactLabel = useCompactLabels,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -1121,6 +1128,7 @@ private fun CommandConsoleNavKey(
     item: CommandNavItem,
     dense: Boolean = false,
     ultraDense: Boolean = false,
+    useCompactLabel: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val containerColor by animateColorAsState(
@@ -1187,8 +1195,9 @@ private fun CommandConsoleNavKey(
                 tint = contentTint,
                 modifier = Modifier.size(if (ultraDense) 18.dp else if (dense) 19.dp else 20.dp),
             )
+            val displayLabel = if (useCompactLabel) item.compactLabel else item.label
             Text(
-                text = item.label.uppercase(),
+                text = displayLabel.uppercase(),
                 fontFamily = PixelifySansFamily,
                 fontSize = if (ultraDense) 8.sp else if (dense) 8.5.sp else 9.5.sp,
                 fontWeight = if (item.selected) FontWeight.Bold else FontWeight.SemiBold,

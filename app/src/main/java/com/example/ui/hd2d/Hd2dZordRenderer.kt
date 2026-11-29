@@ -83,7 +83,14 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     "zord_turbo_wind_chaser",
     -> ZordVisualForm.VEHICLE
 
-    "zord_dragonzord" -> ZordVisualForm.DINOSAUR
+    "zord_dragonzord",
+    -> ZordVisualForm.DINOSAUR
+
+    "zord_tor_shuttle" -> if (formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true)) {
+        ZordVisualForm.COMBINED_MEGAZORD
+    } else {
+        ZordVisualForm.DINOSAUR
+    }
 
     "zord_robo_racer" -> if (formId.equals("cruiser", ignoreCase = true)) {
         ZordVisualForm.VEHICLE
@@ -95,6 +102,12 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
         ZordVisualForm.HUMANOID_MECHA
     } else {
         ZordVisualForm.VEHICLE
+    }
+
+    "zord_red_dragon_thunder" -> if (formId.equals("robot", ignoreCase = true)) {
+        ZordVisualForm.HUMANOID_MECHA
+    } else {
+        ZordVisualForm.DINOSAUR
     }
 
     "zord_dino_megazord",
@@ -220,8 +233,12 @@ fun DrawScope.drawHd2dZordSprite(
                 flipHorizontal = flipHorizontal,
             )
         }
-    } else if (approvedZordSpec != null && approvedZordBitmap != null) {
-        val rule = approvedZordSpec.scaleRule
+    } else if (approvedZordBitmap != null) {
+        val rule = approvedZordSpec?.scaleRule ?: ZordScaleRule(
+            baseReferenceSpanPx = 148f,
+            displayScaleMultiplier = 1.06f,
+            verticalAnchorOffsetFactor = -0.02f,
+        )
         val bobPx = sin(idleWave * PI).toFloat() * 3f * s
         val lungePx = if (isAttacking) 12f * s else 0f
         val drawSize = rule.baseReferenceSpanPx * s * rule.displayScaleMultiplier
@@ -273,6 +290,7 @@ fun DrawScope.drawHd2dZordSprite(
 
             // --- DINOSAUR & SPECIALIZED TRANSFORMABLE ZORDS ---
             "zord_dragonzord" -> drawDragonzordSprite(c, isHit, isAttacking, idleWave, s)
+            "zord_tor_shuttle" -> drawTorShuttleZord(c, isHit, isAttacking, idleWave, s, formId)
             "zord_robo_racer" -> if (formId.equals("cruiser", ignoreCase = true)) {
                 drawRoboRacerCruiserForm(c, isHit, isAttacking, idleWave, s)
             } else {
@@ -1171,6 +1189,209 @@ private fun DrawScope.drawTurboWindChaserZord(
     // White Racing Wheels
     drawTurboWheel(Offset(center.x - 38f * s + drive, center.y + 22f * s), 16f * s, pearl, isHit, idleWave)
     drawTurboWheel(Offset(center.x + 40f * s + drive, center.y + 22f * s), 16f * s, pearl, isHit, idleWave)
+}
+
+private fun DrawScope.drawTorShuttleZord(
+    center: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+    formId: String = "",
+) {
+    val isBattleMode = formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true)
+    val lunge = if (isAttacking) 10f * s else 0f
+    val bob = sin(idleWave * 2.0 * PI).toFloat() * 1.6f * s
+    val emerald = if (isHit) Color.White else Color(0xFF15803D)
+    val darkEmerald = if (isHit) Color.White else Color(0xFF064E3B)
+    val gold = if (isHit) Color.White else MorphinGold
+    val gunmetal = if (isHit) Color.White else Color(0xFF1E293B)
+    val crimson = if (isHit) Color.White else RangerCrimson
+    val ink = if (isHit) Color.White else Color(0xFF0A0D12)
+
+    if (isBattleMode) {
+        // Upright Tor Battle Mode (Colossal Carrier Megazord Form based on mmpr-zd-tor1 reference)
+        // Heavy Armored Carrier Feet
+        drawRoundRect(
+            color = gunmetal,
+            topLeft = Offset(center.x - 42f * s + lunge, center.y + 22f * s),
+            size = Size(34f * s, 26f * s),
+            cornerRadius = CornerRadius(6f * s, 6f * s),
+        )
+        drawRoundRect(
+            color = gunmetal,
+            topLeft = Offset(center.x + 8f * s + lunge, center.y + 22f * s),
+            size = Size(34f * s, 26f * s),
+            cornerRadius = CornerRadius(6f * s, 6f * s),
+        )
+        drawRect(color = gold, topLeft = Offset(center.x - 38f * s + lunge, center.y + 24f * s), size = Size(26f * s, 5f * s))
+        drawRect(color = gold, topLeft = Offset(center.x + 12f * s + lunge, center.y + 24f * s), size = Size(26f * s, 5f * s))
+
+        // Massive Upright Hexagonal Tortoise Carapace Torso
+        drawRoundRect(
+            color = darkEmerald,
+            topLeft = Offset(center.x - 50f * s + lunge, center.y - 42f * s + bob),
+            size = Size(100f * s, 68f * s),
+            cornerRadius = CornerRadius(14f * s, 14f * s),
+        )
+        drawRoundRect(
+            color = gold,
+            topLeft = Offset(center.x - 50f * s + lunge, center.y - 42f * s + bob),
+            size = Size(100f * s, 68f * s),
+            cornerRadius = CornerRadius(14f * s, 14f * s),
+            style = Stroke(width = 3.5f * s),
+        )
+
+        // Chest Hexagonal Honeycomb Shell Plates (matching mmpr-zd-tor1 reference grid)
+        // Central Hexagon with Red Ruby Core Gem
+        drawCircle(
+            color = gold,
+            radius = 16f * s,
+            center = Offset(center.x + lunge, center.y - 6f * s + bob),
+        )
+        drawCircle(
+            color = crimson,
+            radius = 10f * s,
+            center = Offset(center.x + lunge, center.y - 6f * s + bob),
+        )
+        drawCircle(
+            color = Color.White,
+            radius = 3.5f * s,
+            center = Offset(center.x - 3f * s + lunge, center.y - 8f * s + bob),
+        )
+
+        // Surrounding Hexagonal Carapace Panels (Top, Bottom, Left, Right, Diagonals)
+        val hexOffsets = listOf(
+            Offset(0f, -24f),  // Top
+            Offset(0f, 16f),   // Bottom
+            Offset(-28f, -6f), // Left
+            Offset(28f, -6f),  // Right
+            Offset(-22f, -22f),// Top-Left
+            Offset(22f, -22f), // Top-Right
+            Offset(-22f, 10f), // Bottom-Left
+            Offset(22f, 10f),  // Bottom-Right
+        )
+        hexOffsets.forEach { hOff ->
+            drawRoundRect(
+                color = emerald,
+                topLeft = Offset(center.x + hOff.x * s + lunge - 11f * s, center.y + hOff.y * s + bob - 9f * s),
+                size = Size(22f * s, 18f * s),
+                cornerRadius = CornerRadius(6f * s, 6f * s),
+            )
+            drawRoundRect(
+                color = gold,
+                topLeft = Offset(center.x + hOff.x * s + lunge - 11f * s, center.y + hOff.y * s + bob - 9f * s),
+                size = Size(22f * s, 18f * s),
+                cornerRadius = CornerRadius(6f * s, 6f * s),
+                style = Stroke(width = 1.8f * s),
+            )
+        }
+
+        // Side Shoulder Wheel / Cannon Pods
+        drawCircle(color = gunmetal, radius = 16f * s, center = Offset(center.x - 56f * s + lunge, center.y - 18f * s + bob))
+        drawCircle(color = gold, radius = 13f * s, center = Offset(center.x - 56f * s + lunge, center.y - 18f * s + bob), style = Stroke(width = 2.5f * s))
+        drawCircle(color = gunmetal, radius = 16f * s, center = Offset(center.x + 56f * s + lunge, center.y - 18f * s + bob))
+        drawCircle(color = gold, radius = 13f * s, center = Offset(center.x + 56f * s + lunge, center.y - 18f * s + bob), style = Stroke(width = 2.5f * s))
+
+        // Warrior Helmet & Central Horn
+        drawRoundRect(
+            color = darkEmerald,
+            topLeft = Offset(center.x - 20f * s + lunge, center.y - 62f * s + bob),
+            size = Size(40f * s, 22f * s),
+            cornerRadius = CornerRadius(5f * s, 5f * s),
+        )
+        drawRoundRect(
+            color = gold,
+            topLeft = Offset(center.x - 20f * s + lunge, center.y - 62f * s + bob),
+            size = Size(40f * s, 22f * s),
+            cornerRadius = CornerRadius(5f * s, 5f * s),
+            style = Stroke(width = 2f * s),
+        )
+        // Red Visor
+        drawRoundRect(
+            color = crimson,
+            topLeft = Offset(center.x - 14f * s + lunge, center.y - 54f * s + bob),
+            size = Size(28f * s, 6f * s),
+            cornerRadius = CornerRadius(2f * s, 2f * s),
+        )
+        // Central Golden Helmet Horn / Crest
+        val helmetHorn = Path().apply {
+            moveTo(center.x - 4f * s + lunge, center.y - 62f * s + bob)
+            lineTo(center.x + lunge, center.y - 74f * s + bob)
+            lineTo(center.x + 4f * s + lunge, center.y - 62f * s + bob)
+            close()
+        }
+        drawPath(helmetHorn, color = gold)
+        return
+    }
+
+    // Heavy clawed limbs
+    drawRoundRect(
+        color = gunmetal,
+        topLeft = Offset(center.x - 58f * s + lunge, center.y + 12f * s),
+        size = Size(26f * s, 26f * s),
+        cornerRadius = CornerRadius(6f * s, 6f * s),
+    )
+    drawRoundRect(
+        color = gunmetal,
+        topLeft = Offset(center.x + 28f * s + lunge, center.y + 12f * s),
+        size = Size(26f * s, 26f * s),
+        cornerRadius = CornerRadius(6f * s, 6f * s),
+    )
+
+    // Twin Horn Cannons protruding from upper carapace
+    drawRoundRect(
+        color = ink,
+        topLeft = Offset(center.x - 16f * s + lunge, center.y - 54f * s + bob),
+        size = Size(44f * s, 10f * s),
+        cornerRadius = CornerRadius(3f * s, 3f * s),
+    )
+    drawRect(
+        color = gold,
+        topLeft = Offset(center.x + 20f * s + lunge, center.y - 54f * s + bob),
+        size = Size(8f * s, 10f * s),
+    )
+
+    // Massive Emerald Domed Tortoise Carapace with Gold Rim & Crimson Core Gem
+    drawOval(
+        color = darkEmerald,
+        topLeft = Offset(center.x - 66f * s + lunge, center.y - 44f * s + bob),
+        size = Size(124f * s, 72f * s),
+    )
+    drawOval(
+        color = emerald,
+        topLeft = Offset(center.x - 60f * s + lunge, center.y - 40f * s + bob),
+        size = Size(112f * s, 62f * s),
+    )
+    drawOval(
+        color = gold,
+        topLeft = Offset(center.x - 64f * s + lunge, center.y - 42f * s + bob),
+        size = Size(120f * s, 68f * s),
+        style = Stroke(width = 3.5f * s),
+    )
+    drawCircle(
+        color = gold,
+        radius = 16f * s,
+        center = Offset(center.x - 4f * s + lunge, center.y - 10f * s + bob),
+    )
+    drawCircle(
+        color = crimson,
+        radius = 10f * s,
+        center = Offset(center.x - 4f * s + lunge, center.y - 10f * s + bob),
+    )
+
+    // Robotic Tortoise Head & Crimson Optics
+    drawRoundRect(
+        color = emerald,
+        topLeft = Offset(center.x + 48f * s + lunge, center.y - 14f * s + bob),
+        size = Size(28f * s, 22f * s),
+        cornerRadius = CornerRadius(6f * s, 6f * s),
+    )
+    drawRect(
+        color = crimson,
+        topLeft = Offset(center.x + 62f * s + lunge, center.y - 9f * s + bob),
+        size = Size(10f * s, 6f * s),
+    )
 }
 
 // ============================================================================================

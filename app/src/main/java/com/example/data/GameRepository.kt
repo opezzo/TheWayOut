@@ -12,11 +12,13 @@ import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.DailyMissionCatalog
 import com.example.model.DailyMissionCategory
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionCatalog
 import com.example.model.ExpeditionCompletionReport
 import com.example.model.ExpeditionDifficulty
 import com.example.model.ExpeditionEngine
 import com.example.model.ExpeditionGrade
+import com.example.model.PerformanceRatingConfig
 import com.example.model.ExpeditionPassCatalog
 import com.example.model.ExpeditionShopCatalog
 import com.example.model.AuricConquerorRules
@@ -507,6 +509,7 @@ class GameRepository(
                 "completedMasterChallengeIds" to emptyList<String>(),
                 "activeMasterFocusNodes" to emptyMap<String, String>(),
                 "claimedMasterRewardIds" to emptyList<String>(),
+                "claimedBattlizerSelections" to emptyMap<String, String>(),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
@@ -729,6 +732,9 @@ class GameRepository(
         materialXDelta: Int,
         materialYDelta: Int,
         materialZDelta: Int,
+        performanceScore: Int,
+        protectedAllyHpPct: Float?,
+        usedModeChange: Boolean,
     ): Result<String?> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val userRef = db.collection("users").document(uid)
@@ -765,12 +771,21 @@ class GameRepository(
             var bonusCoins = 0
             var bonusCrystals = 0
             var bonusCores = 0
+            var bonusKeys = 0
             var bonusShards = 0
             var masteryMessage: String? = null
             var updatedMissionStars: Map<String, Long>? = null
             var updatedDifficultyClears: List<String>? = null
+            var updatedActivityBestStars: Map<String, Long>? = null
+            var updatedActivityBestScores: Map<String, Long>? = null
+            var updatedClaimedStarMilestones: List<String>? = null
+            var updatedCompletedActs: List<String>? = null
+            var updatedClaimedActRewards: List<String>? = null
+            var updatedCompletedActChallenges: List<String>? = null
+            var actUnlockRangerId: String? = null
 
             if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
+                val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
                 val clampedStars = starsEarned.coerceIn(1, 3).toLong()
                 val prevStars = profile.missionStars[missionId] ?: 0L
                 val bestStars = max(prevStars, clampedStars)
@@ -778,7 +793,34 @@ class GameRepository(
                 nextMap[missionId] = bestStars
                 updatedMissionStars = nextMap
 
-                if (bestStars >= 3L && prevStars < 3L) {
+                val fiveStarValue = starsEarned.coerceIn(1, PerformanceRatingConfig.MAX_STARS).toLong()
+                val recordKey = PerformanceRatingConfig.storyRecordKey(missionId, storyDifficulty)
+                val prevBestFiveStars = profile.activityBestStars[recordKey] ?: 0L
+                val nextBestFiveStars = max(prevBestFiveStars, fiveStarValue)
+                updatedActivityBestStars = profile.activityBestStars + (recordKey to nextBestFiveStars)
+
+                if (performanceScore > 0) {
+                    val prevBestScore = profile.activityBestScores[recordKey] ?: 0L
+                    val nextBestScore = max(prevBestScore, performanceScore.coerceIn(0, PerformanceRatingConfig.MAX_SCORE).toLong())
+                    updatedActivityBestScores = profile.activityBestScores + (recordKey to nextBestScore)
+                }
+
+                if (isEarthPrimeMission) {
+                    val nextMilestones = profile.claimedStarMilestones.toMutableList()
+                    PerformanceRatingConfig.missionStarMilestones.forEach { ms ->
+                        val msKey = PerformanceRatingConfig.starMilestoneClaimKey(missionId, storyDifficulty, ms.milestoneStars)
+                        if (nextBestFiveStars >= ms.milestoneStars.toLong() && msKey !in nextMilestones) {
+                            nextMilestones += msKey
+                            bonusCoins += ms.powerCoins
+                            bonusCrystals += ms.morphinCrystals
+                            bonusCores += ms.upgradeCores
+                        }
+                    }
+                    updatedClaimedStarMilestones = nextMilestones.distinct()
+                    if (missionId == EarthPrimeCampaignCatalog.ACT_1_M6 && (protectedAllyHpPct ?: 0f) >= 0.75f) {
+                        updatedCompletedActChallenges = (profile.completedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT1_PROTECT_PERFECT).distinct()
+                    }
+                } else if (bestStars >= 3L && prevStars < 3L) {
                     val campaignMission = CampaignCatalog.findMissionById(missionId)
                     if (campaignMission != null) {
                         bonusCoins += campaignMission.firstThreeStarCoins
@@ -796,6 +838,7 @@ class GameRepository(
                     if (storyDifficulty != StoryDifficulty.NORMAL) {
                         val campMission = CampaignCatalog.findMissionById(missionId)?.toMissionDef()
                             ?: GameCatalog.missions.firstOrNull { it.id == missionId }
+                            ?: EarthPrimeCampaignCatalog.missionById(missionId)?.toMissionDef()
                         if (campMission != null) {
                             val preview = StoryDifficultyEngine.previewRewards(
                                 baseMission = campMission,
@@ -810,6 +853,26 @@ class GameRepository(
                         }
                     }
                 }
+
+                val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
+                if (actMission != null && actMission.isActFinale) {
+                    val actDef = EarthPrimeCampaignCatalog.actById(actMission.actId)
+                    if (actDef != null) {
+                        val alreadyCompletedAct = actDef.id in profile.completedCampaignActs
+                        updatedCompletedActs = (profile.completedCampaignActs + actDef.id).distinct()
+                        if (!alreadyCompletedAct && actDef.id !in profile.claimedActCompletionRewards) {
+                            updatedClaimedActRewards = (profile.claimedActCompletionRewards + actDef.id).distinct()
+                            val pkg = actDef.completionPackage
+                            bonusCoins += pkg.powerCoins
+                            bonusCrystals += pkg.morphinCrystals
+                            bonusKeys += pkg.supplyKeys
+                            bonusCores += pkg.upgradeCores
+                            actUnlockRangerId = pkg.permanentRangerId
+                            val actBanner = "${actDef.actNumeral} COMPLETE! Permanent Dairanger Red, Unrestricted Replay & Red Dragon Thunder Zord Event unlocked!"
+                            masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
+                        }
+                    }
+                }
             }
 
             val totalShards = effShards + bonusShards
@@ -819,7 +882,7 @@ class GameRepository(
                 "xp" to remainingXp,
                 "powerCoins" to max(0L, profile.powerCoins + effCoins + bonusCoins),
                 "morphinCrystals" to max(0L, profile.morphinCrystals + effCrystals + bonusCrystals),
-                "supplyKeys" to max(0L, profile.supplyKeys + effKeys),
+                "supplyKeys" to max(0L, profile.supplyKeys + effKeys + bonusKeys),
                 "zordAlloys" to max(0L, profile.zordAlloys + effAlloys),
                 "upgradeCores" to max(0L, profile.upgradeCores + effCores + bonusCores),
                 "gridCreds" to max(0L, profile.gridCreds + effGridCreds),
@@ -854,6 +917,24 @@ class GameRepository(
             }
             if (updatedDifficultyClears != null) {
                 userUpdates["missionDifficultyClears"] = updatedDifficultyClears
+            }
+            if (updatedActivityBestStars != null) {
+                userUpdates["activityBestStars"] = updatedActivityBestStars
+            }
+            if (updatedActivityBestScores != null) {
+                userUpdates["activityBestScores"] = updatedActivityBestScores
+            }
+            if (updatedClaimedStarMilestones != null) {
+                userUpdates["claimedStarMilestones"] = updatedClaimedStarMilestones
+            }
+            if (updatedCompletedActs != null) {
+                userUpdates["completedCampaignActs"] = updatedCompletedActs
+            }
+            if (updatedClaimedActRewards != null) {
+                userUpdates["claimedActCompletionRewards"] = updatedClaimedActRewards
+            }
+            if (updatedCompletedActChallenges != null) {
+                userUpdates["completedActChallenges"] = updatedCompletedActChallenges
             }
             if (isBattleVictory && isDailyFarm && !missionId.isNullOrBlank()) {
                 val baseRuns = if (profile.dailyResetKey == todayKey) {
@@ -1121,6 +1202,41 @@ class GameRepository(
                         unlockBanner
                     } else {
                         "$unlockBanner • $masteryMessage"
+                    }
+                }
+            }
+
+            if (!actUnlockRangerId.isNullOrBlank()) {
+                val actRangerRef = userRef.collection("rangers").document(actUnlockRangerId)
+                val actRangerSnap = actRangerRef.get().await()
+                val alreadyUnlocked = actRangerSnap.exists() && (actRangerSnap.getBoolean("unlocked") == true)
+                if (!alreadyUnlocked) {
+                    if (actRangerSnap.exists()) {
+                        batch.update(
+                            actRangerRef,
+                            mapOf(
+                                "unlocked" to true,
+                                "level" to max(actRangerSnap.getLong("level") ?: 1L, 1L),
+                                "stars" to max(actRangerSnap.getLong("stars") ?: 1L, 1L),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            actRangerRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to actUnlockRangerId,
+                                "unlocked" to true,
+                                "shards" to 0L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
                     }
                 }
             }
@@ -2792,7 +2908,7 @@ class GameRepository(
             batch.update(
                 userRef,
                 mapOf(
-                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(750),
+                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(2500),
                     "powerCoins" to profile.powerCoins + rankDef.powerCoins,
                     "morphinCrystals" to profile.morphinCrystals + rankDef.morphinCrystals,
                     "supplyKeys" to profile.supplyKeys + rankDef.supplyKeys,
@@ -2875,7 +2991,7 @@ class GameRepository(
         val status = BattlePassCatalog.prestigeStatus(trackXp, profile.claimedPassTiers, trackId)
         val nextRank = status.nextClaimableRank
             ?: return Result.failure(IllegalStateException("Earn more Standing beyond Rank ${BattlePassCatalog.MAX_BASE_RANK} to unlock Prestige Grid Creds!"))
-        if (profile.claimedPassTiers.size >= 750) {
+        if (profile.claimedPassTiers.size >= 2500) {
             return Result.failure(IllegalStateException("Max season Prestige ranks claimed!"))
         }
         val key = trackId.prestigeClaimKey(nextRank)
@@ -2883,7 +2999,7 @@ class GameRepository(
         return try {
             userRef.update(
                 mapOf(
-                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(750),
+                    "claimedPassTiers" to (profile.claimedPassTiers + key).take(2500),
                     "gridCreds" to profile.gridCreds + status.credRewardPerRank,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
@@ -2902,7 +3018,7 @@ class GameRepository(
         trackId: SeasonPassTrackId,
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        val remainingCap = (750 - profile.claimedPassTiers.size).coerceAtLeast(0)
+        val remainingCap = (2500 - profile.claimedPassTiers.size).coerceAtLeast(0)
         if (remainingCap <= 0) {
             return Result.failure(IllegalStateException("Max season pass claim entries reached!"))
         }
@@ -2975,7 +3091,7 @@ class GameRepository(
             batch.update(
                 userRef,
                 mapOf(
-                    "claimedPassTiers" to (profile.claimedPassTiers + addedKeys).distinct().take(750),
+                    "claimedPassTiers" to (profile.claimedPassTiers + addedKeys).distinct().take(2500),
                     "powerCoins" to profile.powerCoins + coinsDelta,
                     "morphinCrystals" to profile.morphinCrystals + crystalsDelta,
                     "supplyKeys" to profile.supplyKeys + keysDelta,
@@ -3057,6 +3173,45 @@ class GameRepository(
                 if (unlockedRangerTitle != null) add("Unlocked $unlockedRangerTitle!")
             }
             Result.success("Claimed All (${trackId.shortLabel}): ${parts.joinToString(" • ")}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimSeasonPassBattlizerSelection(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+        battlizerId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val selectionDef = com.example.model.ColorSeasonPassCatalog.battlizerSelectionFor(trackId)
+            ?: return Result.failure(IllegalArgumentException("This pass does not have a Battlizer Selection reward."))
+        if (!com.example.model.ColorSeasonPassCatalog.isSelectionUnlocked(profile, trackId)) {
+            return Result.failure(IllegalStateException("Reach Rank ${selectionDef.requiredRank} on ${trackId.title} to unlock the Battlizer Selection!"))
+        }
+        if (profile.claimedBattlizerSelections.containsKey(trackId.id)) {
+            return Result.failure(IllegalStateException("Battlizer Selection for ${trackId.title} has already been claimed."))
+        }
+        val chosenSlot = selectionDef.implementedSlots.find { it.battlizerId == battlizerId }
+            ?: return Result.failure(IllegalStateException("This Battlizer slot is reserved for a future release and cannot be claimed yet."))
+
+        val userRef = db.collection("users").document(uid)
+        val nextSelections = profile.claimedBattlizerSelections.toMutableMap().apply {
+            put(trackId.id, chosenSlot.battlizerId)
+        }
+        val nextSuits = (profile.unlockedSuitIds + chosenSlot.battlizerId).distinct().take(200)
+        return try {
+            userRef.update(
+                mapOf(
+                    "claimedBattlizerSelections" to nextSelections,
+                    "unlockedSuitIds" to nextSuits,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("Unlocked ${chosenSlot.title} exclusively from ${trackId.title}!")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -3383,7 +3538,17 @@ class GameRepository(
                 "totalBattlesWon" to profile.totalBattlesWon + 1L,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            userUpdates.putAll(buildActivePassXpUpdates(profile, rewards.passXp))
+            val activePassUpdates = buildActivePassXpUpdates(profile, rewards.passXp).toMutableMap()
+            val towerPassTrack = BattlePassCatalog.battlePassForTower(towerId)
+            if (towerPassTrack != null && BattlePassCatalog.activeTrack(profile) != towerPassTrack) {
+                @Suppress("UNCHECKED_CAST")
+                val existingMap = (activePassUpdates["passXpByTrack"] as? Map<String, Long>)
+                    ?.toMutableMap() ?: profile.passXpByTrack.toMutableMap()
+                val prevTowerXp = BattlePassCatalog.xpForTrack(profile, towerPassTrack)
+                existingMap[towerPassTrack.id] = (prevTowerXp + rewards.passXp.toLong()).coerceAtLeast(0L)
+                activePassUpdates["passXpByTrack"] = existingMap
+            }
+            userUpdates.putAll(activePassUpdates)
             val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
                 (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
             com.example.model.TerraVentureCatalog.applyMasterXp(profile, towerMasterXp)?.let { mOut ->
@@ -4144,16 +4309,22 @@ class GameRepository(
             if (deployment.zordId.isNotBlank()) {
                 this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] = (this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade in setOf(ExpeditionGrade.S, ExpeditionGrade.A, ExpeditionGrade.B)) {
+            if (preview.projectedStars >= 3) {
                 this[ExpeditionCatalog.STAT_GRADE_B_PLUS] = (this[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade == ExpeditionGrade.S) {
+            if (preview.projectedStars >= 5) {
                 this[ExpeditionCatalog.STAT_GRADE_S] = (this[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
             }
             if (def.isFeaturedSeason) {
                 this[ExpeditionCatalog.STAT_TURBO_COMPLETED] = (this[ExpeditionCatalog.STAT_TURBO_COMPLETED] ?: 0L) + 1L
             }
         }
+        val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
+        val prevBestStars = (profile.expeditionBestStars[expRecordKey] ?: 0L).toInt()
+        val nextBestStars = profile.expeditionBestStars + (expRecordKey to max(prevBestStars.toLong(), preview.projectedStars.toLong()))
+        val prevBestScore = profile.expeditionBestScores[expRecordKey] ?: 0L
+        val nextBestScores = profile.expeditionBestScores + (expRecordKey to max(prevBestScore, preview.projectedScore.toLong()))
+
         val nextColorGems = profile.colorGems.toMutableMap()
         val crystalKey = preview.colorCrystalColor.crystalKey(GemTier.SMALL)
         nextColorGems[crystalKey] = (nextColorGems[crystalKey] ?: 0L) + preview.colorCrystalAmount.toLong()
@@ -4179,6 +4350,8 @@ class GameRepository(
                     "completedExpeditionCounts" to nextCounts,
                     "expeditionPassXp" to nextPassXp,
                     "expeditionStats" to nextStats,
+                    "expeditionBestStars" to nextBestStars,
+                    "expeditionBestScores" to nextBestScores,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             )
@@ -4239,6 +4412,11 @@ class GameRepository(
                     expeditionId = def.id,
                     expeditionTitle = def.title,
                     difficulty = difficulty,
+                    starsEarned = preview.projectedStars,
+                    performanceScore = preview.projectedScore,
+                    previousBestStars = prevBestStars,
+                    isNewStarRecord = preview.projectedStars > prevBestStars,
+                    performanceBreakdown = preview.performanceBreakdown,
                     grade = preview.projectedGrade,
                     partnershipActivated = preview.partnership.isActive,
                     partnershipName = preview.partnership.definition?.passiveName?.takeIf { preview.partnership.isActive },
@@ -4286,6 +4464,8 @@ class GameRepository(
         val nextActive = profile.activeExpeditions.toMutableMap()
         val nextCounts = profile.completedExpeditionCounts.toMutableMap()
         val nextStats = profile.expeditionStats.toMutableMap()
+        val nextBestStars = profile.expeditionBestStars.toMutableMap()
+        val nextBestScores = profile.expeditionBestScores.toMutableMap()
         val firstClearRangerIds = mutableListOf<String>()
         var claimedCount = 0
 
@@ -4316,17 +4496,22 @@ class GameRepository(
             val prevCount = nextCounts[def.id] ?: 0L
             nextCounts[def.id] = prevCount + 1L
             nextActive.remove(def.id)
+
+            val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
+            nextBestStars[expRecordKey] = max(nextBestStars[expRecordKey] ?: 0L, preview.projectedStars.toLong())
+            nextBestScores[expRecordKey] = max(nextBestScores[expRecordKey] ?: 0L, preview.projectedScore.toLong())
+
             nextStats[ExpeditionCatalog.STAT_TOTAL_COMPLETED] =
                 (nextStats[ExpeditionCatalog.STAT_TOTAL_COMPLETED] ?: 0L) + 1L
             if (deployment.zordId.isNotBlank()) {
                 nextStats[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] =
                     (nextStats[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade in setOf(ExpeditionGrade.S, ExpeditionGrade.A, ExpeditionGrade.B)) {
+            if (preview.projectedStars >= 3) {
                 nextStats[ExpeditionCatalog.STAT_GRADE_B_PLUS] =
                     (nextStats[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
             }
-            if (preview.projectedGrade == ExpeditionGrade.S) {
+            if (preview.projectedStars >= 5) {
                 nextStats[ExpeditionCatalog.STAT_GRADE_S] =
                     (nextStats[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
             }
@@ -4359,6 +4544,8 @@ class GameRepository(
                     "completedExpeditionCounts" to nextCounts,
                     "expeditionPassXp" to profile.expeditionPassXp + totalPassXp,
                     "expeditionStats" to nextStats,
+                    "expeditionBestStars" to nextBestStars,
+                    "expeditionBestScores" to nextBestScores,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             )
@@ -5628,6 +5815,117 @@ class GameRepository(
             batch.update(userRef, profileUpdates)
             batch.commit().await()
             Result.success("Claimed ${reward.title}!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimActMilestone(
+        profile: PlayerProfile,
+        actId: String,
+        milestoneId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Campaign Act: $actId"))
+        val milestone = act.milestones.find { it.id == milestoneId }
+            ?: return Result.failure(IllegalArgumentException("Unknown Act Milestone: $milestoneId"))
+        if (milestoneId in profile.claimedActMilestones) {
+            return Result.failure(IllegalStateException("Milestone already claimed."))
+        }
+        val earnedStars = EarthPrimeCampaignCatalog.earnedStarsForAct(profile, actId)
+        val required = milestone.requiredStarsFor(act.maxStars)
+        if (earnedStars < required) {
+            return Result.failure(IllegalStateException("Need $required★ in ${act.actNumeral} to claim ${milestone.title} (currently $earnedStars★)."))
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "powerCoins" to (profile.powerCoins + milestone.rewardCoins.toLong()),
+                    "morphinCrystals" to (profile.morphinCrystals + milestone.rewardCrystals.toLong()),
+                    "supplyKeys" to (profile.supplyKeys + milestone.rewardSupplyKeys.toLong()),
+                    "zordAlloys" to (profile.zordAlloys + milestone.rewardZordAlloys.toLong()),
+                    "claimedActMilestones" to (profile.claimedActMilestones + milestoneId).distinct(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("Claimed ${milestone.title}: +${milestone.rewardCoins} Coins • +${milestone.rewardCrystals} Crystals • +${milestone.rewardSupplyKeys} Keys • +${milestone.rewardZordAlloys} Alloys!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimActChallenge(
+        profile: PlayerProfile,
+        actId: String,
+        challengeId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Campaign Act: $actId"))
+        val challenge = act.challenges.find { it.id == challengeId }
+            ?: return Result.failure(IllegalArgumentException("Unknown Act Challenge: $challengeId"))
+        if (challengeId in profile.claimedActChallenges) {
+            return Result.failure(IllegalStateException("Challenge reward already claimed."))
+        }
+        if (!challenge.isCompleted(profile)) {
+            return Result.failure(IllegalStateException("Complete '${challenge.title}' before claiming its reward."))
+        }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "powerCoins" to (profile.powerCoins + challenge.rewardCoins.toLong()),
+                    "morphinCrystals" to (profile.morphinCrystals + challenge.rewardCrystals.toLong()),
+                    "upgradeCores" to (profile.upgradeCores + challenge.rewardCores.toLong()),
+                    "completedActChallenges" to (profile.completedActChallenges + challengeId).distinct(),
+                    "claimedActChallenges" to (profile.claimedActChallenges + challengeId).distinct(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("Claimed ${challenge.title}: +${challenge.rewardCoins} Coins • +${challenge.rewardCrystals} Crystals • +${challenge.rewardCores} Cores!")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimActMastery(
+        profile: PlayerProfile,
+        actId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val act = EarthPrimeCampaignCatalog.actById(actId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Campaign Act: $actId"))
+        if (actId in profile.claimedActMasteryRewards) {
+            return Result.failure(IllegalStateException("${act.actNumeral} Mastery already claimed."))
+        }
+        val snapshot = EarthPrimeCampaignCatalog.evaluateActProgress(profile, actId)
+        if (!snapshot.masteryUnlocked) {
+            return Result.failure(IllegalStateException("Reach ${act.mastery.requiredStarPercent}% Stars and ${act.mastery.requiredCompletedChallenges} Challenges in ${act.actNumeral} first."))
+        }
+        val m = act.mastery
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "powerCoins" to (profile.powerCoins + m.rewardCoins.toLong()),
+                    "morphinCrystals" to (profile.morphinCrystals + m.rewardCrystals.toLong()),
+                    "supplyKeys" to (profile.supplyKeys + m.rewardSupplyKeys.toLong()),
+                    "claimedActMasteryRewards" to (profile.claimedActMasteryRewards + actId).distinct(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success("Claimed ${m.title}: +${m.rewardCoins} Coins • +${m.rewardCrystals} Crystals • +${m.rewardSupplyKeys} Keys!")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

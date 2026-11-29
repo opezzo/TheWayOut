@@ -263,6 +263,17 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.20f,
             accentColor = Color(0xFF0F5A38),
         ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_red_dragon_thunder",
+            designatedRangerId = "dairanger_red",
+            passiveName = "Heavenly Fire Dragon Resonance",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Red Dragon Zord Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = RangerCrimson,
+        ),
     )
 
     private val byZordId: Map<String, ZordRangerPartnershipDef> = allPartnerships.associateBy { it.zordId }
@@ -423,7 +434,10 @@ data class ActiveExpeditionDeployment(
 }
 
 data class ExpeditionRewardPreview(
-    val projectedGrade: ExpeditionGrade,
+    val projectedStars: Int,
+    val projectedScore: Int,
+    val performanceBreakdown: PerformanceBreakdown,
+    val projectedGrade: ExpeditionGrade, // Retained for backward-compatibility; primary UI uses projectedStars (1..5★)
     val performanceRatio: Float,
     val totalEffectivePower: Int,
     val targetPower: Int,
@@ -443,7 +457,12 @@ data class ExpeditionCompletionReport(
     val expeditionId: String,
     val expeditionTitle: String,
     val difficulty: ExpeditionDifficulty,
-    val grade: ExpeditionGrade,
+    val starsEarned: Int,
+    val performanceScore: Int,
+    val previousBestStars: Int,
+    val isNewStarRecord: Boolean,
+    val performanceBreakdown: PerformanceBreakdown,
+    val grade: ExpeditionGrade, // Retained for legacy compatibility; primary rating is starsEarned (1..5★)
     val partnershipActivated: Boolean,
     val partnershipName: String?,
     val expeditionGemsEarned: Int,
@@ -518,7 +537,7 @@ object ExpeditionCatalog {
         ExpeditionChallengeDef(
             id = "chal_turbo_yellow",
             title = "Precision Velocity",
-            description = "Earn Grade B or higher on 2 Expeditions OR reach Expedition Pass Lv. 16",
+            description = "Earn 3★ or higher on 2 Expeditions OR reach Expedition Pass Lv. 16",
             targetExpeditionId = "exp_turbo_yellow",
             isSatisfied = { p ->
                 (p.expeditionStats[STAT_GRADE_B_PLUS] ?: 0L) >= 2L ||
@@ -526,7 +545,7 @@ object ExpeditionCatalog {
             },
             progressText = { p ->
                 val done = (p.expeditionStats[STAT_GRADE_B_PLUS] ?: 0L).coerceAtMost(2L)
-                "Grade B+ $done/2 or Pass Lv.${ExpeditionPassCatalog.computeSnapshot(p).currentLevel}/16"
+                "3★+ Runs $done/2 or Pass Lv.${ExpeditionPassCatalog.computeSnapshot(p).currentLevel}/16"
             },
         ),
         ExpeditionChallengeDef(
@@ -800,16 +819,32 @@ object ExpeditionEngine {
         val totalPower = effectiveRangerPower + effectiveZordContribution
         val targetPower = (expedition.baseTargetPower * difficulty.targetPowerMultiplier).roundToInt().coerceAtLeast(100)
         val ratio = totalPower.toFloat() / targetPower.toFloat()
-        val grade = ExpeditionGrade.evaluate(ratio)
+        val breakdown = PerformanceRatingEngine.evaluateExpedition(
+            ExpeditionScoringInput(
+                difficulty = difficulty,
+                performanceRatio = ratio,
+                partnershipActive = partnership.isActive,
+                zordDeployed = ownedZord != null,
+                rangerLevel = (ownedRanger?.level ?: 1L).toInt(),
+                recommendedLevel = expedition.recommendedLevel,
+            ),
+        )
+        val stars = breakdown.stars.coerceIn(1, 5)
+        val legacyGrade = ExpeditionGrade.evaluate(ratio)
 
-        val rewardMult = difficulty.rewardMultiplier * grade.rewardScalar * partnership.rewardYieldMultiplier
-        val xpMult = difficulty.passXpMultiplier * grade.xpScalar * (if (partnership.isActive) 1.12f else 1.0f)
+        val starRewardScalar = PerformanceRatingConfig.expeditionRewardMultiplierForStars(stars)
+        val starXpScalar = PerformanceRatingConfig.expeditionXpMultiplierForStars(stars)
+        val rewardMult = difficulty.rewardMultiplier * starRewardScalar * partnership.rewardYieldMultiplier
+        val xpMult = difficulty.passXpMultiplier * starXpScalar * (if (partnership.isActive) 1.12f else 1.0f)
 
         val firstClearAvailable = expedition.guaranteedFirstClearRangerId != null &&
             (profile.completedExpeditionCounts[expedition.id] ?: 0L) == 0L
 
         return ExpeditionRewardPreview(
-            projectedGrade = grade,
+            projectedStars = stars,
+            projectedScore = breakdown.totalScore,
+            performanceBreakdown = breakdown,
+            projectedGrade = legacyGrade,
             performanceRatio = ratio,
             totalEffectivePower = totalPower,
             targetPower = targetPower,
@@ -817,10 +852,10 @@ object ExpeditionEngine {
             expeditionGems = (expedition.baseExpeditionGems * rewardMult).roundToInt().coerceAtLeast(12),
             powerCoins = (expedition.basePowerCoins * rewardMult).roundToInt().coerceAtLeast(80),
             morphinCrystals = (expedition.baseMorphinCrystals * rewardMult).roundToInt().coerceAtLeast(6),
-            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * grade.rewardScalar).roundToInt().coerceAtLeast(1),
+            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
             colorCrystalColor = expedition.crystalColor,
-            colorCrystalAmount = (2f * difficulty.rewardMultiplier * grade.rewardScalar).roundToInt().coerceAtLeast(1),
-            materialX = if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || grade == ExpeditionGrade.S) {
+            colorCrystalAmount = (2f * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
+            materialX = if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || stars >= 5) {
                 (1 + difficulty.ordinal).coerceAtMost(5)
             } else {
                 1

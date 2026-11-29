@@ -13,7 +13,7 @@ object RangerMoveCatalog {
     const val GRID_POWER_SLOT: Int = 2
 
     fun gemColorFor(rangerId: String): GemColor = when (rangerId) {
-        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "alien_red", "turbo_red", "turbo_pink" -> GemColor.RED
+        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "alien_red", "turbo_red", "turbo_pink", "dairanger_red" -> GemColor.RED
         "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow" -> GemColor.YELLOW
@@ -712,6 +712,19 @@ object RangerMoveCatalog {
             gridPower("ranger_turtle", "Tectonic Jade Fortress", MoveStyle.SUPPORT, MoveRange.ALL_ENEMIES, 40, 2.10f, hitCount = 1,
                 vfxStyle = GridPowerVfxStyle.TURTLE_JADE_FORTRESS, teamBarrierPercent = 0.25f, teamBuffStatus = StatusEffectType.DEF_UP, teamBuffDuration = 2,
                 description = "Grid Power: Unleashes seismic jade shockwave while creating a 25% Jade Barrier and DEF Up (2t) for the squad."),
+        ),
+
+        "dairanger_red" to listOf(
+            coreMove("dairanger_red", 0, "Dragon Qi Palm", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.05f, hitCount = 2,
+                critBonusPct = 8,
+                description = "2-hit Heavenly Fire Star martial combo channeling blazing Dragon Qi (+20 Morphin EP)."),
+            coreMove("dairanger_red", 1, "Star Sword Cyclone", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.65f, hitCount = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.16f, critBonusPct = 10,
+                description = "3-hit piercing Star Sword flurry cleaving through the frontline and inflicting Armor Break (2t)."),
+            gridPower("dairanger_red", "Heavenly Fire Dragon Wave", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.22f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.HEAVENLY_FIRE_DRAGON, statusEffect = StatusEffectType.BURN, statusDuration = 2,
+                teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2, critBonusPct = 14,
+                description = "Grid Power: Unleashes a surging crimson dragon-fire shockwave across all enemies (Burn 2t) and boosts squad ATK Up (2t)."),
         ),
     )
 

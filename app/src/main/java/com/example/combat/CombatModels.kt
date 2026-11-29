@@ -1,5 +1,6 @@
 package com.example.combat
 
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import com.example.model.AbilityEffectType
 import com.example.model.ActiveTeamPassive
@@ -14,6 +15,7 @@ import com.example.model.GridPowerVfxStyle
 import com.example.model.MatchupResolution
 import com.example.model.MissionDef
 import com.example.model.OpponentTier
+import com.example.model.PerformanceBreakdown
 import com.example.model.PvpProfile
 import com.example.model.RangerMoveDef
 import com.example.model.RangerSeason
@@ -166,9 +168,10 @@ data class CombatUnit(
     /** Battle-only ephemeral component integrity; resets 100% every battle with zero repairs/persistence. */
     val battleComponents: List<BattleComponentState> = emptyList(),
     val isBracing: Boolean = false,
-    // === In-Battle Mode Change System (Super Samurai Mode / Super Dino Mode) ===
+    // === In-Battle Mode Change System (Super Samurai Mode / Super Dino Mode / Zord Mode Change) ===
     val modeChangeCharge: Int = 0,
     val isModeChanged: Boolean = false,
+    val isTrialStoryUnit: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
 
@@ -333,7 +336,31 @@ data class BattleResultSummary(
     val specialOpsOperationId: String? = null,
     val specialOpsDifficultyKey: String? = null,
     val specialOpsFirstClear: Boolean = false,
+    val performanceBreakdown: PerformanceBreakdown? = null,
+    val previousBestStars: Int = 0,
+    val previousBestScore: Int = 0,
+    val isNewRecord: Boolean = false,
+    val protectedAllyHpPct: Float? = null,
+    val usedModeChange: Boolean = false,
+    val newlyUnlockedRangerId: String? = null,
+    val isEarthPrimeActMission: Boolean = false,
+    val actFinaleCompleted: Boolean = false,
 )
+
+data class ProtectedAllyUnit(
+    val id: String,
+    val name: String,
+    val title: String,
+    val hp: Int,
+    val maxHp: Int,
+    @param:DrawableRes val downedSpriteRes: Int,
+    val accentColor: Color,
+    val enemyTargetChancePct: Int = 36,
+    val isHit: Boolean = false,
+) {
+    val isAlive: Boolean get() = hp > 0
+    val hpFraction: Float get() = if (maxHp <= 0) 0f else (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
+}
 
 data class TurnQueueEntry(
     val unitId: String,
@@ -396,4 +423,5 @@ data class BattleState(
     val hazardInteractiveUsedThisTurn: Boolean = false,
     /** Visual city/terrain destruction progression (0..3); cosmetic only on StoryDifficulty.NORMAL. */
     val arenaDestructionLevel: Int = 0,
+    val protectedAlly: ProtectedAllyUnit? = null,
 )

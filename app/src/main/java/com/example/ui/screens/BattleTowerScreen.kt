@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
@@ -28,13 +29,11 @@ import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -43,12 +42,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,27 +59,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.combat.ZordArtPreview
+import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.GameCatalog
+import com.example.model.PlayerProfile
+import com.example.model.SeasonPassTrackId
 import com.example.model.ZordCombinationCatalog
 import com.example.ui.components.CanonicalResourceIcon
 import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
+import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MetallicGunmetal
+import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
-import com.example.ui.theme.SteelElevated
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
 
+/**
+ * Earth Prime — Battle Towers section redesigned with an Xbox 360 Blades-inspired
+ * horizontal dashboard. Each Tower occupies its own distinct single-page, non-scrolling
+ * Blade with its associated Battle Pass banner embedded directly inside the Tower UI.
+ */
 @Composable
 fun BattleTowerScreen(
     data: GameDashboardData,
@@ -89,614 +103,710 @@ fun BattleTowerScreen(
     onLaunchTower: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenAdvisor: () -> Unit,
+    onClaimTowerPassRank: (Int, SeasonPassTrackId) -> Unit = { _, _ -> },
+    onClaimTowerPassPrestige: (SeasonPassTrackId) -> Unit = {},
+    onClaimAllTowerPass: (SeasonPassTrackId) -> Unit = {},
+    onEquipSuit: (String, String) -> Unit = { _, _ -> },
 ) {
     val profile = data.profile
-    val snapshot = remember(profile.towerProgress, selectedTowerId) {
-        BattleTowerCatalog.snapshotFor(profile, selectedTowerId)
-    }
+    val towers = BattleTowerId.entries
+    val selectedIndex = towers.indexOf(selectedTowerId).coerceAtLeast(0)
     val towerScore = remember(profile.towerProgress, profile.combatStats) {
         BattleTowerCatalog.computeBattleTowerScore(profile)
     }
-    val milestones = remember(selectedTowerId) {
-        BattleTowerCatalog.milestones.filter { it.towerId == selectedTowerId }
+
+    var activeBattlePassModalTrack by remember { mutableStateOf<SeasonPassTrackId?>(null) }
+    var showMilestonesDialogFor by remember { mutableStateOf<BattleTowerId?>(null) }
+    var showExpertModifiersDialog by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ObsidianVoid)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .testTag("battle_tower_hub_screen"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        // Slim Top Tower Utility Bar (Score + Leaderboards + Alpha 5)
+        Surface(
+            color = CommandDeck,
+            border = BorderStroke(1.dp, selectedTowerId.accentColor.copy(alpha = 0.65f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.EmojiEvents,
+                        contentDescription = "Tower Score",
+                        tint = MorphinGold,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "TOWER SCORE",
+                            fontSize = 7.5.sp,
+                            color = MetallicSilver,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "$towerScore",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 12.sp,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = onOpenLeaderboard,
+                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.8f)),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("tower_open_leaderboard_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Leaderboard,
+                            contentDescription = "Leaderboards",
+                            tint = CyberCyan,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "RANKS",
+                            fontSize = 9.5.sp,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenAdvisor,
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.8f)),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("tower_open_advisor_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = "Alpha 5 Advisor",
+                            tint = MorphinGold,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "ALPHA 5",
+                            fontSize = 9.5.sp,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Xbox 360 Blades Horizontal Container (Standard Tower | Advanced Tower | Expert Tower)
+        EarthPrimeBladesContainer(
+            items = towers,
+            selectedIndex = selectedIndex,
+            onSelectIndex = { idx -> onSelectTower(towers[idx]) },
+            styleFor = { tower -> towerBladeStyle(tower, profile) },
+            testTagPrefix = "tower",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) { tower, style, contentModifier ->
+            TowerSinglePageBladeContent(
+                tower = tower,
+                style = style,
+                data = data,
+                selectedModifierIds = selectedModifierIds,
+                onOpenTowerBattlePass = { passTrack -> activeBattlePassModalTrack = passTrack },
+                onOpenMilestones = { showMilestonesDialogFor = tower },
+                onOpenModifiers = { showExpertModifiersDialog = true },
+                onLaunchTower = onLaunchTower,
+                modifier = contentModifier,
+            )
+        }
     }
-    val effectiveMods = if (selectedTowerId == BattleTowerId.EXPERT_LORD_ZEDD) {
-        selectedModifierIds
-    } else {
-        emptyList()
+
+    // Tower Battle Pass Modal (accessed directly from its associated Tower Blade)
+    activeBattlePassModalTrack?.let { passTrack ->
+        TowerBattlePassModal(
+            trackId = passTrack,
+            profile = profile,
+            onClaimRank = onClaimTowerPassRank,
+            onClaimPrestige = onClaimTowerPassPrestige,
+            onClaimAll = onClaimAllTowerPass,
+            onEquipSuit = onEquipSuit,
+            onDismiss = { activeBattlePassModalTrack = null },
+        )
     }
-    val floorPreviewRewards = remember(selectedTowerId, snapshot.currentFloor, effectiveMods, profile.claimedTowerMilestones) {
-        val milestone = BattleTowerCatalog.milestoneFor(selectedTowerId, snapshot.currentFloor)
+
+    // One-Time Floor Milestones Modal
+    showMilestonesDialogFor?.let { tower ->
+        TowerMilestonesDialog(
+            tower = tower,
+            profile = profile,
+            onDismiss = { showMilestonesDialogFor = null },
+        )
+    }
+
+    // Expert Tower Modifiers Modal (toggle up to 3 Lord Zedd modifiers for Hidden Floor 50 Boss)
+    if (showExpertModifiersDialog) {
+        ExpertTowerModifiersDialog(
+            selectedModifierIds = selectedModifierIds,
+            onToggleModifier = onToggleModifier,
+            onDismiss = { showExpertModifiersDialog = false },
+        )
+    }
+}
+
+private fun towerBladeStyle(
+    tower: BattleTowerId,
+    profile: PlayerProfile,
+): EarthPrimeBladeStyle {
+    val associatedPass = BattlePassCatalog.battlePassForTower(tower)
+    val hasClaimablePass = associatedPass != null &&
+        BattlePassCatalog.countClaimableRewardsForTrackOnly(profile, associatedPass) > 0
+    return when (tower) {
+        BattleTowerId.STANDARD -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "STANDARD",
+            headerTitle = tower.title,
+            headerBadge = "100 FL • NO CHECKPOINT",
+            accentColor = ShadowViolet,
+            secondaryAccent = CyberCyan,
+            bodyTopColor = Color(0xFF281947),
+            bodyMidColor = Color(0xFF161329),
+            bodyBottomColor = Color(0xFF0D0B18),
+            hasAlertDot = hasClaimablePass,
+        )
+        BattleTowerId.ADVANCED -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "ADVANCED",
+            headerTitle = tower.title,
+            headerBadge = "100 FL • CP EVERY 10",
+            accentColor = MorphinGold,
+            secondaryAccent = CyberCyan,
+            bodyTopColor = Color(0xFF3E2D0C),
+            bodyMidColor = Color(0xFF1F1910),
+            bodyBottomColor = Color(0xFF100D08),
+            hasAlertDot = hasClaimablePass,
+        )
+        BattleTowerId.EXPERT_LORD_ZEDD -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "EXPERT ZEDD",
+            headerTitle = tower.title,
+            headerBadge = "50 FL • CP EVERY 5",
+            accentColor = RangerCrimson,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF441118),
+            bodyMidColor = Color(0xFF210D13),
+            bodyBottomColor = Color(0xFF10070B),
+            hasAlertDot = false,
+        )
+    }
+}
+
+@Composable
+private fun TowerSinglePageBladeContent(
+    tower: BattleTowerId,
+    style: EarthPrimeBladeStyle,
+    data: GameDashboardData,
+    selectedModifierIds: List<String>,
+    onOpenTowerBattlePass: (SeasonPassTrackId) -> Unit,
+    onOpenMilestones: () -> Unit,
+    onOpenModifiers: () -> Unit,
+    onLaunchTower: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val profile = data.profile
+    val snapshot = remember(profile.towerProgress, tower) {
+        BattleTowerCatalog.snapshotFor(profile, tower)
+    }
+    val associatedBattlePass = remember(tower) {
+        BattlePassCatalog.battlePassForTower(tower)
+    }
+    val effectiveMods = if (tower == BattleTowerId.EXPERT_LORD_ZEDD) selectedModifierIds else emptyList()
+    val floorPreviewRewards = remember(tower, snapshot.currentFloor, effectiveMods, profile.claimedTowerMilestones) {
+        val milestone = BattleTowerCatalog.milestoneFor(tower, snapshot.currentFloor)
         val isFirstClear = milestone != null && milestone.milestoneKey !in profile.claimedTowerMilestones
         BattleTowerCatalog.previewFloorRewards(
-            towerId = selectedTowerId,
+            towerId = tower,
             floor = snapshot.currentFloor,
             activeModifierIds = effectiveMods,
             isFirstClearOfMilestone = isFirstClear,
-            hiddenZordCleared = selectedTowerId == BattleTowerId.EXPERT_LORD_ZEDD &&
+            hiddenZordCleared = tower == BattleTowerId.EXPERT_LORD_ZEDD &&
                 snapshot.currentFloor == 50 &&
                 BattleTowerCatalog.hasAllThreeModifiers(effectiveMods),
         )
     }
+    val milestones = remember(tower) {
+        BattleTowerCatalog.milestones.filter { it.towerId == tower }
+    }
+    val claimedMilestoneCount = remember(milestones, profile.claimedTowerMilestones) {
+        milestones.count { it.milestoneKey in profile.claimedTowerMilestones }
+    }
 
+    val featuredRanger = remember(tower) {
+        tower.featuredRangerId?.let { GameCatalog.getRanger(it) }
+    }
     val activeCombo = remember(profile.activeCombinedZordId, data.zords) {
         ZordCombinationCatalog.getCombination(profile.activeCombinedZordId)
             ?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
     }
     val equippedZordDef = remember(profile.activeZordId, activeCombo) {
-        if (activeCombo != null) {
-            null
-        } else {
-            GameCatalog.getZord(profile.activeZordId) ?: GameCatalog.zords.first()
-        }
+        if (activeCombo != null) null else GameCatalog.getZord(profile.activeZordId) ?: GameCatalog.zords.first()
     }
+    val zName = activeCombo?.name ?: equippedZordDef?.name ?: "Dino Megazord"
+    val zPrimary = activeCombo?.primaryColor ?: equippedZordDef?.color ?: RangerCrimson
+    val zAccent = activeCombo?.accentColor ?: equippedZordDef?.accentColor ?: MorphinGold
+    val zId = activeCombo?.requiredZordIds?.firstOrNull() ?: equippedZordDef?.id ?: "zord_dino_megazord"
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianVoid)
-            .testTag("battle_tower_hub_screen"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // Header Card: Multi-Tower Command Hub + Leaderboard + Gemini Advisor
-        item(key = "tower_header") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(1.5.dp, selectedTowerId.accentColor),
-                shape = RoundedCornerShape(18.dp),
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            // 1. Distinct Tower Identity Hero Banner (Featured Ranger or Lord Zedd Citadel + Active Zord)
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, style.accentColor.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    selectedTowerId.accentColor.copy(alpha = 0.22f),
-                                    SteelSurface,
-                                ),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                style.accentColor.copy(alpha = 0.22f),
+                                Color.Transparent,
+                                style.secondaryAccent.copy(alpha = 0.14f),
                             ),
-                        )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "BATTLE TOWER CITADEL",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = TextPrimary,
-                            )
-                            Text(
-                                text = "Ascend 3 distinct Morphin Towers • Earn Shards, X/Y/Z Alloys & Rankings",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
-                            )
-                        }
-                        Surface(
-                            color = ObsidianVoid,
-                            border = BorderStroke(1.dp, MorphinGold),
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text("TOWER SCORE", fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                Text(
-                                    text = "$towerScore",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MorphinGold,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedButton(
-                            onClick = onOpenLeaderboard,
-                            border = BorderStroke(1.dp, CyberCyan),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("tower_open_leaderboard_button"),
-                        ) {
-                            Icon(Icons.Filled.Leaderboard, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("LEADERBOARDS", style = MaterialTheme.typography.labelSmall, color = CyberCyan, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenAdvisor,
-                            border = BorderStroke(1.dp, MorphinGold),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("tower_open_advisor_button"),
-                        ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("ALPHA 5", style = MaterialTheme.typography.labelSmall, color = MorphinGold, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Tower Mode Selector (Standard / Advanced / Expert)
-        item(key = "tower_selector") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "SELECT BATTLE TOWER",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MorphinGold,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                BattleTowerId.entries.forEach { tower ->
-                    val towerSnap = remember(profile.towerProgress, tower) {
-                        BattleTowerCatalog.snapshotFor(profile, tower)
-                    }
-                    val selected = tower == selectedTowerId
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selected) SteelElevated else SteelSurface,
                         ),
-                        border = BorderStroke(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) tower.accentColor else BorderSteel,
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectTower(tower) }
-                            .testTag("select_tower_${tower.key}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Surface(
-                                color = tower.accentColor.copy(alpha = 0.18f),
-                                border = BorderStroke(1.dp, tower.accentColor),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.size(44.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = when (tower) {
-                                            BattleTowerId.STANDARD -> Icons.Filled.Shield
-                                            BattleTowerId.ADVANCED -> Icons.Filled.Flag
-                                            BattleTowerId.EXPERT_LORD_ZEDD -> Icons.Filled.EmojiEvents
-                                        },
-                                        contentDescription = tower.title,
-                                        tint = tower.accentColor,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = tower.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (selected) MorphinGold else TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                    )
-                                    Surface(
-                                        color = tower.accentColor.copy(alpha = 0.22f),
-                                        shape = RoundedCornerShape(4.dp),
-                                    ) {
-                                        Text(
-                                            text = tower.difficultyLabel,
-                                            fontSize = 8.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = tower.accentColor,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = tower.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = "FL ${towerSnap.currentFloor}/${tower.maxFloor}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = CyberCyan,
-                                )
-                                Text(
-                                    text = "BEST ${towerSnap.highestFloor}",
-                                    fontSize = 9.5.sp,
-                                    color = TextSecondary,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Active Tower Status, Checkpoint Rules & Progress Bar
-        item(key = "active_tower_status") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(1.2.dp, selectedTowerId.accentColor.copy(alpha = 0.7f)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "${selectedTowerId.title.uppercase()} • FLOOR ${snapshot.currentFloor}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
-                        )
-                        Text(
-                            text = "${snapshot.clearCount} FULL CLEARS",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = DragonEmerald,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-
-                    LinearProgressIndicator(
-                        progress = { (snapshot.currentFloor.toFloat() / selectedTowerId.maxFloor.toFloat()).coerceIn(0f, 1f) },
-                        color = selectedTowerId.accentColor,
-                        trackColor = ObsidianVoid,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
                     )
-
-                    // Checkpoint vs No-Checkpoint Alert Strip
-                    Surface(
-                        color = ObsidianVoid,
-                        border = BorderStroke(
-                            1.dp,
-                            if (selectedTowerId.checkpointInterval <= 0) RangerCrimson else CyberCyan.copy(alpha = 0.7f),
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (selectedTowerId.checkpointInterval <= 0) Icons.Filled.Warning else Icons.Filled.Flag,
-                                contentDescription = null,
-                                tint = if (selectedTowerId.checkpointInterval <= 0) RangerCrimson else CyberCyan,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = when (selectedTowerId) {
-                                    BattleTowerId.STANDARD ->
-                                        "NO CHECKPOINTS: Any defeat resets your active Standard Tower run back to Floor 1 (Highest Floor stays recorded)."
-                                    BattleTowerId.ADVANCED ->
-                                        "CHECKPOINTS ACTIVE: Saved every 10 floors. Next checkpoint fallback: Floor ${snapshot.checkpointFloor}."
-                                    BattleTowerId.EXPERT_LORD_ZEDD ->
-                                        "CHECKPOINTS ACTIVE: Saved every 5 floors. Defeat returns you to Floor ${snapshot.checkpointFloor}."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
-                            )
-                        }
-                    }
-
-                    // Featured Ranger Strip (Standard: Wolf Ranger / Advanced: Gold Zeo Ranger)
-                    selectedTowerId.featuredRangerId?.let { featuredId ->
-                        GameCatalog.getRanger(featuredId)?.let { featuredRanger ->
-                            Surface(
-                                color = CommandDeck,
-                                border = BorderStroke(1.dp, featuredRanger.color.copy(alpha = 0.65f)),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Bolt,
-                                        contentDescription = null,
-                                        tint = MorphinGold,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "FEATURED REWARD: ${featuredRanger.name.uppercase()}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = MorphinGold,
-                                        )
-                                        Text(
-                                            text = "Floor 50 grants 50 Signature Weapon Crystals • Floor 100 grants 50 Ranger Shards (or Rank 200 on ${selectedTowerId.title} Pass unlocks base Ranger).",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Floor Reward Projection Banner Row
-                    Surface(
-                        color = CommandDeck,
-                        border = BorderStroke(1.dp, BorderSteel),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = "FLOOR ${snapshot.currentFloor} REWARD PROJECTION",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (floorPreviewRewards.coins > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.POWER_COINS, text = "+${floorPreviewRewards.coins}")
-                                }
-                                if (floorPreviewRewards.morphinCrystals > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, text = "+${floorPreviewRewards.morphinCrystals}")
-                                }
-                                if (floorPreviewRewards.passXp > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.PASS_XP, text = "+${floorPreviewRewards.passXp}")
-                                }
-                                if (floorPreviewRewards.materialX > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_X, text = "+${floorPreviewRewards.materialX}X")
-                                }
-                                if (floorPreviewRewards.materialY > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Y, text = "+${floorPreviewRewards.materialY}Y")
-                                }
-                                if (floorPreviewRewards.materialZ > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Z, text = "+${floorPreviewRewards.materialZ}Z")
-                                }
-                                if (floorPreviewRewards.xazordAlloys > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.ZORD_ALLOY_XA, text = "+${floorPreviewRewards.xazordAlloys} X-A")
-                                }
-                                if (floorPreviewRewards.gridCreds > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.GRID_CREDS, text = "+${floorPreviewRewards.gridCreds}")
-                                }
-                                if (floorPreviewRewards.gemColor != null && floorPreviewRewards.gemAmount > 0) {
-                                    TowerRewardChip(kind = CanonicalResourceKind.COLOR_CRYSTAL, text = "+${floorPreviewRewards.gemAmount} ${floorPreviewRewards.gemColor.label}")
-                                }
-                                if (floorPreviewRewards.featuredShardAmount > 0 && floorPreviewRewards.featuredShardRangerId != null) {
-                                    val rName = GameCatalog.getRanger(floorPreviewRewards.featuredShardRangerId)?.name ?: "Shard"
-                                    TowerRewardChip(kind = CanonicalResourceKind.RANGER_SHARD, text = "+${floorPreviewRewards.featuredShardAmount} $rName")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Expert Tower Modifiers & Hidden Floor 50 Serpentera Zord Boss Rules
-        if (selectedTowerId == BattleTowerId.EXPERT_LORD_ZEDD) {
-            item(key = "expert_modifiers") {
-                val allThreeLocked = BattleTowerCatalog.hasAllThreeModifiers(selectedModifierIds)
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                    border = BorderStroke(1.5.dp, if (allThreeLocked) MorphinGold else RangerCrimson),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("expert_tower_modifiers_card"),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "LORD ZEDD CHALLENGE MODIFIERS",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = RangerCrimson,
-                                )
-                                Text(
-                                    text = "Select up to 3 Modifiers (${selectedModifierIds.size}/3 active)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                            }
-                            Surface(
-                                color = if (allThreeLocked) MorphinGold.copy(alpha = 0.2f) else CommandDeck,
-                                border = BorderStroke(1.dp, if (allThreeLocked) MorphinGold else BorderSteel),
-                                shape = RoundedCornerShape(8.dp),
-                            ) {
-                                Text(
-                                    text = if (allThreeLocked) "HIDDEN ZORD ARMED" else "${selectedModifierIds.size}/3 MODS",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (allThreeLocked) MorphinGold else TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-
-                        Surface(
-                            color = ObsidianVoid,
-                            border = BorderStroke(1.dp, if (allThreeLocked) MorphinGold else BorderSteel),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = "SECRET FLOOR 50 ENCOUNTER: Defeating Emperor Lord Zedd with all 3 Modifiers active from start triggers the Hidden 2nd-Stage Zord Boss (Serpentera Eclipse Titan). Your currently equipped Zord deploys in battle with a cinematic finishing sequence!",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (allThreeLocked) MorphinGold else TextSecondary,
-                                modifier = Modifier.padding(10.dp),
-                            )
-                        }
-
-                        BattleTowerCatalog.modifiers.forEach { mod ->
-                            val isActive = mod.id in selectedModifierIds
-                            Surface(
-                                color = if (isActive) mod.accentColor.copy(alpha = 0.14f) else CommandDeck,
-                                border = BorderStroke(1.dp, if (isActive) mod.accentColor else BorderSteel),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleModifier(mod.id) }
-                                    .testTag("tower_modifier_${mod.id}"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = mod.name,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isActive) mod.accentColor else TextPrimary,
-                                        )
-                                        Text(
-                                            text = mod.summary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
-                                        )
-                                    }
-                                    Switch(
-                                        checked = isActive,
-                                        onCheckedChange = { onToggleModifier(mod.id) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = ObsidianVoid,
-                                            checkedTrackColor = mod.accentColor,
-                                        ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Equipped Zord Readiness Banner
-        item(key = "equipped_zord_banner") {
-            val zName = activeCombo?.name ?: equippedZordDef?.name ?: "Dino Megazord"
-            val zPrimary = activeCombo?.primaryColor ?: equippedZordDef?.color ?: RangerCrimson
-            val zAccent = activeCombo?.accentColor ?: equippedZordDef?.accentColor ?: MorphinGold
-            val zId = activeCombo?.requiredZordIds?.firstOrNull() ?: equippedZordDef?.id ?: "zord_dino_megazord"
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(1.dp, zAccent.copy(alpha = 0.6f)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                if (featuredRanger != null) {
+                    RangerPortraitThumbnail(
+                        rangerId = featuredRanger.id,
+                        rangerName = featuredRanger.name,
+                        accentColor = style.accentColor,
+                        size = 42.dp,
+                        suitFormId = profile.equippedSuits[featuredRanger.id],
+                    )
+                } else {
+                    Surface(
+                        color = RangerCrimson.copy(alpha = 0.22f),
+                        border = BorderStroke(1.5.dp, RangerCrimson),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = "Lord Zedd Citadel",
+                                tint = MorphinGold,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    Text(
+                        text = when (tower) {
+                            BattleTowerId.STANDARD -> "WOLF RANGER GAUNTLET"
+                            BattleTowerId.ADVANCED -> "GOLD ZEO SOVEREIGN ASCENSION"
+                            BattleTowerId.EXPERT_LORD_ZEDD -> "EMPEROR ZEDD DARK CITADEL"
+                        },
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = style.accentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = when (tower) {
+                            BattleTowerId.STANDARD ->
+                                "Unforgiving 100-floor survival climb. Any defeat resets run to Floor 1."
+                            BattleTowerId.ADVANCED ->
+                                "Elite 100-floor climb with checkpoints every 10 floors (fallback FL ${snapshot.checkpointFloor})."
+                            BattleTowerId.EXPERT_LORD_ZEDD ->
+                                "50-floor master siege with checkpoints every 5 floors & Secret Floor 50 Serpentera Boss."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // Compact Active Zord Readiness Badge
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     ZordArtPreview(
                         zordId = zId,
                         zordName = zName,
                         primaryColor = zPrimary,
                         accentColor = zAccent,
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(34.dp),
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (activeCombo != null) "EQUIPPED COMBINED ZORD" else "EQUIPPED ACTIVE ZORD",
-                            fontSize = 9.sp,
-                            color = CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
+                    Text(
+                        text = "ZORD READY",
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CyberCyan,
+                    )
+                }
+            }
+        }
+
+        // 2. Floor Progress Meter & Completion Status
+        Surface(
+            color = CommandDeck.copy(alpha = 0.85f),
+            border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.8f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "NEXT FLOOR ${snapshot.currentFloor} / ${tower.maxFloor}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                    Text(
+                        text = "BEST FL ${snapshot.highestFloor} • ${snapshot.clearCount} CLEARS",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DragonEmerald,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { (snapshot.currentFloor.toFloat() / tower.maxFloor.toFloat()).coerceIn(0f, 1f) },
+                    color = style.accentColor,
+                    trackColor = ObsidianVoid,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (tower.checkpointInterval <= 0) Icons.Filled.Warning else Icons.Filled.Flag,
+                            contentDescription = null,
+                            tint = if (tower.checkpointInterval <= 0) RangerCrimson else CyberCyan,
+                            modifier = Modifier.size(12.dp),
                         )
                         Text(
-                            text = zName,
-                            style = MaterialTheme.typography.titleSmall,
+                            text = if (tower.checkpointInterval <= 0) {
+                                "NO CHECKPOINTS • HIGHEST FLOOR SAVED"
+                            } else {
+                                "CHECKPOINT: FLOOR ${snapshot.checkpointFloor}"
+                            },
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (tower.checkpointInterval <= 0) RangerCrimson else CyberCyan,
+                        )
+                    }
+                    Surface(
+                        onClick = onOpenMilestones,
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("tower_milestones_button_${tower.key}"),
+                    ) {
+                        Text(
+                            text = "MILESTONES $claimedMilestoneCount/${milestones.size}",
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,
-                        )
-                        Text(
-                            text = "Deploys automatically for all Battle Tower Zord encounters without substitution.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                         )
                     }
                 }
             }
         }
 
-        // Milestones Preview
-        if (milestones.isNotEmpty()) {
-            item(key = "tower_milestones") {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                    border = BorderStroke(1.dp, BorderSteel),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+        // 3. Floor Reward Projection Strip
+        Surface(
+            color = CommandDeck.copy(alpha = 0.80f),
+            border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.75f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "FLOOR ${snapshot.currentFloor} REWARDS",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CyberCyan,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (floorPreviewRewards.coins > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.POWER_COINS, text = "+${floorPreviewRewards.coins}")
+                    }
+                    if (floorPreviewRewards.morphinCrystals > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.MORPHIN_CRYSTALS, text = "+${floorPreviewRewards.morphinCrystals}")
+                    }
+                    if (floorPreviewRewards.passXp > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.PASS_XP, text = "+${floorPreviewRewards.passXp} XP")
+                    }
+                    if (floorPreviewRewards.materialX > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_X, text = "+${floorPreviewRewards.materialX}X")
+                    }
+                    if (floorPreviewRewards.materialY > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Y, text = "+${floorPreviewRewards.materialY}Y")
+                    }
+                    if (floorPreviewRewards.materialZ > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Z, text = "+${floorPreviewRewards.materialZ}Z")
+                    }
+                    if (floorPreviewRewards.xazordAlloys > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_ALLOY_XA, text = "+${floorPreviewRewards.xazordAlloys} X-A")
+                    }
+                    if (floorPreviewRewards.gridCreds > 0) {
+                        TowerRewardChip(kind = CanonicalResourceKind.GRID_CREDS, text = "+${floorPreviewRewards.gridCreds}")
+                    }
+                    if (floorPreviewRewards.gemColor != null && floorPreviewRewards.gemAmount > 0) {
+                        TowerRewardChip(
+                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                            text = "+${floorPreviewRewards.gemAmount} ${floorPreviewRewards.gemColor.label}",
+                        )
+                    }
+                    if (floorPreviewRewards.featuredShardAmount > 0 && floorPreviewRewards.featuredShardRangerId != null) {
+                        val rName = GameCatalog.getRanger(floorPreviewRewards.featuredShardRangerId)?.name ?: "Shard"
+                        TowerRewardChip(
+                            kind = CanonicalResourceKind.RANGER_SHARD,
+                            text = "+${floorPreviewRewards.featuredShardAmount} $rName",
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Tower-Specific Feature Card:
+        //    - Standard & Advanced Towers: Embedded Tower Battle Pass Banner (relocated from Season Pass!)
+        //    - Expert Tower: Compact Lord Zedd Modifiers & Hidden Serpentera Boss Control Card
+        if (associatedBattlePass != null) {
+            TowerEmbeddedBattlePassBanner(
+                trackId = associatedBattlePass,
+                profile = profile,
+                onOpenBattlePass = { onOpenTowerBattlePass(associatedBattlePass) },
+            )
+        } else {
+            val allThreeArmed = BattleTowerCatalog.hasAllThreeModifiers(selectedModifierIds)
+            Surface(
+                onClick = onOpenModifiers,
+                color = ObsidianVoid.copy(alpha = 0.86f),
+                border = BorderStroke(
+                    width = if (allThreeArmed) 1.6.dp else 1.2.dp,
+                    color = if (allThreeArmed) MorphinGold else RangerCrimson.copy(alpha = 0.85f),
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("expert_tower_modifiers_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    RangerCrimson.copy(alpha = 0.22f),
+                                    ObsidianVoid.copy(alpha = 0.90f),
+                                ),
+                            ),
+                        )
+                        .padding(horizontal = 9.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        color = RangerCrimson.copy(alpha = 0.22f),
+                        border = BorderStroke(1.dp, if (allThreeArmed) MorphinGold else RangerCrimson),
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = "Configure Expert Modifiers",
+                                tint = if (allThreeArmed) MorphinGold else RangerCrimson,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = "ONE-TIME FLOOR MILESTONE REWARDS",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MorphinGold,
+                            text = "ZEDD MODIFIERS (${selectedModifierIds.size}/3 ACTIVE)",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            color = if (allThreeArmed) MorphinGold else RangerCrimson,
                         )
-                        milestones.forEach { m ->
-                            val claimed = m.milestoneKey in profile.claimedTowerMilestones
+                        Text(
+                            text = if (allThreeArmed) {
+                                "HIDDEN FLOOR 50 SERPENTERA TITAN ARMED!"
+                            } else {
+                                "Tap to toggle Modifiers • Arm all 3 for Hidden Zord Boss"
+                            },
+                            fontSize = 8.5.sp,
+                            color = if (allThreeArmed) MorphinGold else TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Surface(
+                        color = if (allThreeArmed) MorphinGold else RangerCrimson.copy(alpha = 0.24f),
+                        shape = RoundedCornerShape(7.dp),
+                    ) {
+                        Text(
+                            text = "EDIT",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (allThreeArmed) ObsidianVoid else TextPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+        }
+
+        // 5. Primary Tower Launch CTA (Pinned at bottom of blade so it is never clipped)
+        Button(
+            onClick = onLaunchTower,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = style.accentColor,
+                contentColor = if (tower == BattleTowerId.ADVANCED) ObsidianVoid else TextPrimary,
+            ),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag("launch_battle_tower_button"),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (tower == BattleTowerId.EXPERT_LORD_ZEDD && snapshot.currentFloor == 50) {
+                    "CHALLENGE LORD ZEDD • FLOOR 50"
+                } else {
+                    "LAUNCH ${tower.difficultyLabel} FLOOR ${snapshot.currentFloor}"
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TowerMilestonesDialog(
+    tower: BattleTowerId,
+    profile: PlayerProfile,
+    onDismiss: () -> Unit,
+) {
+    val milestones = remember(tower) {
+        BattleTowerCatalog.milestones.filter { it.towerId == tower }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MetallicGunmetal,
+        titleContentColor = tower.accentColor,
+        title = {
+            Text(
+                text = "${tower.title.uppercase()} MILESTONES",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = tower.accentColor,
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("tower_milestones_dialog_${tower.key}"),
+            ) {
+                if (milestones.isEmpty()) {
+                    Text(
+                        text = "No one-time milestones configured for this tower.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                } else {
+                    milestones.forEach { m ->
+                        val claimed = m.milestoneKey in profile.claimedTowerMilestones
+                        Surface(
+                            color = if (claimed) SuccessGreen.copy(alpha = 0.14f) else CommandDeck,
+                            border = BorderStroke(1.dp, if (claimed) SuccessGreen else BorderSteel),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -704,7 +814,7 @@ fun BattleTowerScreen(
                                     imageVector = if (claimed) Icons.Filled.CheckCircle else Icons.Filled.Lock,
                                     contentDescription = if (claimed) "Cleared" else "Locked",
                                     tint = if (claimed) SuccessGreen else TextSecondary,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -724,37 +834,104 @@ fun BattleTowerScreen(
                     }
                 }
             }
-        }
-
-        // Launch Tower Battle CTA
-        item(key = "launch_tower_cta") {
-            Button(
-                onClick = onLaunchTower,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = selectedTowerId.accentColor,
-                    contentColor = if (selectedTowerId == BattleTowerId.ADVANCED) ObsidianVoid else TextPrimary,
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("launch_battle_tower_button"),
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(modifier = Modifier.width(8.dp))
+                Text("CLOSE", color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ExpertTowerModifiersDialog(
+    selectedModifierIds: List<String>,
+    onToggleModifier: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val allThreeLocked = BattleTowerCatalog.hasAllThreeModifiers(selectedModifierIds)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MetallicGunmetal,
+        titleContentColor = RangerCrimson,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (selectedTowerId == BattleTowerId.EXPERT_LORD_ZEDD && snapshot.currentFloor == 50) {
-                        "CHALLENGE LORD ZEDD • FLOOR 50"
-                    } else {
-                        "LAUNCH ${selectedTowerId.difficultyLabel} FLOOR ${snapshot.currentFloor}"
-                    },
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "LORD ZEDD CHALLENGE MODIFIERS",
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
+                    color = RangerCrimson,
+                )
+                Text(
+                    text = if (allThreeLocked) {
+                        "ALL 3 ARMED • HIDDEN FLOOR 50 SERPENTERA TITAN ACTIVE"
+                    } else {
+                        "Active: ${selectedModifierIds.size}/3 • Arm all 3 for Hidden Zord Boss"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (allThreeLocked) MorphinGold else MetallicSilver,
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-    }
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("expert_modifiers_dialog"),
+            ) {
+                BattleTowerCatalog.modifiers.forEach { mod ->
+                    val isActive = mod.id in selectedModifierIds
+                    Surface(
+                        color = if (isActive) mod.accentColor.copy(alpha = 0.14f) else CommandDeck,
+                        border = BorderStroke(1.dp, if (isActive) mod.accentColor else BorderSteel),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleModifier(mod.id) }
+                            .testTag("tower_modifier_${mod.id}"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = mod.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isActive) mod.accentColor else TextPrimary,
+                                )
+                                Text(
+                                    text = mod.summary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                )
+                            }
+                            Switch(
+                                checked = isActive,
+                                onCheckedChange = { onToggleModifier(mod.id) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = ObsidianVoid,
+                                    checkedTrackColor = mod.accentColor,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("DONE", color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+            }
+        },
+    )
 }
 
 @Composable
@@ -764,22 +941,21 @@ private fun TowerRewardChip(
 ) {
     Surface(
         color = SteelSurface,
-        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.5f)),
-        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(7.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            CanonicalResourceIcon(kind = kind, size = 16.dp)
+            CanonicalResourceIcon(kind = kind, size = 14.dp)
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.5.sp,
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold,
             )
         }
     }
 }
-

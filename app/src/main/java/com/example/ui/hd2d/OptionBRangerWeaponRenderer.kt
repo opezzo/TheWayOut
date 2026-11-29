@@ -353,6 +353,20 @@ internal fun drawOptionBSignatureWeaponLayer(
             }
         }
 
+        // --- TURBO STAR CHARGERS (Turbo Yellow's kinetic knuckle gauntlets / brass knuckles) ---
+        weaponStyle == Hd2dWeaponStyle.TURBO_STAR_CHARGERS -> {
+            val hx = handX.toFloat()
+            val hy = handY.toFloat()
+            // Horizontal U-shaped kinetic knuckle clamp grip held firmly across the fist
+            layer.fillRoundRect((hx - 8f).roundToInt(), (hy - 12f).roundToInt(), 20, 14, 3, OPTION_B_INK_ARGB)
+            layer.fillRoundRect((hx - 7f).roundToInt(), (hy - 11f).roundToInt(), 18, 12, 2, OPTION_B_GOLD_MID)
+            layer.fillRect((hx - 2f).roundToInt(), (hy - 10f).roundToInt(), 8, 10, 0xFFFACC15.toInt()) // yellow core plate
+            layer.fillRect((hx + 1f).roundToInt(), (hy - 7f).roundToInt(), 4, 6, RangerCrimson.toArgb()) // red center accent
+            if (isAttacking) {
+                drawPixelSlashSmear(layer, handX, handY, -0.2f, 32f, 0xFFFFD54F.toInt(), 0xFFFFFFFF.toInt())
+            }
+        }
+
         // --- 9. ALL OTHER SABERS, KATANAS, DAGGERS & SWORDS (Full Option B Beveled Blades!) ---
         else -> {
             val bladeLen = if (choreography == Hd2dWeaponChoreography.DAGGER_SPIN) 36f else 54f

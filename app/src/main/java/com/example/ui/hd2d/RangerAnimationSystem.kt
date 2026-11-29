@@ -747,6 +747,20 @@ object RangerAnimationCatalog {
             energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
             rhythmScale = 1.06f,
         ),
+
+        // --- EARTH PRIME CAMPAIGN ACT I — DAIRANGER RED ---
+        "dairanger_red" to RangerPersonalityAnimProfile(
+            rangerId = "dairanger_red",
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.BLADE_GLINT,
+            selectionFlourish = RangerSelectionFlourish.MARTIAL_KATA,
+            movementStyle = RangerMovementStyle.HEROIC_DASH,
+            attackPosture = RangerAttackPosture.OVERHEAD_CLEAVE,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.MARTIAL_CREST,
+            victoryChoreographyName = "Heavenly Fire Star Dragon Qi Kata",
+            energyMotif = RangerEnergyMotif.SOLAR_FLARE,
+            rhythmScale = 0.96f,
+        ),
     )
 
     private val cachedSheets: MutableMap<String, RangerSpriteSheetSpec> = mutableMapOf()

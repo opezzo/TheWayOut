@@ -85,6 +85,9 @@ interface GameDataRepository {
         materialXDelta: Int = 0,
         materialYDelta: Int = 0,
         materialZDelta: Int = 0,
+        performanceScore: Int = 0,
+        protectedAllyHpPct: Float? = null,
+        usedModeChange: Boolean = false,
     ): Result<String?>
 
     suspend fun claimChapterStarChest(profile: PlayerProfile, chestId: String): Result<String>
@@ -259,7 +262,12 @@ interface GameDataRepository {
     ): Result<Int>
     suspend fun claimAllPassRewards(
         profile: PlayerProfile,
-        trackId: SeasonPassTrackId = BattlePassCatalog.activeTrack(profile),
+        trackId: SeasonPassTrackId = BattlePassCatalog.activeSeasonPassTrack(profile),
+    ): Result<String>
+    suspend fun claimSeasonPassBattlizerSelection(
+        profile: PlayerProfile,
+        trackId: SeasonPassTrackId,
+        battlizerId: String,
     ): Result<String>
     suspend fun claimPassAct(
         profile: PlayerProfile,
@@ -443,5 +451,23 @@ interface GameDataRepository {
         ownedZords: List<OwnedZord>,
         listingId: String,
         weekKey: String = SpecialOpsCatalog.currentWeekKey(),
+    ): Result<String>
+
+    // --- Earth Prime Campaign Overhaul (Act Milestones, Challenges & Mastery) ---
+    suspend fun claimActMilestone(
+        profile: PlayerProfile,
+        actId: String,
+        milestoneId: String,
+    ): Result<String>
+
+    suspend fun claimActChallenge(
+        profile: PlayerProfile,
+        actId: String,
+        challengeId: String,
+    ): Result<String>
+
+    suspend fun claimActMastery(
+        profile: PlayerProfile,
+        actId: String,
     ): Result<String>
 }

@@ -1451,6 +1451,35 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.22f,
             ),
         ),
+        "dairanger_red" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_dairanger_red_50",
+                rangerId = "dairanger_red",
+                unlockLevel = 50,
+                name = "Heavenly Fire Qi Surge",
+                tagline = "RyuRanger Discipline",
+                description = "Channels blazing Dragon Qi for +16% ATK, +12% CRIT, and +14 Start EP at battle start.",
+                mechanic = UniqueAbilityMechanic.TURN_EP_SURGE,
+                accentColor = RangerCrimson,
+                atkBonusPct = 0.16f,
+                critBonusPct = 12,
+                startEpBonus = 14,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_dairanger_red_100",
+                rangerId = "dairanger_red",
+                unlockLevel = 100,
+                name = "Red Dragon Sovereign Flame",
+                tagline = "Earth Prime Vanguard",
+                description = "Ignites supreme Dragon Qi: +22% ATK, +14% SPD, +18% Armor Pierce, and +24% Special damage.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = MorphinGold,
+                atkBonusPct = 0.22f,
+                spdBonus = 14,
+                armorPiercePct = 0.18f,
+                bonusDamagePct = 0.24f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {

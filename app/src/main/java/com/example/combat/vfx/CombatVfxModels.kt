@@ -123,6 +123,7 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
             Hd2dWeaponStyle.SWORD_OF_AURIC,
             Hd2dWeaponStyle.NINJA_KATANA,
+            Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
             -> SWORD
 
             Hd2dWeaponStyle.DRAGON_DAGGER,

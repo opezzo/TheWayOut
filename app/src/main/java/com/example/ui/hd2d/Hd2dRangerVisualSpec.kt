@@ -61,6 +61,7 @@ enum class Hd2dHelmetStyle {
     NINJA_THUNDER_CRIMSON_BEETLE,
     ZEO_AURIC,
     TURTLE_CARAPACE,
+    DAIRANGER_RYU,
 }
 
 enum class Hd2dChestStyle {
@@ -81,6 +82,8 @@ enum class Hd2dChestStyle {
     JUNGLE_WOLF_GI,
     ZEO_KING_SHIELD,
     TURTLE_CARAPACE_SHIELD,
+    TURBO_CHEVRON,
+    CENTURION_ARMOR,
 }
 
 enum class Hd2dCapeStyle {
@@ -135,6 +138,7 @@ enum class Hd2dWeaponStyle {
     CRIMSON_BLASTER,
     SWORD_OF_AURIC,
     HERMES_SHIELD,
+    STAR_SWORD_DAIREN_ROD,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -807,7 +811,7 @@ object Hd2dRangerRegistry {
         "turbo_red" to Hd2dRangerVisualSpec(
             rangerId = "turbo_red",
             helmetStyle = Hd2dHelmetStyle.TURBO_RED_LIGHTNING,
-            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            chestStyle = Hd2dChestStyle.TURBO_CHEVRON,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
             palette = buildHd2dPalette(
@@ -821,7 +825,7 @@ object Hd2dRangerRegistry {
         "turbo_blue" to Hd2dRangerVisualSpec(
             rangerId = "turbo_blue",
             helmetStyle = Hd2dHelmetStyle.TURBO_BLUE_BLASTER,
-            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            chestStyle = Hd2dChestStyle.TURBO_CHEVRON,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
             palette = buildHd2dPalette(
@@ -835,7 +839,7 @@ object Hd2dRangerRegistry {
         "turbo_green" to Hd2dRangerVisualSpec(
             rangerId = "turbo_green",
             helmetStyle = Hd2dHelmetStyle.TURBO_GREEN_THUNDER,
-            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            chestStyle = Hd2dChestStyle.TURBO_CHEVRON,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
             palette = buildHd2dPalette(
@@ -849,7 +853,7 @@ object Hd2dRangerRegistry {
         "turbo_yellow" to Hd2dRangerVisualSpec(
             rangerId = "turbo_yellow",
             helmetStyle = Hd2dHelmetStyle.TURBO_YELLOW_STAR,
-            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            chestStyle = Hd2dChestStyle.TURBO_CHEVRON,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
             palette = buildHd2dPalette(
@@ -863,7 +867,7 @@ object Hd2dRangerRegistry {
         "turbo_pink" to Hd2dRangerVisualSpec(
             rangerId = "turbo_pink",
             helmetStyle = Hd2dHelmetStyle.TURBO_PINK_CHASER,
-            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            chestStyle = Hd2dChestStyle.TURBO_CHEVRON,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.TURBO_WIND_FIRE,
             palette = buildHd2dPalette(
@@ -877,10 +881,9 @@ object Hd2dRangerRegistry {
         "turbo_blue_centurion" to Hd2dRangerVisualSpec(
             rangerId = "turbo_blue_centurion",
             helmetStyle = Hd2dHelmetStyle.CENTURION_VISOR,
-            chestStyle = Hd2dChestStyle.SPD_BADGE,
+            chestStyle = Hd2dChestStyle.CENTURION_ARMOR,
             capeStyle = Hd2dCapeStyle.NONE,
             weaponStyle = Hd2dWeaponStyle.CENTURION_SYNERGIZER,
-            hasSwatTacticalVest = true,
             palette = buildHd2dPalette(
                 baseSuit = Color(0xFF0284C7),
                 trimColor = Color(0xFFF8FAFC),
@@ -901,6 +904,20 @@ object Hd2dRangerRegistry {
                 visorColor = Color(0xFF101820),
                 weaponGlow = Color(0xFF69F0AE),
                 bloomAccent = Color(0xFF0F5A38),
+            ),
+        ),
+        "dairanger_red" to Hd2dRangerVisualSpec(
+            rangerId = "dairanger_red",
+            helmetStyle = Hd2dHelmetStyle.DAIRANGER_RYU,
+            chestStyle = Hd2dChestStyle.WHITE_TIGER_SHIELD,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
+            palette = buildHd2dPalette(
+                baseSuit = RangerCrimson,
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF101820),
+                weaponGlow = MorphinGold,
+                bloomAccent = RangerCrimson,
             ),
         ),
     )
@@ -980,6 +997,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.IN_SPACE_STRIPES,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
+                )
+                RangerSeason.DAIRANGER -> Quad(
+                    Hd2dHelmetStyle.DAIRANGER_RYU,
+                    Hd2dChestStyle.WHITE_TIGER_SHIELD,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
                 )
             }
 

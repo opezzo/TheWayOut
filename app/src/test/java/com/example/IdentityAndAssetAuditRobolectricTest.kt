@@ -41,7 +41,7 @@ class IdentityAndAssetAuditRobolectricTest {
         "Purple Wolf",
         "Wolf Morpher Gauntlets",
         "triple-claw",
-        "Blue Senturion",
+        "Blue Centurion",
     )
 
     private val shelvedFormTokens = listOf(
@@ -52,8 +52,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(43, GameCatalog.rangers.size)
-        assertEquals(43, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(44, GameCatalog.rangers.size)
+        assertEquals(44, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test
@@ -97,9 +97,9 @@ class IdentityAndAssetAuditRobolectricTest {
         assertTrue(zeoGold.title.contains("Trey") && zeoGold.title.contains("Jason"))
         assertEquals("Golden Power Staff", SignatureWeaponCatalog.weaponFor("zeo_gold").name)
 
-        // Blue Centurion + Senturion Synergizer
+        // Blue Senturion + Senturion Synergizer
         val centurion = GameCatalog.getRanger("turbo_blue_centurion")!!
-        assertEquals("Blue Centurion", centurion.name)
+        assertEquals("Blue Senturion", centurion.name)
         assertEquals("Senturion Synergizer", SignatureWeaponCatalog.weaponFor("turbo_blue_centurion").name)
     }
 
@@ -211,7 +211,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(28, locked.size)
+        assertEquals(35, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -561,9 +561,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 28 Locked Base Rangers + 28 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Ninja Storm Rangers)
+        // 35 Locked Base Rangers + 35 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Ninja Storm Rangers + Dairanger Red + 6 Turbo Rangers)
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(28, baseSpecs.size)
+        assertEquals(35, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -572,12 +572,18 @@ class IdentityAndAssetAuditRobolectricTest {
             assertNotNull("Failed to decode base Ranger weapon for ${spec.rangerId}", weapon)
         }
 
-        // 4 Locked Alternate Suits (2 MMPR Green + 2 MMPR Ninjor)
+        // 9 Locked Alternate Suits (2 MMPR Green + 2 MMPR Ninjor + Super Samurai + 4 Super Dino Mode)
+        assertEquals(9, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
         listOf(
             "mmpr_green" to "suit_mmpr_green_metallic",
             "mmpr_green" to "suit_mmpr_green_white_tiger",
             "mmpr_ninjor" to "suit_mmpr_ninjor_classic_shinobi",
             "mmpr_ninjor" to "suit_mmpr_ninjor_battle",
+            "ninja_green" to "suit_ninja_green_super_samurai",
+            "dino_red" to "suit_dino_red_super",
+            "dino_black" to "suit_dino_black_super",
+            "dino_yellow" to "suit_dino_yellow_super",
+            "dino_white" to "suit_dino_white_super",
         ).forEach { (rangerId, suitId) ->
             val resolved = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
             assertNotNull("Alternate suit $suitId must resolve in ApprovedRangerArtworkRegistry", resolved)
@@ -589,9 +595,20 @@ class IdentityAndAssetAuditRobolectricTest {
                 "Alternate suit $suitId weapon must decode",
                 com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(resolved.weaponDrawableRes),
             )
+            if (suitId.startsWith("suit_dino_") && suitId.endsWith("_super")) {
+                val png = context.resources.openRawResource(resolved.spriteDrawableRes).use {
+                    javax.imageio.ImageIO.read(it)
+                }
+                assertNotNull("$suitId PNG must be readable", png)
+                assertEquals("$suitId width must be 1024", 1024, png.width)
+                assertEquals("$suitId height must be 1024", 1024, png.height)
+                assertTrue("$suitId must have RGBA alpha channel", png.colorModel.hasAlpha())
+                assertEquals("$suitId top-left corner must be transparent", 0, (png.getRGB(0, 0) ushr 24) and 0xFF)
+                assertEquals("$suitId bottom-right corner must be transparent", 0, (png.getRGB(1023, 1023) ushr 24) and 0xFF)
+            }
         }
 
-        // 11 Overhauled Zord / Megazord PNGs
+        // 17 Overhauled Zord / Megazord PNG forms
         val lockedZords = listOf(
             "zord_dragonzord",
             "zord_dino_megazord",
@@ -603,8 +620,12 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_navy_beetle",
             "combo_ninja_thunder_megazord",
             "zord_samurai_star",
+            "zord_tor_shuttle",
+            "zord_red_dragon_thunder",
+            "zord_robo_racer",
+            "zord_robo_racer:cruiser",
         )
-        assertEquals(11, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(17, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)

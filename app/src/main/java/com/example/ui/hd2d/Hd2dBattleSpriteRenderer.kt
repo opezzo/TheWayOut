@@ -167,10 +167,11 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     }
     val hdAtlasBitmap = hdSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
 
-    // Fallback to exact locked approved static PNG (e.g. other approved Rangers) or Option B procedural fallback
     val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
     val approvedBitmap = if (hdAtlasBitmap == null) {
-        approvedSpec?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+        approvedSpec?.spriteDrawableRes?.let {
+            ApprovedRangerBitmapStore.loadDrawable(it)
+        }
     } else {
         null
     }

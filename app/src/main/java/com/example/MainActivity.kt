@@ -137,6 +137,7 @@ private data class ShellNavItem(
     val tag: String,
     val label: String,
     val icon: ImageVector,
+    val compactLabel: String = label,
 )
 
 class MainActivity : ComponentActivity() {
@@ -273,6 +274,7 @@ private fun RangerSagaShell(
     val codexSessionState by viewModel.codexSessionState.collectAsStateWithLifecycle()
     val tabSessionState by viewModel.tabSessionState.collectAsStateWithLifecycle()
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
+    var activeCutscene by remember { mutableStateOf<ActiveCutscenePrompt?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
     var pendingExpeditionHubTab by remember { mutableStateOf<Int?>(null) }
     var pendingLeaderboardScope by remember { mutableStateOf(com.example.model.LeaderboardScope.GLOBAL) }
@@ -377,8 +379,8 @@ private fun RangerSagaShell(
                 ShellNavItem(RosterRoute, "roster", "Roster", Icons.Filled.Shield),
                 ShellNavItem(CombatRoute, "combat", "Combat", Icons.Filled.SportsMma),
                 ShellNavItem(EventsRoute, "events", "Events", Icons.Filled.AutoAwesome),
-                ShellNavItem(ClansRoute, "clans", "Expeditions", Icons.Filled.Explore),
-                ShellNavItem(TerraVentureRoute, "terra_venture", "Terra Venture", Icons.Filled.Public),
+                ShellNavItem(ClansRoute, "clans", "Earth Prime", Icons.Filled.Explore, compactLabel = "Earth P."),
+                ShellNavItem(TerraVentureRoute, "terra_venture", "Terra Venture", Icons.Filled.Public, compactLabel = "Terra V."),
             )
         }
 
@@ -395,6 +397,7 @@ private fun RangerSagaShell(
                 icon = item.icon,
                 selected = selected,
                 onClick = { navigateToTopLevel(item.route) },
+                compactLabel = item.compactLabel,
             )
         }
 
@@ -492,22 +495,22 @@ private fun RangerSagaShell(
                                                         navigateToTopLevel(ClansRoute)
                                                     }
                                                     "towers" -> {
-                                                        pendingExpeditionHubTab = 3
+                                                        pendingExpeditionHubTab = 2
                                                         navigateToTopLevel(ClansRoute)
                                                     }
                                                     "tower_standard" -> {
                                                         viewModel.selectTower(com.example.model.BattleTowerId.STANDARD)
-                                                        pendingExpeditionHubTab = 3
+                                                        pendingExpeditionHubTab = 2
                                                         navigateToTopLevel(ClansRoute)
                                                     }
                                                     "tower_advanced" -> {
                                                         viewModel.selectTower(com.example.model.BattleTowerId.ADVANCED)
-                                                        pendingExpeditionHubTab = 3
+                                                        pendingExpeditionHubTab = 2
                                                         navigateToTopLevel(ClansRoute)
                                                     }
                                                     "tower_expert" -> {
                                                         viewModel.selectTower(com.example.model.BattleTowerId.EXPERT_LORD_ZEDD)
-                                                        pendingExpeditionHubTab = 3
+                                                        pendingExpeditionHubTab = 2
                                                         navigateToTopLevel(ClansRoute)
                                                     }
                                                     "leaderboard", "leaderboard_global" -> {
@@ -618,9 +621,47 @@ private fun RangerSagaShell(
                                                     )
                                                 }
                                             },
+                                            onLaunchActMission = { actMission, difficulty ->
+                                                val denial = viewModel.canLaunchMission(actMission.id)
+                                                if (denial != null) {
+                                                    viewModel.showBanner(denial)
+                                                } else {
+                                                    val label = if (difficulty != com.example.model.StoryDifficulty.NORMAL) {
+                                                        "${actMission.missionCode}: ${actMission.title} (${difficulty.label})"
+                                                    } else {
+                                                        "${actMission.missionCode}: ${actMission.title}"
+                                                    }
+                                                    activeCutscene = ActiveCutscenePrompt(
+                                                        scene = actMission.introScene,
+                                                        confirmLabel = "DEPLOY TO BATTLE",
+                                                        onConfirm = {
+                                                            activeCutscene = null
+                                                            viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
+                                                            triggerDeployOverlay(label)
+                                                            combatViewModel.startMissionBattle(
+                                                                mission = actMission.toMissionDef(),
+                                                                profile = data.profile,
+                                                                ownedRangers = data.rangers,
+                                                                ownedZords = data.zords,
+                                                                difficulty = difficulty,
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                            },
                                             onSelectDifficulty = viewModel::selectMissionDifficulty,
                                             onClaimChapterChest = viewModel::claimChapterStarChest,
                                             onClaimAllChapterChests = viewModel::claimAllChapterStarChests,
+                                            onClaimActMilestone = viewModel::claimActMilestone,
+                                            onClaimActChallenge = viewModel::claimActChallenge,
+                                            onClaimActMastery = viewModel::claimActMastery,
+                                            onReplayCutscene = { scene ->
+                                                activeCutscene = ActiveCutscenePrompt(
+                                                    scene = scene,
+                                                    confirmLabel = "CLOSE BRIEFING",
+                                                    onConfirm = { activeCutscene = null },
+                                                )
+                                            },
                                             onClaimDailyMission = viewModel::claimDailyMission,
                                             onClaimDailyBonusCrate = viewModel::claimDailyBonusCrate,
                                             onClaimAllDailyRewards = viewModel::claimAllDailyRewards,
@@ -725,6 +766,10 @@ private fun RangerSagaShell(
                                                 navController.navigate(LeaderboardRoute) { launchSingleTop = true }
                                             },
                                             onOpenAdvisor = { showAdvisorSheet = true },
+                                            onClaimTowerPassRank = viewModel::claimFreePassRank,
+                                            onClaimTowerPassPrestige = viewModel::claimPrestigeRank,
+                                            onClaimAllTowerPass = viewModel::claimAllPassRewards,
+                                            onEquipSuit = viewModel::equipRangerSuit,
                                             requestedTab = pendingExpeditionHubTab,
                                             onRequestedTabConsumed = { pendingExpeditionHubTab = null },
                                             sessionState = tabSessionState.expeditionHub,
@@ -758,6 +803,7 @@ private fun RangerSagaShell(
                                             onClaimAct = viewModel::claimPassAct,
                                             onClaimAllActs = viewModel::claimAllPassActs,
                                             onClaimAllTrack = viewModel::claimAllPassRewards,
+                                            onClaimBattlizerSelection = viewModel::claimSeasonPassBattlizerSelection,
                                             onPurchaseOffering = viewModel::purchaseCredOffering,
                                             onEquipSuit = viewModel::equipRangerSuit,
                                             sessionState = tabSessionState.battlePass,
@@ -817,9 +863,24 @@ private fun RangerSagaShell(
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
                 onExitBattle = {
+                    val finishedActOutro = if (resultSummary?.victory == true) {
+                        val missionCfg = lastBattleCompletionEvent?.config as? BattleLaunchConfig.Mission
+                        missionCfg?.mission?.id?.let {
+                            com.example.model.EarthPrimeCampaignCatalog.missionById(it)?.outroScene
+                        }
+                    } else {
+                        null
+                    }
                     deployTransitionTitle = null
                     viewModel.clearTowerOutcomeError()
                     combatViewModel.exitBattle()
+                    if (finishedActOutro != null) {
+                        activeCutscene = ActiveCutscenePrompt(
+                            scene = finishedActOutro,
+                            confirmLabel = "RETURN TO BASE",
+                            onConfirm = { activeCutscene = null },
+                        )
+                    }
                 },
                 isAdvancingTowerFloor = isRecordingTowerOutcome,
                 towerAdvanceError = towerOutcomeError,
@@ -884,9 +945,24 @@ private fun RangerSagaShell(
         }
         }
 
+        activeCutscene?.let { prompt ->
+            com.example.ui.components.ComicCutsceneOverlay(
+                scene = prompt.scene,
+                confirmLabel = prompt.confirmLabel,
+                onFinish = prompt.onConfirm,
+                onSkip = prompt.onConfirm,
+            )
+        }
+
         // Global centered, semi-transparent, non-obstructive Reward Collection overlay
         com.example.ui.components.GlobalRewardNotificationOverlay(
             event = activeRewardToast,
         )
     }
 }
+
+private data class ActiveCutscenePrompt(
+    val scene: com.example.model.ComicSceneDef,
+    val confirmLabel: String,
+    val onConfirm: () -> Unit,
+)

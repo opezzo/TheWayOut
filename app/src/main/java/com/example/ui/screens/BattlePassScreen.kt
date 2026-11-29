@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -50,6 +51,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,6 +74,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.BattlePassCatalog
+import com.example.model.BattlizerChoiceSlot
+import com.example.model.BattlizerSelectionRewardDef
+import com.example.model.ColorSeasonPassCatalog
 import com.example.model.FreePassRankDef
 import com.example.model.GameCatalog
 import com.example.model.PassRewardCategory
@@ -119,7 +124,7 @@ fun computeTierMilestoneProgress(
     claimedPassTiers: List<String>,
     trackId: SeasonPassTrackId = SeasonPassTrackId.GENERAL,
 ): TierMilestoneProgress {
-    val tierSpan = BattlePassCatalog.XP_PER_RANK
+    val tierSpan = trackId.xpPerRank
     val tierStart = (rankDef.requiredXp - tierSpan).coerceAtLeast(0)
     val earnedInTier = (passXp.toInt() - tierStart).coerceIn(0, tierSpan)
     val fraction = (earnedInTier.toFloat() / tierSpan.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
@@ -139,9 +144,12 @@ fun computeTierMilestoneProgress(
 }
 
 /**
- * Expanded Multi-Track 200-Rank Season Pass Screen supporting General Morphin Wave Pass,
- * Standard Tower Pass, and Advanced Tower Pass with strict single-active-pass XP routing,
- * Challenges, and Cred Exchange Shop.
+ * Independent Season Pass Screen hosting Season Pass 1 (preserved untouched) and the six
+ * color-themed Season Passes (Crimson, Cobalt, Emerald, Solar, Obsidian, Aurelia), each ending
+ * with a 3-choice Battlizer Selection Finale.
+ *
+ * Note: Tower Battle Passes (Standard Tower & Advanced Tower) are separated into their
+ * respective Battle Tower interfaces in Earth Prime and never appear here.
  */
 @Composable
 fun BattlePassScreen(
@@ -153,26 +161,32 @@ fun BattlePassScreen(
     onClaimAct: (String) -> Unit,
     onClaimAllActs: () -> Unit = {},
     onClaimAllTrack: (SeasonPassTrackId) -> Unit = {},
+    onClaimBattlizerSelection: (SeasonPassTrackId, String) -> Unit = { _, _ -> },
     onPurchaseOffering: (String) -> Unit,
     onEquipSuit: (String, String) -> Unit,
     sessionState: BattlePassUiTempState? = null,
     onUpdateSession: ((BattlePassUiTempState) -> BattlePassUiTempState) -> Unit = {},
 ) {
     val profile = data.profile
+    val seasonTracks = BattlePassCatalog.seasonPassTracks
     val activeTrackId = remember(profile.activeSeasonPassId) {
-        BattlePassCatalog.activeTrack(profile)
+        BattlePassCatalog.activeSeasonPassTrack(profile)
     }
     var localViewedTrackId by rememberSaveable { mutableStateOf(activeTrackId) }
     val viewedTrackId = sessionState?.viewedTrackId?.let { id ->
-        SeasonPassTrackId.entries.find { it.id == id }
-    } ?: localViewedTrackId
+        seasonTracks.find { it.id == id }
+    } ?: localViewedTrackId.takeIf { it in seasonTracks } ?: activeTrackId
 
     fun setViewedTrackId(track: SeasonPassTrackId) {
+        if (track !in seasonTracks) return
         localViewedTrackId = track
         onUpdateSession { it.copy(viewedTrackId = track.id) }
     }
 
     val isViewingActiveTrack = viewedTrackId == activeTrackId
+    val colorThemeSpec = remember(viewedTrackId) { ColorSeasonPassCatalog.themeSpec(viewedTrackId) }
+    val battlizerSelectionDef = remember(viewedTrackId) { ColorSeasonPassCatalog.battlizerSelectionFor(viewedTrackId) }
+    var showBattlizerDialog by remember { mutableStateOf(false) }
 
     val trackXp = remember(profile.passXp, profile.passXpByTrack, viewedTrackId) {
         BattlePassCatalog.xpForTrack(profile, viewedTrackId)
@@ -240,7 +254,7 @@ fun BattlePassScreen(
             colors = CardDefaults.cardColors(containerColor = MetallicGunmetal),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(modifier = Modifier.height(138.dp)) {
+            Box(modifier = Modifier.height(if (colorThemeSpec != null) 146.dp else 138.dp)) {
                 Image(
                     painter = painterResource(id = R.drawable.img_pixel_pass_banner),
                     contentDescription = "Season Pass HD Pixel Banner",
@@ -252,11 +266,19 @@ fun BattlePassScreen(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(
-                                    ObsidianVoid.copy(alpha = 0.68f),
-                                    MetallicGunmetal.copy(alpha = 0.90f),
-                                    ObsidianVoid.copy(alpha = 0.97f),
-                                ),
+                                if (colorThemeSpec != null) {
+                                    listOf(
+                                        colorThemeSpec.gradientStart.copy(alpha = 0.88f),
+                                        colorThemeSpec.gradientMid.copy(alpha = 0.93f),
+                                        colorThemeSpec.gradientEnd.copy(alpha = 0.97f),
+                                    )
+                                } else {
+                                    listOf(
+                                        ObsidianVoid.copy(alpha = 0.68f),
+                                        MetallicGunmetal.copy(alpha = 0.90f),
+                                        ObsidianVoid.copy(alpha = 0.97f),
+                                    )
+                                },
                             ),
                         ),
                 )
@@ -306,6 +328,14 @@ fun BattlePassScreen(
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         )
                                     }
+                                    if (colorThemeSpec != null) {
+                                        CanonicalResourceIcon(
+                                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                            gemColor = colorThemeSpec.gemColor,
+                                            size = 15.dp,
+                                            contentDescription = colorThemeSpec.gemColor.label,
+                                        )
+                                    }
                                     Text(
                                         text = viewedTrackId.title.uppercase(),
                                         style = MaterialTheme.typography.titleSmall,
@@ -316,7 +346,11 @@ fun BattlePassScreen(
                                     )
                                 }
                                 Text(
-                                    text = viewedTrackId.subtitle,
+                                    text = if (colorThemeSpec != null) {
+                                        "${viewedTrackId.subtitle} • ${viewedTrackId.xpPerRank} XP/Rank"
+                                    } else {
+                                        viewedTrackId.subtitle
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MetallicSilver,
                                     maxLines = 1,
@@ -361,7 +395,7 @@ fun BattlePassScreen(
                                 text = if (prestigeStatus.unlockedPrestigeRanks > 0) {
                                     "RANK ${BattlePassCatalog.MAX_BASE_RANK} + PRESTIGE ${prestigeStatus.unlockedPrestigeRanks} • $trackXp XP"
                                 } else {
-                                    "RANK $currentRank / ${BattlePassCatalog.MAX_BASE_RANK} • $trackXp / ${BattlePassCatalog.MAX_BASE_XP} XP"
+                                    "RANK $currentRank / ${BattlePassCatalog.MAX_BASE_RANK} • $trackXp / ${viewedTrackId.maxBaseXp} XP"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextPrimary,
@@ -376,7 +410,7 @@ fun BattlePassScreen(
 
                         LinearProgressIndicator(
                             progress = {
-                                (trackXp.toFloat() / BattlePassCatalog.MAX_BASE_XP.toFloat()).coerceIn(0f, 1f)
+                                (trackXp.toFloat() / viewedTrackId.maxBaseXp.toFloat()).coerceIn(0f, 1f)
                             },
                             color = viewedTrackId.accentColor,
                             trackColor = MetallicAlloy,
@@ -446,12 +480,22 @@ fun BattlePassScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeasonPassTrackId.entries.forEach { track ->
+                        seasonTracks.forEach { track ->
                             val isViewed = track == viewedTrackId
                             val isActiveXp = track == activeTrackId
                             FilterChip(
                                 selected = isViewed,
                                 onClick = { setViewedTrackId(track) },
+                                leadingIcon = track.gemColor?.let { gemColor ->
+                                    {
+                                        CanonicalResourceIcon(
+                                            kind = CanonicalResourceKind.COLOR_CRYSTAL,
+                                            gemColor = gemColor,
+                                            size = 13.dp,
+                                            contentDescription = gemColor.label,
+                                        )
+                                    }
+                                },
                                 label = {
                                     Text(
                                         text = if (isActiveXp) "${track.shortLabel} ★" else track.shortLabel,
@@ -581,19 +625,36 @@ fun BattlePassScreen(
         when (selectedTab) {
             0 -> {
                 val quickJumps = listOf(1, 5, 15, 50, 100, 150, 200)
+                val headerItemCount = if (battlizerSelectionDef != null) 4 else 3
                 LazyColumn(
                     state = milestonesListState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("battle_pass_milestones_list"),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (battlizerSelectionDef != null) {
+                        item(key = "battlizer_finale_preview_${viewedTrackId.id}") {
+                            BattlizerSelectionFinaleCard(
+                                selectionDef = battlizerSelectionDef,
+                                profile = profile,
+                                isUnlocked = ColorSeasonPassCatalog.isSelectionUnlocked(profile, viewedTrackId),
+                                claimedBattlizerId = ColorSeasonPassCatalog.claimedBattlizerFor(profile, viewedTrackId),
+                                accentColor = viewedTrackId.accentColor,
+                                onOpenSelection = { showBattlizerDialog = true },
+                            )
+                        }
+                    }
+
                     item {
                         SeasonalEventPassProgressionBar(
                             snapshot = progressSnapshot,
                             onClaimRank = { r -> onClaimRank(r, viewedTrackId) },
                             onJumpToRank = { targetRank ->
                                 coroutineScope.launch {
-                                    val targetIndex = (targetRank + 2).coerceIn(3, milestoneProgressList.size + 2)
+                                    val targetIndex = (targetRank + headerItemCount - 1)
+                                        .coerceIn(headerItemCount, milestoneProgressList.size + headerItemCount - 1)
                                     milestonesListState.animateScrollToItem(index = targetIndex)
                                 }
                             },
@@ -612,7 +673,8 @@ fun BattlePassScreen(
                                 OutlinedButton(
                                     onClick = {
                                         coroutineScope.launch {
-                                            val targetIdx = (jumpRank + 2).coerceIn(3, milestoneProgressList.size + 2)
+                                            val targetIdx = (jumpRank + headerItemCount - 1)
+                                                .coerceIn(headerItemCount, milestoneProgressList.size + headerItemCount - 1)
                                             milestonesListState.animateScrollToItem(index = targetIdx)
                                         }
                                     },
@@ -781,6 +843,345 @@ fun BattlePassScreen(
             }
         }
     }
+
+    if (showBattlizerDialog && battlizerSelectionDef != null) {
+        BattlizerSelectionDialog(
+            selectionDef = battlizerSelectionDef,
+            isUnlocked = ColorSeasonPassCatalog.isSelectionUnlocked(profile, viewedTrackId),
+            claimedBattlizerId = ColorSeasonPassCatalog.claimedBattlizerFor(profile, viewedTrackId),
+            accentColor = viewedTrackId.accentColor,
+            onSelectBattlizer = { battlizerId ->
+                onClaimBattlizerSelection(viewedTrackId, battlizerId)
+                showBattlizerDialog = false
+            },
+            onDismiss = { showBattlizerDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun BattlizerSelectionFinaleCard(
+    selectionDef: BattlizerSelectionRewardDef,
+    profile: PlayerProfile,
+    isUnlocked: Boolean,
+    claimedBattlizerId: String?,
+    accentColor: Color,
+    onOpenSelection: () -> Unit,
+) {
+    val implementedCount = selectionDef.implementedSlots.size
+    val reservedCount = selectionDef.reservedCount
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MetallicGunmetal),
+        border = BorderStroke(
+            width = if (isUnlocked && claimedBattlizerId == null) 2.dp else 1.2.dp,
+            color = if (claimedBattlizerId != null) SuccessGreen else accentColor,
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("battlizer_finale_card_${selectionDef.trackId.id}"),
+    ) {
+        Column(
+            modifier = Modifier
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            accentColor.copy(alpha = 0.16f),
+                            ObsidianVoid.copy(alpha = 0.85f),
+                        ),
+                    ),
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Stars,
+                        contentDescription = "Final Battlizer Selection",
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "RANK ${BattlePassCatalog.MAX_BASE_RANK} FINALE • ${selectionDef.title.uppercase()}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = accentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "Exclusive Season Pass Acquisition • Choose 1 of 3 ${selectionDef.gemColor.label} Battlizers",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MetallicSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Surface(
+                    color = when {
+                        claimedBattlizerId != null -> SuccessGreen.copy(alpha = 0.2f)
+                        isUnlocked -> accentColor.copy(alpha = 0.22f)
+                        else -> CommandDeck
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            claimedBattlizerId != null -> SuccessGreen
+                            isUnlocked -> accentColor
+                            else -> BorderSteel
+                        },
+                    ),
+                    shape = RoundedCornerShape(6.dp),
+                ) {
+                    Text(
+                        text = when {
+                            claimedBattlizerId != null -> "CLAIMED"
+                            isUnlocked -> "UNLOCKED"
+                            else -> "R200"
+                        },
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            claimedBattlizerId != null -> SuccessGreen
+                            isUnlocked -> accentColor
+                            else -> TextSecondary
+                        },
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                selectionDef.slots.forEach { slot ->
+                    val isPicked = slot is BattlizerChoiceSlot.Implemented && slot.battlizerId == claimedBattlizerId
+                    Surface(
+                        color = if (isPicked) SuccessGreen.copy(alpha = 0.16f) else ObsidianVoid.copy(alpha = 0.85f),
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                isPicked -> SuccessGreen
+                                slot is BattlizerChoiceSlot.Implemented -> accentColor.copy(alpha = 0.8f)
+                                else -> BorderSteel.copy(alpha = 0.7f)
+                            },
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "SLOT ${slot.slotIndex}",
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (slot is BattlizerChoiceSlot.Implemented) accentColor else MetallicSilver,
+                            )
+                            Text(
+                                text = when (slot) {
+                                    is BattlizerChoiceSlot.Implemented -> slot.title
+                                    is BattlizerChoiceSlot.ReservedFuture -> "Reserved Slot"
+                                },
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (slot is BattlizerChoiceSlot.Implemented) TextPrimary else TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = onOpenSelection,
+                border = BorderStroke(1.dp, accentColor),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = accentColor.copy(alpha = 0.14f),
+                    contentColor = accentColor,
+                ),
+                shape = RoundedCornerShape(9.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("open_battlizer_selection_${selectionDef.trackId.id}"),
+            ) {
+                Text(
+                    text = when {
+                        claimedBattlizerId != null -> "VIEW CLAIMED BATTLIZER SELECTION"
+                        isUnlocked && implementedCount > 0 -> "CHOOSE YOUR FINAL BATTLIZER (1 OF 3)"
+                        else -> "INSPECT 3-CHOICE BATTLIZER VAULT ($implementedCount LIVE • $reservedCount RESERVED)"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BattlizerSelectionDialog(
+    selectionDef: BattlizerSelectionRewardDef,
+    isUnlocked: Boolean,
+    claimedBattlizerId: String?,
+    accentColor: Color,
+    onSelectBattlizer: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MetallicGunmetal,
+        titleContentColor = accentColor,
+        textContentColor = TextPrimary,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = selectionDef.title.uppercase(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                )
+                Text(
+                    text = "Rank ${BattlePassCatalog.MAX_BASE_RANK} Exclusive Reward • Choose 1 of 3",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MetallicSilver,
+                )
+            }
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.testTag("battlizer_selection_dialog_${selectionDef.trackId.id}"),
+            ) {
+                Text(
+                    text = selectionDef.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                )
+
+                selectionDef.slots.forEach { slot ->
+                    val isClaimedSlot = slot is BattlizerChoiceSlot.Implemented && slot.battlizerId == claimedBattlizerId
+                    val canSelect = isUnlocked && claimedBattlizerId == null && slot is BattlizerChoiceSlot.Implemented
+                    Surface(
+                        color = when {
+                            isClaimedSlot -> SuccessGreen.copy(alpha = 0.16f)
+                            slot is BattlizerChoiceSlot.Implemented -> CommandDeck
+                            else -> ObsidianVoid.copy(alpha = 0.85f)
+                        },
+                        border = BorderStroke(
+                            1.2.dp,
+                            when {
+                                isClaimedSlot -> SuccessGreen
+                                slot is BattlizerChoiceSlot.Implemented -> accentColor
+                                else -> BorderSteel
+                            },
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("battlizer_choice_slot_${selectionDef.trackId.id}_${slot.slotIndex}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "CHOICE ${slot.slotIndex}: ${slot.title}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (slot is BattlizerChoiceSlot.Implemented) accentColor else TextSecondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Surface(
+                                    color = if (slot is BattlizerChoiceSlot.Implemented) accentColor.copy(alpha = 0.18f) else SteelSurface,
+                                    shape = RoundedCornerShape(5.dp),
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isClaimedSlot -> "SELECTED"
+                                            slot is BattlizerChoiceSlot.Implemented -> "AVAILABLE"
+                                            else -> "RESERVED"
+                                        },
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = when {
+                                            isClaimedSlot -> SuccessGreen
+                                            slot is BattlizerChoiceSlot.Implemented -> accentColor
+                                            else -> MetallicSilver
+                                        },
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = slot.subtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MetallicSilver,
+                            )
+                            if (slot is BattlizerChoiceSlot.Implemented) {
+                                Button(
+                                    onClick = { onSelectBattlizer(slot.battlizerId) },
+                                    enabled = canSelect,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentColor,
+                                        contentColor = ObsidianVoid,
+                                    ),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("select_battlizer_${slot.battlizerId}"),
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isClaimedSlot -> "CLAIMED"
+                                            !isUnlocked -> "REACH RANK ${BattlePassCatalog.MAX_BASE_RANK} TO SELECT"
+                                            claimedBattlizerId != null -> "SELECTION COMPLETED"
+                                            else -> "SELECT ${slot.title.uppercase()}"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("close_battlizer_dialog_button"),
+            ) {
+                Text("CLOSE", color = MorphinGold, fontWeight = FontWeight.ExtraBold)
+            }
+        },
+    )
 }
 
 @Composable

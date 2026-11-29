@@ -179,7 +179,10 @@ fun CommandScreen(
     }
 
     val passSnapshot = remember(profile) {
-        BattlePassCatalog.computeProgressSnapshot(profile)
+        BattlePassCatalog.computeProgressSnapshot(
+            profile = profile,
+            trackId = BattlePassCatalog.activeSeasonPassTrack(profile),
+        )
     }
     val passClaimableCount = remember(profile, data.rangers, data.zords) {
         BattlePassCatalog.countClaimableRewards(profile, data.rangers, data.zords)
@@ -1185,7 +1188,7 @@ private fun HomeExpeditionsPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ArcadePixelBadge(text = "EXPEDITIONS", accent = DragonEmerald, fontSize = 8.sp)
+                ArcadePixelBadge(text = "EARTH PRIME", accent = DragonEmerald, fontSize = 8.sp)
                 if (passClaimable > 0) {
                     ArcadePixelBadge(text = "$passClaimable CLAIM", accent = ArcadeNeonGold, fontSize = 7.5.sp)
                 } else {

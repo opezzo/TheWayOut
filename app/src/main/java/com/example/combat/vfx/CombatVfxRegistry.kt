@@ -1310,6 +1310,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.PHOENIX_INFERNO,
         GridPowerVfxStyle.SHOGUN_BLAZE,
         GridPowerVfxStyle.TURBO_IGNITION,
+        GridPowerVfxStyle.HEAVENLY_FIRE_DRAGON,
         -> VfxElementType.FIRE
 
         GridPowerVfxStyle.TRICERA_ARC,

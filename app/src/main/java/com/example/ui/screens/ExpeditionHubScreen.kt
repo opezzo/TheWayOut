@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Redeem
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ActiveExpeditionDeployment
 import com.example.model.BattleTowerId
+import com.example.model.ExpeditionBiome
 import com.example.model.ExpeditionCatalog
 import com.example.model.ExpeditionCompletionReport
 import com.example.model.ExpeditionDef
@@ -80,9 +83,12 @@ import com.example.model.ExpeditionShopCatalog
 import com.example.model.ExpeditionShopCategory
 import com.example.model.ExpeditionShopListingDef
 import com.example.model.GameCatalog
+import com.example.model.SeasonPassTrackId
 import com.example.model.ZordPartnershipCatalog
 import com.example.ui.components.CanonicalResourceIcon
 import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
 import com.example.ui.components.ExpeditionPixelSceneCanvas
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.components.ZordPixelPortraitThumbnail
@@ -93,6 +99,7 @@ import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.ShadowViolet
 import com.example.ui.theme.SteelElevated
@@ -101,6 +108,7 @@ import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
+import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.delay
 
 /**
@@ -126,7 +134,7 @@ fun ExpeditionHubScreen(
     onClaimPassPrestige: () -> Unit,
     onClaimAllPassRewards: () -> Unit,
     onPurchaseShopItem: (String) -> Unit,
-    // Preserved Battle Tower callbacks
+    // Preserved Battle Tower callbacks + relocated Tower Battle Pass actions
     selectedTowerId: BattleTowerId,
     selectedModifierIds: List<String>,
     onSelectTower: (BattleTowerId) -> Unit,
@@ -134,6 +142,10 @@ fun ExpeditionHubScreen(
     onLaunchTower: () -> Unit,
     onOpenLeaderboard: () -> Unit,
     onOpenAdvisor: () -> Unit,
+    onClaimTowerPassRank: (Int, SeasonPassTrackId) -> Unit = { _, _ -> },
+    onClaimTowerPassPrestige: (SeasonPassTrackId) -> Unit = {},
+    onClaimAllTowerPass: (SeasonPassTrackId) -> Unit = {},
+    onEquipSuit: (String, String) -> Unit = { _, _ -> },
     requestedTab: Int? = null,
     onRequestedTabConsumed: () -> Unit = {},
     sessionState: ExpeditionHubUiTempState? = null,
@@ -179,7 +191,7 @@ fun ExpeditionHubScreen(
             .testTag("expedition_hub_screen"),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Compact Hub Telemetry Header
+            // Compact Earth Prime Telemetry Header
             Surface(
                 color = CommandDeck,
                 border = BorderStroke(1.dp, BorderSteel),
@@ -188,53 +200,101 @@ fun ExpeditionHubScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Explore, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Explore, contentDescription = "Earth Prime", tint = CyberCyan, modifier = Modifier.size(18.dp))
                         Column {
                             Text(
-                                text = "EXPEDITION HUB • TURBO",
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "EARTH PRIME",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 14.sp,
                                 color = MorphinGold,
                                 fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("earth_prime_header_title"),
                             )
                             Text(
-                                text = "Active: ${activeDeployments.size} • Pass Lv.${passSnapshot.currentLevel}/${ExpeditionPassCatalog.MAX_LEVEL}",
+                                text = "Expeditions & Towers • Active: ${activeDeployments.size}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
 
-                    Surface(
-                        color = ObsidianVoid,
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.75f)),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.testTag("expedition_gems_balance"),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        Surface(
+                            onClick = { showPassBrowserDialog = true },
+                            color = if (passSnapshot.totalClaimableCount > 0) MorphinGold.copy(alpha = 0.2f) else ObsidianVoid,
+                            border = BorderStroke(
+                                1.dp,
+                                if (passSnapshot.totalClaimableCount > 0) MorphinGold else DragonEmerald.copy(alpha = 0.75f),
+                            ),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .testTag("open_expedition_pass_browser_button"),
                         ) {
-                            CanonicalResourceIcon(kind = CanonicalResourceKind.EXPEDITION_GEMS, size = 15.dp)
-                            Text(
-                                text = "${data.profile.expeditionGems}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Stars,
+                                    contentDescription = "Expedition Pass",
+                                    tint = MorphinGold,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = if (passSnapshot.totalClaimableCount > 0) {
+                                        "LV.${passSnapshot.currentLevel} (${passSnapshot.totalClaimableCount})"
+                                    } else {
+                                        "LV.${passSnapshot.currentLevel}"
+                                    },
+                                    fontSize = 10.sp,
+                                    color = if (passSnapshot.totalClaimableCount > 0) MorphinGold else DragonEmerald,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.75f)),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier.testTag("expedition_gems_balance"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                CanonicalResourceIcon(kind = CanonicalResourceKind.EXPEDITION_GEMS, size = 14.dp)
+                                Text(
+                                    text = "${data.profile.expeditionGems}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CyberCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
                         }
                     }
                 }
             }
 
+            // Separate Earth Prime Sections: EXPEDITIONS | SHOP | TOWERS
             TabRow(
                 selectedTabIndex = selectedTab,
                 containerColor = CommandDeck,
@@ -245,7 +305,7 @@ fun ExpeditionHubScreen(
                     onClick = { setSelectedTab(0) },
                     text = {
                         val badge = if (passSnapshot.totalClaimableCount > 0) " (${passSnapshot.totalClaimableCount})" else ""
-                        Text("MISSIONS$badge", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
+                        Text("EXPEDITIONS$badge", maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 11.sp)
                     },
                     modifier = Modifier.testTag("exp_tab_missions"),
                 )
@@ -290,6 +350,10 @@ fun ExpeditionHubScreen(
                     onLaunchTower = onLaunchTower,
                     onOpenLeaderboard = onOpenLeaderboard,
                     onOpenAdvisor = onOpenAdvisor,
+                    onClaimTowerPassRank = onClaimTowerPassRank,
+                    onClaimTowerPassPrestige = onClaimTowerPassPrestige,
+                    onClaimAllTowerPass = onClaimAllTowerPass,
+                    onEquipSuit = onEquipSuit,
                 )
             }
         }
@@ -343,93 +407,98 @@ private fun ExpeditionsMissionsTab(
     val expeditions = remember(data.profile.expeditionPassXp) {
         ExpeditionCatalog.visibleExpeditions(data.profile)
     }
+    var selectedExpeditionIdx by rememberSaveable { mutableIntStateOf(0) }
+    val safeIndex = selectedExpeditionIdx.coerceIn(0, (expeditions.size - 1).coerceAtLeast(0))
+
     val readyExpeditionCount = remember(data.profile.activeExpeditions, nowMs) {
         ExpeditionEngine.activeDeployments(data.profile).count { it.isReady(nowMs) }
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier
             .fillMaxSize()
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("expeditions_missions_list"),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (readyExpeditionCount > 0) {
-            item(key = "claim_all_expeditions_bar") {
-                Button(
-                    onClick = onClaimAllCompletedExpeditions,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MorphinGold,
-                        contentColor = ObsidianVoid,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("claim_all_expeditions_button"),
-                ) {
-                    Text(
-                        text = "CLAIM ALL READY EXPEDITIONS ($readyExpeditionCount)",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-            }
-        }
-
-        // Condensed Expedition Pass Progression Card (Following other passes standards)
-        item(key = "condensed_expedition_pass") {
-            CondensedExpeditionPassCard(
-                snapshot = passSnapshot,
-                onClaimAll = onClaimAllPassRewards,
-                onOpenPassBrowser = onOpenPassBrowser,
-            )
-        }
-
-        // Turbo Expedition Season Banner
-        item(key = "turbo_season_banner") {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(
-                    width = 1.4.dp,
-                    brush = Brush.horizontalGradient(listOf(RangerCrimson, MorphinGold, CyberCyan)),
-                ),
-                shape = RoundedCornerShape(16.dp),
+        // Compact Top Action Strip (Claim All Ready Expeditions + Expedition Pass Quick Action)
+        if (readyExpeditionCount > 0 || passSnapshot.totalClaimableCount > 0) {
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = "POWER RANGERS TURBO • FEATURED EXPEDITION SEASON",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MorphinGold,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = "Deploy any unlocked Ranger & optional Zord simultaneously across multiple expeditions. First completion of each Turbo Expedition guarantees that Turbo Ranger and permanently unlocks their Ranger Gems in the Expedition Shop!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary,
-                    )
-                    Text(
-                        text = "No featured-Ranger restrictions — pair any Ranger with their designated partner Zord for an Expedition Partnership Passive boost.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = DragonEmerald,
-                        fontWeight = FontWeight.Bold,
-                    )
+                if (readyExpeditionCount > 0) {
+                    Button(
+                        onClick = onClaimAllCompletedExpeditions,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SuccessGreen,
+                            contentColor = ObsidianVoid,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("claim_all_expeditions_button"),
+                    ) {
+                        Text(
+                            text = "CLAIM READY ($readyExpeditionCount)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                if (passSnapshot.totalClaimableCount > 0) {
+                    OutlinedButton(
+                        onClick = onClaimAllPassRewards,
+                        border = BorderStroke(1.dp, MorphinGold),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MorphinGold.copy(alpha = 0.14f),
+                            contentColor = MorphinGold,
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("claim_all_expedition_pass_quick_button"),
+                    ) {
+                        Text(
+                            text = "CLAIM PASS (${passSnapshot.totalClaimableCount})",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
 
-        items(expeditions, key = { it.id }) { exp ->
+        // Xbox 360 Blades Horizontal Navigator for Expeditions (Single-Page Non-Scrolling per Expedition)
+        EarthPrimeBladesContainer(
+            items = expeditions,
+            selectedIndex = safeIndex,
+            onSelectIndex = { selectedExpeditionIdx = it },
+            styleFor = { exp ->
+                val dep = ExpeditionEngine.activeDeploymentFor(data.profile, exp.id)
+                val ready = dep?.isReady(nowMs) == true
+                expeditionBladeStyle(exp, ready)
+            },
+            testTagPrefix = "expedition",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) { exp, style, contentModifier ->
             val deployment = ExpeditionEngine.activeDeploymentFor(data.profile, exp.id)
             val unlocked = ExpeditionCatalog.isExpeditionUnlocked(exp, data.profile)
             val challenge = ExpeditionCatalog.challengeFor(exp.unlockChallengeId)
             val completedCount = data.profile.completedExpeditionCounts[exp.id] ?: 0L
 
-            ExpeditionMissionCard(
+            ExpeditionSinglePageBladeContent(
                 expedition = exp,
+                style = style,
                 data = data,
                 deployment = deployment,
                 isUnlocked = unlocked,
@@ -440,14 +509,52 @@ private fun ExpeditionsMissionsTab(
                 onDeployClick = { onRequestDeploy(exp) },
                 onClaimClick = { onClaimExpedition(exp.id) },
                 onRecallClick = { onRecallExpedition(exp.id) },
+                modifier = contentModifier,
             )
         }
     }
 }
 
+private fun expeditionBladeStyle(
+    exp: ExpeditionDef,
+    isReadyToClaim: Boolean,
+): EarthPrimeBladeStyle {
+    val (top, mid, bot, tabLabel, secAccent) = when (exp.biome) {
+        ExpeditionBiome.ANGEL_GROVE_HIGHWAY ->
+            Tuple5(Color(0xFF102A3C), Color(0xFF0E1B2B), Color(0xFF09111B), "ANGEL GROVE", CyberCyan)
+        ExpeditionBiome.TURBO_SPEEDWAY ->
+            Tuple5(Color(0xFF421022), Color(0xFF210C18), Color(0xFF11070E), "RED TURBO", MorphinGold)
+        ExpeditionBiome.MOUNTAIN_CANYON ->
+            Tuple5(Color(0xFF0D2D4E), Color(0xFF0C1B30), Color(0xFF08111D), "BLUE TURBO", CyberCyan)
+        ExpeditionBiome.DESERT_FOUNDRY ->
+            Tuple5(Color(0xFF123625), Color(0xFF0E2018), Color(0xFF08120E), "GREEN TURBO", MorphinGold)
+        ExpeditionBiome.STARLIGHT_DUNES ->
+            Tuple5(Color(0xFF3E2D0B), Color(0xFF21180A), Color(0xFF110D06), "YELLOW TURBO", CyberCyan)
+        ExpeditionBiome.COASTAL_WIND_CLIFFS ->
+            Tuple5(Color(0xFF3E123B), Color(0xFF210E25), Color(0xFF120814), "PINK TURBO", CyberCyan)
+        ExpeditionBiome.SUBCRAFT_VAULT ->
+            Tuple5(Color(0xFF0B2742), Color(0xFF0A192D), Color(0xFF060E1A), "SUBCRAFT", MorphinGold)
+    }
+    return EarthPrimeBladeStyle(
+        tagSuffix = exp.id,
+        verticalTabLabel = tabLabel,
+        headerTitle = exp.title,
+        headerBadge = exp.seasonTag.uppercase(),
+        accentColor = exp.accentColor,
+        secondaryAccent = secAccent,
+        bodyTopColor = top,
+        bodyMidColor = mid,
+        bodyBottomColor = bot,
+        hasAlertDot = isReadyToClaim,
+    )
+}
+
+private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
+
 @Composable
-private fun ExpeditionMissionCard(
+private fun ExpeditionSinglePageBladeContent(
     expedition: ExpeditionDef,
+    style: EarthPrimeBladeStyle,
     data: GameDashboardData,
     deployment: ActiveExpeditionDeployment?,
     isUnlocked: Boolean,
@@ -458,6 +565,7 @@ private fun ExpeditionMissionCard(
     onDeployClick: () -> Unit,
     onClaimClick: () -> Unit,
     onRecallClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var previewDiff by remember(expedition.id) { mutableStateOf(ExpeditionDifficulty.STANDARD) }
     val activeDiff = deployment?.let { ExpeditionDifficulty.fromKey(it.difficultyKey) } ?: previewDiff
@@ -475,274 +583,316 @@ private fun ExpeditionMissionCard(
         expedition.guaranteedFirstClearRangerId?.let { GameCatalog.getRanger(it)?.name }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(
-            width = if (isReady) 2.dp else 1.2.dp,
-            color = when {
-                isReady -> SuccessGreen
-                deployment != null -> CyberCyan
-                !isUnlocked -> BorderSteel
-                else -> expedition.accentColor.copy(alpha = 0.78f)
-            },
-        ),
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier
-            .fillMaxWidth()
+    val partnerTurboZordId = remember(expedition.featuredRangerId, data.zords) {
+        ZordPartnershipCatalog.allPartnerships.find {
+            it.designatedRangerId == expedition.featuredRangerId &&
+                (it.zordId.startsWith("zord_turbo") || it.zordId == "zord_robo_racer")
+        }?.zordId?.takeIf { zId ->
+            data.zords.any { it.zordId == zId && it.unlocked }
+        }
+    }
+    val sceneZordId = deployment?.zordId?.ifBlank { null } ?: partnerTurboZordId
+    val sceneZordFormId = remember(sceneZordId, data.zords) {
+        sceneZordId?.let { zId -> data.zords.find { it.zordId == zId }?.selectedFormId } ?: ""
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
             .testTag("expedition_card_${expedition.id}"),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        // 1. Upgraded HD-2D Biome Diorama Scene (fills primary visual centerpiece without overflowing)
+        ExpeditionPixelSceneCanvas(
+            expeditionId = expedition.id,
+            biome = expedition.biome,
+            featuredRangerId = expedition.featuredRangerId,
+            deployedRangerId = deployment?.rangerId,
+            deployedZordId = sceneZordId,
+            featuredRangerSuitId = data.profile.equippedSuits[expedition.featuredRangerId],
+            deployedRangerSuitId = deployment?.rangerId?.let { data.profile.equippedSuits[it] },
+            deployedZordFormId = sceneZordFormId,
+            partnershipActive = (partnership?.isActive == true) || (deployment == null && partnerTurboZordId != null),
+            isReadyToClaim = isReady,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .heightIn(min = 104.dp, max = 172.dp),
+        )
+
+        // 2. Story Brief & Completion / 1st-Clear Status Row
+        Surface(
+            color = ObsidianVoid.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, style.accentColor.copy(alpha = 0.45f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            // Top Title + Season / Completion Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+            Column(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (completedCount > 0L) {
+                            "CLEARED ×$completedCount"
+                        } else if (guaranteedRangerName != null) {
+                            "1ST CLEAR: $guaranteedRangerName"
+                        } else {
+                            "STANDARD PATROL"
+                        },
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (completedCount > 0L) SuccessGreen else MorphinGold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "${expedition.crystalColor.label.uppercase()} CRYSTALS",
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = expedition.crystalColor.accent,
+                    )
+                }
+                Text(
+                    text = expedition.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // 3. Deployment / Locked / Idle Difficulty & Reward Controls
+        if (deployment != null) {
+            val deployedRangerName = GameCatalog.getRanger(deployment.rangerId)?.name ?: deployment.rangerId
+            val deployedZordName = deployment.zordId.takeIf { it.isNotBlank() }?.let { GameCatalog.getZord(it)?.name }
+
+            Surface(
+                color = CommandDeck.copy(alpha = 0.90f),
+                border = BorderStroke(1.2.dp, if (isReady) SuccessGreen else activeDiff.accentColor.copy(alpha = 0.75f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(
-                            color = ObsidianVoid,
-                            border = BorderStroke(1.dp, expedition.accentColor),
-                            shape = RoundedCornerShape(6.dp),
+                        Text(
+                            text = "${activeDiff.label.uppercase()} • $deployedRangerName" +
+                                (deployedZordName?.let { " + $it" } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = expedition.seasonTag,
-                                fontSize = 9.sp,
-                                color = expedition.accentColor,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            Icon(
+                                imageVector = Icons.Filled.Timer,
+                                contentDescription = null,
+                                tint = if (isReady) SuccessGreen else CyberCyan,
+                                modifier = Modifier.size(13.dp),
                             )
-                        }
-                        if (completedCount > 0L) {
                             Text(
-                                text = "CLEARED ×$completedCount",
-                                fontSize = 9.5.sp,
-                                color = SuccessGreen,
+                                text = if (isReady) "READY" else ExpeditionEngine.formatCountdown(remainingMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isReady) SuccessGreen else CyberCyan,
                                 fontWeight = FontWeight.ExtraBold,
-                            )
-                        } else if (guaranteedRangerName != null) {
-                            Text(
-                                text = "1ST CLEAR: $guaranteedRangerName",
-                                fontSize = 9.5.sp,
-                                color = MorphinGold,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = expedition.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Text(
-                        text = expedition.subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+
+                    if (partnership?.isActive == true) {
+                        Text(
+                            text = "★ ${partnership.statusLabel}",
+                            fontSize = 9.sp,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        color = if (isReady) SuccessGreen else CyberCyan,
+                        trackColor = ObsidianVoid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(4.dp)),
                     )
                 }
             }
 
-            // Animated Retro Pixel-Art Expedition Scene
-            ExpeditionPixelSceneCanvas(
-                expeditionId = expedition.id,
-                biome = expedition.biome,
-                featuredRangerId = expedition.featuredRangerId,
-                deployedRangerId = deployment?.rangerId,
-                deployedZordId = deployment?.zordId?.ifBlank { null },
-                deployedRangerSuitId = deployment?.rangerId?.let { data.profile.equippedSuits[it] },
-                partnershipActive = partnership?.isActive == true,
-                isReadyToClaim = isReady,
-            )
-
-            if (deployment != null) {
-                val deployedRangerName = GameCatalog.getRanger(deployment.rangerId)?.name ?: deployment.rangerId
-                val deployedZordName = deployment.zordId.takeIf { it.isNotBlank() }?.let { GameCatalog.getZord(it)?.name }
-
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.dp, if (isReady) SuccessGreen else activeDiff.accentColor.copy(alpha = 0.7f)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
+            if (isReady) {
+                Button(
+                    onClick = onClaimClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = ObsidianVoid),
+                    shape = RoundedCornerShape(11.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("claim_expedition_${expedition.id}"),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "${activeDiff.label.uppercase()} • $deployedRangerName" +
-                                    (deployedZordName?.let { " + $it" } ?: ""),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Timer,
-                                    contentDescription = null,
-                                    tint = if (isReady) SuccessGreen else CyberCyan,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = if (isReady) "READY" else ExpeditionEngine.formatCountdown(remainingMs),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isReady) SuccessGreen else CyberCyan,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                        }
-
-                        if (partnership?.isActive == true) {
-                            Text(
-                                text = "★ ${partnership.statusLabel}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MorphinGold,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            color = if (isReady) SuccessGreen else CyberCyan,
-                            trackColor = ObsidianVoid,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                        )
-                    }
-                }
-
-                if (isReady) {
-                    Button(
-                        onClick = onClaimClick,
-                        colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen, contentColor = ObsidianVoid),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("claim_expedition_${expedition.id}"),
-                    ) {
-                        Icon(Icons.Filled.Redeem, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("CLAIM EXPEDITION REWARDS", fontWeight = FontWeight.ExtraBold)
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onRecallClick,
-                        border = BorderStroke(1.dp, RangerCrimson.copy(alpha = 0.8f)),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("recall_expedition_${expedition.id}"),
-                    ) {
-                        Text("RECALL SQUAD (CANCEL)", color = RangerCrimson, fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else if (!isUnlocked) {
-                Surface(
-                    color = CommandDeck,
-                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.6f)),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = MorphinGold, modifier = Modifier.size(18.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = challengeProgress ?: "Locked Expedition Challenge",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MorphinGold,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            if (challengeDescription != null) {
-                                Text(
-                                    text = challengeDescription,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                            }
-                        }
-                    }
+                    Icon(Icons.Filled.Redeem, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("CLAIM EXPEDITION REWARDS", fontWeight = FontWeight.ExtraBold)
                 }
             } else {
-                // Idle Unlocked: Quick Difficulty Preview Strip + Rewards Preview + Deploy CTA
-                Row(
+                OutlinedButton(
+                    onClick = onRecallClick,
+                    border = BorderStroke(1.dp, RangerCrimson.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(11.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .heightIn(min = 50.dp)
+                        .testTag("recall_expedition_${expedition.id}"),
                 ) {
-                    ExpeditionDifficulty.entries.forEach { diff ->
-                        val selected = diff == previewDiff
-                        FilterChip(
-                            selected = selected,
-                            onClick = { previewDiff = diff },
-                            label = {
-                                Text(
-                                    text = "${diff.shortLabel} (${ExpeditionEngine.formatCountdown(diff.durationSeconds * 1000L)})",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = diff.accentColor,
-                                selectedLabelColor = ObsidianVoid,
-                                containerColor = CommandDeck,
-                                labelColor = TextSecondary,
-                            ),
-                        )
-                    }
-                }
-
-                val estGems = (expedition.baseExpeditionGems * previewDiff.rewardMultiplier).toInt()
-                val estCoins = (expedition.basePowerCoins * previewDiff.rewardMultiplier).toInt()
-                val estXp = (expedition.basePassXp * previewDiff.passXpMultiplier).toInt()
-                Text(
-                    text = "Base Rewards (${previewDiff.label}): ~$estGems Exp Gems • ~$estCoins Coins • +$estXp Pass XP • ${expedition.crystalColor.label} Crystals (scales up to 1.55× at S-Rank)",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = CyberCyan,
-                )
-
-                Button(
-                    onClick = onDeployClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = MorphinGold, contentColor = ObsidianVoid),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("deploy_expedition_${expedition.id}"),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("CONFIGURE & DEPLOY", fontWeight = FontWeight.ExtraBold)
+                    Text("RECALL SQUAD (CANCEL)", color = RangerCrimson, fontWeight = FontWeight.Bold)
                 }
             }
+        } else if (!isUnlocked) {
+            Surface(
+                color = CommandDeck.copy(alpha = 0.90f),
+                border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.65f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = MorphinGold, modifier = Modifier.size(18.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = challengeProgress ?: "Locked Expedition Challenge",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (challengeDescription != null) {
+                            Text(
+                                text = challengeDescription,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Compact Horizontal Difficulty Selector Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                ExpeditionDifficulty.entries.forEach { diff ->
+                    val selected = diff == previewDiff
+                    FilterChip(
+                        selected = selected,
+                        onClick = { previewDiff = diff },
+                        label = {
+                            Text(
+                                text = "${diff.shortLabel} (${ExpeditionEngine.formatCountdown(diff.durationSeconds * 1000L)})",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = diff.accentColor,
+                            selectedLabelColor = ObsidianVoid,
+                            containerColor = CommandDeck,
+                            labelColor = TextSecondary,
+                        ),
+                    )
+                }
+            }
+
+            // Reward Projection Strip
+            val estGems = (expedition.baseExpeditionGems * previewDiff.rewardMultiplier).toInt()
+            val estCoins = (expedition.basePowerCoins * previewDiff.rewardMultiplier).toInt()
+            val estXp = (expedition.basePassXp * previewDiff.passXpMultiplier).toInt()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                ExpeditionRewardPill(CanonicalResourceKind.EXPEDITION_GEMS, "~$estGems Gems")
+                ExpeditionRewardPill(CanonicalResourceKind.POWER_COINS, "~$estCoins Coins")
+                ExpeditionRewardPill(CanonicalResourceKind.PASS_XP, "+$estXp Pass XP")
+                ExpeditionRewardPill(
+                    CanonicalResourceKind.COLOR_CRYSTAL,
+                    "${expedition.crystalColor.label} (up to 1.55×)",
+                )
+            }
+
+            // Primary Deploy CTA
+            Button(
+                onClick = onDeployClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = style.accentColor,
+                    contentColor = if (expedition.biome == ExpeditionBiome.STARLIGHT_DUNES) ObsidianVoid else TextPrimary,
+                ),
+                shape = RoundedCornerShape(11.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("deploy_expedition_${expedition.id}"),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("CONFIGURE & DEPLOY", fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpeditionRewardPill(
+    kind: CanonicalResourceKind,
+    text: String,
+) {
+    Surface(
+        color = CommandDeck.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, kind.accentColor.copy(alpha = 0.5f)),
+        shape = RoundedCornerShape(7.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CanonicalResourceIcon(kind = kind, size = 13.dp)
+            Text(
+                text = text,
+                fontSize = 9.sp,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold,
+            )
         }
     }
 }
@@ -948,13 +1098,14 @@ private fun ExpeditionDeployDialog(
                     }
                 }
 
-                // 4. Live Projected Grade, Partnership & Rewards Preview
+                // 4. Live Projected 5-Star Rating, Partnership & Rewards Preview
                 if (preview != null) {
+                    val starAccent = com.example.model.PerformanceRatingConfig.starAccentColor(preview.projectedStars)
                     Surface(
                         color = ObsidianVoid,
                         border = BorderStroke(
                             width = 1.4.dp,
-                            color = if (preview.partnership.isActive) MorphinGold else preview.projectedGrade.accentColor,
+                            color = if (preview.partnership.isActive) MorphinGold else starAccent,
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -968,12 +1119,28 @@ private fun ExpeditionDeployDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "PROJECTED GRADE: ${preview.projectedGrade.label}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = preview.projectedGrade.accentColor,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    modifier = Modifier.testTag("expedition_projected_stars"),
+                                ) {
+                                    (1..5).forEach { idx ->
+                                        val filled = idx <= preview.projectedStars
+                                        Icon(
+                                            imageVector = if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
+                                            contentDescription = null,
+                                            tint = if (filled) starAccent else BorderSteel,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = "${preview.projectedStars}★ (${preview.projectedScore}/1000)",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = starAccent,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
                                 Text(
                                     text = "PWR ${preview.totalEffectivePower} / ${preview.targetPower}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -1043,32 +1210,71 @@ private fun ExpeditionCompletionReportDialog(
     report: ExpeditionCompletionReport,
     onDismiss: () -> Unit,
 ) {
+    val reportStarAccent = com.example.model.PerformanceRatingConfig.starAccentColor(report.starsEarned)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CommandDeck,
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Filled.Stars, contentDescription = null, tint = report.grade.accentColor, modifier = Modifier.size(24.dp))
-                Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.testTag("expedition_report_stars"),
+                ) {
+                    (1..5).forEach { idx ->
+                        val filled = idx <= report.starsEarned
+                        Icon(
+                            imageVector = if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = null,
+                            tint = if (filled) reportStarAccent else BorderSteel,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${report.grade.label.uppercase()} • MISSION COMPLETE",
+                        text = "${report.starsEarned}★ MISSION COMPLETE",
                         style = MaterialTheme.typography.titleMedium,
-                        color = report.grade.accentColor,
+                        color = reportStarAccent,
                         fontWeight = FontWeight.ExtraBold,
                     )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Text(
-                        text = "${report.expeditionTitle} (${report.difficulty.label})",
+                        text = "${report.expeditionTitle} (${report.difficulty.label}) • ${report.performanceScore}/1000 PTS",
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary,
                     )
+                    if (report.isNewStarRecord) {
+                        Text(
+                            text = "NEW RECORD!",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DragonEmerald,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                 }
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                report.performanceBreakdown?.categories?.take(4)?.let { cats ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        cats.forEach { c ->
+                            Text(
+                                text = "${c.label.split(" ").first()}: ${c.earned}/${c.max}",
+                                fontSize = 9.sp,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
                 if (report.partnershipActivated && report.partnershipName != null) {
                     Text(
                         text = "★ PARTNERSHIP PASSIVE TRIGGERED: ${report.partnershipName}",

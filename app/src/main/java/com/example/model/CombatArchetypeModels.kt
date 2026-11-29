@@ -680,6 +680,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.ATTACK,
         ),
+        // Earth Prime Act I Hero: Dairanger Red -> Vanguard/Infiltrator (+Attack & +Speed)
+        "dairanger_red" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
     )
 
     /**
@@ -842,6 +849,13 @@ object ArchetypeCatalog {
             secondary = CombatArchetype.ENGINEER,
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.HP,
+        ),
+        // Red Dragon Thunder Zord: Vanguard/Conduit -> +Attack (Power Staff & Dragon Claws) & +Special Attack (Thunder Dragon Flame)
+        "zord_red_dragon_thunder" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
     )
 

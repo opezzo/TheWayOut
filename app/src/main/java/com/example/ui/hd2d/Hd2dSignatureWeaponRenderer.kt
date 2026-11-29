@@ -95,6 +95,8 @@ object Hd2dSignatureWeaponRegistry {
         "turbo_blue_centurion" to Hd2dWeaponStyle.CENTURION_SYNERGIZER,
         // Terra Venture Master Council Chosen
         "ranger_turtle" to Hd2dWeaponStyle.HERMES_SHIELD,
+        // Earth Prime Campaign Act I — Dairanger Red
+        "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
     )
 
     fun hasExplicitSprite(rangerId: String): Boolean = rangerToStyle.containsKey(rangerId)
@@ -921,6 +923,16 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(9, 9, 2, 2, Color.White)
             // Grip bracket on back/edge
             p(2, 8, 2, 4, steelBright)
+        }
+
+        Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD -> {
+            // Dairanger Red Star Sword & Dairen Rod: crimson-gold dragon blade with golden guard & crimson tassel
+            diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelBright, edge = Color.White, thickness = 2)
+            p(5, 11, 4, 4, outline)
+            p(6, 12, 2, 2, goldBright)
+            p(3, 14, 3, 4, outline)
+            p(4, 15, 2, 2, crimson)
+            p(2, 16, 2, 3, crimson)
         }
     }
 
