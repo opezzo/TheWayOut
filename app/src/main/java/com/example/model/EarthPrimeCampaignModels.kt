@@ -1,6 +1,7 @@
 package com.example.model
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
 import com.example.R
 import com.example.ui.theme.CyberCyan
@@ -53,6 +54,19 @@ enum class ActChallengeCategory(val label: String, val accentColor: Color) {
     COMBAT("COMBAT", RangerCrimson),
     DIFFICULTY("DIFFICULTY", ShadowViolet),
     ACT_SPECIFIC("ACT SPECIAL", CyberCyan),
+}
+
+/**
+ * Player-selectable Equipped Zord option unlocked across all Campaign missions after the
+ * initial completion of Mission 1-8 (Awaken, Red Dragon!).
+ */
+enum class CampaignZordDeployOption(
+    val shortLabel: String,
+    val description: String,
+) {
+    EQUIPPED_ZORD("EQUIPPED ZORD", "Deploy Equipped Zord (Zord Missions & In-Battle Zord Support)"),
+    DIRECT_ZORD_COMBAT("PILOT ZORD", "Fight Mission Directly in Equipped Zord"),
+    STORY_OR_STANDARD("STORY / RANGERS", "Standard Story Trial Zord / Ranger-Only Loadout"),
 }
 
 /**
@@ -945,16 +959,12 @@ object EarthPrimeCampaignCatalog {
             rewardCores = 3,
             isCompleted = { profile ->
                 listOf(ACT_1_M1, ACT_1_M3, ACT_1_M4).all { mId ->
-                    StoryDifficulty.entries.any { d ->
-                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
-                    }
+                    isMissionCleared(profile, mId)
                 }
             },
             progressLabel = { profile ->
                 val done = listOf(ACT_1_M1, ACT_1_M3, ACT_1_M4).count { mId ->
-                    StoryDifficulty.entries.any { d ->
-                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
-                    }
+                    isMissionCleared(profile, mId)
                 }
                 "$done / 3 Rescue Stages"
             },
@@ -969,15 +979,10 @@ object EarthPrimeCampaignCatalog {
             rewardCrystals = 40,
             rewardCores = 4,
             isCompleted = { profile ->
-                StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_1_M8, d)] ?: 0L) >= 1L
-                }
+                isMissionCleared(profile, ACT_1_M8)
             },
             progressLabel = { profile ->
-                val cleared = StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_1_M8, d)] ?: 0L) >= 1L
-                }
-                if (cleared) "COMPLETED" else "0 / 1"
+                if (isMissionCleared(profile, ACT_1_M8)) "COMPLETED" else "0 / 1"
             },
         ),
         ActChallengeDef(
@@ -1393,11 +1398,12 @@ object EarthPrimeCampaignCatalog {
             storyBeatLabel = "BEAT 6 • THE LIGHTS OF ORION",
             recommendedPower = 1250,
             recommendedLevel = 23,
-            targetTurns = 6,
+            targetTurns = 7,
             forcedTrialRangerId = LOST_GALAXY_PHOENIX_ID,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
             opponents = listOf(
-                CampaignOpponentDef("ep2_orion_foe_1", "Abyssal Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 980, 144, 68, 108, Color(0xFF475569)),
-                CampaignOpponentDef("ep2_orion_foe_2", "Abyssal Executioner", OpponentTier.MAJOR, "Interdimensional Legion", 1340, 166, 76, 110, ShadowViolet),
+                CampaignOpponentDef("ep2_orion_foe_1", "Abyssal Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 920, 134, 62, 106, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_orion_foe_2", "Abyssal Executioner", OpponentTier.MAJOR, "Interdimensional Legion", 1220, 152, 68, 108, ShadowViolet),
             ),
             introScene = ComicSceneDef(
                 id = "scene_act2_m7_intro",
@@ -1718,16 +1724,12 @@ object EarthPrimeCampaignCatalog {
             rewardCores = 4,
             isCompleted = { profile ->
                 listOf(ACT_2_M3, ACT_2_M4, ACT_2_M11).all { mId ->
-                    StoryDifficulty.entries.any { d ->
-                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
-                    }
+                    isMissionCleared(profile, mId)
                 }
             },
             progressLabel = { profile ->
                 val done = listOf(ACT_2_M3, ACT_2_M4, ACT_2_M11).count { mId ->
-                    StoryDifficulty.entries.any { d ->
-                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
-                    }
+                    isMissionCleared(profile, mId)
                 }
                 "$done / 3 Evacuation Stages"
             },
@@ -1742,15 +1744,10 @@ object EarthPrimeCampaignCatalog {
             rewardCrystals = 55,
             rewardCores = 5,
             isCompleted = { profile ->
-                StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M7, d)] ?: 0L) >= 1L
-                }
+                isMissionCleared(profile, ACT_2_M7)
             },
             progressLabel = { profile ->
-                val cleared = StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M7, d)] ?: 0L) >= 1L
-                }
-                if (cleared) "COMPLETED" else "0 / 1"
+                if (isMissionCleared(profile, ACT_2_M7)) "COMPLETED" else "0 / 1"
             },
         ),
         ActChallengeDef(
@@ -1763,15 +1760,10 @@ object EarthPrimeCampaignCatalog {
             rewardCrystals = 65,
             rewardCores = 5,
             isCompleted = { profile ->
-                StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M10, d)] ?: 0L) >= 1L
-                }
+                isMissionCleared(profile, ACT_2_M10)
             },
             progressLabel = { profile ->
-                val cleared = StoryDifficulty.entries.any { d ->
-                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M10, d)] ?: 0L) >= 1L
-                }
-                if (cleared) "COMPLETED" else "0 / 1"
+                if (isMissionCleared(profile, ACT_2_M10)) "COMPLETED" else "0 / 1"
             },
         ),
         ActChallengeDef(
@@ -1857,12 +1849,35 @@ object EarthPrimeCampaignCatalog {
 
     fun isActMissionId(missionId: String): Boolean = missionById(missionId) != null
 
+    private val missionZordOptions = mutableStateMapOf<String, CampaignZordDeployOption>()
+
+    fun zordOptionForMission(missionId: String): CampaignZordDeployOption =
+        missionZordOptions[missionId] ?: CampaignZordDeployOption.EQUIPPED_ZORD
+
+    fun setZordOptionForMission(missionId: String, option: CampaignZordDeployOption) {
+        missionZordOptions[missionId] = option
+    }
+
+    fun isMissionCleared(profile: PlayerProfile, missionId: String): Boolean {
+        if ((profile.missionStars[missionId] ?: 0L) >= 1L) return true
+        return StoryDifficulty.entries.any { diff ->
+            earnedStarsForMission(profile, missionId, diff) >= 1
+        }
+    }
+
+    /**
+     * Once Mission 1-8 (Awaken, Red Dragon!) is initially completed on any difficulty,
+     * the player unlocks the option to use their Equipped Zord across all campaign missions!
+     */
+    fun isEquippedZordUnlockedForCampaign(profile: PlayerProfile): Boolean =
+        isMissionCleared(profile, ACT_1_M8) ||
+            isActStoryCompleted(profile, ACT_1_ID) ||
+            isActStoryCompleted(profile, ACT_2_ID)
+
     fun isActStoryCompleted(profile: PlayerProfile, actId: String): Boolean {
         if (actId in profile.completedCampaignActs) return true
         val act = actById(actId) ?: return false
-        return StoryDifficulty.entries.any { diff ->
-            (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(act.finalMissionId, diff)] ?: 0L) >= 1L
-        }
+        return isMissionCleared(profile, act.finalMissionId)
     }
 
     fun isUnrestrictedReplayUnlocked(profile: PlayerProfile, actId: String): Boolean =
@@ -1876,18 +1891,29 @@ object EarthPrimeCampaignCatalog {
         (mission.forcedTrialRangerId != null || mission.forcedTrialRangerIds.isNotEmpty()) &&
             !isUnrestrictedReplayUnlocked(profile, mission.actId)
 
-    fun requiresForcedStoryZord(profile: PlayerProfile, mission: ActMissionDef): Boolean =
-        (mission.forcedStoryZordId != null || mission.forcedStoryZordIds.isNotEmpty()) &&
-            !isUnrestrictedReplayUnlocked(profile, mission.actId)
+    /**
+     * Story Zord lock applies ONLY before initial completion of Mission 1-8 (or when the
+     * player explicitly chooses STORY_OR_STANDARD after unlocking Equipped Zord).
+     */
+    fun requiresForcedStoryZord(
+        profile: PlayerProfile,
+        mission: ActMissionDef,
+        selectedOption: CampaignZordDeployOption = zordOptionForMission(mission.id),
+    ): Boolean {
+        val hasForcedZord = mission.forcedStoryZordId != null || mission.forcedStoryZordIds.isNotEmpty()
+        if (!hasForcedZord) return false
+        if (isEquippedZordUnlockedForCampaign(profile)) {
+            return selectedOption == CampaignZordDeployOption.STORY_OR_STANDARD
+        }
+        return !isUnrestrictedReplayUnlocked(profile, mission.actId)
+    }
 
     fun isMissionUnlocked(profile: PlayerProfile, mission: ActMissionDef): Boolean {
         val act = actById(mission.actId) ?: return false
         if (mission.missionIndex == 0) return true
         if (isActStoryCompleted(profile, mission.actId)) return true
         val prev = act.missions.getOrNull(mission.missionIndex - 1) ?: return true
-        return StoryDifficulty.entries.any { diff ->
-            (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(prev.id, diff)] ?: 0L) >= 1L
-        }
+        return isMissionCleared(profile, prev.id)
     }
 
     fun isDifficultyUnlockedForMission(
@@ -1903,16 +1929,25 @@ object EarthPrimeCampaignCatalog {
             StoryDifficulty.EXPERT -> StoryDifficulty.HARD
             StoryDifficulty.NIGHTMARE -> StoryDifficulty.EXPERT
         }
-        return (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mission.id, prevDiff)] ?: 0L) >= 1L
+        return earnedStarsForMission(profile, mission.id, prevDiff) >= 1
     }
 
     fun earnedStarsForMission(
         profile: PlayerProfile,
         missionId: String,
         difficulty: StoryDifficulty,
-    ): Int = (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(missionId, difficulty)] ?: 0L)
-        .toInt()
-        .coerceIn(0, PerformanceRatingConfig.MAX_STARS)
+    ): Int {
+        val bestFromActivity = (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(missionId, difficulty)] ?: 0L).toInt()
+        if (bestFromActivity > 0) return bestFromActivity.coerceIn(0, PerformanceRatingConfig.MAX_STARS)
+        if (difficulty == StoryDifficulty.NORMAL) {
+            val legacy = (profile.missionStars[missionId] ?: 0L).toInt()
+            if (legacy > 0) return legacy.coerceIn(0, PerformanceRatingConfig.MAX_STARS)
+        }
+        if (StoryDifficultyEngine.clearKey(missionId, difficulty) in profile.missionDifficultyClears) {
+            return 3
+        }
+        return 0
+    }
 
     fun bestScoreForMission(
         profile: PlayerProfile,

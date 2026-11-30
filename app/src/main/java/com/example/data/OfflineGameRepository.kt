@@ -708,8 +708,21 @@ class OfflineGameRepository(
                 if (missionId == EarthPrimeCampaignCatalog.ACT_1_M6 && (protectedAllyHpPct ?: 0f) >= 0.75f) {
                     updatedCompletedActChallenges = (updatedCompletedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT1_PROTECT_PERFECT).distinct()
                 }
-                if (missionId == EarthPrimeCampaignCatalog.ACT_2_M8 && (protectedAllyHpPct ?: 0f) >= 0.70f) {
-                    updatedCompletedActChallenges = (updatedCompletedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT2_SHUTTLE_GUARD).distinct()
+                val actForChallenges = EarthPrimeCampaignCatalog.missionById(missionId)?.let {
+                    EarthPrimeCampaignCatalog.actById(it.actId)
+                }
+                if (actForChallenges != null) {
+                    val simulatedProfile = p.copy(
+                        missionStars = updatedMissionStars,
+                        activityBestStars = updatedActivityBestStars,
+                        completedActChallenges = updatedCompletedActChallenges,
+                    ).toDomain()
+                    val newlyDone = actForChallenges.challenges
+                        .filter { it.isCompleted(simulatedProfile) }
+                        .map { it.id }
+                    if (newlyDone.isNotEmpty()) {
+                        updatedCompletedActChallenges = (updatedCompletedActChallenges + newlyDone).distinct()
+                    }
                 }
             } else if (bestStars >= 3L && prevStars < 3L) {
                 val campaignMission = CampaignCatalog.findMissionById(missionId)

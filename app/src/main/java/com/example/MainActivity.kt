@@ -565,9 +565,6 @@ private fun RangerSagaShell(
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
                                             isPurchasingCredExchange = isPurchasingCredExchange,
                                             onPurchaseCredExchange = viewModel::purchaseCredResourceExchange,
-                                            onOpenCombatCodex = {
-                                                navController.navigate(CodexRoute) { launchSingleTop = true }
-                                            },
                                             onDismissLootOutcome = viewModel::dismissLootOutcome,
                                             rosterSession = tabSessionState.roster,
                                             onUpdateRosterSession = viewModel::updateRosterTabSession,

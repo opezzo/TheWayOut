@@ -172,7 +172,9 @@ class UiCleanupAndOrientationRobolectricTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("zord_section_overview").assertIsDisplayed()
+        composeRule.onNodeWithTag("zord_blades_root").assertIsDisplayed()
+        composeRule.onNodeWithTag("zord_collection_header_zords").assertDoesNotExist()
+        composeRule.onNodeWithTag("zord_collection_header_megazords").assertDoesNotExist()
         composeRule.onNodeWithTag("zord_section_statistics").assertIsDisplayed()
         composeRule.onNodeWithTag("zord_section_upgrades").assertIsDisplayed()
         composeRule.onNodeWithTag("zord_section_abilities").assertIsDisplayed()

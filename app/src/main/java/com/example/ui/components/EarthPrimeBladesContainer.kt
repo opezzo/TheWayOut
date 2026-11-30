@@ -106,6 +106,8 @@ fun <T> EarthPrimeBladesContainer(
     showSelectorPills: Boolean = true,
     alwaysShowSelectorPills: Boolean = false,
     pillTestTagFor: ((T) -> String)? = null,
+    navBarAtBottom: Boolean = false,
+    onCenterIndicatorClick: (() -> Unit)? = null,
     animatedBackdrop: (@Composable BoxScope.(item: T, style: EarthPrimeBladeStyle) -> Unit)? = null,
     bladeContent: @Composable (item: T, style: EarthPrimeBladeStyle, modifier: Modifier) -> Unit,
 ) {
@@ -136,152 +138,20 @@ fun <T> EarthPrimeBladesContainer(
             .testTag("${testTagPrefix}_blades_root"),
         verticalArrangement = Arrangement.spacedBy(if (compactChrome) 3.dp else 4.dp),
     ) {
-        // Slim Unified Xbox 360-Inspired Metallic Blade Navigation Bar (strict 48.dp bar height)
-        Surface(
-            color = CommandDeck.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, activeStyle.accentColor.copy(alpha = 0.72f)),
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 3.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BladeArrowButton(
-                    isLeft = true,
-                    enabled = safeIndex > 0,
-                    accent = activeStyle.accentColor,
-                    contentDescription = "Previous Blade",
-                    onClick = { if (safeIndex > 0) onSelectIndex(safeIndex - 1) },
-                    modifier = Modifier.testTag("${testTagPrefix}_blade_prev"),
-                )
-
-                if (showPillsInBar) {
-                    val useScroll = alwaysShowSelectorPills && items.size > 5
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 3.dp)
-                            .let { base ->
-                                if (useScroll) {
-                                    base.horizontalScroll(rememberScrollState())
-                                } else {
-                                    base
-                                }
-                            },
-                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        items.forEachIndexed { idx, item ->
-                            val st = styleFor(item)
-                            val selected = idx == safeIndex
-                            val pillTag = pillTestTagFor?.invoke(item)
-                                ?: "${testTagPrefix}_nav_pill_${st.tagSuffix}"
-                            Box(
-                                modifier = Modifier
-                                    .then(if (useScroll) Modifier else Modifier.weight(1f))
-                                    .fillMaxHeight()
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Tab) { onSelectIndex(idx) }
-                                    .padding(vertical = 7.dp)
-                                    .clip(RoundedCornerShape(7.dp))
-                                    .background(
-                                        if (selected) {
-                                            st.accentColor.copy(alpha = 0.24f)
-                                        } else {
-                                            ObsidianVoid.copy(alpha = 0.55f)
-                                        },
-                                    )
-                                    .border(
-                                        width = if (selected) 1.2.dp else 0.8.dp,
-                                        color = if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.28f),
-                                        shape = RoundedCornerShape(7.dp),
-                                    )
-                                    .padding(horizontal = if (useScroll) 9.dp else 4.dp)
-                                    .testTag(pillTag),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    if (st.hasAlertDot) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(5.dp)
-                                                .clip(CircleShape)
-                                                .background(st.accentColor),
-                                        )
-                                    }
-                                    Text(
-                                        text = st.verticalTabLabel.uppercase(),
-                                        fontFamily = PixelifySansFamily,
-                                        fontSize = if (compactChrome) 9.sp else 9.5.sp,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                                        color = if (selected) TextPrimary else MetallicSilver.copy(alpha = 0.82f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // Compact Pips + Active Label Indicator for 6+ blade lists
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            items.forEachIndexed { idx, item ->
-                                val st = styleFor(item)
-                                val selected = idx == safeIndex
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(
-                                            if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.35f),
-                                        )
-                                        .clickable(role = Role.Tab) { onSelectIndex(idx) }
-                                        .size(width = if (selected) 16.dp else 6.dp, height = 5.dp),
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${safeIndex + 1}/${items.size} • ${activeStyle.verticalTabLabel.uppercase()}",
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MetallicSilver,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                BladeArrowButton(
-                    isLeft = false,
-                    enabled = safeIndex < items.lastIndex,
-                    accent = activeStyle.accentColor,
-                    contentDescription = "Next Blade",
-                    onClick = { if (safeIndex < items.lastIndex) onSelectIndex(safeIndex + 1) },
-                    modifier = Modifier.testTag("${testTagPrefix}_blade_next"),
-                )
-            }
+        if (!navBarAtBottom) {
+            BladeNavigationBar(
+                items = items,
+                safeIndex = safeIndex,
+                activeStyle = activeStyle,
+                styleFor = styleFor,
+                testTagPrefix = testTagPrefix,
+                compactChrome = compactChrome,
+                showPillsInBar = showPillsInBar,
+                alwaysShowSelectorPills = alwaysShowSelectorPills,
+                pillTestTagFor = pillTestTagFor,
+                onSelectIndex = onSelectIndex,
+                onCenterIndicatorClick = onCenterIndicatorClick,
+            )
         }
 
         // Main Horizontal Blades Stage (Flanking Left Chrome Blades + Active Curved Blade + Flanking Right Chrome Blades)
@@ -391,6 +261,212 @@ fun <T> EarthPrimeBladesContainer(
                     }
                 }
             }
+        }
+
+        if (navBarAtBottom) {
+            BladeNavigationBar(
+                items = items,
+                safeIndex = safeIndex,
+                activeStyle = activeStyle,
+                styleFor = styleFor,
+                testTagPrefix = testTagPrefix,
+                compactChrome = compactChrome,
+                showPillsInBar = showPillsInBar,
+                alwaysShowSelectorPills = alwaysShowSelectorPills,
+                pillTestTagFor = pillTestTagFor,
+                onSelectIndex = onSelectIndex,
+                onCenterIndicatorClick = onCenterIndicatorClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> BladeNavigationBar(
+    items: List<T>,
+    safeIndex: Int,
+    activeStyle: EarthPrimeBladeStyle,
+    styleFor: (T) -> EarthPrimeBladeStyle,
+    testTagPrefix: String,
+    compactChrome: Boolean,
+    showPillsInBar: Boolean,
+    alwaysShowSelectorPills: Boolean,
+    pillTestTagFor: ((T) -> String)?,
+    onSelectIndex: (Int) -> Unit,
+    onCenterIndicatorClick: (() -> Unit)?,
+) {
+    // Slim Unified Xbox 360-Inspired Metallic Blade Navigation Bar (strict 48.dp bar height)
+    Surface(
+        color = CommandDeck.copy(alpha = 0.96f),
+        border = BorderStroke(1.dp, activeStyle.accentColor.copy(alpha = 0.72f)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("${testTagPrefix}_blade_nav_bar"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 3.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BladeArrowButton(
+                isLeft = true,
+                enabled = safeIndex > 0,
+                accent = activeStyle.accentColor,
+                contentDescription = "Previous Blade",
+                onClick = { if (safeIndex > 0) onSelectIndex(safeIndex - 1) },
+                modifier = Modifier.testTag("${testTagPrefix}_blade_prev"),
+            )
+
+            if (showPillsInBar) {
+                val useScroll = alwaysShowSelectorPills && items.size > 5
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 3.dp)
+                        .let { base ->
+                            if (useScroll) {
+                                base.horizontalScroll(rememberScrollState())
+                            } else {
+                                base
+                            }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val st = styleFor(item)
+                        val selected = idx == safeIndex
+                        val pillTag = pillTestTagFor?.invoke(item)
+                            ?: "${testTagPrefix}_nav_pill_${st.tagSuffix}"
+                        Box(
+                            modifier = Modifier
+                                .then(if (useScroll) Modifier else Modifier.weight(1f))
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Tab) { onSelectIndex(idx) }
+                                .padding(vertical = 7.dp)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(
+                                    if (selected) {
+                                        st.accentColor.copy(alpha = 0.24f)
+                                    } else {
+                                        ObsidianVoid.copy(alpha = 0.55f)
+                                    },
+                                )
+                                .border(
+                                    width = if (selected) 1.2.dp else 0.8.dp,
+                                    color = if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.28f),
+                                    shape = RoundedCornerShape(7.dp),
+                                )
+                                .padding(horizontal = if (useScroll) 9.dp else 4.dp)
+                                .testTag(pillTag),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                if (st.hasAlertDot) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(st.accentColor),
+                                    )
+                                }
+                                Text(
+                                    text = st.verticalTabLabel.uppercase(),
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = if (compactChrome) 9.sp else 9.5.sp,
+                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                    color = if (selected) TextPrimary else MetallicSilver.copy(alpha = 0.82f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Compact Pips (sliding window up to 11 pips) + Active Label Indicator for 6+ blade lists
+                val maxVisiblePips = 11
+                val pipRange = remember(items.size, safeIndex) {
+                    if (items.size <= maxVisiblePips) {
+                        0..items.lastIndex
+                    } else {
+                        val start = (safeIndex - maxVisiblePips / 2)
+                            .coerceIn(0, (items.size - maxVisiblePips).coerceAtLeast(0))
+                        val end = (start + maxVisiblePips - 1).coerceAtMost(items.lastIndex)
+                        start..end
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .let { base ->
+                            if (onCenterIndicatorClick != null) {
+                                base
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClickLabel = "Browse All Blades",
+                                        onClick = onCenterIndicatorClick,
+                                    )
+                                    .testTag("${testTagPrefix}_blade_center_jump")
+                            } else {
+                                base
+                            }
+                        }
+                        .padding(horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (idx in pipRange) {
+                            val st = styleFor(items[idx])
+                            val selected = idx == safeIndex
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(
+                                        if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.35f),
+                                    )
+                                    .size(width = if (selected) 16.dp else 6.dp, height = 5.dp),
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = buildString {
+                            append("${safeIndex + 1}/${items.size} • ${activeStyle.verticalTabLabel.uppercase()}")
+                            if (onCenterIndicatorClick != null) append(" ▾")
+                        },
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MetallicSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            BladeArrowButton(
+                isLeft = false,
+                enabled = safeIndex < items.lastIndex,
+                accent = activeStyle.accentColor,
+                contentDescription = "Next Blade",
+                onClick = { if (safeIndex < items.lastIndex) onSelectIndex(safeIndex + 1) },
+                modifier = Modifier.testTag("${testTagPrefix}_blade_next"),
+            )
         }
     }
 }

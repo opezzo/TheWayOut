@@ -432,4 +432,5 @@ data class BattleState(
     val fusedCombinationId: String? = null,
     val multiZordTeamBonusSummary: String = "",
     val multiZordComboDef: com.example.model.MultiZordComboDef? = null,
+    val campaignZordOptionEnabled: Boolean = false,
 )

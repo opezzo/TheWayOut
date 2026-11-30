@@ -184,6 +184,73 @@ class UnifiedBladeNavigationTest {
     }
 
     @Test
+    fun zordOverhaul_perZordBladesWithBottomNavBarAndPopupMenusWork() {
+        val baseData = buildTestDashboardData()
+
+        composeRule.setContent {
+            RangerSagaTheme {
+                ZordOverhaulScreen(
+                    data = baseData,
+                    onSetActiveZord = {},
+                    onSetActiveCombinedZord = {},
+                    onUpgradeZord = { _, _ -> },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Red-highlighted Zords/Megazords selector carousels are removed
+        composeRule.onNodeWithTag("zord_collection_header_zords").assertDoesNotExist()
+        composeRule.onNodeWithTag("zord_collection_header_megazords").assertDoesNotExist()
+
+        // Sort dropdown is on top, active Zord blade right below, and blade nav banner rests underneath
+        val sortNode = composeRule.onNodeWithTag("zord_sort_dropdown").fetchSemanticsNode()
+        val bladesNode = composeRule.onNodeWithTag("zord_blades_root").fetchSemanticsNode()
+        val activeBladeNode = composeRule
+            .onNodeWithTag("zord_active_blade_${baseData.profile.activeZordId}")
+            .fetchSemanticsNode()
+        val navBarNode = composeRule.onNodeWithTag("zord_blade_nav_bar").fetchSemanticsNode()
+
+        assertTrue(
+            "Sort dropdown must sit above the Zord blades container",
+            sortNode.positionInRoot.y < bladesNode.positionInRoot.y,
+        )
+        assertTrue(
+            "Navigation banner must sit underneath the active Zord blade",
+            navBarNode.positionInRoot.y > activeBladeNode.positionInRoot.y,
+        )
+
+        // Switching blades via bottom Next button changes directly to another Zord
+        composeRule.onNodeWithTag("zord_blade_next").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("zord_active_blade_${baseData.profile.activeZordId}").assertDoesNotExist()
+
+        // Condensed pop-up menus open and dismiss cleanly
+        listOf(
+            "zord_section_statistics" to "zord_statistics_panel",
+            "zord_section_upgrades" to "zord_upgrades_panel",
+            "zord_section_abilities" to "zord_section_abilities".let { "zord_abilities_panel" },
+            "zord_section_combinations" to "zord_combinations_panel",
+        ).forEach { (btnTag, panelTag) ->
+            composeRule.onNodeWithTag(btnTag).performScrollTo().performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(panelTag).assertIsDisplayed()
+            composeRule.onNodeWithTag("${panelTag}_close").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag(panelTag).assertDoesNotExist()
+        }
+
+        // Center bottom indicator opens Quick Jump dialog and switches back to Dino Megazord
+        composeRule.onNodeWithTag("zord_blade_center_jump").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("zord_quick_jump_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("zord_jump_item_${baseData.profile.activeZordId}").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("zord_quick_jump_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("zord_active_blade_${baseData.profile.activeZordId}").assertIsDisplayed()
+    }
+
+    @Test
     fun rangerBiographyCatalog_coversAll49RangersWithAuthenticOrigins() {
         assertEquals(49, GameCatalog.rangers.size)
         GameCatalog.rangers.forEach { ranger ->

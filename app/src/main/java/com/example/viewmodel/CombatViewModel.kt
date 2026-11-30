@@ -572,11 +572,14 @@ class CombatViewModel : ViewModel() {
         ownedRangers: List<OwnedRanger>,
         ownedZords: List<OwnedZord>,
         difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
+        zordOptionOverride: com.example.model.CampaignZordDeployOption? = null,
     ) {
         // Normal preserves 100% of original mission formations, stats, pacing, and balance untouched.
         // Hard / Expert / Nightmare apply Hybrid Non-Player-Scaled enemy stats & formations.
         val resolvedMission = StoryDifficultyEngine.buildMissionForDifficulty(mission, difficulty)
         val actMission = EarthPrimeCampaignCatalog.missionById(mission.id)
+        val canUseEquippedZord = EarthPrimeCampaignCatalog.isEquippedZordUnlockedForCampaign(profile)
+        val selectedZordOption = zordOptionOverride ?: EarthPrimeCampaignCatalog.zordOptionForMission(mission.id)
         val forcedRangerList = resolvedMission.forcedTrialRangerIds.ifEmpty {
             listOfNotNull(resolvedMission.forcedTrialRangerId)
         }
@@ -586,7 +589,11 @@ class CombatViewModel : ViewModel() {
             listOfNotNull(resolvedMission.forcedStoryZordId)
         }
         val enforceStoryZord = forcedZordList.isNotEmpty() &&
-            (actMission == null || EarthPrimeCampaignCatalog.requiresForcedStoryZord(profile, actMission))
+            if (actMission != null) {
+                EarthPrimeCampaignCatalog.requiresForcedStoryZord(profile, actMission, selectedZordOption)
+            } else {
+                !canUseEquippedZord || selectedZordOption == com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD
+            }
 
         activeBattleConfig = BattleLaunchConfig.Mission(resolvedMission, difficulty)
         val cleanSquadIds = if (enforceTrialRanger) {
@@ -608,6 +615,7 @@ class CombatViewModel : ViewModel() {
                 profile = profile,
                 ownedZords = ownedZords,
                 fallbackActiveZordId = fallbackSafeZordId,
+                enforceStoryZord = false,
             )
         }
         val safeZordId = deployedZordIds.firstOrNull() ?: fallbackSafeZordId
@@ -647,16 +655,18 @@ class CombatViewModel : ViewModel() {
         val squadRangers = cleanSquadIds
             .map { id ->
                 val isForcedTrialUnit = enforceTrialRanger && id in forcedRangerList
+                val existingOwned = ownedRangers.find { it.rangerId == id }
                 val owned = if (isForcedTrialUnit) {
-                    OwnedRanger(
-                        rangerId = id,
+                    val minTrialStars = if (actMission?.actId == EarthPrimeCampaignCatalog.ACT_2_ID) 3L else 2L
+                    val minTrialWeapon = if (actMission?.actId == EarthPrimeCampaignCatalog.ACT_2_ID) 5L else 3L
+                    (existingOwned ?: OwnedRanger(rangerId = id, unlocked = true)).copy(
                         unlocked = true,
-                        level = trialLevel,
-                        stars = 1L,
-                        weaponRank = 1L,
+                        level = max(existingOwned?.level ?: 1L, trialLevel),
+                        stars = max(existingOwned?.stars ?: 1L, minTrialStars),
+                        weaponRank = max(existingOwned?.weaponRank ?: 1L, minTrialWeapon),
                     )
                 } else {
-                    ownedRangers.find { it.rangerId == id }
+                    existingOwned
                 }
                 buildRangerUnit(
                     rangerId = id,
@@ -699,8 +709,26 @@ class CombatViewModel : ViewModel() {
         val activeCombo = synergy.primaryCombo
         val diffTag = if (difficulty != StoryDifficulty.NORMAL) " [${difficulty.label.uppercase()}]" else ""
 
-        if (resolvedMission.isZordMission && resolvedMission.giantBoss != null) {
-            val boss = resolvedMission.giantBoss
+        val forceDirectZordCombat = canUseEquippedZord &&
+            selectedZordOption == com.example.model.CampaignZordDeployOption.DIRECT_ZORD_COMBAT &&
+            resolvedMission.protectedAlly == null
+        val synthesizedGiantBoss = resolvedMission.giantBoss ?: if (forceDirectZordCombat) {
+            val leadEnemy = resolvedMission.enemies.maxByOrNull { it.hp }
+            EnemyTemplate(
+                id = leadEnemy?.id ?: "ep_colossus_${resolvedMission.id}",
+                name = "Colossal ${leadEnemy?.name ?: resolvedMission.title}",
+                isGiant = true,
+                hp = resolvedMission.enemies.sumOf { it.hp }.coerceAtLeast(1800),
+                atk = ((resolvedMission.enemies.maxOfOrNull { it.atk } ?: 140) + 45),
+                def = ((resolvedMission.enemies.maxOfOrNull { it.def } ?: 70) + 24),
+                spd = (resolvedMission.enemies.maxOfOrNull { it.spd } ?: 100),
+                color = leadEnemy?.color ?: MorphinGold,
+                tier = OpponentTier.GIANT_BOSS,
+            )
+        } else null
+
+        if ((resolvedMission.isZordMission || forceDirectZordCombat) && synthesizedGiantBoss != null) {
+            val boss = synthesizedGiantBoss
             val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
             recordEnemyCodexEvent(bossCodexKey, encounterInc = 1)
             val giantUnit = buildEnemyUnit(
@@ -722,7 +750,7 @@ class CombatViewModel : ViewModel() {
             } else {
                 "Zord 80 EN • 3 Moves (${activeZord.allowedClassifications.joinToString("/") { it.shortLabel }})"
             }
-            val trialTag = if (enforceStoryZord) " [STORY TRIAL SUMMON]" else ""
+            val trialTag = if (enforceStoryZord) " [STORY TRIAL SUMMON]" else " [EQUIPPED ZORD]"
             val zordLog = if (zordPassive.isAnyActive && !isMultiZord) {
                 "ZORD DEPLOYED!$diffTag$trialTag $deployedNames ($profileNote • ${zordPassive.title}) engages ${boss.name}!"
             } else {
@@ -747,6 +775,7 @@ class CombatViewModel : ViewModel() {
                 protectedAlly = protectedAllyUnit,
                 multiZordTeamBonusSummary = zordBundle.teamBonus.summary,
                 multiZordComboDef = zordBundle.teamBonus.combinationAttack,
+                campaignZordOptionEnabled = canUseEquippedZord,
                 combatLog = listOf(zordLog),
             )
         } else {
@@ -771,6 +800,9 @@ class CombatViewModel : ViewModel() {
             } else ""
             val trialNote = if (enforceTrialRanger) " [FEATURED STORY TRIAL]" else ""
             val protectNote = if (protectedAllyUnit != null) " • PROTECT ${protectedAllyUnit.name.uppercase()}!" else ""
+            val zordSupportActive = canUseEquippedZord &&
+                selectedZordOption != com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD
+            val zordNote = if (zordSupportActive) " • EQUIPPED ZORD (${deployedZordDef.name}) READY!" else ""
             _battleState.value = BattleState(
                 mode = BattleMode.MISSION,
                 title = "${resolvedMission.title}$diffTag",
@@ -778,6 +810,7 @@ class CombatViewModel : ViewModel() {
                 isMultiZordBattle = zordBundle.units.size > 1,
                 allies = squadRangers,
                 enemies = enemyUnits,
+                zordGauge = if (zordSupportActive) 100 else 25,
                 activeCombo = activeCombo,
                 activePassives = synergy.activePassives,
                 zordPassive = zordPassive,
@@ -791,7 +824,8 @@ class CombatViewModel : ViewModel() {
                 protectedAlly = protectedAllyUnit,
                 multiZordTeamBonusSummary = zordBundle.teamBonus.summary,
                 multiZordComboDef = zordBundle.teamBonus.combinationAttack,
-                combatLog = listOf("IT'S MORPHIN TIME!$diffTag$trialNote ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote$protectNote"),
+                campaignZordOptionEnabled = zordSupportActive,
+                combatLog = listOf("IT'S MORPHIN TIME!$diffTag$trialNote ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote$protectNote$zordNote"),
             )
         }
     }
@@ -2508,7 +2542,9 @@ class CombatViewModel : ViewModel() {
 
     fun callPvpZordStrike() {
         val state = _battleState.value ?: return
-        if (!state.isPlayerTurn || state.isAnimating || state.zordGauge < 100 || state.mode != BattleMode.PVP) return
+        val allowedMode = state.mode == BattleMode.PVP ||
+            (state.mode == BattleMode.MISSION && state.campaignZordOptionEnabled)
+        if (!state.isPlayerTurn || state.isAnimating || state.zordGauge < 100 || !allowedMode) return
         val safePvpZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
             requestedZordId = state.activeZordId,
             activeSquadIds = state.participatingSquadIds,
@@ -2516,7 +2552,8 @@ class CombatViewModel : ViewModel() {
         )
         val zordDef = GameCatalog.getZord(safePvpZordId) ?: GameCatalog.zords.first()
         val attacker = state.allies.getOrNull(state.activeAllyIndex) ?: return
-        val zordBaseStats = ZordNineStatCatalog.baseStatsFor(zordDef.id)
+        val ownedZord = activeOwnedZords.find { it.zordId == zordDef.id }
+        val zordEffectiveStats = buildZordUnit(zordDef.id, ownedZord, isAlly = true).nineStats
 
         viewModelScope.launch {
             val enemies = state.enemies.toMutableList()
@@ -2528,29 +2565,33 @@ class CombatViewModel : ViewModel() {
                 val hasShield = e.statuses.any { it.type == StatusEffectType.SHIELD }
                 val dmg = DamageFormulaEngine.calculateDamage(
                     category = DamageCategory.SPECIAL_GRID,
-                    attackerStats = zordBaseStats,
+                    attackerStats = zordEffectiveStats,
                     defenderStats = e.nineStats,
-                    skillMultiplier = 0.85f,
+                    skillMultiplier = 0.95f,
                     additiveDefenseDeltaPct = if (hasBreak) -0.30f else 0f,
                     additiveDamageDeltaPct = if (hasShield) -0.30f else 0f,
                     isCrit = false,
-                ).coerceAtLeast(120)
+                ).coerceAtLeast(135)
                 dmgMap[e.id] = dmg
-                enemies[eIdx] = e.copy(
-                    hp = max(0, e.hp - dmg),
+                val updatedE = applyDamageWithBarrier(e, dmg).copy(
                     statuses = StatusEffectEngine.applyStatus(
                         existing = StatusEffectEngine.wakeFromDamage(e.statuses),
                         type = StatusEffectType.BURN,
                         duration = 2,
                     ),
                 )
+                if (e.isAlive && !updatedE.isAlive) {
+                    val key = e.codexKey.ifBlank { CombatCodexCatalog.normalizeCodexKey(e.id, e.name) }
+                    recordEnemyCodexEvent(key, defeatInc = 1, behaviorVerified = true)
+                }
+                enemies[eIdx] = updatedE
             }
 
             _battleState.value = state.copy(
                 enemies = enemies,
                 zordGauge = 0,
                 isAnimating = true,
-                combatLog = listOf("${zordDef.name} fired ${zordDef.beamCannon.name} across the Arena!") + state.combatLog,
+                combatLog = listOf("EQUIPPED ZORD SUPPORT! ${zordDef.name} fired ${zordDef.beamCannon.name} (${dmgMap.values.sum()} DMG)!") + state.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
                     kind = VfxKind.ZORD_BEAM,
@@ -4442,12 +4483,15 @@ class CombatViewModel : ViewModel() {
         if (cleanIds.size == 1) {
             val zId = cleanIds.first()
             val (unit, def, passive) = if (enforceStoryZords) {
-                val defaultForm = forcedFormId ?: if (zId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) "dragon" else "megazord"
+                val defaultForm = forcedFormId
+                    ?: ZordTransformationCatalog.specFor(zId)?.defaultFormId
+                    ?: "megazord"
+                val existingZord = ownedZords.find { it.zordId == zId && it.unlocked }
                 val trialZord = OwnedZord(
                     zordId = zId,
                     unlocked = true,
-                    level = trialLevel.coerceAtLeast(12L),
-                    stars = 1L,
+                    level = max(existingZord?.level ?: 1L, trialLevel.coerceAtLeast(12L)),
+                    stars = max(existingZord?.stars ?: 1L, 2L),
                     selectedFormId = defaultForm,
                 )
                 val zDef = GameCatalog.getZord(zId) ?: GameCatalog.zords.first()
@@ -4455,10 +4499,26 @@ class CombatViewModel : ViewModel() {
                 val built = buildZordUnit(zId, trialZord, isAlly = true, passive = pas).copy(isTrialStoryUnit = true)
                 Triple(built, zDef, pas)
             } else {
+                val existingOwned = ownedZords.find { it.zordId == zId }
+                val effectiveOwnedZords = if (existingOwned != null && existingOwned.level < trialLevel) {
+                    ownedZords.map { oz ->
+                        if (oz.zordId == zId) oz.copy(level = max(oz.level, trialLevel), unlocked = true) else oz
+                    }
+                } else if (existingOwned == null) {
+                    ownedZords + OwnedZord(
+                        zordId = zId,
+                        unlocked = true,
+                        level = trialLevel.coerceAtLeast(12L),
+                        stars = 2L,
+                        selectedFormId = ZordTransformationCatalog.specFor(zId)?.defaultFormId ?: "megazord",
+                    )
+                } else {
+                    ownedZords
+                }
                 buildActiveZordDeployment(
                     zordId = zId,
                     combinedZordId = combinedZordId,
-                    ownedZords = ownedZords,
+                    ownedZords = effectiveOwnedZords,
                     squadIds = squadIds,
                 )
             }
@@ -4473,23 +4533,29 @@ class CombatViewModel : ViewModel() {
         val units = cleanIds.mapIndexed { idx, zId ->
             val zDef = GameCatalog.getZord(zId) ?: GameCatalog.zords.first()
             val pas = ZordSynergyCatalog.evaluatePassive(zDef, squadIds)
+            val existingOwned = ownedZords.find { it.zordId == zId }
+            val defaultForm = if (idx == 0 && !forcedFormId.isNullOrBlank()) {
+                forcedFormId
+            } else {
+                existingOwned?.selectedFormId?.takeIf { it.isNotBlank() }
+                    ?: ZordTransformationCatalog.specFor(zId)?.defaultFormId
+                    ?: "megazord"
+            }
             val owned = if (enforceStoryZords) {
-                val defaultForm = if (idx == 0 && !forcedFormId.isNullOrBlank()) {
-                    forcedFormId
-                } else if (zId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) {
-                    "dragon"
-                } else {
-                    "megazord"
-                }
                 OwnedZord(
                     zordId = zId,
                     unlocked = true,
-                    level = trialLevel.coerceAtLeast(12L),
-                    stars = 1L,
+                    level = max(existingOwned?.level ?: 1L, trialLevel.coerceAtLeast(12L)),
+                    stars = max(existingOwned?.stars ?: 1L, 2L),
                     selectedFormId = defaultForm,
                 )
             } else {
-                ownedZords.find { it.zordId == zId }
+                (existingOwned ?: OwnedZord(zordId = zId, unlocked = true)).copy(
+                    unlocked = true,
+                    level = max(existingOwned?.level ?: 1L, trialLevel.coerceAtLeast(12L)),
+                    stars = max(existingOwned?.stars ?: 1L, 2L),
+                    selectedFormId = defaultForm,
+                )
             }
             val rawUnit = buildZordUnit(zId, owned, isAlly = true, passive = pas)
                 .copy(isTrialStoryUnit = enforceStoryZords, gridSlot = idx)

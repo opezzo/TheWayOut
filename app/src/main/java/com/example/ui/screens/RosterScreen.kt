@@ -78,11 +78,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.filled.MenuBook
 import com.example.R
 import com.example.data.GameRepository
 import com.example.model.CombatArchetype
-import com.example.model.CombatCodexEngine
 import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionEngine
 import com.example.model.GameCatalog
@@ -153,7 +151,6 @@ fun RosterScreen(
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     isPurchasingCredExchange: Boolean = false,
     onPurchaseCredExchange: (String, Int) -> Unit = { _, _ -> },
-    onOpenCombatCodex: () -> Unit = {},
     onDismissLootOutcome: () -> Unit,
     rosterSession: RosterUiTempState? = null,
     onUpdateRosterSession: ((RosterUiTempState) -> RosterUiTempState) -> Unit = {},
@@ -175,12 +172,6 @@ fun RosterScreen(
             val owned = data.rangers.find { it.rangerId == def.id }
             if (owned?.unlocked == true) def to owned else null
         }
-    }
-    val codexSummary = remember(data.profile.codexDiscoveries, data.profile.claimedCodexRewards) {
-        CombatCodexEngine.buildSummary(
-            codexDiscoveries = data.profile.codexDiscoveries,
-            claimedCodexRewards = data.profile.claimedCodexRewards,
-        )
     }
 
     Box(
@@ -242,76 +233,6 @@ fun RosterScreen(
                     },
                     modifier = Modifier.testTag("subtab_pods"),
                 )
-            }
-
-            // Synchronized Combat Codex Access Point #2 (hidden on Formations to keep fighting-game stage scroll-free)
-            if (selectedSubTab != 1) {
-                Surface(
-                onClick = onOpenCombatCodex,
-                color = SteelSurface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (codexSummary.claimableCount > 0) MorphinGold else CyberCyan.copy(alpha = 0.55f),
-                ),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .heightIn(min = 48.dp)
-                    .testTag("roster_open_combat_codex_button"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MenuBook,
-                            contentDescription = "Open Combat Codex",
-                            tint = CyberCyan,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Column {
-                            Text(
-                                text = "COMBAT CODEX • ENEMY DOSSIERS",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = "Research ${codexSummary.overallPercent}% • ${codexSummary.entries.count { it.isEncountered }}/${codexSummary.entries.size} Encountered",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                            )
-                        }
-                    }
-                    Surface(
-                        color = if (codexSummary.claimableCount > 0) MorphinGold.copy(alpha = 0.2f) else CommandDeck,
-                        border = BorderStroke(
-                            1.dp,
-                            if (codexSummary.claimableCount > 0) MorphinGold else BorderSteel,
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Text(
-                            text = if (codexSummary.claimableCount > 0) {
-                                "${codexSummary.claimableCount} CLAIMABLE"
-                            } else {
-                                "OPEN CODEX"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (codexSummary.claimableCount > 0) MorphinGold else CyberCyan,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
             }
 
             when (selectedSubTab) {

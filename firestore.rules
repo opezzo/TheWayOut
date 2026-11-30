@@ -45,7 +45,22 @@ service cloud.firestore {
              (!('committedMasterIds' in d) || d.committedMasterIds is list) &&
              (!('masterLevels' in d) || d.masterLevels is map) &&
              (!('specOpsWeeklyClears' in d) || d.specOpsWeeklyClears is map) &&
-             (!('specOpsClaimedChallenges' in d) || d.specOpsClaimedChallenges is list);
+             (!('specOpsClaimedChallenges' in d) || d.specOpsClaimedChallenges is list) &&
+             (!('multiZordIds' in d) || (d.multiZordIds is list && d.multiZordIds.size() <= 3)) &&
+             (!('equippedInsigniaId' in d) || (d.equippedInsigniaId is string && d.equippedInsigniaId.size() <= 48)) &&
+             (!('claimedBattlizerSelections' in d) || d.claimedBattlizerSelections is map) &&
+             (!('activityBestStars' in d) || d.activityBestStars is map) &&
+             (!('activityBestScores' in d) || d.activityBestScores is map) &&
+             (!('completedCampaignActs' in d) || d.completedCampaignActs is list) &&
+             (!('claimedActCompletionRewards' in d) || d.claimedActCompletionRewards is list) &&
+             (!('claimedActMilestones' in d) || d.claimedActMilestones is list) &&
+             (!('completedActChallenges' in d) || d.completedActChallenges is list) &&
+             (!('claimedActChallenges' in d) || d.claimedActChallenges is list) &&
+             (!('claimedActMasteryRewards' in d) || d.claimedActMasteryRewards is list) &&
+             (!('claimedStarMilestones' in d) || d.claimedStarMilestones is list) &&
+             (!('expeditionBestStars' in d) || d.expeditionBestStars is map) &&
+             (!('expeditionBestScores' in d) || d.expeditionBestScores is map) &&
+             (!('expeditionLegacyGrades' in d) || d.expeditionLegacyGrades is map);
     }
 
     function isValidCoreProfile(d) {
@@ -120,7 +135,7 @@ service cloud.firestore {
              data.reactorTier is int && data.reactorTier >= 1 && data.reactorTier <= 15 &&
              data.chassisTier is int && data.chassisTier >= 1 && data.chassisTier <= 15 &&
              (!('stars' in data) || (data.stars is int && data.stars >= 1 && data.stars <= 5)) &&
-             (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0 && data.prestigeLevel <= 99)) &&
+             (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0)) &&
              (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 12)) &&
              (!('componentLevels' in data) || (data.componentLevels is map && data.componentLevels.size() <= 8)) &&
              (!('selectedFormId' in data) || (data.selectedFormId is string && data.selectedFormId.size() <= 32)) &&
@@ -299,6 +314,7 @@ service cloud.firestore {
              data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 30 &&
              data.equippedTitleId is string && data.equippedTitleId.size() <= 48 &&
              data.equippedPlateId is string && data.equippedPlateId.size() <= 48 &&
+             (!('equippedInsigniaId' in data) || (data.equippedInsigniaId is string && data.equippedInsigniaId.size() <= 48)) &&
              data.favoriteRangerId is string && data.favoriteRangerId.size() <= 64 &&
              data.highestTowerFloor is int && data.highestTowerFloor >= 0 && data.highestTowerFloor <= 250 &&
              data.battleTowerScore is int && data.battleTowerScore >= 0 &&
@@ -321,9 +337,9 @@ service cloud.firestore {
                          'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'userId', 'callsign', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId',
-                         'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore', 'rangerCombatPower',
-                         'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
+                         'userId', 'callsign', 'equippedTitleId', 'equippedPlateId', 'equippedInsigniaId',
+                         'favoriteRangerId', 'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore',
+                         'rangerCombatPower', 'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
                        ]) &&
                        isValidLeaderboardEntry(incoming(), entryUserId);
 
@@ -331,9 +347,9 @@ service cloud.firestore {
                        isValidLeaderboardEntry(incoming(), entryUserId) &&
                        incoming().userId == existing().userId &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
-                         'callsign', 'equippedTitleId', 'equippedPlateId', 'favoriteRangerId',
-                         'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore', 'rangerCombatPower',
-                         'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
+                         'callsign', 'equippedTitleId', 'equippedPlateId', 'equippedInsigniaId',
+                         'favoriteRangerId', 'highestTowerFloor', 'battleTowerScore', 'bossChallengeScore',
+                         'rangerCombatPower', 'seasonalRankScore', 'leaderboardVisible', 'updatedAtMs', 'updatedAt'
                        ]);
 
       allow delete: if isValidId(entryUserId) && isOwner(entryUserId);

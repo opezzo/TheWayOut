@@ -235,4 +235,69 @@ class ActTwoAndMultiZordTest {
             ApprovedRangerArtworkRegistry.isLockedApproved("lost_galaxy_phoenix"),
         )
     }
+
+    @Test
+    fun equippedZordUnlocksAfterMission1_8AndActTwoMissionFixes() {
+        val freshProfile = PlayerProfile(
+            userId = "u1",
+            activeZordId = "zord_max_solarzord",
+            multiZordIds = listOf("zord_max_solarzord", "zord_dragonzord", "zord_white_falcon"),
+        )
+        assertFalse(EarthPrimeCampaignCatalog.isEquippedZordUnlockedForCampaign(freshProfile))
+
+        val postM8Profile = freshProfile.copy(
+            activityBestStars = mapOf(
+                com.example.model.PerformanceRatingConfig.storyRecordKey(
+                    EarthPrimeCampaignCatalog.ACT_1_M8,
+                    com.example.model.StoryDifficulty.NORMAL,
+                ) to 1L,
+            ),
+        )
+        assertTrue(
+            "Equipped Zord option must unlock immediately after initial completion of Mission 1-8",
+            EarthPrimeCampaignCatalog.isEquippedZordUnlockedForCampaign(postM8Profile),
+        )
+
+        val act1M8 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_1_M8)!!
+        val act2M10 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M10)!!
+        assertFalse(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM8Profile, act1M8))
+        assertFalse(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM8Profile, act2M10))
+
+        val ownedZords = listOf(
+            OwnedZord("zord_max_solarzord", level = 20, unlocked = true),
+            OwnedZord("zord_dragonzord", level = 20, unlocked = true),
+            OwnedZord("zord_white_falcon", level = 20, unlocked = true),
+        )
+        val deployedForM8 = ZordDeploymentPolicy.resolveDeployedZordIds(
+            mission = act1M8.toMissionDef(),
+            profile = postM8Profile,
+            ownedZords = ownedZords,
+            fallbackActiveZordId = "zord_max_solarzord",
+            enforceStoryZord = false,
+        )
+        assertEquals(listOf("zord_max_solarzord"), deployedForM8)
+
+        val deployedForM10 = ZordDeploymentPolicy.resolveDeployedZordIds(
+            mission = act2M10.toMissionDef(),
+            profile = postM8Profile,
+            ownedZords = ownedZords,
+            fallbackActiveZordId = "zord_max_solarzord",
+            enforceStoryZord = false,
+        )
+        assertEquals(
+            listOf("zord_max_solarzord", "zord_dragonzord", "zord_white_falcon"),
+            deployedForM10,
+        )
+
+        val act2M7 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M7)!!
+        assertEquals(
+            listOf(
+                EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
+                EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
+                EarthPrimeCampaignCatalog.DAIRANGER_RED_ID,
+            ),
+            act2M7.forcedTrialRangerIds,
+        )
+    }
 }
+

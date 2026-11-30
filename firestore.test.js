@@ -274,6 +274,64 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
       completedMasterChallengeIds: [],
       activeMasterFocusNodes: {},
       claimedMasterRewardIds: [],
+      multiZordIds: ["zord_dino_megazord", "zord_dragonzord"],
+      equippedInsigniaId: "insignia_morphin_vanguard",
+      claimedBattlizerSelections: { battlizer_track_1: "mmpr_red" },
+      activityBestStars: { "camp_ch1_m1:normal": 5 },
+      activityBestScores: { "camp_ch1_m1:normal": 980 },
+      completedCampaignActs: ["act_1"],
+      claimedActCompletionRewards: ["act_1_clear"],
+      claimedActMilestones: ["act_1_m1"],
+      completedActChallenges: ["act_1_ch_1"],
+      claimedActChallenges: ["act_1_ch_1"],
+      claimedActMasteryRewards: ["act_1_mastery_1"],
+      claimedStarMilestones: ["stars_10"],
+      expeditionBestStars: { "exp_1": 5 },
+      expeditionBestScores: { "exp_1": 940 },
+      expeditionLegacyGrades: { "exp_1": "S+" },
+    })
+  );
+
+  // Subsequent updates to newer multi-Zord, insignia, campaign star, and expedition fields stay under expression limits
+  await assertSucceeds(
+    bob.collection("users").doc(BOB_UID).update({
+      multiZordIds: ["zord_dino_megazord", "zord_dragonzord", "zord_white_falcon"],
+      equippedInsigniaId: "insignia_zord_commander",
+      activityBestStars: { "camp_ch1_m1:normal": 5, "camp_ch1_m2:hard": 4 },
+      activityBestScores: { "camp_ch1_m1:normal": 980, "camp_ch1_m2:hard": 870 },
+      completedCampaignActs: ["act_1", "act_2"],
+      claimedActMilestones: ["act_1_m1", "act_2_m1"],
+      claimedStarMilestones: ["stars_10", "stars_25"],
+      expeditionBestStars: { "exp_1": 5, "exp_2": 4 },
+      expeditionBestScores: { "exp_1": 940, "exp_2": 820 },
+      expeditionLegacyGrades: { "exp_1": "S+", "exp_2": "S" },
+      updatedAt: new Date(Date.now() - 360),
+    })
+  );
+
+  // Reject invalid multiZordIds (> 3 or wrong type), invalid equippedInsigniaId, and invalid new map/list types
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      multiZordIds: ["z1", "z2", "z3", "z4"],
+      updatedAt: new Date(Date.now() - 355),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      equippedInsigniaId: 123,
+      updatedAt: new Date(Date.now() - 355),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      activityBestStars: ["not_a_map"],
+      updatedAt: new Date(Date.now() - 355),
+    })
+  );
+  await assertFails(
+    bob.collection("users").doc(BOB_UID).update({
+      completedCampaignActs: "act_1",
+      updatedAt: new Date(Date.now() - 355),
     })
   );
 
@@ -508,7 +566,7 @@ test("Owner can create and partially update profile, rangers, zords, and pvp log
   await assertSucceeds(
     alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_dino_megazord").update({
       stars: 5,
-      prestigeLevel: 1,
+      prestigeLevel: 120,
       shards: 10,
       updatedAt: new Date(Date.now() - 600),
     })
@@ -690,6 +748,7 @@ test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and fi
     callsign: "RedTyranno",
     equippedTitleId: "title_rookie",
     equippedPlateId: "plate_command_steel",
+    equippedInsigniaId: "insignia_morphin_vanguard",
     favoriteRangerId: "mmpr_red",
     highestTowerFloor: 50,
     battleTowerScore: 12500,
@@ -702,13 +761,20 @@ test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and fi
   };
 
   await assertSucceeds(alice.collection("leaderboard_entries").doc(ALICE_UID).set(validEntry));
-  // Owner can upsert again cleanly
+  // Owner can upsert and update equippedInsigniaId cleanly
   await assertSucceeds(
     alice.collection("leaderboard_entries").doc(ALICE_UID).set({
       ...validEntry,
+      equippedInsigniaId: "insignia_zord_commander",
       highestTowerFloor: 100,
       battleTowerScore: 24500,
       updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertSucceeds(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      equippedInsigniaId: "",
+      updatedAt: new Date(Date.now() - 450),
     })
   );
   // Filtered visible query succeeds for Bob
@@ -724,7 +790,7 @@ test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and fi
       updatedAt: ts,
     })
   );
-  // Bounds enforcement: floor > 250 or negative score fails
+  // Bounds enforcement: floor > 250, negative score, oversized/non-string equippedInsigniaId fail
   await assertFails(
     alice.collection("leaderboard_entries").doc(ALICE_UID).update({
       highestTowerFloor: 999,
@@ -734,6 +800,18 @@ test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and fi
   await assertFails(
     alice.collection("leaderboard_entries").doc(ALICE_UID).update({
       battleTowerScore: -5,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      equippedInsigniaId: "insignia_id_that_is_far_longer_than_forty_eight_characters_limit",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("leaderboard_entries").doc(ALICE_UID).update({
+      equippedInsigniaId: 42,
       updatedAt: new Date(Date.now() - 400),
     })
   );

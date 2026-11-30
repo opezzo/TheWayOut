@@ -141,10 +141,16 @@ class FormationCharacterSelectRobolectricTest {
             }
         }
 
-        // Tab 0 (Ranger Select screen) shows animated equipped Zord backdrop behind roster grid
+        // Tab 0 (Ranger Select screen) shows animated equipped Zord backdrop without redundant Codex banner
         composeRule.onNodeWithTag("rangers_vertical_grid").assertIsDisplayed()
         composeRule.onNodeWithTag("equipped_zord_backdrop").assertIsDisplayed()
-        composeRule.onNodeWithTag("roster_open_combat_codex_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("roster_open_combat_codex_button").assertDoesNotExist()
+
+        // Switching to Zords and Pods tabs also does not show redundant Codex banner
+        composeRule.onNodeWithTag("subtab_zords").performClick()
+        composeRule.onNodeWithTag("roster_open_combat_codex_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("subtab_pods").performClick()
+        composeRule.onNodeWithTag("roster_open_combat_codex_button").assertDoesNotExist()
 
         // Switching to Tab 1 (Formations) displays fighting game formation UI without Codex banner
         composeRule.onNodeWithTag("subtab_formation").performClick()

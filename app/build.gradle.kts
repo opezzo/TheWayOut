@@ -17,8 +17,8 @@ android {
     applicationId = "com.aistudio.rangersaga.kxmpzq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 46
-    versionName = "46.0"
+    versionCode = 48
+    versionName = "48.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

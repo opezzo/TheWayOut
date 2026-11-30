@@ -221,7 +221,8 @@ fun BattleScreen(
                     active != null && !active.isModeChanged && active.modeChangeCharge >= 100 &&
                         com.example.model.RangerModeChangeCatalog.hasModeChange(active.id) -> onTriggerModeChange()
                     state.comboGauge >= 100 -> onUnleashCombo()
-                    state.mode == BattleMode.PVP && state.zordGauge >= 100 -> onCallZordStrike()
+                    (state.mode == BattleMode.PVP || (state.mode == BattleMode.MISSION && state.campaignZordOptionEnabled)) &&
+                        state.zordGauge >= 100 -> onCallZordStrike()
                     ep >= 40 -> onRangerAttack(AttackCategory.SPECIAL)
                     ep >= 20 -> onRangerAttack(AttackCategory.MELEE)
                     else -> onRangerAttack(AttackCategory.PHYSICAL)
@@ -345,11 +346,12 @@ fun BattleScreen(
                         color = MorphinGold,
                         modifier = Modifier.weight(1f),
                     )
-                    if (state.mode == BattleMode.PVP) {
+                    if (state.mode == BattleMode.PVP || (state.mode == BattleMode.MISSION && state.campaignZordOptionEnabled)) {
+                        val eqZordName = GameCatalog.getZord(state.activeZordId)?.name ?: "Equipped Zord"
                         GaugeMeterCard(
-                            label = "ZORD SUPPORT",
+                            label = "ZORD: $eqZordName",
                             progress = state.zordGauge / 100f,
-                            valueText = "${state.zordGauge}%",
+                            valueText = if (state.zordGauge >= 100) "READY!" else "${state.zordGauge}%",
                             color = DragonEmerald,
                             modifier = Modifier.weight(1f),
                         )
@@ -867,6 +869,81 @@ fun RangerCommandDeck(
                             onTriggerModeChange = onTriggerModeChange,
                             modifier = Modifier.testTag("mode_change_dock_section"),
                         )
+                    }
+
+                    if (state.mode == BattleMode.PVP || (state.mode == BattleMode.MISSION && state.campaignZordOptionEnabled)) {
+                        val equippedZordDef = remember(state.activeZordId) {
+                            GameCatalog.getZord(state.activeZordId)
+                        }
+                        val zordReady = state.zordGauge >= 100
+                        val zordAccent = equippedZordDef?.color ?: DragonEmerald
+                        Surface(
+                            onClick = { if (canAct && zordReady) onCallZordStrike() },
+                            enabled = canAct && zordReady,
+                            color = if (zordReady) zordAccent.copy(alpha = 0.24f) else SteelSurface,
+                            border = BorderStroke(
+                                width = if (zordReady) 1.5.dp else 1.dp,
+                                color = if (zordReady) MorphinGold else BorderSteel,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("zord_support_strike_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Bolt,
+                                        contentDescription = "Equipped Zord Strike",
+                                        tint = if (zordReady) MorphinGold else CyberCyan,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "EQUIPPED ZORD: ${(equippedZordDef?.name ?: "Megazord").uppercase()}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (zordReady) MorphinGold else TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = if (zordReady) {
+                                                "TAP TO UNLEASH ${(equippedZordDef?.beamCannon?.name ?: "ZORD STRIKE").uppercase()}!"
+                                            } else {
+                                                "Charging Zord Support (${state.zordGauge}% / 100%)"
+                                            },
+                                            fontSize = 8.5.sp,
+                                            color = if (zordReady) DragonEmerald else TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    color = if (zordReady) MorphinGold else ObsidianVoid,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = if (zordReady) "LAUNCH ZORD" else "${state.zordGauge}%",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (zordReady) ObsidianVoid else CyberCyan,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // Row 1: Core Move 1 & Core Move 2

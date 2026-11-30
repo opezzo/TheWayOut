@@ -390,12 +390,15 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
         }
         zordId != null -> {
             val zDef = remember(zordId) { GameCatalog.getZord(zordId) }
+            val defaultForm = remember(zordId) {
+                com.example.model.ZordTransformationCatalog.specFor(zordId)?.defaultFormId ?: "megazord"
+            }
             ZordPixelPortraitThumbnail(
                 zordId = zordId,
                 zordName = zDef?.name ?: panel.speakerName,
                 primaryColor = zDef?.color ?: RangerCrimson,
                 accentColor = MorphinGold,
-                formId = if (zordId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) "dragon" else "megazord",
+                formId = defaultForm,
                 size = 68.dp,
             )
         }

@@ -31,11 +31,12 @@ object ZordDeploymentPolicy {
         profile: PlayerProfile,
         ownedZords: List<OwnedZord>,
         fallbackActiveZordId: String,
+        enforceStoryZord: Boolean = false,
     ): List<String> {
-        if (mission != null && mission.forcedStoryZordIds.isNotEmpty() && !mission.strictSingleZordOnly) {
+        if (enforceStoryZord && mission != null && mission.forcedStoryZordIds.isNotEmpty() && !mission.strictSingleZordOnly) {
             return mission.forcedStoryZordIds.distinct().take(MAX_MULTI_ZORD_SLOTS)
         }
-        if (mission != null && !mission.forcedStoryZordId.isNullOrBlank()) {
+        if (enforceStoryZord && mission != null && !mission.forcedStoryZordId.isNullOrBlank()) {
             return listOf(mission.forcedStoryZordId)
         }
         if (!isMultiZordEncounter(mission)) {
