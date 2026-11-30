@@ -72,6 +72,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     statusReaction: RangerStatusVisualReaction = RangerStatusVisualReaction.NONE,
     hdRangerAnimState: HdRangerAnimState? = null,
     flipHorizontal: Boolean = false,
+    alpha: Float = 1f,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -185,6 +186,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             y = center.y + spriteSizePx * 0.43f,
         )
         val hdFilter = when {
+            effectiveHit -> ColorFilter.tint(Color.White.copy(alpha = 0.65f), BlendMode.SrcAtop)
             effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             else -> null
         }
@@ -195,7 +197,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             groundCenter = groundCenter,
             drawWidthPx = hdDrawSize,
             drawHeightPx = hdDrawSize,
-            alpha = if (effectiveDefeat) 0.86f else 1f,
+            alpha = (if (effectiveDefeat) 0.86f else 1f) * alpha,
             colorFilter = hdFilter,
             flipHorizontal = flipHorizontal,
         )
@@ -252,7 +254,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             else -> null
         }
-        val assetAlpha = if (effectiveDefeat) 0.72f else 1f
+        val assetAlpha = (if (effectiveDefeat) 0.72f else 1f) * alpha
         val approvedDrawSize = spriteSizePx * 1.06f
         withTransform({
             rotate(degrees = animRotationDeg, pivot = spriteCenter)
@@ -310,6 +312,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             center = spriteCenter,
             drawWidthPx = spriteSizePx,
             drawHeightPx = spriteSizePx,
+            alpha = alpha,
         )
     }
 

@@ -62,6 +62,7 @@ import com.example.model.ActMissionDef
 import com.example.model.CampaignActDef
 import com.example.model.ComicSceneDef
 import com.example.model.EarthPrimeCampaignCatalog
+import com.example.model.GameCatalog
 import com.example.model.PerformanceRatingConfig
 import com.example.model.PlayerProfile
 import com.example.model.StoryDifficulty
@@ -328,11 +329,14 @@ private fun EarthPrimeActDropdownCard(
                                     tint = if (storyCompleted) SuccessGreen else MorphinGold,
                                     modifier = Modifier.size(13.dp),
                                 )
+                                val permanentRangerName = remember(act.completionPackage.permanentRangerId) {
+                                    GameCatalog.getRanger(act.completionPackage.permanentRangerId)?.name?.uppercase() ?: "FEATURED RANGER"
+                                }
                                 Text(
                                     text = if (storyCompleted) {
-                                        "DAIRANGER RED & REPLAY UNLOCKED"
+                                        "$permanentRangerName & REPLAY UNLOCKED"
                                     } else {
-                                        "CLEAR ${act.missions.lastOrNull()?.missionCode ?: "FINAL"} • UNLOCK DAIRANGER RED"
+                                        "CLEAR ${act.missions.lastOrNull()?.missionCode ?: "FINAL"} • UNLOCK $permanentRangerName"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (storyCompleted) SuccessGreen else MorphinGold,
@@ -440,11 +444,19 @@ private fun EarthPrimeActDropdownCard(
                             color = MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
                         )
+                        val actTrialRangerLabel = remember(act.id) {
+                            val trialIds = act.missions
+                                .flatMap { it.forcedTrialRangerIds.ifEmpty { listOfNotNull(it.forcedTrialRangerId) } }
+                                .distinct()
+                            trialIds.mapNotNull { GameCatalog.getRanger(it)?.name?.uppercase() }
+                                .joinToString(" + ")
+                                .ifBlank { "STORY RANGERS" }
+                        }
                         Text(
                             text = if (unrestrictedReplay) {
                                 "UNRESTRICTED REPLAY ACTIVE"
                             } else {
-                                "TRIAL PLAYTHROUGH • DAIRANGER RED"
+                                "TRIAL PLAYTHROUGH • $actTrialRangerLabel"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (unrestrictedReplay) DragonEmerald else CyberCyan,
@@ -865,13 +877,19 @@ private fun EarthPrimeActMissionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (requiresTrialRanger) {
+                    val trialNames = remember(mission.id) {
+                        val ids = mission.forcedTrialRangerIds.ifEmpty { listOfNotNull(mission.forcedTrialRangerId) }
+                        ids.mapNotNull { GameCatalog.getRanger(it)?.name?.uppercase() }
+                            .joinToString(" + ")
+                            .ifBlank { "TRIAL RANGER" }
+                    }
                     Surface(
                         color = RangerCrimson.copy(alpha = 0.16f),
                         border = BorderStroke(1.dp, RangerCrimson),
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
-                            text = "TRIAL LOCK: DAIRANGER RED",
+                            text = "TRIAL LOCK: $trialNames",
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = RangerCrimson,
@@ -894,13 +912,19 @@ private fun EarthPrimeActMissionCard(
                     }
                 }
                 if (requiresStoryZord) {
+                    val storyZordNames = remember(mission.id) {
+                        val ids = mission.forcedStoryZordIds.ifEmpty { listOfNotNull(mission.forcedStoryZordId) }
+                        ids.mapNotNull { GameCatalog.getZord(it)?.name?.uppercase() }
+                            .joinToString(" + ")
+                            .ifBlank { "STORY ZORD" }
+                    }
                     Surface(
                         color = MorphinGold.copy(alpha = 0.18f),
                         border = BorderStroke(1.dp, MorphinGold),
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
-                            text = "STORY ZORD: RED DRAGON (DRAGON FORM)",
+                            text = "STORY ZORD: $storyZordNames",
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,

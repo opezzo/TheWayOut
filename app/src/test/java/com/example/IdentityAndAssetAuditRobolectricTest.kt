@@ -52,8 +52,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(44, GameCatalog.rangers.size)
-        assertEquals(44, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(48, GameCatalog.rangers.size)
+        assertEquals(48, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test
@@ -66,12 +66,17 @@ class IdentityAndAssetAuditRobolectricTest {
         assertEquals("Navy Thunder Ranger", GameCatalog.getRanger("ninja_navy")!!.name)
         assertEquals("Green Samurai Ranger", GameCatalog.getRanger("ninja_green")!!.name)
 
-        // Power Rangers in Space (4 core group)
+        // Power Rangers in Space (6 live Rangers)
         val inSpaceIds = GameCatalog.rangers.filter { it.season == RangerSeason.IN_SPACE }.map { it.id }.toSet()
-        assertEquals(setOf("in_space_red", "in_space_blue", "in_space_black", "in_space_silver"), inSpaceIds)
+        assertEquals(
+            setOf("in_space_red", "in_space_blue", "in_space_black", "in_space_yellow", "in_space_pink", "in_space_silver"),
+            inSpaceIds,
+        )
         assertEquals("Spiral Saber", SignatureWeaponCatalog.weaponFor("in_space_red").name)
         assertEquals("Astro Axe", SignatureWeaponCatalog.weaponFor("in_space_blue").name)
         assertEquals("Lunar Lance", SignatureWeaponCatalog.weaponFor("in_space_black").name)
+        assertEquals("Star Slinger", SignatureWeaponCatalog.weaponFor("in_space_yellow").name)
+        assertEquals("Satellite Stunner", SignatureWeaponCatalog.weaponFor("in_space_pink").name)
         assertEquals("Super Silverizer", SignatureWeaponCatalog.weaponFor("in_space_silver").name)
 
         // Alien Rangers of Aquitar + team equipment names
@@ -211,7 +216,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(35, locked.size)
+        assertEquals(41, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -561,9 +566,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 35 Locked Base Rangers + 35 Weapons (Batch 1 + Turtle Ranger + Alien Rangers + Ninja Storm Rangers + Dairanger Red + 6 Turbo Rangers)
+        // 41 Locked Base Rangers + 41 Weapons
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(35, baseSpecs.size)
+        assertEquals(41, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -608,7 +613,7 @@ class IdentityAndAssetAuditRobolectricTest {
             }
         }
 
-        // 23 Overhauled Zord / Megazord PNG forms
+        // 26 Overhauled Zord / Megazord PNG forms
         val lockedZords = listOf(
             "zord_dragonzord",
             "zord_dino_megazord",
@@ -621,6 +626,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "combo_ninja_thunder_megazord",
             "zord_samurai_star",
             "zord_tor_shuttle",
+            "zord_tor_shuttle:battle",
             "zord_red_dragon_thunder",
             "zord_robo_racer",
             "zord_robo_racer:cruiser",
@@ -630,8 +636,16 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_turbo_dune_star",
             "zord_turbo_wind_chaser",
             "zord_turbo_megazord",
+            "zord_white_falcon",
+            "zord_astro_megazord:megazord",
+            "zord_astro_megazord:megaship",
+            "zord_condor_galactazord:zord",
+            "zord_condor_galactazord:beast",
+            "zord_stratoforce_megazord:megazord",
+            "zord_stratoforce_megazord:beast",
+            "zord_stratoforce_megazord:aircraft",
         )
-        assertEquals(23, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(31, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -704,6 +718,83 @@ class IdentityAndAssetAuditRobolectricTest {
         if (!com.example.ai.isFirebaseInitialized(context)) {
             assertEquals(null, auth)
         }
+    }
+
+    @Test
+    fun approvedHelmetBustsMeetUniformDimensionsAndGatingRules() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
+
+        // All 41 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
+        val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
+        assertEquals(41, baseSpecs.size)
+        baseSpecs.forEach { spec ->
+            val bustRes = spec.helmetBustDrawableRes
+            assertNotNull("Approved Ranger ${spec.rangerId} must have helmetBustDrawableRes", bustRes)
+            assertNotNull(
+                "Approved Ranger ${spec.rangerId} helmet bust must decode",
+                com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(bustRes!!),
+            )
+            val png = context.resources.openRawResource(bustRes).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertNotNull("Missing helmet bust PNG for ${spec.rangerId}", png)
+            assertEquals("${spec.rangerId} helmet bust width must be 256", 256, png.width)
+            assertEquals("${spec.rangerId} helmet bust height must be 256", 256, png.height)
+            assertTrue("${spec.rangerId} helmet bust must have alpha channel", png.colorModel.hasAlpha())
+            assertEquals(0, (png.getRGB(0, 0) ushr 24) and 0xFF)
+            assertEquals(0, (png.getRGB(255, 255) ushr 24) and 0xFF)
+        }
+
+        // All 9 approved Alternate Suits must expose uniform 256x256 transparent floating helmet bust PNGs
+        listOf(
+            "mmpr_green" to "suit_mmpr_green_metallic",
+            "mmpr_green" to "suit_mmpr_green_white_tiger",
+            "mmpr_ninjor" to "suit_mmpr_ninjor_classic_shinobi",
+            "mmpr_ninjor" to "suit_mmpr_ninjor_battle",
+            "ninja_green" to "suit_ninja_green_super_samurai",
+            "dino_red" to "suit_dino_red_super",
+            "dino_black" to "suit_dino_black_super",
+            "dino_yellow" to "suit_dino_yellow_super",
+            "dino_white" to "suit_dino_white_super",
+        ).forEach { (rangerId, suitId) ->
+            val resolved = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
+            assertNotNull("Expected approved suit spec for $suitId", resolved)
+            val bustRes = resolved!!.helmetBustDrawableRes
+            assertNotNull("Approved suit $suitId must have helmetBustDrawableRes", bustRes)
+            val png = context.resources.openRawResource(bustRes!!).use {
+                javax.imageio.ImageIO.read(it)
+            }
+            assertEquals("$suitId helmet bust width must be 256", 256, png.width)
+            assertEquals("$suitId helmet bust height must be 256", 256, png.height)
+            assertEquals(0, (png.getRGB(0, 0) ushr 24) and 0xFF)
+        }
+
+        // Unapproved Rangers must NOT be wired to approved helmet busts
+        listOf("in_space_silver", "mystic_red", "jungle_purple").forEach { unapprovedId ->
+            assertEquals(
+                "Unapproved Ranger $unapprovedId must remain excluded from ApprovedRangerArtworkRegistry",
+                null,
+                ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId),
+            )
+        }
+    }
+
+    @Test
+    fun lostGalaxyGreenAndOrionModeRemainHiddenAct2StoryTemplateOnly() {
+        assertTrue(GameCatalog.rangers.any { it.id == "lost_galaxy_green" })
+        assertNotNull(GameCatalog.getRanger("lost_galaxy_green"))
+        assertTrue(SignatureWeaponCatalog.allWeapons.any { it.rangerId == "lost_galaxy_green" })
+        assertFalse(BattlePassCatalog.suitForms.any { it.rangerId == "lost_galaxy_green" || it.id == "suit_lost_galaxy_green_orion" })
+        assertNotNull(com.example.model.RangerModeChangeCatalog.specFor("lost_galaxy_green"))
+        assertFalse(com.example.model.LootPodEligibilityPolicy.isRangerEligibleForLootPods("lost_galaxy_green"))
+        assertFalse(com.example.model.LootPodEligibilityPolicy.allEligibleRangers().any { it.id == "lost_galaxy_green" })
+
+        assertNotNull(GameCatalog.getRangerOrStoryTemplate("lost_galaxy_green"))
+        assertNotNull(ApprovedRangerArtworkRegistry.resolveForRanger("lost_galaxy_green"))
+        assertNotNull(ApprovedRangerArtworkRegistry.resolveForRanger("lost_galaxy_green", "suit_lost_galaxy_green_orion"))
+        assertNotNull(com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_green", null))
+        assertNotNull(com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_green", "suit_lost_galaxy_green_orion"))
     }
 
     @org.junit.After

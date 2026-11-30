@@ -47,6 +47,35 @@ data class ProfilePlateDef(
     val isUnlocked: (ProfileStatsSnapshot) -> Boolean,
 )
 
+enum class InsigniaEmblemStyle {
+    LOTUS_SEAL,
+    ELTAR_TUBE,
+    GUARDIAN_TOTEM,
+    ANIMARIUM_CREST,
+    LIGHTS_SIREN,
+    ORACLE_PRISM,
+    MORPHIN_BOLT,
+    VALOR_STAR,
+    ZORD_WINGS,
+    TOWER_CROWN,
+    TURBO_WHEEL,
+    NINJA_STORM,
+    DRAGON_ECLIPSE,
+}
+
+data class ProfileInsigniaDef(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val sourceLabel: String,
+    val unlockHint: String,
+    val primaryColor: Color,
+    val secondaryColor: Color,
+    val accentColor: Color,
+    val emblemStyle: InsigniaEmblemStyle,
+    val isUnlocked: (ProfileStatsSnapshot) -> Boolean,
+)
+
 data class CosmeticFinishDef(
     val id: String,
     val name: String,
@@ -80,6 +109,9 @@ data class ProfileStatsSnapshot(
     val unlockedCosmeticIds: Set<String> = emptySet(),
     val hasWindTrio: Boolean = false,
     val hasThunderBrothers: Boolean = false,
+    val masterLevels: Map<String, Long> = emptyMap(),
+    val completedExpeditions: Long = 0L,
+    val hasTurboRanger: Boolean = false,
 )
 
 object ProfileCatalog {
@@ -479,8 +511,189 @@ object ProfileCatalog {
         ),
     )
 
+    val insignias: List<ProfileInsigniaDef> = listOf(
+        // ── EARNED SERVICE & MILESTONE INSIGNIAS ──
+        ProfileInsigniaDef(
+            id = "insignia_morphin_vanguard",
+            name = "Morphin Grid Seal",
+            subtitle = "Golden Morphin lightning crest honoring active Grid defenders",
+            sourceLabel = "GRID SERVICE",
+            unlockHint = "Win 1 battle or unlock 3+ Rangers",
+            primaryColor = MorphinGold,
+            secondaryColor = CyberCyan,
+            accentColor = Color.White,
+            emblemStyle = InsigniaEmblemStyle.MORPHIN_BOLT,
+            isUnlocked = { it.battlesWon >= 1 || it.unlockedRangersCount >= 3 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_angel_grove_valor",
+            name = "Angel Grove Valor Star",
+            subtitle = "Crimson-gold command star forged for campaign tacticians",
+            sourceLabel = "CAMPAIGN",
+            unlockHint = "Earn 6+ Campaign Stars or win 3 battles",
+            primaryColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            accentColor = RangerYellow,
+            emblemStyle = InsigniaEmblemStyle.VALOR_STAR,
+            isUnlocked = { it.campaignStars >= 6 || it.battlesWon >= 3 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_zord_commander",
+            name = "Megazord Pilot Wings",
+            subtitle = "Emerald-cyan flight wings earned by multi-Zord commanders",
+            sourceLabel = "ZORD BAY",
+            unlockHint = "Assemble 2+ Zords",
+            primaryColor = DragonEmerald,
+            secondaryColor = CyberCyan,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.ZORD_WINGS,
+            isUnlocked = { it.unlockedZordsCount >= 2 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_turbo_overdrive",
+            name = "Turbo Wheel Medallion",
+            subtitle = "Spoked chrome-crimson emblem of high-velocity Turbo squads",
+            sourceLabel = "TURBO & EXPEDITIONS",
+            unlockHint = "Complete 1+ Expedition or unlock any Turbo Ranger",
+            primaryColor = RangerCrimson,
+            secondaryColor = MetallicChrome,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.TURBO_WHEEL,
+            isUnlocked = { it.completedExpeditions >= 1L || it.hasTurboRanger },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_ninja_elements",
+            name = "Ninja Storm Emblem",
+            subtitle = "Twin-academy Wind & Thunder crest of Blue Bay Harbor",
+            sourceLabel = "NINJA STORM",
+            unlockHint = "Unlock the Wind Trio or both Thunder Brothers",
+            primaryColor = CyberCyan,
+            secondaryColor = Color(0xFF991B1B),
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.NINJA_STORM,
+            isUnlocked = { it.hasWindTrio || it.hasThunderBrothers },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_tower_ascendant",
+            name = "Battle Tower Crest",
+            subtitle = "Violet-gold ascension crown awarded to fearless climbers",
+            sourceLabel = "BATTLE TOWERS",
+            unlockHint = "Reach Floor 15+ in any Battle Tower",
+            primaryColor = ShadowViolet,
+            secondaryColor = MorphinGold,
+            accentColor = CyberCyan,
+            emblemStyle = InsigniaEmblemStyle.TOWER_CROWN,
+            isUnlocked = { it.highestTowerFloor >= 15 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_serpentera_eclipse",
+            name = "Serpentera Eclipse Sigil",
+            subtitle = "Mythic crimson dragon crest claimed atop Lord Zedd's Throne",
+            sourceLabel = "EXPERT TOWER",
+            unlockHint = "Defeat Expert Tower's Hidden Floor 50 Serpentera Boss",
+            primaryColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            accentColor = Color(0xFFFF6B6B),
+            emblemStyle = InsigniaEmblemStyle.DRAGON_ECLIPSE,
+            isUnlocked = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds },
+        ),
+        // ── MASTER SANCTUARY LEVEL 60 INSIGNIAS ──
+        ProfileInsigniaDef(
+            id = "insignia_kaku_lotus",
+            name = "Master Kaku Lotus",
+            subtitle = "Sacred emerald-gold Qi lotus bestowed at Master Kaku Lv. 60",
+            sourceLabel = "MASTER KAKU",
+            unlockHint = "Reach Master Kaku Lv. 60 & claim Master Insignia",
+            primaryColor = DragonEmerald,
+            secondaryColor = MorphinGold,
+            accentColor = Color(0xFF6EE7B7),
+            emblemStyle = InsigniaEmblemStyle.LOTUS_SEAL,
+            isUnlocked = {
+                "insignia_kaku_lotus" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["master_kaku"] ?: 0L) >= 60L
+            },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_zordon",
+            name = "Zordon's Wisdom",
+            subtitle = "Radiant Eltarian plasma-column crest from Zordon Lv. 60",
+            sourceLabel = "MASTER ZORDON",
+            unlockHint = "Reach Master Zordon Lv. 60 & claim Master Insignia",
+            primaryColor = CyberCyan,
+            secondaryColor = MetallicChrome,
+            accentColor = Color(0xFF93C5FD),
+            emblemStyle = InsigniaEmblemStyle.ELTAR_TUBE,
+            isUnlocked = {
+                "insignia_zordon" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["zordon"] ?: 0L) >= 60L
+            },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_gosei",
+            name = "Guardian Head Seal",
+            subtitle = "Ancient gilded tiki-guardian crest from Gosei Lv. 60",
+            sourceLabel = "MASTER GOSEI",
+            unlockHint = "Reach Master Gosei Lv. 60 & claim Master Insignia",
+            primaryColor = MorphinGold,
+            secondaryColor = Color(0xFF334155),
+            accentColor = CyberCyan,
+            emblemStyle = InsigniaEmblemStyle.GUARDIAN_TOTEM,
+            isUnlocked = {
+                "insignia_gosei" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["gosei"] ?: 0L) >= 60L
+            },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_shayla",
+            name = "Sacred Spring Crest",
+            subtitle = "Animarium crystal-water seal from Princess Shayla Lv. 60",
+            sourceLabel = "PRINCESS SHAYLA",
+            unlockHint = "Reach Princess Shayla Lv. 60 & claim Master Insignia",
+            primaryColor = Color(0xFF10B981),
+            secondaryColor = Color(0xFFF472B6),
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.ANIMARIUM_CREST,
+            isUnlocked = {
+                "insignia_shayla" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["princess_shayla"] ?: 0L) >= 60L
+            },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_mitchell",
+            name = "Aquabase Siren",
+            subtitle = "Lightspeed Rescue emergency beacon crest from Capt. Mitchell Lv. 60",
+            sourceLabel = "CAPT. MITCHELL",
+            unlockHint = "Reach Captain Mitchell Lv. 60 & claim Master Insignia",
+            primaryColor = RangerBlue,
+            secondaryColor = RangerCrimson,
+            accentColor = MetallicChrome,
+            emblemStyle = InsigniaEmblemStyle.LIGHTS_SIREN,
+            isUnlocked = {
+                "insignia_mitchell" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["captain_mitchell"] ?: 0L) >= 60L
+            },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_dimitria",
+            name = "Crystalline Oracle",
+            subtitle = "Inquiris prismatic starlight seal from Dimitria Lv. 60",
+            sourceLabel = "MASTER DIMITRIA",
+            unlockHint = "Reach Dimitria Lv. 60 & claim Master Insignia",
+            primaryColor = ShadowViolet,
+            secondaryColor = CyberCyan,
+            accentColor = Color.White,
+            emblemStyle = InsigniaEmblemStyle.ORACLE_PRISM,
+            isUnlocked = {
+                "insignia_dimitria" in it.unlockedCosmeticIds ||
+                    (it.masterLevels["dimitria"] ?: 0L) >= 60L
+            },
+        ),
+    )
+
     fun getTitle(id: String): ProfileTitleDef = titles.find { it.id == id } ?: titles.first()
     fun getPlate(id: String): ProfilePlateDef = plates.find { it.id == id } ?: plates.first()
+    fun getInsignia(id: String): ProfileInsigniaDef? =
+        if (id.isBlank()) null else insignias.find { it.id == id }
     fun getCosmetic(id: String): CosmeticFinishDef? = cosmeticFinishes.find { it.id == id }
 
     fun computeStats(
@@ -520,6 +733,8 @@ object ProfileCatalog {
         val unlockedIds = unlockedRangers.map { it.rangerId }.toSet()
         val hasWindTrio = "ninja_red" in unlockedIds && "ninja_blue" in unlockedIds && "ninja_yellow" in unlockedIds
         val hasThunderBrothers = "ninja_crimson" in unlockedIds && "ninja_navy" in unlockedIds
+        val hasTurboRanger = unlockedIds.any { it.startsWith("turbo_") }
+        val completedExpeditions = profile.completedExpeditionCounts.values.sum()
 
         return ProfileStatsSnapshot(
             commanderLevel = profile.level.toInt(),
@@ -544,6 +759,9 @@ object ProfileCatalog {
             unlockedCosmeticIds = profile.unlockedCosmeticIds.toSet(),
             hasWindTrio = hasWindTrio,
             hasThunderBrothers = hasThunderBrothers,
+            masterLevels = profile.masterLevels,
+            completedExpeditions = completedExpeditions,
+            hasTurboRanger = hasTurboRanger,
         )
     }
 
@@ -552,4 +770,7 @@ object ProfileCatalog {
 
     fun unlockedPlates(stats: ProfileStatsSnapshot): List<ProfilePlateDef> =
         plates.filter { it.isUnlocked(stats) }
+
+    fun unlockedInsignias(stats: ProfileStatsSnapshot): List<ProfileInsigniaDef> =
+        insignias.filter { it.isUnlocked(stats) }
 }

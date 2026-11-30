@@ -59,6 +59,30 @@ class HdSpriteAnimationFrameworkTest {
                 "combo_ninja_thunder_megazord",
                 "zord_samurai_star_chopper",
                 "zord_samurai_star_battle",
+                "turbo_red",
+                "turbo_blue",
+                "turbo_green",
+                "turbo_yellow",
+                "turbo_pink",
+                "turbo_blue_centurion",
+                "lost_galaxy_green",
+                "lost_galaxy_green_orion",
+                "in_space_red",
+                "in_space_black",
+                "in_space_blue",
+                "in_space_yellow",
+                "in_space_pink",
+                "zord_turbo_red_lightning",
+                "zord_turbo_mountain_blaster",
+                "zord_turbo_desert_thunder",
+                "zord_turbo_dune_star",
+                "zord_turbo_wind_chaser",
+                "zord_robo_racer_cruiser",
+                "zord_robo_racer_battle",
+                "zord_turbo_megazord",
+                "zord_white_falcon",
+                "zord_astro_megaship",
+                "zord_astro_megazord",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
@@ -71,6 +95,22 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_yellow", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_green", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_green", "suit_ninja_green_super_samurai"))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_red", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_blue", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_green", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_yellow", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_pink", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("turbo_blue_centurion", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_green", null))
+        assertEquals(
+            "lost_galaxy_green_orion",
+            HdSpriteAnimationRegistry.resolveRangerPackage("lost_galaxy_green", "suit_lost_galaxy_green_orion")?.entityId,
+        )
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_red", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_black", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_blue", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_yellow", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_pink", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "standard"))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_crimson_beetle", ""))
@@ -78,6 +118,33 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("combo_ninja_thunder_megazord", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_samurai_star_chopper", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_samurai_star_battle", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_red_lightning", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_mountain_blaster", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_desert_thunder", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_dune_star", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_wind_chaser", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_turbo_megazord", ""))
+        assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_white_falcon", ""))
+        assertEquals(
+            "zord_astro_megazord",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_astro_megazord", "")?.entityId,
+        )
+        assertEquals(
+            "zord_astro_megazord",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_astro_megazord", "megazord")?.entityId,
+        )
+        assertEquals(
+            "zord_astro_megaship",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_astro_megazord", "megaship")?.entityId,
+        )
+        assertEquals(
+            "zord_robo_racer_cruiser",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_robo_racer", "cruiser")?.entityId,
+        )
+        assertEquals(
+            "zord_robo_racer_battle",
+            HdSpriteAnimationRegistry.resolveZordPackage("zord_robo_racer", "battle")?.entityId,
+        )
 
         // Alternate costumes and non-registered entities must remain untouched
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "drakkon"))
@@ -263,9 +330,9 @@ class HdSpriteAnimationFrameworkTest {
             }
         }
 
-        assertEquals(134, totalSheetsAudited)
-        assertEquals(1844, totalFramesAudited)
-        assertTrue("Total disk size ($totalDiskBytes B) must stay under 50 MB", totalDiskBytes < 50_000_000L)
+        assertEquals(363, totalSheetsAudited)
+        assertEquals(4704, totalFramesAudited)
+        assertTrue("Total disk size ($totalDiskBytes B) must stay under 85 MB", totalDiskBytes < 85_000_000L)
         assertTrue(
             "Max single atlas RAM ($maxSingleAtlasRamBytes B) must fit comfortably in 64 MB LRU cache",
             maxSingleAtlasRamBytes * 4L <= HdSpriteAtlasStore.MAX_CACHE_BYTES.toLong(),
@@ -661,7 +728,7 @@ class HdSpriteAnimationFrameworkTest {
 
     @Test
     fun modeChangeSystem_coversAllFiveRangersAndProperlyExcludesSuits() {
-        assertEquals(5, RangerModeChangeCatalog.allSpecs.size)
+        assertEquals(6, RangerModeChangeCatalog.allSpecs.size)
 
         val greenSamurai = RangerModeChangeCatalog.specFor("ninja_green")
         assertNotNull("Green Samurai spec must exist", greenSamurai)
@@ -682,6 +749,10 @@ class HdSpriteAnimationFrameworkTest {
 
         val dinoWhite = RangerModeChangeCatalog.specFor("dino_white")
         assertNotNull("Dino White Super Dino spec must exist", dinoWhite)
+
+        val lostGalaxyGreen = RangerModeChangeCatalog.specFor("lost_galaxy_green")
+        assertNotNull("Lost Galaxy Green Lights of Orion spec must exist", lostGalaxyGreen)
+        assertEquals("suit_lost_galaxy_green_orion", lostGalaxyGreen!!.transformedSuitFormId)
 
         // Equippable suits must strictly exclude In-Battle Mode Change suits
         val greenEquippable = BattlePassCatalog.equippableSuitsForRanger("ninja_green")

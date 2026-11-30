@@ -1059,6 +1059,93 @@ object TeamSynergyEngine {
                 season = RangerSeason.DAIRANGER,
             )
         }
+        RangerSeason.LOST_GALAXY -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_lost_galaxy_duo",
+                name = "Quasar Twin Wing Strike",
+                rangerAId = "lost_galaxy_green",
+                rangerBId = "lost_galaxy_phoenix",
+                multiplier = 2.60f,
+                isAoe = true,
+                effectSummary = "DUO • 260% 3-Hit Condor & Phoenix Cross-Slash + Burn (2t)",
+                visualDescription = "Lost Galaxy Green and Phoenix cross their Quasar Sabers in a blazing emerald-cobalt crescent.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.DRAGON_CANNON,
+                primaryColor = DragonEmerald,
+                secondaryColor = Color(0xFF1D4ED8),
+                hitCount = 3,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.MELEE,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.LOST_GALAXY,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_lost_galaxy_trio",
+                name = "Mirinoi Orion Triad Surge",
+                rangerAId = "lost_galaxy_green",
+                rangerBId = "lost_galaxy_phoenix",
+                multiplier = 3.00f,
+                isAoe = true,
+                effectSummary = "TRIO • 300% 4-Hit All-Grid Quasar Storm + Armor Break & Shield",
+                visualDescription = "Emerald Condor gales and sapphire Phoenix flames spiral together in golden Lights of Orion radiance.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = DragonEmerald,
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.LOST_GALAXY,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_lost_galaxy_quad",
+                name = "Galactabeast Orion Resonance",
+                rangerAId = "lost_galaxy_green",
+                rangerBId = "lost_galaxy_phoenix",
+                multiplier = 3.40f,
+                isAoe = true,
+                effectSummary = "QUAD • 340% 5-Hit Celestial Quasar Barrage + Burn & 15% Heal",
+                visualDescription = "Four Quasar Sabers unleash golden Lights of Orion shockwaves across the battlefield.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.15f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = Color(0xFF1D4ED8),
+                secondaryColor = MorphinGold,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.LOST_GALAXY,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_lost_galaxy_full",
+                name = "Quasar Sabers: Lights of Orion Eclipse!",
+                rangerAId = "lost_galaxy_green",
+                rangerBId = "lost_galaxy_phoenix",
+                multiplier = 3.85f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 385% 6-Hit All-Grid Quasar Nova + Stun & 20% Heal",
+                visualDescription = "Every Galaxy Ranger unleashes the Lights of Orion and Galactabeast fury in one transcendent burst!",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = DragonEmerald,
+                secondaryColor = MorphinGold,
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.LOST_GALAXY,
+            )
+        }
     }
 
     /**
@@ -1422,6 +1509,9 @@ object ZordSynergyCatalog {
         AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID to listOf(AuricConquerorRules.NINJOR_RANGER_ID),
         "zord_tor_shuttle" to listOf("ranger_turtle"),
         "zord_red_dragon_thunder" to listOf("dairanger_red"),
+        "zord_astro_megazord" to listOf("in_space_red", "in_space_black", "in_space_blue", "in_space_yellow", "in_space_pink"),
+        "zord_condor_galactazord" to listOf("lost_galaxy_green"),
+        "zord_stratoforce_megazord" to listOf("lost_galaxy_phoenix"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()
@@ -1429,6 +1519,9 @@ object ZordSynergyCatalog {
     fun baseSpeed(zordId: String): Int = when (zordId) {
         "zord_tor_shuttle" -> 84
         "zord_red_dragon_thunder" -> 106
+        "zord_astro_megazord" -> 104
+        "zord_condor_galactazord" -> 112
+        "zord_stratoforce_megazord" -> 110
         "zord_white_falcon" -> 104
         "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102

@@ -17,6 +17,7 @@ enum class BattleTowerId(
     val difficultyLabel: String,
     val accentColor: Color,
     val featuredRangerId: String?,
+    val requiredCompletedActId: String? = null,
 ) {
     STANDARD(
         key = "standard",
@@ -47,6 +48,17 @@ enum class BattleTowerId(
         difficultyLabel = "EXPERT",
         accentColor = RangerCrimson,
         featuredRangerId = null,
+    ),
+    GALAXY_STRATOFORCE(
+        key = "galaxy_stratoforce",
+        title = "Tower 4: Galaxy Stratoforce Spire",
+        subtitle = "100 Floors • Checkpoints Every 10 Floors • Stratoforce Megazord (Rank 150) & Lost Galaxy Phoenix Ranger (Rank 200)",
+        maxFloor = 100,
+        checkpointInterval = 10,
+        difficultyLabel = "GALAXY",
+        accentColor = CyberCyan,
+        featuredRangerId = "lost_galaxy_phoenix",
+        requiredCompletedActId = EarthPrimeCampaignCatalog.ACT_2_ID,
     );
 
     companion object {
@@ -224,6 +236,11 @@ object BattleTowerCatalog {
         )
     }
 
+    fun isTowerUnlocked(towerId: BattleTowerId, profile: PlayerProfile): Boolean {
+        val requiredAct = towerId.requiredCompletedActId ?: return true
+        return EarthPrimeCampaignCatalog.isActStoryCompleted(profile, requiredAct)
+    }
+
     fun initialProgressMap(): Map<String, String> = mapOf(
         "${BattleTowerId.STANDARD.key}_current" to "1",
         "${BattleTowerId.STANDARD.key}_highest" to "0",
@@ -231,6 +248,8 @@ object BattleTowerCatalog {
         "${BattleTowerId.ADVANCED.key}_highest" to "0",
         "${BattleTowerId.EXPERT_LORD_ZEDD.key}_current" to "1",
         "${BattleTowerId.EXPERT_LORD_ZEDD.key}_highest" to "0",
+        "${BattleTowerId.GALAXY_STRATOFORCE.key}_current" to "1",
+        "${BattleTowerId.GALAXY_STRATOFORCE.key}_highest" to "0",
     )
 
     val milestones: List<TowerMilestoneDef> = listOf(
@@ -289,6 +308,28 @@ object BattleTowerCatalog {
             materialZ = 5,
             xazordAlloys = 10,
         ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.GALAXY_STRATOFORCE,
+            floor = 50,
+            milestoneKey = "tower_galaxy_f50",
+            title = "Galaxy Floor 50: Stratoforce Forge Cache",
+            rewardLabel = "50 Phoenix Weapon Materials (50 Large Crimson Crystals) + 3,500 Coins + 8 X-A Alloys",
+            gemColor = GemColor.RED,
+            gemTier = GemTier.LARGE,
+            gemAmount = 50,
+            coins = 3500,
+            xazordAlloys = 8,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.GALAXY_STRATOFORCE,
+            floor = 100,
+            milestoneKey = "tower_galaxy_f100",
+            title = "Galaxy Floor 100: Lights of Orion Ascension",
+            rewardLabel = "50 Lost Galaxy Phoenix Ranger Shards + 220 Morphin Crystals",
+            shardRangerId = "lost_galaxy_phoenix",
+            shardAmount = 50,
+            morphinCrystals = 220,
+        ),
     )
 
     fun milestoneFor(towerId: BattleTowerId, floor: Int): TowerMilestoneDef? =
@@ -314,6 +355,7 @@ object BattleTowerCatalog {
             BattleTowerId.STANDARD -> 0.92f + clampedFloor * 0.018f
             BattleTowerId.ADVANCED -> 1.15f + clampedFloor * 0.025f
             BattleTowerId.EXPERT_LORD_ZEDD -> 1.50f + clampedFloor * 0.045f
+            BattleTowerId.GALAXY_STRATOFORCE -> 1.25f + clampedFloor * 0.028f
         }
 
         val isFinalBossFloor = clampedFloor == towerId.maxFloor
@@ -360,15 +402,19 @@ object BattleTowerCatalog {
                     BattleTowerId.STANDARD -> "jungle_"
                     BattleTowerId.ADVANCED -> "zeo_"
                     BattleTowerId.EXPERT_LORD_ZEDD -> "mmpr_"
+                    BattleTowerId.GALAXY_STRATOFORCE -> "galaxy_"
                 }
                 val leadName = when {
                     isFinalBossFloor && towerId == BattleTowerId.STANDARD -> "Dai Shi Phantom General"
                     isFinalBossFloor && towerId == BattleTowerId.ADVANCED -> "King Mondo Sovereign"
+                    isFinalBossFloor && towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Trakeena Scorpion Sovereign"
                     isMiniBoss && towerId == BattleTowerId.STANDARD -> "Camille Warden"
                     isMiniBoss && towerId == BattleTowerId.ADVANCED -> "General Klank Mk-X"
+                    isMiniBoss && towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Villamax Vanguard"
                     isMiniBoss -> "Rito Revolto Commander"
                     towerId == BattleTowerId.STANDARD -> "Rinshi Sentinel"
                     towerId == BattleTowerId.ADVANCED -> "Cog Enforcer"
+                    towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Stingwinger Sentinel"
                     else -> "Z-Putty Vanguard"
                 }
                 val unitCount = when {
@@ -414,11 +460,13 @@ object BattleTowerCatalog {
             BattleTowerId.STANDARD -> 520f
             BattleTowerId.ADVANCED -> 640f
             BattleTowerId.EXPERT_LORD_ZEDD -> 780f
+            BattleTowerId.GALAXY_STRATOFORCE -> 690f
         }
         val recLevel = when (towerId) {
             BattleTowerId.STANDARD -> (6 + clampedFloor * 0.45f).roundToInt()
             BattleTowerId.ADVANCED -> (18 + clampedFloor * 0.60f).roundToInt()
             BattleTowerId.EXPERT_LORD_ZEDD -> (35 + clampedFloor * 1.10f).roundToInt()
+            BattleTowerId.GALAXY_STRATOFORCE -> (22 + clampedFloor * 0.65f).roundToInt()
         }.coerceIn(1, 100)
 
         return MissionDef(
@@ -494,6 +542,7 @@ object BattleTowerCatalog {
             BattleTowerId.STANDARD -> if (clamped % 5 == 0) GemColor.BLACK else null
             BattleTowerId.ADVANCED -> if (clamped % 5 == 0) GemColor.GOLD else null
             BattleTowerId.EXPERT_LORD_ZEDD -> GemColor.entries[clamped % GemColor.entries.size]
+            BattleTowerId.GALAXY_STRATOFORCE -> if (clamped % 5 == 0) GemColor.RED else null
         }
         var gemTier: GemTier? = when (towerId) {
             BattleTowerId.STANDARD -> if (clamped >= 60) GemTier.MEDIUM else GemTier.SMALL
@@ -503,6 +552,7 @@ object BattleTowerCatalog {
                 clamped >= 30 -> GemTier.LARGE
                 else -> GemTier.MEDIUM
             }
+            BattleTowerId.GALAXY_STRATOFORCE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
         }
         var gemAmount = when (towerId) {
             BattleTowerId.EXPERT_LORD_ZEDD -> if (clamped == 50) 4 else 2
@@ -586,10 +636,12 @@ object BattleTowerCatalog {
         val std = snapshotFor(profile, BattleTowerId.STANDARD)
         val adv = snapshotFor(profile, BattleTowerId.ADVANCED)
         val exp = snapshotFor(profile, BattleTowerId.EXPERT_LORD_ZEDD)
+        val gal = snapshotFor(profile, BattleTowerId.GALAXY_STRATOFORCE)
         return std.highestFloor * 100L +
             adv.highestFloor * 140L +
             exp.highestFloor * 260L +
-            (std.clearCount + adv.clearCount) * 600L +
+            gal.highestFloor * 160L +
+            (std.clearCount + adv.clearCount + gal.clearCount) * 600L +
             exp.clearCount * 1500L +
             (profile.combatStats["tower_hidden_zord_clears"] ?: 0L) * 2000L
     }

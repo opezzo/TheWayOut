@@ -169,31 +169,61 @@ fun Hd2dRangerHelmetArtwork(
                 )
             }
 
-            // 4. Exact Locked Approved Helmet Crop (e.g. MMPR Jason Option B) or 64x64 Option B Fallback
-            val gridScale = if (compact) 0.90f else 0.72f
+            // 4. Floating Helmet Portrait:
+            //    - Approved Option B designs (35 Base Rangers + 9 Approved Alternate Suits) render their
+            //      uniform 256x256 CPS-2 floating helmet bust PNG (zero shoulders, zero weapons, zero clipping).
+            //    - Unapproved Rangers retain the procedural Option B floating helmet fallback until approved.
+            val approvedBustRes = approvedSpec?.helmetBustDrawableRes
+            val approvedBustBitmap = approvedBustRes?.let { ApprovedRangerBitmapStore.loadDrawable(it) }
+            val gridScale = if (approvedBustBitmap != null) {
+                if (compact) 0.94f else 0.84f
+            } else {
+                if (compact) 0.88f else 0.74f
+            }
             val sidePx = min(w, h) * gridScale
             val cell = (sidePx / 24f).coerceAtLeast(1f)
             val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.55f) else 0f
-            val approvedBitmap = approvedSpec?.spriteDrawableRes?.let {
-                ApprovedRangerBitmapStore.loadDrawable(it)
-            }
-            if (approvedBitmap != null) {
-                val srcOffset = approvedSpec.helmetSrcOffset
-                val srcSize = approvedSpec.helmetSrcSize
+            val renderCenter = Offset(
+                x = w * 0.50f,
+                y = h * (if (compact) 0.50f else 0.44f) - bobOffsetPx,
+            )
+
+            if (approvedBustBitmap != null) {
                 drawApprovedPixelAsset(
-                    bitmap = approvedBitmap,
-                    centerX = w * 0.50f,
-                    centerY = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
-                    drawWidthPx = sidePx * 1.06f,
-                    drawHeightPx = sidePx * 1.06f,
-                    srcOffset = srcOffset,
-                    srcSize = srcSize,
+                    bitmap = approvedBustBitmap,
+                    centerX = renderCenter.x,
+                    centerY = renderCenter.y,
+                    drawWidthPx = sidePx,
+                    drawHeightPx = sidePx,
                     alpha = if (locked) 0.62f else 1f,
                     colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
                 )
+                // Subtle animated arcade visor-gloss sparkle pulse for unlocked diorama cards
+                if (animated && !locked && !compact) {
+                    val glintAlpha = (sin(shimmerPhase * PI).toFloat().coerceIn(0f, 1f)) * 0.30f
+                    if (glintAlpha > 0.04f) {
+                        val glintCenter = Offset(
+                            x = renderCenter.x + sidePx * (0.14f + (shimmerPhase - 0.5f) * 0.14f),
+                            y = renderCenter.y - sidePx * 0.04f,
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = glintAlpha),
+                                    effectivePalette.highlight.copy(alpha = glintAlpha * 0.45f),
+                                    Color.Transparent,
+                                ),
+                                center = glintCenter,
+                                radius = sidePx * 0.18f,
+                            ),
+                            radius = sidePx * 0.18f,
+                            center = glintCenter,
+                        )
+                    }
+                }
             } else {
                 val glintBucket = if (animated && !locked) ((shimmerPhase * 4f).toInt().coerceIn(0, 3)) else 1
-                val helmetKey = "optB_h64:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
+                val helmetKey = "optB_h64_front:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
                 val helmetBitmap = OptionBSpriteBitmapCache.getOrRender(helmetKey) {
                     OptionBRangerChibiRenderer.renderHelmetPortraitCanvas(
                         spec = spec,
@@ -203,12 +233,11 @@ fun Hd2dRangerHelmetArtwork(
                 }
                 drawOptionBPixelBitmap(
                     bitmap = helmetBitmap,
-                    center = Offset(
-                        x = w * 0.50f,
-                        y = h * (if (compact) 0.51f else 0.44f) - bobOffsetPx,
-                    ),
+                    center = renderCenter,
                     drawWidthPx = sidePx,
                     drawHeightPx = sidePx,
+                    alpha = if (locked) 0.62f else 1f,
+                    colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
                 )
             }
 

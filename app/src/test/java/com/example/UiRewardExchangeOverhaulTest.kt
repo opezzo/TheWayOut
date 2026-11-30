@@ -1,8 +1,12 @@
 package com.example
 
 import com.example.combat.BattleLaunchConfig
+import com.example.combat.VICTORY_BURST_VFX_ID
+import com.example.combat.VictoryDifficultyTier
 import com.example.combat.VictoryFormationGeometry
 import com.example.combat.VictoryFormationPattern
+import com.example.combat.victoryBackdropRes
+import com.example.combat.vfx.CombatVfxRegistry
 import com.example.model.BattlePassCatalog
 import com.example.model.CredExchangeCategory
 import com.example.model.CredResourceExchangeCatalog
@@ -94,6 +98,45 @@ class UiRewardExchangeOverhaulTest {
         assertTrue("Squadmates should have varied stances rather than identical poses", uniquePoses.size >= 2)
     }
 
+    @Test
+    fun victoryBannerVfxIdAndThemedBackdropsResolveCleanly() {
+        val victoryBurst = CombatVfxRegistry.getById(VICTORY_BURST_VFX_ID)
+        assertNotNull("Victory banner burst VFX must resolve cleanly", victoryBurst)
+        assertEquals("vfx_sheet_victory_burst", victoryBurst!!.spriteSheet.drawableResName)
+
+        val bossBg = victoryBackdropRes(VictoryFormationPattern.MMPR_DIAMOND, VictoryDifficultyTier.BOSS)
+        val specialBg = victoryBackdropRes(VictoryFormationPattern.IN_SPACE_WING, VictoryDifficultyTier.SPECIAL_TEAM)
+        val turboBg = victoryBackdropRes(VictoryFormationPattern.TURBO_GRID, VictoryDifficultyTier.NORMAL)
+        val inSpaceBg = victoryBackdropRes(VictoryFormationPattern.IN_SPACE_WING, VictoryDifficultyTier.ELITE)
+        val mmprBg = victoryBackdropRes(VictoryFormationPattern.MMPR_DIAMOND, VictoryDifficultyTier.NORMAL)
+
+        assertTrue(setOf(bossBg, specialBg, turboBg, inSpaceBg, mmprBg).size == 5)
+    }
+
+    @Test
+    fun levelMilestoneBannerFormatsAsCelebratoryNotificationRatherThanError() {
+        val lv10 = RewardNotificationParser.fromBannerMessage(
+            "Red Tyranno Ranger trained to Lv.10! Milestone Unlocked: Unique Ability Unlocked!",
+        )
+        assertFalse("Milestone Lv.10 notification must not be treated as error", lv10.isError)
+        assertEquals("MILESTONE UNLOCKED", lv10.title)
+        assertTrue(lv10.items.any { it.kind == RewardCardVisualKind.RANGER && it.entityId == "mmpr_red" && it.quantityText == "LV.10" })
+
+        val lv50 = RewardNotificationParser.fromBannerMessage(
+            "Yellow Space Ranger trained to Lv.50! Milestone Unlocked: Level 50 Mastery Passive!",
+        )
+        assertFalse("Milestone Lv.50 notification must not be treated as error", lv50.isError)
+        assertEquals("MILESTONE UNLOCKED", lv50.title)
+        assertTrue(lv50.items.any { it.kind == RewardCardVisualKind.RANGER && it.entityId == "in_space_yellow" && it.quantityText == "LV.50" })
+
+        val lv100 = RewardNotificationParser.fromBannerMessage(
+            "Green Dragon trained to Lv.100! Milestone Unlocked: Level 100 Mastery Passive!",
+        )
+        assertFalse("Milestone Lv.100 notification must not be treated as error", lv100.isError)
+        assertEquals("MILESTONE UNLOCKED", lv100.title)
+        assertTrue(lv100.items.any { it.kind == RewardCardVisualKind.RANGER && it.entityId == "mmpr_green" && it.quantityText == "LV.100" })
+    }
+
     // =========================================================================
     // 2. Global Dynamic Reward Collection Notification Tests
     // =========================================================================
@@ -135,7 +178,7 @@ class UiRewardExchangeOverhaulTest {
     @Test
     fun all41RangersHaveExplicitUniqueSignatureWeaponSpritesAndPreservedMechanics() {
         val allRangers = GameCatalog.rangers
-        assertEquals("Roster should have all 44 Rangers", 44, allRangers.size)
+        assertEquals("Roster should have all 48 Rangers", 48, allRangers.size)
 
         val assignedStyles = mutableSetOf<Hd2dWeaponStyle>()
         allRangers.forEach { ranger ->

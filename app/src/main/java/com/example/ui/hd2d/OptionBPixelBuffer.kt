@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -590,6 +591,8 @@ fun DrawScope.drawOptionBPixelBitmap(
     center: Offset,
     drawWidthPx: Float,
     drawHeightPx: Float,
+    alpha: Float = 1f,
+    colorFilter: ColorFilter? = null,
 ) {
     val w = drawWidthPx.roundToInt().coerceAtLeast(8)
     val h = drawHeightPx.roundToInt().coerceAtLeast(8)
@@ -599,6 +602,8 @@ fun DrawScope.drawOptionBPixelBitmap(
         image = bitmap,
         dstOffset = IntOffset(left, top),
         dstSize = IntSize(w, h),
+        alpha = alpha,
+        colorFilter = colorFilter,
         filterQuality = FilterQuality.None,
     )
 }

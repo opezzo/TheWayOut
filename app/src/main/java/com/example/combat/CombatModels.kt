@@ -424,4 +424,11 @@ data class BattleState(
     /** Visual city/terrain destruction progression (0..3); cosmetic only on StoryDifficulty.NORMAL. */
     val arenaDestructionLevel: Int = 0,
     val protectedAlly: ProtectedAllyUnit? = null,
+    // === Multi-Zord Battle System & Zord Fusion State ===
+    val isMultiZordBattle: Boolean = false,
+    val zordFusionMeter: Int = 0,
+    val fusedComponentZords: List<CombatUnit> = emptyList(),
+    val fusedCombinationId: String? = null,
+    val multiZordTeamBonusSummary: String = "",
+    val multiZordComboDef: com.example.model.MultiZordComboDef? = null,
 )

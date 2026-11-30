@@ -550,6 +550,7 @@ private fun TowerPassRankRow(
                 }
                 if (rankDef.shardAmount > 0) TowerPassMiniTag("+${rankDef.shardAmount} Shards", DragonEmerald)
                 if (!rankDef.unlockRangerId.isNullOrBlank()) TowerPassMiniTag("RANGER UNLOCK", MorphinGold)
+                if (!rankDef.unlockZordId.isNullOrBlank()) TowerPassMiniTag("ZORD UNLOCK", MorphinGold)
                 if (!rankDef.suitFormId.isNullOrBlank()) TowerPassMiniTag("ALT SUIT", CyberCyan)
             }
 

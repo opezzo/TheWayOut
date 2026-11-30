@@ -857,6 +857,30 @@ object HdSpriteAnimationRegistry {
     val ninjaGreenSuperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.greenSamuraiRangerSuperPackage
     val samuraiStarChopperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarChopperPackage
     val samuraiStarBattlePackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarBattlePackage
+    val turboRedPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboRedPackage
+    val turboBluePackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboBluePackage
+    val turboGreenPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboGreenPackage
+    val turboYellowPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboYellowPackage
+    val turboPinkPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboPinkPackage
+    val turboBlueCenturionPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboBlueCenturionPackage
+    val turboRedLightningPackage: HdCharacterAnimPackage = HdTurboSpritePackages.redLightningZordPackage
+    val turboMountainBlasterPackage: HdCharacterAnimPackage = HdTurboSpritePackages.mountainBlasterZordPackage
+    val turboDesertThunderPackage: HdCharacterAnimPackage = HdTurboSpritePackages.desertThunderZordPackage
+    val turboDuneStarPackage: HdCharacterAnimPackage = HdTurboSpritePackages.duneStarZordPackage
+    val turboWindChaserPackage: HdCharacterAnimPackage = HdTurboSpritePackages.windChaserZordPackage
+    val roboRacerCruiserPackage: HdCharacterAnimPackage = HdTurboSpritePackages.roboRacerCruiserPackage
+    val roboRacerBattlePackage: HdCharacterAnimPackage = HdTurboSpritePackages.roboRacerBattlePackage
+    val turboMegazordPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboMegazordPackage
+    val lostGalaxyGreenBasePackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenBasePackage
+    val lostGalaxyGreenOrionPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenOrionPackage
+    val inSpaceRedPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceRedPackage
+    val inSpaceBlackPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceBlackPackage
+    val inSpaceBluePackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceBluePackage
+    val inSpaceYellowPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceYellowPackage
+    val inSpacePinkPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpacePinkPackage
+    val whiteFalconZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.whiteFalconZordPackage
+    val astroMegashipZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegashipZordPackage
+    val astroMegazordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegazordPackage
 
     private val builtInPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
@@ -867,12 +891,36 @@ object HdSpriteAnimationRegistry {
         "ninja_yellow" to ninjaYellowPackage,
         "ninja_green" to ninjaGreenPackage,
         "ninja_green_super" to ninjaGreenSuperPackage,
+        "turbo_red" to turboRedPackage,
+        "turbo_blue" to turboBluePackage,
+        "turbo_green" to turboGreenPackage,
+        "turbo_yellow" to turboYellowPackage,
+        "turbo_pink" to turboPinkPackage,
+        "turbo_blue_centurion" to turboBlueCenturionPackage,
+        "lost_galaxy_green" to lostGalaxyGreenBasePackage,
+        "lost_galaxy_green_orion" to lostGalaxyGreenOrionPackage,
+        "in_space_red" to inSpaceRedPackage,
+        "in_space_black" to inSpaceBlackPackage,
+        "in_space_blue" to inSpaceBluePackage,
+        "in_space_yellow" to inSpaceYellowPackage,
+        "in_space_pink" to inSpacePinkPackage,
         PROTOTYPE_ZORD_ID to dragonzordPackage,
         "zord_crimson_beetle" to crimsonBeetleZordPackage,
         "zord_navy_beetle" to navyBeetleZordPackage,
         "combo_ninja_thunder_megazord" to thunderMegazordPackage,
         "zord_samurai_star_chopper" to samuraiStarChopperPackage,
         "zord_samurai_star_battle" to samuraiStarBattlePackage,
+        "zord_turbo_red_lightning" to turboRedLightningPackage,
+        "zord_turbo_mountain_blaster" to turboMountainBlasterPackage,
+        "zord_turbo_desert_thunder" to turboDesertThunderPackage,
+        "zord_turbo_dune_star" to turboDuneStarPackage,
+        "zord_turbo_wind_chaser" to turboWindChaserPackage,
+        "zord_robo_racer_cruiser" to roboRacerCruiserPackage,
+        "zord_robo_racer_battle" to roboRacerBattlePackage,
+        "zord_turbo_megazord" to turboMegazordPackage,
+        "zord_white_falcon" to whiteFalconZordPackage,
+        "zord_astro_megaship" to astroMegashipZordPackage,
+        "zord_astro_megazord" to astroMegazordPackage,
     )
 
     /**
@@ -885,7 +933,7 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Resolves an HD sprite-sheet package for a Ranger.
-     * Supports `ninja_green` in both Base Armored Form and Super Samurai Mode (`suit_ninja_green_super_samurai`).
+     * Supports `ninja_green` in Base / Super Samurai Mode and `lost_galaxy_green` in Base / Lights of Orion Mode.
      */
     fun resolveRangerPackage(
         rangerId: String,
@@ -893,6 +941,9 @@ object HdSpriteAnimationRegistry {
     ): HdCharacterAnimPackage? {
         if (rangerId == "ninja_green" && suitFormId.equals("suit_ninja_green_super_samurai", ignoreCase = true)) {
             return runtimeOverrides["ninja_green_super"] ?: ninjaGreenSuperPackage
+        }
+        if (rangerId == "lost_galaxy_green" && suitFormId.equals("suit_lost_galaxy_green_orion", ignoreCase = true)) {
+            return runtimeOverrides["lost_galaxy_green_orion"] ?: lostGalaxyGreenOrionPackage
         }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||
@@ -903,8 +954,8 @@ object HdSpriteAnimationRegistry {
     }
 
     /**
-     * Resolves an HD sprite-sheet package for a Zord or Megazord, including both forms of
-     * Green Samurai Ranger's `zord_samurai_star` (`chopper` and `battle`).
+     * Resolves an HD sprite-sheet package for a Zord or Megazord, including multi-form Zords
+     * (`zord_samurai_star`, `zord_robo_racer`, and `zord_astro_megazord` Megazord/Megaship).
      */
     fun resolveZordPackage(
         zordId: String,
@@ -919,6 +970,29 @@ object HdSpriteAnimationRegistry {
         }
         if (zordId == "zord_samurai_star_battle") {
             return runtimeOverrides["zord_samurai_star_battle"] ?: samuraiStarBattlePackage
+        }
+        if (zordId == "zord_robo_racer") {
+            return if (formId.equals("cruiser", ignoreCase = true) || formId.equals("police", ignoreCase = true)) {
+                runtimeOverrides["zord_robo_racer_cruiser"] ?: roboRacerCruiserPackage
+            } else {
+                runtimeOverrides["zord_robo_racer_battle"] ?: roboRacerBattlePackage
+            }
+        }
+        if (zordId == "zord_robo_racer_cruiser") {
+            return runtimeOverrides["zord_robo_racer_cruiser"] ?: roboRacerCruiserPackage
+        }
+        if (zordId == "zord_robo_racer_battle") {
+            return runtimeOverrides["zord_robo_racer_battle"] ?: roboRacerBattlePackage
+        }
+        if (zordId == "zord_astro_megazord") {
+            return if (formId.equals("megaship", ignoreCase = true) || formId.equals("ship", ignoreCase = true)) {
+                runtimeOverrides["zord_astro_megaship"] ?: astroMegashipZordPackage
+            } else {
+                runtimeOverrides["zord_astro_megazord"] ?: astroMegazordPackage
+            }
+        }
+        if (zordId == "zord_astro_megaship") {
+            return runtimeOverrides["zord_astro_megaship"] ?: astroMegashipZordPackage
         }
         val isBaseForm = formId.isBlank() ||
             formId.equals("standard", ignoreCase = true) ||
@@ -978,11 +1052,17 @@ object HdSpriteAnimationRegistry {
                 vfxKind == VfxKind.ULTIMATE ||
                     vfxKind == VfxKind.COMBO ||
                     lowerName.contains("resonance") ||
-                    lowerName.contains("academy") -> HdRangerAnimState.ULTIMATE_ABILITY
+                    lowerName.contains("academy") ||
+                    lowerName.contains("overdrive") ||
+                    lowerName.contains("decree") -> HdRangerAnimState.ULTIMATE_ABILITY
                 lowerName.contains("melody") ||
                     lowerName.contains("flute") ||
                     lowerName.contains("cataclysm") ||
                     lowerName.contains("tempest") ||
+                    lowerName.contains("redline") ||
+                    lowerName.contains("drift") ||
+                    lowerName.contains("siege") ||
+                    lowerName.contains("slipstream") ||
                     vfxKind == VfxKind.SPECIAL ||
                     vfxKind == VfxKind.GRID_POWER ||
                     category == RangerAnimCategory.SIGNATURE_ATTACK -> HdRangerAnimState.UNIQUE_ABILITY
@@ -990,6 +1070,12 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("dagger") ||
                     lowerName.contains("blaster") ||
                     lowerName.contains("staff spark") ||
+                    lowerName.contains("lightning slash") ||
+                    lowerName.contains("cannon") ||
+                    lowerName.contains("charger") ||
+                    lowerName.contains("wind fire") ||
+                    lowerName.contains("synergizer") ||
+                    lowerName.contains("baton") ||
                     category == RangerAnimCategory.WEAPON_ATTACK ||
                     pose == Hd2dRangerAnimPose.ATTACK_RANGED -> HdRangerAnimState.WEAPON_ATTACK
                 else -> HdRangerAnimState.BASIC_GRID_ATTACK
@@ -1032,11 +1118,25 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("overdrive") ||
                     lowerName.contains("fighting mode") ||
                     lowerName.contains("dorsal siege") ||
-                    lowerName.contains("beetle cleave") -> HdZordAnimState.SPECIAL_ATTACK
+                    lowerName.contains("beetle cleave") ||
+                    lowerName.contains("apex drift") ||
+                    lowerName.contains("seismic slam") ||
+                    lowerName.contains("fortress drive") ||
+                    lowerName.contains("sandstorm nova") ||
+                    lowerName.contains("supersonic arc") ||
+                    lowerName.contains("spinout") ||
+                    lowerName.contains("galactic arrest") -> HdZordAnimState.SPECIAL_ATTACK
                 lowerName.contains("drill") ||
                     lowerName.contains("horn ram") ||
                     lowerName.contains("pincer clamp") ||
-                    lowerName.contains("horn crusher") -> HdZordAnimState.DRILL_ATTACK
+                    lowerName.contains("horn crusher") ||
+                    lowerName.contains("ram") ||
+                    lowerName.contains("crush") ||
+                    lowerName.contains("plow") ||
+                    lowerName.contains("tackle") ||
+                    lowerName.contains("clip") ||
+                    lowerName.contains("counter-bash") ||
+                    lowerName.contains("shield slam") -> HdZordAnimState.DRILL_ATTACK
                 lowerName.contains("tail") ||
                     lowerName.contains("horn lunge") ||
                     lowerName.contains("carapace") -> HdZordAnimState.TAIL_ATTACK
@@ -1045,7 +1145,14 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("missile") ||
                     lowerName.contains("rotary") ||
                     lowerName.contains("barrage") ||
-                    lowerName.contains("laser") -> HdZordAnimState.BASIC_ATTACK
+                    lowerName.contains("laser") ||
+                    lowerName.contains("headlight") ||
+                    lowerName.contains("turret") ||
+                    lowerName.contains("rail cannon") ||
+                    lowerName.contains("foglight") ||
+                    lowerName.contains("pulse volley") ||
+                    lowerName.contains("superbeam") ||
+                    lowerName.contains("siren barrage") -> HdZordAnimState.BASIC_ATTACK
                 else -> HdZordAnimState.TAIL_ATTACK
             }
         }

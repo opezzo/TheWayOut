@@ -80,6 +80,7 @@ object ZordCollectionCatalog {
         "zord_navy_beetle",
         "zord_samurai_star",
         "zord_red_dragon_thunder",
+        "zord_condor_galactazord",
     )
 
     fun categoryFor(zordId: String): ZordCollectionCategory =
@@ -842,6 +843,24 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_red_dragon_50", "zord_red_dragon_thunder", 1, 50, "Heavenly Qi Furnace", "Accelerates Dragon-to-Warrior transformation tempo (+8 SPD, +6 Charge/turn, +9% ATK).", MorphinGold, baseAtkBonusPct = 0.09f, baseSpdBonus = 8, baseChargePerTurn = 6),
             ZordPassiveAbilityDef("zp_red_dragon_75", "zord_red_dragon_thunder", 2, 75, "Power Staff Thunder Resonance", "Empowers Warrior Mode staff cleaves and Dragon Fire (+12% DEF, +14% Finisher).", RangerCrimson, baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.14f),
             ZordPassiveAbilityDef("zp_red_dragon_100", "zord_red_dragon_thunder", 3, 100, "Sovereign Red Dragon Thunder", "Peak dual-form Dragon & Warrior Mode mastery (+16% HP, +16% ATK, +14% DEF, +18% Finisher).", MorphinGold, baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.18f),
+        ),
+        "zord_astro_megazord" to listOf(
+            ZordPassiveAbilityDef("zp_astro_25", "zord_astro_megazord", 0, 25, "Hyperspace Shuttle Dock", "Aligns the NASADA Shuttle and Astro Megaship thrusters (+8 SPD, +5 Charge/turn).", CyberCyan, baseSpdBonus = 8, baseChargePerTurn = 5),
+            ZordPassiveAbilityDef("zp_astro_50", "zord_astro_megazord", 1, 50, "Winged Astro Hull Plating", "Reinforces starship bow shields and orbital hull armor (+11% HP, +11% DEF).", RangerBlue, baseHpBonusPct = 0.11f, baseDefBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_astro_75", "zord_astro_megazord", 2, 75, "Bridge Blaster Overclock", "Amplifies Astro Blaster plasma cannons and Saber cuts (+13% ATK, +13% Finisher).", MorphinGold, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.13f),
+            ZordPassiveAbilityDef("zp_astro_100", "zord_astro_megazord", 3, 100, "Orbital Astro Sovereignty", "Peak dual-mode Megaship & Megazord command (+15% HP, +16% ATK, +13% DEF, +17% Finisher).", CyberCyan, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.17f),
+        ),
+        "zord_condor_galactazord" to listOf(
+            ZordPassiveAbilityDef("zp_condor_25", "zord_condor_galactazord", 0, 25, "Emerald Feather Blades", "Hardens metallic wing blades and golden talons (+10% ATK, +8 SPD).", DragonEmerald, baseAtkBonusPct = 0.10f, baseSpdBonus = 8),
+            ZordPassiveAbilityDef("zp_condor_50", "zord_condor_galactazord", 1, 50, "Golden Wing Membrane Surge", "Amplifies Beast Form thermal updrafts (+10% HP, +6 Charge/turn, +9% ATK).", MorphinGold, baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.09f, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_condor_75", "zord_condor_galactazord", 2, 75, "Mirinoi Galactabeast Heart", "Reinforces Condor armor & Hurricane finisher output (+12% DEF, +14% Finisher).", DragonEmerald, baseDefBonusPct = 0.12f, baseFinisherBonusPct = 0.14f),
+            ZordPassiveAbilityDef("zp_condor_100", "zord_condor_galactazord", 3, 100, "Sovereign Sky Condor", "Peak Zord & Galactabeast synchronization (+15% HP, +16% ATK, +13% DEF, +17% Finisher).", MorphinGold, baseHpBonusPct = 0.15f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.13f, baseFinisherBonusPct = 0.17f),
+        ),
+        "zord_stratoforce_megazord" to listOf(
+            ZordPassiveAbilityDef("zp_strato_25", "zord_stratoforce_megazord", 0, 25, "GigaWing Five-Jet Lock", "Synchronizes GigaWing 1–5 avionics (+10 SPD, +6 Charge/turn).", CyberCyan, baseSpdBonus = 10, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_strato_50", "zord_stratoforce_megazord", 1, 50, "Boomerang Wing Reactor", "Channels crimson-gold chest boomerang energy (+12% HP, +12% DEF).", Color(0xFF1D4ED8), baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_strato_75", "zord_stratoforce_megazord", 2, 75, "Phoenix Galactabeast Furnace", "Superheats solar chest flames and missile bays (+14% ATK, +15% Finisher).", Color(0xFFF97316), baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.15f),
+            ZordPassiveAbilityDef("zp_strato_100", "zord_stratoforce_megazord", 3, 100, "Stratoforce Phoenix Apex", "Peak 5-jet, Megazord & Phoenix Galactabeast mastery (+16% HP, +17% ATK, +14% DEF, +18% Finisher).", Color(0xFFFACC15), baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.17f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.18f),
         ),
     )
 

@@ -1,0 +1,361 @@
+package com.example.model
+
+import androidx.compose.ui.graphics.Color
+import com.example.combat.CombatUnit
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
+import kotlin.math.roundToInt
+
+/**
+ * Defines deployment eligibility between traditional 1-unit Zord battles and
+ * independent Multi-Zord Battles (up to 3 deployed Zords / Megazords).
+ */
+object ZordDeploymentPolicy {
+
+    const val MAX_MULTI_ZORD_SLOTS: Int = 3
+
+    fun isMultiZordEncounter(mission: MissionDef?): Boolean {
+        if (mission == null) return false
+        if (mission.strictSingleZordOnly) return false
+        return mission.allowMultiZordDeployment || mission.forcedStoryZordIds.size > 1
+    }
+
+    /**
+     * Resolves the ordered Zord IDs (1 for traditional, up to 3 for Multi-Zord battles).
+     * Never forces multi-Zord conversion on traditional 1v1 Zord battles.
+     */
+    fun resolveDeployedZordIds(
+        mission: MissionDef?,
+        profile: PlayerProfile,
+        ownedZords: List<OwnedZord>,
+        fallbackActiveZordId: String,
+    ): List<String> {
+        if (mission != null && mission.forcedStoryZordIds.isNotEmpty() && !mission.strictSingleZordOnly) {
+            return mission.forcedStoryZordIds.distinct().take(MAX_MULTI_ZORD_SLOTS)
+        }
+        if (mission != null && !mission.forcedStoryZordId.isNullOrBlank()) {
+            return listOf(mission.forcedStoryZordId)
+        }
+        if (!isMultiZordEncounter(mission)) {
+            return listOf(fallbackActiveZordId)
+        }
+        val unlockedIds = ownedZords.filter { it.unlocked }.map { it.zordId }.toSet()
+        val chosen = profile.multiZordIds
+            .filter { it in unlockedIds || GameCatalog.getZord(it) != null }
+            .distinct()
+            .take(MAX_MULTI_ZORD_SLOTS)
+        if (chosen.isNotEmpty()) return chosen
+        return listOf(fallbackActiveZordId)
+    }
+}
+
+data class MultiZordComboDef(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val multiplier: Float,
+    val breaksGuard: Boolean = true,
+    val inflictsBurn: Boolean = true,
+    val healSquadPct: Float = 0.14f,
+    val shieldSquadPct: Float = 0.18f,
+    val primaryColor: Color,
+    val secondaryColor: Color,
+    val description: String,
+)
+
+data class MultiZordTeamBonus(
+    val title: String,
+    val summary: String,
+    val atkBonusPct: Float,
+    val defBonusPct: Float,
+    val spdBonus: Int,
+    val bonusChargePerTurn: Int,
+    val combinationAttack: MultiZordComboDef?,
+    val matchedSeason: RangerSeason? = null,
+)
+
+object ZordTeamBonusEngine {
+
+    fun evaluateTeam(deployedZordIds: List<String>): MultiZordTeamBonus {
+        val defs = deployedZordIds.distinct().mapNotNull { GameCatalog.getZord(it) }
+        if (defs.size <= 1) {
+            return MultiZordTeamBonus(
+                title = "",
+                summary = "",
+                atkBonusPct = 0f,
+                defBonusPct = 0f,
+                spdBonus = 0,
+                bonusChargePerTurn = 0,
+                combinationAttack = null,
+            )
+        }
+
+        val idSet = defs.map { it.id }.toSet()
+        val seasonCounts = defs.groupingBy { it.season }.eachCount()
+        val topSeasonEntry = seasonCounts.entries.maxByOrNull { it.value }
+        val sameSeasonCount = topSeasonEntry?.value ?: 0
+
+        // Story Act II Showcase Synergy: Red Dragon + Condor + Stratoforce
+        if ("zord_red_dragon_thunder" in idSet &&
+            "zord_condor_galactazord" in idSet &&
+            "zord_stratoforce_megazord" in idSet
+        ) {
+            return MultiZordTeamBonus(
+                title = "EARTH PRIME GALACTIC TRINITY",
+                summary = "Red Dragon + Condor + Stratoforce: +18% ATK • +14% DEF • +12 SPD • +8 EN/turn",
+                atkBonusPct = 0.18f,
+                defBonusPct = 0.14f,
+                spdBonus = 12,
+                bonusChargePerTurn = 8,
+                matchedSeason = RangerSeason.LOST_GALAXY,
+                combinationAttack = MultiZordComboDef(
+                    id = "mz_combo_earth_prime_trinity",
+                    name = "Galactic Thunder Phoenix Convergence!",
+                    subtitle = "3-Zord Earth Prime Combination Attack",
+                    multiplier = 3.85f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    healSquadPct = 0.18f,
+                    shieldSquadPct = 0.22f,
+                    primaryColor = RangerCrimson,
+                    secondaryColor = MorphinGold,
+                    description = "Red Dragon coils skyward with Condor's emerald gale and Stratoforce's supersonic Phoenix blitz, scorching all giant foes!",
+                ),
+            )
+        }
+
+        // Same-season Multi-Zord synergy (2+ matching season Zords)
+        if (sameSeasonCount >= 2 && topSeasonEntry != null) {
+            val season = topSeasonEntry.key
+            val isFullTrio = sameSeasonCount >= 3
+            val atkPct = if (isFullTrio) 0.18f else 0.12f
+            val defPct = if (isFullTrio) 0.14f else 0.10f
+            val spd = if (isFullTrio) 10 else 6
+            val en = if (isFullTrio) 8 else 5
+            val comboName = when (season) {
+                RangerSeason.LOST_GALAXY -> "Galactabeast Stratoforce Cyclone!"
+                RangerSeason.MMPR -> "Command Center Megazord Crossfire!"
+                RangerSeason.TURBO -> "Full-Throttle Turbo Convoy Barrage!"
+                RangerSeason.NINJA_STORM -> "Thunder-Samurai Aerial Convergence!"
+                RangerSeason.IN_SPACE -> "Astro Hyperspace Fleet Salvo!"
+                RangerSeason.DAIRANGER -> "Mythical Qi Skyquake Blitz!"
+                else -> "${season.label} Multi-Zord Finisher!"
+            }
+            return MultiZordTeamBonus(
+                title = "${season.badgeCode} ZORD SQUADRON (${sameSeasonCount}x)",
+                summary = "+${(atkPct * 100).roundToInt()}% ATK • +${(defPct * 100).roundToInt()}% DEF • +$spd SPD • +$en EN/turn",
+                atkBonusPct = atkPct,
+                defBonusPct = defPct,
+                spdBonus = spd,
+                bonusChargePerTurn = en,
+                matchedSeason = season,
+                combinationAttack = MultiZordComboDef(
+                    id = "mz_combo_${season.name.lowercase()}",
+                    name = comboName,
+                    subtitle = "${season.label} Synchronized Multi-Zord Strike",
+                    multiplier = if (isFullTrio) 3.75f else 3.35f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    healSquadPct = 0.15f,
+                    shieldSquadPct = 0.20f,
+                    primaryColor = season.accent,
+                    secondaryColor = MorphinGold,
+                    description = "Synchronizes ${defs.size} deployed Zords into a coordinated ${season.label} volley.",
+                ),
+            )
+        }
+
+        // Cross-Season Multi-Zord Coalition (e.g., Condor + White Falcon or mixed titans)
+        val hasComponentPair = ZordCombinationCatalog.allCombinations.any { combo ->
+            combo.requiredZordIds.all { it in idSet }
+        }
+        return MultiZordTeamBonus(
+            title = if (hasComponentPair) "COMPONENT SYNERGY LINK" else "MULTI-ZORD COALITION (${defs.size})",
+            summary = if (hasComponentPair) {
+                "Compatible fusion units active: +14% ATK • +12% DEF • +8 SPD • Fusion Ready"
+            } else {
+                "${defs.size} Zords deployed: +8% ATK • +8% DEF • +6 SPD"
+            },
+            atkBonusPct = if (hasComponentPair) 0.14f else 0.08f,
+            defBonusPct = if (hasComponentPair) 0.12f else 0.08f,
+            spdBonus = if (hasComponentPair) 8 else 6,
+            bonusChargePerTurn = if (hasComponentPair) 6 else 4,
+            combinationAttack = MultiZordComboDef(
+                id = "mz_combo_coalition_${defs.size}",
+                name = if (hasComponentPair) "Synchro Fusion Overload!" else "United Grid Titan Volley!",
+                subtitle = "${defs.size}-Unit Multi-Zord Combination Attack",
+                multiplier = if (defs.size >= 3) 3.55f else 3.15f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                healSquadPct = 0.12f,
+                shieldSquadPct = 0.18f,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                description = "All deployed Zords fire in unison across the giant battleground.",
+            ),
+        )
+    }
+}
+
+data class ZordFusionSpec(
+    val fusionId: String,
+    val displayName: String,
+    val subtitle: String,
+    val componentZordIds: List<String>,
+    val primaryColor: Color,
+    val accentColor: Color,
+    val multiplierHp: Float = 1.26f,
+    val multiplierAtk: Float = 1.28f,
+    val multiplierDef: Float = 1.22f,
+    val speedBonus: Int = 10,
+    val visualUnitId: String,
+) {
+    init {
+        require(componentZordIds.size in 2..ZordFusionCatalog.MAX_FUSION_COMPONENTS) {
+            "Zord Fusion strictly supports 2 to 3 component Zords max (found ${componentZordIds.size})"
+        }
+        require(componentZordIds.none { it in ZordFusionCatalog.ineligible5ComponentIds }) {
+            "5-component Megazords cannot participate in in-combat Zord Fusion"
+        }
+    }
+}
+
+data class ZordFusionSeparationResult(
+    val restoredComponents: List<CombatUnit>,
+    val fusedHpLostFraction: Float,
+)
+
+/**
+ * Governs in-combat Zord Fusion (Combine / Separate via the Zord Fusion Meter).
+ *
+ * Strict Rules:
+ * 1. Restricted exclusively to combinations of <= 3 component Zords.
+ * 2. Full 5-component Megazords (Dino, Shogun, Turbo, Delta Squad, Stratoforce, Thundersaurus, etc.)
+ *    are NEVER eligible to combine further via Zord Fusion.
+ * 3. Preserves original component identities, moves, and stats cleanly for mid-battle separation.
+ * 4. Auto-Separation on Defeat: when a fused Zord hits 0 HP, restores component Zords with
+ *    representative proportional damage applied (never returning at 100% HP).
+ */
+object ZordFusionCatalog {
+
+    const val MAX_FUSION_METER: Int = 100
+    const val MAX_FUSION_COMPONENTS: Int = 3
+    const val METER_ON_TURN_START: Int = 18
+    const val METER_ON_ACTION: Int = 28
+    const val METER_ON_DAMAGE_TAKEN: Int = 20
+
+    val ineligible5ComponentIds: Set<String> = setOf(
+        "zord_dino_megazord",
+        "zord_shogun_megazord",
+        "zord_turbo_megazord",
+        "zord_delta_squad",
+        "zord_stratoforce_megazord",
+        "zord_thundersaurus",
+        "zord_solaris_titan",
+        "combo_mega_dragonzord",
+        "combo_shogun_megafalconzord",
+        "combo_ninja_thunder_megazord",
+    )
+
+    val allFusionSpecs: List<ZordFusionSpec> = listOf(
+        ZordFusionSpec(
+            fusionId = "fusion_thunder_beetle_megazord",
+            displayName = "Thunder Megazord (Fused)",
+            subtitle = "Crimson Beetle + Navy Beetle (2-Zord Fusion)",
+            componentZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle"),
+            primaryColor = RangerCrimson,
+            accentColor = Color(0xFF1D4ED8),
+            visualUnitId = "combo_ninja_thunder_megazord",
+        ),
+        ZordFusionSpec(
+            fusionId = "fusion_storm_thunder_triad",
+            displayName = "Hurricane Thunder Megazord",
+            subtitle = "Crimson Beetle + Navy Beetle + Samurai Star (3-Zord Fusion)",
+            componentZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle", "zord_samurai_star"),
+            primaryColor = DragonEmerald,
+            accentColor = MorphinGold,
+            multiplierHp = 1.32f,
+            multiplierAtk = 1.34f,
+            multiplierDef = 1.26f,
+            visualUnitId = "combo_ninja_thunder_megazord",
+        ),
+        ZordFusionSpec(
+            fusionId = "fusion_sky_raptor_wing",
+            displayName = "Twin Sky Wing Formation",
+            subtitle = "Condor Galactabeast + White Falconzord (2-Zord Fusion)",
+            componentZordIds = listOf("zord_condor_galactazord", "zord_white_falcon"),
+            primaryColor = DragonEmerald,
+            accentColor = MorphinGold,
+            visualUnitId = "zord_condor_galactazord",
+        ),
+        ZordFusionSpec(
+            fusionId = "fusion_red_dragon_condor",
+            displayName = "Dragon-Condor Thunder Wing",
+            subtitle = "Red Dragon + Condor Galactabeast (2-Zord Fusion)",
+            componentZordIds = listOf("zord_red_dragon_thunder", "zord_condor_galactazord"),
+            primaryColor = RangerCrimson,
+            accentColor = DragonEmerald,
+            visualUnitId = "zord_red_dragon_thunder",
+        ),
+        ZordFusionSpec(
+            fusionId = "fusion_turbo_trio_interceptor",
+            displayName = "Turbo Interceptor Triad",
+            subtitle = "Red Lightning + Mountain Blaster + Dune Star (3-Zord Fusion)",
+            componentZordIds = listOf("zord_turbo_red_lightning", "zord_turbo_mountain_blaster", "zord_turbo_dune_star"),
+            primaryColor = RangerCrimson,
+            accentColor = MorphinGold,
+            visualUnitId = "zord_robo_racer",
+        ),
+    )
+
+    fun isEligibleForFusion(zordId: String): Boolean = zordId !in ineligible5ComponentIds
+
+    fun findAvailableFusion(deployedUnits: List<CombatUnit>): ZordFusionSpec? {
+        if (deployedUnits.size < 2) return null
+        val eligibleAlive = deployedUnits.filter { it.isAlive && isEligibleForFusion(it.id) }
+        if (eligibleAlive.size < 2) return null
+        val aliveIds = eligibleAlive.map { it.id }.toSet()
+        return allFusionSpecs.firstOrNull { spec ->
+            spec.componentZordIds.size <= MAX_FUSION_COMPONENTS &&
+                spec.componentZordIds.all { it in aliveIds }
+        }
+    }
+
+    /**
+     * Separates a fused Zord back into its preserved component units, applying proportional
+     * representative damage sustained during the fusion so components NEVER return at 100% HP
+     * after taking fusion damage or crashing out at 0 HP.
+     */
+    fun separateWithRepresentativeDamage(
+        fusedUnit: CombatUnit,
+        preservedComponents: List<CombatUnit>,
+        onDefeatSeparation: Boolean,
+    ): ZordFusionSeparationResult {
+        val fusedMaxHp = fusedUnit.maxHp.coerceAtLeast(1)
+        val fusedRemainingFraction = (fusedUnit.hp.toFloat() / fusedMaxHp.toFloat()).coerceIn(0f, 1f)
+        // Minimum representative damage penalty when auto-separating on 0 HP defeat:
+        // components take serious representative damage (at most 38% HP remaining, minimum 1 HP so they can still fight if intact,
+        // or proportionally scaled down from their pre-fusion HP minus the fusion damage fraction).
+        val lostFraction = (1f - fusedRemainingFraction).coerceIn(0f, 1f)
+        val restored = preservedComponents.map { component ->
+            val preFusionHpRatio = (component.hp.toFloat() / component.maxHp.coerceAtLeast(1).toFloat()).coerceIn(0.05f, 1f)
+            val targetHpRatio = if (onDefeatSeparation) {
+                (preFusionHpRatio * 0.42f).coerceIn(0.12f, 0.45f)
+            } else {
+                (preFusionHpRatio * fusedRemainingFraction.coerceAtLeast(0.15f)).coerceIn(0.10f, 0.99f)
+            }
+            val newHp = (component.maxHp * targetHpRatio).roundToInt().coerceIn(1, (component.maxHp - 1).coerceAtLeast(1))
+            component.copy(
+                hp = newHp,
+                barrierShieldHp = if (onDefeatSeparation) 0 else (fusedUnit.barrierShieldHp / preservedComponents.size.coerceAtLeast(1)),
+                ep = fusedUnit.ep.coerceIn(0, component.maxEp),
+            )
+        }
+        return ZordFusionSeparationResult(
+            restoredComponents = restored,
+            fusedHpLostFraction = if (onDefeatSeparation) 1f else lostFraction,
+        )
+    }
+}

@@ -181,12 +181,12 @@ object OptionBRangerChibiRenderer {
 
         val glintShift = ((glintPhase - 0.35f) * 6f).roundToInt().coerceIn(-3, 3)
         val layer = OptionBPixelCanvas(PORTRAIT_SIZE, PORTRAIT_SIZE)
-        drawSculptedOptionBHelmet(
+        drawSculptedOptionBHelmetFrontFacing(
             layer = layer,
             cx = 32,
-            cy = 33,
-            rx = 23.0f,
-            ry = 22.0f,
+            cy = 32,
+            rx = 20.0f,
+            ry = 19.0f,
             spec = spec,
             pal = pal,
             glintShift = glintShift,
@@ -244,6 +244,7 @@ object OptionBRangerChibiRenderer {
             "turbo_yellow",
             "turbo_pink",
             "mystic_blue",
+            "lost_galaxy_phoenix",
         )
 
     private fun hasSilverMouthplateWithLips(style: Hd2dHelmetStyle): Boolean =
@@ -588,22 +589,49 @@ object OptionBRangerChibiRenderer {
                 layer.fillDiamond(cx, chestY, 4, 4, OPTION_B_GOLD_HI)
             }
             Hd2dChestStyle.IN_SPACE_STRIPES -> {
-                val cols = intArrayOf(
-                    RangerCrimson.toArgb(),
-                    0xFF141822.toInt(),
-                    0xFF2196F3.toInt(),
-                    0xFFFFD54F.toInt(),
-                    0xFFF06292.toInt(),
+                // Canon In Space V-collar (solid bright yellow) + crisp #05070C-outlined white band + Black, Yellow, Red, Pink, Blue squares
+                layer.fillPolygon(
+                    intArrayOf(cx - 8, cx + 8, cx),
+                    intArrayOf(topY + 1, topY + 1, topY + 7),
+                    OPTION_B_INK_ARGB,
                 )
-                layer.fillRect(cx - 11, topY + 4, 22, 9, OPTION_B_WHITE_HI)
+                layer.fillPolygon(
+                    intArrayOf(cx - 7, cx + 7, cx),
+                    intArrayOf(topY + 1, topY + 1, topY + 6),
+                    0xFFFFD54F.toInt(),
+                )
+                val cols = intArrayOf(
+                    0xFF141822.toInt(),
+                    0xFFFFD54F.toInt(),
+                    RangerCrimson.toArgb(),
+                    0xFFF06292.toInt(),
+                    0xFF2196F3.toInt(),
+                )
+                layer.fillRect(cx - 12, topY + 5, 24, 9, OPTION_B_INK_ARGB)
+                layer.fillRect(cx - 11, topY + 6, 22, 7, OPTION_B_WHITE_HI)
                 cols.forEachIndexed { idx, col ->
-                    layer.fillRect(cx - 10 + idx * 4, topY + 6, 3, 6, col)
+                    layer.fillRect(cx - 10 + idx * 4, topY + 7, 3, 5, col)
                 }
             }
             Hd2dChestStyle.SILVER_SPACE_ARMOR -> {
-                layer.fillRect(cx - 12, topY + 3, 24, 11, OPTION_B_GOLD_MID)
-                layer.fillRect(cx - 9, topY + 5, 18, 7, 0xFF141822.toInt())
-                layer.fillDiamond(cx, chestY, 4, 3, CyberCyan.toArgb())
+                // Canon Silver Space gold V-collar, shoulder cuffs, and white chest bar with 5 dark emerald-green squares
+                layer.fillPolygon(
+                    intArrayOf(cx - 8, cx + 8, cx),
+                    intArrayOf(topY + 1, topY + 1, topY + 7),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(cx - 7, cx + 7, cx),
+                    intArrayOf(topY + 1, topY + 1, topY + 6),
+                    OPTION_B_GOLD_HI,
+                )
+                layer.fillRect(cx - 13, topY + 2, 4, 5, OPTION_B_GOLD_MID)
+                layer.fillRect(cx + 9, topY + 2, 4, 5, OPTION_B_GOLD_MID)
+                layer.fillRect(cx - 12, topY + 5, 24, 9, OPTION_B_INK_ARGB)
+                layer.fillRect(cx - 11, topY + 6, 22, 7, OPTION_B_WHITE_HI)
+                for (idx in 0 until 5) {
+                    layer.fillRect(cx - 10 + idx * 4, topY + 7, 3, 5, 0xFF047857.toInt())
+                }
             }
             Hd2dChestStyle.NINJOR_ARMOR -> {
                 layer.fillRect(cx - 13, topY + 3, 26, 11, OPTION_B_GOLD_MID)
@@ -1057,9 +1085,42 @@ object OptionBRangerChibiRenderer {
                 layer.fillRoundRect(ox(-6f), oy(-13f), (16 * sx).roundToInt(), (5 * sy).roundToInt(), 2, OPTION_B_WHITE_HI)
                 layer.fillRect(ox(-2f), oy(-12f), (8 * sx).roundToInt(), (3 * sy).roundToInt(), OPTION_B_CYAN_MID)
             }
-            Hd2dHelmetStyle.ASTRO_SPACE, Hd2dHelmetStyle.ASTRO_RED_VISOR, Hd2dHelmetStyle.ASTRO_LUNAR, Hd2dHelmetStyle.ASTRO_SILVER -> {
-                layer.fillRoundRect(ox(-4f), oy(-12f), (14 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_WHITE_HI)
-                layer.fillRect(ox(1f), oy(-11f), (5 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_GOLD_HI)
+            Hd2dHelmetStyle.LOST_GALAXY_GREEN -> {
+                // Lost Galaxy Green Condor crest: silver-white brow chevron & twin crimson visor accents
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(4f), ox(16f), ox(4f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-5f)),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.drawLine(ox(-12f), oy(-13f), ox(-4f), oy(-10f), RangerCrimson.toArgb(), 2)
+                layer.drawLine(ox(16f), oy(-13f), ox(8f), oy(-10f), RangerCrimson.toArgb(), 2)
+                layer.fillDiamond(ox(4f), oy(-11f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.8f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.LOST_GALAXY_PHOENIX -> {
+                // Lost Galaxy Phoenix helmet: Lost Galaxy brow chevron + Stratoforce Megazord T-stabilizer crown,
+                // twin red upper brow slits, silver slatted ear fins, and glowing yellow hexagonal lower optics
+                layer.fillRect(ox(-5f), oy(-19f), (18 * sx).roundToInt(), (3 * sy).roundToInt(), 0xFF2563EB.toInt())
+                layer.fillRect(ox(2f), oy(-16f), (4 * sx).roundToInt(), (6 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(4f), ox(16f), ox(4f)),
+                    intArrayOf(oy(-10f), oy(-14f), oy(-10f), oy(-5f)),
+                    OPTION_B_SILVER_HI,
+                )
+                layer.drawLine(ox(-11f), oy(-11f), ox(-3f), oy(-9f), RangerCrimson.toArgb(), 2)
+                layer.drawLine(ox(15f), oy(-11f), ox(7f), oy(-9f), RangerCrimson.toArgb(), 2)
+                // Silver wing ear grilles + yellow hexagonal lower accents
+                layer.fillRect(ox(-19f), oy(-8f), (4 * sx).roundToInt(), (8 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillRect(ox(19f), oy(-8f), (4 * sx).roundToInt(), (8 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillRect(ox(-4f), oy(-1f), (4 * sx).roundToInt(), (3 * sy).roundToInt(), OPTION_B_GOLD_HI)
+                layer.fillRect(ox(5f), oy(-1f), (4 * sx).roundToInt(), (3 * sy).roundToInt(), OPTION_B_GOLD_HI)
+            }
+            Hd2dHelmetStyle.ASTRO_SPACE, Hd2dHelmetStyle.ASTRO_RED_VISOR, Hd2dHelmetStyle.ASTRO_LUNAR,
+            Hd2dHelmetStyle.ASTRO_YELLOW, Hd2dHelmetStyle.ASTRO_PINK, Hd2dHelmetStyle.ASTRO_SILVER,
+            -> {
+                val archCol = if (spec.helmetStyle == Hd2dHelmetStyle.ASTRO_SILVER) OPTION_B_GOLD_HI else OPTION_B_WHITE_HI
+                layer.fillEllipse(ox(3f).toFloat(), oy(-11.5f).toFloat(), 11.5f * sx, 6.2f * sy, archCol)
+                layer.fillEllipse(ox(3f).toFloat(), oy(-12.5f).toFloat(), 9.2f * sx, 4.8f * sy, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(1f), oy(-6.5f), (4 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_GOLD_HI)
             }
             Hd2dHelmetStyle.ALIEN_WHITE_CRANE, Hd2dHelmetStyle.ALIEN_RED_APE, Hd2dHelmetStyle.ALIEN_BLUE_WOLF,
             Hd2dHelmetStyle.ALIEN_YELLOW_BEAR, Hd2dHelmetStyle.ALIEN_BLACK_FROG,
@@ -1215,6 +1276,14 @@ object OptionBRangerChibiRenderer {
             spec.helmetStyle == Hd2dHelmetStyle.NINJA_SAMURAI
         val hasLipsPlate = hasSilverMouthplateWithLips(spec.helmetStyle)
         val isCenturion = spec.helmetStyle == Hd2dHelmetStyle.CENTURION_VISOR
+        val isAstroSpace = spec.helmetStyle in setOf(
+            Hd2dHelmetStyle.ASTRO_SPACE,
+            Hd2dHelmetStyle.ASTRO_RED_VISOR,
+            Hd2dHelmetStyle.ASTRO_LUNAR,
+            Hd2dHelmetStyle.ASTRO_YELLOW,
+            Hd2dHelmetStyle.ASTRO_PINK,
+            Hd2dHelmetStyle.ASTRO_SILVER,
+        )
 
         val mHi: Int
         val mMid: Int
@@ -1226,7 +1295,7 @@ object OptionBRangerChibiRenderer {
                 mMid = if (darkWrap) 0xFF1A202C.toInt() else OPTION_B_WHITE_MID
                 mShade = if (darkWrap) 0xFF0E131B.toInt() else OPTION_B_WHITE_SHADE
             }
-            hasLipsPlate || isCenturion -> {
+            hasLipsPlate || isCenturion || isAstroSpace -> {
                 mHi = pal.mouthHi
                 mMid = pal.mouthMid
                 mShade = pal.mouthShadow
@@ -1251,7 +1320,7 @@ object OptionBRangerChibiRenderer {
 
         val mouthXs = intArrayOf(ox(-2.5f), ox(14.0f), ox(12.2f), ox(6.5f), ox(0.0f))
         val mouthYs = intArrayOf(oy(10.5f), oy(10.5f), oy(17.5f), oy(19.2f), oy(17.2f))
-        if (hasLipsPlate || isCenturion || isAlienCloth || isNinjaOrNinjor) {
+        if (hasLipsPlate || isCenturion || isAstroSpace || isAlienCloth || isNinjaOrNinjor) {
             val mouthBorderXs = intArrayOf(ox(-3.6f), ox(15.0f), ox(13.0f), ox(6.5f), ox(-0.8f))
             val mouthBorderYs = intArrayOf(oy(9.6f), oy(9.6f), oy(18.4f), oy(20.2f), oy(18.2f))
             layer.fillPolygon(mouthBorderXs, mouthBorderYs, OPTION_B_INK_ARGB)
@@ -1295,5 +1364,532 @@ object OptionBRangerChibiRenderer {
                 layer.drawLine(ox(9.0f), oy(13.5f), ox(12.5f), oy(12.8f), OPTION_B_GOLD_HI, 1)
             }
         }
+
+        // 6. Core Turbo Ranger Bilateral Silver Spoked Wheel Ear Medallions (full left wheel + peeking right rim)
+        if (isCoreTurboHelmet(spec.helmetStyle)) {
+            drawTurboSilverWheelEar(layer, ox(-14.5f).toFloat(), oy(1.5f).toFloat(), 4.8f * sx, 5.4f * sy, fullWheel = true)
+            drawTurboSilverWheelEar(layer, ox(20.0f).toFloat(), oy(1.5f).toFloat(), 2.2f * sx, 4.6f * sy, fullWheel = false)
+        }
+    }
+
+    /**
+     * Renders a 100% front-facing, perfectly symmetrical, floating Option B Ranger helmet.
+     * Guaranteed centered on (cx, cy) with no neck, shoulders, or torso elements,
+     * framed with uniform margins to avoid cutting off crests, horns, wolf ears, or visors.
+     */
+    private fun drawSculptedOptionBHelmetFrontFacing(
+        layer: OptionBPixelCanvas,
+        cx: Int,
+        cy: Int,
+        rx: Float,
+        ry: Float,
+        spec: Hd2dRangerVisualSpec,
+        pal: OptionBPackedPalette,
+        glintShift: Int,
+    ) {
+        val sx = rx / 20.0f
+        val sy = ry / 19.0f
+        fun ox(dx: Float): Int = (cx + dx * sx).roundToInt()
+        fun oy(dy: Float): Int = (cy + dy * sy).roundToInt()
+
+        // 1. Symmetrical Upper Horns / Ears / Crown Silhouettes
+        when (spec.helmetStyle) {
+            Hd2dHelmetStyle.SPD_SHADOW, Hd2dHelmetStyle.JUNGLE_WOLF -> {
+                // Symmetrical sculpted wolf ears!
+                layer.fillPolygon(
+                    intArrayOf(ox(-14f), ox(-10f), ox(-5f)),
+                    intArrayOf(oy(-11f), oy(-24f), oy(-15f)),
+                    pal.base,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(5f), ox(10f), ox(14f)),
+                    intArrayOf(oy(-15f), oy(-24f), oy(-11f)),
+                    pal.highlight,
+                )
+            }
+            Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+                // Centered majestic Rhinoceros Beetle horn!
+                layer.fillPolygon(
+                    intArrayOf(ox(-3f), ox(-2f), ox(2f), ox(3f)),
+                    intArrayOf(oy(-14f), oy(-22f), oy(-22f), oy(-14f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(-3f), ox(-5.5f), ox(-1.5f)),
+                    intArrayOf(oy(-21f), oy(-26f), oy(-21f)),
+                    OPTION_B_GOLD_HI,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(1.5f), ox(5.5f), ox(3f)),
+                    intArrayOf(oy(-21f), oy(-26f), oy(-21f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            Hd2dHelmetStyle.NINJA_BEETLE -> {
+                // Symmetrical Stag Beetle pincer horns!
+                layer.fillPolygon(
+                    intArrayOf(ox(-8f), ox(-14f), ox(-11f), ox(-5f)),
+                    intArrayOf(oy(-14f), oy(-22f), oy(-24f), oy(-15f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(5f), ox(11f), ox(14f), ox(8f)),
+                    intArrayOf(oy(-15f), oy(-24f), oy(-22f), oy(-14f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            Hd2dHelmetStyle.TRICERA_HORNS, Hd2dHelmetStyle.MYSTIC_MINOTAUR -> {
+                val hornCol = if (spec.helmetStyle == Hd2dHelmetStyle.TRICERA_HORNS) OPTION_B_WHITE_HI else OPTION_B_GOLD_HI
+                layer.fillPolygon(intArrayOf(ox(-11f), ox(-15f), ox(-7f)), intArrayOf(oy(-13f), oy(-22f), oy(-16f)), hornCol)
+                layer.fillPolygon(intArrayOf(ox(7f), ox(15f), ox(11f)), intArrayOf(oy(-16f), oy(-22f), oy(-13f)), hornCol)
+            }
+            Hd2dHelmetStyle.SOLARIS_SUN -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(-7f), ox(0f), ox(7f), ox(12f)),
+                    intArrayOf(oy(-14f), oy(-21f), oy(-24f), oy(-21f), oy(-14f)),
+                    OPTION_B_GOLD_HI,
+                )
+            }
+            else -> {}
+        }
+
+        // 2. Sculpted Symmetrical 4-Tone Rounded Dome
+        layer.fillShadedDome(
+            cx = cx.toFloat(),
+            cy = cy - 1.0f * sy,
+            rx = rx,
+            ry = ry * 0.95f,
+            highlightArgb = pal.highlight,
+            baseArgb = pal.base,
+            midShadowArgb = pal.midShadow,
+            deepShadowArgb = pal.deepShadow,
+        )
+        // Symmetrical centered lower jaw contour
+        layer.fillShadedDome(
+            cx = cx.toFloat(),
+            cy = cy + 5.5f * sy,
+            rx = rx * 0.78f,
+            ry = ry * 0.68f,
+            highlightArgb = pal.highlight,
+            baseArgb = pal.base,
+            midShadowArgb = pal.midShadow,
+            deepShadowArgb = pal.deepShadow,
+        )
+
+        // Upper dome specular glint
+        layer.fillEllipse(cx.toFloat(), cy - 13.0f * sy, 7.5f * sx, 2.2f * sy, pal.highlight)
+        layer.drawLine(ox(-5f), oy(-14.0f), ox(5f), oy(-14.0f), OPTION_B_WHITE_HI, 1)
+
+        // 3. Symmetrical Forehead Details
+        val hasDinoTeeth = spec.helmetStyle == Hd2dHelmetStyle.TYRANNO_CROWN ||
+            spec.helmetStyle == Hd2dHelmetStyle.DRAGON_CREST ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_TYRANNO ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_BRACHIO ||
+            spec.helmetStyle == Hd2dHelmetStyle.DINO_DRAGO ||
+            spec.helmetStyle == Hd2dHelmetStyle.TRICERA_HORNS
+
+        when (spec.helmetStyle) {
+            Hd2dHelmetStyle.TYRANNO_CROWN, Hd2dHelmetStyle.DINO_TYRANNO -> {
+                // Symmetrical almond dino eyes & cyan glints
+                layer.fillCapsule(ox(-13f).toFloat(), oy(-10f).toFloat(), ox(-4f).toFloat(), oy(-8f).toFloat(), 2.0f * sx, pal.highlight)
+                layer.fillEllipse(ox(-8f).toFloat(), oy(-8.5f).toFloat(), 3.2f * sx, 2.0f * sy, OPTION_B_INK_ARGB)
+                layer.setPx(ox(-7f), oy(-9f), OPTION_B_CYAN_MID)
+
+                layer.fillCapsule(ox(4f).toFloat(), oy(-8f).toFloat(), ox(13f).toFloat(), oy(-10f).toFloat(), 2.0f * sx, pal.highlight)
+                layer.fillEllipse(ox(8f).toFloat(), oy(-8.5f).toFloat(), 3.2f * sx, 2.0f * sy, OPTION_B_INK_ARGB)
+                layer.setPx(ox(7f), oy(-9f), OPTION_B_CYAN_MID)
+
+                layer.drawLine(ox(-3f), oy(-11f), ox(-2f), oy(-3f), pal.deepShadow, 1)
+                layer.drawLine(ox(3f), oy(-11f), ox(2f), oy(-3f), pal.deepShadow, 1)
+                layer.fillEllipse(ox(-2.5f).toFloat(), oy(-3.0f).toFloat(), 1.0f * sx, 1.0f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(2.5f).toFloat(), oy(-3.0f).toFloat(), 1.0f * sx, 1.0f * sy, OPTION_B_INK_ARGB)
+            }
+            Hd2dHelmetStyle.DRAGON_CREST -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(0f), ox(12f), ox(0f)),
+                    intArrayOf(oy(-11f), oy(-4f), oy(-11f), oy(-15f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(0f), oy(-9f), (3.0f * sx).roundToInt().coerceAtLeast(2), (3.5f * sy).roundToInt().coerceAtLeast(2), DragonEmerald.toArgb())
+            }
+            Hd2dHelmetStyle.WHITE_TIGER -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-11f), ox(0f), ox(11f), ox(0f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-6f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(0f), oy(-10f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), RangerCrimson.toArgb())
+                layer.drawLine(ox(-16f), oy(0f), ox(-10f), oy(2f), OPTION_B_INK_ARGB, 2)
+                layer.drawLine(ox(-15f), oy(5f), ox(-9f), oy(6f), OPTION_B_INK_ARGB, 2)
+                layer.drawLine(ox(10f), oy(2f), ox(16f), oy(0f), OPTION_B_INK_ARGB, 2)
+                layer.drawLine(ox(9f), oy(6f), ox(15f), oy(5f), OPTION_B_INK_ARGB, 2)
+            }
+            Hd2dHelmetStyle.TURTLE_CARAPACE -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-16f), ox(0f), ox(16f), ox(15f), ox(0f), ox(-15f)),
+                    intArrayOf(oy(-9f), oy(-6f), oy(-9f), oy(-5f), oy(-2f), oy(-5f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(0f), oy(-7f), (4.5f * sx).roundToInt().coerceAtLeast(3), (5.5f * sy).roundToInt().coerceAtLeast(3), OPTION_B_GOLD_HI)
+                layer.fillDiamond(ox(0f), oy(-7f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.4f * sy).roundToInt().coerceAtLeast(2), 0xFFD32F2F.toInt())
+            }
+            Hd2dHelmetStyle.DAIRANGER_RYU -> {
+                layer.drawLine(ox(0f), oy(-18f), ox(0f), oy(-8f), OPTION_B_INK_ARGB, 3)
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(0f), ox(12f), ox(0f)),
+                    intArrayOf(oy(-10f), oy(-15f), oy(-10f), oy(-5f)),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(ox(0f), oy(-10f), (2.5f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_HI)
+            }
+            Hd2dHelmetStyle.CENTURION_VISOR -> {
+                layer.fillRoundRect(ox(-9f), oy(-15f), (8 * sx).roundToInt(), (5 * sy).roundToInt(), 2, RangerCrimson.toArgb())
+                layer.fillRoundRect(ox(1f), oy(-15f), (8 * sx).roundToInt(), (5 * sy).roundToInt(), 2, OPTION_B_CYAN_MID)
+            }
+            Hd2dHelmetStyle.SPD_PATROL, Hd2dHelmetStyle.SPD_ENFORCER, Hd2dHelmetStyle.SPD_RECON -> {
+                layer.fillRoundRect(ox(-7f), oy(-13f), (14 * sx).roundToInt(), (5 * sy).roundToInt(), 2, OPTION_B_WHITE_HI)
+                layer.fillRect(ox(-3f), oy(-12f), (6 * sx).roundToInt(), (3 * sy).roundToInt(), OPTION_B_CYAN_MID)
+            }
+            Hd2dHelmetStyle.LOST_GALAXY_GREEN -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(0f), ox(12f), ox(0f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-5f)),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.drawLine(ox(-12f), oy(-13f), ox(-4f), oy(-10f), RangerCrimson.toArgb(), 2)
+                layer.drawLine(ox(12f), oy(-13f), ox(4f), oy(-10f), RangerCrimson.toArgb(), 2)
+                layer.fillDiamond(ox(0f), oy(-11f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.8f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.LOST_GALAXY_PHOENIX -> {
+                layer.fillRect(ox(-9f), oy(-19f), (18 * sx).roundToInt(), (3 * sy).roundToInt(), 0xFF2563EB.toInt())
+                layer.fillRect(ox(-2f), oy(-16f), (4 * sx).roundToInt(), (6 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillPolygon(
+                    intArrayOf(ox(-12f), ox(0f), ox(12f), ox(0f)),
+                    intArrayOf(oy(-10f), oy(-14f), oy(-10f), oy(-5f)),
+                    OPTION_B_SILVER_HI,
+                )
+                layer.drawLine(ox(-11f), oy(-11f), ox(-3f), oy(-9f), RangerCrimson.toArgb(), 2)
+                layer.drawLine(ox(11f), oy(-11f), ox(3f), oy(-9f), RangerCrimson.toArgb(), 2)
+                layer.fillRect(ox(-19f), oy(-8f), (4 * sx).roundToInt(), (8 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillRect(ox(15f), oy(-8f), (4 * sx).roundToInt(), (8 * sy).roundToInt(), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.ASTRO_SPACE, Hd2dHelmetStyle.ASTRO_RED_VISOR, Hd2dHelmetStyle.ASTRO_LUNAR,
+            Hd2dHelmetStyle.ASTRO_YELLOW, Hd2dHelmetStyle.ASTRO_PINK, Hd2dHelmetStyle.ASTRO_SILVER,
+            -> {
+                val archCol = if (spec.helmetStyle == Hd2dHelmetStyle.ASTRO_SILVER) OPTION_B_GOLD_HI else OPTION_B_WHITE_HI
+                layer.fillEllipse(ox(0f).toFloat(), oy(-11.5f).toFloat(), 11.5f * sx, 6.2f * sy, archCol)
+                layer.fillEllipse(ox(0f).toFloat(), oy(-12.5f).toFloat(), 9.2f * sx, 4.8f * sy, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(-2f), oy(-6.5f), (4 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_GOLD_HI)
+            }
+            Hd2dHelmetStyle.ALIEN_WHITE_CRANE, Hd2dHelmetStyle.ALIEN_RED_APE, Hd2dHelmetStyle.ALIEN_BLUE_WOLF,
+            Hd2dHelmetStyle.ALIEN_YELLOW_BEAR, Hd2dHelmetStyle.ALIEN_BLACK_FROG,
+            -> {
+                val bandCol = if (spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE) OPTION_B_INK_ARGB else OPTION_B_WHITE_HI
+                layer.fillRect(ox(-16f), oy(-9f), (32 * sx).roundToInt(), (4 * sy).roundToInt(), bandCol)
+                layer.fillDiamond(ox(0f), oy(-7f), (3 * sx).roundToInt().coerceAtLeast(2), (3 * sy).roundToInt().coerceAtLeast(2), OPTION_B_GOLD_MID)
+            }
+            Hd2dHelmetStyle.TURBO_RED_LIGHTNING -> {
+                // Red Lightning sports car: black roof vent + twin round chrome rally brow lights + angled sports-car corner lamps
+                layer.fillRoundRect(ox(-6f), oy(-17f), (12 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-4.5f).toFloat(), oy(-9.5f).toFloat(), 2.8f * sx, 2.8f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-4.5f).toFloat(), oy(-9.5f).toFloat(), 1.9f * sx, 1.9f * sy, OPTION_B_WHITE_HI)
+                layer.fillEllipse(ox(4.5f).toFloat(), oy(-9.5f).toFloat(), 2.8f * sx, 2.8f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(4.5f).toFloat(), oy(-9.5f).toFloat(), 1.9f * sx, 1.9f * sy, OPTION_B_WHITE_HI)
+                // Sleek angled corner headlamps flanking brow
+                layer.fillRoundRect(ox(-14f), oy(-8f), (6 * sx).roundToInt(), (3 * sy).roundToInt(), 1, OPTION_B_SILVER_HI)
+                layer.fillRoundRect(ox(8f), oy(-8f), (6 * sx).roundToInt(), (3 * sy).roundToInt(), 1, OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.TURBO_BLUE_BLASTER -> {
+                // Mountain Blaster pickup truck: black roof panel + twin round brow spotlights + square chrome corner truck headlamps
+                layer.fillRoundRect(ox(-6f), oy(-17f), (12 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-4.2f).toFloat(), oy(-10.0f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-4.2f).toFloat(), oy(-10.0f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                layer.fillEllipse(ox(4.2f).toFloat(), oy(-10.0f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(4.2f).toFloat(), oy(-10.0f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                // Distinct square chrome corner truck headlamps
+                layer.fillRoundRect(ox(-14.5f), oy(-8.5f), (5 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(-13.5f), oy(-7.5f), (3 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_WHITE_HI)
+                layer.fillRoundRect(ox(9.5f), oy(-8.5f), (5 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(10.5f), oy(-7.5f), (3 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_WHITE_HI)
+            }
+            Hd2dHelmetStyle.TURBO_GREEN_THUNDER -> {
+                // Desert Thunder SUV/van: black roof vent + twin round center spotlights + wide gridded rectangular van lamps
+                layer.fillRoundRect(ox(-6f), oy(-17f), (12 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-3.6f).toFloat(), oy(-10.0f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-3.6f).toFloat(), oy(-10.0f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                layer.fillEllipse(ox(3.6f).toFloat(), oy(-10.0f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(3.6f).toFloat(), oy(-10.0f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                // Wide rectangular chrome-gridded van temple headlamps
+                layer.fillRoundRect(ox(-15.5f), oy(-10.5f), (7 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(-14.5f), oy(-9.5f), (5 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_SILVER_HI)
+                layer.fillRoundRect(ox(8.5f), oy(-10.5f), (7 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(9.5f), oy(-9.5f), (5 * sx).roundToInt(), (2 * sy).roundToInt(), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.TURBO_YELLOW_STAR -> {
+                // Dune Star 4x4 jeep: black roof vent + twin central round spotlights + angled jeep brow lamps
+                layer.fillRoundRect(ox(-6f), oy(-17f), (12 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-3.5f).toFloat(), oy(-8.5f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-3.5f).toFloat(), oy(-8.5f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                layer.fillEllipse(ox(3.5f).toFloat(), oy(-8.5f).toFloat(), 2.6f * sx, 2.6f * sy, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(3.5f).toFloat(), oy(-8.5f).toFloat(), 1.8f * sx, 1.8f * sy, OPTION_B_WHITE_HI)
+                // Angled horizontal chrome jeep corner headlamps
+                layer.fillPolygon(intArrayOf(ox(-14f), ox(-8f), ox(-7.5f), ox(-13.5f)), intArrayOf(oy(-10.5f), oy(-9f), oy(-6.5f), oy(-8f)), OPTION_B_SILVER_HI)
+                layer.fillPolygon(intArrayOf(ox(14f), ox(8f), ox(7.5f), ox(13.5f)), intArrayOf(oy(-10.5f), oy(-9f), oy(-6.5f), oy(-8f)), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.TURBO_PINK_CHASER -> {
+                // Wind Chaser sports coupe: black roof vent + 4 round chrome coupe brow lamps (inner pair + outer pair)
+                layer.fillRoundRect(ox(-6f), oy(-17f), (12 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_INK_ARGB)
+                for (lx in floatArrayOf(-11.0f, -3.8f, 3.8f, 11.0f)) {
+                    layer.fillEllipse(ox(lx).toFloat(), oy(-9.5f).toFloat(), 2.4f * sx, 2.4f * sy, OPTION_B_INK_ARGB)
+                    layer.fillEllipse(ox(lx).toFloat(), oy(-9.5f).toFloat(), 1.6f * sx, 1.6f * sy, OPTION_B_WHITE_HI)
+                }
+            }
+            else -> {
+                layer.fillDiamond(ox(0f), oy(-10f), (4.0f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)
+            }
+        }
+
+        // 4. Symmetrical Visor
+        val frameXs = intArrayOf(
+            ox(-16f), ox(-7f), ox(0f), ox(7f), ox(16f),
+            ox(15f), ox(6f), ox(0f), ox(-6f), ox(-15f),
+        )
+        val frameYs = intArrayOf(
+            oy(-2.0f), oy(-4.5f), oy(-2.0f), oy(-4.5f), oy(-2.0f),
+            oy(4.5f), oy(8.5f), oy(9.5f), oy(8.5f), oy(4.5f),
+        )
+        layer.fillPolygon(frameXs, frameYs, OPTION_B_INK_ARGB)
+
+        val innerXs = intArrayOf(
+            ox(-15f), ox(-6.8f), ox(0f), ox(6.8f), ox(15f),
+            ox(14f), ox(5.5f), ox(0f), ox(-5.5f), ox(-14f),
+        )
+        val innerYs = intArrayOf(
+            oy(-1.2f), oy(-3.4f), oy(-1.2f), oy(-3.4f), oy(-1.2f),
+            oy(4.0f), oy(7.8f), oy(8.7f), oy(7.8f), oy(4.0f),
+        )
+        layer.fillPolygon(innerXs, innerYs, if (hasDinoTeeth) OPTION_B_SILVER_HI else pal.trimHighlight)
+
+        val vXs = intArrayOf(
+            ox(-12f), ox(-5f), ox(0f), ox(5f), ox(12f),
+            ox(11f), ox(4.5f), ox(0f), ox(-4.5f), ox(-11f),
+        )
+        val vYs = intArrayOf(
+            oy(0.0f), oy(-1.5f), oy(0.0f), oy(-1.5f), oy(0.0f),
+            oy(3.8f), oy(6.8f), oy(7.5f), oy(6.8f), oy(3.8f),
+        )
+        layer.fillPolygon(vXs, vYs, pal.visorDark)
+
+        // Unique Zord-matched chrome bumper grilles & bullbars around each Turbo Ranger visor
+        when (spec.helmetStyle) {
+            Hd2dHelmetStyle.TURBO_RED_LIGHTNING -> {
+                // Horizontal sports-car chrome bumper bar across lower visor edge
+                layer.drawLine(ox(-15f), oy(6.5f), ox(15f), oy(6.5f), OPTION_B_INK_ARGB, 3)
+                layer.drawLine(ox(-14f), oy(6.5f), ox(14f), oy(6.5f), OPTION_B_SILVER_HI, 1)
+            }
+            Hd2dHelmetStyle.TURBO_BLUE_BLASTER -> {
+                // Stepped chrome pickup-truck bullbar framing visor corners & cheeks
+                layer.drawLine(ox(-15.5f), oy(-2.5f), ox(-15.5f), oy(6.0f), OPTION_B_SILVER_HI, 2)
+                layer.drawLine(ox(15.5f), oy(-2.5f), ox(15.5f), oy(6.0f), OPTION_B_SILVER_HI, 2)
+                layer.drawLine(ox(-15.5f), oy(6.0f), ox(-10.0f), oy(8.5f), OPTION_B_SILVER_HI, 2)
+                layer.drawLine(ox(15.5f), oy(6.0f), ox(10.0f), oy(8.5f), OPTION_B_SILVER_HI, 2)
+            }
+            Hd2dHelmetStyle.TURBO_GREEN_THUNDER -> {
+                // Iconic vertical Desert Thunder SUV chrome brush-guard bars framing the visor & lower faceplate
+                layer.drawLine(ox(-7.0f), oy(-3.5f), ox(-7.0f), oy(17.0f), OPTION_B_INK_ARGB, 3)
+                layer.drawLine(ox(-7.0f), oy(-3.5f), ox(-7.0f), oy(17.0f), OPTION_B_SILVER_HI, 1)
+                layer.drawLine(ox(7.0f), oy(-3.5f), ox(7.0f), oy(17.0f), OPTION_B_INK_ARGB, 3)
+                layer.drawLine(ox(7.0f), oy(-3.5f), ox(7.0f), oy(17.0f), OPTION_B_SILVER_HI, 1)
+                layer.drawLine(ox(-7.0f), oy(17.0f), ox(7.0f), oy(17.0f), OPTION_B_SILVER_HI, 1)
+            }
+            Hd2dHelmetStyle.TURBO_YELLOW_STAR -> {
+                // Curved chrome Dune Star A-frame cheek bullbar brackets
+                layer.drawLine(ox(-15.5f), oy(-2.0f), ox(-11.5f), oy(8.5f), OPTION_B_SILVER_HI, 2)
+                layer.drawLine(ox(15.5f), oy(-2.0f), ox(11.5f), oy(8.5f), OPTION_B_SILVER_HI, 2)
+            }
+            Hd2dHelmetStyle.TURBO_PINK_CHASER -> {
+                // Smooth curving Wind Chaser V-dip coupe chrome trim above/below visor
+                layer.drawLine(ox(-13f), oy(-3.2f), ox(0f), oy(-0.8f), OPTION_B_SILVER_HI, 2)
+                layer.drawLine(ox(0f), oy(-0.8f), ox(13f), oy(-3.2f), OPTION_B_SILVER_HI, 2)
+            }
+            else -> {}
+        }
+
+        // Shuriken / Crown Visor Override for Green Samurai
+        if (spec.helmetStyle == Hd2dHelmetStyle.NINJA_SAMURAI) {
+            if (spec.suitFormId == "suit_ninja_green_super_samurai") {
+                val crownXs = intArrayOf(
+                    ox(-12f), ox(-9f), ox(-6f), ox(-3f), ox(0f), ox(3f), ox(6f), ox(9f), ox(12f),
+                    ox(11f), ox(0f), ox(-11f),
+                )
+                val crownYs = intArrayOf(
+                    oy(0f), oy(-4f), oy(-1f), oy(-5f), oy(-1f), oy(-5f), oy(-1f), oy(-4f), oy(0f),
+                    oy(6f), oy(7.5f), oy(6f),
+                )
+                layer.fillPolygon(crownXs, crownYs, pal.visorDark)
+                for (i in 0 until crownXs.size - 1) {
+                    layer.drawLine(crownXs[i], crownYs[i], crownXs[i + 1], crownYs[i + 1], OPTION_B_GOLD_HI, 1)
+                }
+            } else {
+                layer.fillPolygon(
+                    intArrayOf(ox(0f), ox(9f), ox(0f), ox(-9f)),
+                    intArrayOf(oy(-4f), oy(3f), oy(8f), oy(3f)),
+                    pal.visorDark,
+                )
+                layer.drawLine(ox(0f), oy(-4f), ox(9f), oy(3f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(9f), oy(3f), ox(0f), oy(8f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(0f), oy(8f), ox(-9f), oy(3f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(-9f), oy(3f), ox(0f), oy(-4f), OPTION_B_GOLD_HI, 1)
+            }
+        }
+
+        // Visor glint reflection
+        val gx = ox(2f) + glintShift
+        val slashXs = intArrayOf(gx - (1.5f * sx).roundToInt(), gx + (3.8f * sx).roundToInt(), gx + (1.8f * sx).roundToInt(), gx - (3.5f * sx).roundToInt())
+        val slashYs = intArrayOf(oy(0.2f), oy(-0.5f), oy(6.2f), oy(6.8f))
+        layer.fillPolygon(slashXs, slashYs, OPTION_B_CYAN_MID)
+        layer.drawLine(gx + (1.5f * sx).roundToInt(), oy(0.2f), gx - (0.5f * sx).roundToInt(), oy(5.8f), OPTION_B_CYAN_BRIGHT, 2)
+
+        // 5. Lower Face & Symmetrical Mouthplate
+        val isAlienCloth = spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_RED_APE ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLUE_WOLF ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_YELLOW_BEAR ||
+            spec.helmetStyle == Hd2dHelmetStyle.ALIEN_BLACK_FROG
+        val isNinjaOrNinjor = spec.helmetStyle == Hd2dHelmetStyle.NINJOR_TEMPLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_HAWK ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_WATER_DOLPHIN ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_LION ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_BEETLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE ||
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_SAMURAI
+        val hasLipsPlate = hasSilverMouthplateWithLips(spec.helmetStyle)
+        val isCenturion = spec.helmetStyle == Hd2dHelmetStyle.CENTURION_VISOR
+        val isAstroSpace = spec.helmetStyle in setOf(
+            Hd2dHelmetStyle.ASTRO_SPACE,
+            Hd2dHelmetStyle.ASTRO_RED_VISOR,
+            Hd2dHelmetStyle.ASTRO_LUNAR,
+            Hd2dHelmetStyle.ASTRO_YELLOW,
+            Hd2dHelmetStyle.ASTRO_PINK,
+            Hd2dHelmetStyle.ASTRO_SILVER,
+        )
+
+        val mHi: Int
+        val mMid: Int
+        val mShade: Int
+        when {
+            isAlienCloth -> {
+                val darkWrap = spec.helmetStyle == Hd2dHelmetStyle.ALIEN_WHITE_CRANE
+                mHi = if (darkWrap) 0xFF2D3748.toInt() else OPTION_B_WHITE_HI
+                mMid = if (darkWrap) 0xFF1A202C.toInt() else OPTION_B_WHITE_MID
+                mShade = if (darkWrap) 0xFF0E131B.toInt() else OPTION_B_WHITE_SHADE
+            }
+            hasLipsPlate || isCenturion || isAstroSpace -> {
+                mHi = pal.mouthHi
+                mMid = pal.mouthMid
+                mShade = pal.mouthShadow
+            }
+            isThunderRanger(spec) -> {
+                mHi = pal.highlight
+                mMid = pal.base
+                mShade = pal.deepShadow
+            }
+            isNinjaOrNinjor -> {
+                mHi = pal.trimHighlight
+                mMid = pal.trim
+                mShade = pal.deepShadow
+            }
+            else -> {
+                mHi = pal.highlight
+                mMid = pal.base
+                mShade = pal.midShadow
+            }
+        }
+
+        val mouthXs = intArrayOf(ox(-7.5f), ox(-6.0f), ox(0.0f), ox(6.0f), ox(7.5f))
+        val mouthYs = intArrayOf(oy(9.5f), oy(16.5f), oy(18.2f), oy(16.5f), oy(9.5f))
+        if (hasLipsPlate || isCenturion || isAstroSpace || isAlienCloth || isNinjaOrNinjor) {
+            val mouthBorderXs = intArrayOf(ox(-8.5f), ox(-6.8f), ox(0.0f), ox(6.8f), ox(8.5f))
+            val mouthBorderYs = intArrayOf(oy(8.8f), oy(17.2f), oy(19.2f), oy(17.2f), oy(8.8f))
+            layer.fillPolygon(mouthBorderXs, mouthBorderYs, OPTION_B_INK_ARGB)
+        }
+        layer.fillPolygon(mouthXs, mouthYs, mMid)
+        layer.fillPolygon(
+            intArrayOf(ox(0.0f), ox(6.0f), ox(7.5f)),
+            intArrayOf(oy(9.5f), oy(16.5f), oy(9.5f)),
+            mHi,
+        )
+        layer.fillPolygon(
+            intArrayOf(ox(-7.5f), ox(-6.0f), ox(0.0f)),
+            intArrayOf(oy(9.5f), oy(16.5f), oy(9.5f)),
+            mShade,
+        )
+
+        when {
+            hasLipsPlate -> {
+                layer.drawLine(ox(-4.5f), oy(13.5f), ox(4.5f), oy(13.5f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(-3.5f), oy(12.5f), ox(3.5f), oy(12.5f), mShade, 1)
+                layer.drawLine(ox(-3.0f), oy(14.8f), ox(3.0f), oy(14.8f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(-2.0f), oy(16.2f), ox(2.0f), oy(16.2f), mShade, 1)
+            }
+            isCenturion -> {
+                layer.drawLine(ox(-4.0f), oy(11.5f), ox(-4.0f), oy(16.5f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(0.0f), oy(11.5f), ox(0.0f), oy(17.5f), OPTION_B_INK_ARGB, 1)
+                layer.drawLine(ox(4.0f), oy(11.5f), ox(4.0f), oy(16.5f), OPTION_B_INK_ARGB, 1)
+            }
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_THUNDER_CRIMSON_BEETLE -> {
+                layer.drawLine(ox(0.0f), oy(10.0f), ox(0.0f), oy(18.0f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(-5.0f), oy(13.5f), ox(-2.0f), oy(14.5f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(2.0f), oy(14.5f), ox(5.0f), oy(13.5f), OPTION_B_GOLD_HI, 1)
+            }
+            spec.helmetStyle == Hd2dHelmetStyle.NINJA_BEETLE -> {
+                layer.drawLine(ox(-4.0f), oy(14.5f), ox(0.0f), oy(16.0f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(0.0f), oy(16.0f), ox(4.0f), oy(14.5f), OPTION_B_WHITE_HI, 1)
+                layer.drawLine(ox(-5.0f), oy(13.0f), ox(-2.0f), oy(13.5f), OPTION_B_GOLD_HI, 1)
+                layer.drawLine(ox(2.0f), oy(13.5f), ox(5.0f), oy(13.0f), OPTION_B_GOLD_HI, 1)
+            }
+        }
+
+        // 6. Symmetrical Ear Communicator Discs / Core Turbo Silver Spoked Wheel Ear Covers
+        if (isCoreTurboHelmet(spec.helmetStyle)) {
+            drawTurboSilverWheelEar(layer, ox(-18.8f).toFloat(), oy(2.0f).toFloat(), 3.6f * sx, 4.8f * sy, fullWheel = true)
+            drawTurboSilverWheelEar(layer, ox(18.8f).toFloat(), oy(2.0f).toFloat(), 3.6f * sx, 4.8f * sy, fullWheel = true)
+        } else {
+            layer.fillEllipse(ox(-18.5f).toFloat(), oy(2.5f).toFloat(), 2.8f * sx, 2.8f * sy, pal.trim)
+            layer.fillEllipse(ox(18.5f).toFloat(), oy(2.5f).toFloat(), 2.8f * sx, 2.8f * sy, pal.trimHighlight)
+        }
+    }
+
+    private fun isCoreTurboHelmet(style: Hd2dHelmetStyle): Boolean =
+        style == Hd2dHelmetStyle.TURBO_RED_LIGHTNING ||
+            style == Hd2dHelmetStyle.TURBO_BLUE_BLASTER ||
+            style == Hd2dHelmetStyle.TURBO_GREEN_THUNDER ||
+            style == Hd2dHelmetStyle.TURBO_YELLOW_STAR ||
+            style == Hd2dHelmetStyle.TURBO_PINK_CHASER
+
+    private fun drawTurboSilverWheelEar(
+        layer: OptionBPixelCanvas,
+        cx: Float,
+        cy: Float,
+        rx: Float,
+        ry: Float,
+        fullWheel: Boolean,
+    ) {
+        layer.fillEllipse(cx, cy, rx + 0.9f, ry + 0.9f, OPTION_B_INK_ARGB)
+        layer.fillEllipse(cx, cy, rx, ry, OPTION_B_SILVER_HI)
+        layer.fillEllipse(cx + rx * 0.1f, cy + ry * 0.15f, rx * 0.85f, ry * 0.85f, OPTION_B_SILVER_MID)
+        if (fullWheel) {
+            layer.fillEllipse(cx, cy, rx * 0.62f, ry * 0.62f, OPTION_B_INK_ARGB)
+            val ix = cx.roundToInt()
+            val iy = cy.roundToInt()
+            val srX = (rx * 0.56f).roundToInt().coerceAtLeast(1)
+            val srY = (ry * 0.56f).roundToInt().coerceAtLeast(1)
+            layer.drawLine(ix - srX, iy, ix + srX, iy, OPTION_B_WHITE_HI, 1)
+            layer.drawLine(ix, iy - srY, ix, iy + srY, OPTION_B_WHITE_HI, 1)
+            layer.drawLine(ix - (srX * 0.7f).roundToInt(), iy - (srY * 0.7f).roundToInt(), ix + (srX * 0.7f).roundToInt(), iy + (srY * 0.7f).roundToInt(), OPTION_B_SILVER_HI, 1)
+            layer.drawLine(ix - (srX * 0.7f).roundToInt(), iy + (srY * 0.7f).roundToInt(), ix + (srX * 0.7f).roundToInt(), iy - (srY * 0.7f).roundToInt(), OPTION_B_SILVER_HI, 1)
+            layer.fillEllipse(cx, cy, (rx * 0.24f).coerceAtLeast(1f), (ry * 0.24f).coerceAtLeast(1f), OPTION_B_WHITE_HI)
+        }
     }
 }
+

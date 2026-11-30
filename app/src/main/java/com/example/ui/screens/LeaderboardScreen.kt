@@ -67,6 +67,7 @@ import com.example.model.LeaderboardEntry
 import com.example.model.LeaderboardScope
 import com.example.model.LeaderboardValidator
 import com.example.model.ProfileCatalog
+import com.example.ui.components.ProfileInsigniaCrest
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
@@ -450,6 +451,9 @@ private fun LeaderboardEntryCard(
 ) {
     val plate = ProfileCatalog.getPlate(entry.equippedPlateId)
     val title = ProfileCatalog.getTitle(entry.equippedTitleId)
+    val insignia = remember(entry.equippedInsigniaId) {
+        ProfileCatalog.getInsignia(entry.equippedInsigniaId)
+    }
     val rangerDef = GameCatalog.getRanger(entry.favoriteRangerId) ?: GameCatalog.rangers.first()
     val rankColor = when (rank) {
         1 -> MorphinGold
@@ -499,6 +503,13 @@ private fun LeaderboardEntryCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (insignia != null) {
+                        ProfileInsigniaCrest(
+                            insignia = insignia,
+                            size = 20.dp,
+                            animated = false,
+                        )
+                    }
                     Text(
                         text = entry.callsign,
                         style = MaterialTheme.typography.titleSmall,

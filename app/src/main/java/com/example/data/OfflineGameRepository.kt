@@ -151,6 +151,7 @@ private data class OfflineProfileDto(
     val colorGems: Map<String, Long> = emptyMap(),
     val activeZordId: String = "zord_dino_megazord",
     val activeCombinedZordId: String = "",
+    val multiZordIds: List<String> = emptyList(),
     val completedMissions: Long = 0L,
     val missionStars: Map<String, Long> = emptyMap(),
     val claimedChapterChests: List<String> = emptyList(),
@@ -160,6 +161,7 @@ private data class OfflineProfileDto(
     val claimedDailyMissionIds: List<String> = emptyList(),
     val equippedTitleId: String = "title_rookie",
     val equippedPlateId: String = "plate_command_steel",
+    val equippedInsigniaId: String = "",
     val favoriteRangerId: String = "mmpr_red",
     val unlockedCosmeticIds: List<String> = emptyList(),
     val equippedZordCosmeticId: String = "",
@@ -577,6 +579,23 @@ class OfflineGameRepository(
         }
     }
 
+    override suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit> {
+        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        return mutateSnapshot { snap ->
+            val domainZords = snap.zords.map { it.toDomain() }
+            val validOwnedIds = cleaned.filter { zId ->
+                domainZords.find { it.zordId == zId }?.unlocked == true
+            }
+            val nextPrimary = validOwnedIds.firstOrNull() ?: snap.profile.activeZordId
+            snap.copy(
+                profile = snap.profile.copy(
+                    multiZordIds = validOwnedIds,
+                    activeZordId = nextPrimary,
+                ),
+            ) to Unit
+        }
+    }
+
     override suspend fun recordBattleRewards(
         profile: PlayerProfile,
         coinsDelta: Int,
@@ -689,6 +708,9 @@ class OfflineGameRepository(
                 if (missionId == EarthPrimeCampaignCatalog.ACT_1_M6 && (protectedAllyHpPct ?: 0f) >= 0.75f) {
                     updatedCompletedActChallenges = (updatedCompletedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT1_PROTECT_PERFECT).distinct()
                 }
+                if (missionId == EarthPrimeCampaignCatalog.ACT_2_M8 && (protectedAllyHpPct ?: 0f) >= 0.70f) {
+                    updatedCompletedActChallenges = (updatedCompletedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT2_SHUTTLE_GUARD).distinct()
+                }
             } else if (bestStars >= 3L && prevStars < 3L) {
                 val campaignMission = CampaignCatalog.findMissionById(missionId)
                 if (campaignMission != null) {
@@ -736,7 +758,8 @@ class OfflineGameRepository(
                         bonusKeys += pkg.supplyKeys
                         bonusCores += pkg.upgradeCores
                         actUnlockRangerId = pkg.permanentRangerId
-                        val actBanner = "${actDef.actNumeral} COMPLETE! Permanent Dairanger Red, Unrestricted Replay & Red Dragon Thunder Zord Event unlocked!"
+                        val rangerTitle = GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
+                        val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $rangerTitle & Unrestricted Replay unlocked!"
                         masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
                     }
                 }
@@ -1408,24 +1431,22 @@ class OfflineGameRepository(
             throw IllegalStateException("No eligible Rangers are available in ${pod.name}.")
         }
         val ranger = eligibleRangers.random()
-        val eligiblePodZords = GameCatalog.zords.filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
         val seasonZordCandidates = SeasonalPodCatalog.eligibleZordShardIdsForSeason(season)
             .mapNotNull { GameCatalog.getZord(it) }
             .filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
         val zord = seasonZordCandidates.randomOrNull()
             ?: GameCatalog.getZord(pod.signatureZordId)
                 ?.takeIf { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
-            ?: eligiblePodZords.first()
 
         // Strictly 3 rewards per Seasonal Loot Pod opening sampled from the full existing seasonal pool.
-        val primaryPool = listOf(
-            "RANGER_SHARDS" to 72,
-            "ZORD_SHARDS" to 28,
-        )
+        val primaryPool = buildList {
+            add("RANGER_SHARDS" to 72)
+            if (zord != null) add("ZORD_SHARDS" to 28)
+        }
         val slot1 = pickWeightedDistinctCategories(primaryPool, 1).first()
         val secondaryPool = buildList {
             if (slot1 != "RANGER_SHARDS") add("RANGER_SHARDS" to 20)
-            if (slot1 != "ZORD_SHARDS") add("ZORD_SHARDS" to 22)
+            if (zord != null && slot1 != "ZORD_SHARDS") add("ZORD_SHARDS" to 22)
             add("COLOR_CRYSTALS" to 28)
             add("WEAPON_UPGRADE" to if (useCrystals) 24 else 16)
             add("POWER_COINS" to 26)
@@ -1459,7 +1480,7 @@ class OfflineGameRepository(
             )
         }
 
-        if ("ZORD_SHARDS" in selectedCategories) {
+        if ("ZORD_SHARDS" in selectedCategories && zord != null) {
             zordShards = if (useCrystals) (6..10).random() else (3..6).random()
             nextZords = updateOrAddZord(nextZords, zord.id) { it.copy(shards = it.shards + zordShards) }
             rewardItems += GameRepository.LootRewardItem(
@@ -1560,10 +1581,10 @@ class OfflineGameRepository(
             if (useCrystals) 50L else 25L,
         )
 
-        val primaryIsZord = rangerShards == 0 && zordShards > 0
+        val primaryIsZord = rangerShards == 0 && zordShards > 0 && zord != null
         val outcome = GameRepository.LootBoxOutcome(
             podName = pod.name,
-            targetName = if (primaryIsZord) zord.name else ranger.name,
+            targetName = if (primaryIsZord) zord!!.name else ranger.name,
             isZord = primaryIsZord,
             shardsGranted = if (primaryIsZord) zordShards else rangerShards,
             bonusCores = cores,
@@ -1571,7 +1592,7 @@ class OfflineGameRepository(
             bonusCoins = coins,
             seasonLabel = season.label,
             colorCrystalSummary = crystalSummary,
-            zordTargetName = if (zordShards > 0) zord.name else null,
+            zordTargetName = if (zordShards > 0 && zord != null) zord.name else null,
             zordShardsGranted = zordShards,
             weaponUpgradeSummary = weaponSummary,
             rewards = rewardItems.take(3),
@@ -1590,6 +1611,9 @@ class OfflineGameRepository(
         val current = snap.rangers.find { it.rangerId == owned.rangerId }
             ?: throw IllegalStateException("Ranger record not found.")
         if (!current.unlocked) {
+            if (EarthPrimeCampaignCatalog.isAct3ReservedRanger(current.rangerId)) {
+                throw IllegalStateException("Reserved for Campaign Act III — not earnable elsewhere.")
+            }
             if (current.shards < unlockShardsCost) {
                 throw IllegalStateException("Need $unlockShardsCost shards to unlock!")
             }
@@ -1765,14 +1789,21 @@ class OfflineGameRepository(
         titleId: String,
         plateId: String,
         favoriteRangerId: String,
+        insigniaId: String,
     ): Result<Unit> = mutateSnapshot { snap ->
         val cleanTitle = ProfileCatalog.getTitle(titleId).id
         val cleanPlate = ProfileCatalog.getPlate(plateId).id
         val cleanFav = GameCatalog.getRanger(favoriteRangerId)?.id ?: snap.profile.favoriteRangerId.ifBlank { "mmpr_red" }
+        val cleanInsignia = if (insigniaId.isBlank()) {
+            ""
+        } else {
+            ProfileCatalog.getInsignia(insigniaId)?.id ?: snap.profile.equippedInsigniaId
+        }
         snap.copy(
             profile = snap.profile.copy(
                 equippedTitleId = cleanTitle,
                 equippedPlateId = cleanPlate,
+                equippedInsigniaId = cleanInsignia,
                 favoriteRangerId = cleanFav,
             ),
         ) to Unit
@@ -1923,6 +1954,9 @@ class OfflineGameRepository(
             ?: throw IllegalStateException("Zord record not found.")
         when (mode) {
             "unlock" -> {
+                if (EarthPrimeCampaignCatalog.isAct3ReservedZord(current.zordId)) {
+                    throw IllegalStateException("Reserved for the Astro Megaship Event (unlocked by completing Campaign Act III).")
+                }
                 if (current.shards < unlockShardsCost) {
                     throw IllegalStateException("Need $unlockShardsCost Zord Shards to assemble!")
                 }
@@ -2269,6 +2303,18 @@ class OfflineGameRepository(
                     }
                 }
             }
+            if (!rankDef.unlockZordId.isNullOrBlank()) {
+                val alreadyUnlocked = nextZords.find { it.zordId == rankDef.unlockZordId }?.unlocked == true
+                if (!alreadyUnlocked) {
+                    nextZords = updateOrAddZord(nextZords, rankDef.unlockZordId) {
+                        it.copy(
+                            unlocked = true,
+                            level = max(it.level, 1L),
+                            stars = max(it.stars, 1L),
+                        )
+                    }
+                }
+            }
             snap.copy(profile = nextProfile, rangers = nextRangers, zords = nextZords) to rankDef.title
         }
     }
@@ -2367,6 +2413,18 @@ class OfflineGameRepository(
                         it.copy(unlocked = true, level = 1L, stars = 1L, prestigeLevel = 0L)
                     }
                     unlockedRangerTitle = GameCatalog.getRanger(rankDef.unlockRangerId)?.title ?: rankDef.unlockRangerId
+                }
+            }
+            if (!rankDef.unlockZordId.isNullOrBlank()) {
+                val alreadyUnlocked = nextZords.find { it.zordId == rankDef.unlockZordId }?.unlocked == true
+                if (!alreadyUnlocked) {
+                    nextZords = updateOrAddZord(nextZords, rankDef.unlockZordId) {
+                        it.copy(
+                            unlocked = true,
+                            level = max(it.level, 1L),
+                            stars = max(it.stars, 1L),
+                        )
+                    }
                 }
             }
         }
@@ -3495,6 +3553,7 @@ class OfflineGameRepository(
         colorGems = colorGems,
         activeZordId = activeZordId,
         activeCombinedZordId = activeCombinedZordId,
+        multiZordIds = multiZordIds,
         clanId = "",
         completedMissions = completedMissions,
         missionStars = missionStars,
@@ -3505,6 +3564,7 @@ class OfflineGameRepository(
         claimedDailyMissionIds = claimedDailyMissionIds,
         equippedTitleId = equippedTitleId,
         equippedPlateId = equippedPlateId,
+        equippedInsigniaId = equippedInsigniaId,
         favoriteRangerId = favoriteRangerId,
         unlockedCosmeticIds = unlockedCosmeticIds,
         equippedZordCosmeticId = equippedZordCosmeticId,

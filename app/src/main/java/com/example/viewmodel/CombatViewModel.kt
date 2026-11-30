@@ -108,6 +108,12 @@ import com.example.model.SpecialOpsMissionDef
 import com.example.model.ZordNineStatCatalog
 import com.example.model.ZordPassiveBonus
 import com.example.model.ZordSynergyCatalog
+import com.example.model.MultiZordComboDef
+import com.example.model.MultiZordTeamBonus
+import com.example.model.ZordDeploymentPolicy
+import com.example.model.ZordFusionCatalog
+import com.example.model.ZordFusionSpec
+import com.example.model.ZordTeamBonusEngine
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerCrimson
@@ -142,6 +148,10 @@ class CombatViewModel : ViewModel() {
     private var activeBattleConfig: BattleLaunchConfig? = null
     private var activeZordId: String = "zord_dino_megazord"
     private var activeCombinedZordId: String = ""
+    private var activeMultiZordIds: List<String> = emptyList()
+    private var activeEnforceStoryZord: Boolean = false
+    private var activeTrialZordLevel: Long = 12L
+    private var activeStoryZordFormId: String? = null
     private var activeOwnedZord: OwnedZord? = null
     private var activeOwnedZords: List<OwnedZord> = emptyList()
     private var activeDeployedZordDef: ZordDef? = null
@@ -562,29 +572,48 @@ class CombatViewModel : ViewModel() {
         // Hard / Expert / Nightmare apply Hybrid Non-Player-Scaled enemy stats & formations.
         val resolvedMission = StoryDifficultyEngine.buildMissionForDifficulty(mission, difficulty)
         val actMission = EarthPrimeCampaignCatalog.missionById(mission.id)
-        val enforceTrialRanger = resolvedMission.forcedTrialRangerId != null &&
+        val forcedRangerList = resolvedMission.forcedTrialRangerIds.ifEmpty {
+            listOfNotNull(resolvedMission.forcedTrialRangerId)
+        }
+        val enforceTrialRanger = forcedRangerList.isNotEmpty() &&
             (actMission == null || EarthPrimeCampaignCatalog.requiresForcedTrialRanger(profile, actMission))
-        val enforceStoryZord = resolvedMission.forcedStoryZordId != null &&
+        val forcedZordList = resolvedMission.forcedStoryZordIds.ifEmpty {
+            listOfNotNull(resolvedMission.forcedStoryZordId)
+        }
+        val enforceStoryZord = forcedZordList.isNotEmpty() &&
             (actMission == null || EarthPrimeCampaignCatalog.requiresForcedStoryZord(profile, actMission))
 
         activeBattleConfig = BattleLaunchConfig.Mission(resolvedMission, difficulty)
         val cleanSquadIds = if (enforceTrialRanger) {
-            listOf(resolvedMission.forcedTrialRangerId!!)
+            forcedRangerList.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
         } else {
             profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
                 .ifEmpty { listOf("mmpr_red") }
         }
-        val safeZordId = if (enforceStoryZord) {
-            resolvedMission.forcedStoryZordId!!
+        val fallbackSafeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        val deployedZordIds = if (enforceStoryZord) {
+            forcedZordList.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
         } else {
-            AuricConquerorRules.sanitizeActiveZordForFormation(
-                requestedZordId = profile.activeZordId,
-                activeSquadIds = cleanSquadIds,
+            ZordDeploymentPolicy.resolveDeployedZordIds(
+                mission = resolvedMission,
+                profile = profile,
                 ownedZords = ownedZords,
+                fallbackActiveZordId = fallbackSafeZordId,
             )
         }
+        val safeZordId = deployedZordIds.firstOrNull() ?: fallbackSafeZordId
+        val trialLevel = ((actMission?.recommendedLevel ?: 1) + difficulty.ordinal * 3).toLong().coerceAtLeast(1L)
+
         activeZordId = safeZordId
         activeCombinedZordId = if (enforceStoryZord) "" else profile.activeCombinedZordId
+        activeMultiZordIds = deployedZordIds
+        activeEnforceStoryZord = enforceStoryZord
+        activeTrialZordLevel = trialLevel.coerceAtLeast(12L)
+        activeStoryZordFormId = resolvedMission.forcedStoryZordFormId
         activeOwnedZords = ownedZords
         activeOwnedZord = if (enforceStoryZord) null else ownedZords.find { it.zordId == safeZordId }
         rangerPhaseSurviving = null
@@ -598,8 +627,11 @@ class CombatViewModel : ViewModel() {
         val recordKey = PerformanceRatingConfig.storyRecordKey(mission.id, difficulty)
         battleBaselineBestStars = (profile.activityBestStars[recordKey] ?: 0L).toInt()
         battleBaselineBestScore = (profile.activityBestScores[recordKey] ?: 0L).toInt()
+        val featuredUnlockRangerId = actMission?.let {
+            EarthPrimeCampaignCatalog.actById(it.actId)?.completionPackage?.permanentRangerId
+        } ?: EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
         battleHadOwnedFeaturedRangerAtStart = ownedRangers.any {
-            it.rangerId == EarthPrimeCampaignCatalog.DAIRANGER_RED_ID && it.unlocked
+            it.rangerId == featuredUnlockRangerId && it.unlocked
         }
         _completionEvent.value = null
 
@@ -607,10 +639,10 @@ class CombatViewModel : ViewModel() {
         activeEquippedSuits = if (enforceTrialRanger) emptyMap() else profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
         val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
-        val trialLevel = ((actMission?.recommendedLevel ?: 1) + difficulty.ordinal * 3).toLong().coerceAtLeast(1L)
         val squadRangers = cleanSquadIds
             .map { id ->
-                val owned = if (enforceTrialRanger && id == resolvedMission.forcedTrialRangerId) {
+                val isForcedTrialUnit = enforceTrialRanger && id in forcedRangerList
+                val owned = if (isForcedTrialUnit) {
                     OwnedRanger(
                         rangerId = id,
                         unlocked = true,
@@ -629,30 +661,21 @@ class CombatViewModel : ViewModel() {
                     synergy = synergy,
                     suitFormId = activeEquippedSuits[id],
                     profile = profile,
-                ).copy(isTrialStoryUnit = enforceTrialRanger && id == resolvedMission.forcedTrialRangerId)
+                ).copy(isTrialStoryUnit = isForcedTrialUnit)
             }
 
-        val (activeZord, deployedZordDef, zordPassive) = if (enforceStoryZord) {
-            val trialZord = OwnedZord(
-                zordId = safeZordId,
-                unlocked = true,
-                level = trialLevel.coerceAtLeast(12L),
-                stars = 1L,
-                selectedFormId = resolvedMission.forcedStoryZordFormId ?: "dragon",
-            )
-            val zDef = GameCatalog.getZord(safeZordId) ?: GameCatalog.zords.first()
-            val passive = ZordSynergyCatalog.evaluatePassive(zDef, cleanSquadIds)
-            val unit = buildZordUnit(safeZordId, trialZord, isAlly = true, passive = passive)
-                .copy(isTrialStoryUnit = true)
-            Triple(unit, zDef, passive)
-        } else {
-            buildActiveZordDeployment(
-                zordId = safeZordId,
-                combinedZordId = profile.activeCombinedZordId,
-                ownedZords = ownedZords,
-                squadIds = cleanSquadIds,
-            )
-        }
+        val zordBundle = buildMultiOrSingleZordDeployment(
+            deployedIds = deployedZordIds,
+            enforceStoryZords = enforceStoryZord,
+            trialLevel = activeTrialZordLevel,
+            forcedFormId = resolvedMission.forcedStoryZordFormId,
+            combinedZordId = activeCombinedZordId,
+            ownedZords = ownedZords,
+            squadIds = cleanSquadIds,
+        )
+        val activeZord = zordBundle.units.first()
+        val deployedZordDef = zordBundle.primaryDef
+        val zordPassive = zordBundle.primaryPassive
         activeDeployedZordDef = deployedZordDef
 
         val protectedAllyUnit = resolvedMission.protectedAlly?.let { pa ->
@@ -685,22 +708,27 @@ class CombatViewModel : ViewModel() {
             )
             battleTotalEnemyMaxHp = giantUnit.maxHp
             val initialHazard = ZordArenaHazardCatalog.activeHazardForTurn(difficulty, 1)
-            val profileNote = if (activeZord.isMegazord) {
+            val isMultiZord = zordBundle.units.size > 1
+            val deployedNames = zordBundle.units.joinToString(" + ") { it.name }
+            val profileNote = if (isMultiZord) {
+                "${zordBundle.units.size}-Zord Squadron • ${zordBundle.teamBonus.title.ifBlank { "Multi-Zord Sync" }}"
+            } else if (activeZord.isMegazord) {
                 "Megazord 120 EN • 4 Moves (Quick/Heavy/Guard)"
             } else {
                 "Zord 80 EN • 3 Moves (${activeZord.allowedClassifications.joinToString("/") { it.shortLabel }})"
             }
             val trialTag = if (enforceStoryZord) " [STORY TRIAL SUMMON]" else ""
-            val zordLog = if (zordPassive.isAnyActive) {
-                "ZORD DEPLOYED!$diffTag$trialTag ${activeZord.name} ($profileNote • ${zordPassive.title}) engages ${boss.name}!"
+            val zordLog = if (zordPassive.isAnyActive && !isMultiZord) {
+                "ZORD DEPLOYED!$diffTag$trialTag $deployedNames ($profileNote • ${zordPassive.title}) engages ${boss.name}!"
             } else {
-                "ZORD DEPLOYED!$diffTag$trialTag ${activeZord.name} ($profileNote) engages ${boss.name}!"
+                "ZORD DEPLOYED!$diffTag$trialTag $deployedNames ($profileNote) engages ${boss.name}!"
             }
             _battleState.value = BattleState(
                 mode = BattleMode.MISSION,
                 title = "${resolvedMission.title}$diffTag",
                 inZordPhase = true,
-                allies = listOf(activeZord),
+                isMultiZordBattle = isMultiZord,
+                allies = zordBundle.units,
                 enemies = listOf(giantUnit),
                 activeCombo = activeCombo,
                 activePassives = synergy.activePassives,
@@ -712,6 +740,8 @@ class CombatViewModel : ViewModel() {
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 activeArenaHazard = initialHazard,
                 protectedAlly = protectedAllyUnit,
+                multiZordTeamBonusSummary = zordBundle.teamBonus.summary,
+                multiZordComboDef = zordBundle.teamBonus.combinationAttack,
                 combatLog = listOf(zordLog),
             )
         } else {
@@ -740,6 +770,7 @@ class CombatViewModel : ViewModel() {
                 mode = BattleMode.MISSION,
                 title = "${resolvedMission.title}$diffTag",
                 inZordPhase = false,
+                isMultiZordBattle = zordBundle.units.size > 1,
                 allies = squadRangers,
                 enemies = enemyUnits,
                 activeCombo = activeCombo,
@@ -753,6 +784,8 @@ class CombatViewModel : ViewModel() {
                 storyDifficulty = difficulty,
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 protectedAlly = protectedAllyUnit,
+                multiZordTeamBonusSummary = zordBundle.teamBonus.summary,
+                multiZordComboDef = zordBundle.teamBonus.combinationAttack,
                 combatLog = listOf("IT'S MORPHIN TIME!$diffTag$trialNote ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote$protectNote"),
             )
         }
@@ -1236,7 +1269,9 @@ class CombatViewModel : ViewModel() {
         val state = _battleState.value ?: return false
         if (!state.isPlayerTurn || state.isAnimating || state.result != null) return false
         if (state.inZordPhase) {
-            val zordName = state.allies.firstOrNull()?.name ?: "Megazord"
+            val activeZord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                ?: state.allies.firstOrNull { it.isAlive }
+            val zordName = activeZord?.name ?: "Megazord"
             _battleState.value = state.copy(
                 combatLog = listOf("TIME EXPIRED! $zordName executes default Physical Strike!") + state.combatLog,
             )
@@ -2543,8 +2578,11 @@ class CombatViewModel : ViewModel() {
         val targetIdx = resolveTargetIndex(enemies, state.selectedTargetIndex)
         val boss = enemies.getOrNull(targetIdx) ?: return
 
-        val repairedComponents = zordUnit.battleComponents.map { comp ->
-            comp.copy(integrity = (comp.integrity + 28).coerceAtMost(100))
+        val repairedAllies = state.allies.map { zUnit ->
+            val repairedComponents = zUnit.battleComponents.map { comp ->
+                comp.copy(integrity = (comp.integrity + 28).coerceAtMost(100))
+            }
+            zUnit.copy(battleComponents = repairedComponents)
         }
         val isOrbitalRelay = "plasma" in hazard.id
         val relayDamage = if (isOrbitalRelay) max(65, (boss.maxHp * 0.08f).roundToInt()) else 0
@@ -2562,7 +2600,7 @@ class CombatViewModel : ViewModel() {
             "COOLANT PYLON ACTIVATED! Restored battle component integrity (+28%) & rattled ${boss.name} (+$staggerBonus Stagger)!"
         }
         _battleState.value = state.copy(
-            allies = listOf(zordUnit.copy(battleComponents = repairedComponents)) + state.allies.drop(1),
+            allies = repairedAllies,
             enemies = enemies,
             hazardInteractiveUsedThisTurn = true,
             combatLog = listOf(logMsg) + state.combatLog,
@@ -2570,11 +2608,256 @@ class CombatViewModel : ViewModel() {
     }
 
     /**
+     * Switches the active deployed Zord during a Multi-Zord battle.
+     */
+    fun selectActiveZordAlly(index: Int) {
+        val state = _battleState.value ?: return
+        if (!state.inZordPhase || !state.isPlayerTurn || state.isAnimating || state.result != null) return
+        if (index in state.allies.indices && state.allies[index].isAlive) {
+            _battleState.value = state.copy(activeAllyIndex = index)
+        }
+    }
+
+    /**
+     * Combines compatible deployed Zords (strictly <= 3 components; 5-component Megazords excluded)
+     * when the Zord Fusion Meter reaches 100%.
+     */
+    fun triggerZordFusion() {
+        val state = _battleState.value ?: return
+        if (!state.inZordPhase || !state.isPlayerTurn || state.isAnimating || state.result != null) return
+        if (state.fusedCombinationId != null || state.zordFusionMeter < ZordFusionCatalog.MAX_FUSION_METER) return
+        val spec = ZordFusionCatalog.findAvailableFusion(state.allies) ?: return
+
+        val componentsToFuse = state.allies.filter { it.isAlive && it.id in spec.componentZordIds }
+        if (componentsToFuse.size < 2 || componentsToFuse.size > ZordFusionCatalog.MAX_FUSION_COMPONENTS) return
+        val remainingAllies = state.allies.filterNot { it.id in spec.componentZordIds }
+
+        viewModelScope.launch {
+            val avgHpRatio = componentsToFuse
+                .map { it.hp.toFloat() / it.maxHp.coerceAtLeast(1).toFloat() }
+                .average()
+                .toFloat()
+                .coerceIn(0.15f, 1.0f)
+            val combinedMaxHp = (componentsToFuse.sumOf { it.maxHp } * spec.multiplierHp).roundToInt().coerceAtLeast(500)
+            val combinedHp = (combinedMaxHp * avgHpRatio).roundToInt().coerceIn(1, combinedMaxHp)
+            val combinedAtk = (componentsToFuse.maxOf { it.atk } * spec.multiplierAtk).roundToInt()
+            val combinedDef = (componentsToFuse.maxOf { it.def } * spec.multiplierDef).roundToInt()
+            val combinedRangedAtk = (componentsToFuse.maxOf { it.rangedAtk } * spec.multiplierAtk).roundToInt()
+            val combinedRangedDef = (componentsToFuse.maxOf { it.rangedDef } * spec.multiplierDef).roundToInt()
+            val combinedSpecialAtk = (componentsToFuse.maxOf { it.specialAtk } * spec.multiplierAtk).roundToInt()
+            val combinedSpecialDef = (componentsToFuse.maxOf { it.specialDef } * spec.multiplierDef).roundToInt()
+            val combinedSpd = componentsToFuse.maxOf { it.spd } + spec.speedBonus
+            val combinedProfile = ZordCombatReworkCatalog.profileFor(spec.visualUnitId)
+            val pooledEp = (componentsToFuse.sumOf { it.ep } + 25).coerceIn(0, combinedProfile.maxEnergy)
+            val bonusShield = (combinedMaxHp * 0.16f).roundToInt()
+
+            val fusedUnit = CombatUnit(
+                id = spec.visualUnitId,
+                name = spec.displayName,
+                isAlly = true,
+                isZord = true,
+                isGiant = true,
+                hp = combinedHp,
+                maxHp = combinedMaxHp,
+                ep = pooledEp,
+                maxEp = combinedProfile.maxEnergy,
+                atk = combinedAtk,
+                def = combinedDef,
+                spd = combinedSpd,
+                accuracy = componentsToFuse.maxOf { it.accuracy },
+                rangedAtk = combinedRangedAtk,
+                rangedDef = combinedRangedDef,
+                specialAtk = combinedSpecialAtk,
+                specialDef = combinedSpecialDef,
+                primaryColor = spec.primaryColor,
+                accentColor = spec.accentColor,
+                season = componentsToFuse.first().season,
+                zordFinisherBonusPct = componentsToFuse.maxOf { it.zordFinisherBonusPct } + 0.15f,
+                zordPassiveChargePerTurn = componentsToFuse.maxOf { it.zordPassiveChargePerTurn } + 6,
+                archetypeProfile = ArchetypeCatalog.profileForZord(spec.visualUnitId),
+                isMegazord = true,
+                zordMoves = combinedProfile.moves,
+                allowedClassifications = combinedProfile.availableClassifications,
+                battleComponents = ZordComponentCatalog.freshBattleComponents(spec.visualUnitId),
+                barrierShieldHp = componentsToFuse.sumOf { it.barrierShieldHp } + bonusShield,
+            )
+
+            battleModeChangeUsed = true
+            val nextAllies = listOf(fusedUnit) + remainingAllies
+            val logMsg = "ZORD FUSION ENGAGED! ${componentsToFuse.joinToString(" + ") { it.name }} combined into ${spec.displayName}!"
+            _battleState.value = state.copy(
+                allies = nextAllies,
+                activeAllyIndex = 0,
+                zordFusionMeter = 0,
+                fusedComponentZords = componentsToFuse,
+                fusedCombinationId = spec.fusionId,
+                isAnimating = true,
+                combatLog = listOf(logMsg) + state.combatLog,
+                activeVfx = CombatVfxState(
+                    id = ++vfxCounter,
+                    kind = VfxKind.MODE_CHANGE,
+                    attackerId = fusedUnit.id,
+                    targetIds = listOf(fusedUnit.id),
+                    primaryColor = spec.primaryColor,
+                    secondaryColor = spec.accentColor,
+                    bannerTitle = "ZORD FUSION: ${spec.displayName.uppercase()}!",
+                    abilityName = spec.displayName,
+                    vfxEffectId = "vfx_summon_power_activation",
+                    archetype = fusedUnit.archetypeProfile.primary,
+                    isZordSummon = true,
+                ),
+            )
+            delay(1150L)
+            val refreshed = _battleState.value ?: return@launch
+            _battleState.value = refreshed.copy(
+                isAnimating = false,
+                activeVfx = null,
+                isPlayerTurn = true,
+            )
+        }
+    }
+
+    /**
+     * Separates an active fused Zord back into its individual component Zords during combat,
+     * applying representative proportional damage sustained while fused.
+     */
+    fun separateFusedZord(onDefeatSeparation: Boolean = false) {
+        val state = _battleState.value ?: return
+        if (!state.inZordPhase || state.fusedCombinationId == null || state.fusedComponentZords.isEmpty()) return
+        val fusedUnit = state.allies.firstOrNull() ?: return
+        val sep = ZordFusionCatalog.separateWithRepresentativeDamage(
+            fusedUnit = fusedUnit,
+            preservedComponents = state.fusedComponentZords,
+            onDefeatSeparation = onDefeatSeparation,
+        )
+        val restoredAllies = sep.restoredComponents + state.allies.drop(1)
+        val compSummary = sep.restoredComponents.joinToString(", ") { "${it.name} (${it.hp}/${it.maxHp} HP)" }
+        val logMsg = if (onDefeatSeparation) {
+            "FUSION OVERLOAD! ${fusedUnit.name} forced to separate -> $compSummary!"
+        } else {
+            "ZORD SEPARATION! ${fusedUnit.name} split back into $compSummary!"
+        }
+        _battleState.value = state.copy(
+            allies = restoredAllies,
+            activeAllyIndex = 0,
+            zordFusionMeter = 0,
+            fusedComponentZords = emptyList(),
+            fusedCombinationId = null,
+            combatLog = listOf(logMsg) + state.combatLog,
+        )
+    }
+
+    /**
+     * Executes the Multi-Zord Team Combination Attack when 2+ compatible Zords (or a fused Zord)
+     * are deployed and the active Zord has at least 25 Energy.
+     */
+    fun performMultiZordCombo() {
+        val state = _battleState.value ?: return
+        if (!state.inZordPhase || !state.isPlayerTurn || state.isAnimating || state.result != null) return
+        val combo = state.multiZordComboDef ?: return
+        val aliveZords = state.allies.filter { it.isAlive }
+        if (aliveZords.size < 2 && state.fusedCombinationId == null) return
+        val activeIdx = state.activeAllyIndex.takeIf { it in state.allies.indices && state.allies[it].isAlive }
+            ?: state.allies.indexOfFirst { it.isAlive }.coerceAtLeast(0)
+        val activeZord = state.allies.getOrNull(activeIdx) ?: return
+        val energyCost = 25
+        if (activeZord.ep < energyCost) return
+
+        battleUnitedAttacksUsed += 1
+        battleTotalPlayerActions += 1
+        battleTacticalActionsUsed += 1
+        battleConsecutiveHealOrGuardTurns = 0
+
+        viewModelScope.launch {
+            val enemies = state.enemies.toMutableList()
+            val targetIdx = resolveTargetIndex(enemies, state.selectedTargetIndex)
+            val boss = enemies.getOrNull(targetIdx) ?: return@launch
+
+            val avgSpecialAtk = aliveZords.map { it.specialAtk }.average().toInt().coerceAtLeast(activeZord.specialAtk)
+            val peakStats = activeZord.nineStats.copy(specialAttack = avgSpecialAtk)
+            val dmg = DamageFormulaEngine.calculateDamage(
+                category = DamageCategory.SPECIAL_GRID,
+                attackerStats = peakStats,
+                defenderStats = boss.nineStats,
+                skillMultiplier = combo.multiplier,
+                additiveOffenseDeltaPct = 0.14f,
+                additiveDefenseDeltaPct = if (combo.breaksGuard) -0.32f else 0f,
+                additiveDamageDeltaPct = if (boss.isStaggered) 0.25f else 0f,
+                isCrit = true,
+            ).coerceAtLeast(180)
+
+            var nextBossStatuses = StatusEffectEngine.wakeFromDamage(boss.statuses)
+            if (combo.inflictsBurn) {
+                nextBossStatuses = StatusEffectEngine.applyStatus(nextBossStatuses, StatusEffectType.BURN, 2)
+                battleStatusAppliedCount += 1
+            }
+            if (combo.breaksGuard) {
+                nextBossStatuses = StatusEffectEngine.applyStatus(nextBossStatuses, StatusEffectType.ARMOR_BREAK, 2)
+                battleStatusAppliedCount += 1
+            }
+            val nextStagger = if (boss.isStaggered) 0 else (boss.staggerMeter + 34).coerceAtMost(boss.maxStagger)
+            val triggersStagger = !boss.isStaggered && nextStagger >= boss.maxStagger
+            enemies[targetIdx] = applyDamageWithBarrier(boss, dmg).copy(
+                statuses = nextBossStatuses,
+                staggerMeter = nextStagger,
+                isStaggered = triggersStagger,
+            )
+
+            val updatedAllies = state.allies.mapIndexed { idx, zUnit ->
+                if (!zUnit.isAlive) {
+                    zUnit
+                } else {
+                    val heal = (zUnit.maxHp * combo.healSquadPct).roundToInt()
+                    val shield = (zUnit.maxHp * combo.shieldSquadPct).roundToInt()
+                    val nextEp = if (idx == activeIdx) (zUnit.ep - energyCost).coerceAtLeast(0) else zUnit.ep
+                    zUnit.copy(
+                        hp = min(zUnit.maxHp, zUnit.hp + heal),
+                        ep = nextEp,
+                        barrierShieldHp = (zUnit.barrierShieldHp + shield).coerceAtMost((zUnit.maxHp * 0.50f).roundToInt()),
+                    )
+                }
+            }
+            val nextFusion = if (state.fusedCombinationId == null && ZordFusionCatalog.findAvailableFusion(updatedAllies) != null) {
+                (state.zordFusionMeter + ZordFusionCatalog.METER_ON_ACTION).coerceAtMost(ZordFusionCatalog.MAX_FUSION_METER)
+            } else {
+                state.zordFusionMeter
+            }
+
+            _battleState.value = state.copy(
+                allies = updatedAllies,
+                enemies = enemies,
+                zordFusionMeter = nextFusion,
+                raidDamageTotal = state.raidDamageTotal + dmg,
+                isAnimating = true,
+                arenaDestructionLevel = (state.arenaDestructionLevel + 1).coerceAtMost(3),
+                combatLog = listOf("MULTI-ZORD COMBO! ${combo.name} dealt $dmg DMG (+Squad Shield & Heal)!") + state.combatLog,
+                activeVfx = CombatVfxState(
+                    id = ++vfxCounter,
+                    kind = VfxKind.ZORD_FINISHER,
+                    attackerId = activeZord.id,
+                    targetIds = listOf(boss.id),
+                    primaryColor = combo.primaryColor,
+                    secondaryColor = combo.secondaryColor,
+                    bannerTitle = "MULTI-ZORD COMBO: ${combo.name.uppercase()}",
+                    abilityName = combo.name,
+                    damageNumbers = mapOf(boss.id to dmg),
+                    isCrit = true,
+                    isMegazordAttack = true,
+                ),
+            )
+            delay(1650L)
+            advanceAfterPlayerAction()
+        }
+    }
+
+    /**
      * Legacy entry point preserved for timeout/auto-battle callers, forwarding cleanly to [performZordAction].
      */
     fun performZordAttack(attackType: ZordAttackType) {
         val state = _battleState.value ?: return
-        val zordUnit = state.allies.firstOrNull() ?: return
+        val activeIdx = state.activeAllyIndex.takeIf { it in state.allies.indices && state.allies[it].isAlive }
+            ?: state.allies.indexOfFirst { it.isAlive }.coerceAtLeast(0)
+        val zordUnit = state.allies.getOrNull(activeIdx) ?: return
         val actionKey = if (zordUnit.isMegazord) {
             when (attackType) {
                 ZordAttackType.PHYSICAL_STRIKE -> "physical"
@@ -2600,7 +2883,9 @@ class CombatViewModel : ViewModel() {
     fun performZordAction(actionKey: String) {
         val state = _battleState.value ?: return
         if (!state.isPlayerTurn || state.isAnimating || state.result != null || !state.inZordPhase) return
-        val zordUnit = state.allies.firstOrNull() ?: return
+        val activeIdx = state.activeAllyIndex.takeIf { it in state.allies.indices && state.allies[it].isAlive }
+            ?: state.allies.indexOfFirst { it.isAlive }.coerceAtLeast(0)
+        val zordUnit = state.allies.getOrNull(activeIdx) ?: return
         if (zordUnit.statuses.any { it.type == StatusEffectType.STUN || it.type == StatusEffectType.SLEEP }) return
         val profile = ZordCombatReworkCatalog.profileFor(zordUnit.id, zordUnit.zordFormId)
         val moveDef = zordUnit.zordMoves.find { it.actionKey == actionKey }
@@ -2808,9 +3093,21 @@ class CombatViewModel : ViewModel() {
                 else -> ZordAttackType.PHYSICAL_STRIKE
             }
 
+            val updatedAllies = state.allies.toMutableList()
+            updatedAllies[activeIdx] = updatedZord
+            val nextFusionMeter = if (state.isMultiZordBattle &&
+                state.fusedCombinationId == null &&
+                ZordFusionCatalog.findAvailableFusion(updatedAllies) != null
+            ) {
+                (state.zordFusionMeter + ZordFusionCatalog.METER_ON_ACTION).coerceAtMost(ZordFusionCatalog.MAX_FUSION_METER)
+            } else {
+                state.zordFusionMeter
+            }
+
             _battleState.value = state.copy(
-                allies = listOf(updatedZord),
+                allies = updatedAllies,
                 enemies = enemies,
+                zordFusionMeter = nextFusionMeter,
                 raidDamageTotal = state.raidDamageTotal + finalDmg,
                 isAnimating = true,
                 lastZordAttackType = legacyAttackType,
@@ -2928,20 +3225,30 @@ class CombatViewModel : ViewModel() {
                 rangerPhaseAvgHp = if (state.allies.isNotEmpty()) {
                     state.allies.map { it.hp.toFloat() / it.maxHp.coerceAtLeast(1) }.average().toFloat()
                 } else 1f
-                val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
-                    zordId = activeZordId,
+                val deployedIds = activeMultiZordIds.ifEmpty { listOf(activeZordId) }
+                val zordBundle = buildMultiOrSingleZordDeployment(
+                    deployedIds = deployedIds,
+                    enforceStoryZords = activeEnforceStoryZord,
+                    trialLevel = activeTrialZordLevel,
+                    forcedFormId = activeStoryZordFormId,
                     combinedZordId = activeCombinedZordId,
                     ownedZords = activeOwnedZords,
                     squadIds = activeSquadIds,
                 )
+                val activeZord = zordBundle.units.first()
+                val deployedZordDef = zordBundle.primaryDef
+                val zordPassive = zordBundle.primaryPassive
                 activeDeployedZordDef = deployedZordDef
                 pendingEnemyZordMove = null
                 lastEnemyZordMoveId = null
                 val boss = pendingGiantBoss
                 val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
+                val isMultiZord = zordBundle.units.size > 1
+                val deployedLabel = zordBundle.units.joinToString(" + ") { it.name }
                 _battleState.value = state.copy(
                     inZordPhase = true,
-                    allies = listOf(activeZord),
+                    isMultiZordBattle = isMultiZord,
+                    allies = zordBundle.units,
                     enemies = listOf(
                         buildEnemyUnit(
                             enemy = boss,
@@ -2962,7 +3269,9 @@ class CombatViewModel : ViewModel() {
                     lastZordClash = null,
                     activeArenaHazard = ZordArenaHazardCatalog.activeHazardForTurn(state.storyDifficulty, state.turnNumber),
                     hazardInteractiveUsedThisTurn = false,
-                    combatLog = listOf("GIANT MONSTER ALERT! Summoning ${activeZord.name} (${zordPassive.title})!") + state.combatLog,
+                    multiZordTeamBonusSummary = zordBundle.teamBonus.summary,
+                    multiZordComboDef = zordBundle.teamBonus.combinationAttack,
+                    combatLog = listOf("GIANT MONSTER ALERT! Summoning $deployedLabel (${zordBundle.teamBonus.title.ifBlank { zordPassive.title }})!") + state.combatLog,
                 )
                 return
             }
@@ -3051,7 +3360,7 @@ class CombatViewModel : ViewModel() {
         }
 
         val nextAliveAlly = ((state.activeAllyIndex + 1) until state.allies.size).firstOrNull { state.allies[it].isAlive }
-        if (!state.inZordPhase && nextAliveAlly != null) {
+        if (nextAliveAlly != null) {
             beginTurnForAlly(nextAliveAlly)
         } else {
             _battleState.value = state.copy(isPlayerTurn = false, isAnimating = false, activeVfx = null)
@@ -3319,6 +3628,42 @@ class CombatViewModel : ViewModel() {
             }
 
             allies[targetIdx] = updatedTarget
+            var nextFusionComps = current.fusedComponentZords
+            var nextFusionId = current.fusedCombinationId
+            var nextFusionMeter = if (current.inZordPhase &&
+                current.isMultiZordBattle &&
+                current.fusedCombinationId == null &&
+                enemyHit &&
+                finalDmg > 0 &&
+                ZordFusionCatalog.findAvailableFusion(allies) != null
+            ) {
+                (current.zordFusionMeter + ZordFusionCatalog.METER_ON_DAMAGE_TAKEN).coerceAtMost(ZordFusionCatalog.MAX_FUSION_METER)
+            } else {
+                current.zordFusionMeter
+            }
+            var fusionSeparationLog: String? = null
+            if (current.inZordPhase &&
+                current.fusedCombinationId != null &&
+                current.fusedComponentZords.isNotEmpty() &&
+                targetIdx == 0 &&
+                !updatedTarget.isAlive
+            ) {
+                val sep = ZordFusionCatalog.separateWithRepresentativeDamage(
+                    fusedUnit = updatedTarget,
+                    preservedComponents = current.fusedComponentZords,
+                    onDefeatSeparation = true,
+                )
+                val tail = allies.drop(1)
+                allies.clear()
+                allies.addAll(sep.restoredComponents)
+                allies.addAll(tail)
+                nextFusionComps = emptyList()
+                nextFusionId = null
+                nextFusionMeter = 0
+                val compSummary = sep.restoredComponents.joinToString(", ") { "${it.name} (${it.hp}/${it.maxHp} HP)" }
+                fusionSeparationLog = "FUSION SHATTERED! ${target.name} separated into $compSummary!"
+            }
+
             val matchupTag = matchup.takeIf { it.verdict != MatchupVerdict.NEUTRAL }?.let {
                 " [${it.verdict.compactSymbol}]"
             }.orEmpty()
@@ -3329,13 +3674,17 @@ class CombatViewModel : ViewModel() {
             } else {
                 "${enemy.name} attacked ${target.name} for $finalDmg DMG${if (isEnemyCrit) " (CRIT!)" else ""}!$matchupTag"
             }
+            val addedLogs = listOfNotNull(fusionSeparationLog, enemyLog)
             current = current.copy(
                 allies = allies.toList(),
                 enemies = enemies.toList(),
+                zordFusionMeter = nextFusionMeter,
+                fusedComponentZords = nextFusionComps,
+                fusedCombinationId = nextFusionId,
                 isAnimating = true,
                 lastMatchup = matchup,
                 arenaDestructionLevel = if (current.inZordPhase) (current.arenaDestructionLevel + 1).coerceAtMost(3) else current.arenaDestructionLevel,
-                combatLog = listOf(enemyLog) + current.combatLog,
+                combatLog = addedLogs + current.combatLog,
                 activeVfx = CombatVfxState(
                     id = ++vfxCounter,
                     kind = VfxKind.ENEMY_STRIKE,
@@ -3433,6 +3782,15 @@ class CombatViewModel : ViewModel() {
         } else {
             null
         }
+        val nextTurnFusionMeter = if (postEnemy.inZordPhase &&
+            postEnemy.isMultiZordBattle &&
+            postEnemy.fusedCombinationId == null &&
+            ZordFusionCatalog.findAvailableFusion(updatedAllies) != null
+        ) {
+            (postEnemy.zordFusionMeter + ZordFusionCatalog.METER_ON_TURN_START).coerceAtMost(ZordFusionCatalog.MAX_FUSION_METER)
+        } else {
+            postEnemy.zordFusionMeter
+        }
 
         _battleState.value = postEnemy.copy(
             allies = updatedAllies,
@@ -3441,6 +3799,7 @@ class CombatViewModel : ViewModel() {
             selectedTargetIndex = resolveTargetIndex(postEnemy.enemies, postEnemy.selectedTargetIndex),
             selectedAllyTargetIndex = resolveTargetIndex(updatedAllies, postEnemy.selectedAllyTargetIndex),
             activeCombo = refreshedCombo,
+            zordFusionMeter = nextTurnFusionMeter,
             isPlayerTurn = true,
             isAnimating = false,
             activeVfx = null,
@@ -3463,7 +3822,7 @@ class CombatViewModel : ViewModel() {
         equippedSuits: Map<String, String> = activeEquippedSuits,
     ): VictoryPresentationSpec {
         val cleanIds = participatingIds.distinct().ifEmpty { listOf("mmpr_red") }
-        val defs = cleanIds.mapNotNull { GameCatalog.getRanger(it) }
+        val defs = cleanIds.mapNotNull { GameCatalog.getRangerOrStoryTemplate(it) }
         val names = defs.map { it.name }
         val bySeason = defs.groupBy { it.season }
         val dominantEntry = bySeason.maxByOrNull { it.value.size }
@@ -3601,7 +3960,12 @@ class CombatViewModel : ViewModel() {
                     val starsEarned = breakdown.stars
                     val mult = PerformanceRatingConfig.storyRewardMultiplierForStars(starsEarned)
                     val isNewRecord = starsEarned > battleBaselineBestStars || breakdown.totalScore > battleBaselineBestScore
-                    val isActFinale = m.id == EarthPrimeCampaignCatalog.ACT_1_M9
+                    val actMissionDef = EarthPrimeCampaignCatalog.missionById(m.id)
+                    val isActFinale = actMissionDef?.isActFinale == true
+                    val completedActDef = actMissionDef?.let { EarthPrimeCampaignCatalog.actById(it.actId) }
+                    val actTitleLabel = completedActDef?.actNumeral ?: "ACT I"
+                    val featuredRangerUnlockId = completedActDef?.completionPackage?.permanentRangerId
+                        ?: EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
                     val gemRewardText = if (m.rewardGemColor != null && m.rewardGemTier != null && m.rewardGemAmount > 0) {
                         val lowerTier = when (m.rewardGemTier) {
                             GemTier.SMALL -> null
@@ -3618,7 +3982,7 @@ class CombatViewModel : ViewModel() {
                     BattleResultSummary(
                         victory = true,
                         mode = BattleMode.MISSION,
-                        title = if (isActFinale) "ACT I COMPLETED!" else "MISSION COMPLETE!",
+                        title = if (isActFinale) "$actTitleLabel COMPLETED!" else "MISSION COMPLETE!",
                         subtitle = m.title,
                         coinsEarned = (m.rewardCoins * mult).roundToInt(),
                         crystalsEarned = m.rewardCrystals,
@@ -3653,7 +4017,7 @@ class CombatViewModel : ViewModel() {
                         isEarthPrimeActMission = isActMission,
                         actFinaleCompleted = isActFinale,
                         newlyUnlockedRangerId = if (isActFinale && !battleHadOwnedFeaturedRangerAtStart) {
-                            EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
+                            featuredRangerUnlockId
                         } else {
                             null
                         },
@@ -4047,6 +4411,100 @@ class CombatViewModel : ViewModel() {
             ultimateEnergy = 0, // Strictly resets at the start of every battle!
             modeChangeCharge = 0,
             isModeChanged = false,
+        )
+    }
+
+    private data class MultiZordDeploymentBundle(
+        val units: List<CombatUnit>,
+        val primaryDef: ZordDef,
+        val primaryPassive: ZordPassiveBonus,
+        val teamBonus: MultiZordTeamBonus,
+    )
+
+    private fun buildMultiOrSingleZordDeployment(
+        deployedIds: List<String>,
+        enforceStoryZords: Boolean,
+        trialLevel: Long,
+        forcedFormId: String?,
+        combinedZordId: String,
+        ownedZords: List<OwnedZord>,
+        squadIds: List<String>,
+    ): MultiZordDeploymentBundle {
+        val cleanIds = deployedIds.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+            .ifEmpty { listOf("zord_dino_megazord") }
+        val teamBonus = ZordTeamBonusEngine.evaluateTeam(cleanIds)
+        if (cleanIds.size == 1) {
+            val zId = cleanIds.first()
+            val (unit, def, passive) = if (enforceStoryZords) {
+                val defaultForm = forcedFormId ?: if (zId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) "dragon" else "megazord"
+                val trialZord = OwnedZord(
+                    zordId = zId,
+                    unlocked = true,
+                    level = trialLevel.coerceAtLeast(12L),
+                    stars = 1L,
+                    selectedFormId = defaultForm,
+                )
+                val zDef = GameCatalog.getZord(zId) ?: GameCatalog.zords.first()
+                val pas = ZordSynergyCatalog.evaluatePassive(zDef, squadIds)
+                val built = buildZordUnit(zId, trialZord, isAlly = true, passive = pas).copy(isTrialStoryUnit = true)
+                Triple(built, zDef, pas)
+            } else {
+                buildActiveZordDeployment(
+                    zordId = zId,
+                    combinedZordId = combinedZordId,
+                    ownedZords = ownedZords,
+                    squadIds = squadIds,
+                )
+            }
+            return MultiZordDeploymentBundle(
+                units = listOf(unit),
+                primaryDef = def,
+                primaryPassive = passive,
+                teamBonus = teamBonus,
+            )
+        }
+
+        val units = cleanIds.mapIndexed { idx, zId ->
+            val zDef = GameCatalog.getZord(zId) ?: GameCatalog.zords.first()
+            val pas = ZordSynergyCatalog.evaluatePassive(zDef, squadIds)
+            val owned = if (enforceStoryZords) {
+                val defaultForm = if (idx == 0 && !forcedFormId.isNullOrBlank()) {
+                    forcedFormId
+                } else if (zId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) {
+                    "dragon"
+                } else {
+                    "megazord"
+                }
+                OwnedZord(
+                    zordId = zId,
+                    unlocked = true,
+                    level = trialLevel.coerceAtLeast(12L),
+                    stars = 1L,
+                    selectedFormId = defaultForm,
+                )
+            } else {
+                ownedZords.find { it.zordId == zId }
+            }
+            val rawUnit = buildZordUnit(zId, owned, isAlly = true, passive = pas)
+                .copy(isTrialStoryUnit = enforceStoryZords, gridSlot = idx)
+            rawUnit.copy(
+                atk = (rawUnit.atk * (1f + teamBonus.atkBonusPct)).roundToInt(),
+                def = (rawUnit.def * (1f + teamBonus.defBonusPct)).roundToInt(),
+                rangedAtk = (rawUnit.rangedAtk * (1f + teamBonus.atkBonusPct)).roundToInt(),
+                rangedDef = (rawUnit.rangedDef * (1f + teamBonus.defBonusPct)).roundToInt(),
+                specialAtk = (rawUnit.specialAtk * (1f + teamBonus.atkBonusPct)).roundToInt(),
+                specialDef = (rawUnit.specialDef * (1f + teamBonus.defBonusPct)).roundToInt(),
+                spd = rawUnit.spd + teamBonus.spdBonus,
+                zordPassiveChargePerTurn = rawUnit.zordPassiveChargePerTurn + teamBonus.bonusChargePerTurn,
+            )
+        }
+        val firstDef = GameCatalog.getZord(cleanIds.first()) ?: GameCatalog.zords.first()
+        val firstPassive = ZordSynergyCatalog.evaluatePassive(firstDef, squadIds)
+        return MultiZordDeploymentBundle(
+            units = units,
+            primaryDef = firstDef,
+            primaryPassive = firstPassive,
+            teamBonus = teamBonus,
         )
     }
 

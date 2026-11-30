@@ -59,6 +59,7 @@ import com.example.model.AbilityEffectType
 import com.example.model.AdditiveStatPipeline
 import com.example.model.AttackCategory
 import com.example.model.BattlePassCatalog
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
 import com.example.model.MoveProgressionCatalog
 import com.example.model.PlayerProfile
@@ -145,6 +146,7 @@ fun RangerDetailScreen(
     val owned = data.rangers.find { it.rangerId == def.id }
     val unlocked = owned?.unlocked == true
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
+    val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
     val inSquad = def.id in data.profile.squadIds
     val level = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
     val starPrestige = RangerStarAndPrestigeCatalog.evaluateBonuses(owned)
@@ -403,6 +405,26 @@ fun RangerDetailScreen(
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
                                 Text(
                                     text = "Complete this Ranger's Character Event in the Events tab to unlock at Base Rank (Lv. 1 • 1★).",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = CyberCyan,
+                                )
+                            }
+                        }
+                    } else if (!unlocked && isAct3Reserved) {
+                        Surface(
+                            color = CyberCyan.copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, CyberCyan),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CyberCyan, modifier = Modifier.size(18.dp))
+                                Text(
+                                    text = "Reserved exclusively for Earth Prime Campaign Act III — not earnable from Loot Pods or Season Passes.",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = CyberCyan,
                                 )

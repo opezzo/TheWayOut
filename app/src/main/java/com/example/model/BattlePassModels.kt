@@ -149,6 +149,19 @@ enum class SeasonPassTrackId(
         gemColor = null,
         associatedTowerId = BattleTowerId.ADVANCED,
         xpPerRank = BattlePassCatalog.XP_PER_RANK,
+    ),
+    GALAXY_TOWER(
+        id = "galaxy_tower",
+        title = "Galaxy Stratoforce Tower Pass",
+        shortLabel = "Galaxy Tower",
+        subtitle = "200 Ranks + Prestige • Rank 150 Unlocks Stratoforce Megazord • Rank 200 Unlocks Lost Galaxy Phoenix Ranger",
+        accentColor = CyberCyan,
+        claimPrefix = "GALAXY_TOWER_",
+        capstoneRangerId = "lost_galaxy_phoenix",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.GALAXY_STRATOFORCE,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     );
 
     val isSeasonPass: Boolean
@@ -245,6 +258,7 @@ data class FreePassRankDef(
     val gemTier: GemTier? = null,
     val gemAmount: Int = 0,
     val unlockRangerId: String? = null,
+    val unlockZordId: String? = null,
     val cosmeticId: String? = null,
 )
 
@@ -1039,8 +1053,11 @@ object BattlePassCatalog {
         featuredName: String,
         featuredGemColor: GemColor,
         featuredSuitId: String,
+        rank150UnlockZordId: String? = null,
+        rank150UnlockZordName: String? = null,
     ): List<FreePassRankDef> {
         val isStandard = trackId == SeasonPassTrackId.STANDARD_TOWER
+        val isGalaxy = trackId == SeasonPassTrackId.GALAXY_TOWER
         val accentGem = featuredGemColor
         return (1..MAX_BASE_RANK).map { rank ->
             val xp = rank * XP_PER_RANK
@@ -1054,6 +1071,16 @@ object BattlePassCatalog {
                     morphinCrystals = 300,
                     gridCreds = 200,
                     unlockRangerId = featuredRangerId,
+                )
+                rank == 150 && rank150UnlockZordId != null -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "RANK 150 UNLOCK: ${rank150UnlockZordName ?: "Stratoforce Megazord"}",
+                    subtitle = "Directly unlocks ${rank150UnlockZordName ?: "Stratoforce Megazord"} (Standard & Beast Mode) + 150 Creds",
+                    category = PassRewardCategory.ZORD_SHARDS,
+                    gridCreds = 150,
+                    zordAlloys = 10,
+                    unlockZordId = rank150UnlockZordId,
                 )
                 rank == 150 -> FreePassRankDef(
                     rank = rank,
@@ -1087,7 +1114,11 @@ object BattlePassCatalog {
                     gemAmount = 10,
                 )
                 rank % 10 == 0 -> {
-                    val zordId = if (isStandard) "zord_dino_megazord" else "zord_solaris_titan"
+                    val zordId = when {
+                        isGalaxy -> "zord_stratoforce_megazord"
+                        isStandard -> "zord_dino_megazord"
+                        else -> "zord_solaris_titan"
+                    }
                     FreePassRankDef(
                         rank = rank,
                         requiredXp = xp,
@@ -1168,6 +1199,16 @@ object BattlePassCatalog {
         featuredSuitId = "suit_zeo_gold_sovereign",
     )
 
+    val galaxyTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.GALAXY_TOWER,
+        featuredRangerId = "lost_galaxy_phoenix",
+        featuredName = "Lost Galaxy Phoenix Ranger",
+        featuredGemColor = GemColor.RED,
+        featuredSuitId = "suit_lost_galaxy_green_orion",
+        rank150UnlockZordId = "zord_stratoforce_megazord",
+        rank150UnlockZordName = "Stratoforce Megazord",
+    )
+
     val seasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isSeasonPass }
 
     val colorSeasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isColorSeasonPass }
@@ -1187,6 +1228,7 @@ object BattlePassCatalog {
         SeasonPassTrackId.COLOR_GOLD -> ColorSeasonPassCatalog.aureliaRanks
         SeasonPassTrackId.STANDARD_TOWER -> standardTowerRanks
         SeasonPassTrackId.ADVANCED_TOWER -> advancedTowerRanks
+        SeasonPassTrackId.GALAXY_TOWER -> galaxyTowerRanks
     }
 
     /**
@@ -1601,6 +1643,13 @@ object BattlePassCatalog {
                 100 to "Zeo Shards",
                 150 to "Sovereign",
                 200 to "Gold Zeo Ranger",
+            )
+            SeasonPassTrackId.GALAXY_TOWER -> listOf(
+                25 to "Crystal Cache",
+                50 to "Phoenix Forge",
+                100 to "Phoenix Shards",
+                150 to "Stratoforce Megazord",
+                200 to "Phoenix Ranger",
             )
             else -> ColorSeasonPassCatalog.themeSpec(trackId)?.spotlightLabels ?: emptyList()
         }

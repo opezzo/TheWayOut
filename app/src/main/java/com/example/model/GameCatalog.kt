@@ -21,6 +21,7 @@ enum class RangerSeason(val label: String, val badgeCode: String, val accent: Co
     ZEO("Zeo", "ZEO", MorphinGold),
     TURBO("Power Rangers Turbo", "TURBO", RangerCrimson),
     DAIRANGER("Dairanger", "DAI", RangerCrimson),
+    LOST_GALAXY("Lost Galaxy", "LG", DragonEmerald),
 }
 
 enum class StatusEffectType(
@@ -312,8 +313,12 @@ data class MissionDef(
     val targetTurns: Int = 6,
     val actId: String? = null,
     val forcedTrialRangerId: String? = null,
+    val forcedTrialRangerIds: List<String> = emptyList(),
     val forcedStoryZordId: String? = null,
     val forcedStoryZordFormId: String? = null,
+    val allowMultiZordDeployment: Boolean = false,
+    val strictSingleZordOnly: Boolean = false,
+    val forcedStoryZordIds: List<String> = emptyList(),
 ) {
     val stageCode: String get() = title.substringBefore(":", id).trim()
     val bossName: String get() = giantBoss?.name ?: enemies.lastOrNull()?.name ?: "Command Boss"
@@ -1671,6 +1676,95 @@ object GameCatalog {
             ),
             gemColor = GemColor.GOLD,
         ),
+        RangerDef(
+            id = "in_space_yellow",
+            name = "Yellow Space Ranger",
+            title = "Ashley Hammond • Astro Space Yellow",
+            season = RangerSeason.IN_SPACE,
+            color = Color(0xFFFACC15),
+            visorColor = Color(0xFF0A1424),
+            role = "Starlight Sharpshooter",
+            baseHp = 910,
+            baseAtk = 156,
+            baseDef = 78,
+            baseSpd = 122,
+            unlockShards = 20,
+            physical = RangerSkill(
+                name = "Astro Blaster Snap Shot",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.04f,
+                description = "Quick-draw yellow Astro Blaster bolt targeting any lane (+18 EP).",
+            ),
+            melee = RangerSkill(
+                name = "Star Slinger Energy Arc",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.60f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Launches concentrated golden star projectiles from the Star Slinger, fracturing armor.",
+            ),
+            special = RangerSkill(
+                name = "Supernova Star Slinger",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.36f,
+                isAoe = true,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                description = "Overcharges the Star Slinger into a dazzling orbital star-volley across all foes.",
+            ),
+            gemColor = GemColor.YELLOW,
+        ),
+        RangerDef(
+            id = "in_space_pink",
+            name = "Pink Space Ranger",
+            title = "Cassie Chan • Astro Space Pink",
+            season = RangerSeason.IN_SPACE,
+            color = Color(0xFFEC4899),
+            visorColor = Color(0xFF0A1424),
+            role = "Sonic Disruption Support",
+            baseHp = 940,
+            baseAtk = 148,
+            baseDef = 86,
+            baseSpd = 115,
+            unlockShards = 20,
+            physical = RangerSkill(
+                name = "Astro Blaster Pulse",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.02f,
+                description = "Rhythmic Astro Blaster discharge building +18 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Satellite Stunner Wave",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.54f,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                description = "Emits a focused sonic-plasma cone from the Satellite Stunner dish that disorients enemies.",
+            ),
+            special = RangerSkill(
+                name = "Orbital Harmonic Resurgence",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.26f,
+                isAoe = true,
+                healTeamPercent = 0.14f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Broadcasts an amplified Satellite Stunner wave damaging all enemies while restoring 14% squad HP.",
+            ),
+            gemColor = GemColor.RED,
+        ),
 
         // --- NEW COMPLETE TEAM: ALIEN RANGERS OF AQUITAR (Official Team Name: "Alien") ---
 
@@ -2346,6 +2440,95 @@ object GameCatalog {
                 description = "Channels the Key of Auric and crimson chest orb to cleave all foes with golden shockwaves (Armor Break 2t).",
             ),
             gemColor = GemColor.GOLD,
+        ),
+        RangerDef(
+            id = "lost_galaxy_green",
+            name = "Lost Galaxy Green",
+            title = "Damon Henderson • Condor Galactabeast",
+            season = RangerSeason.LOST_GALAXY,
+            color = DragonEmerald,
+            visorColor = Color(0xFF0A1424),
+            role = "Galactic Condor Striker",
+            baseHp = 985,
+            baseAtk = 164,
+            baseDef = 86,
+            baseSpd = 118,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Quasar Saber Gale",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.08f,
+                description = "Crisp emerald Quasar Saber slash generating +18 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Transdagger Condor Gust",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.64f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Aerial Condor wind-arc slice that shatters Frontline armor for 2 turns.",
+            ),
+            special = RangerSkill(
+                name = "Galactic Condor Quasar Storm",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.46f,
+                isAoe = true,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                description = "Summons the Condor Galactabeast's emerald gale through the Quasar Saber across all enemies.",
+            ),
+            gemColor = GemColor.GREEN,
+        ),
+        RangerDef(
+            id = "lost_galaxy_phoenix",
+            name = "Lost Galaxy Phoenix",
+            title = "Kendrix Morgan • Phoenix Galactabeast",
+            season = RangerSeason.LOST_GALAXY,
+            color = Color(0xFF1D4ED8),
+            visorColor = Color(0xFF0A1424),
+            role = "Phoenix Stratoforce Striker",
+            baseHp = 1015,
+            baseAtk = 168,
+            baseDef = 92,
+            baseSpd = 122,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Phoenix Quasar Wing Slash",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.08f,
+                description = "Swift cobalt-flame Quasar Saber arc generating +20 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Stratoforce Wing Dive",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.68f,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                description = "Aerial Quasar Saber plunge igniting giant & ground threats with Burn (2t).",
+            ),
+            special = RangerSkill(
+                name = "Phoenix Galactabeast Nova",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.52f,
+                isAoe = true,
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.14f,
+                description = "Summons the Phoenix Galactabeast in radiant azure-gold flames, scorching all enemies and healing allies 14% HP.",
+            ),
+            gemColor = GemColor.BLUE,
         ),
     )
 
@@ -3420,6 +3603,126 @@ object GameCatalog {
                 description = "Coils skyward in crackling thunderbolts before descending in a catastrophic crimson dragon blitz!",
             ),
         ),
+        ZordDef(
+            id = "zord_astro_megazord",
+            name = "Astro Megazord",
+            season = RangerSeason.IN_SPACE,
+            color = Color(0xFF1D4ED8),
+            accentColor = Color(0xFFEF4444),
+            role = "Transformable Orbital Megazord",
+            baseHp = 3680,
+            baseAtk = 358,
+            baseDef = 192,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Astro Megazord Saber Slash",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.15f,
+                breaksGuard = true,
+                description = "Ignites the Astro Megazord Saber in twin diagonal arcs that fracture giant guards (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Astro Megazord Blaster Beam",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.94f,
+                inflictsBurn = true,
+                description = "Fires a sustained high-energy cobalt plasma beam from the Astro Megazord Blaster with Burn.",
+            ),
+            finisher = ZordSkill(
+                name = "Astro Megazord Saber Final Strike!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.55f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Charges the Astro Megazord Saber with hyper-warp starlight and cleaves through titanic foes!",
+            ),
+        ),
+        ZordDef(
+            id = "zord_condor_galactazord",
+            name = "Condor Galactabeast",
+            season = RangerSeason.LOST_GALAXY,
+            color = Color(0xFF0F6E4A),
+            accentColor = Color(0xFFFACC15),
+            role = "Transformable Emerald Galactabeast",
+            baseHp = 3280,
+            baseAtk = 356,
+            baseDef = 168,
+            unlockShards = 20,
+            physicalStrike = ZordSkill(
+                name = "Condor Wing Razor Dive",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 30,
+                multiplier = 1.15f,
+                breaksGuard = true,
+                description = "High-altitude emerald wing blade slash shattering enemy guard (+30 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Galactic Condor Feather Salvo",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.94f,
+                inflictsBurn = true,
+                description = "Fires golden-green razor feathers and optic beams across giant threats.",
+            ),
+            finisher = ZordSkill(
+                name = "Condor Galactabeast Hurricane!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.42f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Unleashes a roaring emerald gale through splayed armored wings to cleave titanic enemies!",
+            ),
+        ),
+        ZordDef(
+            id = "zord_stratoforce_megazord",
+            name = "Stratoforce Megazord",
+            season = RangerSeason.LOST_GALAXY,
+            color = Color(0xFF1D4ED8),
+            accentColor = Color(0xFFFACC15),
+            role = "Five-Jet Phoenix Stratoforce Titan",
+            baseHp = 3740,
+            baseAtk = 368,
+            baseDef = 194,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Stratoforce Winged Impact",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.18f,
+                breaksGuard = true,
+                description = "Cobalt thruster punch & yellow V-wing ram shattering giant enemy guard (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "GigaWing Missile & Boomerang Barrage",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 2.02f,
+                inflictsBurn = true,
+                description = "Detaches the golden boomerang chest wing and fires synchronized GigaWing salvoes.",
+            ),
+            finisher = ZordSkill(
+                name = "Stratoforce Phoenix Overdrive!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.62f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Ignites all five GigaWing jets and Phoenix Galactabeast flames into a supersonic azure-gold finisher!",
+            ),
+        ),
     )
 
     val missions: List<MissionDef> = listOf(
@@ -3548,7 +3851,16 @@ object GameCatalog {
         }
     }
 
+    /**
+     * Legacy campaign template list kept for backward-compatibility; Act II Rangers
+     * (`lost_galaxy_green` & `lost_galaxy_phoenix`) now reside in [rangers] while remaining
+     * strictly excluded from Loot Pods via [LootPodEligibilityPolicy].
+     */
+    val storyCampaignTemplates: List<RangerDef> = emptyList()
+
     fun getRanger(id: String): RangerDef? = rangers.find { it.id == id }
+    fun getRangerOrStoryTemplate(id: String): RangerDef? =
+        rangers.find { it.id == id } ?: storyCampaignTemplates.find { it.id == id }
     fun getZord(id: String): ZordDef? = zords.find { it.id == id }
 
     fun findActiveCombos(squadIds: List<String>): List<ComboAttackDef> {
@@ -3567,10 +3879,10 @@ object GameCatalog {
 
     fun toFirestoreRanger(def: RangerDef): Ranger {
         val element = when (def.id) {
-            "mmpr_red", "dino_red", "mystic_red", "alien_red", "turbo_red" -> RangerElement.FIRE
+            "mmpr_red", "dino_red", "mystic_red", "alien_red", "turbo_red", "in_space_red", "lost_galaxy_phoenix" -> RangerElement.FIRE
             "mmpr_green", "dino_black", "dino_white", "turbo_green" -> RangerElement.DRAGON
             "spd_shadow", "alien_black", "in_space_black", "jungle_purple" -> RangerElement.SHADOW
-            "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink", "turbo_pink" -> RangerElement.WIND
+            "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink", "turbo_pink", "in_space_pink", "lost_galaxy_green" -> RangerElement.WIND
             "ninja_blue", "ninja_crimson", "ninja_navy", "spd_red", "in_space_blue", "in_space_silver", "mystic_blue", "alien_blue",
             "turbo_blue", "turbo_blue_centurion" -> RangerElement.LIGHTNING
             else -> RangerElement.SOLAR
@@ -3684,8 +3996,9 @@ object GameCatalog {
     fun toFirestoreZord(def: ZordDef): Zord {
         val rarity = when (def.id) {
             "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
-            "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle",
-            "zord_samurai_star", AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> RangerRarity.LEGENDARY
+            "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle", "zord_astro_megazord",
+            "zord_samurai_star", "zord_stratoforce_megazord", "zord_condor_galactazord",
+            AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> RangerRarity.LEGENDARY
             else -> RangerRarity.EPIC
         }
         return Zord(

@@ -75,7 +75,12 @@ object Hd2dSignatureWeaponRegistry {
         "in_space_red" to Hd2dWeaponStyle.SPIRAL_SABER,
         "in_space_blue" to Hd2dWeaponStyle.ASTRO_AXE,
         "in_space_black" to Hd2dWeaponStyle.LUNAR_LANCE,
+        "in_space_yellow" to Hd2dWeaponStyle.STAR_SLINGER,
+        "in_space_pink" to Hd2dWeaponStyle.SATELLITE_STUNNER,
         "in_space_silver" to Hd2dWeaponStyle.SILVERIZER,
+        // Lost Galaxy (Earth Prime Act II Story Campaign & Template Asset)
+        "lost_galaxy_green" to Hd2dWeaponStyle.QUASAR_SABER,
+        "lost_galaxy_phoenix" to Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
         // Alien Rangers of Aquitar
         "alien_white" to Hd2dWeaponStyle.AQUITIAN_SABER,
         "alien_red" to Hd2dWeaponStyle.AQUITIAN_APE_KATANA,
@@ -933,6 +938,64 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(3, 14, 3, 4, outline)
             p(4, 15, 2, 2, crimson)
             p(2, 16, 2, 3, crimson)
+        }
+
+        Hd2dWeaponStyle.STAR_SLINGER -> {
+            // In Space Yellow's Star Slinger: yellow-silver Astro twin-fork slingshot blaster with cyan star core
+            p(3, 7, 13, 6, outline)
+            p(4, 8, 8, 4, yellow)
+            p(5, 9, 4, 2, ivory)
+            p(11, 5, 5, 3, outline); p(12, 6, 3, 2, steelBright)
+            p(11, 12, 5, 3, outline); p(12, 12, 3, 2, steelBright)
+            p(14, 9, 3, 2, cyan)
+            p(5, 13, 3, 4, outline)
+            p(6, 13, 2, 3, obsidian)
+        }
+
+        Hd2dWeaponStyle.SATELLITE_STUNNER -> {
+            // In Space Pink's Satellite Stunner: pink-silver parabolic satellite dish blaster with cyan stun array
+            p(3, 7, 10, 6, outline)
+            p(4, 8, 8, 4, pink)
+            p(6, 9, 4, 2, pinkBright)
+            // Satellite dish emitter ring
+            p(11, 4, 5, 12, outline)
+            p(12, 5, 3, 10, steelBright)
+            p(13, 7, 2, 6, pinkBright)
+            p(15, 9, 3, 2, cyan)
+            p(5, 13, 3, 4, outline)
+            p(6, 13, 2, 3, obsidian)
+        }
+
+        Hd2dWeaponStyle.QUASAR_SABER -> {
+            // Lost Galaxy Green's Quasar Saber: silver broadblade with feathered golden crossguard & emerald pommel jewel
+            diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelMid, edge = steelBright, thickness = 2)
+            p(16, 2, 2, 2, Color.White)
+            // Feathered gold winged Quasar guard
+            p(3, 9, 4, 3, outline); p(4, 10, 2, 1, goldBright)
+            p(9, 13, 4, 3, outline); p(10, 14, 2, 1, goldBright)
+            p(5, 11, 5, 4, outline)
+            p(6, 12, 3, 2, goldBase)
+            p(7, 12, 1, 1, emeraldBright)
+            // Ivory-gold grip + condor emerald pommel
+            p(3, 15, 3, 3, outline)
+            p(4, 15, 2, 2, ivory)
+            p(2, 17, 2, 2, emeraldBright)
+        }
+
+        Hd2dWeaponStyle.PHOENIX_QUASAR_SABER -> {
+            // Lost Galaxy Phoenix's Phoenix Quasar Saber: solar blade with azure-crimson phoenix wings & flame pommel
+            diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelMid, edge = goldBright, thickness = 2)
+            p(16, 2, 2, 2, Color.White)
+            // Feathered phoenix winged crossguard with crimson edge & solar glint
+            p(3, 9, 4, 3, outline); p(4, 10, 2, 1, crimson)
+            p(9, 13, 4, 3, outline); p(10, 14, 2, 1, crimson)
+            p(5, 11, 5, 4, outline)
+            p(6, 12, 3, 2, goldBase)
+            p(7, 12, 1, 1, cyan)
+            // Cobalt grip + crimson phoenix flame pommel
+            p(3, 15, 3, 3, outline)
+            p(4, 15, 2, 2, cobalt)
+            p(2, 17, 2, 2, crimson)
         }
     }
 

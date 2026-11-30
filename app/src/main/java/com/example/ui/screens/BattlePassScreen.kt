@@ -1322,7 +1322,7 @@ private fun TierMilestoneCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
         border = BorderStroke(
-            width = if (progress.isClaimable || rankDef.category == PassRewardCategory.SUIT_FORM || rankDef.unlockRangerId != null) 1.5.dp else 1.dp,
+            width = if (progress.isClaimable || rankDef.category == PassRewardCategory.SUIT_FORM || rankDef.unlockRangerId != null || rankDef.unlockZordId != null) 1.5.dp else 1.dp,
             color = when {
                 progress.isClaimed -> SuccessGreen.copy(alpha = 0.6f)
                 progress.isClaimable -> MorphinGold
@@ -1628,6 +1628,10 @@ private fun buildRewardChips(rankDef: FreePassRankDef): List<Pair<String, Color>
     rankDef.unlockRangerId?.let { rId ->
         val rName = GameCatalog.getRanger(rId)?.name ?: rId
         chips += "UNLOCK RANGER: $rName (Base Lv.1)" to MorphinGold
+    }
+    rankDef.unlockZordId?.let { zId ->
+        val zName = GameCatalog.getZord(zId)?.name ?: zId
+        chips += "UNLOCK ZORD: $zName (Base Lv.1)" to MorphinGold
     }
     rankDef.cosmeticId?.let { cId ->
         val cName = ProfileCatalog.getCosmetic(cId)?.name ?: ProfileCatalog.plates.find { it.id == cId }?.name ?: cId

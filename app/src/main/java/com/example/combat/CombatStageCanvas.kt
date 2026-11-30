@@ -382,9 +382,17 @@ fun CombatStageCanvas(
 
         // Precompute anchor coordinates shared by Canvas sprites, Target Tap Zones, and Damage Popups
         val allyBasePositions = remember(state.allies.map { it.id to it.gridSlot }, state.inZordPhase, stageWidthPx, stageHeightPx) {
-            state.allies.map { unit ->
+            state.allies.mapIndexed { idx, unit ->
                 if (state.inZordPhase || unit.isZord) {
-                    Offset(stageWidthPx * 0.26f, stageHeightPx * 0.60f)
+                    if (state.allies.size <= 1) {
+                        Offset(stageWidthPx * 0.26f, stageHeightPx * 0.60f)
+                    } else {
+                        when (idx) {
+                            0 -> Offset(stageWidthPx * 0.29f, stageHeightPx * 0.57f)
+                            1 -> Offset(stageWidthPx * 0.15f, stageHeightPx * 0.39f)
+                            else -> Offset(stageWidthPx * 0.16f, stageHeightPx * 0.78f)
+                        }
+                    }
                 } else {
                     slotAnchor(unit.gridSlot.coerceIn(0, 5), isAllySide = true)
                 }
@@ -444,6 +452,35 @@ fun CombatStageCanvas(
                         ),
                     ),
             )
+        }
+
+        // Cinematic background vignette dimming during heavy/special/ultimate attacks
+        val isCinematicAttack = vfx != null && when (vfx.kind) {
+            VfxKind.ULTIMATE,
+            VfxKind.COMBO,
+            VfxKind.ZORD_FINISHER,
+            VfxKind.GRID_POWER,
+            VfxKind.SPECIAL,
+            VfxKind.BOSS_PHASE_SHIFT -> true
+            else -> false
+        }
+        if (isCinematicAttack) {
+            val cinematicDim = (sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 0.55f).coerceIn(0f, 0.55f)
+            if (cinematicDim > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = cinematicDim * 0.60f),
+                                    Color.Black.copy(alpha = cinematicDim),
+                                ),
+                            ),
+                        ),
+                )
+            }
         }
 
         val activeHasSingleAllySupport = !state.inZordPhase &&
@@ -959,6 +996,39 @@ fun CombatStageCanvas(
                         proceduralLoopPhase = (idlePulse + idx * 0.31f) % 1f,
                         hasHdPackage = hasHdPkg,
                     )
+                    if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
+                        val lungeDelta = pos - entry.basePos
+                        val ghost1Pos = Offset(pos.x - lungeDelta.x * 0.32f, pos.y)
+                        val ghost2Pos = Offset(pos.x - lungeDelta.x * 0.58f, pos.y)
+                        drawArticulatedCombatUnit(
+                            center = ghost2Pos,
+                            unit = unit,
+                            isActing = false,
+                            isHit = false,
+                            isAttacking = isAttacking,
+                            idleWave = animPhase,
+                            scaleMultiplier = unitScale,
+                            rangerPose = rangerPose,
+                            animCategory = animCategory,
+                            hdRangerAnimState = hdRangerState,
+                            hdZordAnimState = hdZordState,
+                            alpha = 0.22f,
+                        )
+                        drawArticulatedCombatUnit(
+                            center = ghost1Pos,
+                            unit = unit,
+                            isActing = false,
+                            isHit = false,
+                            isAttacking = isAttacking,
+                            idleWave = animPhase,
+                            scaleMultiplier = unitScale,
+                            rangerPose = rangerPose,
+                            animCategory = animCategory,
+                            hdRangerAnimState = hdRangerState,
+                            hdZordAnimState = hdZordState,
+                            alpha = 0.42f,
+                        )
+                    }
                     drawArticulatedCombatUnit(
                         center = pos,
                         unit = unit,
@@ -1041,6 +1111,34 @@ fun CombatStageCanvas(
                         hasHdPackage = enemyHasHdZord,
                     )
 
+                    if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
+                        val lungeDelta = pos - entry.basePos
+                        val ghost1Pos = Offset(pos.x - lungeDelta.x * 0.32f, pos.y)
+                        val ghost2Pos = Offset(pos.x - lungeDelta.x * 0.58f, pos.y)
+                        drawArticulatedCombatUnit(
+                            center = ghost2Pos,
+                            unit = unit,
+                            isActing = false,
+                            isHit = false,
+                            isAttacking = isAttacking,
+                            idleWave = enemyAnimPhase,
+                            scaleMultiplier = unitScale,
+                            hdZordAnimState = enemyHdZordState,
+                            alpha = 0.22f,
+                        )
+                        drawArticulatedCombatUnit(
+                            center = ghost1Pos,
+                            unit = unit,
+                            isActing = false,
+                            isHit = false,
+                            isAttacking = isAttacking,
+                            idleWave = enemyAnimPhase,
+                            scaleMultiplier = unitScale,
+                            hdZordAnimState = enemyHdZordState,
+                            alpha = 0.42f,
+                        )
+                    }
+
                     drawArticulatedCombatUnit(
                         center = pos,
                         unit = unit,
@@ -1101,7 +1199,7 @@ fun CombatStageCanvas(
         val allyTapSizeDp = if (isCrowdedGrid) 88.dp else 104.dp
         val allyTapBoxPx = with(density) { allyTapSizeDp.toPx() }
         state.allies.forEachIndexed { idx, unit ->
-            if (unit.isAlive && !state.inZordPhase) {
+            if (unit.isAlive && (!state.inZordPhase || state.allies.size > 1)) {
                 val base = allyBasePositions[idx]
                 Box(
                     modifier = Modifier

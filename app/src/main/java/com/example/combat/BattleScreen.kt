@@ -175,10 +175,22 @@ fun BattleScreen(
     },
     onActivateZordArenaObject: () -> Unit = {},
     onTriggerModeChange: () -> Unit = {},
+    onSelectActiveZordAlly: (Int) -> Unit = {},
+    onTriggerZordFusion: () -> Unit = {},
+    onSeparateFusedZord: () -> Unit = {},
+    onPerformMultiZordCombo: () -> Unit = {},
     onToggleAuto: () -> Unit,
     onExitBattle: () -> Unit,
 ) {
     BackHandler { onExitBattle() }
+
+    val activeVfx = state.activeVfx
+    val impactState = rememberCombatImpactState(
+        triggerId = activeVfx?.id,
+        kind = activeVfx?.kind,
+        isCrit = activeVfx?.isCrit == true,
+        accentColor = activeVfx?.primaryColor ?: MorphinGold,
+    )
 
     LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result) {
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
@@ -344,7 +356,9 @@ fun BattleScreen(
                     }
                 }
             } else {
-                val zordUnit = state.allies.firstOrNull()
+                val zordUnit = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.firstOrNull { it.isAlive }
+                    ?: state.allies.firstOrNull()
                 val zordCharge = zordUnit?.ep ?: 0
                 val zordCap = (zordUnit?.maxEp ?: ZordCombatReworkCatalog.INDIVIDUAL_ZORD_MAX_ENERGY).coerceAtLeast(1)
                 GaugeMeterCard(
@@ -356,14 +370,26 @@ fun BattleScreen(
                 )
             }
 
-            // Animated Combat Stage
-            CombatStageCanvas(
-                state = state,
-                onSelectEnemy = onSelectEnemy,
+            // Animated Combat Stage with Kinematic Screen Shake & Impact Zoom
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-            )
+                    .weight(1f)
+                    .graphicsLayer {
+                        translationX = impactState.shakeX
+                        translationY = impactState.shakeY
+                        scaleX = impactState.impactScale
+                        scaleY = impactState.impactScale
+                    },
+            ) {
+                CombatStageCanvas(
+                    state = state,
+                    onSelectEnemy = onSelectEnemy,
+                    isHitStopped = impactState.isHitStopped,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                CombatHitStopFlashOverlay(impact = impactState)
+            }
 
             // Live Combat Log Ticker
             Surface(
@@ -390,6 +416,10 @@ fun BattleScreen(
                     onZordAction = onZordAction,
                     onActivateZordArenaObject = onActivateZordArenaObject,
                     onTriggerModeChange = onTriggerModeChange,
+                    onSelectActiveZordAlly = onSelectActiveZordAlly,
+                    onTriggerZordFusion = onTriggerZordFusion,
+                    onSeparateFusedZord = onSeparateFusedZord,
+                    onPerformMultiZordCombo = onPerformMultiZordCombo,
                 )
             } else {
                 RangerCommandDeck(
@@ -1104,8 +1134,14 @@ fun ZordCommandDeck(
     onActivateZordArenaObject: () -> Unit = {},
     onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
+    onSelectActiveZordAlly: (Int) -> Unit = {},
+    onTriggerZordFusion: () -> Unit = {},
+    onSeparateFusedZord: () -> Unit = {},
+    onPerformMultiZordCombo: () -> Unit = {},
 ) {
-    val activeZord = state.allies.firstOrNull()
+    val activeZord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+        ?: state.allies.firstOrNull { it.isAlive }
+        ?: state.allies.firstOrNull()
     val zordDef = activeZord?.let { GameCatalog.getZord(it.id) }
     val comboDef = activeZord?.let { ZordCombinationCatalog.getCombination(it.id) }
     val profile = remember(activeZord?.id, activeZord?.zordFormId) {
@@ -1446,6 +1482,230 @@ fun ZordCommandDeck(
                     canAct = canAct,
                     onTriggerModeChange = onTriggerModeChange,
                 )
+            }
+
+            // 4c. Multi-Zord Squadron Selector, Team Bonus & Zord Fusion Meter (<= 3 Components)
+            if (state.isMultiZordBattle || state.allies.size > 1 || state.fusedCombinationId != null) {
+                val availableFusion = remember(state.allies, state.fusedCombinationId) {
+                    if (state.fusedCombinationId != null) null
+                    else com.example.model.ZordFusionCatalog.findAvailableFusion(state.allies)
+                }
+                val hasIneligible5Comp = remember(state.allies) {
+                    state.allies.any { !com.example.model.ZordFusionCatalog.isEligibleForFusion(it.id) }
+                }
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.78f),
+                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("multi_zord_combat_hud"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (state.allies.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                state.allies.forEachIndexed { idx, zUnit ->
+                                    val isCurrentActive = idx == state.activeAllyIndex
+                                    val hpPct = (zUnit.hp.toFloat() / zUnit.maxHp.coerceAtLeast(1).toFloat() * 100f).toInt()
+                                    Surface(
+                                        onClick = { onSelectActiveZordAlly(idx) },
+                                        enabled = canAct && zUnit.isAlive,
+                                        color = when {
+                                            !zUnit.isAlive -> SteelSurface.copy(alpha = 0.35f)
+                                            isCurrentActive -> MorphinGold.copy(alpha = 0.24f)
+                                            else -> CommandDeck
+                                        },
+                                        border = BorderStroke(
+                                            width = if (isCurrentActive) 1.5.dp else 1.dp,
+                                            color = when {
+                                                !zUnit.isAlive -> DangerRed.copy(alpha = 0.45f)
+                                                isCurrentActive -> MorphinGold
+                                                else -> CyberCyan.copy(alpha = 0.55f)
+                                            },
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 38.dp)
+                                            .testTag("multi_zord_ally_chip_$idx"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                        ) {
+                                            Text(
+                                                text = zUnit.name,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (isCurrentActive) MorphinGold else TextPrimary,
+                                                maxLines = 1,
+                                            )
+                                            Text(
+                                                text = if (zUnit.isAlive) "HP $hpPct% • EN ${zUnit.ep}" else "OFFLINE",
+                                                fontSize = 7.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (zUnit.isAlive) CyberCyan else DangerRed,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Team Bonus + Multi-Zord Combination Attack Row
+                        if (!state.multiZordTeamBonusSummary.isNullOrBlank() || state.multiZordComboDef != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = state.multiZordTeamBonusSummary ?: "MULTI-ZORD SQUADRON ACTIVE",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DragonEmerald,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                state.multiZordComboDef?.let { mzCombo ->
+                                    val canCombo = canAct &&
+                                        (state.allies.count { it.isAlive } >= 2 || state.fusedCombinationId != null) &&
+                                        charge >= 25
+                                    Surface(
+                                        onClick = onPerformMultiZordCombo,
+                                        enabled = canCombo,
+                                        color = if (canCombo) MorphinGold else SteelSurface,
+                                        border = BorderStroke(1.dp, if (canCombo) MorphinGold else BorderSteel),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .padding(start = 6.dp)
+                                            .heightIn(min = 34.dp)
+                                            .testTag("multi_zord_combo_button"),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = "COMBO (25 EN)",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (canCombo) ObsidianVoid else TextMuted,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Zord Fusion Meter Row (<= 3 Components Combine / Separate)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (state.fusedCombinationId != null) {
+                                            "ZORD FUSION ACTIVE (${state.fusedComponentZords.size} UNITS)"
+                                        } else {
+                                            "ZORD FUSION METER • ${state.zordFusionMeter}%"
+                                        },
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
+                                    )
+                                    if (hasIneligible5Comp && state.fusedCombinationId == null) {
+                                        Text(
+                                            text = "5-COMP MEGAZORD EXCLUDED (<=3 MAX)",
+                                            fontSize = 7.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextSecondary,
+                                        )
+                                    }
+                                }
+                                LinearProgressIndicator(
+                                    progress = {
+                                        if (state.fusedCombinationId != null) 1f
+                                        else (state.zordFusionMeter / 100f).coerceIn(0f, 1f)
+                                    },
+                                    color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
+                                    trackColor = SteelSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .testTag("zord_fusion_meter_bar"),
+                                )
+                            }
+
+                            if (state.fusedCombinationId != null) {
+                                Surface(
+                                    onClick = onSeparateFusedZord,
+                                    enabled = canAct,
+                                    color = if (canAct) RangerCrimson else SteelSurface,
+                                    border = BorderStroke(1.dp, RangerCrimson),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 34.dp)
+                                        .testTag("zord_fusion_separate_button"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            text = "SEPARATE",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = TextPrimary,
+                                        )
+                                    }
+                                }
+                            } else if (availableFusion != null) {
+                                val canFuse = canAct && state.zordFusionMeter >= com.example.model.ZordFusionCatalog.MAX_FUSION_METER
+                                Surface(
+                                    onClick = onTriggerZordFusion,
+                                    enabled = canFuse,
+                                    color = if (canFuse) DragonEmerald else SteelSurface,
+                                    border = BorderStroke(1.dp, if (canFuse) DragonEmerald else BorderSteel),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 34.dp)
+                                        .testTag("zord_fusion_combine_button"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            text = if (canFuse) "FUSE ZORDS" else "FUSE (${state.zordFusionMeter}%)",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (canFuse) ObsidianVoid else TextMuted,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // 5. Offensive / Command Action Deck:

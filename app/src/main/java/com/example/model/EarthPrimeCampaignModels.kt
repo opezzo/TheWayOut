@@ -139,8 +139,12 @@ data class ActMissionDef(
     val isActFinale: Boolean = false,
     val protectedAlly: ProtectedAllyDef? = null,
     val forcedTrialRangerId: String? = null,
+    val forcedTrialRangerIds: List<String> = emptyList(),
     val forcedStoryZordId: String? = null,
     val forcedStoryZordFormId: String? = null,
+    val allowMultiZordDeployment: Boolean = false,
+    val strictSingleZordOnly: Boolean = false,
+    val forcedStoryZordIds: List<String> = emptyList(),
     val introScene: ComicSceneDef,
     val outroScene: ComicSceneDef? = null,
     val rewardCoins: Int,
@@ -177,8 +181,12 @@ data class ActMissionDef(
         targetTurns = targetTurns,
         actId = actId,
         forcedTrialRangerId = forcedTrialRangerId,
+        forcedTrialRangerIds = forcedTrialRangerIds,
         forcedStoryZordId = forcedStoryZordId,
         forcedStoryZordFormId = forcedStoryZordFormId,
+        allowMultiZordDeployment = allowMultiZordDeployment,
+        strictSingleZordOnly = strictSingleZordOnly,
+        forcedStoryZordIds = forcedStoryZordIds,
     )
 }
 
@@ -233,9 +241,38 @@ data class ActProgressSnapshot(
 object EarthPrimeCampaignCatalog {
 
     const val ACT_1_ID = "act1_beginning_of_crisis"
+    const val ACT_2_ID = "act_2_galaxies_divide"
+    const val ACT_3_ID = "act_3_upcoming"
     const val DAIRANGER_RED_ID = "dairanger_red"
+    const val LOST_GALAXY_GREEN_ID = "lost_galaxy_green"
+    const val LOST_GALAXY_GREEN_ORION_SUIT_ID = "suit_lost_galaxy_green_orion"
+    const val LOST_GALAXY_PHOENIX_ID = "lost_galaxy_phoenix"
+    const val IN_SPACE_YELLOW_ID = "in_space_yellow"
+    const val IN_SPACE_PINK_ID = "in_space_pink"
     const val RED_DRAGON_ZORD_ID = "zord_red_dragon_thunder"
+    const val CONDOR_ZORD_ID = "zord_condor_galactazord"
+    const val STRATOFORCE_ZORD_ID = "zord_stratoforce_megazord"
+    const val STRATOFORCE_MEGAZORD_ID = STRATOFORCE_ZORD_ID
+    const val ASTRO_MEGAZORD_ID = "zord_astro_megazord"
     const val RED_DRAGON_EVENT_ID = "sp_zord_red_dragon_thunder"
+    const val GALAXY_TOWER_EVENT_ID = "tower_galaxy_stratoforce"
+
+    /**
+     * Approved assets saved strictly for Campaign Act III and its post-Act III Astro Megaship Event.
+     * Not earnable via Loot Pods, Color Season Passes, Shops, Expeditions, or shard assembly.
+     */
+    val ACT_3_RESERVED_RANGER_IDS: Set<String> = setOf(
+        IN_SPACE_YELLOW_ID,
+        IN_SPACE_PINK_ID,
+    )
+
+    val ACT_3_RESERVED_ZORD_IDS: Set<String> = setOf(
+        ASTRO_MEGAZORD_ID,
+    )
+
+    fun isAct3ReservedRanger(rangerId: String): Boolean = rangerId in ACT_3_RESERVED_RANGER_IDS
+
+    fun isAct3ReservedZord(zordId: String): Boolean = zordId in ACT_3_RESERVED_ZORD_IDS
 
     const val ACT_1_M1 = "act1_m1_arrival"
     const val ACT_1_M2 = "act1_m2_investigate"
@@ -247,12 +284,31 @@ object EarthPrimeCampaignCatalog {
     const val ACT_1_M8 = "act1_m8_red_dragon_battle"
     const val ACT_1_M9 = "act1_m9_what_is_earth_prime"
 
+    const val ACT_2_M1 = "act2_m1_warehouse_briefing"
+    const val ACT_2_M2 = "act2_m2_terra_venture_comms"
+    const val ACT_2_M3 = "act2_m3_evacuation_corridor"
+    const val ACT_2_M4 = "act2_m4_shelter_perimeter"
+    const val ACT_2_M5 = "act2_m5_mysterious_arrival"
+    const val ACT_2_M6 = "act2_m6_warehouse_ambush"
+    const val ACT_2_M7 = "act2_m7_lights_of_orion"
+    const val ACT_2_M8 = "act2_m8_rangers_counterattack"
+    const val ACT_2_M9 = "act2_m9_growth_beam"
+    const val ACT_2_M10 = "act2_m10_multi_zord_clash"
+    const val ACT_2_M11 = "act2_m11_shuttle_evacuation"
+
     // Dedicated challenge telemetry stat keys stored in PlayerProfile.expeditionStats / missionDifficultyClears / completedActChallenges
     const val CHALLENGE_ACT1_PROTECT_PERFECT = "chal_act1_protect_kaku_high_hp"
     const val CHALLENGE_ACT1_RESCUE_FAST = "chal_act1_rescue_swift"
     const val CHALLENGE_ACT1_HARD_CLEAR = "chal_act1_hard_crusader"
     const val CHALLENGE_ACT1_DRAGON_SLAYER = "chal_act1_dragon_thunder_clear"
     const val CHALLENGE_ACT1_NIGHTMARE_TRIAL = "chal_act1_nightmare_victor"
+
+    const val CHALLENGE_ACT2_EVACUATION_HERO = "chal_act2_evacuation_hero"
+    const val CHALLENGE_ACT2_SHUTTLE_GUARD = CHALLENGE_ACT2_EVACUATION_HERO
+    const val CHALLENGE_ACT2_PHOENIX_ASCENT = "chal_act2_phoenix_ascent"
+    const val CHALLENGE_ACT2_MULTI_ZORD_VICTOR = "chal_act2_multi_zord_victor"
+    const val CHALLENGE_ACT2_HARD_DEFENDER = "chal_act2_hard_defender"
+    const val CHALLENGE_ACT2_NIGHTMARE_GALAXY = "chal_act2_nightmare_galaxy"
 
     val act1ProtectedMasterKaku = ProtectedAllyDef(
         id = "protected_master_kaku",
@@ -997,8 +1053,802 @@ object EarthPrimeCampaignCatalog {
         ),
     )
 
-    // Expandable Act registry — ready for Act II, Act III, etc.
-    val acts: List<CampaignActDef> = listOf(act1)
+    val act2Missions: List<ActMissionDef> = listOf(
+        // MISSION 2-1: Arrival and Briefing at the Resistance Warehouse (BEAT 1)
+        ActMissionDef(
+            id = ACT_2_M1,
+            actId = ACT_2_ID,
+            missionCode = "2-1",
+            missionIndex = 0,
+            title = "Resistance Warehouse Briefing",
+            subtitle = "Arrive at the resistance warehouse with Damon, Dairanger Red, and Master Kaku. Secure the outer perimeter while Damon explains the interdimensional crisis on Earth Prime.",
+            storyBeatLabel = "BEAT 1 • ARRIVAL & BRIEFING",
+            recommendedPower = 940,
+            recommendedLevel = 17,
+            targetTurns = 6,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_scout_1", "Rift Recon Stalker", OpponentTier.MINOR, "Interdimensional Legion", 760, 114, 54, 100, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_scout_2", "Rift Recon Vanguard", OpponentTier.MINOR, "Interdimensional Legion", 790, 118, 56, 102, Color(0xFF334155)),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m1_intro",
+                title = "Act II • Issue #1: Welcome to Earth Prime",
+                locationLabel = "EARTH PRIME • RESISTANCE WAREHOUSE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "Inside, quick—this warehouse is our forward refuge. Listen closely: you're on Earth Prime, an alternate reality at the center of an interdimensional crisis.",
+                        captionNarration = "DAMON BRIEFING DAIRANGER RED AND MASTER KAKU INSIDE THE REFUGE",
+                        accentColor = DragonEmerald,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "These portal attacks extend far beyond this city. If the resistance is going to survive, we have to understand the larger threat and coordinate our response—right after we clear those scouts outside!",
+                        accentColor = DragonEmerald,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Dairanger Red",
+                        speakerRole = "RyuRanger",
+                        portraitKey = DAIRANGER_RED_ID,
+                        dialogue = "An entire world caught in the crossfire... Master Kaku, stay by the command console. Damon and I will sweep the street!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            rewardCoins = 420,
+            rewardCrystals = 45,
+            rewardKeys = 1,
+            rewardPassXp = 140,
+            rewardAlloys = 5,
+            rewardCores = 4,
+        ),
+
+        // MISSION 2-2: Contacting Terra Venture (BEAT 2)
+        ActMissionDef(
+            id = ACT_2_M2,
+            actId = ACT_2_ID,
+            missionCode = "2-2",
+            missionIndex = 1,
+            title = "Uplink to Terra Venture",
+            subtitle = "Defend the warehouse communications relay while Damon establishes contact with Terra Venture to report the displaced civilians and request an evacuation shuttle.",
+            storyBeatLabel = "BEAT 2 • CONTACTING TERRA VENTURE",
+            recommendedPower = 980,
+            recommendedLevel = 18,
+            targetTurns = 6,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_jammer_1", "Signal Jammer Trooper", OpponentTier.MINOR, "Interdimensional Legion", 800, 120, 58, 102, CyberCyan),
+                CampaignOpponentDef("ep2_jammer_2", "Relay Saboteur", OpponentTier.MAJOR, "Interdimensional Legion", 1060, 138, 64, 104, ShadowViolet),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m2_intro",
+                title = "Act II • Issue #2: Orbital Signal",
+                locationLabel = "EARTH PRIME • WAREHOUSE COMMS BAY",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "Terra Venture Command, this is Damon! Uploading our coordinates now—the city is heavily damaged, displaced civilians are pouring in, and we need an emergency evacuation plan.",
+                        captionNarration = "ESTABLISHING LONG-RANGE SUBSPACE UPLINK TO TERRA VENTURE...",
+                        accentColor = DragonEmerald,
+                        isTerraVentureComms = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Terra Venture Comms",
+                        speakerRole = "Orbital Command Relay",
+                        portraitKey = "terra_venture",
+                        dialogue = "Copy that, Green Ranger. Multiple Lost Galaxy Ranger teams are currently deployed across different regions of Earth Prime—and each team has encountered other Rangers, forging new alliances in the global resistance.",
+                        captionNarration = "TERRA VENTURE STRATEGIC BRIEFING",
+                        accentColor = CyberCyan,
+                        isTerraVentureComms = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Terra Venture Comms",
+                        speakerRole = "Orbital Command Relay",
+                        portraitKey = "terra_venture",
+                        dialogue = "We are prepping a high-capacity rescue shuttle to evacuate your civilians as soon as you secure a safe landing window. Hold your sector until the shuttle arrives!",
+                        accentColor = CyberCyan,
+                        isTerraVentureComms = true,
+                    ),
+                ),
+            ),
+            rewardCoins = 440,
+            rewardCrystals = 48,
+            rewardKeys = 1,
+            rewardPassXp = 150,
+            rewardAlloys = 5,
+            rewardCores = 4,
+        ),
+
+        // MISSION 2-3: Civilian Evacuation Operations — Corridor (BEAT 3A)
+        ActMissionDef(
+            id = ACT_2_M3,
+            actId = ACT_2_ID,
+            missionCode = "2-3",
+            missionIndex = 2,
+            title = "Evacuation Corridor",
+            subtitle = "Master Kaku organizes the civilian groups toward the warehouse while Damon and Dairanger Red clear hostile patrols blocking the evacuation route.",
+            storyBeatLabel = "BEAT 3 • CIVILIAN EVACUATION",
+            recommendedPower = 1030,
+            recommendedLevel = 19,
+            targetTurns = 6,
+            isRescueMission = true,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_block_1", "Blockade Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 830, 124, 60, 102, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_block_2", "Hunter Patrol", OpponentTier.MINOR, "Interdimensional Legion", 850, 126, 60, 104, Color(0xFF64748B)),
+                CampaignOpponentDef("ep2_block_3", "Corridor Overseer", OpponentTier.MAJOR, "Interdimensional Legion", 1120, 144, 66, 106, RangerCrimson),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m3_intro",
+                title = "Act II • Issue #3: The Guiding Hand",
+                locationLabel = "EARTH PRIME • EVACUATION CORRIDOR",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Master Kaku",
+                        speakerRole = "Evacuation Coordinator",
+                        portraitKey = "master_kaku",
+                        dialogue = "Stay together and keep moving toward the warehouse markers! Do not look back—our Rangers are holding the boulevard ahead!",
+                        captionNarration = "MASTER KAKU LEADS DISPLACED FAMILIES TOWARD THE WAREHOUSE REFUGE",
+                        accentColor = MorphinGold,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Dairanger Red",
+                        speakerRole = "RyuRanger",
+                        portraitKey = DAIRANGER_RED_ID,
+                        dialogue = "Master Kaku has the evacuation column organized. Damon, let's break that blockade before they spot the families!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            rewardCoins = 460,
+            rewardCrystals = 50,
+            rewardKeys = 1,
+            rewardPassXp = 155,
+            rewardAlloys = 5,
+            rewardCores = 4,
+        ),
+
+        // MISSION 2-4: Civilian Evacuation Operations — Perimeter Defense (BEAT 3B)
+        ActMissionDef(
+            id = ACT_2_M4,
+            actId = ACT_2_ID,
+            missionCode = "2-4",
+            missionIndex = 3,
+            title = "Shielding the Refuge",
+            subtitle = "Protect the final civilian convoy entering the warehouse gates as enemy raiders attempt to breach the outer barricade.",
+            storyBeatLabel = "BEAT 3 • REFUGE PERIMETER",
+            recommendedPower = 1080,
+            recommendedLevel = 20,
+            targetTurns = 6,
+            isRescueMission = true,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_raider_1", "Breach Raider Alpha", OpponentTier.MINOR, "Interdimensional Legion", 870, 128, 62, 104, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_raider_2", "Breach Raider Beta", OpponentTier.MINOR, "Interdimensional Legion", 890, 130, 62, 106, Color(0xFF334155)),
+                CampaignOpponentDef("ep2_raider_cmd", "Siege Vanguard Captain", OpponentTier.MAJOR, "Interdimensional Legion", 1180, 148, 68, 108, ShadowViolet),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m4_intro",
+                title = "Act II • Issue #4: The Last Convoy",
+                locationLabel = "EARTH PRIME • WAREHOUSE GATES",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "That's the last group from the eastern district! Hold the gate for thirty more seconds and everyone inside will be accounted for!",
+                        accentColor = DragonEmerald,
+                    ),
+                ),
+            ),
+            rewardCoins = 480,
+            rewardCrystals = 52,
+            rewardKeys = 2,
+            rewardPassXp = 165,
+            rewardAlloys = 6,
+            rewardCores = 4,
+        ),
+
+        // MISSION 2-5: A Mysterious Arrival — Kendrix Morgan (BEAT 4)
+        ActMissionDef(
+            id = ACT_2_M5,
+            actId = ACT_2_ID,
+            missionCode = "2-5",
+            missionIndex = 4,
+            title = "A Mysterious Arrival",
+            subtitle = "While sheltering civilians inside the warehouse, someone approaches the entrance—it's Kendrix, alive in this reality but stripped of her Ranger powers!",
+            storyBeatLabel = "BEAT 4 • KENDRIX ARRIVES",
+            recommendedPower = 1130,
+            recommendedLevel = 21,
+            targetTurns = 6,
+            isMidActMilestone = true,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_pursuer_1", "Rift Tracker", OpponentTier.MINOR, "Interdimensional Legion", 910, 134, 64, 106, Color(0xFF64748B)),
+                CampaignOpponentDef("ep2_pursuer_2", "Portal Hound Handler", OpponentTier.MAJOR, "Interdimensional Legion", 1220, 154, 70, 108, RangerCrimson),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m5_intro",
+                title = "Act II • Issue #5: Impossible Reunion",
+                locationLabel = "EARTH PRIME • WAREHOUSE ENTRANCE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Master Kaku",
+                        speakerRole = "Martial Grandmaster",
+                        portraitKey = "master_kaku",
+                        dialogue = "Wait—hold your weapons. Someone is approaching the warehouse entrance alone through the fog.",
+                        captionNarration = "FOOTSTEPS ECHO OUTSIDE THE BARRICADED DOORS...",
+                        accentColor = MorphinGold,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "\"Kendrix? How are you here? You died.\"",
+                        captionNarration = "DAMON FREEZES AS KENDRIX STEPS INTO THE WAREHOUSE LIGHT",
+                        accentColor = DragonEmerald,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Displaced Survivor (Powerless)",
+                        portraitKey = "kendrix_civilian",
+                        dialogue = "\"Died? What are you talking about? Wait... is that you, Damon?\"",
+                        accentColor = Color(0xFFF43F5E),
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Alternate Timeline Survivor",
+                        portraitKey = "kendrix_civilian",
+                        dialogue = "In my reality, I lost my Ranger powers during a desperate battle just before a portal tore open and pulled me here. Watch out—patrols followed me to the door!",
+                        accentColor = Color(0xFFF43F5E),
+                    ),
+                ),
+            ),
+            rewardCoins = 520,
+            rewardCrystals = 56,
+            rewardKeys = 2,
+            rewardPassXp = 175,
+            rewardAlloys = 6,
+            rewardCores = 5,
+        ),
+
+        // MISSION 2-6: The Warehouse Ambush (BEAT 5)
+        ActMissionDef(
+            id = ACT_2_M6,
+            actId = ACT_2_ID,
+            missionCode = "2-6",
+            missionIndex = 5,
+            title = "The Warehouse Ambush",
+            subtitle = "An interdimensional strike force surrounds the warehouse! Damon and Dairanger Red are pushed to the brink as civilians and a powerless Kendrix are trapped inside.",
+            storyBeatLabel = "BEAT 5 • THE WAREHOUSE AMBUSH",
+            recommendedPower = 1190,
+            recommendedLevel = 22,
+            targetTurns = 7,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_ambush_1", "Void Shock Trooper", OpponentTier.MINOR, "Interdimensional Legion", 950, 140, 66, 108, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_ambush_2", "Void Assault Heavy", OpponentTier.MAJOR, "Interdimensional Legion", 1280, 160, 74, 110, ShadowViolet),
+                CampaignOpponentDef("ep2_ambush_boss", "Archon Malakor", OpponentTier.BOSS, "Interdimensional Legion", 1580, 174, 80, 112, RangerCrimson),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m6_intro",
+                title = "Act II • Issue #6: Surrounded!",
+                locationLabel = "EARTH PRIME • BESIEGED WAREHOUSE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Archon Malakor",
+                        speakerRole = "Interdimensional Siege Commander",
+                        portraitKey = "enemy_boss",
+                        dialogue = "We found your little sanctuary! Tear down the walls—no one leaves this sector alive!",
+                        captionNarration = "EXPLOSIONS ROCK THE WAREHOUSE ROOF AS ENEMY SQUADS BREACH EVERY EXIT!",
+                        accentColor = ShadowViolet,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "There are too many of them! Dairanger Red, keep them off the civilian shelter—even if it takes everything we have left!",
+                        accentColor = DragonEmerald,
+                    ),
+                ),
+            ),
+            outroScene = ComicSceneDef(
+                id = "scene_act2_m6_outro",
+                title = "Pushed to the Brink",
+                locationLabel = "EARTH PRIME • CRUMBLING REFUGE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Powerless Hero",
+                        portraitKey = "kendrix_civilian",
+                        dialogue = "Damon and Red are being overwhelmed... the civilians have nowhere to run, and I don't even have a Morpher anymore. No—I won't stand by while innocent people are hurt!",
+                        captionNarration = "KENDRIX STEPS BETWEEN THE FALLEN BARRICADE AND THE TERRIFIED FAMILIES...",
+                        accentColor = Color(0xFFF43F5E),
+                    ),
+                ),
+            ),
+            rewardCoins = 550,
+            rewardCrystals = 60,
+            rewardKeys = 2,
+            rewardPassXp = 185,
+            rewardAlloys = 7,
+            rewardCores = 5,
+        ),
+
+        // MISSION 2-7: The Lights of Orion — Rise of the Lost Galaxy Phoenix Ranger (BEAT 6)
+        ActMissionDef(
+            id = ACT_2_M7,
+            actId = ACT_2_ID,
+            missionCode = "2-7",
+            missionIndex = 6,
+            title = "The Lights of Orion",
+            subtitle = "Golden energy descends into the warehouse! The Lights of Orion answer Kendrix's resolve, transforming her into the Lost Galaxy Phoenix Ranger!",
+            storyBeatLabel = "BEAT 6 • THE LIGHTS OF ORION",
+            recommendedPower = 1250,
+            recommendedLevel = 23,
+            targetTurns = 6,
+            forcedTrialRangerId = LOST_GALAXY_PHOENIX_ID,
+            opponents = listOf(
+                CampaignOpponentDef("ep2_orion_foe_1", "Abyssal Enforcer", OpponentTier.MINOR, "Interdimensional Legion", 980, 144, 68, 108, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_orion_foe_2", "Abyssal Executioner", OpponentTier.MAJOR, "Interdimensional Legion", 1340, 166, 76, 110, ShadowViolet),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m7_intro",
+                title = "Act II • Issue #7: Phoenix Reborn",
+                locationLabel = "EARTH PRIME • GOLDEN LIGHT OF THE REFUGE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Narrator",
+                        speakerRole = "Earth Prime Chronicle",
+                        portraitKey = "grid_portal",
+                        dialogue = "A blinding column of golden starlight pierces the warehouse ceiling! The Lights of Orion resonate with Kendrix's unwavering courage, forging a crimson-and-gold crest around her.",
+                        captionNarration = "THE LIGHTS OF ORION BESTOW A NEW POWER!",
+                        accentColor = MorphinGold,
+                        highlightGridPortal = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Lost Galaxy Phoenix Ranger (Story Trial)",
+                        portraitKey = LOST_GALAXY_PHOENIX_ID,
+                        dialogue = "I can feel the Lights of Orion surging through the Morphin Grid... Galaxy Phoenix Power! Step away from these people!",
+                        captionNarration = "KENDRIX TRANSFORMS INTO THE LOST GALAXY PHOENIX RANGER!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            rewardCoins = 580,
+            rewardCrystals = 64,
+            rewardKeys = 2,
+            rewardPassXp = 195,
+            rewardAlloys = 7,
+            rewardCores = 5,
+        ),
+
+        // MISSION 2-8: Turning the Tide — 3-Ranger Counterattack (BEAT 7)
+        ActMissionDef(
+            id = ACT_2_M8,
+            actId = ACT_2_ID,
+            missionCode = "2-8",
+            missionIndex = 7,
+            title = "Turning the Tide",
+            subtitle = "Fight alongside the Lost Galaxy Phoenix Ranger, Damon (Lost Galaxy Green), and Dairanger Red to drive Archon Malakor's forces out of the warehouse!",
+            storyBeatLabel = "BEAT 7 • TURNING THE TIDE",
+            recommendedPower = 1310,
+            recommendedLevel = 24,
+            targetTurns = 6,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_tide_1", "Legion Vanguard", OpponentTier.MINOR, "Interdimensional Legion", 1020, 150, 70, 110, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_tide_2", "Legion Centurion", OpponentTier.MAJOR, "Interdimensional Legion", 1390, 172, 78, 112, ShadowViolet),
+                CampaignOpponentDef("ep2_tide_boss", "Archon Malakor", OpponentTier.BOSS, "Interdimensional Legion", 1720, 186, 84, 114, RangerCrimson),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m8_intro",
+                title = "Act II • Issue #8: Three Blazing Crests",
+                locationLabel = "EARTH PRIME • WAREHOUSE COURTYARD",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "Kendrix—that armor looks just like the Stratoforce crest infused with the Lights of Orion! Welcome back to the fight!",
+                        accentColor = DragonEmerald,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Dairanger Red",
+                        speakerRole = "RyuRanger",
+                        portraitKey = DAIRANGER_RED_ID,
+                        dialogue = "Three Rangers standing as one! Let's push their commander all the way back into the plaza!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            rewardCoins = 610,
+            rewardCrystals = 68,
+            rewardKeys = 2,
+            rewardPassXp = 210,
+            rewardAlloys = 8,
+            rewardCores = 5,
+        ),
+
+        // MISSION 2-9: Escalation to Giant Combat (BEAT 8)
+        ActMissionDef(
+            id = ACT_2_M9,
+            actId = ACT_2_ID,
+            missionCode = "2-9",
+            missionIndex = 8,
+            title = "Rift Growth Beam",
+            subtitle = "A massive energy beam erupts from the overhead portal, striking Archon Malakor and expanding him to colossal size! Defeat his portal guard as the Rangers summon their Zords.",
+            storyBeatLabel = "BEAT 8 • ESCALATION TO GIANT COMBAT",
+            recommendedPower = 1370,
+            recommendedLevel = 25,
+            targetTurns = 6,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_beam_1", "Rift Conduit Guard", OpponentTier.MINOR, "Interdimensional Legion", 1060, 156, 72, 112, CyberCyan),
+                CampaignOpponentDef("ep2_beam_2", "Overcharged Malakor", OpponentTier.BOSS, "Interdimensional Legion", 1840, 194, 88, 116, MorphinGold),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m9_intro",
+                title = "Act II • Issue #9: Colossal Shadow",
+                locationLabel = "EARTH PRIME • RIFT EPICENTER",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Archon Malakor",
+                        speakerRole = "Portal-Amplified Warlord",
+                        portraitKey = "enemy_boss",
+                        dialogue = "You think three Rangers can stop the rift?! Portal Core—fire the growth beam!!",
+                        captionNarration = "A TOWERING VIOLET BEAM STRIKES MALAKOR AS THE GROUND TREMBLES!",
+                        accentColor = ShadowViolet,
+                        highlightGridPortal = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Lost Galaxy Phoenix Ranger",
+                        portraitKey = LOST_GALAXY_PHOENIX_ID,
+                        dialogue = "One Zord alone won't hold him back before he crushes the warehouse! Damon, Red—we need all three of our Zords together!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            outroScene = ComicSceneDef(
+                id = "scene_act2_m9_outro",
+                title = "Triple Zord Summon!",
+                locationLabel = "EARTH PRIME • SHATTERED SKYLINE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon, Red & Kendrix",
+                        speakerRole = "Multi-Zord Vanguard",
+                        portraitKey = LOST_GALAXY_PHOENIX_ID,
+                        dialogue = "Condor Galactabeast! Red Dragon Thunder Zord! Stratoforce Megazord! Launch into Multi-Zord Formation!",
+                        captionNarration = "THREE COLOSSAL ZORDS DESCEND SIDE BY SIDE TO DEFEND THE REFUGE!",
+                        accentColor = MorphinGold,
+                    ),
+                ),
+            ),
+            rewardCoins = 650,
+            rewardCrystals = 72,
+            rewardKeys = 2,
+            rewardPassXp = 225,
+            rewardAlloys = 8,
+            rewardCores = 6,
+        ),
+
+        // MISSION 2-10: Multi-Zord Battle Showcase (BEAT 9)
+        ActMissionDef(
+            id = ACT_2_M10,
+            actId = ACT_2_ID,
+            missionCode = "2-10",
+            missionIndex = 9,
+            title = "Wings of the Galactabeasts",
+            subtitle = "Command a 3-Zord Squadron—Lost Galaxy Condor Zord, Red Dragon Thunder Zord, and Stratoforce Megazord—in a landmark Multi-Zord Battle against Giant Archon Malakor!",
+            storyBeatLabel = "BEAT 9 • MULTI-ZORD BATTLE",
+            recommendedPower = 1440,
+            recommendedLevel = 26,
+            targetTurns = 7,
+            isStoryZordMission = true,
+            allowMultiZordDeployment = true,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            forcedStoryZordId = STRATOFORCE_ZORD_ID,
+            forcedStoryZordIds = listOf(CONDOR_ZORD_ID, RED_DRAGON_ZORD_ID, STRATOFORCE_ZORD_ID),
+            opponents = emptyList(),
+            giantBoss = CampaignOpponentDef(
+                id = "ep2_giant_malakor",
+                name = "Rift Behemoth Malakor",
+                tier = OpponentTier.GIANT_BOSS,
+                faction = "Interdimensional Legion",
+                hp = 4200,
+                atk = 245,
+                def = 128,
+                spd = 104,
+                color = ShadowViolet,
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m10_intro",
+                title = "Act II • Issue #10: Multi-Zord Squadron",
+                locationLabel = "EARTH PRIME • SKYLINE BATTLEFIELD",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Alpha 5",
+                        speakerRole = "Morphin Grid Guide",
+                        portraitKey = "alpha_5",
+                        dialogue = "Ai-yi-yi! All three Zords are deployed at once! Use your Multi-Zord Squadron controls, trigger Team Combo Attacks, and unleash the Stratoforce Boomerang and Condor Galactazord strike!",
+                        captionNarration = "MULTI-ZORD BATTLE SYSTEM ENGAGED — 3 ZORDS DEPLOYED",
+                        accentColor = MorphinGold,
+                        isAlpha5Guide = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Lost Galaxy Phoenix Ranger",
+                        portraitKey = LOST_GALAXY_PHOENIX_ID,
+                        dialogue = "Stratoforce Megazord, lock wings with the Condor Zord and Red Dragon Thunder Zord! Bring him down!",
+                        accentColor = RangerCrimson,
+                    ),
+                ),
+            ),
+            outroScene = ComicSceneDef(
+                id = "scene_act2_m10_outro",
+                title = "Skyline Cleared",
+                locationLabel = "EARTH PRIME • LANDING ZONE",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "Target destroyed! Look up through the clouds—the Terra Venture evacuation shuttle is descending on approach vector!",
+                        accentColor = DragonEmerald,
+                        isTerraVentureComms = true,
+                    ),
+                ),
+            ),
+            rewardCoins = 720,
+            rewardCrystals = 80,
+            rewardKeys = 3,
+            rewardPassXp = 250,
+            rewardAlloys = 10,
+            rewardCores = 6,
+        ),
+
+        // MISSION 2-11: Act II Finale — Evacuation and Next Steps (BEAT 10)
+        ActMissionDef(
+            id = ACT_2_M11,
+            actId = ACT_2_ID,
+            missionCode = "2-11",
+            missionIndex = 10,
+            title = "Shuttle to Terra Venture",
+            subtitle = "Hold the landing pad as the Terra Venture shuttle boards the civilians and Master Kaku. Complete Act II to permanently unlock Damon (Lost Galaxy Green) and the Galaxy Stratoforce Tower!",
+            storyBeatLabel = "BEAT 10 • ACT II FINALE",
+            recommendedPower = 1500,
+            recommendedLevel = 27,
+            targetTurns = 6,
+            isActFinale = true,
+            isRescueMission = true,
+            forcedTrialRangerIds = listOf(LOST_GALAXY_PHOENIX_ID, LOST_GALAXY_GREEN_ID, DAIRANGER_RED_ID),
+            opponents = listOf(
+                CampaignOpponentDef("ep2_finale_1", "Rift Rearguard Striker", OpponentTier.MINOR, "Interdimensional Legion", 1120, 162, 76, 114, Color(0xFF475569)),
+                CampaignOpponentDef("ep2_finale_2", "Rift Rearguard Warden", OpponentTier.MAJOR, "Interdimensional Legion", 1480, 182, 82, 116, ShadowViolet),
+                CampaignOpponentDef("ep2_finale_boss", "Portal Overseer Kraxx", OpponentTier.BOSS, "Interdimensional Legion", 1960, 204, 92, 118, CyberCyan),
+            ),
+            introScene = ComicSceneDef(
+                id = "scene_act2_m11_intro",
+                title = "Act II • Issue #11: Final Boarding",
+                locationLabel = "EARTH PRIME • SHUTTLE LANDING PAD",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Master Kaku",
+                        speakerRole = "Evacuation Coordinator",
+                        portraitKey = "master_kaku",
+                        dialogue = "The shuttle ramps are down! Everyone board in orderly rows—I will accompany the families to Terra Venture and coordinate the relief effort from orbit!",
+                        accentColor = MorphinGold,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "One last enemy detachment is rushing the landing thrusters! Red, Kendrix—let's buy that shuttle a clean launch!",
+                        accentColor = DragonEmerald,
+                    ),
+                ),
+            ),
+            outroScene = ComicSceneDef(
+                id = "scene_act2_m11_outro",
+                title = "Act II Finale: Into the Wider Conflict",
+                locationLabel = "EARTH PRIME • LAUNCH APRON",
+                panels = listOf(
+                    ComicPanelDef(
+                        speakerName = "Master Kaku",
+                        speakerRole = "Aboard Terra Venture Shuttle",
+                        portraitKey = "master_kaku",
+                        dialogue = "All civilians are safely aboard and we have cleared the atmosphere! May the heavens guard the three of you on the ground!",
+                        captionNarration = "THE TERRA VENTURE SHUTTLE ASCENDS INTO ORBIT WITH EVERY RESCUED CIVILIAN",
+                        accentColor = MorphinGold,
+                        isTerraVentureComms = true,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Kendrix Morgan",
+                        speakerRole = "Lost Galaxy Phoenix Ranger",
+                        portraitKey = LOST_GALAXY_PHOENIX_ID,
+                        dialogue = "The civilians are safe, and the Lights of Orion gave me a second chance to protect them. Whatever caused these interdimensional rifts, we'll face the next battle together.",
+                        accentColor = RangerCrimson,
+                    ),
+                    ComicPanelDef(
+                        speakerName = "Damon Henderson",
+                        speakerRole = "Lost Galaxy Green Ranger",
+                        portraitKey = LOST_GALAXY_GREEN_ID,
+                        dialogue = "I'm staying right here with your squad permanently. And up ahead—the Galaxy Stratoforce Battle Tower has just opened its gates!",
+                        captionNarration = "END OF ACT II — DAMON UNLOCKED & GALAXY STRATOFORCE TOWER OPEN!",
+                        accentColor = DragonEmerald,
+                        isCutToBlack = true,
+                    ),
+                ),
+            ),
+            rewardCoins = 850,
+            rewardCrystals = 100,
+            rewardKeys = 4,
+            rewardPassXp = 300,
+            rewardAlloys = 12,
+            rewardCores = 8,
+            rewardGridCreds = 35,
+        ),
+    )
+
+    val act2Milestones: List<ActStarMilestoneDef> = listOf(
+        ActStarMilestoneDef("ms_act2_25", ACT_2_ID, 25, "25% Act II Terra Cache", 650, 65, 2, 6, DragonEmerald),
+        ActStarMilestoneDef("ms_act2_50", ACT_2_ID, 50, "50% Act II Orion Vault", 1050, 110, 3, 8, CyberCyan),
+        ActStarMilestoneDef("ms_act2_75", ACT_2_ID, 75, "75% Act II Stratoforce Reliquary", 1600, 170, 5, 12, ShadowViolet),
+        ActStarMilestoneDef("ms_act2_100", ACT_2_ID, 100, "100% Act II Galactabeast Chest", 2600, 300, 7, 20, MorphinGold),
+    )
+
+    val act2Challenges: List<ActChallengeDef> = listOf(
+        ActChallengeDef(
+            id = CHALLENGE_ACT2_EVACUATION_HERO,
+            actId = ACT_2_ID,
+            title = "Guardian of the Convoy",
+            description = "Clear all 3 Act II Civilian Evacuation stages (2-3, 2-4, 2-11) on any difficulty.",
+            category = ActChallengeCategory.STORY,
+            rewardCoins = 500,
+            rewardCrystals = 50,
+            rewardCores = 4,
+            isCompleted = { profile ->
+                listOf(ACT_2_M3, ACT_2_M4, ACT_2_M11).all { mId ->
+                    StoryDifficulty.entries.any { d ->
+                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
+                    }
+                }
+            },
+            progressLabel = { profile ->
+                val done = listOf(ACT_2_M3, ACT_2_M4, ACT_2_M11).count { mId ->
+                    StoryDifficulty.entries.any { d ->
+                        (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(mId, d)] ?: 0L) >= 1L
+                    }
+                }
+                "$done / 3 Evacuation Stages"
+            },
+        ),
+        ActChallengeDef(
+            id = CHALLENGE_ACT2_PHOENIX_ASCENT,
+            actId = ACT_2_ID,
+            title = "Chosen by the Lights of Orion",
+            description = "Complete Mission 2-7 (The Lights of Orion) as the Lost Galaxy Phoenix Ranger.",
+            category = ActChallengeCategory.ACT_SPECIFIC,
+            rewardCoins = 550,
+            rewardCrystals = 55,
+            rewardCores = 5,
+            isCompleted = { profile ->
+                StoryDifficulty.entries.any { d ->
+                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M7, d)] ?: 0L) >= 1L
+                }
+            },
+            progressLabel = { profile ->
+                val cleared = StoryDifficulty.entries.any { d ->
+                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M7, d)] ?: 0L) >= 1L
+                }
+                if (cleared) "COMPLETED" else "0 / 1"
+            },
+        ),
+        ActChallengeDef(
+            id = CHALLENGE_ACT2_MULTI_ZORD_VICTOR,
+            actId = ACT_2_ID,
+            title = "Tri-Zord Squadron Commander",
+            description = "Defeat Rift Behemoth Malakor in Mission 2-10 (Wings of the Galactabeasts).",
+            category = ActChallengeCategory.COMBAT,
+            rewardCoins = 600,
+            rewardCrystals = 65,
+            rewardCores = 5,
+            isCompleted = { profile ->
+                StoryDifficulty.entries.any { d ->
+                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M10, d)] ?: 0L) >= 1L
+                }
+            },
+            progressLabel = { profile ->
+                val cleared = StoryDifficulty.entries.any { d ->
+                    (profile.activityBestStars[PerformanceRatingConfig.storyRecordKey(ACT_2_M10, d)] ?: 0L) >= 1L
+                }
+                if (cleared) "COMPLETED" else "0 / 1"
+            },
+        ),
+        ActChallengeDef(
+            id = CHALLENGE_ACT2_HARD_DEFENDER,
+            actId = ACT_2_ID,
+            title = "Terra Venture Vanguard",
+            description = "Complete at least 6 Act II missions on Hard difficulty or higher.",
+            category = ActChallengeCategory.DIFFICULTY,
+            rewardCoins = 750,
+            rewardCrystals = 80,
+            rewardCores = 6,
+            isCompleted = { profile ->
+                countMissionsClearedAtDifficultyOrHigher(profile, ACT_2_ID, StoryDifficulty.HARD) >= 6
+            },
+            progressLabel = { profile ->
+                val c = countMissionsClearedAtDifficultyOrHigher(profile, ACT_2_ID, StoryDifficulty.HARD).coerceAtMost(6)
+                "$c / 6 Hard+ Clears"
+            },
+        ),
+        ActChallengeDef(
+            id = CHALLENGE_ACT2_NIGHTMARE_GALAXY,
+            actId = ACT_2_ID,
+            title = "Sovereign of Lost Galaxy",
+            description = "Complete any Act II mission on Nightmare difficulty.",
+            category = ActChallengeCategory.DIFFICULTY,
+            rewardCoins = 950,
+            rewardCrystals = 110,
+            rewardCores = 7,
+            isCompleted = { profile ->
+                countMissionsClearedAtDifficultyOrHigher(profile, ACT_2_ID, StoryDifficulty.NIGHTMARE) >= 1
+            },
+            progressLabel = { profile ->
+                val c = countMissionsClearedAtDifficultyOrHigher(profile, ACT_2_ID, StoryDifficulty.NIGHTMARE).coerceAtMost(1)
+                "$c / 1 Nightmare Clear"
+            },
+        ),
+    )
+
+    val act2: CampaignActDef = CampaignActDef(
+        id = ACT_2_ID,
+        actNumber = 2,
+        actNumeral = "ACT II",
+        title = "Galaxies Divide",
+        subtitle = "Damon • Lost Galaxy Phoenix Ranger • Multi-Zord Squadron",
+        synopsis = "Inside the resistance warehouse on Earth Prime, Damon, Dairanger Red, and Master Kaku coordinate with Terra Venture to evacuate displaced civilians. When an alternate-timeline Kendrix arrives without her powers and the refuge is ambushed, the Lights of Orion ignite a new Phoenix power and launch a three-Zord counterattack.",
+        featuredRangerId = LOST_GALAXY_GREEN_ID,
+        posterRes = R.drawable.img_campaign_act2_poster,
+        accentColor = DragonEmerald,
+        secondaryColor = MorphinGold,
+        missions = act2Missions,
+        completionPackage = ActCompletionRewardPackage(
+            actId = ACT_2_ID,
+            permanentRangerId = LOST_GALAXY_GREEN_ID,
+            unlocksPermanentEventId = GALAXY_TOWER_EVENT_ID,
+            powerCoins = 1600,
+            morphinCrystals = 200,
+            supplyKeys = 5,
+            upgradeCores = 10,
+            summaryText = "Permanently unlocks Lost Galaxy Green (Damon • Base Lv.1), Unrestricted Act II Replay, and Tower 4: Galaxy Stratoforce Spire (featuring Track 4 Rank 150 Stratoforce Megazord & Rank 200 Lost Galaxy Phoenix Ranger)!",
+        ),
+        milestones = act2Milestones,
+        challenges = act2Challenges,
+        mastery = ActMasteryDef(
+            actId = ACT_2_ID,
+            title = "Act II Mastery: Wings of Terra Venture",
+            description = "Optional Mastery State: Earn 75%+ of Act II's total Stars across difficulties and complete at least 4 Act II Challenges.",
+            requiredStarPercent = 75,
+            requiredCompletedChallenges = 4,
+            rewardCoins = 2200,
+            rewardCrystals = 260,
+            rewardSupplyKeys = 7,
+            rewardTitleBadge = "Phoenix of Terra Venture",
+        ),
+    )
+
+    // Expandable Act registry — Act I & Act II live.
+    val acts: List<CampaignActDef> = listOf(act1, act2)
 
     fun actById(actId: String): CampaignActDef? = acts.find { it.id == actId }
 
@@ -1023,10 +1873,12 @@ object EarthPrimeCampaignCatalog {
      * Once the Act story is completed, Unrestricted Replay allows any owned Rangers/Zords.
      */
     fun requiresForcedTrialRanger(profile: PlayerProfile, mission: ActMissionDef): Boolean =
-        mission.forcedTrialRangerId != null && !isUnrestrictedReplayUnlocked(profile, mission.actId)
+        (mission.forcedTrialRangerId != null || mission.forcedTrialRangerIds.isNotEmpty()) &&
+            !isUnrestrictedReplayUnlocked(profile, mission.actId)
 
     fun requiresForcedStoryZord(profile: PlayerProfile, mission: ActMissionDef): Boolean =
-        mission.forcedStoryZordId != null && !isUnrestrictedReplayUnlocked(profile, mission.actId)
+        (mission.forcedStoryZordId != null || mission.forcedStoryZordIds.isNotEmpty()) &&
+            !isUnrestrictedReplayUnlocked(profile, mission.actId)
 
     fun isMissionUnlocked(profile: PlayerProfile, mission: ActMissionDef): Boolean {
         val act = actById(mission.actId) ?: return false

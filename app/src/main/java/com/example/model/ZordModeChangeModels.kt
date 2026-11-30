@@ -37,27 +37,45 @@ data class ZordModeChangeSpec(
     val instantEnRestore: Int = 20,
     val allowBidirectionalSwap: Boolean = true,
     val alternateMoves: List<ZordCombatMoveDef>,
+    val secondaryAlternateFormId: String? = null,
+    val secondaryAlternateFormName: String? = null,
+    val secondaryTransformationTitle: String? = null,
+    val secondaryTransformationCallout: String? = null,
+    val secondaryAlternateMoves: List<ZordCombatMoveDef> = emptyList(),
 ) {
-    fun nextFormId(currentFormId: String): String =
-        if (currentFormId.equals(alternateFormId, ignoreCase = true) && allowBidirectionalSwap) {
+    fun nextFormId(currentFormId: String): String {
+        val hasThird = !secondaryAlternateFormId.isNullOrBlank()
+        if (hasThird) {
+            return when {
+                currentFormId.equals(baseFormId, ignoreCase = true) -> alternateFormId
+                currentFormId.equals(alternateFormId, ignoreCase = true) -> secondaryAlternateFormId!!
+                else -> baseFormId
+            }
+        }
+        return if (currentFormId.equals(alternateFormId, ignoreCase = true) && allowBidirectionalSwap) {
             baseFormId
         } else {
             alternateFormId
         }
+    }
 
-    fun targetFormName(currentFormId: String): String =
-        if (nextFormId(currentFormId).equals(alternateFormId, ignoreCase = true)) {
-            alternateFormName
-        } else {
-            baseFormName
+    fun targetFormName(currentFormId: String): String {
+        val next = nextFormId(currentFormId)
+        return when {
+            next.equals(alternateFormId, ignoreCase = true) -> alternateFormName
+            secondaryAlternateFormId != null && next.equals(secondaryAlternateFormId, ignoreCase = true) ->
+                secondaryAlternateFormName ?: alternateFormName
+            else -> baseFormName
         }
+    }
 
-    fun calloutForTarget(targetFormId: String): Pair<String, String> =
-        if (targetFormId.equals(alternateFormId, ignoreCase = true)) {
+    fun calloutForTarget(targetFormId: String): Pair<String, String> = when {
+        targetFormId.equals(alternateFormId, ignoreCase = true) ->
             transformationTitle to transformationCallout
-        } else {
-            reverseTransformationTitle to reverseTransformationCallout
-        }
+        secondaryAlternateFormId != null && targetFormId.equals(secondaryAlternateFormId, ignoreCase = true) ->
+            (secondaryTransformationTitle ?: transformationTitle) to (secondaryTransformationCallout ?: transformationCallout)
+        else -> reverseTransformationTitle to reverseTransformationCallout
+    }
 }
 
 /**
@@ -285,6 +303,224 @@ object ZordModeChangeCatalog {
             instantEnRestore = 25,
             alternateMoves = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle").moves,
         ),
+        ZordModeChangeSpec(
+            zordId = "zord_astro_megazord",
+            baseFormId = "megazord",
+            baseFormName = "Astro Megazord",
+            alternateFormId = "megaship",
+            alternateFormName = "Astro Megaship",
+            shortBadgeLabel = "MEGASHIP MODE",
+            transformationTitle = "ASTRO MEGASHIP — ENGAGE!",
+            transformationCallout = "Astro Megazord — Disengage to Hyper-Warp Megaship!",
+            reverseTransformationTitle = "ASTRO MEGAZORD — TRANSFORM!",
+            reverseTransformationCallout = "Astro Megaship — Dock Shuttle & Form Astro Megazord!",
+            primaryAuraColor = CyberCyan,
+            secondaryAuraColor = RangerCrimson,
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 22,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Twin Laser Turret Salvo",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.30f,
+                    armorPiercePct = 0.12f,
+                    description = "Sweeping dorsal twin-turret laser barrage during a high-speed flyby (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Deflector Hull Overcharge",
+                    role = ZordMoveSlotRole.DEFENSE,
+                    classification = ZordMoveClassification.GUARD,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 18,
+                    baseEnergyGain = 8,
+                    multiplier = 1.64f,
+                    shieldPercent = 0.24f,
+                    stabilizesComponent = true,
+                    description = "Reinforces the Astro Megaship's energy shields while firing broadside pulse blasts (+24% Shield).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Megaship Ion Cannon Overdrive",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 2.66f,
+                    armorPiercePct = 0.26f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Concentrates the entire hyper-warp reactor into the bow Ion Cannon to vaporize giant defenses!",
+                ),
+            ),
+        ),
+        ZordModeChangeSpec(
+            zordId = "zord_condor_galactazord",
+            baseFormId = "zord",
+            baseFormName = "Condor Galactazord",
+            alternateFormId = "beast",
+            alternateFormName = "Condor Galactabeast",
+            shortBadgeLabel = "BEAST FORM",
+            transformationTitle = "CONDOR GALACTABEAST — UNLEASH!",
+            transformationCallout = "Condor Zord — Revert to Feral Galactabeast Form!",
+            reverseTransformationTitle = "CONDOR GALACTAZORD — ARMOR UP!",
+            reverseTransformationCallout = "Condor Galactabeast — Transform into Metallic Zord Form!",
+            primaryAuraColor = MorphinGold,
+            secondaryAuraColor = DragonEmerald,
+            instantBarrierPctMaxHp = 0.16f,
+            instantEnRestore = 22,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Golden Wing Swoop",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.32f,
+                    armorPiercePct = 0.14f,
+                    description = "Sweeps downward with golden wing membranes and armored talons (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Galactic Condor Talon Shred",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 20,
+                    baseEnergyGain = 0,
+                    multiplier = 1.72f,
+                    breaksGuard = true,
+                    armorPiercePct = 0.20f,
+                    description = "Tears through giant Kaiju armor with crimson-eyed ferocity.",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Emerald Sky Tempest",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 40,
+                    baseEnergyGain = 0,
+                    multiplier = 2.48f,
+                    inflictsBurn = true,
+                    breaksGuard = true,
+                    description = "Furls and snaps bright golden wings to unleash an emerald hurricane!",
+                ),
+            ),
+        ),
+        ZordModeChangeSpec(
+            zordId = "zord_stratoforce_megazord",
+            baseFormId = "megazord",
+            baseFormName = "Stratoforce Megazord",
+            alternateFormId = "aircraft",
+            alternateFormName = "GigaWing 1–5 Jets",
+            shortBadgeLabel = "5-JET / BEAST",
+            transformationTitle = "STRATOFORCE GIGAWING — SEPARATE!",
+            transformationCallout = "Stratoforce Megazord — Split into All Five GigaWing Jets!",
+            reverseTransformationTitle = "STRATOFORCE MEGAZORD — DOCK!",
+            reverseTransformationCallout = "Phoenix Galactabeast — Unite into Stratoforce Megazord!",
+            primaryAuraColor = CyberCyan,
+            secondaryAuraColor = Color(0xFFFACC15),
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 24,
+            allowBidirectionalSwap = true,
+            alternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "GigaWing Five-Vector Strafing Run",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 0,
+                    baseEnergyGain = 24,
+                    multiplier = 1.34f,
+                    armorPiercePct = 0.14f,
+                    description = "All 5 GigaWing component jets bank in supersonic echelon fire (+24 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "GigaWing 1–5 Missile Convergence",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.RANGED,
+                    energyCost = 20,
+                    baseEnergyGain = 0,
+                    multiplier = 1.78f,
+                    inflictsBurn = true,
+                    breaksGuard = true,
+                    description = "Twin carrier pods and stealth leg jets saturate enemy shields.",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Stratoforce Squadron Blitz!",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 2.64f,
+                    armorPiercePct = 0.25f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "All five GigaWing aircraft execute a star-pattern sonic crossfire!",
+                ),
+            ),
+            secondaryAlternateFormId = "beast",
+            secondaryAlternateFormName = "Phoenix Galactabeast",
+            secondaryTransformationTitle = "PHOENIX GALACTABEAST — AWAKEN!",
+            secondaryTransformationCallout = "Manifest the Sapphire-Flame Phoenix Galactabeast!",
+            secondaryAlternateMoves = listOf(
+                ZordCombatMoveDef(
+                    actionKey = "primary",
+                    name = "Sapphire Wing Gale",
+                    role = ZordMoveSlotRole.STANDARD,
+                    classification = ZordMoveClassification.QUICK,
+                    damageCategory = DamageCategory.MELEE,
+                    energyCost = 0,
+                    baseEnergyGain = 22,
+                    multiplier = 1.36f,
+                    armorPiercePct = 0.16f,
+                    description = "Cobalt-cyan feathered wing sweep striking with radiant talons (+22 EN).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "secondary",
+                    name = "Solar Chest Furnace Beam",
+                    role = ZordMoveSlotRole.SPECIAL,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 20,
+                    baseEnergyGain = 0,
+                    multiplier = 1.82f,
+                    inflictsBurn = true,
+                    breaksGuard = true,
+                    description = "Blasts molten orange-gold plasma from the Phoenix chest core (Burn).",
+                ),
+                ZordCombatMoveDef(
+                    actionKey = "signature",
+                    name = "Phoenix Galactabeast Supernova!",
+                    role = ZordMoveSlotRole.SIGNATURE,
+                    classification = ZordMoveClassification.HEAVY,
+                    damageCategory = DamageCategory.SPECIAL_GRID,
+                    energyCost = 44,
+                    baseEnergyGain = 0,
+                    multiplier = 2.74f,
+                    armorPiercePct = 0.28f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    description = "Engulfs the skyline in blazing azure-orange Phoenix fire!",
+                ),
+            ),
+        ),
     ).associateBy { it.zordId }
 
     val auditedSingleFormZordIds: Set<String> = setOf(
@@ -320,10 +556,12 @@ object ZordModeChangeCatalog {
      */
     fun movesForActiveForm(zordId: String, activeFormId: String?): List<ZordCombatMoveDef>? {
         val spec = specsByZordId[zordId] ?: return null
-        return if (activeFormId.equals(spec.alternateFormId, ignoreCase = true)) {
-            spec.alternateMoves
-        } else {
-            null // Base form uses ZordCombatReworkCatalog.profileFor(zordId, activeFormId).moves
+        return when {
+            activeFormId.equals(spec.alternateFormId, ignoreCase = true) -> spec.alternateMoves
+            spec.secondaryAlternateFormId != null &&
+                activeFormId.equals(spec.secondaryAlternateFormId, ignoreCase = true) &&
+                spec.secondaryAlternateMoves.isNotEmpty() -> spec.secondaryAlternateMoves
+            else -> null // Base form uses ZordCombatReworkCatalog.profileFor(zordId, activeFormId).moves
         }
     }
 }

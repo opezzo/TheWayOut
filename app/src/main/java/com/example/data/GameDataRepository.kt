@@ -60,6 +60,8 @@ interface GameDataRepository {
         activeZordId: String,
     ): Result<Unit>
 
+    suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit>
+
     suspend fun recordBattleRewards(
         profile: PlayerProfile,
         coinsDelta: Int,
@@ -191,6 +193,7 @@ interface GameDataRepository {
         titleId: String,
         plateId: String,
         favoriteRangerId: String,
+        insigniaId: String = profile.equippedInsigniaId,
     ): Result<Unit>
 
     suspend fun commitMaster(

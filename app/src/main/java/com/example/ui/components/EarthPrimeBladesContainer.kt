@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -99,6 +100,7 @@ fun <T> EarthPrimeBladesContainer(
     styleFor: (T) -> EarthPrimeBladeStyle,
     testTagPrefix: String,
     modifier: Modifier = Modifier,
+    animatedBackdrop: (@Composable BoxScope.(item: T, style: EarthPrimeBladeStyle) -> Unit)? = null,
     bladeContent: @Composable (item: T, style: EarthPrimeBladeStyle, modifier: Modifier) -> Unit,
 ) {
     if (items.isEmpty()) return
@@ -200,6 +202,9 @@ fun <T> EarthPrimeBladesContainer(
                         style = st,
                         testTagName = "${testTagPrefix}_active_blade_${st.tagSuffix}",
                         modifier = Modifier.fillMaxSize(),
+                        animatedBackdrop = animatedBackdrop?.let { renderer ->
+                            { renderer(item, st) }
+                        },
                     ) { contentModifier ->
                         bladeContent(item, st, contentModifier)
                     }
@@ -307,6 +312,7 @@ private fun ActiveXboxBladeFrame(
     style: EarthPrimeBladeStyle,
     testTagName: String,
     modifier: Modifier = Modifier,
+    animatedBackdrop: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
@@ -335,6 +341,9 @@ private fun ActiveXboxBladeFrame(
             )
             .testTag(testTagName),
     ) {
+        // Optional Full-Bleed Animated Blade Backdrop (e.g. Ranger + Tower themed parallax diorama)
+        animatedBackdrop?.invoke(this)
+
         // Xbox 360 Glossy Top Metallic Arch & Subtle Curved Side Bezel Sheen
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width

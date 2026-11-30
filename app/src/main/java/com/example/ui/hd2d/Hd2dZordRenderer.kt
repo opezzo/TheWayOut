@@ -110,6 +110,20 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
         ZordVisualForm.DINOSAUR
     }
 
+    "zord_astro_megazord" -> if (formId.equals("megaship", ignoreCase = true) || formId.equals("ship", ignoreCase = true)) {
+        ZordVisualForm.VEHICLE
+    } else {
+        ZordVisualForm.COMBINED_MEGAZORD
+    }
+
+    "zord_condor_galactazord" -> ZordVisualForm.ANIMAL
+
+    "zord_stratoforce_megazord" -> when {
+        formId.equals("aircraft", ignoreCase = true) -> ZordVisualForm.VEHICLE
+        formId.equals("beast", ignoreCase = true) -> ZordVisualForm.ANIMAL
+        else -> ZordVisualForm.COMBINED_MEGAZORD
+    }
+
     "zord_dino_megazord",
     "zord_dragonzord_battle_mode",
     "zord_thundersaurus",
@@ -145,6 +159,7 @@ fun DrawScope.drawHd2dZordSprite(
     formId: String = "",
     hdZordAnimState: HdZordAnimState? = null,
     flipHorizontal: Boolean = false,
+    alpha: Float = 1f,
 ) {
     val staggerJitter = if (isStaggered) ((idleWave - 0.5f) * 6f * scale) else 0f
     val isCombinedMegazord = zordVisualFormFor(zordId, formId) == ZordVisualForm.COMBINED_MEGAZORD
@@ -206,6 +221,7 @@ fun DrawScope.drawHd2dZordSprite(
         val isLockedPreview = primaryColor == Color(0xFF525A6B)
         val isDefeatState = hdZordResolvedState == HdZordAnimState.DEFEAT_SHUTDOWN
         val zordFilter = when {
+            isHit -> ColorFilter.tint(Color.White.copy(alpha = 0.65f), BlendMode.SrcAtop)
             isLockedPreview -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             isDefeatState -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             else -> null
@@ -217,7 +233,7 @@ fun DrawScope.drawHd2dZordSprite(
             groundCenter = groundCenter,
             drawWidthPx = drawSize,
             drawHeightPx = drawSize,
-            alpha = if (isLockedPreview) 0.68f else if (isDefeatState) 0.88f else 1f,
+            alpha = (if (isLockedPreview) 0.68f else if (isDefeatState) 0.88f else 1f) * alpha,
             colorFilter = zordFilter,
             flipHorizontal = flipHorizontal,
         )
@@ -270,7 +286,7 @@ fun DrawScope.drawHd2dZordSprite(
                 centerY = anchorCenter.y,
                 drawWidthPx = drawSize,
                 drawHeightPx = drawSize,
-                alpha = if (isLockedPreview) 0.68f else 1f,
+                alpha = (if (isLockedPreview) 0.68f else 1f) * alpha,
                 colorFilter = zordFilter,
             )
         }
@@ -313,6 +329,21 @@ fun DrawScope.drawHd2dZordSprite(
             "zord_shogun_megazord" -> drawShogunMegazordSprite(c, isHit, isAttacking, idleWave, s, withFalcon = false)
             "combo_shogun_megafalconzord" -> drawShogunMegazordSprite(c, isHit, isAttacking, idleWave, s, withFalcon = true)
             "combo_ninja_thunder_megazord" -> drawThunderNinjaMegazordSprite(c, isHit, isAttacking, idleWave, s)
+            "zord_astro_megazord" -> if (formId.equals("megaship", ignoreCase = true) || formId.equals("ship", ignoreCase = true)) {
+                drawAstroMegashipSprite(c, isHit, isAttacking, idleWave, s)
+            } else {
+                drawAstroMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
+            }
+            "zord_condor_galactazord" -> if (formId.equals("beast", ignoreCase = true)) {
+                drawCondorGalactabeastSprite(c, isHit, isAttacking, idleWave, s)
+            } else {
+                drawCondorGalactazordSprite(c, isHit, isAttacking, idleWave, s)
+            }
+            "zord_stratoforce_megazord" -> when {
+                formId.equals("aircraft", ignoreCase = true) -> drawStratoforceGigaWingSquadron(c, isHit, isAttacking, idleWave, s)
+                formId.equals("beast", ignoreCase = true) -> drawPhoenixGalactabeastSprite(c, isHit, isAttacking, idleWave, s)
+                else -> drawStratoforceMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
+            }
             else -> drawDinoMegazordSprite(c, isHit, isAttacking, idleWave, s, isCombined = false, isBracing = isBracing)
         }
     }
@@ -2568,6 +2599,7 @@ fun DrawScope.drawHd2dGiantBossSprite(
     idleWave: Float,
     scale: Float,
     hdZordAnimState: HdZordAnimState? = null,
+    alpha: Float = 1f,
 ) {
     val hdBossZordPkg = HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
     if (hdBossZordPkg != null) {
@@ -2585,6 +2617,7 @@ fun DrawScope.drawHd2dGiantBossSprite(
             formId = unit.zordFormId,
             hdZordAnimState = hdZordAnimState,
             flipHorizontal = true,
+            alpha = alpha,
         )
         return
     }
@@ -2834,6 +2867,514 @@ fun Hd2dZordComponentArtwork(
 }
 
 /**
+ * Condor Galactabeast (Beast Form — left side of prlg-zrds-condor.png):
+ * Dark teal-green armored muscular avian beast with crimson eyes, silver curved beak,
+ * pale slate scaled neck, 4-plate emerald chest armor, and huge wings with vivid bright yellow-gold membranes.
+ */
+private fun DrawScope.drawCondorGalactabeastSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+) {
+    val tealDark = if (isHit) Color(0xFFB7FFE0) else Color(0xFF155E4B)
+    val emeraldPlate = if (isHit) Color.White else Color(0xFF1E7E63)
+    val wingGold = if (isHit) Color(0xFFFFF8D6) else Color(0xFFFACC15)
+    val neckSlate = Color(0xFF94A3B8)
+    val silverTrim = Color(0xFFE2E8F0)
+    val flap = sin(idleWave * PI).toFloat() * 7f * s
+
+    // Massive bat-raptor wings with dark emerald leading edges and bright yellow-gold membranes
+    listOf(-1f, 1f).forEach { dir ->
+        val wingMembrane = Path().apply {
+            moveTo(c.x + dir * 16f * s, c.y - 12f * s)
+            lineTo(c.x + dir * 84f * s, c.y - 44f * s - flap)
+            lineTo(c.x + dir * 74f * s, c.y + 18f * s - flap * 0.4f)
+            lineTo(c.x + dir * 48f * s, c.y + 8f * s)
+            lineTo(c.x + dir * 20f * s, c.y + 16f * s)
+            close()
+        }
+        drawPath(wingMembrane, wingGold)
+        drawPath(wingMembrane, ObsidianVoid, style = Stroke(width = 2.2f * s))
+        // Leading dark-green armored wing spar
+        drawLine(
+            color = tealDark,
+            start = Offset(c.x + dir * 16f * s, c.y - 12f * s),
+            end = Offset(c.x + dir * 84f * s, c.y - 44f * s - flap),
+            strokeWidth = 6.5f * s,
+            cap = StrokeCap.Round,
+        )
+    }
+
+    // Thick armored tail & legs with 3 silver-clawed toes
+    drawLine(tealDark, Offset(c.x - 10f * s, c.y + 24f * s), Offset(c.x - 42f * s, c.y + 48f * s), strokeWidth = 10f * s, cap = StrokeCap.Round)
+    listOf(-18f, 18f).forEach { lx ->
+        drawRoundRect(tealDark, Offset(c.x + lx * s - 10f * s, c.y + 16f * s), Size(20f * s, 34f * s), CornerRadius(6f * s, 6f * s))
+        drawRoundRect(emeraldPlate, Offset(c.x + lx * s - 8f * s, c.y + 18f * s), Size(16f * s, 16f * s), CornerRadius(4f * s, 4f * s))
+        for (claw in -1..1) {
+            drawLine(silverTrim, Offset(c.x + (lx + claw * 5f) * s, c.y + 48f * s), Offset(c.x + (lx + claw * 6f) * s, c.y + 56f * s), strokeWidth = 2.8f * s, cap = StrokeCap.Round)
+        }
+    }
+
+    // 4-plate segmented emerald torso armor
+    drawRoundRect(tealDark, Offset(c.x - 22f * s, c.y - 20f * s), Size(44f * s, 44f * s), CornerRadius(10f * s, 10f * s))
+    for (r in 0..1) for (col in 0..1) {
+        drawRoundRect(
+            emeraldPlate,
+            Offset(c.x - 17f * s + col * 18f * s, c.y - 14f * s + r * 17f * s),
+            Size(16f * s, 14f * s),
+            CornerRadius(4f * s, 4f * s),
+        )
+    }
+
+    // Armored forearms with 4-clawed hands
+    listOf(-1f, 1f).forEach { dir ->
+        val ax = c.x + dir * (28f + if (isAttacking && dir > 0) 6f else 0f) * s
+        drawRoundRect(emeraldPlate, Offset(ax - 7f * s, c.y - 8f * s), Size(14f * s, 22f * s), CornerRadius(4f * s, 4f * s))
+        drawLine(silverTrim, Offset(ax, c.y + 14f * s), Offset(ax + dir * 4f * s, c.y + 20f * s), strokeWidth = 2.2f * s)
+    }
+
+    // Pale slate-gray wrinkled/scaled neck + swept-back crest horns, crimson eye & silver raptor beak
+    drawLine(neckSlate, Offset(c.x, c.y - 16f * s), Offset(c.x + 2f * s, c.y - 38f * s), strokeWidth = 15f * s, cap = StrokeCap.Round)
+    drawLine(tealDark, Offset(c.x + 2f * s, c.y - 44f * s), Offset(c.x - 14f * s, c.y - 54f * s), strokeWidth = 4f * s, cap = StrokeCap.Round)
+    drawCircle(emeraldPlate, 10.5f * s, Offset(c.x + 4f * s, c.y - 42f * s))
+    // Curved silver raptor beak
+    val beak = Path().apply {
+        moveTo(c.x + 11f * s, c.y - 45f * s)
+        lineTo(c.x + 24f * s, c.y - 40f * s)
+        lineTo(c.x + 17f * s, c.y - 34f * s)
+        close()
+    }
+    drawPath(beak, silverTrim)
+    drawCircle(Color(0xFFEF4444), 2.8f * s, Offset(c.x + 8f * s, c.y - 44f * s))
+}
+
+/**
+ * Condor Galactazord (Zord Mode — right side of prlg-zrds-condor.png):
+ * Metallic emerald & silver mechanical condor with splayed feather-blade wings, white/silver V-collar,
+ * silver segmented neck/shins, and blocky golden 3-clawed hands & 3-toed talons.
+ */
+private fun DrawScope.drawCondorGalactazordSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+) {
+    val emeraldMetal = if (isHit) Color.White else Color(0xFF0E7452)
+    val silverMetal = if (isHit) Color.White else Color(0xFFE2E8F0)
+    val goldBlock = if (isHit) Color(0xFFFFF8D6) else Color(0xFFFACC15)
+    val flap = sin(idleWave * PI).toFloat() * 5f * s
+
+    // Mechanical silver-rooted wings with splayed emerald feather blades
+    listOf(-1f, 1f).forEach { dir ->
+        val rootPath = Path().apply {
+            moveTo(c.x + dir * 16f * s, c.y - 12f * s)
+            lineTo(c.x + dir * 38f * s, c.y - 30f * s - flap)
+            lineTo(c.x + dir * 36f * s, c.y - 14f * s - flap * 0.5f)
+            close()
+        }
+        drawPath(rootPath, silverMetal)
+        for (blade in 0..4) {
+            val yOff = -28f * s + blade * 6.5f * s - flap * (1f - blade * 0.14f)
+            drawLine(
+                color = emeraldMetal,
+                start = Offset(c.x + dir * 34f * s, c.y - 22f * s - flap * 0.4f),
+                end = Offset(c.x + dir * (84f - blade * 5f) * s, c.y + yOff),
+                strokeWidth = 5.2f * s,
+                cap = StrokeCap.Butt,
+            )
+        }
+    }
+
+    // Segmented silver shins, emerald thigh armor & blocky golden 3-toed talons
+    listOf(-17f, 17f).forEach { lx ->
+        drawRoundRect(emeraldMetal, Offset(c.x + lx * s - 9f * s, c.y + 10f * s), Size(18f * s, 18f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(silverMetal, Offset(c.x + lx * s - 7f * s, c.y + 26f * s), Size(14f * s, 20f * s), CornerRadius(3f * s, 3f * s))
+        drawLine(ObsidianVoid, Offset(c.x + lx * s - 7f * s, c.y + 34f * s), Offset(c.x + lx * s + 7f * s, c.y + 34f * s), strokeWidth = 1.6f * s)
+        // Blocky golden 3-toed talon feet
+        drawRoundRect(goldBlock, Offset(c.x + lx * s - 11f * s, c.y + 44f * s), Size(22f * s, 11f * s), CornerRadius(2f * s, 2f * s))
+        drawLine(ObsidianVoid, Offset(c.x + lx * s - 4f * s, c.y + 46f * s), Offset(c.x + lx * s - 4f * s, c.y + 55f * s), strokeWidth = 1.5f * s)
+        drawLine(ObsidianVoid, Offset(c.x + lx * s + 4f * s, c.y + 46f * s), Offset(c.x + lx * s + 4f * s, c.y + 55f * s), strokeWidth = 1.5f * s)
+    }
+
+    // Emerald chest with white/silver V-collar and silver midriff ribs
+    drawRoundRect(emeraldMetal, Offset(c.x - 19f * s, c.y - 18f * s), Size(38f * s, 32f * s), CornerRadius(6f * s, 6f * s))
+    drawLine(Color.White, Offset(c.x - 15f * s, c.y - 16f * s), Offset(c.x, c.y + 1f * s), strokeWidth = 3.5f * s)
+    drawLine(Color.White, Offset(c.x + 15f * s, c.y - 16f * s), Offset(c.x, c.y + 1f * s), strokeWidth = 3.5f * s)
+    drawRoundRect(silverMetal, Offset(c.x - 13f * s, c.y + 2f * s), Size(26f * s, 10f * s), CornerRadius(2f * s, 2f * s))
+
+    // Green shoulder pauldrons, silver forearms, blocky gold 3-clawed hands
+    listOf(-1f, 1f).forEach { dir ->
+        val ax = c.x + dir * (25f + if (isAttacking && dir > 0) 6f else 0f) * s
+        drawCircle(emeraldMetal, 8.5f * s, Offset(ax, c.y - 12f * s))
+        drawRoundRect(silverMetal, Offset(ax - 5f * s, c.y - 5f * s), Size(10f * s, 17f * s), CornerRadius(2f * s, 2f * s))
+        drawRoundRect(goldBlock, Offset(ax - 7f * s, c.y + 10f * s), Size(14f * s, 10f * s), CornerRadius(2f * s, 2f * s))
+    }
+
+    // Silver ringed neck + metallic head, green forehead crest, yellow antennae spike, red eyes, silver beak
+    drawRoundRect(silverMetal, Offset(c.x - 7f * s, c.y - 36f * s), Size(14f * s, 20f * s), CornerRadius(3f * s, 3f * s))
+    drawLine(ObsidianVoid, Offset(c.x - 7f * s, c.y - 29f * s), Offset(c.x + 7f * s, c.y - 29f * s), strokeWidth = 1.6f * s)
+    drawLine(ObsidianVoid, Offset(c.x - 7f * s, c.y - 22f * s), Offset(c.x + 7f * s, c.y - 22f * s), strokeWidth = 1.6f * s)
+    drawCircle(silverMetal, 10f * s, Offset(c.x + 2f * s, c.y - 42f * s))
+    drawRoundRect(emeraldMetal, Offset(c.x - 5f * s, c.y - 52f * s), Size(14f * s, 8f * s), CornerRadius(2f * s, 2f * s))
+    drawLine(goldBlock, Offset(c.x + 1f * s, c.y - 50f * s), Offset(c.x - 5f * s, c.y - 60f * s), strokeWidth = 2.6f * s, cap = StrokeCap.Round)
+    val silverBeak = Path().apply {
+        moveTo(c.x + 9f * s, c.y - 45f * s)
+        lineTo(c.x + 22f * s, c.y - 39f * s)
+        lineTo(c.x + 12f * s, c.y - 35f * s)
+        close()
+    }
+    drawPath(silverBeak, silverMetal)
+    drawCircle(Color(0xFFEF4444), 2.5f * s, Offset(c.x + 7f * s, c.y - 43f * s))
+}
+
+/**
+ * Combined Stratoforce Megazord (SSG-GigaPhoenix_12205b88.webp + Stratoforce_face.JPG_4b87aa29.webp):
+ * Cobalt-blue armored Megazord with bright yellow V/boomerang chest wings & inner red stripes,
+ * silver shoulder pods, black forearms with gold cuffs, silver thighs, orange-red toe caps,
+ * and blue T-stabilizer crown helmet with red brow slit optics, yellow lower hex optics, and slatted ear fins.
+ */
+private fun DrawScope.drawStratoforceMegazordSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+    isBracing: Boolean,
+) {
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val darkNavy = if (isHit) Color(0xFFDCE7FF) else Color(0xFF1E293B)
+    val silver = Color(0xFFE2E8F0)
+    val boomYellow = Color(0xFFFACC15)
+    val stripeRed = Color(0xFFDC2626)
+    val toeOrangeRed = Color(0xFFEA580C)
+    val bob = sin(idleWave * PI).toFloat() * 2.5f * s
+
+    // Silver thighs, cobalt shins with vertical silver panel strip, orange-red toe caps
+    listOf(-18f, 18f).forEach { lx ->
+        drawRoundRect(silver, Offset(c.x + lx * s - 9f * s, c.y + 12f * s), Size(18f * s, 18f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(cobalt, Offset(c.x + lx * s - 10f * s, c.y + 28f * s), Size(20f * s, 28f * s), CornerRadius(4f * s, 4f * s))
+        drawRect(silver, Offset(c.x + lx * s - 2f * s, c.y + 32f * s), Size(4f * s, 18f * s))
+        // Knee guard
+        drawRoundRect(cobalt, Offset(c.x + lx * s - 8f * s, c.y + 24f * s), Size(16f * s, 8f * s), CornerRadius(2f * s, 2f * s))
+        // Dark foot + orange-red toe cap
+        drawRoundRect(darkNavy, Offset(c.x + lx * s - 11f * s, c.y + 54f * s), Size(22f * s, 10f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(toeOrangeRed, Offset(c.x + lx * s - 9f * s, c.y + 57f * s), Size(18f * s, 7f * s), CornerRadius(2f * s, 2f * s))
+    }
+
+    // Waist & gold center buckle
+    drawRoundRect(cobalt, Offset(c.x - 24f * s, c.y + 2f * s + bob), Size(48f * s, 14f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(boomYellow, Offset(c.x - 6f * s, c.y + 5f * s + bob), Size(12f * s, 8f * s), CornerRadius(2f * s, 2f * s))
+
+    // Cobalt torso + black/silver chest vents + red core + bright yellow boomerang V-wings with inner red stripes
+    drawRoundRect(cobalt, Offset(c.x - 28f * s, c.y - 34f * s + bob), Size(56f * s, 38f * s), CornerRadius(6f * s, 6f * s))
+    drawRoundRect(darkNavy, Offset(c.x - 20f * s, c.y - 26f * s + bob), Size(40f * s, 22f * s), CornerRadius(3f * s, 3f * s))
+    val boomPath = Path().apply {
+        moveTo(c.x - 30f * s, c.y - 34f * s + bob)
+        lineTo(c.x - 16f * s, c.y - 34f * s + bob)
+        lineTo(c.x, c.y - 12f * s + bob)
+        lineTo(c.x + 16f * s, c.y - 34f * s + bob)
+        lineTo(c.x + 30f * s, c.y - 34f * s + bob)
+        lineTo(c.x + 4f * s, c.y - 2f * s + bob)
+        lineTo(c.x - 4f * s, c.y - 2f * s + bob)
+        close()
+    }
+    drawPath(boomPath, boomYellow)
+    drawLine(stripeRed, Offset(c.x - 22f * s, c.y - 32f * s + bob), Offset(c.x - 3f * s, c.y - 9f * s + bob), strokeWidth = 3f * s)
+    drawLine(stripeRed, Offset(c.x + 22f * s, c.y - 32f * s + bob), Offset(c.x + 3f * s, c.y - 9f * s + bob), strokeWidth = 3f * s)
+    drawCircle(stripeRed, 4.5f * s, Offset(c.x, c.y - 18f * s + bob))
+
+    // Silver shoulder pods, cobalt upper arms, black forearms with gold wrist cuffs
+    listOf(-1f, 1f).forEach { dir ->
+        val ax = c.x + dir * (35f + if (isAttacking && dir > 0) 7f else 0f) * s
+        drawRoundRect(silver, Offset(ax - 9f * s, c.y - 36f * s + bob), Size(18f * s, 16f * s), CornerRadius(5f * s, 5f * s))
+        drawRoundRect(cobalt, Offset(ax - 7f * s, c.y - 20f * s + bob), Size(14f * s, 16f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(darkNavy, Offset(ax - 8f * s, c.y - 4f * s + bob), Size(16f * s, 18f * s), CornerRadius(3f * s, 3f * s))
+        drawRect(boomYellow, Offset(ax - 8f * s, c.y + 8f * s + bob), Size(16f * s, 5f * s))
+    }
+
+    // Stratoforce Head (from Stratoforce_face.JPG): blue dome + T-rudder crown + silver wing ear fins + red upper brow slits + yellow lower hex vents
+    val hy = c.y - 50f * s + bob
+    drawRect(cobalt, Offset(c.x - 16f * s, hy - 22f * s), Size(32f * s, 5f * s))
+    drawRect(cobalt, Offset(c.x - 4f * s, hy - 18f * s), Size(8f * s, 8f * s))
+    // Flaring slatted ear fins
+    listOf(-1f, 1f).forEach { dir ->
+        val ear = Path().apply {
+            moveTo(c.x + dir * 13f * s, hy - 8f * s)
+            lineTo(c.x + dir * 24f * s, hy - 13f * s)
+            lineTo(c.x + dir * 22f * s, hy + 6f * s)
+            lineTo(c.x + dir * 13f * s, hy + 8f * s)
+            close()
+        }
+        drawPath(ear, silver)
+        drawLine(darkNavy, Offset(c.x + dir * 15f * s, hy - 2f * s), Offset(c.x + dir * 22f * s, hy - 3f * s), strokeWidth = 1.6f * s)
+    }
+    drawCircle(cobalt, 14f * s, Offset(c.x, hy))
+    drawRoundRect(silver, Offset(c.x - 10f * s, hy - 4f * s), Size(20f * s, 15f * s), CornerRadius(4f * s, 4f * s))
+    // Red slit visor eyes
+    drawLine(stripeRed, Offset(c.x - 9f * s, hy - 6f * s), Offset(c.x - 2f * s, hy - 5f * s), strokeWidth = 2.8f * s, cap = StrokeCap.Round)
+    drawLine(stripeRed, Offset(c.x + 2f * s, hy - 5f * s), Offset(c.x + 9f * s, hy - 6f * s), strokeWidth = 2.8f * s, cap = StrokeCap.Round)
+    // Yellow hexagonal lower optic vents
+    drawCircle(boomYellow, 2.4f * s, Offset(c.x - 5f * s, hy + 2f * s))
+    drawCircle(boomYellow, 2.4f * s, Offset(c.x + 5f * s, hy + 2f * s))
+    drawRect(darkNavy, Offset(c.x - 4f * s, hy + 7f * s), Size(8f * s, 3f * s))
+
+    if (isBracing) {
+        drawCircle(CyberCyan.copy(alpha = 0.25f), 58f * s, c, style = Stroke(width = 3f * s))
+    }
+}
+
+/**
+ * All 5 Stratoforce Component Jets (SSG-GigaWing_1..5):
+ * 1: Tri-module lead fighter with twin side booster pods
+ * 2: Broad blue carrier jet with tall black dorsal stabilizer
+ * 3: Heavy dual-nacelle VTOL torso jet
+ * 4 & 5: Sleek blue/black stealth wedge leg jets (5 with vertical white tail fin & yellow wingtip trim)
+ */
+private fun DrawScope.drawStratoforceGigaWingSquadron(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+) {
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val darkNavy = Color(0xFF0F172A)
+    val amber = Color(0xFFF59E0B)
+    val silver = Color(0xFFE2E8F0)
+    val yellowTrim = Color(0xFFFACC15)
+    val thrust = sin(idleWave * PI).toFloat() * 4f * s
+    val lunge = if (isAttacking) 8f * s else 0f
+
+    fun drawJetShell(pos: Offset, scaleJet: Float, hasVerticalWhiteFin: Boolean = false, hasTallBlackFin: Boolean = false, twinPods: Boolean = false) {
+        val js = s * scaleJet
+        val body = Path().apply {
+            moveTo(pos.x + 28f * js, pos.y)
+            lineTo(pos.x - 16f * js, pos.y - 16f * js)
+            lineTo(pos.x - 22f * js, pos.y)
+            lineTo(pos.x - 16f * js, pos.y + 16f * js)
+            close()
+        }
+        drawPath(body, cobalt)
+        drawPath(body, darkNavy, style = Stroke(width = 1.6f * js))
+        // Amber canopy
+        drawRoundRect(amber, Offset(pos.x + 6f * js, pos.y - 4f * js), Size(11f * js, 8f * js), CornerRadius(2f * js, 2f * js))
+        if (twinPods) {
+            drawRoundRect(silver, Offset(pos.x - 8f * js, pos.y - 18f * js), Size(18f * js, 5f * js), CornerRadius(2f * js, 2f * js))
+            drawRoundRect(silver, Offset(pos.x - 8f * js, pos.y + 13f * js), Size(18f * js, 5f * js), CornerRadius(2f * js, 2f * js))
+        }
+        if (hasTallBlackFin) {
+            drawRect(darkNavy, Offset(pos.x - 14f * js, pos.y - 18f * js), Size(10f * js, 8f * js))
+            drawLine(yellowTrim, Offset(pos.x - 18f * js, pos.y + 10f * js), Offset(pos.x - 8f * js, pos.y + 10f * js), strokeWidth = 2.2f * js)
+        }
+        if (hasVerticalWhiteFin) {
+            drawRect(Color.White, Offset(pos.x - 16f * js, pos.y - 14f * js), Size(9f * js, 7f * js))
+            drawLine(yellowTrim, Offset(pos.x - 16f * js, pos.y - 15f * js), Offset(pos.x - 12f * js, pos.y - 15f * js), strokeWidth = 2.2f * js)
+        }
+    }
+
+    // GigaWing 2 (upper left) & GigaWing 3 (lower left)
+    drawJetShell(Offset(c.x - 36f * s + lunge * 0.6f, c.y - 28f * s - thrust * 0.5f), 0.72f, hasTallBlackFin = true)
+    drawJetShell(Offset(c.x - 38f * s + lunge * 0.6f, c.y + 28f * s + thrust * 0.5f), 0.72f, twinPods = true)
+    // GigaWing 4 & 5 (upper & lower right flankers)
+    drawJetShell(Offset(c.x + 28f * s + lunge * 0.8f, c.y - 34f * s + thrust * 0.3f), 0.68f)
+    drawJetShell(Offset(c.x + 28f * s + lunge * 0.8f, c.y + 34f * s - thrust * 0.3f), 0.68f, hasVerticalWhiteFin = true)
+    // GigaWing 1 (lead center tri-module fighter)
+    drawJetShell(Offset(c.x + 4f * s + lunge, c.y - thrust * 0.3f), 0.94f, twinPods = true)
+}
+
+/**
+ * Phoenix Galactabeast (SSG-GingaPhoenix_58202cd2.webp — Stratoforce "beast" mode):
+ * Cobalt/sapphire armored dragon-phoenix beast with dark-blue-to-cyan ribbed feathered wings,
+ * bright orange/gold glowing chest furnace, golden lower shins with 3-clawed talons, and sweeping cobalt tail.
+ */
+private fun DrawScope.drawPhoenixGalactabeastSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+) {
+    val sapphire = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val deepBlue = if (isHit) Color(0xFFE0ECFF) else Color(0xFF1E3A8A)
+    val wingCyan = if (isHit) Color.White else Color(0xFF06B6D4)
+    val flameOrange = Color(0xFFF97316)
+    val goldTalon = Color(0xFFFACC15)
+    val flap = sin(idleWave * PI).toFloat() * 7f * s
+
+    // Large ribbed azure-to-cyan feathered Phoenix wings
+    listOf(-1f, 1f).forEach { dir ->
+        val wing = Path().apply {
+            moveTo(c.x + dir * 14f * s, c.y - 12f * s)
+            lineTo(c.x + dir * 86f * s, c.y - 46f * s - flap)
+            lineTo(c.x + dir * 68f * s, c.y + 14f * s - flap * 0.4f)
+            lineTo(c.x + dir * 18f * s, c.y + 14f * s)
+            close()
+        }
+        drawPath(wing, wingCyan)
+        drawLine(deepBlue, Offset(c.x + dir * 14f * s, c.y - 12f * s), Offset(c.x + dir * 86f * s, c.y - 46f * s - flap), strokeWidth = 6f * s, cap = StrokeCap.Round)
+    }
+
+    // Sweeping cobalt tail & golden lower shins with 3-clawed talons
+    drawLine(sapphire, Offset(c.x - 10f * s, c.y + 24f * s), Offset(c.x - 46f * s, c.y + 44f * s), strokeWidth = 9f * s, cap = StrokeCap.Round)
+    listOf(-16f, 16f).forEach { lx ->
+        drawRoundRect(sapphire, Offset(c.x + lx * s - 8f * s, c.y + 14f * s), Size(16f * s, 18f * s), CornerRadius(5f * s, 5f * s))
+        drawRoundRect(goldTalon, Offset(c.x + lx * s - 6f * s, c.y + 30f * s), Size(12f * s, 18f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(flameOrange, Offset(c.x + lx * s - 9f * s, c.y + 46f * s), Size(18f * s, 9f * s), CornerRadius(2f * s, 2f * s))
+    }
+
+    // Sapphire belly armor + bright glowing orange-gold Phoenix chest crest
+    drawRoundRect(deepBlue, Offset(c.x - 21f * s, c.y - 22f * s), Size(42f * s, 44f * s), CornerRadius(10f * s, 10f * s))
+    drawRoundRect(sapphire, Offset(c.x - 16f * s, c.y - 2f * s), Size(32f * s, 20f * s), CornerRadius(5f * s, 5f * s))
+    drawOval(flameOrange, Offset(c.x - 12f * s, c.y - 18f * s), Size(24f * s, 14f * s))
+    drawOval(goldTalon, Offset(c.x - 7f * s, c.y - 15f * s), Size(14f * s, 8f * s))
+
+    // Horned crested cobalt head
+    val lungeHead = if (isAttacking) 5f * s else 0f
+    drawLine(sapphire, Offset(c.x, c.y - 20f * s), Offset(c.x + 2f * s + lungeHead, c.y - 38f * s), strokeWidth = 13f * s, cap = StrokeCap.Round)
+    drawCircle(sapphire, 10f * s, Offset(c.x + 3f * s + lungeHead, c.y - 42f * s))
+    drawLine(goldTalon, Offset(c.x + 2f * s + lungeHead, c.y - 47f * s), Offset(c.x - 10f * s + lungeHead, c.y - 57f * s), strokeWidth = 3.5f * s, cap = StrokeCap.Round)
+    drawCircle(goldTalon, 2.6f * s, Offset(c.x + 7f * s + lungeHead, c.y - 43f * s))
+}
+
+private fun DrawScope.drawAstroMegazordSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+    isBracing: Boolean,
+) {
+    val bob = sin(idleWave * PI).toFloat() * 3.0f * s
+    val swing = if (isAttacking) 20f * s else 0f
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val cobaltDeep = if (isHit) Color.White else Color(0xFF1E3A8A)
+    val crimson = if (isHit) Color.White else Color(0xFFDC2626)
+    val hullBlack = if (isHit) Color.White else Color(0xFF111827)
+    val silver = if (isHit) Color.White else Color(0xFFE2E8F0)
+    val gold = if (isHit) Color.White else MorphinGold
+
+    // Rear twin red shuttle tail wing fins
+    listOf(-1f, 1f).forEach { dir ->
+        val wing = Path().apply {
+            moveTo(c.x + dir * 18f * s, c.y - 26f * s + bob)
+            lineTo(c.x + dir * 52f * s, c.y - 54f * s + bob)
+            lineTo(c.x + dir * 44f * s, c.y - 6f * s + bob)
+            close()
+        }
+        drawPath(wing, crimson)
+        drawPath(wing, Color.Black, style = Stroke(width = 2.2f * s))
+    }
+
+    // Cobalt legs with silver knee crest & red knee fins
+    listOf(-18f, 18f).forEach { lx ->
+        drawRoundRect(silver, Offset(c.x + lx * s - 9f * s, c.y + 10f * s), Size(18f * s, 14f * s), CornerRadius(3f * s, 3f * s))
+        drawRoundRect(cobalt, Offset(c.x + lx * s - 10f * s, c.y + 22f * s), Size(20f * s, 32f * s), CornerRadius(4f * s, 4f * s))
+        drawRect(crimson, Offset(c.x + lx * s - 6f * s, c.y + 21f * s), Size(12f * s, 7f * s))
+        drawRoundRect(hullBlack, Offset(c.x + lx * s - 12f * s, c.y + 48f * s), Size(24f * s, 10f * s), CornerRadius(3f * s, 3f * s))
+        drawRect(gold, Offset(c.x + lx * s - 8f * s, c.y + 52f * s), Size(16f * s, 4f * s))
+    }
+
+    // White belt with gold rectangular Astro buckle
+    drawRoundRect(cobalt, Offset(c.x - 24f * s, c.y - 2f * s + bob), Size(48f * s, 14f * s), CornerRadius(3f * s, 3f * s))
+    drawRect(Color.White, Offset(c.x - 22f * s, c.y + 2f * s + bob), Size(44f * s, 6f * s))
+    drawRoundRect(gold, Offset(c.x - 8f * s, c.y + bob), Size(16f * s, 10f * s), CornerRadius(2f * s, 2f * s))
+
+    // Cobalt torso + red chest frame + black/silver shuttle bay w/ gold V-crest (NO 'M')
+    drawRoundRect(cobalt, Offset(c.x - 32f * s, c.y - 36f * s + bob), Size(64f * s, 40f * s), CornerRadius(7f * s, 7f * s))
+    drawRoundRect(crimson, Offset(c.x - 22f * s, c.y - 31f * s + bob), Size(44f * s, 28f * s), CornerRadius(4f * s, 4f * s))
+    drawRoundRect(hullBlack, Offset(c.x - 16f * s, c.y - 26f * s + bob), Size(32f * s, 20f * s), CornerRadius(3f * s, 3f * s))
+    drawLine(gold, Offset(c.x - 11f * s, c.y - 22f * s + bob), Offset(c.x, c.y - 10f * s + bob), strokeWidth = 3.6f * s, cap = StrokeCap.Round)
+    drawLine(gold, Offset(c.x, c.y - 10f * s + bob), Offset(c.x + 11f * s, c.y - 22f * s + bob), strokeWidth = 3.6f * s, cap = StrokeCap.Round)
+
+    // White-framed shoulder louver vents
+    listOf(-1f, 1f).forEach { dir ->
+        val sx = c.x + dir * 32f * s
+        drawRoundRect(Color.White, Offset(sx - 10f * s, c.y - 36f * s + bob), Size(20f * s, 16f * s), CornerRadius(4f * s, 4f * s))
+        drawRect(hullBlack, Offset(sx - 7f * s, c.y - 32f * s + bob), Size(14f * s, 8f * s))
+        drawRoundRect(cobaltDeep, Offset(sx - 8f * s, c.y - 18f * s + bob), Size(16f * s, 20f * s), CornerRadius(4f * s, 4f * s))
+    }
+
+    // Blue & white shuttle-nose helmet + yellow twin visor optics + metallic faceplate
+    val hy = c.y - 51f * s + bob
+    drawRoundRect(cobalt, Offset(c.x - 15f * s, hy - 14f * s), Size(30f * s, 26f * s), CornerRadius(6f * s, 6f * s))
+    drawRoundRect(Color.White, Offset(c.x - 6f * s, hy - 20f * s), Size(12f * s, 10f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(hullBlack, Offset(c.x - 11f * s, hy - 6f * s), Size(22f * s, 8f * s), CornerRadius(2f * s, 2f * s))
+    drawRect(gold, Offset(c.x - 9f * s, hy - 4f * s), Size(7f * s, 4f * s))
+    drawRect(gold, Offset(c.x + 2f * s, hy - 4f * s), Size(7f * s, 4f * s))
+    drawRoundRect(silver, Offset(c.x - 7f * s, hy + 2f * s), Size(14f * s, 9f * s), CornerRadius(2f * s, 2f * s))
+
+    // Winged Astro Shield on right forearm + Astro Megazord Saber on left/active side
+    val shieldShift = if (isBracing) 6f * s else 0f
+    drawRoundRect(cobalt, Offset(c.x + 30f * s - shieldShift, c.y - 24f * s + bob), Size(20f * s, 30f * s), CornerRadius(4f * s, 4f * s))
+    drawRect(gold, Offset(c.x + 34f * s - shieldShift, c.y - 14f * s + bob), Size(12f * s, 10f * s))
+
+    val swordBase = Offset(c.x - 36f * s - swing * 0.2f, c.y - 2f * s + bob)
+    val swordTip = Offset(swordBase.x + 38f * s + swing * 0.7f, swordBase.y - 62f * s)
+    drawLine(CyberCyan.copy(alpha = 0.72f), swordBase, swordTip, strokeWidth = 10f * s, cap = StrokeCap.Round)
+    drawLine(Color.White, swordBase, swordTip, strokeWidth = 4.5f * s, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawAstroMegashipSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+) {
+    val hover = sin(idleWave * PI).toFloat() * 4.0f * s
+    val lunge = if (isAttacking) 12f * s else 0f
+    val cobalt = if (isHit) Color.White else Color(0xFF1D4ED8)
+    val hullBlack = if (isHit) Color.White else Color(0xFF111827)
+    val copper = if (isHit) Color.White else Color(0xFFD97706)
+    val silver = if (isHit) Color.White else Color(0xFFE2E8F0)
+    val wingYellow = Color(0xFFFACC15)
+
+    // Swept rear black delta wings with yellow wingtip stripes
+    val wings = Path().apply {
+        moveTo(c.x - 8f * s + lunge, c.y - 4f * s + hover)
+        lineTo(c.x - 56f * s + lunge, c.y - 34f * s + hover)
+        lineTo(c.x - 62f * s + lunge, c.y + 18f * s + hover)
+        lineTo(c.x - 10f * s + lunge, c.y + 24f * s + hover)
+        close()
+    }
+    drawPath(wings, hullBlack)
+    drawLine(wingYellow, Offset(c.x - 55f * s + lunge, c.y - 30f * s + hover), Offset(c.x - 60f * s + lunge, c.y + 16f * s + hover), strokeWidth = 4.5f * s)
+
+    // Sleek cobalt delta triangle fuselage facing right
+    val hull = Path().apply {
+        moveTo(c.x + 62f * s + lunge, c.y + 2f * s + hover)
+        lineTo(c.x - 42f * s + lunge, c.y - 20f * s + hover)
+        lineTo(c.x - 48f * s + lunge, c.y + 18f * s + hover)
+        close()
+    }
+    drawPath(hull, cobalt)
+    drawPath(hull, Color.Black, style = Stroke(width = 2.4f * s))
+
+    // Silver dorsal spine panel + white dorsal tail fin + copper forward canopy
+    drawRoundRect(silver, Offset(c.x - 16f * s + lunge, c.y - 8f * s + hover), Size(34f * s, 10f * s), CornerRadius(3f * s, 3f * s))
+    val fin = Path().apply {
+        moveTo(c.x - 24f * s + lunge, c.y - 10f * s + hover)
+        lineTo(c.x - 42f * s + lunge, c.y - 36f * s + hover)
+        lineTo(c.x - 42f * s + lunge, c.y - 8f * s + hover)
+        close()
+    }
+    drawPath(fin, Color.White)
+    drawPath(fin, Color.Black, style = Stroke(width = 2.0f * s))
+
+    val canopy = Path().apply {
+        moveTo(c.x + 48f * s + lunge, c.y + 2f * s + hover)
+        lineTo(c.x + 22f * s + lunge, c.y - 7f * s + hover)
+        lineTo(c.x + 18f * s + lunge, c.y + 3f * s + hover)
+        close()
+    }
+    drawPath(canopy, copper)
+    drawLine(CyberCyan, Offset(c.x - 52f * s + lunge, c.y + 6f * s + hover), Offset(c.x - 68f * s + lunge, c.y + 6f * s + hover), strokeWidth = 5f * s, cap = StrokeCap.Round)
+}
+
+/**
  * Reusable framed HD Pixel-Art Zord & Megazord sprite composable for Hangar cards,
  * Codex entries, Loading Screen spotlights, and Event dossiers.
  */
@@ -2848,7 +3389,10 @@ fun Hd2dZordSprite(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    remember(context) { ApprovedRangerBitmapStore.init(context) }
+    remember(context) {
+        ApprovedRangerBitmapStore.init(context)
+        HdSpriteAtlasStore.init(context)
+    }
     val form = zordVisualFormFor(zordId, formId)
     val hdZordPkg = remember(zordId, formId) {
         HdSpriteAnimationRegistry.resolveZordPackage(zordId, formId)

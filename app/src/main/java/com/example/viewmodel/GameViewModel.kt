@@ -24,6 +24,7 @@ import com.example.model.MaterialFarmingCatalog
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
+import com.example.model.ProfileCatalog
 import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
@@ -413,6 +414,27 @@ class GameViewModel(
         }
     }
 
+    fun updateMultiZordLoadout(multiZordIds: List<String>) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        if (cleaned.isEmpty()) {
+            _statusBanner.value = "Select at least 1 unlocked Zord for your Multi-Zord Squadron!"
+            return
+        }
+        viewModelScope.launch {
+            repository.updateMultiZordLoadout(cleaned)
+                .onSuccess {
+                    val updatedProfile = data.profile.copy(
+                        multiZordIds = cleaned,
+                        activeZordId = cleaned.firstOrNull() ?: data.profile.activeZordId,
+                    )
+                    repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
+                    _statusBanner.value = "Multi-Zord Squadron synced (${cleaned.size}/3 Zords deployed)!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Multi-Zord Squadron" }
+        }
+    }
+
     fun openSupplyPod(isMegaPod: Boolean) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
@@ -435,7 +457,8 @@ class GameViewModel(
         val data = (dashboardState.value as? UiState.Success)?.data ?: return null
         val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
         if (actMission != null && !EarthPrimeCampaignCatalog.isMissionUnlocked(data.profile, actMission)) {
-            return "Mission ${actMission.missionCode} is locked! Complete the previous Earth Prime Act I mission first."
+            val actLabel = EarthPrimeCampaignCatalog.actById(actMission.actId)?.actNumeral ?: "Earth Prime"
+            return "Mission ${actMission.missionCode} is locked! Complete the previous $actLabel mission first."
         }
         val gatedZordEvent = SpecialCampaignCatalog.zordEventCampaigns.find { evt ->
             evt.chapter.missions.any { it.id == missionId }
@@ -489,6 +512,7 @@ class GameViewModel(
     fun trainRangerLevel(rangerId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        val rangerName = GameCatalog.getRanger(rangerId)?.name ?: "Ranger"
         viewModelScope.launch {
             repository.trainRangerLevel(data.profile, owned)
                 .onSuccess {
@@ -497,12 +521,12 @@ class GameViewModel(
                     val (lv50, lv100) = RangerMasteryCatalog.uniqueAbilitiesFor(rangerId)
                     _statusBanner.value = when {
                         nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_1_LEVEL ->
-                            "Lv.50 MILESTONE! Unique Ability Unlocked: ${lv50.name}!"
+                            "$rangerName Lv.50 Milestone! Unique Ability Unlocked: ${lv50.name}!"
                         nextLvl == RangerMasteryCatalog.UNIQUE_ABILITY_2_LEVEL ->
-                            "Lv.100 APEX! Unique Ability Unlocked: ${lv100.name}!"
+                            "$rangerName Lv.100 Apex Milestone! Unique Ability Unlocked: ${lv100.name}!"
                         nextLvl % 10 == 0 ->
-                            "Lv.$nextLvl Mastery Milestone reached! Permanent stat bonus unlocked!"
-                        else -> "Ranger trained to Lv.$nextLvl!"
+                            "$rangerName Lv.$nextLvl Mastery Milestone! Permanent stat bonus unlocked!"
+                        else -> "$rangerName trained to Lv.$nextLvl!"
                     }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Training failed" }
@@ -631,10 +655,22 @@ class GameViewModel(
         }
     }
 
-    fun updateProfileCustomization(titleId: String, plateId: String, favoriteRangerId: String) {
+    fun updateProfileCustomization(
+        titleId: String,
+        plateId: String,
+        favoriteRangerId: String,
+        insigniaId: String? = null,
+    ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val resolvedInsigniaId = insigniaId ?: data.profile.equippedInsigniaId
         viewModelScope.launch {
-            repository.updateProfileCustomization(data.profile, titleId, plateId, favoriteRangerId)
+            repository.updateProfileCustomization(
+                profile = data.profile,
+                titleId = titleId,
+                plateId = plateId,
+                favoriteRangerId = favoriteRangerId,
+                insigniaId = resolvedInsigniaId,
+            )
                 .onSuccess { _statusBanner.value = "Commander Profile updated!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update profile" }
         }
@@ -646,6 +682,7 @@ class GameViewModel(
             titleId = data.profile.equippedTitleId,
             plateId = data.profile.equippedPlateId,
             favoriteRangerId = rangerId,
+            insigniaId = data.profile.equippedInsigniaId,
         )
     }
 
@@ -655,6 +692,7 @@ class GameViewModel(
             titleId = titleId,
             plateId = data.profile.equippedPlateId,
             favoriteRangerId = data.profile.favoriteRangerId,
+            insigniaId = data.profile.equippedInsigniaId,
         )
     }
 
@@ -664,6 +702,25 @@ class GameViewModel(
             titleId = data.profile.equippedTitleId,
             plateId = plateId,
             favoriteRangerId = data.profile.favoriteRangerId,
+            insigniaId = data.profile.equippedInsigniaId,
+        )
+    }
+
+    fun equipInsignia(insigniaId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        if (insigniaId.isNotBlank()) {
+            val insignia = ProfileCatalog.getInsignia(insigniaId)
+            val stats = ProfileCatalog.computeStats(data.profile, data.rangers, data.zords)
+            if (insignia == null || !insignia.isUnlocked(stats)) {
+                _statusBanner.value = insignia?.unlockHint ?: "Earn this Insignia before equipping!"
+                return
+            }
+        }
+        updateProfileCustomization(
+            titleId = data.profile.equippedTitleId,
+            plateId = data.profile.equippedPlateId,
+            favoriteRangerId = data.profile.favoriteRangerId,
+            insigniaId = insigniaId,
         )
     }
 

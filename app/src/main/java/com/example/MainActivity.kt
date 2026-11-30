@@ -531,6 +531,7 @@ private fun RangerSagaShell(
                                             onSelectFavoriteRanger = { navController.navigate(FavoriteRangerSelectionRoute) { launchSingleTop = true } },
                                             onEquipTitle = viewModel::equipTitle,
                                             onEquipPlate = viewModel::equipPlate,
+                                            onEquipInsignia = viewModel::equipInsignia,
                                         )
                                     }
                                     composable<RosterRoute> {
@@ -559,6 +560,7 @@ private fun RangerSagaShell(
                                             onUpgradeZordPassive = viewModel::upgradeZordPassive,
                                             onSetActiveCombinedZord = viewModel::setActiveCombinedZord,
                                             onSetZordForm = viewModel::setZordForm,
+                                            onUpdateMultiZordLoadout = viewModel::updateMultiZordLoadout,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
                                             isPurchasingCredExchange = isPurchasingCredExchange,
@@ -859,6 +861,10 @@ private fun RangerSagaShell(
                 onZordAttack = combatViewModel::performZordAttack,
                 onZordAction = combatViewModel::performZordAction,
                 onActivateZordArenaObject = combatViewModel::activateZordArenaObject,
+                onSelectActiveZordAlly = combatViewModel::selectActiveZordAlly,
+                onTriggerZordFusion = combatViewModel::triggerZordFusion,
+                onSeparateFusedZord = { combatViewModel.separateFusedZord(false) },
+                onPerformMultiZordCombo = combatViewModel::performMultiZordCombo,
                 onDismissWeaknessNotification = combatViewModel::dismissWeaknessNotification,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,

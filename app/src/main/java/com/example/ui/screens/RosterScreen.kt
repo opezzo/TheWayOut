@@ -83,6 +83,7 @@ import com.example.R
 import com.example.data.GameRepository
 import com.example.model.CombatArchetype
 import com.example.model.CombatCodexEngine
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionEngine
 import com.example.model.GameCatalog
 import com.example.model.GemColor
@@ -147,6 +148,7 @@ fun RosterScreen(
     onUpgradeZordPassive: (String, Int) -> Unit = { _, _ -> },
     onSetActiveCombinedZord: (String) -> Unit = {},
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
+    onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     isPurchasingCredExchange: Boolean = false,
@@ -338,6 +340,7 @@ fun RosterScreen(
                     onUpgradeZordPassive = onUpgradeZordPassive,
                     onSetActiveCombinedZord = onSetActiveCombinedZord,
                     onSetZordForm = onSetZordForm,
+                    onUpdateMultiZordLoadout = onUpdateMultiZordLoadout,
                     sessionState = zordsSession,
                     onUpdateSession = onUpdateZordsSession,
                 )
@@ -1036,7 +1039,8 @@ private fun CompactRangerGridCard(
     val def = entry.def
     val shards = (entry.owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
-    val canUnlock = !entry.isUnlocked && !isEventExclusive && shards >= def.unlockShards
+    val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
+    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
 
     Card(
         onClick = if (canUnlock) onUnlock else onInspect,
@@ -1128,9 +1132,17 @@ private fun CompactRangerGridCard(
                 )
             } else {
                 Text(
-                    text = if (canUnlock) "READY!" else "$shards/${def.unlockShards} Gems",
+                    text = when {
+                        isAct3Reserved -> "ACT III"
+                        canUnlock -> "READY!"
+                        else -> "$shards/${def.unlockShards} Gems"
+                    },
                     fontSize = 10.sp,
-                    color = if (canUnlock) RangerCrimson else TextSecondary,
+                    color = when {
+                        isAct3Reserved -> CyberCyan
+                        canUnlock -> RangerCrimson
+                        else -> TextSecondary
+                    },
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                 )
@@ -1154,7 +1166,8 @@ private fun DetailedRangerRowCard(
     val weaponRank = (owned?.weaponRank ?: 1L).toInt()
     val shards = (owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
-    val canUnlock = !entry.isUnlocked && !isEventExclusive && shards >= def.unlockShards
+    val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
+    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
 
     Card(
         onClick = onInspect,
@@ -1220,13 +1233,13 @@ private fun DetailedRangerRowCard(
                     ArchetypeBadgeRow(profile = def.archetypeProfile, compact = true)
                     val prestigeSuffix = if (entry.prestigeLevel > 0) " • P${entry.prestigeLevel}" else ""
                     Text(
-                        text = if (entry.isUnlocked) {
-                            "Lv.${entry.level} • ${entry.starRank}★$prestigeSuffix • Weapon: ${weapon.name} (Rk.$weaponRank)"
-                        } else {
-                            "Locked • Shards: $shards/${def.unlockShards} • Weapon: ${weapon.name}"
+                        text = when {
+                            entry.isUnlocked -> "Lv.${entry.level} • ${entry.starRank}★$prestigeSuffix • Weapon: ${weapon.name} (Rk.$weaponRank)"
+                            isAct3Reserved -> "Reserved for Campaign Act III • Weapon: ${weapon.name}"
+                            else -> "Locked • Shards: $shards/${def.unlockShards} • Weapon: ${weapon.name}"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (entry.isUnlocked) CyberCyan else TextSecondary,
+                        color = if (entry.isUnlocked || isAct3Reserved) CyberCyan else TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1501,12 +1514,13 @@ private fun LockedRangerRowCard(
 ) {
     val shards = (owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
-    val canUnlockWithShards = !isEventExclusive && shards >= def.unlockShards
+    val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
+    val canUnlockWithShards = !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
 
     Card(
         onClick = onInspect,
         colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
-        border = BorderStroke(1.dp, if (isEventExclusive) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
+        border = BorderStroke(1.dp, if (isEventExclusive || isAct3Reserved) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -1557,7 +1571,25 @@ private fun LockedRangerRowCard(
                             compact = true,
                         )
                     }
-                    if (isEventExclusive) {
+                    if (isAct3Reserved) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = CyberCyan,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Reserved for Campaign Act III",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else if (isEventExclusive) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1635,6 +1667,7 @@ private fun ZordsHangarList(
     @Suppress("UNUSED_PARAMETER") onUpgradeZordPassive: (String, Int) -> Unit,
     onSetActiveCombinedZord: (String) -> Unit,
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
+    onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
 ) {
@@ -1645,6 +1678,7 @@ private fun ZordsHangarList(
         onUpgradeZord = onUpgradeZord,
         onUpgradeZordComponent = onUpgradeZordComponent,
         onSetZordForm = onSetZordForm,
+        onUpdateMultiZordLoadout = onUpdateMultiZordLoadout,
         sessionState = sessionState,
         onUpdateSession = onUpdateSession,
     )

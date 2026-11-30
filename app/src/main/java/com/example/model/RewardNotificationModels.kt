@@ -63,19 +63,26 @@ object RewardNotificationParser {
 
     private val numberAmountRegex = Regex("""\+?(\d[\d,]*)\s*(x\s*)?""", RegexOption.IGNORE_CASE)
 
+    private val lockedWordRegex = Regex("""\blocked\b""")
+    private val zordMaterialRegex = Regex("""\+?(\d[\d,]*)\s*(?:(?:zord\s*)?mat(?:erial)?\s*([XYZxyz])|(?:zord\s+)?([XYZ]))\b""")
+
     fun isLikelyError(message: String): Boolean {
         val lower = message.lowercase()
         return lower.startsWith("need ") ||
             lower.startsWith("insufficient") ||
+            lower.startsWith("unlock ") ||
             lower.contains("failed") ||
             lower.contains("could not") ||
             lower.contains("cannot ") ||
             lower.contains("no claimable") ||
             lower.contains("no rewards ready") ||
             lower.contains("already unlocked") ||
+            lower.contains("not yet unlocked") ||
+            lower.contains("not yet completed") ||
+            lower.contains("not yet met") ||
             lower.contains("not enough") ||
             lower.contains("invalid ") ||
-            lower.contains("locked") ||
+            lockedWordRegex.containsMatchIn(lower) ||
             lower.contains("required")
     }
 
@@ -117,10 +124,10 @@ object RewardNotificationParser {
         val items = mutableListOf<RewardToastItem>()
         val lower = clean.lowercase()
 
-        // 1. Check for Signature Weapon forged/upgraded
-        val matchedWeapon = SignatureWeaponCatalog.allWeapons.firstOrNull { w ->
-            lower.contains(w.name.lowercase())
-        }
+        // 1. Check for Signature Weapon forged/upgraded (longest name first to avoid prefix collisions)
+        val matchedWeapon = SignatureWeaponCatalog.allWeapons
+            .sortedByDescending { it.name.length }
+            .firstOrNull { w -> lower.contains(w.name.lowercase()) }
         if (matchedWeapon != null) {
             val lvMatch = Regex("""(?:lv\.?|rank\s*)(\d+)""", RegexOption.IGNORE_CASE).find(clean)
             items += RewardToastItem(
@@ -132,10 +139,10 @@ object RewardNotificationParser {
             )
         }
 
-        // 2. Check for Ranger reference (unlock, shards, level, prestige, suit)
-        val matchedRanger = GameCatalog.rangers.firstOrNull { r ->
-            lower.contains(r.name.lowercase())
-        }
+        // 2. Check for Ranger reference (unlock, shards, level, milestone, prestige, suit)
+        val matchedRanger = GameCatalog.rangers
+            .sortedByDescending { it.name.length }
+            .firstOrNull { r -> lower.contains(r.name.lowercase()) }
         if (matchedRanger != null && matchedWeapon == null) {
             val shardMatch = Regex("""\+(\d+)\s*shards?""", RegexOption.IGNORE_CASE).find(clean)
             val lvMatch = Regex("""lv\.?\s*(\d+)""", RegexOption.IGNORE_CASE).find(clean)
@@ -145,6 +152,7 @@ object RewardNotificationParser {
                 quantityText = when {
                     shardMatch != null -> "+${shardMatch.groupValues[1]}"
                     lvMatch != null -> "LV.${lvMatch.groupValues[1]}"
+                    lower.contains("morphed & unlocked") -> "UNLOCKED"
                     else -> "READY"
                 },
                 entityId = matchedRanger.id,
@@ -153,9 +161,9 @@ object RewardNotificationParser {
         }
 
         // 3. Check for Zord reference
-        val matchedZord = GameCatalog.zords.firstOrNull { z ->
-            lower.contains(z.name.lowercase())
-        }
+        val matchedZord = GameCatalog.zords
+            .sortedByDescending { it.name.length }
+            .firstOrNull { z -> lower.contains(z.name.lowercase()) }
         if (matchedZord != null) {
             val shardMatch = Regex("""\+(\d+)\s*shards?""", RegexOption.IGNORE_CASE).find(clean)
             items += RewardToastItem(
@@ -204,11 +212,11 @@ object RewardNotificationParser {
         }
 
         // Zord X / Y / Z Materials
-        Regex("""\+?(\d[\d,]*)\s*(?:zord\s*)?(?:mat(?:erial)?\s*)?([XYZ])\b""", RegexOption.IGNORE_CASE)
+        zordMaterialRegex
             .findAll(clean)
             .forEach { m ->
                 val amt = m.groupValues[1]
-                val code = m.groupValues[2].uppercase()
+                val code = (m.groupValues[2].ifEmpty { m.groupValues[3] }).uppercase()
                 val matAccent = when (code) {
                     "X" -> CyberCyan
                     "Y" -> DragonEmerald
@@ -240,6 +248,10 @@ object RewardNotificationParser {
             }
         }
 
+        val isMilestoneUnlock = lower.contains("milestone") || lower.contains("unique ability unlocked")
+        val isRangerLevelUp = matchedRanger != null && lower.contains("trained to lv.")
+        val isRangerUnlock = matchedRanger != null && lower.contains("morphed & unlocked")
+
         val isRewardContext = items.isNotEmpty() ||
             lower.contains("claimed") ||
             lower.contains("acquired") ||
@@ -250,6 +262,9 @@ object RewardNotificationParser {
             lower.contains("complete")
 
         val title = when {
+            isMilestoneUnlock -> "MILESTONE UNLOCKED"
+            isRangerLevelUp -> "RANGER LEVEL UP"
+            isRangerUnlock -> "RANGER UNLOCKED"
             items.isNotEmpty() -> "REWARD COLLECTED"
             isRewardContext -> "GRID REWARD"
             else -> "COMMAND UPDATE"
@@ -261,7 +276,7 @@ object RewardNotificationParser {
             subtitle = clean,
             items = items.distinctBy { "${it.kind}_${it.label}_${it.entityId}_${it.materialCode}" }.take(6),
             isError = false,
-            durationMs = if (items.size >= 3) 2700L else 2250L,
+            durationMs = if (isMilestoneUnlock || items.size >= 3) 2700L else 2250L,
         )
     }
 

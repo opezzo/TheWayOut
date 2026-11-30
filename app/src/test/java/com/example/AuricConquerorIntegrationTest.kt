@@ -363,13 +363,13 @@ class AuricConquerorIntegrationTest {
 
     @Test
     fun suiteE_formationRestrictionIsStrictlyExclusiveToCharacterGiantFormsAndExistingCatalogPreserved() {
-        assertEquals(44, GameCatalog.rangers.size)
-        assertEquals(22, GameCatalog.zords.size)
+        assertEquals(48, GameCatalog.rangers.size)
+        assertEquals(25, GameCatalog.zords.size)
 
-        // Every single ordinary Zord (all 20 non-Character-Giant-Form Zords) MUST remain 100% unrestricted!
+        // Every single ordinary Zord (all 21 non-Character-Giant-Form Zords) MUST remain 100% unrestricted!
         val randomSquad = listOf("mmpr_red", "spd_shadow")
         val ordinaryZords = GameCatalog.zords.filter { !AuricConquerorRules.isCharacterGiantForm(it.id) }
-        assertEquals(20, ordinaryZords.size)
+        assertEquals(23, ordinaryZords.size)
         ordinaryZords.forEach { zord ->
             assertFalse("${zord.id} must NOT be flagged isCharacterGiantForm", zord.isCharacterGiantForm)
             assertNull("${zord.id} must NOT have a requiredFormationRangerId", zord.requiredFormationRangerId)

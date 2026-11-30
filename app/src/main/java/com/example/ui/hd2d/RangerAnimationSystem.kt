@@ -557,6 +557,30 @@ object RangerAnimationCatalog {
             energyMotif = RangerEnergyMotif.STARLIGHT_STREAK,
             rhythmScale = 0.87f,
         ),
+        "in_space_yellow" to RangerPersonalityAnimProfile(
+            rangerId = "in_space_yellow",
+            idleStance = RangerIdleStance.TACTICAL_AIM,
+            idleFlourish = RangerIdleFlourish.BLASTER_CHECK,
+            selectionFlourish = RangerSelectionFlourish.QUICK_DRAW,
+            movementStyle = RangerMovementStyle.TURBO_BOOST,
+            attackPosture = RangerAttackPosture.SNAP_SHOT,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.BLASTER_AIM_HIGH,
+            victoryChoreographyName = "Star Slinger Hyper-Bolt Salvo",
+            energyMotif = RangerEnergyMotif.STARLIGHT_STREAK,
+            rhythmScale = 0.90f,
+        ),
+        "in_space_pink" to RangerPersonalityAnimProfile(
+            rangerId = "in_space_pink",
+            idleStance = RangerIdleStance.TACTICAL_AIM,
+            idleFlourish = RangerIdleFlourish.VISOR_SCAN,
+            selectionFlourish = RangerSelectionFlourish.TACTICAL_LOCK,
+            movementStyle = RangerMovementStyle.TACTICAL_GLIDE,
+            attackPosture = RangerAttackPosture.SNAP_SHOT,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.BLASTER_AIM_HIGH,
+            victoryChoreographyName = "Satellite Stunner Orbital Resonance Aim",
+            energyMotif = RangerEnergyMotif.CYBER_GRID,
+            rhythmScale = 0.92f,
+        ),
 
         // --- ALIEN RANGERS OF AQUITAR ---
         "alien_white" to RangerPersonalityAnimProfile(
@@ -760,6 +784,20 @@ object RangerAnimationCatalog {
             victoryChoreographyName = "Heavenly Fire Star Dragon Qi Kata",
             energyMotif = RangerEnergyMotif.SOLAR_FLARE,
             rhythmScale = 0.96f,
+        ),
+
+        // --- LOST GALAXY (EARTH PRIME ACT II STORY TEMPLATE) ---
+        "lost_galaxy_green" to RangerPersonalityAnimProfile(
+            rangerId = "lost_galaxy_green",
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.BLADE_GLINT,
+            selectionFlourish = RangerSelectionFlourish.SWORD_SALUTE,
+            movementStyle = RangerMovementStyle.HEROIC_DASH,
+            attackPosture = RangerAttackPosture.RISING_SLASH,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.LEADER_SALUTE,
+            victoryChoreographyName = "Quasar Saber Orion Condor Gale",
+            energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
+            rhythmScale = 0.93f,
         ),
     )
 

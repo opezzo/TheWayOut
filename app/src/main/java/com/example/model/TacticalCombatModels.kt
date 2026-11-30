@@ -227,6 +227,9 @@ enum class GridPowerVfxStyle(val label: String) {
     CENTURION_DECREE("Centurion Decree"),
     TURTLE_JADE_FORTRESS("Tectonic Jade Fortress"),
     HEAVENLY_FIRE_DRAGON("Heavenly Fire Dragon Wave"),
+    STAR_SLINGER_ORBIT("Star Slinger Orbit"),
+    SATELLITE_TELEMETRY_NOVA("Satellite Telemetry Nova"),
+    ORION_CONDOR_GALE("Orion Condor Gale"),
 }
 
 /**

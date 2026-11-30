@@ -844,23 +844,40 @@ fun ZordHangarCard(
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp)),
                 )
-                Button(
-                    onClick = { onAction("unlock") },
-                    enabled = shards >= def.unlockShards,
-                    colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("unlock_zord_${def.id}"),
-                ) {
-                    Text(
-                        text = if (shards >= def.unlockShards) "ASSEMBLE ${def.name.uppercase()}" else "NEED ${def.unlockShards - shards} MATCHING ${def.name.uppercase()} SHARDS",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(def.id)) {
+                    Surface(
+                        color = CyberCyan.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, CyberCyan),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "RESERVED FOR ACT III • UNLOCKS VIA ASTRO MEGASHIP EVENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { onAction("unlock") },
+                        enabled = shards >= def.unlockShards,
+                        colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("unlock_zord_${def.id}"),
+                    ) {
+                        Text(
+                            text = if (shards >= def.unlockShards) "ASSEMBLE ${def.name.uppercase()}" else "NEED ${def.unlockShards - shards} MATCHING ${def.name.uppercase()} SHARDS",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             } else {
                 if (nextRankCost != null) {

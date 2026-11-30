@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.ProfileCatalog
 import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.ProfileInsigniaCrest
 import com.example.ui.components.drawProfilePlatePattern
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonEmerald
@@ -698,6 +701,339 @@ fun PlayerTitleSelectionDialog(
                                     Icon(Icons.Filled.Check, contentDescription = "Equipped", tint = ArcadeNeonEmerald, modifier = Modifier.size(18.dp))
                                 } else if (!isUnlocked) {
                                     Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = RangerCrimson, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Modal Pop-Up Menu for equipping earned Insignias (Master Sanctuary Lv. 60 Insignias &
+ * earned Service/Tower/Expedition Insignias) directly onto the Favorite Ranger Card.
+ * Mirrors [PlayerPlateSelectionDialog] and [PlayerTitleSelectionDialog].
+ */
+@Composable
+fun PlayerInsigniaSelectionDialog(
+    data: GameDashboardData,
+    onEquipInsignia: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val stats = remember(data.profile, data.rangers, data.zords) {
+        ProfileCatalog.computeStats(data.profile, data.rangers, data.zords)
+    }
+    val allInsignias = remember { ProfileCatalog.insignias }
+    val unlockedInsignias = remember(stats) { ProfileCatalog.unlockedInsignias(stats) }
+    val equippedInsigniaId = data.profile.equippedInsigniaId
+
+    var previewInsigniaId by remember(equippedInsigniaId) {
+        mutableStateOf(
+            equippedInsigniaId.ifBlank {
+                unlockedInsignias.firstOrNull()?.id ?: allInsignias.first().id
+            },
+        )
+    }
+
+    val previewInsignia = remember(previewInsigniaId) {
+        ProfileCatalog.getInsignia(previewInsigniaId) ?: allInsignias.first()
+    }
+    val isPreviewUnlocked = previewInsignia.isUnlocked(stats)
+    val isPreviewEquipped = previewInsignia.id == equippedInsigniaId
+
+    val infiniteTransition = rememberInfiniteTransition(label = "insignia_dialog_anim")
+    val glowPhase by infiniteTransition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1300, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "insignia_dialog_glow",
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BackHandler(onBack = onDismiss)
+
+        Surface(
+            color = ObsidianVoid,
+            border = BorderStroke(1.8.dp, previewInsignia.primaryColor.copy(alpha = 0.85f)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.93f)
+                .widthIn(max = 480.dp)
+                .heightIn(max = 650.dp)
+                .testTag("player_insignia_selection_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Shield,
+                            contentDescription = null,
+                            tint = ArcadeNeonGold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "RANGER INSIGNIA",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcadeNeonGold,
+                            )
+                            Text(
+                                text = "${unlockedInsignias.size}/${allInsignias.size} EARNED • FAVORITE RANGER CREST",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcadeNeonCyan,
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("btn_close_insignia_dialog"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close",
+                            tint = MetallicSilver,
+                        )
+                    }
+                }
+
+                // Live Animated Insignia Crest Preview Card
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(2.dp, previewInsignia.primaryColor.copy(alpha = glowPhase)),
+                    colors = CardDefaults.cardColors(containerColor = ArcadePanelDeep),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("player_insignia_preview_card"),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        previewInsignia.primaryColor.copy(alpha = 0.24f * glowPhase),
+                                        ObsidianVoid.copy(alpha = 0.96f),
+                                    ),
+                                ),
+                            )
+                            .padding(13.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ProfileInsigniaCrest(
+                                insignia = previewInsignia,
+                                size = 64.dp,
+                                animated = isPreviewUnlocked,
+                                locked = !isPreviewUnlocked,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ArcadePixelBadge(
+                                        text = previewInsignia.sourceLabel,
+                                        accent = previewInsignia.secondaryColor,
+                                        fontSize = 8.sp,
+                                    )
+                                    if (isPreviewEquipped) {
+                                        ArcadePixelBadge(
+                                            text = "EQUIPPED",
+                                            accent = ArcadeNeonEmerald,
+                                            fontSize = 8.sp,
+                                        )
+                                    } else if (!isPreviewUnlocked) {
+                                        ArcadePixelBadge(
+                                            text = "LOCKED",
+                                            accent = RangerCrimson,
+                                            fontSize = 8.sp,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = previewInsignia.name.uppercase(),
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = previewInsignia.primaryColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = previewInsignia.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = previewInsignia.unlockHint,
+                                fontSize = 10.sp,
+                                color = if (isPreviewUnlocked) previewInsignia.accentColor else TextSecondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (isPreviewEquipped) {
+                                    OutlinedButton(
+                                        onClick = { onEquipInsignia("") },
+                                        border = BorderStroke(1.dp, RangerCrimson.copy(alpha = 0.85f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.testTag("btn_unequip_insignia"),
+                                    ) {
+                                        Text(
+                                            text = "REMOVE",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = RangerCrimson,
+                                        )
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            if (isPreviewUnlocked) {
+                                                onEquipInsignia(previewInsignia.id)
+                                            }
+                                        },
+                                        enabled = isPreviewUnlocked,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = ArcadeNeonGold,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = CommandDeck,
+                                            disabledContentColor = MetallicSilver,
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.testTag("btn_equip_insignia"),
+                                    ) {
+                                        Text(
+                                            text = if (isPreviewUnlocked) "EQUIP" else "LOCKED",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Insignia Collection List
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(min = 180.dp, max = 330.dp)
+                        .testTag("list_player_insignias"),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    items(allInsignias, key = { it.id }) { insignia ->
+                        val isUnlocked = insignia.isUnlocked(stats)
+                        val isSelected = insignia.id == previewInsigniaId
+                        val isEquipped = insignia.id == equippedInsigniaId
+
+                        Surface(
+                            onClick = { previewInsigniaId = insignia.id },
+                            color = if (isSelected) insignia.primaryColor.copy(alpha = 0.22f) else SteelSurface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else if (isEquipped) 1.5.dp else 1.dp,
+                                color = if (isSelected) ArcadeNeonGold else if (isEquipped) ArcadeNeonEmerald else BorderSteel,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tile_insignia_${insignia.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                ProfileInsigniaCrest(
+                                    insignia = insignia,
+                                    size = 40.dp,
+                                    animated = isSelected && isUnlocked,
+                                    locked = !isUnlocked,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = insignia.name,
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isUnlocked) TextPrimary else TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${insignia.sourceLabel} • ${insignia.unlockHint}",
+                                        fontSize = 9.sp,
+                                        color = if (isUnlocked) insignia.primaryColor else TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                if (isEquipped) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = "Equipped",
+                                        tint = ArcadeNeonEmerald,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                } else if (!isUnlocked) {
+                                    Icon(
+                                        Icons.Filled.Lock,
+                                        contentDescription = "Locked",
+                                        tint = RangerCrimson,
+                                        modifier = Modifier.size(15.dp),
+                                    )
                                 }
                             }
                         }

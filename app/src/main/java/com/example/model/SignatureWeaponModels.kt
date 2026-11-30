@@ -123,7 +123,7 @@ object SignatureWeaponCatalog {
     }
 
     fun weaponFor(rangerId: String): SignatureWeaponDef =
-        weaponsByRangerId[rangerId] ?: SignatureWeaponDef(
+        weaponsByRangerId[rangerId] ?: storyTemplateWeaponsByRangerId[rangerId] ?: SignatureWeaponDef(
             id = "wpn_$rangerId",
             rangerId = rangerId,
             name = "Morphin Sidearm",
@@ -821,7 +821,70 @@ object SignatureWeaponCatalog {
             startEpBonus = 12,
             accentColor = RangerCrimson,
         ),
+        SignatureWeaponDef(
+            id = "wpn_in_space_yellow",
+            rangerId = "in_space_yellow",
+            name = "Star Slinger",
+            archetype = "Solar Orbital Slingshot",
+            passiveTitle = "Hyper-Orbit Ricochet",
+            passiveDescription = "Locks onto high-speed orbital arcs, boosting ranged precision, critical velocity, and opening Morphin EP.",
+            baseAtkBonus = 28,
+            baseHpBonus = 75,
+            baseDefBonus = 10,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 11,
+            startEpBonus = 11,
+            accentColor = RangerYellow,
+        ),
+        SignatureWeaponDef(
+            id = "wpn_in_space_pink",
+            rangerId = "in_space_pink",
+            name = "Satellite Stunner",
+            archetype = "Orbital Radar Emitter",
+            passiveTitle = "Telemetry Pulse Array",
+            passiveDescription = "Broadcasts tactical radar pulses that amplify Special resonance, accuracy, and squad Morphin EP sustain.",
+            baseAtkBonus = 26,
+            baseHpBonus = 82,
+            baseDefBonus = 13,
+            baseSpdBonus = 7,
+            critRateBonusPercent = 9,
+            startEpBonus = 12,
+            accentColor = Color(0xFFF43F5E),
+        ),
+        SignatureWeaponDef(
+            id = "wpn_lost_galaxy_green",
+            rangerId = "lost_galaxy_green",
+            name = "Quasar Saber",
+            archetype = "Mirinoi Sacred Relic Blade",
+            passiveTitle = "Lights of Orion Resonance",
+            passiveDescription = "Channels emerald Mirinoi Quasar energy and golden Lights of Orion armor fury into every slash.",
+            baseAtkBonus = 32,
+            baseHpBonus = 92,
+            baseDefBonus = 14,
+            baseSpdBonus = 8,
+            critRateBonusPercent = 12,
+            startEpBonus = 12,
+            accentColor = DragonEmerald,
+        ),
+        SignatureWeaponDef(
+            id = "wpn_lost_galaxy_phoenix",
+            rangerId = "lost_galaxy_phoenix",
+            name = "Phoenix Quasar Saber",
+            archetype = "Stratoforce Winged Relic Blade",
+            passiveTitle = "Stratoforce Phoenix Ignition",
+            passiveDescription = "Channels azure-crimson Phoenix Galactabeast flames and Orion resonance into blazing aerial slashes.",
+            baseAtkBonus = 33,
+            baseHpBonus = 96,
+            baseDefBonus = 14,
+            baseSpdBonus = 10,
+            critRateBonusPercent = 13,
+            startEpBonus = 14,
+            accentColor = Color(0xFF1D4ED8),
+        ),
     )
 
+    val storyTemplateWeapons: List<SignatureWeaponDef> = emptyList()
+
     private val weaponsByRangerId: Map<String, SignatureWeaponDef> = allWeapons.associateBy { it.rangerId }
+    private val storyTemplateWeaponsByRangerId: Map<String, SignatureWeaponDef> = storyTemplateWeapons.associateBy { it.rangerId }
 }

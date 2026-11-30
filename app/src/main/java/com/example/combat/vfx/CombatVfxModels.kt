@@ -124,6 +124,8 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.SWORD_OF_AURIC,
             Hd2dWeaponStyle.NINJA_KATANA,
             Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
+            Hd2dWeaponStyle.QUASAR_SABER,
+            Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
             -> SWORD
 
             Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -144,6 +146,8 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
             Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
             Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+            Hd2dWeaponStyle.STAR_SLINGER,
+            Hd2dWeaponStyle.SATELLITE_STUNNER,
             -> BLASTER
 
             Hd2dWeaponStyle.TYRANNO_STAFF,

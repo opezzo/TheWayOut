@@ -150,6 +150,7 @@ fun ZordOverhaulScreen(
     onUpgradeZord: (String, String) -> Unit,
     onUpgradeZordComponent: (String, String) -> Unit = { _, _ -> },
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
+    onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
 ) {
@@ -524,6 +525,193 @@ fun ZordOverhaulScreen(
             }
         }
 
+        // 3-Slot Multi-Zord Squadron Loadout Card (up to 3 deployed Zords/Megazords for Multi-Zord Battles)
+        item(key = "multi_zord_squadron_loadout") {
+            val activeSquadronIds = remember(data.profile.multiZordIds, data.profile.activeZordId) {
+                data.profile.multiZordIds
+                    .filter { GameCatalog.getZord(it) != null }
+                    .distinct()
+                    .take(com.example.model.ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+                    .ifEmpty { listOf(data.profile.activeZordId) }
+            }
+            val teamBonus = remember(activeSquadronIds) {
+                com.example.model.ZordTeamBonusEngine.evaluateTeam(activeSquadronIds)
+            }
+            val selectedUnlocked = selectedOwned?.unlocked == true
+            val isSelectedInSquadron = selectedDef.id in activeSquadronIds
+
+            Surface(
+                color = SteelSurface,
+                border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.72f)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("multi_zord_loadout_card"),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "MULTI-ZORD SQUADRON (${activeSquadronIds.size}/3)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            Text(
+                                text = "Deploy up to 3 Zords/Megazords in eligible Multi-Zord battles (1v1 missions remain 1v1).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                if (!selectedUnlocked) return@Surface
+                                val updated = if (isSelectedInSquadron) {
+                                    (activeSquadronIds - selectedDef.id).ifEmpty { listOf(selectedDef.id) }
+                                } else if (activeSquadronIds.size < com.example.model.ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS) {
+                                    activeSquadronIds + selectedDef.id
+                                } else {
+                                    activeSquadronIds.dropLast(1) + selectedDef.id
+                                }
+                                onUpdateMultiZordLoadout(updated)
+                            },
+                            enabled = selectedUnlocked,
+                            color = when {
+                                !selectedUnlocked -> CommandDeck
+                                isSelectedInSquadron -> RangerCrimson.copy(alpha = 0.24f)
+                                else -> DragonEmerald
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    !selectedUnlocked -> BorderSteel
+                                    isSelectedInSquadron -> RangerCrimson
+                                    else -> DragonEmerald
+                                },
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .testTag("multi_zord_toggle_selected_button"),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = when {
+                                        !selectedUnlocked -> "LOCKED"
+                                        isSelectedInSquadron -> "REMOVE ${selectedDef.name.take(10).uppercase()}"
+                                        else -> "ASSIGN ${selectedDef.name.take(10).uppercase()}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = when {
+                                        !selectedUnlocked -> TextSecondary
+                                        isSelectedInSquadron -> TextPrimary
+                                        else -> ObsidianVoid
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (slotIdx in 0 until com.example.model.ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS) {
+                            val slotZordId = activeSquadronIds.getOrNull(slotIdx)
+                            val slotDef = slotZordId?.let { GameCatalog.getZord(it) }
+                            val fusionEligible = slotZordId != null &&
+                                com.example.model.ZordFusionCatalog.isEligibleForFusion(slotZordId)
+                            Surface(
+                                onClick = {
+                                    if (slotDef != null) {
+                                        setSelectedZordId(slotDef.id)
+                                    }
+                                },
+                                color = CommandDeck,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (slotDef != null) slotDef.color.copy(alpha = 0.85f) else BorderSteel,
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("multi_zord_slot_$slotIdx"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "SLOT ${slotIdx + 1}",
+                                        fontSize = 8.sp,
+                                        color = MorphinGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = slotDef?.name ?: "Empty Slot",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (slotDef != null) TextPrimary else TextSecondary,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = when {
+                                            slotDef == null -> "Tap Zord to assign"
+                                            fusionEligible -> "Fusion Ready (<=3)"
+                                            else -> "5-Comp Megazord"
+                                        },
+                                        fontSize = 7.5.sp,
+                                        color = if (fusionEligible) DragonEmerald else CyberCyan,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "${teamBonus.title}: ${teamBonus.summary}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = DragonEmerald,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                            teamBonus.combinationAttack?.let { combo ->
+                                Text(
+                                    text = "Combo Attack: ${combo.name} (${combo.multiplier}x Grid Volley)",
+                                    fontSize = 9.sp,
+                                    color = MorphinGold,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 6 Section Filter Chips
         item(key = "zord_section_chips") {
             Row(
@@ -779,9 +967,10 @@ fun ZordOverhaulScreen(
                             fontWeight = FontWeight.ExtraBold,
                         )
                         if (selectedOwned?.unlocked != true) {
+                            val isAct3ReservedZord = com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(selectedDef.id)
                             Surface(
                                 color = SteelSurface,
-                                border = BorderStroke(1.dp, RangerCrimson),
+                                border = BorderStroke(1.dp, if (isAct3ReservedZord) CyberCyan else RangerCrimson),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -789,30 +978,39 @@ fun ZordOverhaulScreen(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(
-                                        text = "Assemble ${selectedDef.name} (${selectedOwned?.shards ?: 0}/${selectedDef.unlockShards} Shards) before upgrading.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextPrimary,
-                                    )
-                                    UniversalMaterialBannerFlow(
-                                        modifier = Modifier.testTag("zord_unlock_material_banners_${selectedDef.id}"),
-                                    ) {
-                                        ResourceCostBadge(
-                                            kind = CanonicalResourceKind.ZORD_SHARD,
-                                            ownedAmount = selectedOwned?.shards ?: 0L,
-                                            requiredAmount = selectedDef.unlockShards.toLong(),
-                                            labelOverride = "${selectedDef.name} Shards",
+                                    if (isAct3ReservedZord) {
+                                        Text(
+                                            text = "${selectedDef.name} (Astro Megaship / Megazord) is saved for Campaign Act III and unlocks via its dedicated Event after completing Act III — not earnable elsewhere.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = CyberCyan,
+                                            fontWeight = FontWeight.SemiBold,
                                         )
-                                    }
-                                    Button(
-                                        onClick = { onUpgradeZord(selectedDef.id, "unlock") },
-                                        enabled = (selectedOwned?.shards ?: 0L) >= selectedDef.unlockShards.toLong(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp),
-                                    ) {
-                                        Text("ASSEMBLE ${selectedDef.name.uppercase()}", fontWeight = FontWeight.ExtraBold)
+                                    } else {
+                                        Text(
+                                            text = "Assemble ${selectedDef.name} (${selectedOwned?.shards ?: 0}/${selectedDef.unlockShards} Shards) before upgrading.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextPrimary,
+                                        )
+                                        UniversalMaterialBannerFlow(
+                                            modifier = Modifier.testTag("zord_unlock_material_banners_${selectedDef.id}"),
+                                        ) {
+                                            ResourceCostBadge(
+                                                kind = CanonicalResourceKind.ZORD_SHARD,
+                                                ownedAmount = selectedOwned?.shards ?: 0L,
+                                                requiredAmount = selectedDef.unlockShards.toLong(),
+                                                labelOverride = "${selectedDef.name} Shards",
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { onUpgradeZord(selectedDef.id, "unlock") },
+                                            enabled = (selectedOwned?.shards ?: 0L) >= selectedDef.unlockShards.toLong(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = RangerCrimson),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp),
+                                        ) {
+                                            Text("ASSEMBLE ${selectedDef.name.uppercase()}", fontWeight = FontWeight.ExtraBold)
+                                        }
                                     }
                                 }
                             }
@@ -1731,10 +1929,15 @@ private fun ZordCollectionSelectorChip(
                     text = when {
                         active -> "EQUIPPED • R${owned?.level ?: 1} • ${stars}★${if (prestige > 0) " P$prestige" else ""}"
                         unlocked -> "R${owned?.level ?: 1}/100 • ${stars}★${if (prestige > 0) " P$prestige" else ""}"
+                        com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(def.id) -> "ACT III EVENT"
                         else -> "SHARDS ${owned?.shards ?: 0}/${def.unlockShards}"
                     },
                     fontSize = 9.sp,
-                    color = if (unlocked) starColor else TextSecondary,
+                    color = when {
+                        unlocked -> starColor
+                        com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(def.id) -> CyberCyan
+                        else -> TextSecondary
+                    },
                     fontWeight = FontWeight.Bold,
                 )
             }
@@ -1985,6 +2188,21 @@ private fun ZordOverviewPanel(
                             else -> "SET AS ACTIVE ZORD"
                         },
                         fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            } else if (com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(def.id)) {
+                Surface(
+                    color = CyberCyan.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, CyberCyan),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "ACT III EVENT • UNLOCKS VIA ASTRO MEGASHIP EVENT AFTER CAMPAIGN ACT III",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(12.dp),
                     )
                 }
             } else {

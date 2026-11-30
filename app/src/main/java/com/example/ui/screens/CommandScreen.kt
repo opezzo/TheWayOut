@@ -79,6 +79,7 @@ import com.example.model.MissionDef
 import com.example.model.OwnedRanger
 import com.example.model.PlayerProfile
 import com.example.model.ProfileCatalog
+import com.example.model.ProfileInsigniaDef
 import com.example.model.ProfilePlateDef
 import com.example.model.ProfileStatsSnapshot
 import com.example.model.ProfileTitleDef
@@ -88,10 +89,13 @@ import com.example.model.SpecialCampaignCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
 import com.example.ui.components.ArcadeSegmentedBar
+import com.example.ui.components.EmptyInsigniaCrestSlot
+import com.example.ui.components.ProfileInsigniaCrest
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.components.drawProfilePlatePattern
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
+import com.example.ui.screens.customization.PlayerInsigniaSelectionDialog
 import com.example.ui.screens.customization.PlayerPlateSelectionDialog
 import com.example.ui.screens.customization.PlayerTitleSelectionDialog
 import com.example.ui.theme.ArcadeNeonCyan
@@ -134,12 +138,15 @@ fun CommandScreen(
     onSelectFavoriteRanger: () -> Unit = { onNavigateTab("favorite_ranger_select") },
     onSelectPlayerTitle: (() -> Unit)? = null,
     onSelectPlayerPlate: (() -> Unit)? = null,
+    onSelectPlayerInsignia: (() -> Unit)? = null,
     onEquipTitle: (String) -> Unit = {},
     onEquipPlate: (String) -> Unit = {},
+    onEquipInsignia: (String) -> Unit = {},
 ) {
     val profile = data.profile
     var showTitlePopup by remember { mutableStateOf(false) }
     var showPlatePopup by remember { mutableStateOf(false) }
+    var showInsigniaPopup by remember { mutableStateOf(false) }
     val handleSelectTitle: () -> Unit = {
         showTitlePopup = true
         onSelectPlayerTitle?.invoke()
@@ -147,6 +154,10 @@ fun CommandScreen(
     val handleSelectPlate: () -> Unit = {
         showPlatePopup = true
         onSelectPlayerPlate?.invoke()
+    }
+    val handleSelectInsignia: () -> Unit = {
+        showInsigniaPopup = true
+        onSelectPlayerInsignia?.invoke()
     }
 
     val stats = remember(profile, data.rangers, data.zords) {
@@ -158,6 +169,9 @@ fun CommandScreen(
     }
     val equippedPlate = remember(profile.equippedPlateId) {
         ProfileCatalog.getPlate(profile.equippedPlateId.ifBlank { "plate_command_steel" })
+    }
+    val equippedInsignia = remember(profile.equippedInsigniaId) {
+        ProfileCatalog.getInsignia(profile.equippedInsigniaId)
     }
     val favoriteRanger = remember(profile.favoriteRangerId, data.rangers) {
         GameCatalog.getRanger(profile.favoriteRangerId)
@@ -242,6 +256,7 @@ fun CommandScreen(
                             level = profile.level.toInt(),
                             title = equippedTitle,
                             plate = equippedPlate,
+                            insignia = equippedInsignia,
                             favoriteRanger = favoriteRanger,
                             favoriteOwned = favoriteOwned,
                             favoriteSuitFormId = favoriteSuitFormId,
@@ -249,6 +264,7 @@ fun CommandScreen(
                             onSelectFavoriteRanger = onSelectFavoriteRanger,
                             onSelectPlayerTitle = handleSelectTitle,
                             onSelectPlayerPlate = handleSelectPlate,
+                            onSelectPlayerInsignia = handleSelectInsignia,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
@@ -326,6 +342,7 @@ fun CommandScreen(
                         level = profile.level.toInt(),
                         title = equippedTitle,
                         plate = equippedPlate,
+                        insignia = equippedInsignia,
                         favoriteRanger = favoriteRanger,
                         favoriteOwned = favoriteOwned,
                         favoriteSuitFormId = favoriteSuitFormId,
@@ -333,6 +350,7 @@ fun CommandScreen(
                         onSelectFavoriteRanger = onSelectFavoriteRanger,
                         onSelectPlayerTitle = handleSelectTitle,
                         onSelectPlayerPlate = handleSelectPlate,
+                        onSelectPlayerInsignia = handleSelectInsignia,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1.95f)
@@ -433,6 +451,13 @@ fun CommandScreen(
                 onDismiss = { showPlatePopup = false },
             )
         }
+        if (showInsigniaPopup) {
+            PlayerInsigniaSelectionDialog(
+                data = data,
+                onEquipInsignia = onEquipInsignia,
+                onDismiss = { showInsigniaPopup = false },
+            )
+        }
     }
 }
 
@@ -452,6 +477,7 @@ private fun CommandCenterpieceCard(
     level: Int,
     title: ProfileTitleDef,
     plate: ProfilePlateDef,
+    insignia: ProfileInsigniaDef?,
     favoriteRanger: RangerDef,
     favoriteOwned: OwnedRanger?,
     favoriteSuitFormId: String?,
@@ -459,6 +485,7 @@ private fun CommandCenterpieceCard(
     onSelectFavoriteRanger: () -> Unit,
     onSelectPlayerTitle: () -> Unit,
     onSelectPlayerPlate: () -> Unit,
+    onSelectPlayerInsignia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "centerpiece_anims")
@@ -700,6 +727,30 @@ private fun CommandCenterpieceCard(
                                 .padding(vertical = 2.dp),
                         )
 
+                        // Interactive Equipped Insignia Crest pinned to the Favorite Ranger Showcase Card
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 2.dp, end = 2.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onSelectPlayerInsignia)
+                                .testTag("centerpiece_insignia_crest_badge"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (insignia != null) {
+                                ProfileInsigniaCrest(
+                                    insignia = insignia,
+                                    size = 42.dp,
+                                    animated = true,
+                                )
+                            } else {
+                                EmptyInsigniaCrestSlot(
+                                    accentColor = plate.accentColor,
+                                    size = 34.dp,
+                                )
+                            }
+                        }
+
                         // Crisp Ranger Nameplate Tag anchored at the bottom of the pedestal
                         Surface(
                             color = ObsidianVoid.copy(alpha = 0.86f),
@@ -874,10 +925,10 @@ private fun CommandCenterpieceCard(
                     }
                 }
 
-                // BOTTOM CUSTOMIZATION BAR: Favorite Ranger quick-swap (Title & Plate accessed directly via their centerpiece badges)
+                // BOTTOM CUSTOMIZATION BAR: Favorite Ranger & Earned Insignia quick-swap
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Start,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CenterpieceCustomizePill(
                         label = "RANGER",
@@ -885,8 +936,17 @@ private fun CommandCenterpieceCard(
                         accent = favoriteRanger.color,
                         onClick = onSelectFavoriteRanger,
                         modifier = Modifier
-                            .fillMaxWidth(0.46f)
+                            .weight(1f)
                             .testTag("centerpiece_favorite_ranger_button"),
+                    )
+                    CenterpieceCustomizePill(
+                        label = if (insignia != null) insignia.name.uppercase() else "INSIGNIA",
+                        icon = Icons.Filled.Shield,
+                        accent = insignia?.primaryColor ?: MorphinGold,
+                        onClick = onSelectPlayerInsignia,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("centerpiece_insignia_button"),
                     )
                 }
             }
@@ -930,6 +990,7 @@ private fun CenterpieceCustomizePill(
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

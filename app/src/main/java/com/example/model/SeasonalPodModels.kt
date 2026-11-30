@@ -56,10 +56,13 @@ object LootPodEligibilityPolicy {
             "turbo_pink",
             "turbo_blue_centurion",
             "dairanger_red",
-        )
+            "lost_galaxy_green",
+            "lost_galaxy_phoenix",
+        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_RANGER_IDS
 
     /**
-     * Event-exclusive, Expedition-exclusive, and Special Ops-exclusive Zords that cannot drop from standard Loot Pods.
+     * Event-exclusive, Expedition-exclusive, Campaign Act-reserved, and Special Ops-exclusive Zords
+     * that cannot drop from standard Loot Pods.
      */
     val excludedEventZordIds: Set<String>
         get() = SpecialCampaignCatalog.eventZordIds + setOf(
@@ -73,9 +76,11 @@ object LootPodEligibilityPolicy {
             "zord_robo_racer",
             "zord_samurai_star",
             "zord_red_dragon_thunder",
+            "zord_condor_galactazord",
+            "zord_stratoforce_megazord",
             AuricConquerorRules.GIANT_ZORD_ID,
             AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID,
-        )
+        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_ZORD_IDS
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
         if (rangerId in excludedEventRangerIds) return false
@@ -158,8 +163,8 @@ object SeasonalPodCatalog {
             season = RangerSeason.IN_SPACE,
             id = "pod_in_space",
             name = "In Space Astro Pod",
-            subtitle = "Red, Blue & Black Space Shards • Delta Squad Shards • Astro Arms (Silver Event-Only)",
-            signatureZordId = "zord_delta_squad",
+            subtitle = "Red, Black & Blue Space Shards • Astro Arms (Silver Event-Only • Yellow, Pink & Astro Zord Act III Reserved)",
+            signatureZordId = "zord_astro_megazord",
             crystalColors = listOf(GemColor.RED, GemColor.BLUE, GemColor.BLACK),
             accentColor = RangerBlue,
             enabled = true,
@@ -212,6 +217,16 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_red_dragon_thunder",
             crystalColors = listOf(GemColor.RED, GemColor.GOLD),
             accentColor = RangerCrimson,
+            enabled = false,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.LOST_GALAXY,
+            id = "pod_lost_galaxy",
+            name = "Lost Galaxy Mirinoi Pod",
+            subtitle = "Disabled — Lost Galaxy Green unlocks via Act II Campaign and Phoenix Ranger via Galaxy Battle Tower",
+            signatureZordId = "zord_stratoforce_megazord",
+            crystalColors = listOf(GemColor.GREEN, GemColor.BLUE, GemColor.GOLD),
+            accentColor = DragonEmerald,
             enabled = false,
         ),
     )

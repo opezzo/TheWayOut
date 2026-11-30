@@ -92,7 +92,7 @@ class ArcadeOverhaulUnitTest {
 
     @Test
     fun liveCodexZordCatalogPreservesEstablishedCombinationsAndTransformableForms() {
-        assertEquals(22, GameCatalog.zords.size)
+        assertEquals(25, GameCatalog.zords.size)
         assertEquals(3, ZordCombinationCatalog.allCombinations.size)
 
         // Strictly no invented Crimson Beetle + Navy Beetle + Green Samurai Megazord combination
@@ -110,6 +110,11 @@ class ArcadeOverhaulUnitTest {
         val samuraiSpec = ZordTransformationCatalog.specFor("zord_samurai_star")
         assertNotNull(samuraiSpec)
         assertEquals(2, samuraiSpec!!.forms.size)
+
+        val astroSpec = ZordTransformationCatalog.specFor("zord_astro_megazord")
+        assertNotNull(astroSpec)
+        assertEquals(2, astroSpec!!.forms.size)
+        assertEquals(listOf("megazord", "megaship"), astroSpec.forms.map { it.formId })
 
         // Every Zord resolves valid 9-stat profile and HD pixel visual form
         GameCatalog.zords.forEach { zord ->

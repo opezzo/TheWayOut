@@ -1329,6 +1329,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.FIRESTORM_CYCLONE,
         GridPowerVfxStyle.SAMURAI_SHREDDER,
         GridPowerVfxStyle.SLIPSTREAM_GALE,
+        GridPowerVfxStyle.ORION_CONDOR_GALE,
         -> VfxElementType.WIND
 
         GridPowerVfxStyle.BRACHIO_QUAKE,
@@ -1345,6 +1346,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.PRISM_LANCE,
         GridPowerVfxStyle.ZEO_SOVEREIGN,
         GridPowerVfxStyle.AURIC_CONQUEROR_SLASH,
+        GridPowerVfxStyle.STAR_SLINGER_ORBIT,
         -> VfxElementType.LIGHT
 
         GridPowerVfxStyle.ABYSSAL_MIRAGE,
@@ -1364,6 +1366,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.LUNAR_PHALANX,
         GridPowerVfxStyle.CENTURION_DECREE,
         GridPowerVfxStyle.TURTLE_JADE_FORTRESS,
+        GridPowerVfxStyle.SATELLITE_TELEMETRY_NOVA,
         -> VfxElementType.NONE
     }
 

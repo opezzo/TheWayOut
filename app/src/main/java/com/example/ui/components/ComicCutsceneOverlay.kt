@@ -89,16 +89,26 @@ fun ComicCutsceneOverlay(
     val panel = scene.panels.getOrNull(safeIndex) ?: return
     val isLastPanel = safeIndex >= scene.panels.lastIndex
 
-    val bgColor = if (panel.isCutToBlack) Color.Black else ObsidianVoid.copy(alpha = 0.94f)
+    val bgBrush = if (panel.isCutToBlack) {
+        Brush.verticalGradient(listOf(Color(0xF504060B), Color(0xFC04060B)))
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color(0x28060A14),
+                Color(0x88080D18),
+            ),
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgColor)
+            .background(bgBrush)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("comic_cutscene_overlay"),
-        contentAlignment = Alignment.Center,
+        contentAlignment = if (panel.isCutToBlack) Alignment.Center else Alignment.BottomCenter,
     ) {
         if (panel.isCutToBlack) {
             Column(
@@ -161,18 +171,18 @@ fun ComicCutsceneOverlay(
             }
         } else {
             Card(
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                border = BorderStroke(2.2.dp, panel.accentColor),
+                colors = CardDefaults.cardColors(containerColor = Color(0xD6111622)),
+                border = BorderStroke(1.8.dp, panel.accentColor.copy(alpha = 0.85f)),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 580.dp),
+                    .widthIn(max = 640.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // Issue Header Strip
+                    // Compact Issue Header Strip + Controls Inline
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -180,131 +190,112 @@ fun ComicCutsceneOverlay(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = scene.title.uppercase(),
+                                text = "${scene.title.uppercase()} • ${scene.locationLabel}",
                                 fontFamily = PixelifySansFamily,
-                                fontSize = 14.sp,
+                                fontSize = 11.5.sp,
                                 color = MorphinGold,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = scene.locationLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         }
                         Surface(
-                            color = CommandDeck,
+                            color = CommandDeck.copy(alpha = 0.85f),
                             border = BorderStroke(1.dp, panel.accentColor),
                             shape = RoundedCornerShape(6.dp),
                         ) {
                             Text(
                                 text = "PANEL ${safeIndex + 1} / ${scene.panels.size}",
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             )
                         }
                     }
 
-                    // Comic Frame Artwork & Narration Box
-                    Surface(
-                        color = ObsidianVoid,
-                        border = BorderStroke(2.dp, panel.accentColor),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                    panel.captionNarration?.let { caption ->
+                        Surface(
+                            color = MorphinGold.copy(alpha = 0.92f),
+                            border = BorderStroke(1.2.dp, Color.Black),
+                            shape = RoundedCornerShape(4.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            panel.captionNarration?.let { caption ->
-                                Surface(
-                                    color = MorphinGold,
-                                    border = BorderStroke(1.5.dp, Color.Black),
-                                    shape = RoundedCornerShape(4.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        text = caption,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.Black,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ComicPanelPortraitBox(panel = panel)
-
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Text(
-                                            text = panel.speakerName.uppercase(),
-                                            fontFamily = PixelifySansFamily,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = panel.accentColor,
-                                        )
-                                        if (panel.isAlpha5Guide) {
-                                            ComicTagPill("GUIDE", MorphinGold)
-                                        } else if (panel.isTerraVentureComms) {
-                                            ComicTagPill("TERRA VENTURE", CyberCyan)
-                                        } else if (panel.highlightGridPortal) {
-                                            ComicTagPill("GRID PORTAL", ShadowViolet)
-                                        }
-                                    }
-                                    Text(
-                                        text = panel.speakerRole,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary,
-                                    )
-                                    Surface(
-                                        color = Color(0xFF151C2B),
-                                        border = BorderStroke(1.5.dp, panel.accentColor.copy(alpha = 0.7f)),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Text(
-                                            text = panel.dialogue,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = TextPrimary,
-                                            lineHeight = 19.sp,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = caption,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.Black,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            )
                         }
                     }
 
-                    HorizontalDivider(color = BorderSteel.copy(alpha = 0.45f))
-
-                    // Comic Panel Controls
+                    // Compact Translucent Dialogue Content Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        ComicPanelPortraitBox(panel = panel)
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = panel.speakerName.uppercase(),
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = panel.accentColor,
+                                )
+                                Text(
+                                    text = "• ${panel.speakerRole}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (panel.isAlpha5Guide) {
+                                    ComicTagPill("GUIDE", MorphinGold)
+                                } else if (panel.isTerraVentureComms) {
+                                    ComicTagPill("TERRA VENTURE", CyberCyan)
+                                } else if (panel.highlightGridPortal) {
+                                    ComicTagPill("GRID PORTAL", ShadowViolet)
+                                }
+                            }
+                            Surface(
+                                color = Color(0xB80B101B),
+                                border = BorderStroke(1.2.dp, panel.accentColor.copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = panel.dialogue,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextPrimary,
+                                    lineHeight = 17.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    // Compact Panel Controls
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         OutlinedButton(
                             onClick = onSkip,
                             border = BorderStroke(1.dp, BorderSteel),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("cutscene_skip_button"),
@@ -313,10 +304,10 @@ fun ComicCutsceneOverlay(
                                 imageVector = Icons.Filled.FastForward,
                                 contentDescription = "Skip cutscene",
                                 tint = TextSecondary,
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier.size(15.dp),
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text("SKIP", color = TextSecondary, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("SKIP", color = TextSecondary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                         }
 
                         Button(
@@ -339,12 +330,13 @@ fun ComicCutsceneOverlay(
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(17.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (isLastPanel) confirmLabel else "NEXT PANEL",
                                 fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
                             )
                         }
                     }
@@ -375,10 +367,13 @@ private fun ComicTagPill(label: String, color: Color) {
 private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
     val rangerId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "dairanger_red" -> EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
+        EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "lost_galaxy_phoenix" -> EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID
         else -> null
     }
     val zordId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID, "zord_red_dragon_thunder" -> EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID
+        EarthPrimeCampaignCatalog.CONDOR_ZORD_ID, "zord_condor_galactabeast" -> EarthPrimeCampaignCatalog.CONDOR_ZORD_ID
+        EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID, "zord_stratoforce_megazord" -> EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID
         else -> null
     }
 
@@ -389,7 +384,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 rangerId = rangerId,
                 rangerName = rDef?.name ?: panel.speakerName,
                 accentColor = panel.accentColor,
-                size = 86.dp,
+                size = 68.dp,
                 fallbackDef = rDef,
             )
         }
@@ -397,19 +392,19 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
             val zDef = remember(zordId) { GameCatalog.getZord(zordId) }
             ZordPixelPortraitThumbnail(
                 zordId = zordId,
-                zordName = zDef?.name ?: "Red Dragon Thunder Zord",
+                zordName = zDef?.name ?: panel.speakerName,
                 primaryColor = zDef?.color ?: RangerCrimson,
                 accentColor = MorphinGold,
-                formId = "dragon",
-                size = 86.dp,
+                formId = if (zordId == EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID) "dragon" else "megazord",
+                size = 68.dp,
             )
         }
         panel.portraitKey == "master_kaku_downed" -> {
             Surface(
                 color = CommandDeck,
-                border = BorderStroke(2.dp, panel.accentColor),
+                border = BorderStroke(1.8.dp, panel.accentColor),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.size(86.dp),
+                modifier = Modifier.size(68.dp),
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_mentor_master_kaku_downed),
@@ -424,13 +419,30 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
         panel.portraitKey == "master_kaku" -> {
             Surface(
                 color = CommandDeck,
-                border = BorderStroke(2.dp, panel.accentColor),
+                border = BorderStroke(1.8.dp, panel.accentColor),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.size(86.dp),
+                modifier = Modifier.size(68.dp),
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_mentor_master_kaku_option_b),
                     contentDescription = "Master Kaku",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(4.dp),
+                )
+            }
+        }
+        panel.portraitKey == EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID || panel.portraitKey == "lost_galaxy_green" -> {
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.8.dp, DragonEmerald),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(68.dp),
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_helmet_lost_galaxy_green_option_b),
+                    contentDescription = "Lost Galaxy Green Ranger",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
@@ -443,6 +455,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 "alpha_5" -> "A5"
                 "grid_portal" -> "PORTAL"
                 "terra_venture" -> "TV-01"
+                "kendrix_civilian" -> "KENDRIX"
                 "lost_galaxy_green" -> "LG-GRN"
                 "explosion" -> "BOOM!"
                 "enemy_enforcer", "enemy_boss" -> "HOSTILE"
@@ -452,6 +465,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 "alpha_5" -> "ALPHA 5"
                 "grid_portal" -> "GRID RIFT"
                 "terra_venture" -> "TERRA VENTURE"
+                "kendrix_civilian" -> "SCIENCE OFFICER"
                 "lost_galaxy_green" -> "LOST GALAXY"
                 "explosion" -> "BLAST"
                 else -> "TRANSMISSION"
@@ -459,16 +473,17 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
             val tileColor = when (panel.portraitKey) {
                 "lost_galaxy_green" -> DragonEmerald
                 "grid_portal" -> CyberCyan
+                "kendrix_civilian" -> CyberCyan
                 "alpha_5" -> MorphinGold
                 "explosion", "enemy_enforcer", "enemy_boss" -> RangerCrimson
                 else -> panel.accentColor
             }
             Surface(
                 color = tileColor.copy(alpha = 0.16f),
-                border = BorderStroke(2.dp, tileColor),
+                border = BorderStroke(1.8.dp, tileColor),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
-                    .size(86.dp)
+                    .size(68.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(
                         Brush.radialGradient(
@@ -479,7 +494,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(6.dp),
+                        .padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -487,20 +502,20 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                         imageVector = Icons.Filled.AutoAwesome,
                         contentDescription = subText,
                         tint = tileColor,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(18.dp),
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = badgeText,
                         fontFamily = PixelifySansFamily,
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = TextPrimary,
                         textAlign = TextAlign.Center,
                     )
                     Text(
                         text = subText,
-                        fontSize = 8.sp,
+                        fontSize = 7.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontStyle = FontStyle.Italic,
                         color = tileColor,

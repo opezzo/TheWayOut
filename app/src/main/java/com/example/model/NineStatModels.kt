@@ -675,11 +675,23 @@ object RangerNineStatCatalog {
         "ranger_turtle" to CombatStats(hp = 1135, speed = 96, accuracy = 108, attack = 152, defense = 122, rangedAttack = 118, rangedDefense = 116, specialAttack = 146, specialDefense = 118),
         // Dairanger Red (RyuRanger): Heavenly Fire Star martial artist wielding Star Sword & Dairen Rod — high Melee ATK, Speed, and Special Qi output.
         "dairanger_red" to CombatStats(hp = 1090, speed = 114, accuracy = 112, attack = 162, defense = 96, rangedAttack = 128, rangedDefense = 96, specialAttack = 156, specialDefense = 102),
+
+        // ==================== POWER RANGERS IN SPACE (CORE EXPANSION) ====================
+        // Ashley Hammond (In Space Yellow): Star Slinger marksman — rapid Speed, high Ranged ATK & Accuracy.
+        "in_space_yellow" to CombatStats(hp = 945, speed = 116, accuracy = 114, attack = 124, defense = 86, rangedAttack = 162, rangedDefense = 94, specialAttack = 136, specialDefense = 94),
+        // Cassie Chan (In Space Pink): Satellite Stunner tactician — high Accuracy, Special ATK & Ranged Defense.
+        "in_space_pink" to CombatStats(hp = 960, speed = 110, accuracy = 118, attack = 112, defense = 90, rangedAttack = 148, rangedDefense = 108, specialAttack = 152, specialDefense = 108),
+
+        // ==================== ACT 2 STORY / TEMPLATE RANGER (HIDDEN) ====================
+        // Damon Henderson (Lost Galaxy Green): Quasar Saber + Lights of Orion vanguard — crisp Melee ATK, Speed & balanced cosmic defenses.
+        "lost_galaxy_green" to CombatStats(hp = 1055, speed = 116, accuracy = 112, attack = 162, defense = 98, rangedAttack = 126, rangedDefense = 94, specialAttack = 154, specialDefense = 100),
+        // Kendrix Morgan (Lost Galaxy Phoenix): Phoenix Quasar Saber & Stratoforce conduit — soaring Speed, Special ATK & aerial agility.
+        "lost_galaxy_phoenix" to CombatStats(hp = 1015, speed = 122, accuracy = 116, attack = 152, defense = 92, rangedAttack = 148, rangedDefense = 98, specialAttack = 168, specialDefense = 108),
     )
 
     fun baseStatsFor(rangerId: String): CombatStats {
         profiles[rangerId]?.let { return it }
-        val def = GameCatalog.getRanger(rangerId)
+        val def = GameCatalog.getRangerOrStoryTemplate(rangerId)
         if (def != null) {
             return CombatStats(
                 hp = def.baseHp,
@@ -735,6 +747,12 @@ object ZordNineStatCatalog {
         "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
         // Red Dragon Thunder Zord (Transformable Dragon Form <-> Warrior Mode): Agile flame dragon & martial Power Staff mech.
         "zord_red_dragon_thunder" to CombatStats(hp = 3560, speed = 108, accuracy = 112, attack = 342, defense = 182, rangedAttack = 318, rangedDefense = 178, specialAttack = 348, specialDefense = 184),
+        // Astro Megazord (NASADA Shuttle + Astro Megaship): Dual-mode orbital flagship Megazord — crisp Speed, Ranged/Special ordnance & Astro Saber strike.
+        "zord_astro_megazord" to CombatStats(hp = 3540, speed = 106, accuracy = 112, attack = 346, defense = 188, rangedAttack = 338, rangedDefense = 184, specialAttack = 344, specialDefense = 184),
+        // Condor Galactabeast (Lost Galaxy Green): Agile avian Zord <-> Galactabeast — high Speed, Ranged & Special razor feather volleys.
+        "zord_condor_galactazord" to CombatStats(hp = 3280, speed = 114, accuracy = 112, attack = 336, defense = 168, rangedAttack = 352, rangedDefense = 172, specialAttack = 344, specialDefense = 170),
+        // Stratoforce Megazord (Five-Jet GigaWing / Phoenix Galactabeast): Supersonic cobalt-gold titan — elite Speed, Attack, Ranged & Special output.
+        "zord_stratoforce_megazord" to CombatStats(hp = 3680, speed = 112, accuracy = 114, attack = 362, defense = 192, rangedAttack = 354, rangedDefense = 188, specialAttack = 364, specialDefense = 190),
 
         // Established Rank-100 Combinations (strictly preserved — NO new unapproved combos!)
         "combo_mega_dragonzord" to CombatStats(hp = 4350, speed = 102, accuracy = 114, attack = 425, defense = 228, rangedAttack = 435, rangedDefense = 222, specialAttack = 445, specialDefense = 226),

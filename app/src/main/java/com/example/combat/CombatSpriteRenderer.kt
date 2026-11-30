@@ -408,6 +408,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     animCategory: RangerAnimCategory? = null,
     hdRangerAnimState: com.example.ui.hd2d.anim.HdRangerAnimState? = null,
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
+    alpha: Float = 1f,
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
@@ -416,7 +417,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     val shadowH = (if (isColossal) 18f else 13f) * scaleMultiplier.coerceIn(0.85f, 1.8f)
     val shadowY = center.y + (if (isColossal) 54f else 37f) * scaleMultiplier
     drawOval(
-        color = Color.Black.copy(alpha = 0.52f),
+        color = Color.Black.copy(alpha = 0.52f * alpha),
         topLeft = Offset(center.x - shadowW / 2f, shadowY - shadowH * 0.35f),
         size = Size(shadowW, shadowH),
     )
@@ -439,6 +440,7 @@ fun DrawScope.drawArticulatedCombatUnit(
                 animCategory = animCategory,
                 statusReaction = statusReaction,
                 hdRangerAnimState = hdRangerAnimState,
+                alpha = alpha,
             )
         }
         CombatSpriteArchetype.ALLY_MEGAZORD -> drawHeroicMegazord(
@@ -449,6 +451,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             hdZordAnimState = hdZordAnimState,
+            alpha = alpha,
         )
         CombatSpriteArchetype.ENEMY_MINION -> drawVillainMinion(
             center = center,
@@ -457,6 +460,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            alpha = alpha,
         )
         CombatSpriteArchetype.ENEMY_GENERAL -> drawVillainGeneral(
             center = center,
@@ -465,6 +469,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            alpha = alpha,
         )
         CombatSpriteArchetype.ENEMY_BOSS -> drawVillainBossOverlord(
             center = center,
@@ -473,6 +478,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            alpha = alpha,
         )
         CombatSpriteArchetype.ENEMY_GIANT_KAIJU -> drawGiantKaijuBoss(
             center = center,
@@ -482,6 +488,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             hdZordAnimState = hdZordAnimState,
+            alpha = alpha,
         )
     }
 }
@@ -495,6 +502,7 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    alpha: Float = 1f,
 ) {
     val s = scale * tierScale * (if (isHit) 1.06f else 1f)
     val stepFrame = ((idleWave * 4f).toInt()).coerceIn(0, 3)
@@ -512,8 +520,8 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                auraColor.copy(alpha = if (isBossVisual) 0.42f else 0.24f),
-                ShadowViolet.copy(alpha = if (isBossVisual) 0.16f else 0.06f),
+                auraColor.copy(alpha = (if (isBossVisual) 0.42f else 0.24f) * alpha),
+                ShadowViolet.copy(alpha = (if (isBossVisual) 0.16f else 0.06f) * alpha),
                 Color.Transparent,
             ),
             center = spriteCenter,
@@ -556,6 +564,7 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
         center = spriteCenter,
         drawWidthPx = spriteSizePx,
         drawHeightPx = spriteSizePx,
+        alpha = alpha,
     )
 }
 
@@ -566,6 +575,7 @@ private fun DrawScope.drawVillainMinion(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    alpha: Float = 1f,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -576,6 +586,7 @@ private fun DrawScope.drawVillainMinion(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        alpha = alpha,
     )
 }
 
@@ -586,6 +597,7 @@ private fun DrawScope.drawVillainGeneral(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    alpha: Float = 1f,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -596,6 +608,7 @@ private fun DrawScope.drawVillainGeneral(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        alpha = alpha,
     )
 }
 
@@ -606,6 +619,7 @@ private fun DrawScope.drawVillainBossOverlord(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    alpha: Float = 1f,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -616,6 +630,7 @@ private fun DrawScope.drawVillainBossOverlord(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        alpha = alpha,
     )
 }
 
@@ -627,6 +642,7 @@ private fun DrawScope.drawHeroicMegazord(
     idleWave: Float,
     scale: Float,
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
+    alpha: Float = 1f,
 ) {
     drawDetailedZordById(
         center = center,
@@ -639,6 +655,7 @@ private fun DrawScope.drawHeroicMegazord(
         scale = scale,
         formId = unit.zordFormId,
         hdZordAnimState = hdZordAnimState,
+        alpha = alpha,
     )
 }
 
@@ -653,6 +670,7 @@ internal fun DrawScope.drawDetailedZordById(
     scale: Float,
     formId: String = "",
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
+    alpha: Float = 1f,
 ) {
     drawHd2dZordSprite(
         center = center,
@@ -665,6 +683,7 @@ internal fun DrawScope.drawDetailedZordById(
         scale = scale,
         formId = formId,
         hdZordAnimState = hdZordAnimState,
+        alpha = alpha,
     )
 }
 
@@ -811,6 +830,7 @@ private fun DrawScope.drawGiantKaijuBoss(
     idleWave: Float,
     scale: Float,
     hdZordAnimState: HdZordAnimState? = null,
+    alpha: Float = 1f,
 ) {
     drawHd2dGiantBossSprite(
         center = center,
@@ -820,6 +840,7 @@ private fun DrawScope.drawGiantKaijuBoss(
         idleWave = idleWave,
         scale = scale,
         hdZordAnimState = hdZordAnimState,
+        alpha = alpha,
     )
 }
 

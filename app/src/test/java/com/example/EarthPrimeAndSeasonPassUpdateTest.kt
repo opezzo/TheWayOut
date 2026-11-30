@@ -100,9 +100,10 @@ class EarthPrimeAndSeasonPassUpdateTest {
         val seasonTracks = BattlePassCatalog.seasonPassTracks
         val towerTracks = BattlePassCatalog.towerBattlePassTracks
         assertEquals(7, seasonTracks.size) // SP1 + 6 color passes
-        assertEquals(2, towerTracks.size) // Standard Tower + Advanced Tower
+        assertEquals(3, towerTracks.size) // Standard Tower + Advanced Tower + Galaxy Tower
         assertFalse(SeasonPassTrackId.STANDARD_TOWER in seasonTracks)
         assertFalse(SeasonPassTrackId.ADVANCED_TOWER in seasonTracks)
+        assertFalse(SeasonPassTrackId.GALAXY_TOWER in seasonTracks)
         assertEquals(SeasonPassTrackId.STANDARD_TOWER, BattlePassCatalog.battlePassForTower(BattleTowerId.STANDARD))
         assertEquals(SeasonPassTrackId.ADVANCED_TOWER, BattlePassCatalog.battlePassForTower(BattleTowerId.ADVANCED))
         assertNull(BattlePassCatalog.battlePassForTower(BattleTowerId.EXPERT_LORD_ZEDD))

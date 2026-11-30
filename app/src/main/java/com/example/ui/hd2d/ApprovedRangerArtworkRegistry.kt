@@ -41,6 +41,7 @@ data class ApprovedRangerArtworkSpec(
     val status: RangerArtworkApprovalStatus = RangerArtworkApprovalStatus.APPROVED_LOCKED,
     val sourceArtifactFile: String,
     val sourceMd5: String,
+    @param:DrawableRes val helmetBustDrawableRes: Int? = null,
 )
 
 /**
@@ -68,6 +69,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "prototypes/option_b.png",
             sourceMd5 = "020293f71b52d29e01e1eae8e86682fb",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_red_option_b,
         ),
         "mmpr_green" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_green",
@@ -82,6 +84,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_green/option_b.png",
             sourceMd5 = "bec62b834cda8a78fff9b7cc756ca1d1",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_green_option_b,
         ),
         "mmpr_blue" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_blue",
@@ -96,6 +99,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_blue/option_b.png",
             sourceMd5 = "4feda95c764590f9ea031d59b163fa16",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_blue_option_b,
         ),
         "mmpr_pink" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_pink",
@@ -110,6 +114,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_pink/option_b.png",
             sourceMd5 = "1fa2b51faa0ccfd87c5922888255bd7a",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_pink_option_b,
         ),
         "mmpr_white" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_white",
@@ -124,6 +129,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_white/option_b.png",
             sourceMd5 = "08c32cdedd1ba7ae448bf7afeb7e0774",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_white_option_b,
         ),
         "mmpr_ninjor" to ApprovedRangerArtworkSpec(
             rangerId = "mmpr_ninjor",
@@ -138,6 +144,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/mmpr_ninjor/option_b.png",
             sourceMd5 = "7ff20d98c91b2e65149979e6ba3dda45",
+            helmetBustDrawableRes = R.drawable.img_helmet_mmpr_ninjor_option_b,
         ),
         "dino_red" to ApprovedRangerArtworkSpec(
             rangerId = "dino_red",
@@ -152,6 +159,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dino_red/option_b.png",
             sourceMd5 = "803ff618b508aaffffbb48a19b5d4e9c",
+            helmetBustDrawableRes = R.drawable.img_helmet_dino_red_option_b,
         ),
         "dino_yellow" to ApprovedRangerArtworkSpec(
             rangerId = "dino_yellow",
@@ -166,6 +174,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dino_yellow/option_b.png",
             sourceMd5 = "8102198e31ae3699c3c5e4fabab45775",
+            helmetBustDrawableRes = R.drawable.img_helmet_dino_yellow_option_b,
         ),
         "dino_black" to ApprovedRangerArtworkSpec(
             rangerId = "dino_black",
@@ -180,6 +189,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dino_black/option_b.png",
             sourceMd5 = "e1e97e986a708e3ff6f3794f2a430056",
+            helmetBustDrawableRes = R.drawable.img_helmet_dino_black_option_b,
         ),
         "dino_white" to ApprovedRangerArtworkSpec(
             rangerId = "dino_white",
@@ -194,6 +204,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dino_white/option_b.png",
             sourceMd5 = "53a8e6824f0c73a73f675fe274b09635",
+            helmetBustDrawableRes = R.drawable.img_helmet_dino_white_option_b,
         ),
         "spd_red" to ApprovedRangerArtworkSpec(
             rangerId = "spd_red",
@@ -208,6 +219,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/spd_red/option_b.png",
             sourceMd5 = "8515dac56f4bc78e61763bae2c9550f5",
+            helmetBustDrawableRes = R.drawable.img_helmet_spd_red_option_b,
         ),
         "spd_blue" to ApprovedRangerArtworkSpec(
             rangerId = "spd_blue",
@@ -222,6 +234,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/spd_blue/option_b.png",
             sourceMd5 = "d9975f090a37bbc9e4e9df351bdd2f96",
+            helmetBustDrawableRes = R.drawable.img_helmet_spd_blue_option_b,
         ),
         "spd_green" to ApprovedRangerArtworkSpec(
             rangerId = "spd_green",
@@ -236,6 +249,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/spd_green/option_b.png",
             sourceMd5 = "e30c354b640e1e97916810d557383530",
+            helmetBustDrawableRes = R.drawable.img_helmet_spd_green_option_b,
         ),
         "spd_shadow" to ApprovedRangerArtworkSpec(
             rangerId = "spd_shadow",
@@ -250,6 +264,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/spd_shadow/option_b.png",
             sourceMd5 = "b1c774e8ab2bebdb1fe5b88fe4c86ad0",
+            helmetBustDrawableRes = R.drawable.img_helmet_spd_shadow_option_b,
         ),
         "zeo_gold" to ApprovedRangerArtworkSpec(
             rangerId = "zeo_gold",
@@ -264,6 +279,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/zeo_gold/option_b.png",
             sourceMd5 = "63e563b4f689c4803cafe62c6a38daa2",
+            helmetBustDrawableRes = R.drawable.img_helmet_zeo_gold_option_b,
         ),
         "zeo_auric" to ApprovedRangerArtworkSpec(
             rangerId = "zeo_auric",
@@ -278,6 +294,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/zeo_auric/option_b.png",
             sourceMd5 = "bbfcc0539c6f2aefb7b57c5435c1d310",
+            helmetBustDrawableRes = R.drawable.img_helmet_zeo_auric_option_b,
         ),
         "ranger_turtle" to ApprovedRangerArtworkSpec(
             rangerId = "ranger_turtle",
@@ -292,6 +309,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ranger_turtle/option_b.png",
             sourceMd5 = "09fd9a56dd1de2fa44fc8c702697ca6f",
+            helmetBustDrawableRes = R.drawable.img_helmet_ranger_turtle_option_b,
         ),
         "alien_white" to ApprovedRangerArtworkSpec(
             rangerId = "alien_white",
@@ -306,6 +324,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/alien_white/option_b.png",
             sourceMd5 = "f9da9f39855c9c26716abf4f7cde724d",
+            helmetBustDrawableRes = R.drawable.img_helmet_alien_white_option_b,
         ),
         "alien_red" to ApprovedRangerArtworkSpec(
             rangerId = "alien_red",
@@ -320,6 +339,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/alien_red/option_b.png",
             sourceMd5 = "6ea1f9bd804cc20a0e0fb7d6f89284c6",
+            helmetBustDrawableRes = R.drawable.img_helmet_alien_red_option_b,
         ),
         "alien_blue" to ApprovedRangerArtworkSpec(
             rangerId = "alien_blue",
@@ -334,6 +354,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/alien_blue/option_b.png",
             sourceMd5 = "d2979e8c883bd1c82af11691acbca794",
+            helmetBustDrawableRes = R.drawable.img_helmet_alien_blue_option_b,
         ),
         "alien_yellow" to ApprovedRangerArtworkSpec(
             rangerId = "alien_yellow",
@@ -348,6 +369,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/alien_yellow/option_b.png",
             sourceMd5 = "8d402e7f47b60ff0745947cae9b9edcb",
+            helmetBustDrawableRes = R.drawable.img_helmet_alien_yellow_option_b,
         ),
         "alien_black" to ApprovedRangerArtworkSpec(
             rangerId = "alien_black",
@@ -362,6 +384,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/alien_black/option_b.png",
             sourceMd5 = "b9c944de85afc9aa5aa3ab0fe97512e3",
+            helmetBustDrawableRes = R.drawable.img_helmet_alien_black_option_b,
         ),
         "ninja_crimson" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_crimson",
@@ -376,6 +399,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_crimson/option_b.png",
             sourceMd5 = "6e66eb37eed719fb0b00504d87d4ff6e",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_crimson_option_b,
         ),
         "ninja_navy" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_navy",
@@ -390,6 +414,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_navy/option_b.png",
             sourceMd5 = "c00b1de21a69a3e543e8448adf01b099",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_navy_option_b,
         ),
         "ninja_red" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_red",
@@ -404,6 +429,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_red/option_b.png",
             sourceMd5 = "a35064d530df762e11cd2cf65c263efd",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_red_option_b,
         ),
         "ninja_blue" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_blue",
@@ -418,6 +444,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_blue/option_b.png",
             sourceMd5 = "4025265ce6f651e1ad91dced51362eaf",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_blue_option_b,
         ),
         "ninja_yellow" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_yellow",
@@ -432,6 +459,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_yellow/option_b.png",
             sourceMd5 = "ed2de823e0bf253ee1d1f10a414580bf",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_yellow_option_b,
         ),
         "ninja_green" to ApprovedRangerArtworkSpec(
             rangerId = "ninja_green",
@@ -446,6 +474,7 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/ninja_green/option_b.png",
             sourceMd5 = "ce72a98838510d2f954f70b4fedd4c86",
+            helmetBustDrawableRes = R.drawable.img_helmet_ninja_green_option_b,
         ),
         "dairanger_red" to ApprovedRangerArtworkSpec(
             rangerId = "dairanger_red",
@@ -460,11 +489,12 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/dairanger_red/option_b.png",
             sourceMd5 = "0acb59b97eaa077773f21cdae5b2e66d",
+            helmetBustDrawableRes = R.drawable.img_helmet_dairanger_red_option_b,
         ),
         "turbo_green" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_green",
             weaponId = "wpn_turbo_green",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Adam Park, Green Turbo Ranger, Gold Collar Yoke, Black-Framed Gold Chest Trapezoid & Turbo Thunder Cannon)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Adam Park, Green Turbo Ranger, Bilateral Wheel Ear Covers, Gold Collar Yoke & Turbo Thunder Cannon)",
             spriteDrawableRes = R.drawable.img_ranger_turbo_green_option_b,
             weaponDrawableRes = R.drawable.img_weapon_turbo_green_option_b,
             helmetSrcOffset = IntOffset(318, 0),
@@ -473,12 +503,13 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_green/option_b.png",
-            sourceMd5 = "aa391369d73cfabd2ac529d2f287da66",
+            sourceMd5 = "cc72570599ca7855e6626fbb2fe451b7",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_green_option_b,
         ),
         "turbo_pink" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_pink",
             weaponId = "wpn_turbo_pink",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Kat Hillard, Pink Turbo Ranger, Gold Collar Yoke, Black-Framed Gold Chest Trapezoid & Turbo Wind Fire)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Kat Hillard / Cassie Chan, Pink Turbo Ranger, Bilateral Wheel Ear Covers, Coupe Grille & Turbo Wind Fire)",
             spriteDrawableRes = R.drawable.img_ranger_turbo_pink_option_b,
             weaponDrawableRes = R.drawable.img_weapon_turbo_pink_option_b,
             helmetSrcOffset = IntOffset(339, 1),
@@ -487,12 +518,13 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_pink/option_b.png",
-            sourceMd5 = "eb2d6099de31742d9ebfcc0ebfde2009",
+            sourceMd5 = "fd43d4b67cfb61c6ee53f9bcd662b3d2",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_pink_option_b,
         ),
         "turbo_red" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_red",
             weaponId = "wpn_turbo_red",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Tommy Oliver / T.J. Johnson, Red Lightning Turbo Ranger, Gold Collar Yoke, Black-Framed Gold Chest Trapezoid & Turbo Lightning Sword)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Tommy Oliver / T.J. Johnson, Red Turbo Ranger, Bilateral Wheel Ear Covers, Red Lightning Grille & Turbo Lightning Sword)",
             spriteDrawableRes = R.drawable.img_ranger_turbo_red_option_b,
             weaponDrawableRes = R.drawable.img_weapon_turbo_red_option_b,
             helmetSrcOffset = IntOffset(310, 40),
@@ -501,12 +533,13 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_red/option_b.png",
-            sourceMd5 = "7af4dcf9058e08533c8e7926bfe874f8",
+            sourceMd5 = "9f8297e5db3b19af50b4d1dbf531da73",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_red_option_b,
         ),
         "turbo_blue" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_blue",
             weaponId = "wpn_turbo_blue",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Justin Stewart, Mountain Blaster Turbo Ranger, Gold Collar Yoke, Black-Framed Gold Chest Trapezoid & Turbo Hand Blasters)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Justin Stewart, Blue Turbo Ranger, Bilateral Wheel Ear Covers, Mountain Blaster Grille & Turbo Hand Blasters)",
             spriteDrawableRes = R.drawable.img_ranger_turbo_blue_option_b,
             weaponDrawableRes = R.drawable.img_weapon_turbo_blue_option_b,
             helmetSrcOffset = IntOffset(310, 40),
@@ -515,12 +548,13 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_blue/option_b.png",
-            sourceMd5 = "aa8436635cc36bd17ef5e841542cf4a7",
+            sourceMd5 = "4c65d80883285f073e5868fdd9012184",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_blue_option_b,
         ),
         "turbo_yellow" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_yellow",
             weaponId = "wpn_turbo_yellow",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Tanya Sloan / Ashley Hammond, Dune Star Turbo Ranger, Gold Collar Yoke, Black-Framed Gold Chest Trapezoid & Turbo Star Chargers)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Tanya Sloan / Ashley Hammond, Yellow Turbo Ranger, Bilateral Wheel Ear Covers, Dune Star Grille & Turbo Star Chargers)",
             spriteDrawableRes = R.drawable.img_ranger_turbo_yellow_option_b,
             weaponDrawableRes = R.drawable.img_weapon_turbo_yellow_option_b,
             helmetSrcOffset = IntOffset(310, 40),
@@ -529,7 +563,8 @@ object ApprovedRangerArtworkRegistry {
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_yellow/option_b.png",
-            sourceMd5 = "b09bff6bff6cdd048b95ec264f4f5ee2",
+            sourceMd5 = "c3f4dd4e113b67ff24728a57ec03585f",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_yellow_option_b,
         ),
         "turbo_blue_centurion" to ApprovedRangerArtworkSpec(
             rangerId = "turbo_blue_centurion",
@@ -544,6 +579,119 @@ object ApprovedRangerArtworkRegistry {
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
             sourceArtifactFile = "gallery/turbo_blue_centurion/option_b.png",
             sourceMd5 = "44803b13b8daaa83b483a98615628af4",
+            helmetBustDrawableRes = R.drawable.img_helmet_turbo_blue_centurion_option_b,
+        ),
+        "in_space_red" to ApprovedRangerArtworkSpec(
+            rangerId = "in_space_red",
+            weaponId = "wpn_in_space_red",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Andros, Red Space Ranger, Multi-Color Chest Bar & Spiral Saber)",
+            spriteDrawableRes = R.drawable.img_ranger_in_space_red_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_in_space_red_option_b,
+            helmetSrcOffset = IntOffset(310, 65),
+            helmetSrcSize = IntSize(430, 440),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/in_space_red/option_b.png",
+            sourceMd5 = "e517b1bc62c377f6b18c8a8e2a6fa398",
+            helmetBustDrawableRes = R.drawable.img_helmet_in_space_red_option_b,
+        ),
+        "in_space_black" to ApprovedRangerArtworkSpec(
+            rangerId = "in_space_black",
+            weaponId = "wpn_in_space_black",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Carlos Vallerte, Black Space Ranger, Multi-Color Chest Bar & Lunar Lance)",
+            spriteDrawableRes = R.drawable.img_ranger_in_space_black_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_in_space_black_option_b,
+            helmetSrcOffset = IntOffset(310, 65),
+            helmetSrcSize = IntSize(430, 440),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/in_space_black/option_b.png",
+            sourceMd5 = "9beb913370c2f4b4775c8d933c86f063",
+            helmetBustDrawableRes = R.drawable.img_helmet_in_space_black_option_b,
+        ),
+        "in_space_blue" to ApprovedRangerArtworkSpec(
+            rangerId = "in_space_blue",
+            weaponId = "wpn_in_space_blue",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (T.J. Johnson, Blue Space Ranger, Multi-Color Chest Bar & Astro Axe)",
+            spriteDrawableRes = R.drawable.img_ranger_in_space_blue_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_in_space_blue_option_b,
+            helmetSrcOffset = IntOffset(310, 65),
+            helmetSrcSize = IntSize(430, 440),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/in_space_blue/option_b.png",
+            sourceMd5 = "3c125d97cdef852cdb9286ff89cd7ac5",
+            helmetBustDrawableRes = R.drawable.img_helmet_in_space_blue_option_b,
+        ),
+        "in_space_yellow" to ApprovedRangerArtworkSpec(
+            rangerId = "in_space_yellow",
+            weaponId = "wpn_in_space_yellow",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ashley Hammond, Yellow Space Ranger, Multi-Color Chest Bar & Star Slinger)",
+            spriteDrawableRes = R.drawable.img_ranger_in_space_yellow_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_in_space_yellow_option_b,
+            helmetSrcOffset = IntOffset(310, 65),
+            helmetSrcSize = IntSize(430, 440),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/in_space_yellow/option_b.png",
+            sourceMd5 = "68d768f4b2e8db4abf957a9756f52cb4",
+            helmetBustDrawableRes = R.drawable.img_helmet_in_space_yellow_option_b,
+        ),
+        "in_space_pink" to ApprovedRangerArtworkSpec(
+            rangerId = "in_space_pink",
+            weaponId = "wpn_in_space_pink",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Cassie Chan, Pink Space Ranger, Multi-Color Chest Bar & Satellite Stunner)",
+            spriteDrawableRes = R.drawable.img_ranger_in_space_pink_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_in_space_pink_option_b,
+            helmetSrcOffset = IntOffset(310, 65),
+            helmetSrcSize = IntSize(430, 440),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/in_space_pink/option_b.png",
+            sourceMd5 = "bddc85b1eae8043fce061a7bf8c5f59b",
+            helmetBustDrawableRes = R.drawable.img_helmet_in_space_pink_option_b,
+        ),
+        "lost_galaxy_phoenix" to ApprovedRangerArtworkSpec(
+            rangerId = "lost_galaxy_phoenix",
+            weaponId = "wpn_lost_galaxy_phoenix",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Phoenix Ranger, Smooth Cobalt Dome, Black Visor with Cyan Shine, Yellow Brow Eyes & Phoenix Quasar Saber)",
+            spriteDrawableRes = R.drawable.img_ranger_lost_galaxy_phoenix_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_lost_galaxy_phoenix_option_b,
+            helmetSrcOffset = IntOffset(305, 55),
+            helmetSrcSize = IntSize(445, 445),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/lost_galaxy_phoenix/option_b.png",
+            sourceMd5 = "7989b3530e2088fde0b92b50db1a371f",
+            helmetBustDrawableRes = R.drawable.img_helmet_lost_galaxy_phoenix_option_b,
+        ),
+    )
+
+    /**
+     * Hidden Act 2 Story Campaign / Template Ranger artwork specs that are intentionally NOT
+     * exposed in the earnable live roster (`GameCatalog.rangers`), Pods, or Shops yet.
+     */
+    val storyTemplateApprovedByRangerId: Map<String, ApprovedRangerArtworkSpec> = mapOf(
+        "lost_galaxy_green" to ApprovedRangerArtworkSpec(
+            rangerId = "lost_galaxy_green",
+            weaponId = "wpn_lost_galaxy_green",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Damon Henderson, Lost Galaxy Green Ranger, Condor Helmet, Charlie Brown Chest Zig-Zag & Quasar Saber)",
+            spriteDrawableRes = R.drawable.img_ranger_lost_galaxy_green_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_lost_galaxy_green_option_b,
+            helmetSrcOffset = IntOffset(310, 40),
+            helmetSrcSize = IntSize(455, 455),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/lost_galaxy_green/option_b.png",
+            sourceMd5 = "550cc7fec59ff1d207b82b79b02c3269",
+            helmetBustDrawableRes = R.drawable.img_helmet_lost_galaxy_green_option_b,
         ),
     )
 
@@ -556,7 +704,7 @@ object ApprovedRangerArtworkRegistry {
             // once Phase 2 custom suit PNGs are approved, OverhaulPipelineCatalog.resolveForSuitForm(suitFormId) supplies them.
             val suitSpec = OverhaulPipelineCatalog.resolveForSuitForm(suitFormId) ?: return null
             if (suitSpec.rangerId != rangerId) return null
-            val baseSpec = approvedByRangerId[rangerId]
+            val baseSpec = approvedByRangerId[rangerId] ?: storyTemplateApprovedByRangerId[rangerId]
             val spriteRes = suitSpec.spriteDrawableRes ?: return null
             val weaponRes = suitSpec.weaponDrawableRes ?: baseSpec?.weaponDrawableRes ?: return null
             val helmetOffset = suitSpec.helmetSrcOffset ?: baseSpec?.helmetSrcOffset ?: IntOffset(298, 26)
@@ -574,9 +722,10 @@ object ApprovedRangerArtworkRegistry {
                 status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
                 sourceArtifactFile = suitSpec.sourceArtifactFile,
                 sourceMd5 = suitSpec.sourceMd5,
+                helmetBustDrawableRes = suitSpec.helmetBustDrawableRes ?: baseSpec?.helmetBustDrawableRes,
             )
         }
-        val spec = approvedByRangerId[rangerId] ?: return null
+        val spec = approvedByRangerId[rangerId] ?: storyTemplateApprovedByRangerId[rangerId] ?: return null
         return if (spec.status == RangerArtworkApprovalStatus.APPROVED_LOCKED) spec else null
     }
 
@@ -584,12 +733,12 @@ object ApprovedRangerArtworkRegistry {
         if (!suitFormId.isNullOrBlank()) {
             resolveForRanger(rangerId, suitFormId)?.let { return it }
         }
-        val spec = approvedByRangerId[rangerId] ?: return null
+        val spec = approvedByRangerId[rangerId] ?: storyTemplateApprovedByRangerId[rangerId] ?: return null
         return if (spec.status == RangerArtworkApprovalStatus.APPROVED_LOCKED) spec else null
     }
 
     fun isLockedApproved(rangerId: String): Boolean =
-        approvedByRangerId[rangerId]?.status == RangerArtworkApprovalStatus.APPROVED_LOCKED
+        (approvedByRangerId[rangerId] ?: storyTemplateApprovedByRangerId[rangerId])?.status == RangerArtworkApprovalStatus.APPROVED_LOCKED
 }
 
 /**
@@ -649,6 +798,7 @@ data class SuitFormArtworkSpec(
     val queuedWeaponAssetFile: String? = null,
     @param:DrawableRes val spriteDrawableRes: Int? = null,
     @param:DrawableRes val weaponDrawableRes: Int? = null,
+    @param:DrawableRes val helmetBustDrawableRes: Int? = null,
     val helmetSrcOffset: IntOffset? = null,
     val helmetSrcSize: IntSize? = null,
     val sourceArtifactFile: String = "",
@@ -760,6 +910,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_mmpr_green_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_mmpr_green_metallic_option_b,
             weaponDrawableRes = R.drawable.img_weapon_mmpr_green_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_mmpr_green_metallic_option_b,
             helmetSrcOffset = IntOffset(298, 26),
             helmetSrcSize = IntSize(478, 478),
             sourceArtifactFile = "gallery/suits/suit_mmpr_green_metallic/option_b.png",
@@ -780,6 +931,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_suit_white_tiger_saba_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_mmpr_green_white_tiger_option_b,
             weaponDrawableRes = R.drawable.img_weapon_suit_white_tiger_saba_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_mmpr_green_white_tiger_option_b,
             helmetSrcOffset = IntOffset(302, 42),
             helmetSrcSize = IntSize(468, 468),
             sourceArtifactFile = "gallery/suits/suit_mmpr_green_white_tiger/option_b.png",
@@ -800,6 +952,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_mmpr_ninjor_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_mmpr_ninjor_classic_shinobi_option_b,
             weaponDrawableRes = R.drawable.img_weapon_mmpr_ninjor_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_mmpr_ninjor_classic_shinobi_option_b,
             helmetSrcOffset = IntOffset(318, 42),
             helmetSrcSize = IntSize(464, 464),
             sourceArtifactFile = "gallery/suits/suit_mmpr_ninjor_classic_shinobi/option_b.png",
@@ -820,6 +973,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_mmpr_ninjor_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_ninjor_battle_mode_option_b,
             weaponDrawableRes = R.drawable.img_weapon_mmpr_ninjor_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_mmpr_ninjor_battle_option_b,
             helmetSrcOffset = IntOffset(416, 66),
             helmetSrcSize = IntSize(248, 248),
             sourceArtifactFile = "gallery/zords/zord_ninjor_battle_mode/option_b.png",
@@ -840,6 +994,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_ninja_green_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_ninja_green_super_samurai_option_b,
             weaponDrawableRes = R.drawable.img_weapon_ninja_green_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_ninja_green_super_samurai_option_b,
             helmetSrcOffset = IntOffset(323, 32),
             helmetSrcSize = IntSize(467, 467),
             sourceArtifactFile = "gallery/suits/suit_ninja_green_super_samurai/option_b.png",
@@ -860,6 +1015,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_dino_red_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_dino_red_super_option_b,
             weaponDrawableRes = R.drawable.img_weapon_dino_red_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_dino_red_super_option_b,
             helmetSrcOffset = IntOffset(298, 36),
             helmetSrcSize = IntSize(476, 476),
             sourceArtifactFile = "gallery/suits/suit_dino_red_super/option_b.png",
@@ -880,6 +1036,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_dino_black_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_dino_black_super_option_b,
             weaponDrawableRes = R.drawable.img_weapon_dino_black_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_dino_black_super_option_b,
             helmetSrcOffset = IntOffset(296, 8),
             helmetSrcSize = IntSize(492, 492),
             sourceArtifactFile = "gallery/suits/suit_dino_black_super/option_b.png",
@@ -900,6 +1057,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_dino_yellow_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_dino_yellow_super_option_b,
             weaponDrawableRes = R.drawable.img_weapon_dino_yellow_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_dino_yellow_super_option_b,
             helmetSrcOffset = IntOffset(294, 6),
             helmetSrcSize = IntSize(492, 492),
             sourceArtifactFile = "gallery/suits/suit_dino_yellow_super/option_b.png",
@@ -920,6 +1078,7 @@ object OverhaulPipelineCatalog {
             queuedWeaponAssetFile = "img_weapon_dino_white_option_b.png",
             spriteDrawableRes = R.drawable.img_suit_suit_dino_white_super_option_b,
             weaponDrawableRes = R.drawable.img_weapon_dino_white_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_dino_white_super_option_b,
             helmetSrcOffset = IntOffset(298, 4),
             helmetSrcSize = IntSize(486, 486),
             sourceArtifactFile = "gallery/suits/suit_dino_white_super/option_b.png",
@@ -928,6 +1087,34 @@ object OverhaulPipelineCatalog {
                 "Locked 1024x1024 Option B TV-canon Super Dino Mode PNG with massive jet-black Drago collar/shoulder, forearm, and thigh spikes & cool silver highlights",
                 "Drago Sword & armored black/gold chest shield aligned cleanly with zero red halos",
                 "2-stage enclosed negative-space transparency verified",
+            ),
+        ),
+    )
+
+    /**
+     * Hidden Act 2 story-campaign / template mode-change suits resolved directly for combat & templates
+     * without exposing them in the live earnable Season Pass or Cred Shop.
+     */
+    val storyTemplateSuitFormsById: Map<String, SuitFormArtworkSpec> = mapOf(
+        "suit_lost_galaxy_green_orion" to SuitFormArtworkSpec(
+            suitFormId = "suit_lost_galaxy_green_orion",
+            rangerId = "lost_galaxy_green",
+            suitName = "Lights of Orion Armor",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_suit_suit_lost_galaxy_green_orion_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_suit_lost_galaxy_green_orion_option_b.png",
+            spriteDrawableRes = R.drawable.img_suit_suit_lost_galaxy_green_orion_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_suit_lost_galaxy_green_orion_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_suit_lost_galaxy_green_orion_option_b,
+            helmetSrcOffset = IntOffset(310, 40),
+            helmetSrcSize = IntSize(455, 455),
+            sourceArtifactFile = "gallery/suits/suit_lost_galaxy_green_orion/option_b.png",
+            sourceMd5 = "293980a3b9bc123be8accc2a4fef02da",
+            upgradesAppliedNow = listOf(
+                "Locked 1024x1024 Option B Lights of Orion Mode Change PNG with golden breastplate, shoulder/arm/boot cuffs & Condor Claw gauntlet",
+                "Paired golden-hilted Orion Quasar Saber & 16-frame Lights of Orion Mode Transform sprite sheet",
+                "Act 2 story-campaign & Lost Galaxy template asset (hidden from earnable roster/shops)",
             ),
         ),
     )
@@ -1106,7 +1293,7 @@ object OverhaulPipelineCatalog {
             spriteDrawableRes = R.drawable.img_zord_turbo_red_lightning_option_b,
             signatureVfxProfile = "HYPER-SPEED RACER • Nitro Chassis, Dual Foglamps & Gullwing Spoiler",
             sourceArtifactFile = "gallery/zords/zord_turbo_red_lightning/option_b.png",
-            sourceMd5 = "689459afc92a2885b99e36e0dbd83b17",
+            sourceMd5 = "1e01692748dc47572778c6ede2630aaf",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.02f,
@@ -1122,9 +1309,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_turbo_mountain_blaster_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_turbo_mountain_blaster_option_b,
-            signatureVfxProfile = "ALL-TERRAIN BRUISER • Heavy Bullbar, Roof Spotlight Bar & Rollcage Spotlight",
+            signatureVfxProfile = "ALL-TERRAIN BRUISER • Heavy Chrome Bullbar, 5-Lamp Roof Spotlight Rack & Raised 4x4 Chassis",
             sourceArtifactFile = "gallery/zords/zord_turbo_mountain_blaster/option_b.png",
-            sourceMd5 = "f705548ce6285273da27ec35fd79dd94",
+            sourceMd5 = "91a6fc84484407d6e2e994e36c17b68f",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.04f,
@@ -1140,9 +1327,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_turbo_desert_thunder_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_turbo_desert_thunder_option_b,
-            signatureVfxProfile = "ARMORED SIEGE RIG • Pushbar Spotlights, White Lower Cladding & 6-Wheel Traction",
+            signatureVfxProfile = "ARMORED SIEGE RIG • Tubular Brush Guard, Twin Nose Spotlights & Pearl-White Lower Cladding",
             sourceArtifactFile = "gallery/zords/zord_turbo_desert_thunder/option_b.png",
-            sourceMd5 = "2915ad2bc3c185c8fe3b82001beb541f",
+            sourceMd5 = "9fdc1366c5a68be04dea911398c99b61",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.04f,
@@ -1158,9 +1345,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_turbo_dune_star_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_turbo_dune_star_option_b,
-            signatureVfxProfile = "KINETIC FLANKER • Tubular Bullbar, Flared Arches & Desert Paddle Wheels",
+            signatureVfxProfile = "KINETIC FLANKER • A-Frame Tubular Bullbar, Flared Black Arches & 4x4 Desert Jeep",
             sourceArtifactFile = "gallery/zords/zord_turbo_dune_star/option_b.png",
-            sourceMd5 = "8fd6a87bc407b3439b31627eafbc0f48",
+            sourceMd5 = "f052dc8b5b4dc0bc4affa8df15a1947f",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.02f,
@@ -1176,9 +1363,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_turbo_wind_chaser_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_turbo_wind_chaser_option_b,
-            signatureVfxProfile = "SLIPSTREAM INTERCEPTOR • Aerodynamic Nose, Rose Waistline Stripe & Aero Scoop",
+            signatureVfxProfile = "SLIPSTREAM INTERCEPTOR • Curved V-Dip Chrome Bullbar, Crimson Waistline Stripe & Fastback Spoiler",
             sourceArtifactFile = "gallery/zords/zord_turbo_wind_chaser/option_b.png",
-            sourceMd5 = "a3a4bb12a3ce27c7d919d91c62ff60c6",
+            sourceMd5 = "30cef7e0b7a330740badb442e81413f5",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.02f,
@@ -1194,9 +1381,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_turbo_megazord_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_turbo_megazord_option_b,
-            signatureVfxProfile = "FIVE-TURBO TITAN • Turbo Tire Shield, Turbo Megazord Saber & 5-Headlight Chest Core",
+            signatureVfxProfile = "FIVE-TURBO TITAN • Spinout Tire Shield, Turbo Megazord Saber & 5-Headlight Chest Core",
             sourceArtifactFile = "gallery/zords/zord_turbo_megazord/option_b.png",
-            sourceMd5 = "b58d9523840dddd4bb934dd148507fd7",
+            sourceMd5 = "89f757246f08e8b32c1b39bacc086320",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.14f,
@@ -1304,7 +1491,7 @@ object OverhaulPipelineCatalog {
             spriteDrawableRes = R.drawable.img_zord_tor_shuttle_battle_option_b,
             signatureVfxProfile = "CARRIER MEGAZORD • Upright Hexagonal Tortoise Carapace, Shoulder Turrets & Central Ruby Core",
             sourceArtifactFile = "gallery/zords/zord_tor_shuttle_battle/option_b.png",
-            sourceMd5 = "3c5da310363c806d0180c860acea1d90",
+            sourceMd5 = "3d9e8c3ba34e6f5386ce6037607ab7d5",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -1320,9 +1507,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_robo_racer_battle_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_robo_racer_battle_option_b,
-            signatureVfxProfile = "POLICE MEGAZORD • Flashing Siren Pauldrons, Sheriff Star Badge, Synergizer Riot Shield & Robo Blaster",
+            signatureVfxProfile = "POLICE MECHA • Tire Shoulder Pauldrons, Tricolor Traffic-Signal Lightbar & Gold Police Shield Emblem",
             sourceArtifactFile = "gallery/zords/zord_robo_racer_battle/option_b.png",
-            sourceMd5 = "9a39a691e3e6246918e07875a277baa0",
+            sourceMd5 = "c57c99f2f3dcda3bdaff3aed0dce7217",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.08f,
@@ -1338,9 +1525,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_robo_racer_battle_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_robo_racer_battle_option_b,
-            signatureVfxProfile = "POLICE MEGAZORD • Flashing Siren Pauldrons, Sheriff Star Badge, Synergizer Riot Shield & Robo Blaster",
+            signatureVfxProfile = "POLICE MECHA • Tire Shoulder Pauldrons, Tricolor Traffic-Signal Lightbar & Gold Police Shield Emblem",
             sourceArtifactFile = "gallery/zords/zord_robo_racer_battle/option_b.png",
-            sourceMd5 = "9a39a691e3e6246918e07875a277baa0",
+            sourceMd5 = "c57c99f2f3dcda3bdaff3aed0dce7217",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.08f,
@@ -1356,9 +1543,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_robo_racer_cruiser_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_robo_racer_cruiser_option_b,
-            signatureVfxProfile = "POLICE CRUISER • Aerodynamic Interceptor Hull, Siren Lightbar & Gold Police Shield Badge",
+            signatureVfxProfile = "POLICE CRUISER • Sleek Interceptor Coupe, Twin-Loop Silver Bumper, Tricolor Beacon & Gold Police Shield",
             sourceArtifactFile = "gallery/zords/zord_robo_racer_cruiser/option_b.png",
-            sourceMd5 = "292eee3cea6e953e901c65d858c05883",
+            sourceMd5 = "5ff56627ae5894ccc92c7df69d027364",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 0.98f,
@@ -1417,6 +1604,186 @@ object OverhaulPipelineCatalog {
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.08f,
                 verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_white_falcon" to ZordArtworkSpec(
+            zordId = "zord_white_falcon",
+            formId = "",
+            title = "White Ninja Falconzord",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_white_falcon_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_white_falcon_option_b,
+            signatureVfxProfile = "NINJA FALCON • Articulated Crimson/White Pinion Wings & Wingtip Missiles",
+            sourceArtifactFile = "gallery/zords/zord_white_falcon/option_b.png",
+            sourceMd5 = "9f57f5766d3d7bb437a258f9f59ca74c",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.08f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_astro_megaship" to ZordArtworkSpec(
+            zordId = "zord_astro_megaship",
+            formId = "megaship",
+            title = "Astro Megaship",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_astro_megaship_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_astro_megaship_option_b,
+            signatureVfxProfile = "STARSHIP CRUISER • Twin Ion Cannons & Hyper-Warp Hull",
+            sourceArtifactFile = "gallery/zords/zord_astro_megaship/option_b.png",
+            sourceMd5 = "f41ae0acd2a8f3c661a652d0c61dc228",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.06f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_astro_megazord" to ZordArtworkSpec(
+            zordId = "zord_astro_megazord",
+            formId = "megazord",
+            title = "Astro Megazord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_astro_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_astro_megazord_option_b,
+            signatureVfxProfile = "ORBITAL MEGAZORD • Astro Megazord Saber, Shield & Chest Blaster",
+            sourceArtifactFile = "gallery/zords/zord_astro_megazord/option_b.png",
+            sourceMd5 = "e390f7cdc1acc67deee72408dcbd0a86",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_astro_megazord:megazord" to ZordArtworkSpec(
+            zordId = "zord_astro_megazord",
+            formId = "megazord",
+            title = "Astro Megazord (Battle Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_astro_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_astro_megazord_option_b,
+            signatureVfxProfile = "ORBITAL MEGAZORD • Astro Megazord Saber, Shield & Chest Blaster",
+            sourceArtifactFile = "gallery/zords/zord_astro_megazord/option_b.png",
+            sourceMd5 = "e390f7cdc1acc67deee72408dcbd0a86",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_astro_megazord:megaship" to ZordArtworkSpec(
+            zordId = "zord_astro_megazord",
+            formId = "megaship",
+            title = "Astro Megaship (Starship Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_astro_megaship_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_astro_megaship_option_b,
+            signatureVfxProfile = "STARSHIP CRUISER • Twin Ion Cannons & Hyper-Warp Hull",
+            sourceArtifactFile = "gallery/zords/zord_astro_megaship/option_b.png",
+            sourceMd5 = "f41ae0acd2a8f3c661a652d0c61dc228",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.06f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_condor_galactazord:zord" to ZordArtworkSpec(
+            zordId = "zord_condor_galactazord",
+            formId = "zord",
+            title = "Condor Galactazord (Armored Zord)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_condor_galactazord_zord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_condor_galactazord_zord_option_b,
+            signatureVfxProfile = "GALACTAZORD • Mechanical Condor Beak, Slotted Wings & Gold Talons",
+            sourceArtifactFile = "gallery/zords/zord_condor_galactazord_zord/option_b.png",
+            sourceMd5 = "cacebe55ca483c8325c3fbb552eb348f",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_condor_galactazord:beast" to ZordArtworkSpec(
+            zordId = "zord_condor_galactazord",
+            formId = "beast",
+            title = "Condor Galactabeast (Beast Mode)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_condor_galactazord_beast_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_condor_galactazord_beast_option_b,
+            signatureVfxProfile = "GALACTABEAST • Organic Green/Yellow Wings & Raptor Claws",
+            sourceArtifactFile = "gallery/zords/zord_condor_galactazord_beast/option_b.png",
+            sourceMd5 = "01c71c49ad3e3aca5d2fb8f6a0723b26",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_stratoforce_megazord:megazord" to ZordArtworkSpec(
+            zordId = "zord_stratoforce_megazord",
+            formId = "megazord",
+            title = "Stratoforce Megazord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_stratoforce_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_stratoforce_megazord_option_b,
+            signatureVfxProfile = "COMBINED MEGAZORD • T-Wing Crest, Yellow Visor Eyes & V-Chevron Armor",
+            sourceArtifactFile = "gallery/zords/zord_stratoforce_megazord/option_b.png",
+            sourceMd5 = "a3ef72ff16a8520c4883d8ee781b2e46",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_stratoforce_megazord:beast" to ZordArtworkSpec(
+            zordId = "zord_stratoforce_megazord",
+            formId = "beast",
+            title = "Stratoforce Beast Mode (GingaPhoenix)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_stratoforce_megazord_beast_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_stratoforce_megazord_beast_option_b,
+            signatureVfxProfile = "BEAST MODE • GingaPhoenix Avian Wings & Crested Head",
+            sourceArtifactFile = "gallery/zords/zord_stratoforce_megazord_beast/option_b.png",
+            sourceMd5 = "c1e7e3fcdff0f0a2093d073a0894d318",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.06f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_stratoforce_megazord:aircraft" to ZordArtworkSpec(
+            zordId = "zord_stratoforce_megazord",
+            formId = "aircraft",
+            title = "Stratoforce GigaWing Squadron (5 Component Jets)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_stratoforce_megazord_aircraft_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_stratoforce_megazord_aircraft_option_b,
+            signatureVfxProfile = "FIVE GIGAWINGS • Squadron Flight Formation & Ion Boosters",
+            sourceArtifactFile = "gallery/zords/zord_stratoforce_megazord_aircraft/option_b.png",
+            sourceMd5 = "fec7addc7c09dea8de89f3329292bc0d",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.02f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
     )
@@ -1501,7 +1868,7 @@ object OverhaulPipelineCatalog {
     }
 
     fun resolveForSuitForm(suitFormId: String): SuitFormArtworkSpec? {
-        val spec = approvedSuitFormsById[suitFormId] ?: return null
+        val spec = approvedSuitFormsById[suitFormId] ?: storyTemplateSuitFormsById[suitFormId] ?: return null
         return if (spec.stage == OverhaulAssetStage.APPROVED_LOCKED_PNG && spec.spriteDrawableRes != null) spec else null
     }
 

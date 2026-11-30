@@ -161,6 +161,10 @@ fun ActiveCombatScreen(
         }
     },
     onActivateZordArenaObject: () -> Unit = {},
+    onSelectActiveZordAlly: (Int) -> Unit = {},
+    onTriggerZordFusion: () -> Unit = {},
+    onSeparateFusedZord: () -> Unit = {},
+    onPerformMultiZordCombo: () -> Unit = {},
     onDismissWeaknessNotification: (Long) -> Unit = {},
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
@@ -211,7 +215,9 @@ fun ActiveCombatScreen(
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null && !isInfoOrIntelOpen) {
             delay(520L)
             if (state.inZordPhase) {
-                val zord = state.allies.firstOrNull()
+                val zord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.firstOrNull { it.isAlive }
+                    ?: state.allies.firstOrNull()
                 val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id, it.zordFormId) }
                 val zordEp = zord?.ep ?: 0
                 val zordModeSpec = zord?.let { com.example.model.ZordModeChangeCatalog.specFor(it.id) }
@@ -422,17 +428,29 @@ fun ActiveCombatScreen(
                 turnQueue = turnQueue,
             )
 
-            // 3. Expansive Animated Battlefield Stage
+            // 3. Expansive Animated Battlefield Stage with Kinematic Screen Shake & Impact Zoom
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .heightIn(min = 240.dp),
+                    .heightIn(min = 240.dp)
+                    .graphicsLayer {
+                        translationX = impactState.shakeX
+                        translationY = impactState.shakeY
+                        scaleX = impactState.impactScale
+                        scaleY = impactState.impactScale
+                    },
             ) {
                 CombatStageCanvas(
                     state = state,
                     onSelectEnemy = onSelectEnemy,
-                    onSelectAlly = onSelectAlly,
+                    onSelectAlly = { idx ->
+                        if (state.inZordPhase) {
+                            onSelectActiveZordAlly(idx)
+                        } else {
+                            onSelectAlly(idx)
+                        }
+                    },
                     isHitStopped = impactState.isHitStopped,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -512,6 +530,10 @@ fun ActiveCombatScreen(
                     onActivateZordArenaObject = onActivateZordArenaObject,
                     onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
+                    onSelectActiveZordAlly = onSelectActiveZordAlly,
+                    onTriggerZordFusion = onTriggerZordFusion,
+                    onSeparateFusedZord = onSeparateFusedZord,
+                    onPerformMultiZordCombo = onPerformMultiZordCombo,
                 )
             } else {
                 RangerCommandDeck(

@@ -62,6 +62,10 @@ enum class Hd2dHelmetStyle {
     ZEO_AURIC,
     TURTLE_CARAPACE,
     DAIRANGER_RYU,
+    ASTRO_YELLOW,
+    ASTRO_PINK,
+    LOST_GALAXY_GREEN,
+    LOST_GALAXY_PHOENIX,
 }
 
 enum class Hd2dChestStyle {
@@ -139,6 +143,10 @@ enum class Hd2dWeaponStyle {
     SWORD_OF_AURIC,
     HERMES_SHIELD,
     STAR_SWORD_DAIREN_ROD,
+    STAR_SLINGER,
+    SATELLITE_STUNNER,
+    QUASAR_SABER,
+    PHOENIX_QUASAR_SABER,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -189,6 +197,8 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.HAWK_BLASTER,
     Hd2dWeaponStyle.SONIC_FIN,
     Hd2dWeaponStyle.CRIMSON_BLASTER,
+    Hd2dWeaponStyle.STAR_SLINGER,
+    Hd2dWeaponStyle.SATELLITE_STUNNER,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -920,6 +930,62 @@ object Hd2dRangerRegistry {
                 bloomAccent = RangerCrimson,
             ),
         ),
+        "in_space_yellow" to Hd2dRangerVisualSpec(
+            rangerId = "in_space_yellow",
+            helmetStyle = Hd2dHelmetStyle.ASTRO_YELLOW,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.STAR_SLINGER,
+            palette = buildHd2dPalette(
+                baseSuit = RangerYellow,
+                trimColor = Color.White,
+                visorColor = Color(0xFF1A1606),
+                weaponGlow = CyberCyan,
+                bloomAccent = RangerYellow,
+            ),
+        ),
+        "in_space_pink" to Hd2dRangerVisualSpec(
+            rangerId = "in_space_pink",
+            helmetStyle = Hd2dHelmetStyle.ASTRO_PINK,
+            chestStyle = Hd2dChestStyle.IN_SPACE_STRIPES,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.SATELLITE_STUNNER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC4899),
+                trimColor = Color.White,
+                visorColor = Color(0xFF280B1C),
+                weaponGlow = Color(0xFFF9A8D4),
+                bloomAccent = Color(0xFFF472B6),
+            ),
+        ),
+        "lost_galaxy_green" to Hd2dRangerVisualSpec(
+            rangerId = "lost_galaxy_green",
+            helmetStyle = Hd2dHelmetStyle.LOST_GALAXY_GREEN,
+            chestStyle = Hd2dChestStyle.DINO_CHEVRON,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.QUASAR_SABER,
+            palette = buildHd2dPalette(
+                baseSuit = DragonEmerald,
+                trimColor = Color.White,
+                visorColor = Color(0xFF0A1D16),
+                weaponGlow = MorphinGold,
+                bloomAccent = DragonEmerald,
+            ),
+        ),
+        "lost_galaxy_phoenix" to Hd2dRangerVisualSpec(
+            rangerId = "lost_galaxy_phoenix",
+            helmetStyle = Hd2dHelmetStyle.LOST_GALAXY_PHOENIX,
+            chestStyle = Hd2dChestStyle.DINO_CHEVRON,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1D4ED8),
+                trimColor = Color.White,
+                visorColor = Color(0xFF0A1424),
+                weaponGlow = Color(0xFFFACC15),
+                bloomAccent = Color(0xFFF97316),
+            ),
+        ),
     )
 
     /**
@@ -932,7 +998,7 @@ object Hd2dRangerRegistry {
         suitFormId: String? = null,
     ): Hd2dRangerVisualSpec {
         val baseSpec = explicitSpecs[rangerId] ?: run {
-            val def = fallbackDef ?: GameCatalog.getRanger(rangerId)
+            val def = fallbackDef ?: GameCatalog.getRangerOrStoryTemplate(rangerId)
             val season = def?.season ?: RangerSeason.MMPR
             val suitColor = def?.color ?: RangerCrimson
             val visorColor = def?.visorColor ?: Color(0xFF101820)
@@ -1003,6 +1069,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.WHITE_TIGER_SHIELD,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
+                )
+                RangerSeason.LOST_GALAXY -> Quad(
+                    Hd2dHelmetStyle.LOST_GALAXY_GREEN,
+                    Hd2dChestStyle.DINO_CHEVRON,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.QUASAR_SABER,
                 )
             }
 
@@ -1471,6 +1543,20 @@ object Hd2dRangerRegistry {
             ).copy(
                 highlight = Color.White,
                 trimHighlight = Color.White,
+            ),
+        )
+        "suit_lost_galaxy_green_orion" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF00C853),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0A1D16),
+                weaponGlow = MorphinGold,
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFB9F6CA),
+                trimHighlight = Color(0xFFFFF59D),
             ),
         )
         else -> base

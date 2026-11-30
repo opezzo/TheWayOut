@@ -474,6 +474,7 @@ class GameRepository(
                 "claimedDailyMissionIds" to emptyList<String>(),
                 "equippedTitleId" to "title_rookie",
                 "equippedPlateId" to "plate_command_steel",
+                "equippedInsigniaId" to "",
                 "favoriteRangerId" to (starterIds.firstOrNull() ?: "mmpr_red"),
                 "totalBattlesWon" to 0L,
                 "raidAttacksToday" to 0L,
@@ -707,6 +708,28 @@ class GameRepository(
         }
     }
 
+    override suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        val path = "users/$uid"
+        return try {
+            val updates = mutableMapOf<String, Any>(
+                "multiZordIds" to cleaned,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            cleaned.firstOrNull()?.let { primary ->
+                updates["activeZordId"] = primary
+            }
+            db.collection("users").document(uid).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun recordBattleRewards(
         profile: PlayerProfile,
         coinsDelta: Int,
@@ -820,6 +843,10 @@ class GameRepository(
                     if (missionId == EarthPrimeCampaignCatalog.ACT_1_M6 && (protectedAllyHpPct ?: 0f) >= 0.75f) {
                         updatedCompletedActChallenges = (profile.completedActChallenges + EarthPrimeCampaignCatalog.CHALLENGE_ACT1_PROTECT_PERFECT).distinct()
                     }
+                    if (missionId == EarthPrimeCampaignCatalog.ACT_2_M8 && (protectedAllyHpPct ?: 0f) >= 0.70f) {
+                        val base = updatedCompletedActChallenges ?: profile.completedActChallenges
+                        updatedCompletedActChallenges = (base + EarthPrimeCampaignCatalog.CHALLENGE_ACT2_SHUTTLE_GUARD).distinct()
+                    }
                 } else if (bestStars >= 3L && prevStars < 3L) {
                     val campaignMission = CampaignCatalog.findMissionById(missionId)
                     if (campaignMission != null) {
@@ -868,7 +895,8 @@ class GameRepository(
                             bonusKeys += pkg.supplyKeys
                             bonusCores += pkg.upgradeCores
                             actUnlockRangerId = pkg.permanentRangerId
-                            val actBanner = "${actDef.actNumeral} COMPLETE! Permanent Dairanger Red, Unrestricted Replay & Red Dragon Thunder Zord Event unlocked!"
+                            val rangerTitle = GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
+                            val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $rangerTitle & Unrestricted Replay unlocked!"
                             masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
                         }
                     }
@@ -1923,25 +1951,23 @@ class GameRepository(
                 return Result.failure(IllegalStateException("No eligible Rangers are available in ${pod.name}."))
             }
             val ranger = eligibleRangers.random()
-            val eligiblePodZords = GameCatalog.zords.filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
             val seasonZordCandidates = SeasonalPodCatalog.eligibleZordShardIdsForSeason(season)
                 .mapNotNull { GameCatalog.getZord(it) }
                 .filter { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
             val zord = seasonZordCandidates.randomOrNull()
                 ?: GameCatalog.getZord(pod.signatureZordId)
                     ?.takeIf { LootPodEligibilityPolicy.isZordShardEligibleForLootPods(it.id) }
-                ?: eligiblePodZords.first()
 
             // Strictly 3 rewards per Seasonal Loot Pod opening, sampled from the ENTIRE existing seasonal pool
             // preserving all reward definitions, rarity tiers, and drop probabilities.
-            val primaryPool = listOf(
-                "RANGER_SHARDS" to 72,
-                "ZORD_SHARDS" to 28,
-            )
+            val primaryPool = buildList {
+                add("RANGER_SHARDS" to 72)
+                if (zord != null) add("ZORD_SHARDS" to 28)
+            }
             val slot1 = pickWeightedDistinctCategories(primaryPool, 1).first()
             val secondaryPool = buildList {
                 if (slot1 != "RANGER_SHARDS") add("RANGER_SHARDS" to 20)
-                if (slot1 != "ZORD_SHARDS") add("ZORD_SHARDS" to 22)
+                if (zord != null && slot1 != "ZORD_SHARDS") add("ZORD_SHARDS" to 22)
                 add("COLOR_CRYSTALS" to 28)
                 add("WEAPON_UPGRADE" to if (useCrystals) 24 else 16)
                 add("POWER_COINS" to 26)
@@ -1973,7 +1999,7 @@ class GameRepository(
                 )
             }
 
-            if ("ZORD_SHARDS" in selectedCategories) {
+            if ("ZORD_SHARDS" in selectedCategories && zord != null) {
                 zordShards = if (useCrystals) (6..10).random() else (3..6).random()
                 rewardItems += LootRewardItem(
                     category = "ZORD_SHARDS",
@@ -2100,7 +2126,7 @@ class GameRepository(
             }
 
             // Persist Signature Zord shards if rolled
-            if (zordShards > 0) {
+            if (zordShards > 0 && zord != null) {
                 val existingZord = ownedZords.find { it.zordId == zord.id }
                 val zordRef = userRef.collection("zords").document(zord.id)
                 if (existingZord != null) {
@@ -2145,11 +2171,11 @@ class GameRepository(
             batch.update(userRef, userUpdates)
             batch.commit().await()
 
-            val primaryIsZord = rangerShards == 0 && zordShards > 0
+            val primaryIsZord = rangerShards == 0 && zordShards > 0 && zord != null
             Result.success(
                 LootBoxOutcome(
                     podName = pod.name,
-                    targetName = if (primaryIsZord) zord.name else ranger.name,
+                    targetName = if (primaryIsZord) zord!!.name else ranger.name,
                     isZord = primaryIsZord,
                     shardsGranted = if (primaryIsZord) zordShards else rangerShards,
                     bonusCores = cores,
@@ -2157,7 +2183,7 @@ class GameRepository(
                     bonusCoins = coins,
                     seasonLabel = season.label,
                     colorCrystalSummary = crystalSummary,
-                    zordTargetName = if (zordShards > 0) zord.name else null,
+                    zordTargetName = if (zordShards > 0 && zord != null) zord.name else null,
                     zordShardsGranted = zordShards,
                     weaponUpgradeSummary = weaponSummary,
                     rewards = rewardItems.take(3),
@@ -2178,6 +2204,9 @@ class GameRepository(
         val rangerRef = userRef.collection("rangers").document(owned.rangerId)
         return try {
             if (!owned.unlocked) {
+                if (EarthPrimeCampaignCatalog.isAct3ReservedRanger(owned.rangerId)) {
+                    return Result.failure(IllegalStateException("Reserved for Campaign Act III — not earnable elsewhere."))
+                }
                 if (owned.shards < unlockShardsCost) {
                     return Result.failure(IllegalStateException("Need $unlockShardsCost shards to unlock!"))
                 }
@@ -2355,17 +2384,24 @@ class GameRepository(
         titleId: String,
         plateId: String,
         favoriteRangerId: String,
+        insigniaId: String,
     ): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val cleanTitle = ProfileCatalog.getTitle(titleId).id
         val cleanPlate = ProfileCatalog.getPlate(plateId).id
         val cleanFav = GameCatalog.getRanger(favoriteRangerId)?.id ?: profile.favoriteRangerId.ifBlank { "mmpr_red" }
+        val cleanInsignia = if (insigniaId.isBlank()) {
+            ""
+        } else {
+            ProfileCatalog.getInsignia(insigniaId)?.id ?: profile.equippedInsigniaId
+        }
         val userRef = db.collection("users").document(uid)
         return try {
             userRef.update(
                 mapOf(
                     "equippedTitleId" to cleanTitle,
                     "equippedPlateId" to cleanPlate,
+                    "equippedInsigniaId" to cleanInsignia,
                     "favoriteRangerId" to cleanFav,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
@@ -2473,6 +2509,9 @@ class GameRepository(
             val batch = db.batch()
             when (mode) {
                 "unlock" -> {
+                    if (EarthPrimeCampaignCatalog.isAct3ReservedZord(owned.zordId)) {
+                        return Result.failure(IllegalStateException("Reserved for the Astro Megaship Event (unlocked by completing Campaign Act III)."))
+                    }
                     if (owned.shards < unlockShardsCost) {
                         return Result.failure(IllegalStateException("Need $unlockShardsCost Zord Shards to assemble!"))
                     }
@@ -2972,6 +3011,41 @@ class GameRepository(
                     }
                 }
             }
+            if (!rankDef.unlockZordId.isNullOrBlank()) {
+                val zRef = userRef.collection("zords").document(rankDef.unlockZordId)
+                val zSnap = zRef.get().await()
+                val alreadyUnlocked = zSnap.exists() && zSnap.getBoolean("unlocked") == true
+                if (!alreadyUnlocked) {
+                    if (zSnap.exists()) {
+                        batch.update(
+                            zRef,
+                            mapOf(
+                                "unlocked" to true,
+                                "level" to max(zSnap.getLong("level") ?: 1L, 1L),
+                                "stars" to max(zSnap.getLong("stars") ?: 1L, 1L),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            zRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to rankDef.unlockZordId,
+                                "unlocked" to true,
+                                "shards" to 0L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+            }
             batch.commit().await()
             Result.success(rankDef.title)
         } catch (e: CancellationException) {
@@ -3046,6 +3120,7 @@ class GameRepository(
             val rangerShardDeltas = mutableMapOf<String, Int>()
             val zordShardDeltas = mutableMapOf<String, Int>()
             val unlockRangerIds = mutableSetOf<String>()
+            val unlockZordIds = mutableSetOf<String>()
             var totalShardsGranted = 0
 
             for (rankDef in claimableBase) {
@@ -3080,6 +3155,9 @@ class GameRepository(
                 if (!rankDef.unlockRangerId.isNullOrBlank()) {
                     unlockRangerIds += rankDef.unlockRangerId
                 }
+                if (!rankDef.unlockZordId.isNullOrBlank()) {
+                    unlockZordIds += rankDef.unlockZordId
+                }
             }
 
             val prestigeCredPerRank = BattlePassCatalog.PRESTIGE_CRED_REWARD
@@ -3106,14 +3184,38 @@ class GameRepository(
                 ),
             )
 
-            for ((zordId, delta) in zordShardDeltas) {
+            val allAffectedZords = (zordShardDeltas.keys + unlockZordIds).distinct()
+            for (zordId in allAffectedZords) {
                 val zRef = userRef.collection("zords").document(zordId)
                 val zSnap = zRef.get().await()
+                val delta = zordShardDeltas[zordId] ?: 0
+                val shouldUnlock = zordId in unlockZordIds
                 if (zSnap.exists()) {
-                    batch.update(
+                    val alreadyUnlocked = zSnap.getBoolean("unlocked") == true
+                    val zUpdates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+                    if (delta > 0) {
+                        zUpdates["shards"] = FieldValue.increment(delta.toLong())
+                    }
+                    if (shouldUnlock && !alreadyUnlocked) {
+                        zUpdates["unlocked"] = true
+                        zUpdates["level"] = max(zSnap.getLong("level") ?: 1L, 1L)
+                        zUpdates["stars"] = max(zSnap.getLong("stars") ?: 1L, 1L)
+                    }
+                    batch.update(zRef, zUpdates)
+                } else if (shouldUnlock) {
+                    batch.set(
                         zRef,
                         mapOf(
-                            "shards" to FieldValue.increment(delta.toLong()),
+                            "userId" to uid,
+                            "zordId" to zordId,
+                            "unlocked" to true,
+                            "shards" to delta.toLong(),
+                            "level" to 1L,
+                            "stars" to 1L,
+                            "prestigeLevel" to 0L,
+                            "reactorTier" to 1L,
+                            "chassisTier" to 1L,
+                            "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         ),
                     )

@@ -13,10 +13,10 @@ object RangerMoveCatalog {
     const val GRID_POWER_SLOT: Int = 2
 
     fun gemColorFor(rangerId: String): GemColor = when (rangerId) {
-        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "alien_red", "turbo_red", "turbo_pink", "dairanger_red" -> GemColor.RED
-        "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle" -> GemColor.GREEN
-        "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion" -> GemColor.BLUE
-        "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow" -> GemColor.YELLOW
+        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "in_space_pink", "alien_red", "turbo_red", "turbo_pink", "dairanger_red" -> GemColor.RED
+        "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle", "lost_galaxy_green" -> GemColor.GREEN
+        "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion", "lost_galaxy_phoenix" -> GemColor.BLUE
+        "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow", "in_space_yellow" -> GemColor.YELLOW
         "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple" -> GemColor.BLACK
         "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white", "zeo_gold" -> GemColor.GOLD
         else -> GemColor.YELLOW
@@ -725,6 +725,57 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.HEAVENLY_FIRE_DRAGON, statusEffect = StatusEffectType.BURN, statusDuration = 2,
                 teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2, critBonusPct = 14,
                 description = "Grid Power: Unleashes a surging crimson dragon-fire shockwave across all enemies (Burn 2t) and boosts squad ATK Up (2t)."),
+        ),
+
+        "in_space_yellow" to listOf(
+            coreMove("in_space_yellow", 0, "Astro Laser Burst", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.02f, hitCount = 2,
+                critBonusPct = 8,
+                description = "2-hit Astro Blaster snapshot targeting any slot (+20 Morphin EP)."),
+            coreMove("in_space_yellow", 1, "Star Slinger Barrage", MoveStyle.RANGED, MoveRange.RANGED_ROW, 20, 0, 1.56f, hitCount = 3,
+                statusEffect = StatusEffectType.ACCURACY_DOWN, statusDuration = 2, critBonusPct = 10,
+                description = "3-hit charged slingshot arc across a row lowering accuracy (2t)."),
+            gridPower("in_space_yellow", "Solar Starburst Orbit", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.16f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.STAR_SLINGER_ORBIT, statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2,
+                critBonusPct = 14,
+                description = "Grid Power: 4-hit orbital plasma starburst across all foes fracturing armor (2t)."),
+        ),
+
+        "in_space_pink" to listOf(
+            coreMove("in_space_pink", 0, "Astro Pulse Lock", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 0.98f, hitCount = 2,
+                description = "2-hit orbital telemetry bolt calibrating squad lock-on (+22 Morphin EP)."),
+            coreMove("in_space_pink", 1, "Satellite Stunner Sweep", MoveStyle.RANGED, MoveRange.RANGED_COLUMN, 20, 0, 1.54f, hitCount = 2,
+                statusEffect = StatusEffectType.ENERGY_DISRUPTION, statusDuration = 2,
+                description = "2-hit radar stun wave disrupting column Morphin EP (2t)."),
+            gridPower("in_space_pink", "Orbital Telemetry Nova", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.08f, hitCount = 3,
+                vfxStyle = GridPowerVfxStyle.SATELLITE_TELEMETRY_NOVA, statusEffect = StatusEffectType.WEAKEN, statusDuration = 2,
+                cleanseTeamDebuffs = true, teamEpBonus = 12,
+                description = "Grid Power: 3-hit orbital beam weakening all foes (2t), cleansing squad debuffs & restoring +12 Team EP."),
+        ),
+
+        "lost_galaxy_green" to listOf(
+            coreMove("lost_galaxy_green", 0, "Quasar Edge Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.04f, hitCount = 2,
+                critBonusPct = 8,
+                description = "2-hit Mirinoi Quasar Saber crescent combo (+20 Morphin EP)."),
+            coreMove("lost_galaxy_green", 1, "Condor Gale Thrust", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.66f, hitCount = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.16f,
+                description = "3-hit emerald wind saber thrust piercing a lane with Armor Break (2t)."),
+            gridPower("lost_galaxy_green", "Orion Quasar Whirlwind", MoveStyle.MELEE, MoveRange.ALL_ENEMIES, 35, 2.24f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.ORION_CONDOR_GALE, statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2,
+                teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 2, critBonusPct = 14,
+                description = "Grid Power: 4-hit Orion-powered emerald gale shattering enemy armor (2t) and granting squad ATK Up (2t)."),
+        ),
+
+        "lost_galaxy_phoenix" to listOf(
+            coreMove("lost_galaxy_phoenix", 0, "Phoenix Quasar Wing Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.06f, hitCount = 2,
+                critBonusPct = 10,
+                description = "2-hit azure-flame Quasar Saber arc building +20 Morphin EP."),
+            coreMove("lost_galaxy_phoenix", 1, "Stratoforce Thermal Dive", MoveStyle.RANGED, MoveRange.RANGED_ROW, 20, 0, 1.66f, hitCount = 3,
+                statusEffect = StatusEffectType.BURN, statusDuration = 2, armorIgnorePct = 0.18f,
+                description = "3-hit aerial Phoenix flame sweep scorching an enemy row with Burn (2t)."),
+            gridPower("lost_galaxy_phoenix", "Galactic Phoenix Ascension", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.28f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.PHOENIX_INFERNO, statusEffect = StatusEffectType.BURN, statusDuration = 2,
+                healTeamPercent = 0.14f, teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, critBonusPct = 16,
+                description = "Grid Power: 4-hit Phoenix Galactabeast flare scorching all enemies (Burn 2t), healing squad 14% HP & granting Evasion Up (2t)."),
         ),
     )
 

@@ -687,6 +687,34 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.SPEED,
         ),
+
+        // ==================== POWER RANGERS IN SPACE (CORE EXPANSION) ====================
+        "in_space_yellow" to ArchetypeProfile(
+            primary = CombatArchetype.MARKSMAN,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.RANGED_ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
+        "in_space_pink" to ArchetypeProfile(
+            primary = CombatArchetype.CONDUIT,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.SPECIAL_ATTACK,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+
+        // ==================== ACT 2 STORY / TEMPLATE RANGER (HIDDEN) ====================
+        "lost_galaxy_green" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
+        "lost_galaxy_phoenix" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
     )
 
     /**
@@ -852,6 +880,25 @@ object ArchetypeCatalog {
         ),
         // Red Dragon Thunder Zord: Vanguard/Conduit -> +Attack (Power Staff & Dragon Claws) & +Special Attack (Thunder Dragon Flame)
         "zord_red_dragon_thunder" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
+        // Astro Megazord: Vanguard/Marksman -> +Attack (Astro Saber) & +Ranged Attack (Astro Megaship Bridge Blasters)
+        "zord_astro_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        "zord_condor_galactazord" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        "zord_stratoforce_megazord" to ArchetypeProfile(
             primary = CombatArchetype.VANGUARD,
             secondary = CombatArchetype.CONDUIT,
             primaryPositive = CombatStatType.ATTACK,

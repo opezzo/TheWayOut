@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(44, report.totalRangersAudited)
+        assertEquals(48, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(44 * 11, report.totalSequencesBuilt)
+        assertEquals(48 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -60,10 +60,10 @@ class RangerAnimationSystemTest {
     @Test
     fun everyRangerHasUniqueVictoryChoreographyAndRichPersonalityDiversity() {
         val report = RangerAnimationCatalog.auditAllRangers()
-        // Every single one of the 44 Rangers has a unique named victory choreography!
+        // Every single one of the 48 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            44,
+            48,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)
@@ -323,12 +323,18 @@ class RangerAnimationSystemTest {
             "ninja_yellow" to Triple("wpn_ninja_yellow", "gallery/ninja_yellow/option_b.png", "ed2de823e0bf253ee1d1f10a414580bf"),
             "ninja_green" to Triple("wpn_ninja_green", "gallery/ninja_green/option_b.png", "ce72a98838510d2f954f70b4fedd4c86"),
             "dairanger_red" to Triple("wpn_dairanger_red", "gallery/dairanger_red/option_b.png", "0acb59b97eaa077773f21cdae5b2e66d"),
-            "turbo_green" to Triple("wpn_turbo_green", "gallery/turbo_green/option_b.png", "aa391369d73cfabd2ac529d2f287da66"),
-            "turbo_pink" to Triple("wpn_turbo_pink", "gallery/turbo_pink/option_b.png", "eb2d6099de31742d9ebfcc0ebfde2009"),
-            "turbo_red" to Triple("wpn_turbo_red", "gallery/turbo_red/option_b.png", "7af4dcf9058e08533c8e7926bfe874f8"),
-            "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "aa8436635cc36bd17ef5e841542cf4a7"),
-            "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "b09bff6bff6cdd048b95ec264f4f5ee2"),
+            "turbo_green" to Triple("wpn_turbo_green", "gallery/turbo_green/option_b.png", "cc72570599ca7855e6626fbb2fe451b7"),
+            "turbo_pink" to Triple("wpn_turbo_pink", "gallery/turbo_pink/option_b.png", "fd43d4b67cfb61c6ee53f9bcd662b3d2"),
+            "turbo_red" to Triple("wpn_turbo_red", "gallery/turbo_red/option_b.png", "9f8297e5db3b19af50b4d1dbf531da73"),
+            "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "4c65d80883285f073e5868fdd9012184"),
+            "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "c3f4dd4e113b67ff24728a57ec03585f"),
             "turbo_blue_centurion" to Triple("wpn_turbo_blue_centurion", "gallery/turbo_blue_centurion/option_b.png", "44803b13b8daaa83b483a98615628af4"),
+            "in_space_red" to Triple("wpn_in_space_red", "gallery/in_space_red/option_b.png", "e517b1bc62c377f6b18c8a8e2a6fa398"),
+            "in_space_black" to Triple("wpn_in_space_black", "gallery/in_space_black/option_b.png", "9beb913370c2f4b4775c8d933c86f063"),
+            "in_space_blue" to Triple("wpn_in_space_blue", "gallery/in_space_blue/option_b.png", "3c125d97cdef852cdb9286ff89cd7ac5"),
+            "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "68d768f4b2e8db4abf957a9756f52cb4"),
+            "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "bddc85b1eae8043fce061a7bf8c5f59b"),
+            "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "7989b3530e2088fde0b92b50db1a371f"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -427,17 +433,17 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(35, pipelineReport.lockedBaseRangers)
+        assertEquals(42, pipelineReport.lockedBaseRangers)
         assertEquals(9, pipelineReport.lockedSuitFormPngs)
-        assertEquals(23, pipelineReport.lockedZordPngs)
+        assertEquals(31, pipelineReport.lockedZordPngs)
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
         assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)
-        assertEquals("b58d9523840dddd4bb934dd148507fd7", turboMegazordSpec!!.sourceMd5)
+        assertEquals("89f757246f08e8b32c1b39bacc086320", turboMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, turboMegazordSpec.visualForm)
 
         // Unapproved Batch 2 Rangers must NOT be marked approved in production yet
-        listOf("in_space_red", "mystic_red").forEach { unapprovedId ->
+        listOf("in_space_silver", "mystic_red").forEach { unapprovedId ->
             assertFalse("$unapprovedId must not be locked approved yet", ApprovedRangerArtworkRegistry.isLockedApproved(unapprovedId))
             assertNull(ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId))
         }
