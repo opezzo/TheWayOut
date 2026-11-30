@@ -91,7 +91,7 @@ import org.junit.Test
 class ExampleUnitTest {
     @Test
     fun catalogHasSeasonalRangersIncludingInSpaceBlueAndNinjorSixCombosAndFiveZords() {
-        assertEquals(48, GameCatalog.rangers.size)
+        assertEquals(49, GameCatalog.rangers.size)
         assertNotNull(GameCatalog.getRanger("in_space_blue"))
         assertNotNull(GameCatalog.getRanger("in_space_silver"))
         assertNotNull(GameCatalog.getRanger("mmpr_ninjor"))
@@ -99,6 +99,8 @@ class ExampleUnitTest {
         assertNotNull(GameCatalog.getRanger("ninja_crimson"))
         assertNotNull(GameCatalog.getRanger("turbo_red"))
         assertNotNull(GameCatalog.getRanger("turbo_blue_centurion"))
+        assertNotNull(GameCatalog.getRanger("ranger_titanium"))
+        assertNotNull(GameCatalog.getZord("zord_max_solarzord"))
         // Verify all 6 seasonal Rangers exist with redesigned 3-core-move kits (2 bespoke + 1 unique Grid Power)
         listOf("mmpr_blue", "dino_yellow", "spd_blue", "ninja_yellow", "mystic_green", "in_space_red").forEach { id ->
             val ranger = GameCatalog.getRanger(id)
@@ -107,7 +109,7 @@ class ExampleUnitTest {
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
         assertEquals(10, GameCatalog.comboAttacks.size)
-        assertEquals(25, GameCatalog.zords.size)
+        assertEquals(26, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }

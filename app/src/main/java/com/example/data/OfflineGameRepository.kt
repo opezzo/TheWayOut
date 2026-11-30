@@ -1614,6 +1614,9 @@ class OfflineGameRepository(
             if (EarthPrimeCampaignCatalog.isAct3ReservedRanger(current.rangerId)) {
                 throw IllegalStateException("Reserved for Campaign Act III — not earnable elsewhere.")
             }
+            com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(current.rangerId)?.let { src ->
+                throw IllegalStateException("Exclusive to ${src.master.masterName} in Terra Venture (unlocks at Master Level ${src.reward.requiredLevel}).")
+            }
             if (current.shards < unlockShardsCost) {
                 throw IllegalStateException("Need $unlockShardsCost shards to unlock!")
             }
@@ -1895,7 +1898,8 @@ class OfflineGameRepository(
         masterId: String,
         rewardId: String,
     ): Result<String> = mutateSnapshot { snap ->
-        val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[com.example.model.MasterId.fromId(masterId)].orEmpty()
+        val masterObj = com.example.model.MasterId.fromId(masterId)
+        val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[masterObj].orEmpty()
         val reward = rewards.find { it.id == rewardId }
             ?: throw IllegalArgumentException("Reward not found.")
         val lvl = (snap.profile.masterLevels[masterId] ?: 0L).toInt()
@@ -1905,25 +1909,58 @@ class OfflineGameRepository(
         } else if (lvl < reward.requiredLevel) {
             throw IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward.")
         }
+        val alreadyClaimed = snap.profile.claimedMasterRewardIds.contains(rewardId)
         val newClaimed = (snap.profile.claimedMasterRewardIds + rewardId).distinct()
 
         var updatedRangers = snap.rangers
         var updatedZords = snap.zords
         var updatedCosmetics = snap.profile.unlockedCosmeticIds
-        if (reward.isExclusiveRanger && reward.targetId == "ranger_turtle") {
+        val weaponRewardIds = rewards.filter { it.category == com.example.model.MasterRewardCategory.WEAPON }.map { it.id }.toSet()
+        val hasWeaponBlueprint = weaponRewardIds.any { it in newClaimed }
+
+        if (reward.isExclusiveRanger && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+            val rangerId = reward.targetId
+            val minWeaponRank = if (hasWeaponBlueprint) 2L else 1L
             updatedRangers = snap.rangers.map { r ->
-                if (r.rangerId == "ranger_turtle") r.copy(unlocked = true, shards = maxOf(r.shards, 20L)) else r
+                if (r.rangerId == rangerId) {
+                    r.copy(
+                        unlocked = true,
+                        shards = maxOf(r.shards, 20L),
+                        weaponRank = maxOf(r.weaponRank, minWeaponRank),
+                    )
+                } else {
+                    r
+                }
             }
-            if (updatedRangers.none { it.rangerId == "ranger_turtle" }) {
-                updatedRangers = updatedRangers + OfflineRangerDto("ranger_turtle", unlocked = true, shards = 20L)
+            if (updatedRangers.none { it.rangerId == rangerId }) {
+                updatedRangers = updatedRangers + OfflineRangerDto(
+                    rangerId = rangerId,
+                    unlocked = true,
+                    shards = 20L,
+                    weaponRank = minWeaponRank,
+                )
             }
         }
-        if (reward.isExclusiveZord && reward.targetId == "zord_tor_shuttle") {
+        if (reward.isExclusiveZord && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveZordIds) {
+            val zordId = reward.targetId
             updatedZords = snap.zords.map { z ->
-                if (z.zordId == "zord_tor_shuttle") z.copy(unlocked = true, shards = maxOf(z.shards, 25L)) else z
+                if (z.zordId == zordId) z.copy(unlocked = true, shards = maxOf(z.shards, 25L)) else z
             }
-            if (updatedZords.none { it.zordId == "zord_tor_shuttle" }) {
-                updatedZords = updatedZords + OfflineZordDto("zord_tor_shuttle", unlocked = true, shards = 25L)
+            if (updatedZords.none { it.zordId == zordId }) {
+                updatedZords = updatedZords + OfflineZordDto(zordId, unlocked = true, shards = 25L)
+            }
+        }
+        if (reward.category == com.example.model.MasterRewardCategory.WEAPON) {
+            updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
+            if (!alreadyClaimed) {
+                val pairedRangerId = masterObj.proposedRangerId
+                updatedRangers = updatedRangers.map { r ->
+                    if (r.rangerId == pairedRangerId && r.unlocked) {
+                        r.copy(weaponRank = (r.weaponRank + 1L).coerceAtMost(10L))
+                    } else {
+                        r
+                    }
+                }
             }
         }
         if (reward.category == com.example.model.MasterRewardCategory.TITLE ||
@@ -1956,6 +1993,9 @@ class OfflineGameRepository(
             "unlock" -> {
                 if (EarthPrimeCampaignCatalog.isAct3ReservedZord(current.zordId)) {
                     throw IllegalStateException("Reserved for the Astro Megaship Event (unlocked by completing Campaign Act III).")
+                }
+                com.example.model.TerraVentureCatalog.exclusiveMasterSourceForZord(current.zordId)?.let { src ->
+                    throw IllegalStateException("Exclusive to ${src.master.masterName} in Terra Venture (unlocks at Master Level ${src.reward.requiredLevel}).")
                 }
                 if (current.shards < unlockShardsCost) {
                     throw IllegalStateException("Need $unlockShardsCost Zord Shards to assemble!")

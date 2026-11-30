@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(48, report.totalRangersAudited)
+        assertEquals(49, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(48 * 11, report.totalSequencesBuilt)
+        assertEquals(49 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -60,10 +60,10 @@ class RangerAnimationSystemTest {
     @Test
     fun everyRangerHasUniqueVictoryChoreographyAndRichPersonalityDiversity() {
         val report = RangerAnimationCatalog.auditAllRangers()
-        // Every single one of the 48 Rangers has a unique named victory choreography!
+        // Every single one of the 49 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            48,
+            49,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)
@@ -335,6 +335,7 @@ class RangerAnimationSystemTest {
             "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "68d768f4b2e8db4abf957a9756f52cb4"),
             "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "bddc85b1eae8043fce061a7bf8c5f59b"),
             "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "7989b3530e2088fde0b92b50db1a371f"),
+            "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "6b276af39c3e8bad438ef3280593174b"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -433,9 +434,9 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(42, pipelineReport.lockedBaseRangers)
+        assertEquals(43, pipelineReport.lockedBaseRangers)
         assertEquals(9, pipelineReport.lockedSuitFormPngs)
-        assertEquals(31, pipelineReport.lockedZordPngs)
+        assertEquals(33, pipelineReport.lockedZordPngs)
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
         assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)

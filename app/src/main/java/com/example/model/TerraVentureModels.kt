@@ -111,7 +111,7 @@ enum class MasterId(
         proposedRangerId = "ranger_titanium",
         proposedZordName = "Max Solarzord",
         proposedZordId = "zord_max_solarzord",
-        pairingStatus = PairingStatus.PROPOSED,
+        pairingStatus = PairingStatus.CONFIRMED,
     ),
     DIMITRIA(
         id = "master_dimitria",
@@ -1424,10 +1424,10 @@ object TerraVentureCatalog {
         ),
         MasterId.CAPTAIN_MITCHELL to listOf(
             MasterRewardItemDef("mitchell_rew_lv2", MasterId.CAPTAIN_MITCHELL, 20, "Title: Lightspeed Specialist", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_lightspeed_specialist"),
-            MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 40, "Titanium Laser Alternate Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
+            MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 40, "Titanium Laser Blueprint", "Level 40 Signature Weapon Blueprint — empowers Titanium Ranger's Titanium Laser (+1 Weapon Rank).", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
             MasterRewardItemDef("mitchell_rew_lv6", MasterId.CAPTAIN_MITCHELL, 60, "Aquabase Siren Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_mitchell"),
-            MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 80, "Exclusive Zord: Max Solarzord (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
-            MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 100, "Exclusive Ranger: Titanium Ranger (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
+            MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 80, "Exclusive Zord: Max Solarzord", "Level 80 Master-exclusive Zord reward — unlocks Max Solarzord (Space Shuttle & Warrior Mode) + 25 Shards.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
+            MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 100, "Exclusive Ranger: Titanium Ranger", "Level 100 Master-exclusive Lightspeed Rescue Vanguard reward — unlocks Titanium Ranger + 20 Shards.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
             MasterRewardItemDef("mitchell_rew_legacy", MasterId.CAPTAIN_MITCHELL, 100, "Mitchell 100% Rescue Legacy Capstone", "Permanent +3% Squad Ranged DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_mitchell"),
         ),
         MasterId.DIMITRIA to listOf(
@@ -1694,5 +1694,46 @@ object TerraVentureCatalog {
             completedWeeklyCount = completedWeekly,
             totalWeeklyCount = weeklyChallenges.size,
         )
+    }
+
+    data class ExclusiveMasterUnlockSource(
+        val master: MasterId,
+        val reward: MasterRewardItemDef,
+    )
+
+    val confirmedExclusiveRangerIds: Set<String> by lazy {
+        rewardsByMaster.entries
+            .filter { (master, _) -> master.pairingStatus == PairingStatus.CONFIRMED }
+            .flatMap { (_, list) -> list }
+            .filter { it.isExclusiveRanger && it.targetId.isNotBlank() }
+            .map { it.targetId }
+            .toSet()
+    }
+
+    val confirmedExclusiveZordIds: Set<String> by lazy {
+        rewardsByMaster.entries
+            .filter { (master, _) -> master.pairingStatus == PairingStatus.CONFIRMED }
+            .flatMap { (_, list) -> list }
+            .filter { it.isExclusiveZord && it.targetId.isNotBlank() }
+            .map { it.targetId }
+            .toSet()
+    }
+
+    fun exclusiveMasterSourceForRanger(rangerId: String): ExclusiveMasterUnlockSource? {
+        for ((master, list) in rewardsByMaster) {
+            if (master.pairingStatus != PairingStatus.CONFIRMED) continue
+            val reward = list.firstOrNull { it.isExclusiveRanger && it.targetId == rangerId }
+            if (reward != null) return ExclusiveMasterUnlockSource(master, reward)
+        }
+        return null
+    }
+
+    fun exclusiveMasterSourceForZord(zordId: String): ExclusiveMasterUnlockSource? {
+        for ((master, list) in rewardsByMaster) {
+            if (master.pairingStatus != PairingStatus.CONFIRMED) continue
+            val reward = list.firstOrNull { it.isExclusiveZord && it.targetId == zordId }
+            if (reward != null) return ExclusiveMasterUnlockSource(master, reward)
+        }
+        return null
     }
 }

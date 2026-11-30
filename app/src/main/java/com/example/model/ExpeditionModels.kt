@@ -264,6 +264,17 @@ object ZordPartnershipCatalog {
             accentColor = Color(0xFF0F5A38),
         ),
         ZordRangerPartnershipDef(
+            zordId = "zord_max_solarzord",
+            designatedRangerId = "ranger_titanium",
+            passiveName = "Lightspeed Solar Reactor Link",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Max Solarzord Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = MorphinGold,
+        ),
+        ZordRangerPartnershipDef(
             zordId = "zord_red_dragon_thunder",
             designatedRangerId = "dairanger_red",
             passiveName = "Heavenly Fire Dragon Resonance",

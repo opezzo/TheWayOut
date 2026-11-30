@@ -92,6 +92,12 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
         ZordVisualForm.DINOSAUR
     }
 
+    "zord_max_solarzord" -> if (formId.equals("warrior", ignoreCase = true) || formId.equals("battle", ignoreCase = true)) {
+        ZordVisualForm.COMBINED_MEGAZORD
+    } else {
+        ZordVisualForm.VEHICLE
+    }
+
     "zord_robo_racer" -> if (formId.equals("cruiser", ignoreCase = true)) {
         ZordVisualForm.VEHICLE
     } else {

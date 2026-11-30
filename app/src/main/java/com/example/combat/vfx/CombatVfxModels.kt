@@ -169,6 +169,7 @@ enum class VfxWeaponFamily(val displayName: String) {
 
             Hd2dWeaponStyle.SILVERIZER,
             Hd2dWeaponStyle.DELTA_BATON,
+            Hd2dWeaponStyle.TITANIUM_LASER,
             -> SPECIAL_FORM
 
             Hd2dWeaponStyle.PTERA_GRIPS,

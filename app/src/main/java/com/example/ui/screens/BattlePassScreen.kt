@@ -46,10 +46,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -85,6 +81,8 @@ import com.example.model.ProfileCatalog
 import com.example.model.SeasonPassTrackId
 import com.example.ui.components.CanonicalResourceIcon
 import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
 import com.example.ui.state.BattlePassUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
@@ -589,43 +587,35 @@ fun BattlePassScreen(
             }
         }
 
-        // 3-Tab Navigation: MILESTONES | CHALLENGES | CRED SHOP
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = CommandDeck,
-            contentColor = MorphinGold,
-            indicator = { tabPositions ->
-                if (selectedTab < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = MorphinGold,
-                    )
-                }
-            },
-        ) {
-            tabLabels.forEachIndexed { idx, label ->
-                Tab(
-                    selected = selectedTab == idx,
-                    onClick = { setSelectedTab(idx) },
-                    modifier = Modifier.testTag("pass_tab_$idx"),
-                    text = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selectedTab == idx) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (selectedTab == idx) MorphinGold else MetallicSilver,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
+        // 3-Blade Unified Navigation: MILESTONES | CHALLENGES | CRED SHOP
+        val bladeIndices = listOf(0, 1, 2)
+        EarthPrimeBladesContainer(
+            items = bladeIndices,
+            selectedIndex = selectedTab,
+            onSelectIndex = { setSelectedTab(it) },
+            compactChrome = true,
+            showSelectorPills = true,
+            pillTestTagFor = { idx -> "pass_tab_$idx" },
+            testTagPrefix = "pass",
+            styleFor = { idx ->
+                battlePassBladeStyle(
+                    tabIndex = idx,
+                    tabLabel = tabLabels[idx],
+                    trackId = viewedTrackId,
+                    claimableMilestones = claimableMilestonesCount,
+                    claimableActs = claimableActsCount,
                 )
-            }
-        }
-
-        when (selectedTab) {
-            0 -> {
-                val quickJumps = listOf(1, 5, 15, 50, 100, 150, 200)
-                val headerItemCount = if (battlizerSelectionDef != null) 4 else 3
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        ) { idx, _, contentModifier ->
+            Box(modifier = contentModifier) {
+                when (idx) {
+                    0 -> {
+                        val quickJumps = listOf(1, 5, 15, 50, 100, 150, 200)
+                        val headerItemCount = if (battlizerSelectionDef != null) 4 else 3
                 LazyColumn(
                     state = milestonesListState,
                     modifier = Modifier
@@ -842,6 +832,8 @@ fun BattlePassScreen(
                 }
             }
         }
+        }
+    }
     }
 
     if (showBattlizerDialog && battlizerSelectionDef != null) {
@@ -855,6 +847,52 @@ fun BattlePassScreen(
                 showBattlizerDialog = false
             },
             onDismiss = { showBattlizerDialog = false },
+        )
+    }
+}
+
+private fun battlePassBladeStyle(
+    tabIndex: Int,
+    tabLabel: String,
+    trackId: SeasonPassTrackId,
+    claimableMilestones: Int,
+    claimableActs: Int,
+): EarthPrimeBladeStyle {
+    return when (tabIndex) {
+        0 -> EarthPrimeBladeStyle(
+            tagSuffix = "milestones",
+            verticalTabLabel = tabLabel,
+            headerTitle = "${trackId.shortLabel} • Milestones",
+            headerBadge = if (claimableMilestones > 0) "$claimableMilestones READY" else "200 RANKS",
+            accentColor = trackId.accentColor,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF141B2B),
+            bodyMidColor = Color(0xFF0E1420),
+            bodyBottomColor = ObsidianVoid,
+            hasAlertDot = claimableMilestones > 0,
+        )
+        1 -> EarthPrimeBladeStyle(
+            tagSuffix = "challenges",
+            verticalTabLabel = tabLabel,
+            headerTitle = "Season Challenges",
+            headerBadge = if (claimableActs > 0) "$claimableActs READY" else "MISSIONS",
+            accentColor = CyberCyan,
+            secondaryAccent = trackId.accentColor,
+            bodyTopColor = Color(0xFF10202C),
+            bodyMidColor = Color(0xFF0C1520),
+            bodyBottomColor = ObsidianVoid,
+            hasAlertDot = claimableActs > 0,
+        )
+        else -> EarthPrimeBladeStyle(
+            tagSuffix = "cred_shop",
+            verticalTabLabel = tabLabel,
+            headerTitle = "Grid Cred Exchange",
+            headerBadge = "PERMANENT",
+            accentColor = MorphinGold,
+            secondaryAccent = DragonEmerald,
+            bodyTopColor = Color(0xFF1B1912),
+            bodyMidColor = Color(0xFF121218),
+            bodyBottomColor = ObsidianVoid,
         )
     }
 }

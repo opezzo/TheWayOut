@@ -1137,6 +1137,11 @@ object OptionBRangerChibiRenderer {
                 layer.fillRoundRect(ox(9f), oy(-10f), (7 * sx).roundToInt(), (4 * sy).roundToInt(), 1, OPTION_B_GOLD_HI)
                 layer.fillRect(ox(-1f), oy(-12f), (8 * sx).roundToInt(), (4 * sy).roundToInt(), OPTION_B_SILVER_MID)
             }
+            Hd2dHelmetStyle.TITANIUM_VISOR -> {
+                // Titanium Ranger: gold central forehead band with sculpted silver brow notch
+                layer.fillRect(ox(1f), oy(-17f), (6 * sx).roundToInt(), (11 * sy).roundToInt(), OPTION_B_GOLD_HI)
+                layer.fillDiamond(ox(4f), oy(-12f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.2f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
             else -> {
                 // Sculpted gold/silver forehead emblem
                 layer.fillDiamond(ox(4f), oy(-10f), (4.5f * sx).roundToInt().coerceAtLeast(2), (3.5f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)
@@ -1643,6 +1648,10 @@ object OptionBRangerChibiRenderer {
                     layer.fillEllipse(ox(lx).toFloat(), oy(-9.5f).toFloat(), 2.4f * sx, 2.4f * sy, OPTION_B_INK_ARGB)
                     layer.fillEllipse(ox(lx).toFloat(), oy(-9.5f).toFloat(), 1.6f * sx, 1.6f * sy, OPTION_B_WHITE_HI)
                 }
+            }
+            Hd2dHelmetStyle.TITANIUM_VISOR -> {
+                layer.fillRect(ox(-3f), oy(-17f), (6 * sx).roundToInt(), (11 * sy).roundToInt(), OPTION_B_GOLD_HI)
+                layer.fillDiamond(ox(0f), oy(-12f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.2f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
             }
             else -> {
                 layer.fillDiamond(ox(0f), oy(-10f), (4.0f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)

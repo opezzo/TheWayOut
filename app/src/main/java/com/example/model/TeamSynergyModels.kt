@@ -1146,6 +1146,93 @@ object TeamSynergyEngine {
                 season = RangerSeason.LOST_GALAXY,
             )
         }
+        RangerSeason.LIGHTSPEED_RESCUE -> when (tier) {
+            ComboTier.DUO -> ComboAttackDef(
+                id = "combo_lightspeed_duo",
+                name = "Lightspeed Rescue Crossfire",
+                rangerAId = "ranger_titanium",
+                rangerBId = "ranger_titanium",
+                multiplier = 2.60f,
+                isAoe = true,
+                effectSummary = "DUO • 260% 3-Hit Solar Laser & Rescue Barrage + Burn (2t)",
+                visualDescription = "Lightspeed Rescue operatives synchronize Titanium Laser beams in a blinding golden sweep.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = CyberCyan,
+                hitCount = 3,
+                range = MoveRange.RANGED_ROW,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.DUO,
+                season = RangerSeason.LIGHTSPEED_RESCUE,
+            )
+            ComboTier.TRIO -> ComboAttackDef(
+                id = "combo_lightspeed_trio",
+                name = "Aquabase Solar Array Volley",
+                rangerAId = "ranger_titanium",
+                rangerBId = "ranger_titanium",
+                multiplier = 3.00f,
+                isAoe = true,
+                effectSummary = "TRIO • 300% 4-Hit All-Grid Solar Cannon + Armor Break & Shield",
+                visualDescription = "Mariner Bay orbital telemetry locks onto every threat with piercing golden solar beams.",
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = Color(0xFF1D4ED8),
+                hitCount = 4,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.TRIO,
+                season = RangerSeason.LIGHTSPEED_RESCUE,
+            )
+            ComboTier.QUAD -> ComboAttackDef(
+                id = "combo_lightspeed_quad",
+                name = "Titanium Rescue Triage Overdrive",
+                rangerAId = "ranger_titanium",
+                rangerBId = "ranger_titanium",
+                multiplier = 3.40f,
+                isAoe = true,
+                effectSummary = "QUAD • 340% 5-Hit Solar Annihilation + Burn & 15% Heal",
+                visualDescription = "Combined Lightspeed Rescue firepower sears enemy ranks while restoring squad vitality.",
+                statusEffect = StatusEffectType.BURN,
+                statusDuration = 2,
+                healTeamPercent = 0.15f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                hitCount = 5,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.QUAD,
+                season = RangerSeason.LIGHTSPEED_RESCUE,
+            )
+            ComboTier.FULL_TEAM -> ComboAttackDef(
+                id = "combo_lightspeed_full",
+                name = "Lightspeed Rescue: Max Solar Finisher!",
+                rangerAId = "ranger_titanium",
+                rangerBId = "ranger_titanium",
+                multiplier = 3.85f,
+                isAoe = true,
+                effectSummary = "FULL TEAM • 385% 6-Hit Orbital Solar Barrage + Stun & 20% Heal",
+                visualDescription = "Full Lightspeed Rescue unison channels Max Solar orbital power to overwhelm every adversary!",
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                healTeamPercent = 0.20f,
+                grantShield = true,
+                vfxStyle = ComboVfxStyle.SOLARIS_CATACLYSM,
+                primaryColor = MorphinGold,
+                secondaryColor = Color(0xFF1D4ED8),
+                hitCount = 6,
+                range = MoveRange.ALL_ENEMIES,
+                style = MoveStyle.RANGED,
+                comboTier = ComboTier.FULL_TEAM,
+                season = RangerSeason.LIGHTSPEED_RESCUE,
+            )
+        }
     }
 
     /**
@@ -1481,6 +1568,247 @@ object TeamSynergyEngine {
     }
 }
 
+enum class RangerComboGroup(val title: String) {
+    TWO_RANGER("2-Ranger Combos"),
+    THREE_RANGER("3-Ranger Combos"),
+    TEAM("Team Combos"),
+}
+
+data class RangerComboEntry(
+    val id: String,
+    val title: String,
+    val group: RangerComboGroup,
+    val badgeLabel: String,
+    val requirementText: String,
+    val requiredRangerIds: List<String>,
+    val effectSummary: String,
+    val description: String,
+    val accentColor: Color,
+)
+
+data class RangerCombosSummary(
+    val rangerId: String,
+    val twoRangerCombos: List<RangerComboEntry>,
+    val threeRangerCombos: List<RangerComboEntry>,
+    val teamCombos: List<RangerComboEntry>,
+) {
+    val totalCount: Int
+        get() = twoRangerCombos.size + threeRangerCombos.size + teamCombos.size
+}
+
+/**
+ * Authoritative query helper returning ONLY real, data-supported Ranger combinations
+ * defined across [GameCatalog.comboAttacks] and [TeamSynergyEngine].
+ */
+object RangerComboQueryEngine {
+
+    fun combosForRanger(rangerId: String): RangerCombosSummary {
+        val def = GameCatalog.getRanger(rangerId)
+            ?: return RangerCombosSummary(rangerId, emptyList(), emptyList(), emptyList())
+
+        val twoRanger = mutableListOf<RangerComboEntry>()
+        val threeRanger = mutableListOf<RangerComboEntry>()
+        val teamCombos = mutableListOf<RangerComboEntry>()
+        val seenIds = mutableSetOf<String>()
+
+        // 1. Canonical 2-Ranger Pair Combos from GameCatalog.comboAttacks
+        GameCatalog.comboAttacks
+            .filter { it.rangerAId == def.id || it.rangerBId == def.id }
+            .forEach { combo ->
+                val partnerId = if (combo.rangerAId == def.id) combo.rangerBId else combo.rangerAId
+                val partner = GameCatalog.getRanger(partnerId)
+                if (partner != null && seenIds.add("pair_${combo.id}")) {
+                    val partnerNote = if (combo.id == "combo_thunder_brothers") {
+                        "Deploy ${def.name} + ${partner.name} (Also activates Thunder Ranger Partnership: +10% ATK, +8% DEF, +6% CRIT, +8 Start EP)"
+                    } else {
+                        "Deploy ${def.name} + ${partner.name}"
+                    }
+                    twoRanger.add(
+                        RangerComboEntry(
+                            id = "pair_${combo.id}",
+                            title = combo.name,
+                            group = RangerComboGroup.TWO_RANGER,
+                            badgeLabel = "PAIR COMBO",
+                            requirementText = partnerNote,
+                            requiredRangerIds = listOf(def.id, partner.id),
+                            effectSummary = combo.effectSummary,
+                            description = combo.visualDescription,
+                            accentColor = combo.primaryColor,
+                        ),
+                    )
+                }
+            }
+
+        // 2. Wind Academy Core Trio Partnership (3 specific Ninja Storm Rangers)
+        if (def.id in setOf("ninja_red", "ninja_blue", "ninja_yellow")) {
+            val windIds = listOf("ninja_red", "ninja_blue", "ninja_yellow")
+            val names = windIds.mapNotNull { GameCatalog.getRanger(it)?.name }.joinToString(" + ")
+            if (seenIds.add("partnership_wind_trio")) {
+                threeRanger.add(
+                    RangerComboEntry(
+                        id = "partnership_wind_trio",
+                        title = "Wind Academy Core Trio",
+                        group = RangerComboGroup.THREE_RANGER,
+                        badgeLabel = "TRIO SYNERGY",
+                        requirementText = "Deploy all 3: $names",
+                        requiredRangerIds = windIds,
+                        effectSummary = "+8% HP • +7 SPD • +6 Start EP (Stacks cleanly with Ninja Storm Trio)",
+                        description = "Unites the Air, Water, and Earth disciples of the Wind Ninja Academy in synchronized combat.",
+                        accentColor = Color(0xFF0EA5E9),
+                    ),
+                )
+            }
+        }
+
+        // 3. Multi-Season Cross-Team Bond: Ninjor (MMPR + Alien) + Alien Rangers
+        if (def.id == "mmpr_ninjor" || def.season == RangerSeason.ALIEN) {
+            val alienTeamIds = GameCatalog.rangers.filter { it.season == RangerSeason.ALIEN }.map { it.id }
+            val partnerSample = if (def.id == "mmpr_ninjor") {
+                listOf("mmpr_ninjor", "alien_white")
+            } else {
+                listOf(def.id, "mmpr_ninjor")
+            }
+            if (seenIds.add("ninjor_alien_bond_duo")) {
+                twoRanger.add(
+                    RangerComboEntry(
+                        id = "ninjor_alien_bond_duo",
+                        title = "Temple-Aquitar Shogun Convergence (Bond)",
+                        group = RangerComboGroup.TWO_RANGER,
+                        badgeLabel = "ALLIANCE DUO",
+                        requirementText = if (def.id == "mmpr_ninjor") {
+                            "Deploy Ninjor + any 1 Alien Ranger of Aquitar"
+                        } else {
+                            "Deploy ${def.name} + Ninjor"
+                        },
+                        requiredRangerIds = partnerSample,
+                        effectSummary = "265% 4-Hit AoE + Armor Break (2t) • Bond: +8% ATK, +6% HP, +5 SPD, +6 Start EP",
+                        description = "Ninjor channels ancient Power Coin energy into the Aquitian blade for a Temple-Hydro cyclone.",
+                        accentColor = CyberCyan,
+                    ),
+                )
+            }
+            if (alienTeamIds.size >= 2 && seenIds.add("ninjor_alien_alliance_trio")) {
+                val trioIds = if (def.id == "mmpr_ninjor") {
+                    listOf("mmpr_ninjor") + alienTeamIds.take(2)
+                } else {
+                    val secondAlien = alienTeamIds.firstOrNull { it != def.id }
+                    listOfNotNull(def.id, "mmpr_ninjor", secondAlien)
+                }
+                threeRanger.add(
+                    RangerComboEntry(
+                        id = "ninjor_alien_alliance_trio",
+                        title = "Temple-Aquitar Shogun Convergence (Alliance)",
+                        group = RangerComboGroup.THREE_RANGER,
+                        badgeLabel = "ALLIANCE 3+",
+                        requirementText = if (def.id == "mmpr_ninjor") {
+                            "Deploy Ninjor + any 2+ Alien Rangers"
+                        } else {
+                            "Deploy ${def.name} + Ninjor + 1+ other Alien Ranger"
+                        },
+                        requiredRangerIds = trioIds,
+                        effectSummary = "305% 5-Hit AoE + Armor Break & Team Shield • Alliance: +7 SPD, +5% CRIT, +10 EP",
+                        description = "Ninjor and multiple Aquitar Rangers unleash an amplified Shogun-Hydro hurricane across the battlefield.",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+        }
+
+        // 4. Reachable Tiered Season Team Combos (Duo / Trio / Quad / Full Team) per Ranger affiliation
+        def.allSeasons.forEach { season ->
+            val seasonMembers = GameCatalog.rangers.filter { season in it.allSeasons }
+            val availableCount = seasonMembers.size
+            val partnerPreviews = seasonMembers.filter { it.id != def.id }.map { it.id }
+
+            if (availableCount >= 2) {
+                val duo = TeamSynergyEngine.seasonComboFor(season, ComboTier.DUO)
+                if (seenIds.add("season_${season.name}_duo")) {
+                    twoRanger.add(
+                        RangerComboEntry(
+                            id = duo.id,
+                            title = duo.name,
+                            group = RangerComboGroup.TWO_RANGER,
+                            badgeLabel = "${season.badgeCode} DUO",
+                            requirementText = "Deploy ${def.name} + any 1 other ${season.label} Ranger ($availableCount eligible)",
+                            requiredRangerIds = (listOf(def.id) + partnerPreviews.take(1)),
+                            effectSummary = "${duo.effectSummary} • Passive: +8% ATK, +6% HP",
+                            description = duo.visualDescription,
+                            accentColor = season.accent,
+                        ),
+                    )
+                }
+            }
+
+            if (availableCount >= 3) {
+                val trio = TeamSynergyEngine.seasonComboFor(season, ComboTier.TRIO)
+                if (seenIds.add("season_${season.name}_trio")) {
+                    threeRanger.add(
+                        RangerComboEntry(
+                            id = trio.id,
+                            title = trio.name,
+                            group = RangerComboGroup.THREE_RANGER,
+                            badgeLabel = "${season.badgeCode} TRIO",
+                            requirementText = "Deploy ${def.name} + any 2 other ${season.label} Rangers",
+                            requiredRangerIds = (listOf(def.id) + partnerPreviews.take(2)),
+                            effectSummary = "${trio.effectSummary} • Passive: +13% ATK, +10% HP, +5 SPD, +3% CRIT",
+                            description = trio.visualDescription,
+                            accentColor = season.accent,
+                        ),
+                    )
+                }
+            }
+
+            if (availableCount >= 4) {
+                val quad = TeamSynergyEngine.seasonComboFor(season, ComboTier.QUAD)
+                if (seenIds.add("season_${season.name}_quad")) {
+                    teamCombos.add(
+                        RangerComboEntry(
+                            id = quad.id,
+                            title = quad.name,
+                            group = RangerComboGroup.TEAM,
+                            badgeLabel = "${season.badgeCode} QUAD",
+                            requirementText = "Deploy ${def.name} + any 3 other ${season.label} Rangers",
+                            requiredRangerIds = (listOf(def.id) + partnerPreviews.take(3)),
+                            effectSummary = "${quad.effectSummary} • Passive: +18% ATK, +15% HP, +10% DEF, +7 SPD",
+                            description = quad.visualDescription,
+                            accentColor = season.accent,
+                        ),
+                    )
+                }
+
+                val fullTeam = TeamSynergyEngine.seasonComboFor(season, ComboTier.FULL_TEAM)
+                val reqDesc = if (availableCount >= 5) {
+                    "Deploy ${def.name} + any 4 other ${season.label} Rangers (5+ squad)"
+                } else {
+                    "Deploy all $availableCount ${season.label} Rangers together in a 5-Ranger squad"
+                }
+                if (seenIds.add("season_${season.name}_full")) {
+                    teamCombos.add(
+                        RangerComboEntry(
+                            id = fullTeam.id,
+                            title = fullTeam.name,
+                            group = RangerComboGroup.TEAM,
+                            badgeLabel = "${season.badgeCode} FULL TEAM",
+                            requirementText = reqDesc,
+                            requiredRangerIds = (listOf(def.id) + partnerPreviews.take(4)),
+                            effectSummary = "${fullTeam.effectSummary} • Passive: +26% ATK, +20% HP, +14% DEF, +10 SPD, +12 EP",
+                            description = fullTeam.visualDescription,
+                            accentColor = season.accent,
+                        ),
+                    )
+                }
+            }
+        }
+
+        return RangerCombosSummary(
+            rangerId = def.id,
+            twoRangerCombos = twoRanger,
+            threeRangerCombos = threeRanger,
+            teamCombos = teamCombos,
+        )
+    }
+}
+
 /**
  * Zord Stat Breakdown calculator and Assigned Pilot / Ranger Team Passive engine.
  */
@@ -1508,6 +1836,7 @@ object ZordSynergyCatalog {
         AuricConquerorRules.GIANT_ZORD_ID to listOf(AuricConquerorRules.RANGER_ID),
         AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID to listOf(AuricConquerorRules.NINJOR_RANGER_ID),
         "zord_tor_shuttle" to listOf("ranger_turtle"),
+        "zord_max_solarzord" to listOf("ranger_titanium"),
         "zord_red_dragon_thunder" to listOf("dairanger_red"),
         "zord_astro_megazord" to listOf("in_space_red", "in_space_black", "in_space_blue", "in_space_yellow", "in_space_pink"),
         "zord_condor_galactazord" to listOf("lost_galaxy_green"),
@@ -1518,6 +1847,7 @@ object ZordSynergyCatalog {
 
     fun baseSpeed(zordId: String): Int = when (zordId) {
         "zord_tor_shuttle" -> 84
+        "zord_max_solarzord" -> 108
         "zord_red_dragon_thunder" -> 106
         "zord_astro_megazord" -> 104
         "zord_condor_galactazord" -> 112

@@ -141,6 +141,7 @@ object ZordTeamBonusEngine {
                 RangerSeason.NINJA_STORM -> "Thunder-Samurai Aerial Convergence!"
                 RangerSeason.IN_SPACE -> "Astro Hyperspace Fleet Salvo!"
                 RangerSeason.DAIRANGER -> "Mythical Qi Skyquake Blitz!"
+                RangerSeason.LIGHTSPEED_RESCUE -> "Max Solar Lightspeed Overdrive!"
                 else -> "${season.label} Multi-Zord Finisher!"
             }
             return MultiZordTeamBonus(

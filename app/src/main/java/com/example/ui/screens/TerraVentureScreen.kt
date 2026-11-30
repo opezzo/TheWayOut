@@ -40,10 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,12 +64,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.combat.ZordArtPreview
+import com.example.model.GameCatalog
 import com.example.model.MasterId
 import com.example.model.MasterProgressSnapshot
+import com.example.model.MasterRewardCategory
 import com.example.model.PairingStatus
 import com.example.model.PlayerProfile
 import com.example.model.TerraVentureCatalog
 import com.example.ui.components.ArcadePixelBadge
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
+import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonEmerald
 import com.example.ui.theme.ArcadeNeonGold
@@ -153,6 +156,7 @@ fun TerraVentureScreen(
             onCommitMaster = onCommitMaster,
             onCompleteChallenge = onCompleteChallenge,
             onSelectFocusNode = onSelectFocusNode,
+            onClaimReward = { rewId -> onClaimReward(visitedMaster.id, rewId) },
             modifier = modifier,
         )
         return
@@ -175,81 +179,110 @@ fun TerraVentureScreen(
             activeSnapshot = activeCommittedSnapshot,
         )
 
-        // 4 Top-Level Sections (Progression, Focus Tree, Challenges & Environment live inside each Master's Room)
-        val selectedIndex = TerraVentureSection.entries.indexOf(activeSection).coerceAtLeast(0)
-        TabRow(
-            selectedTabIndex = selectedIndex,
-            containerColor = CommandDeck,
-            contentColor = ArcadeNeonGold,
-            indicator = { tabPositions ->
-                if (selectedIndex < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedIndex]),
-                        height = 3.dp,
-                        color = ArcadeNeonGold,
-                    )
-                }
-            },
-        ) {
-            TerraVentureSection.entries.forEach { section ->
-                val selected = activeSection == section
-                Tab(
-                    selected = selected,
-                    onClick = { activeSection = section },
-                    text = {
-                        Text(
-                            text = section.label.uppercase(),
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) ArcadeNeonGold else TextSecondary,
-                        )
-                    },
-                    modifier = Modifier.testTag("tv_tab_${section.name.lowercase()}"),
-                )
-            }
-        }
-
-        // Section Content
-        Box(
+        // 4 Top-Level Sections in Unified Slim Xbox 360 Blades Container
+        val sections = TerraVentureSection.entries
+        val selectedIndex = sections.indexOf(activeSection).coerceAtLeast(0)
+        EarthPrimeBladesContainer(
+            items = sections,
+            selectedIndex = selectedIndex,
+            onSelectIndex = { idx -> activeSection = sections[idx] },
+            compactChrome = true,
+            showSelectorPills = true,
+            pillTestTagFor = { section -> "tv_tab_${section.name.lowercase()}" },
+            testTagPrefix = "tv",
+            styleFor = { section -> terraVentureBladeStyle(section, activeCommittedMaster) },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        ) {
-            when (activeSection) {
-                TerraVentureSection.COUNCIL -> TerraVentureExteriorCouncilSection(
-                    profile = profile,
-                    activeMaster = activeCommittedMaster,
-                    activeSnapshot = activeCommittedSnapshot,
-                    onVisitMaster = { visitingMasterId = it },
-                )
-                TerraVentureSection.REWARD_SHOP -> {
-                    val shopMaster = remember(browsingRewardMasterId) {
-                        TerraVentureCatalog.getMaster(browsingRewardMasterId)
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        ) { section, _, contentModifier ->
+            Box(modifier = contentModifier) {
+                when (section) {
+                    TerraVentureSection.COUNCIL -> TerraVentureExteriorCouncilSection(
+                        profile = profile,
+                        activeMaster = activeCommittedMaster,
+                        activeSnapshot = activeCommittedSnapshot,
+                        onVisitMaster = { visitingMasterId = it },
+                    )
+                    TerraVentureSection.REWARD_SHOP -> {
+                        val shopMaster = remember(browsingRewardMasterId) {
+                            TerraVentureCatalog.getMaster(browsingRewardMasterId)
+                        }
+                        val shopSnapshot = remember(profile, shopMaster) {
+                            TerraVentureCatalog.computeSnapshot(shopMaster, profile)
+                        }
+                        MasterRewardShopSection(
+                            selectedMaster = shopMaster,
+                            activeCommittedMasterId = profile.activeMasterId,
+                            snapshot = shopSnapshot,
+                            claimedIds = profile.claimedMasterRewardIds,
+                            onSelectBrowseMaster = { browsingRewardMasterId = it },
+                            onClaimReward = { rewId -> onClaimReward(shopMaster.id, rewId) },
+                        )
                     }
-                    val shopSnapshot = remember(profile, shopMaster) {
-                        TerraVentureCatalog.computeSnapshot(shopMaster, profile)
-                    }
-                    MasterRewardShopSection(
-                        selectedMaster = shopMaster,
+                    TerraVentureSection.LEGACY -> MasterLegacySection(
+                        profile = profile,
+                        onVisitMaster = { visitingMasterId = it },
+                    )
+                    TerraVentureSection.ARCHIVE -> MasterArchiveSection(
                         activeCommittedMasterId = profile.activeMasterId,
-                        snapshot = shopSnapshot,
-                        claimedIds = profile.claimedMasterRewardIds,
-                        onSelectBrowseMaster = { browsingRewardMasterId = it },
-                        onClaimReward = { rewId -> onClaimReward(shopMaster.id, rewId) },
+                        onVisitMaster = { visitingMasterId = it },
                     )
                 }
-                TerraVentureSection.LEGACY -> MasterLegacySection(
-                    profile = profile,
-                    onVisitMaster = { visitingMasterId = it },
-                )
-                TerraVentureSection.ARCHIVE -> MasterArchiveSection(
-                    activeCommittedMasterId = profile.activeMasterId,
-                    onVisitMaster = { visitingMasterId = it },
-                )
             }
         }
+    }
+}
+
+private fun terraVentureBladeStyle(
+    section: TerraVentureSection,
+    activeMaster: MasterId?,
+): EarthPrimeBladeStyle {
+    return when (section) {
+        TerraVentureSection.COUNCIL -> EarthPrimeBladeStyle(
+            tagSuffix = section.name.lowercase(),
+            verticalTabLabel = section.label.uppercase(),
+            headerTitle = "Terra Venture • Council",
+            headerBadge = activeMaster?.masterName ?: "6 MASTERS",
+            accentColor = ArcadeNeonGold,
+            secondaryAccent = ArcadeNeonCyan,
+            bodyTopColor = Color(0xFF141B2B),
+            bodyMidColor = Color(0xFF0E1420),
+            bodyBottomColor = ObsidianVoid,
+        )
+        TerraVentureSection.REWARD_SHOP -> EarthPrimeBladeStyle(
+            tagSuffix = section.name.lowercase(),
+            verticalTabLabel = section.label.uppercase(),
+            headerTitle = "Master Reward Shop",
+            headerBadge = "MILESTONES",
+            accentColor = ArcadeNeonEmerald,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF10221C),
+            bodyMidColor = Color(0xFF0C1618),
+            bodyBottomColor = ObsidianVoid,
+        )
+        TerraVentureSection.LEGACY -> EarthPrimeBladeStyle(
+            tagSuffix = section.name.lowercase(),
+            verticalTabLabel = section.label.uppercase(),
+            headerTitle = "Master Legacy Hall",
+            headerBadge = "ACCOLADES",
+            accentColor = MorphinGold,
+            secondaryAccent = ArcadeNeonEmerald,
+            bodyTopColor = Color(0xFF1C1910),
+            bodyMidColor = Color(0xFF121218),
+            bodyBottomColor = ObsidianVoid,
+        )
+        TerraVentureSection.ARCHIVE -> EarthPrimeBladeStyle(
+            tagSuffix = section.name.lowercase(),
+            verticalTabLabel = section.label.uppercase(),
+            headerTitle = "Terra Venture Archive",
+            headerBadge = "RECORDS",
+            accentColor = ArcadeNeonCyan,
+            secondaryAccent = ArcadeNeonGold,
+            bodyTopColor = Color(0xFF10202C),
+            bodyMidColor = Color(0xFF0C1520),
+            bodyBottomColor = ObsidianVoid,
+        )
     }
 }
 
@@ -800,8 +833,55 @@ private fun MasterRewardShopSection(
                             .fillMaxWidth()
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        val rangerDef = if (rew.isExclusiveRanger) GameCatalog.getRanger(rew.targetId) else null
+                        val zordDef = if (rew.isExclusiveZord) GameCatalog.getZord(rew.targetId) else null
+                        val showWeaponArt = rew.category == MasterRewardCategory.WEAPON &&
+                            selectedMaster.pairingStatus == PairingStatus.CONFIRMED &&
+                            GameCatalog.getRanger(selectedMaster.proposedRangerId) != null
+
+                        when {
+                            rangerDef != null -> {
+                                RangerPortraitThumbnail(
+                                    rangerId = rangerDef.id,
+                                    rangerName = rangerDef.name,
+                                    accentColor = selectedMaster.secondaryAccent,
+                                    size = 50.dp,
+                                    locked = !isUnlocked && !isClaimed,
+                                    fallbackDef = rangerDef,
+                                )
+                            }
+                            zordDef != null -> {
+                                Surface(
+                                    color = ObsidianVoid,
+                                    border = BorderStroke(1.dp, selectedMaster.secondaryAccent.copy(alpha = 0.65f)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.size(50.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        ZordArtPreview(
+                                            zordId = zordDef.id,
+                                            zordName = zordDef.name,
+                                            primaryColor = zordDef.color,
+                                            accentColor = zordDef.accentColor,
+                                            formId = if (zordDef.id == "zord_max_solarzord") "warrior" else "",
+                                            modifier = Modifier.size(46.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            showWeaponArt -> {
+                                Hd2dSignatureWeaponSprite(
+                                    rangerId = selectedMaster.proposedRangerId,
+                                    size = 46.dp,
+                                    showArcadeFrame = true,
+                                    accentOverride = selectedMaster.secondaryAccent,
+                                    animateGlow = canClaim,
+                                )
+                            }
+                        }
+
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
@@ -810,6 +890,7 @@ private fun MasterRewardShopSection(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isUnlocked) TextPrimary else TextSecondary,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
                                 ArcadePixelBadge(
                                     text = if (rew.isLegacy) "100% CAPSTONE" else "LV.${rew.requiredLevel}",
@@ -819,8 +900,6 @@ private fun MasterRewardShopSection(
                             }
                             Text(text = rew.description, fontSize = 9.sp, color = TextSecondary)
                         }
-
-                        Spacer(Modifier.width(8.dp))
 
                         if (isClaimed) {
                             ArcadePixelBadge(text = "CLAIMED", accent = ArcadeNeonEmerald, fontSize = 8.sp)

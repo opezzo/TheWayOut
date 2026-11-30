@@ -2207,6 +2207,9 @@ class GameRepository(
                 if (EarthPrimeCampaignCatalog.isAct3ReservedRanger(owned.rangerId)) {
                     return Result.failure(IllegalStateException("Reserved for Campaign Act III — not earnable elsewhere."))
                 }
+                com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(owned.rangerId)?.let { src ->
+                    return Result.failure(IllegalStateException("Exclusive to ${src.master.masterName} in Terra Venture (unlocks at Master Level ${src.reward.requiredLevel})."))
+                }
                 if (owned.shards < unlockShardsCost) {
                     return Result.failure(IllegalStateException("Need $unlockShardsCost shards to unlock!"))
                 }
@@ -2511,6 +2514,9 @@ class GameRepository(
                 "unlock" -> {
                     if (EarthPrimeCampaignCatalog.isAct3ReservedZord(owned.zordId)) {
                         return Result.failure(IllegalStateException("Reserved for the Astro Megaship Event (unlocked by completing Campaign Act III)."))
+                    }
+                    com.example.model.TerraVentureCatalog.exclusiveMasterSourceForZord(owned.zordId)?.let { src ->
+                        return Result.failure(IllegalStateException("Exclusive to ${src.master.masterName} in Terra Venture (unlocks at Master Level ${src.reward.requiredLevel})."))
                     }
                     if (owned.shards < unlockShardsCost) {
                         return Result.failure(IllegalStateException("Need $unlockShardsCost Zord Shards to assemble!"))
@@ -5842,7 +5848,8 @@ class GameRepository(
         rewardId: String,
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[com.example.model.MasterId.fromId(masterId)].orEmpty()
+        val masterObj = com.example.model.MasterId.fromId(masterId)
+        val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[masterObj].orEmpty()
         val reward = rewards.find { it.id == rewardId }
             ?: return Result.failure(IllegalArgumentException("Reward not found."))
         val lvl = (profile.masterLevels[masterId] ?: 0L).toInt()
@@ -5852,7 +5859,10 @@ class GameRepository(
         } else if (lvl < reward.requiredLevel) {
             return Result.failure(IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward."))
         }
+        val alreadyClaimed = profile.claimedMasterRewardIds.contains(rewardId)
         val newClaimed = (profile.claimedMasterRewardIds + rewardId).distinct()
+        val weaponRewardIds = rewards.filter { it.category == com.example.model.MasterRewardCategory.WEAPON }.map { it.id }.toSet()
+        val hasWeaponBlueprint = weaponRewardIds.any { it in newClaimed }
         val userRef = db.collection("users").document(uid)
 
         return try {
@@ -5863,35 +5873,59 @@ class GameRepository(
             )
             if (reward.category == com.example.model.MasterRewardCategory.TITLE ||
                 reward.category == com.example.model.MasterRewardCategory.INSIGNIA ||
-                reward.category == com.example.model.MasterRewardCategory.LEGACY
+                reward.category == com.example.model.MasterRewardCategory.LEGACY ||
+                reward.category == com.example.model.MasterRewardCategory.WEAPON
             ) {
                 profileUpdates["unlockedCosmeticIds"] = (profile.unlockedCosmeticIds + reward.targetId).distinct()
             }
-            if (reward.isExclusiveRanger && reward.targetId == "ranger_turtle") {
-                val rRef = userRef.collection("rangers").document("ranger_turtle")
+            if (reward.category == com.example.model.MasterRewardCategory.WEAPON && !alreadyClaimed) {
+                val pairedRangerId = masterObj.proposedRangerId
+                if (pairedRangerId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+                    val rRef = userRef.collection("rangers").document(pairedRangerId)
+                    val rSnap = rRef.get().await()
+                    if (rSnap.exists() && rSnap.getBoolean("unlocked") == true) {
+                        val curRank = (rSnap.getLong("weaponRank") ?: 1L).coerceIn(1L, 10L)
+                        batch.update(rRef, mapOf("weaponRank" to (curRank + 1L).coerceAtMost(10L), "updatedAt" to FieldValue.serverTimestamp()))
+                    }
+                }
+            }
+            if (reward.isExclusiveRanger && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+                val rangerId = reward.targetId
+                val minWeaponRank = if (hasWeaponBlueprint) 2L else 1L
+                val rRef = userRef.collection("rangers").document(rangerId)
                 val rSnap = rRef.get().await()
                 if (rSnap.exists()) {
-                    batch.update(rRef, mapOf("unlocked" to true, "shards" to FieldValue.increment(20L), "updatedAt" to FieldValue.serverTimestamp()))
+                    val curRank = rSnap.getLong("weaponRank") ?: 1L
+                    batch.update(
+                        rRef,
+                        mapOf(
+                            "unlocked" to true,
+                            "shards" to FieldValue.increment(20L),
+                            "weaponRank" to maxOf(curRank, minWeaponRank),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    )
                 } else {
                     batch.set(
                         rRef,
                         mapOf(
                             "userId" to uid,
-                            "rangerId" to "ranger_turtle",
+                            "rangerId" to rangerId,
                             "unlocked" to true,
                             "shards" to 20L,
                             "level" to 1L,
                             "stars" to 1L,
                             "prestigeLevel" to 0L,
-                            "weaponRank" to 1L,
+                            "weaponRank" to minWeaponRank,
                             "createdAt" to FieldValue.serverTimestamp(),
                             "updatedAt" to FieldValue.serverTimestamp(),
                         ),
                     )
                 }
             }
-            if (reward.isExclusiveZord && reward.targetId == "zord_tor_shuttle") {
-                val zRef = userRef.collection("zords").document("zord_tor_shuttle")
+            if (reward.isExclusiveZord && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveZordIds) {
+                val zordId = reward.targetId
+                val zRef = userRef.collection("zords").document(zordId)
                 val zSnap = zRef.get().await()
                 if (zSnap.exists()) {
                     batch.update(zRef, mapOf("unlocked" to true, "shards" to FieldValue.increment(25L), "updatedAt" to FieldValue.serverTimestamp()))
@@ -5900,7 +5934,7 @@ class GameRepository(
                         zRef,
                         mapOf(
                             "userId" to uid,
-                            "zordId" to "zord_tor_shuttle",
+                            "zordId" to zordId,
                             "unlocked" to true,
                             "shards" to 25L,
                             "level" to 1L,

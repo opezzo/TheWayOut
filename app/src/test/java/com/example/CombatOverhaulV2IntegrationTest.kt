@@ -60,7 +60,7 @@ class CombatOverhaulV2IntegrationTest {
         val individuals = allProfiles.filter { !it.isMegazord }
         val megazords = allProfiles.filter { it.isMegazord }
 
-        assertEquals(14, individuals.size)
+        assertEquals(15, individuals.size)
         assertEquals(14, megazords.size)
 
         val torBattle = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle")
@@ -68,6 +68,12 @@ class CombatOverhaulV2IntegrationTest {
         assertEquals(120, torBattle.maxEnergy)
         assertEquals(4, torBattle.moves.size)
         assertEquals(3, torBattle.availableClassifications.size)
+
+        val maxSolarzordWarrior = ZordCombatReworkCatalog.profileFor("zord_max_solarzord", "warrior")
+        assertTrue(maxSolarzordWarrior.isMegazord)
+        assertEquals(120, maxSolarzordWarrior.maxEnergy)
+        assertEquals(4, maxSolarzordWarrior.moves.size)
+        assertEquals(3, maxSolarzordWarrior.availableClassifications.size)
 
         val individualDistributions = mutableSetOf<List<ZordMoveClassification>>()
         val megazordDistributions = mutableSetOf<List<ZordMoveClassification>>()
@@ -80,7 +86,7 @@ class CombatOverhaulV2IntegrationTest {
             individualDistributions += profile.moves.map { it.classification }
         }
 
-        (megazords + torBattle).forEach { profile ->
+        (megazords + torBattle + maxSolarzordWarrior).forEach { profile ->
             assertEquals("${profile.zordId} must have 4 moves", 4, profile.moves.size)
             assertEquals(4, profile.moves.map { it.actionKey }.distinct().size)
             assertEquals(4, profile.moves.map { it.name }.distinct().size)

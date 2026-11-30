@@ -49,10 +49,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,14 +71,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.combat.ZordArtPreview
+import com.example.model.GameCatalog
 import com.example.model.MasterChallengeCadence
 import com.example.model.MasterId
 import com.example.model.MasterProgressSnapshot
+import com.example.model.MasterRewardCategory
+import com.example.model.PairingStatus
 import com.example.model.PlayerProfile
 import com.example.model.TerraVentureCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadeSegmentedBar
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.hd2d.MentorExpressionState
 import com.example.ui.hd2d.MentorExpressiveSpritePreview
 import com.example.ui.hd2d.MentorSpriteCatalog
@@ -181,6 +184,7 @@ internal fun MasterSanctuaryRoomView(
     onCommitMaster: (String) -> Unit,
     onCompleteChallenge: (String, String) -> Unit,
     onSelectFocusNode: (String, String) -> Unit,
+    onClaimReward: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
@@ -358,71 +362,45 @@ internal fun MasterSanctuaryRoomView(
             }
         }
 
-        // Room-Scoped 3-Tab Bar: Progression / Focus Tree / Challenges
-        val selectedIndex = MasterRoomTab.entries.indexOf(roomTab).coerceAtLeast(0)
-        TabRow(
-            selectedTabIndex = selectedIndex,
-            containerColor = CommandDeck,
-            contentColor = master.accentColor,
-            indicator = { tabPositions ->
-                if (selectedIndex < tabPositions.size) {
-                    TabRowDefaults.SecondaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedIndex]),
-                        height = 3.dp,
-                        color = master.accentColor,
-                    )
-                }
-            },
-        ) {
-            MasterRoomTab.entries.forEach { tab ->
-                val selected = roomTab == tab
-                Tab(
-                    selected = selected,
-                    onClick = { roomTab = tab },
-                    text = {
-                        Text(
-                            text = tab.label.uppercase(),
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) master.accentColor else TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("room_tab_${tab.name.lowercase()}"),
-                )
-            }
-        }
-
-        // Spacious Room Section Body
-        Box(
+        // Room-Scoped 3-Blade Navigator: Progression / Focus Tree / Challenges
+        val roomTabs = MasterRoomTab.entries
+        val selectedIndex = roomTabs.indexOf(roomTab).coerceAtLeast(0)
+        EarthPrimeBladesContainer(
+            items = roomTabs,
+            selectedIndex = selectedIndex,
+            onSelectIndex = { idx -> roomTab = roomTabs[idx] },
+            compactChrome = true,
+            showSelectorPills = true,
+            pillTestTagFor = { tab -> "room_tab_${tab.name.lowercase()}" },
+            testTagPrefix = "master_room",
+            styleFor = { tab -> masterRoomBladeStyle(tab, master, snapshot) },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 10.dp),
-        ) {
-            when (roomTab) {
-                MasterRoomTab.PROGRESSION -> MasterProgressionRoomSection(
-                    master = master,
-                    profile = profile,
-                    snapshot = snapshot,
-                    onOpenMilestones = { showMilestonesDialog = true },
-                )
-                MasterRoomTab.FOCUS_TREE -> MasterFocusTreeRoomSection(
-                    master = master,
-                    profile = profile,
-                    isCommitted = snapshot.isCommitted,
-                    onSelectNode = { nodeId -> onSelectFocusNode(master.id, nodeId) },
-                )
-                MasterRoomTab.CHALLENGES -> MasterChallengesRoomSection(
-                    master = master,
-                    profile = profile,
-                    isCommitted = snapshot.isCommitted,
-                    onCompleteChallenge = { chId -> onCompleteChallenge(master.id, chId) },
-                )
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+        ) { tab, _, contentModifier ->
+            Box(modifier = contentModifier) {
+                when (tab) {
+                    MasterRoomTab.PROGRESSION -> MasterProgressionRoomSection(
+                        master = master,
+                        profile = profile,
+                        snapshot = snapshot,
+                        onOpenMilestones = { showMilestonesDialog = true },
+                        onClaimReward = onClaimReward,
+                    )
+                    MasterRoomTab.FOCUS_TREE -> MasterFocusTreeRoomSection(
+                        master = master,
+                        profile = profile,
+                        isCommitted = snapshot.isCommitted,
+                        onSelectNode = { nodeId -> onSelectFocusNode(master.id, nodeId) },
+                    )
+                    MasterRoomTab.CHALLENGES -> MasterChallengesRoomSection(
+                        master = master,
+                        profile = profile,
+                        isCommitted = snapshot.isCommitted,
+                        onCompleteChallenge = { chId -> onCompleteChallenge(master.id, chId) },
+                    )
+                }
             }
         }
     }
@@ -432,6 +410,48 @@ internal fun MasterSanctuaryRoomView(
             master = master,
             snapshot = snapshot,
             onDismiss = { showMilestonesDialog = false },
+        )
+    }
+}
+
+private fun masterRoomBladeStyle(
+    tab: MasterRoomTab,
+    master: MasterId,
+    snapshot: MasterProgressSnapshot,
+): EarthPrimeBladeStyle {
+    return when (tab) {
+        MasterRoomTab.PROGRESSION -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = "PROGRESS",
+            headerTitle = "${master.masterName} • Progression",
+            headerBadge = "LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}",
+            accentColor = master.accentColor,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF141B2B),
+            bodyMidColor = Color(0xFF0E1420),
+            bodyBottomColor = ObsidianVoid,
+        )
+        MasterRoomTab.FOCUS_TREE -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = "FOCUS TREE",
+            headerTitle = "${master.masterName} • Focus Tree",
+            headerBadge = if (snapshot.isCommitted) "ACTIVE" else "PREVIEW",
+            accentColor = ArcadeNeonCyan,
+            secondaryAccent = master.accentColor,
+            bodyTopColor = Color(0xFF10202C),
+            bodyMidColor = Color(0xFF0C1520),
+            bodyBottomColor = ObsidianVoid,
+        )
+        MasterRoomTab.CHALLENGES -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = "CHALLENGES",
+            headerTitle = "${master.masterName} • Challenges",
+            headerBadge = "${snapshot.completionPercent}%",
+            accentColor = ArcadeNeonGold,
+            secondaryAccent = master.accentColor,
+            bodyTopColor = Color(0xFF1B1912),
+            bodyMidColor = Color(0xFF121218),
+            bodyBottomColor = ObsidianVoid,
         )
     }
 }
@@ -868,6 +888,44 @@ private fun MasterEnvironmentChamberHero(
                                 )
                             }
                         }
+                    } else if (master == MasterId.CAPTAIN_MITCHELL) {
+                        Surface(
+                            color = Color(0xFF1E293B).copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, MorphinGold),
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                RangerPortraitThumbnail(
+                                    rangerId = "ranger_titanium",
+                                    rangerName = "Titanium Ranger",
+                                    accentColor = MorphinGold,
+                                    size = 22.dp,
+                                )
+                                GameCatalog.getZord("zord_max_solarzord")?.let { solarDef ->
+                                    ZordArtPreview(
+                                        zordId = solarDef.id,
+                                        zordName = solarDef.name,
+                                        primaryColor = solarDef.color,
+                                        accentColor = solarDef.accentColor,
+                                        formId = "warrior",
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "CONFIRMED PROTEGE: TITANIUM RANGER • TITANIUM LASER • MAX SOLARZORD",
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     } else {
                         Surface(
                             color = ObsidianVoid.copy(alpha = 0.72f),
@@ -919,6 +977,7 @@ private fun MasterProgressionRoomSection(
     profile: PlayerProfile,
     snapshot: MasterProgressSnapshot,
     onOpenMilestones: () -> Unit,
+    onClaimReward: (String) -> Unit = {},
 ) {
     val milestones = remember(master) { masterMilestonesFor(master) }
     val unlockedMilestonesCount = milestones.count { snapshot.currentLevel >= it.level }
@@ -1163,38 +1222,177 @@ private fun MasterProgressionRoomSection(
             }
         }
 
-        // Legacy Reward Pairing Card
+        // Master Signature Rewards Showcase & Direct Claim Controls
         item(key = "legacy_pairing_summary") {
+            val masterRewards = remember(master) {
+                TerraVentureCatalog.rewardsByMaster[master]
+                    .orEmpty()
+                    .filter {
+                        it.category == MasterRewardCategory.WEAPON ||
+                            it.isExclusiveZord ||
+                            it.isExclusiveRanger
+                    }
+            }
             Surface(
                 color = CommandDeck,
-                border = BorderStroke(1.dp, BorderSteel),
+                border = BorderStroke(1.2.dp, master.accentColor.copy(alpha = 0.65f)),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("master_signature_rewards_${master.id}"),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = "${master.masterName.uppercase()} LEGACY REWARDS",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcadeNeonGold,
-                    )
-                    Text(
-                        text = "Level 80 Zord: ${master.pairingZordTitle}",
-                        fontSize = 9.5.sp,
-                        color = TextPrimary,
-                    )
-                    Text(
-                        text = "Level 100 Ranger: ${master.pairingRangerTitle}",
-                        fontSize = 9.5.sp,
-                        color = master.accentColor,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${master.masterName.uppercase()} SIGNATURE REWARDS",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ArcadeNeonGold,
+                        )
+                        ArcadePixelBadge(
+                            text = if (master.pairingStatus == PairingStatus.CONFIRMED) "CONFIRMED" else "PROPOSED",
+                            accent = if (master.pairingStatus == PairingStatus.CONFIRMED) ArcadeNeonEmerald else ArcadeNeonCyan,
+                            fontSize = 7.sp,
+                        )
+                    }
+
+                    masterRewards.forEach { rew ->
+                        val isClaimed = profile.claimedMasterRewardIds.contains(rew.id)
+                        val isUnlocked = snapshot.currentLevel >= rew.requiredLevel
+                        val canClaim = isUnlocked && !isClaimed
+                        val rangerDef = if (rew.isExclusiveRanger) GameCatalog.getRanger(rew.targetId) else null
+                        val zordDef = if (rew.isExclusiveZord) GameCatalog.getZord(rew.targetId) else null
+                        val showWeaponArt = rew.category == MasterRewardCategory.WEAPON &&
+                            master.pairingStatus == PairingStatus.CONFIRMED &&
+                            GameCatalog.getRanger(master.proposedRangerId) != null
+
+                        Surface(
+                            color = if (isClaimed) ArcadeNeonEmerald.copy(alpha = 0.10f) else SteelSurface,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = when {
+                                    isClaimed -> ArcadeNeonEmerald.copy(alpha = 0.65f)
+                                    canClaim -> ArcadeNeonGold
+                                    else -> BorderSteel
+                                },
+                            ),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("room_rew_item_${rew.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                when {
+                                    rangerDef != null -> {
+                                        RangerPortraitThumbnail(
+                                            rangerId = rangerDef.id,
+                                            rangerName = rangerDef.name,
+                                            accentColor = master.secondaryAccent,
+                                            size = 42.dp,
+                                            locked = !isUnlocked && !isClaimed,
+                                            fallbackDef = rangerDef,
+                                        )
+                                    }
+                                    zordDef != null -> {
+                                        Surface(
+                                            color = ObsidianVoid,
+                                            border = BorderStroke(1.dp, master.secondaryAccent.copy(alpha = 0.6f)),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.size(42.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                ZordArtPreview(
+                                                    zordId = zordDef.id,
+                                                    zordName = zordDef.name,
+                                                    primaryColor = zordDef.color,
+                                                    accentColor = zordDef.accentColor,
+                                                    formId = if (zordDef.id == "zord_max_solarzord") "warrior" else "",
+                                                    modifier = Modifier.size(38.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    showWeaponArt -> {
+                                        Hd2dSignatureWeaponSprite(
+                                            rangerId = master.proposedRangerId,
+                                            size = 40.dp,
+                                            showArcadeFrame = true,
+                                            accentOverride = master.secondaryAccent,
+                                            animateGlow = canClaim,
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = rew.title,
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isUnlocked || isClaimed) TextPrimary else TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "Master Lv.${rew.requiredLevel} • ${rew.description}",
+                                        fontSize = 8.2.sp,
+                                        color = TextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+
+                                if (isClaimed) {
+                                    ArcadePixelBadge(
+                                        text = "CLAIMED",
+                                        accent = ArcadeNeonEmerald,
+                                        fontSize = 7.5.sp,
+                                    )
+                                } else {
+                                    Button(
+                                        onClick = { onClaimReward(rew.id) },
+                                        enabled = canClaim,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = ArcadeNeonGold,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = ObsidianVoid,
+                                            disabledContentColor = MetallicSilver,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("room_claim_rew_${rew.id}"),
+                                    ) {
+                                        Text(
+                                            text = if (canClaim) "CLAIM" else "LV.${rew.requiredLevel}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

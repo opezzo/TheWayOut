@@ -230,6 +230,7 @@ enum class GridPowerVfxStyle(val label: String) {
     STAR_SLINGER_ORBIT("Star Slinger Orbit"),
     SATELLITE_TELEMETRY_NOVA("Satellite Telemetry Nova"),
     ORION_CONDOR_GALE("Orion Condor Gale"),
+    TITANIUM_SOLAR_LASER("Titanium Solar Laser"),
 }
 
 /**

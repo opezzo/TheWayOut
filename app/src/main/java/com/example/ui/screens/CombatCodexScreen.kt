@@ -53,11 +53,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +87,8 @@ import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
+import com.example.ui.components.EarthPrimeBladeStyle
+import com.example.ui.components.EarthPrimeBladesContainer
 import com.example.ui.components.StatusEffectIconBadge
 import com.example.ui.hd2d.Hd2dEnemyPixelPortrait
 import com.example.ui.theme.ArcadeCabinetDark
@@ -251,110 +249,160 @@ fun CombatCodexScreen(
                 modifier = Modifier.weight(1f),
             )
         } else {
-            // Synchronized 6-Tab Arcade Codex Switcher
-            val selectedTabIndex = CodexTab.entries.indexOf(session.activeTab).coerceAtLeast(0)
-            ScrollableTabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = ArcadeCabinetDark,
-                contentColor = ArcadeNeonGold,
-                edgePadding = 8.dp,
-                indicator = { tabPositions ->
-                    if (selectedTabIndex < tabPositions.size) {
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                            height = 3.dp,
-                            color = ArcadeNeonGold,
-                        )
-                    }
-                },
-            ) {
-                CodexTab.entries.forEach { tab ->
-                    val selected = session.activeTab == tab
-                    Tab(
-                        selected = selected,
-                        onClick = { onUpdateSession { it.copy(activeTab = tab) } },
-                        text = {
-                            val badge = if (tab == CodexTab.MILESTONES && summary.claimableCount > 0) {
-                                " (${summary.claimableCount})"
-                            } else {
-                                ""
+            // Synchronized 6-Blade Arcade Codex Navigator
+            val tabs = CodexTab.entries
+            val selectedTabIndex = tabs.indexOf(session.activeTab).coerceAtLeast(0)
+            EarthPrimeBladesContainer(
+                items = tabs,
+                selectedIndex = selectedTabIndex,
+                onSelectIndex = { idx -> onUpdateSession { it.copy(activeTab = tabs[idx]) } },
+                compactChrome = true,
+                alwaysShowSelectorPills = true,
+                pillTestTagFor = { tab -> "codex_tab_${tab.name.lowercase()}" },
+                testTagPrefix = "codex",
+                styleFor = { tab -> codexBladeStyle(tab, summary.claimableCount) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) { tab, _, contentModifier ->
+                when (tab) {
+                    CodexTab.DOSSIERS -> CodexDossiersTab(
+                        entries = summary.entries,
+                        discoveredWeaknessPool = summary.discoveredWeaknessPool,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        claimableDossierCount = CombatCodexEngine.claimableRewardKeysForSection(
+                            summary = summary,
+                            claimedCodexRewards = data.profile.claimedCodexRewards,
+                            section = CodexRewardSection.DOSSIERS,
+                        ).size,
+                        session = session,
+                        onUpdateSession = onUpdateSession,
+                        onClaimAllDossiers = { onClaimAllSection(CodexRewardSection.DOSSIERS) },
+                        modifier = contentModifier,
+                    )
+                    CodexTab.RANGERS -> CodexRangersTab(
+                        data = data,
+                        modifier = contentModifier,
+                    )
+                    CodexTab.ZORDS -> CodexZordsTab(
+                        data = data,
+                        modifier = contentModifier,
+                    )
+                    CodexTab.SYSTEMS -> CodexSystemsGuideTab(
+                        modifier = contentModifier,
+                    )
+                    CodexTab.FACTIONS -> CodexFactionsTab(
+                        summaryEntries = summary.entries,
+                        factionPercents = summary.factionPercents,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        claimableFactionCount = CombatCodexEngine.claimableRewardKeysForSection(
+                            summary = summary,
+                            claimedCodexRewards = data.profile.claimedCodexRewards,
+                            section = CodexRewardSection.FACTIONS,
+                        ).size,
+                        onClaimReward = onClaimReward,
+                        onClaimAllFactions = { onClaimAllSection(CodexRewardSection.FACTIONS) },
+                        onFilterByFaction = { faction ->
+                            onUpdateSession {
+                                it.copy(
+                                    activeTab = CodexTab.DOSSIERS,
+                                    factionFilter = faction,
+                                )
                             }
-                            Text(
-                                text = "${tab.label.uppercase()}$badge",
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (selected) ArcadeNeonGold else TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                         },
-                        modifier = Modifier.testTag("codex_tab_${tab.name.lowercase()}"),
+                        modifier = contentModifier,
+                    )
+                    CodexTab.MILESTONES -> CodexMilestonesTab(
+                        summary = summary,
+                        claimedCodexRewards = data.profile.claimedCodexRewards,
+                        claimableMilestoneCount = CombatCodexEngine.claimableRewardKeysForSection(
+                            summary = summary,
+                            claimedCodexRewards = data.profile.claimedCodexRewards,
+                            section = CodexRewardSection.MILESTONES,
+                        ).size,
+                        onClaimReward = onClaimReward,
+                        onClaimAllMilestones = { onClaimAllSection(CodexRewardSection.MILESTONES) },
+                        modifier = contentModifier,
                     )
                 }
             }
-
-            when (session.activeTab) {
-                CodexTab.DOSSIERS -> CodexDossiersTab(
-                    entries = summary.entries,
-                    discoveredWeaknessPool = summary.discoveredWeaknessPool,
-                    claimedCodexRewards = data.profile.claimedCodexRewards,
-                    claimableDossierCount = CombatCodexEngine.claimableRewardKeysForSection(
-                        summary = summary,
-                        claimedCodexRewards = data.profile.claimedCodexRewards,
-                        section = CodexRewardSection.DOSSIERS,
-                    ).size,
-                    session = session,
-                    onUpdateSession = onUpdateSession,
-                    onClaimAllDossiers = { onClaimAllSection(CodexRewardSection.DOSSIERS) },
-                    modifier = Modifier.weight(1f),
-                )
-                CodexTab.RANGERS -> CodexRangersTab(
-                    data = data,
-                    modifier = Modifier.weight(1f),
-                )
-                CodexTab.ZORDS -> CodexZordsTab(
-                    data = data,
-                    modifier = Modifier.weight(1f),
-                )
-                CodexTab.SYSTEMS -> CodexSystemsGuideTab(
-                    modifier = Modifier.weight(1f),
-                )
-                CodexTab.FACTIONS -> CodexFactionsTab(
-                    summaryEntries = summary.entries,
-                    factionPercents = summary.factionPercents,
-                    claimedCodexRewards = data.profile.claimedCodexRewards,
-                    claimableFactionCount = CombatCodexEngine.claimableRewardKeysForSection(
-                        summary = summary,
-                        claimedCodexRewards = data.profile.claimedCodexRewards,
-                        section = CodexRewardSection.FACTIONS,
-                    ).size,
-                    onClaimReward = onClaimReward,
-                    onClaimAllFactions = { onClaimAllSection(CodexRewardSection.FACTIONS) },
-                    onFilterByFaction = { faction ->
-                        onUpdateSession {
-                            it.copy(
-                                activeTab = CodexTab.DOSSIERS,
-                                factionFilter = faction,
-                            )
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                CodexTab.MILESTONES -> CodexMilestonesTab(
-                    summary = summary,
-                    claimedCodexRewards = data.profile.claimedCodexRewards,
-                    claimableMilestoneCount = CombatCodexEngine.claimableRewardKeysForSection(
-                        summary = summary,
-                        claimedCodexRewards = data.profile.claimedCodexRewards,
-                        section = CodexRewardSection.MILESTONES,
-                    ).size,
-                    onClaimReward = onClaimReward,
-                    onClaimAllMilestones = { onClaimAllSection(CodexRewardSection.MILESTONES) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
+    }
+}
+
+private fun codexBladeStyle(
+    tab: CodexTab,
+    claimableCount: Int,
+): EarthPrimeBladeStyle {
+    return when (tab) {
+        CodexTab.DOSSIERS -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = tab.label.uppercase(),
+            headerTitle = "Enemy Dossiers",
+            headerBadge = "RESEARCH",
+            accentColor = ArcadeNeonCyan,
+            secondaryAccent = ArcadeNeonGold,
+            bodyTopColor = Color(0xFF10202C),
+            bodyMidColor = Color(0xFF0C1520),
+            bodyBottomColor = ObsidianVoid,
+        )
+        CodexTab.RANGERS -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = tab.label.uppercase(),
+            headerTitle = "Ranger Compendium",
+            headerBadge = "ROSTER",
+            accentColor = RangerCrimson,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF23131A),
+            bodyMidColor = Color(0xFF14121C),
+            bodyBottomColor = ObsidianVoid,
+        )
+        CodexTab.ZORDS -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = tab.label.uppercase(),
+            headerTitle = "Zord & Megazord Index",
+            headerBadge = "MACHINES",
+            accentColor = DragonEmerald,
+            secondaryAccent = CyberCyan,
+            bodyTopColor = Color(0xFF10221C),
+            bodyMidColor = Color(0xFF0C1618),
+            bodyBottomColor = ObsidianVoid,
+        )
+        CodexTab.SYSTEMS -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = tab.label.uppercase(),
+            headerTitle = "Combat Systems Guide",
+            headerBadge = "MANUAL",
+            accentColor = MorphinGold,
+            secondaryAccent = ArcadeNeonCyan,
+            bodyTopColor = Color(0xFF1B1912),
+            bodyMidColor = Color(0xFF121218),
+            bodyBottomColor = ObsidianVoid,
+        )
+        CodexTab.FACTIONS -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = tab.label.uppercase(),
+            headerTitle = "Enemy Factions",
+            headerBadge = "INTEL",
+            accentColor = ShadowViolet,
+            secondaryAccent = ArcadeNeonCyan,
+            bodyTopColor = Color(0xFF1A1429),
+            bodyMidColor = Color(0xFF10121E),
+            bodyBottomColor = ObsidianVoid,
+        )
+        CodexTab.MILESTONES -> EarthPrimeBladeStyle(
+            tagSuffix = tab.name.lowercase(),
+            verticalTabLabel = if (claimableCount > 0) "${tab.label.uppercase()} ($claimableCount)" else tab.label.uppercase(),
+            headerTitle = "Codex Milestones",
+            headerBadge = if (claimableCount > 0) "$claimableCount READY" else "REWARDS",
+            accentColor = ArcadeNeonGold,
+            secondaryAccent = SuccessGreen,
+            bodyTopColor = Color(0xFF1B1912),
+            bodyMidColor = Color(0xFF121218),
+            bodyBottomColor = ObsidianVoid,
+            hasAlertDot = claimableCount > 0,
+        )
     }
 }
 

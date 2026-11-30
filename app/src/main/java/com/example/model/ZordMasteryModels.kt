@@ -838,6 +838,12 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_tor_75", "zord_tor_shuttle", 2, 75, "Twin Shoulder Volley Calibration", "Synchronizes armored shoulder cannons for heavy bombardment (+13% ATK, +13% Finisher).", CyberCyan, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.13f),
             ZordPassiveAbilityDef("zp_tor_100", "zord_tor_shuttle", 3, 100, "Unbreakable Shuttle Fortress", "Peak Warrior Mode tortoise bastion mastery (+18% HP, +14% ATK, +16% DEF, +16% Finisher).", Color(0xFF0F5A38), baseHpBonusPct = 0.18f, baseAtkBonusPct = 0.14f, baseDefBonusPct = 0.16f, baseFinisherBonusPct = 0.16f),
         ),
+        "zord_max_solarzord" to listOf(
+            ZordPassiveAbilityDef("zp_solarzord_25", "zord_max_solarzord", 0, 25, "Orbital Shuttle Booster Array", "Lightspeed rocket thrusters amplify shuttle speed and opening reactor charge (+9 SPD, +6 Charge/turn).", CyberCyan, baseSpdBonus = 9, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_solarzord_50", "zord_max_solarzord", 1, 50, "Gold Solar Collector Wings", "Absorbs ambient photonic energy across twin gold solar panels (+12% HP, +12% DEF).", MorphinGold, baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_solarzord_75", "zord_max_solarzord", 2, 75, "Titanium Reactor Overclock", "Amplifies Warrior Mode laser cannons and solar shield output (+14% ATK, +14% Finisher).", Color(0xFF1D4ED8), baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.14f),
+            ZordPassiveAbilityDef("zp_solarzord_100", "zord_max_solarzord", 3, 100, "Max Solar Lightspeed Sovereignty", "Peak Shuttle & Warrior Mode orbital mastery (+16% HP, +16% ATK, +14% DEF, +18% Finisher).", MorphinGold, baseHpBonusPct = 0.16f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.14f, baseFinisherBonusPct = 0.18f),
+        ),
         "zord_red_dragon_thunder" to listOf(
             ZordPassiveAbilityDef("zp_red_dragon_25", "zord_red_dragon_thunder", 0, 25, "Celestial Dragon Scales", "Tempered crimson thunder armor boosts vitality and strike power (+10% HP, +11% ATK).", RangerCrimson, baseHpBonusPct = 0.10f, baseAtkBonusPct = 0.11f),
             ZordPassiveAbilityDef("zp_red_dragon_50", "zord_red_dragon_thunder", 1, 50, "Heavenly Qi Furnace", "Accelerates Dragon-to-Warrior transformation tempo (+8 SPD, +6 Charge/turn, +9% ATK).", MorphinGold, baseAtkBonusPct = 0.09f, baseSpdBonus = 8, baseChargePerTurn = 6),

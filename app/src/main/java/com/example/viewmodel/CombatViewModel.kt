@@ -351,6 +351,7 @@ class CombatViewModel : ViewModel() {
                             isActingNow = true,
                             accentColor = activeUnit.primaryColor,
                             suitFormId = activeUnit.suitFormId,
+                            zordFormId = activeUnit.zordFormId,
                         ),
                     )
                 }
@@ -364,6 +365,7 @@ class CombatViewModel : ViewModel() {
                             isActingNow = false,
                             accentColor = ally.primaryColor,
                             suitFormId = ally.suitFormId,
+                            zordFormId = ally.zordFormId,
                         ),
                     )
                 }
@@ -377,6 +379,7 @@ class CombatViewModel : ViewModel() {
                     isActingNow = false,
                     accentColor = enemy.primaryColor,
                     suitFormId = enemy.suitFormId,
+                    zordFormId = enemy.zordFormId,
                 )
             }
             allyEntries + enemyEntries
@@ -401,6 +404,7 @@ class CombatViewModel : ViewModel() {
                     isActingNow = idx == 0,
                     accentColor = enemy.primaryColor,
                     suitFormId = enemy.suitFormId,
+                    zordFormId = enemy.zordFormId,
                 )
             }
             val nextAllies = aliveAllies.map { (_, ally) ->
@@ -412,6 +416,7 @@ class CombatViewModel : ViewModel() {
                     isActingNow = false,
                     accentColor = ally.primaryColor,
                     suitFormId = ally.suitFormId,
+                    zordFormId = ally.zordFormId,
                 )
             }
             enemyEntries + nextAllies
@@ -3846,6 +3851,7 @@ class CombatViewModel : ViewModel() {
                 com.example.model.RangerSeason.ALIEN -> VictoryFormationPattern.ALIEN_WAVE
                 com.example.model.RangerSeason.TURBO -> VictoryFormationPattern.TURBO_GRID
                 com.example.model.RangerSeason.DAIRANGER -> VictoryFormationPattern.FULL_SQUAD_WEDGE
+                com.example.model.RangerSeason.LIGHTSPEED_RESCUE -> VictoryFormationPattern.FULL_SQUAD_WEDGE
                 else -> VictoryFormationPattern.FULL_SQUAD_WEDGE
             }
             cleanIds.size == 1 -> VictoryFormationPattern.SOLO_SPOTLIGHT

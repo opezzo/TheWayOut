@@ -671,6 +671,21 @@ object ApprovedRangerArtworkRegistry {
             sourceMd5 = "7989b3530e2088fde0b92b50db1a371f",
             helmetBustDrawableRes = R.drawable.img_helmet_lost_galaxy_phoenix_option_b,
         ),
+        "ranger_titanium" to ApprovedRangerArtworkSpec(
+            rangerId = "ranger_titanium",
+            weaponId = "wpn_titanium_laser",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ryan Mitchell, Titanium Ranger, Metallic Silver Suit, Gold T-Chest Band & Shoulder Pauldrons, White Gloves/Boots & Titanium Laser)",
+            spriteDrawableRes = R.drawable.img_ranger_ranger_titanium_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_ranger_titanium_option_b,
+            helmetSrcOffset = IntOffset(300, 40),
+            helmetSrcSize = IntSize(455, 455),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/ranger_titanium/option_b.png",
+            sourceMd5 = "6b276af39c3e8bad438ef3280593174b",
+            helmetBustDrawableRes = R.drawable.img_helmet_ranger_titanium_option_b,
+        ),
     )
 
     /**
@@ -1696,6 +1711,24 @@ object OverhaulPipelineCatalog {
                 verticalAnchorOffsetFactor = -0.04f,
             ),
         ),
+        "zord_condor_galactazord" to ZordArtworkSpec(
+            zordId = "zord_condor_galactazord",
+            formId = "zord",
+            title = "Condor Galactazord (Armored Zord)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_condor_galactazord_zord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_condor_galactazord_zord_option_b,
+            signatureVfxProfile = "GALACTAZORD • Mechanical Condor Beak, Slotted Wings & Gold Talons",
+            sourceArtifactFile = "gallery/zords/zord_condor_galactazord_zord/option_b.png",
+            sourceMd5 = "cacebe55ca483c8325c3fbb552eb348f",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
         "zord_condor_galactazord:zord" to ZordArtworkSpec(
             zordId = "zord_condor_galactazord",
             formId = "zord",
@@ -1730,6 +1763,24 @@ object OverhaulPipelineCatalog {
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.04f,
                 verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_stratoforce_megazord" to ZordArtworkSpec(
+            zordId = "zord_stratoforce_megazord",
+            formId = "megazord",
+            title = "Stratoforce Megazord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_stratoforce_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_stratoforce_megazord_option_b,
+            signatureVfxProfile = "COMBINED MEGAZORD • T-Wing Crest, Yellow Visor Eyes & V-Chevron Armor",
+            sourceArtifactFile = "gallery/zords/zord_stratoforce_megazord/option_b.png",
+            sourceMd5 = "a3ef72ff16a8520c4883d8ee781b2e46",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
         "zord_stratoforce_megazord:megazord" to ZordArtworkSpec(
@@ -1784,6 +1835,60 @@ object OverhaulPipelineCatalog {
                 baseReferenceSpanPx = 144f,
                 displayScaleMultiplier = 1.02f,
                 verticalAnchorOffsetFactor = -0.02f,
+            ),
+        ),
+        "zord_max_solarzord" to ZordArtworkSpec(
+            zordId = "zord_max_solarzord",
+            formId = "vehicle",
+            title = "Max Solarzord (Space Shuttle Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_max_solarzord_vehicle_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_max_solarzord_vehicle_option_b,
+            signatureVfxProfile = "ORBITAL SOLAR SHUTTLE • Gold Wing Collectors, Cobalt Hull & Twin Solar Thrusters",
+            sourceArtifactFile = "gallery/zords/zord_max_solarzord_vehicle/option_b.png",
+            sourceMd5 = "486bff3c369d384d56b99e1735c28500",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.03f,
+            ),
+        ),
+        "zord_max_solarzord:vehicle" to ZordArtworkSpec(
+            zordId = "zord_max_solarzord",
+            formId = "vehicle",
+            title = "Max Solarzord (Space Shuttle Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_max_solarzord_vehicle_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_max_solarzord_vehicle_option_b,
+            signatureVfxProfile = "ORBITAL SOLAR SHUTTLE • Gold Wing Collectors, Cobalt Hull & Twin Solar Thrusters",
+            sourceArtifactFile = "gallery/zords/zord_max_solarzord_vehicle/option_b.png",
+            sourceMd5 = "486bff3c369d384d56b99e1735c28500",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.04f,
+                verticalAnchorOffsetFactor = -0.03f,
+            ),
+        ),
+        "zord_max_solarzord:warrior" to ZordArtworkSpec(
+            zordId = "zord_max_solarzord",
+            formId = "warrior",
+            title = "Max Solarzord (Warrior Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_max_solarzord_warrior_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_max_solarzord_warrior_option_b,
+            signatureVfxProfile = "SOLAR WARRIOR MEGAZORD • Gold Solar Panel Wings, Arm Cannons & Orbital Finisher",
+            sourceArtifactFile = "gallery/zords/zord_max_solarzord_warrior/option_b.png",
+            sourceMd5 = "17204b437c48628b2b63c14778cc7ef5",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
     )
@@ -1873,7 +1978,12 @@ object OverhaulPipelineCatalog {
     }
 
     fun resolveForZord(zordId: String, formId: String = ""): ZordArtworkSpec? {
-        val key = if (formId.isBlank()) zordId else "$zordId:${formId.lowercase()}"
+        val resolvedFormId = if (formId.isBlank()) {
+            com.example.model.ZordTransformationCatalog.specFor(zordId)?.defaultFormId.orEmpty()
+        } else {
+            formId
+        }
+        val key = if (resolvedFormId.isBlank()) zordId else "$zordId:${resolvedFormId.lowercase()}"
         val spec = approvedZordFormsByKey[key] ?: approvedZordFormsByKey[zordId] ?: return null
         return if (spec.stage == OverhaulAssetStage.APPROVED_LOCKED_PNG && spec.spriteDrawableRes != null) spec else null
     }

@@ -14,14 +14,17 @@ import com.example.model.ExpeditionEngine
 import com.example.model.ExpeditionScoringInput
 import com.example.model.GameCatalog
 import com.example.model.LootPodEligibilityPolicy
+import com.example.model.MasterId
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
+import com.example.model.PairingStatus
 import com.example.model.PerformanceRatingConfig
 import com.example.model.PerformanceRatingEngine
 import com.example.model.PlayerProfile
 import com.example.model.SpecialCampaignCatalog
 import com.example.model.StoryDifficulty
 import com.example.model.StoryScoringInput
+import com.example.model.TerraVentureCatalog
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordModeChangeCatalog
 import com.example.model.ZordTransformationCatalog
@@ -377,9 +380,9 @@ class MasterCampaignOverhaulTest {
         val redDragonTx = ZordTransformationCatalog.specFor(redDragon.id)!!
         assertEquals(listOf("dragon", "robot"), redDragonTx.forms.map { it.formId })
 
-        // 2. Exactly the 7 audited alternate-form Zords support in-combat Mode Change
+        // 2. Exactly the 8 audited alternate-form Zords support in-combat Mode Change
         assertEquals(
-            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord"),
+            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord"),
             ZordModeChangeCatalog.specsByZordId.keys,
         )
 
@@ -390,7 +393,7 @@ class MasterCampaignOverhaulTest {
             assertNull("$zordId specFor must be null", ZordModeChangeCatalog.specFor(zordId))
         }
 
-        // 4. Verify CombatViewModel.performModeChange() for all 4 eligible Zords at 100% charge
+        // 4. Verify CombatViewModel.performModeChange() for eligible Zords at 100% charge
         val vm = CombatViewModel()
         val m8 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_1_M8)!!.toMissionDef()
         listOf(
@@ -398,6 +401,7 @@ class MasterCampaignOverhaulTest {
             Triple("zord_robo_racer", "cruiser", "battle"),
             Triple("zord_samurai_star", "chopper", "battle"),
             Triple("zord_tor_shuttle", "carrier", "battle"),
+            Triple("zord_max_solarzord", "vehicle", "warrior"),
         ).forEach { (zordId, baseForm, altForm) ->
             vm.startMissionBattle(
                 mission = m8.copy(forcedStoryZordId = zordId, forcedStoryZordFormId = baseForm),
@@ -412,8 +416,8 @@ class MasterCampaignOverhaulTest {
             val flow = stateField.get(vm) as MutableStateFlow<BattleState?>
             val pre = flow.value!!
             val zordUnit: CombatUnit = pre.allies.first()
-            if (zordId == "zord_tor_shuttle") {
-                assertFalse("Tor Carrier Mode must follow 3-move Zord rules", zordUnit.isMegazord)
+            if (zordId == "zord_tor_shuttle" || zordId == "zord_max_solarzord") {
+                assertFalse("$zordId base mode must follow 3-move Zord rules", zordUnit.isMegazord)
                 assertEquals(80, zordUnit.maxEp)
                 assertEquals(3, zordUnit.zordMoves.size)
             }
@@ -424,8 +428,8 @@ class MasterCampaignOverhaulTest {
 
             val post = vm.battleState.value!!
             val transformed = post.allies.first()
-            if (zordId == "zord_tor_shuttle") {
-                assertTrue("Tor Battle Mode must switch to 4-move Megazord rules", transformed.isMegazord)
+            if (zordId == "zord_tor_shuttle" || zordId == "zord_max_solarzord") {
+                assertTrue("$zordId transformed mode must switch to 4-move Megazord rules", transformed.isMegazord)
                 assertEquals(120, transformed.maxEp)
                 assertEquals(4, transformed.zordMoves.size)
                 assertEquals(3, transformed.allowedClassifications.size)
@@ -439,6 +443,88 @@ class MasterCampaignOverhaulTest {
                 transformed.zordMoves.map { it.name },
             )
         }
+    }
+
+    @Test
+    fun captainMitchellMasterSanctuaryUnlocksMaxSolarzordAndTitaniumRangerEndToEnd() = runTest {
+        assertEquals(PairingStatus.CONFIRMED, MasterId.CAPTAIN_MITCHELL.pairingStatus)
+        val mitchellRewards = TerraVentureCatalog.rewardsByMaster[MasterId.CAPTAIN_MITCHELL].orEmpty()
+        assertEquals("wpn_titanium_laser", mitchellRewards.first { it.requiredLevel == 40 }.targetId)
+        assertEquals("zord_max_solarzord", mitchellRewards.first { it.requiredLevel == 80 }.targetId)
+        assertEquals("ranger_titanium", mitchellRewards.first { it.requiredLevel == 100 && !it.isLegacy }.targetId)
+
+        // Master-exclusive: Titanium Ranger & Max Solarzord never appear in Loot Pods and map to Captain Mitchell
+        assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("ranger_titanium"))
+        assertTrue("zord_max_solarzord" in LootPodEligibilityPolicy.excludedEventZordIds)
+        val rangerSource = TerraVentureCatalog.exclusiveMasterSourceForRanger("ranger_titanium")
+        val zordSource = TerraVentureCatalog.exclusiveMasterSourceForZord("zord_max_solarzord")
+        assertNotNull(rangerSource)
+        assertNotNull(zordSource)
+        assertEquals(MasterId.CAPTAIN_MITCHELL, rangerSource!!.master)
+        assertEquals(100, rangerSource.reward.requiredLevel)
+        assertEquals(MasterId.CAPTAIN_MITCHELL, zordSource!!.master)
+        assertEquals(80, zordSource.reward.requiredLevel)
+
+        val repo = OfflineGameRepository(InMemoryOfflineStorage())
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        var profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        // Locked Master-exclusives cannot be unlocked early via shard unlock paths
+        val lockedTitanium = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.rangerId == "ranger_titanium" }
+        val lockedSolarzord = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.zordId == "zord_max_solarzord" }
+        assertTrue(repo.unlockOrStarUpRanger(profile, lockedTitanium.copy(shards = 50L), unlockShardsCost = 20).isFailure)
+        assertTrue(repo.unlockOrUpgradeZord(profile, lockedSolarzord.copy(shards = 50L), unlockShardsCost = 25, mode = "unlock").isFailure)
+
+        // Claiming Lv.80 & Lv.100 without reaching level is rejected
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv8").isFailure)
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv10").isFailure)
+
+        // Commit to Captain Mitchell and level to 100 via real Master challenge & Battle Tower XP progression
+        assertTrue(repo.commitMaster(profile, MasterId.CAPTAIN_MITCHELL.id).isSuccess)
+        val challenges = TerraVentureCatalog.challenges.filter { it.masterId == MasterId.CAPTAIN_MITCHELL }
+        for (challenge in challenges) {
+            profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+            repo.completeMasterChallenge(profile, MasterId.CAPTAIN_MITCHELL.id, challenge.id)
+        }
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        var safety = 0
+        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 60) {
+            assertTrue(
+                repo.recordBattleTowerOutcome(
+                    profile = profile,
+                    towerId = com.example.model.BattleTowerId.EXPERT_LORD_ZEDD,
+                    floor = 10 + safety,
+                    victory = true,
+                    usedModifierIds = listOf("mod_1", "mod_2", "mod_3"),
+                    hiddenZordTriggered = safety == 0,
+                    hiddenZordDefeated = safety == 0,
+                ).isSuccess,
+            )
+            profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+            safety++
+        }
+        assertTrue((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() >= 100)
+
+        // Claim Lv.40 Titanium Laser Blueprint, Lv.80 Max Solarzord & Lv.100 Titanium Ranger rewards
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv4").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue("wpn_titanium_laser" in profile.unlockedCosmeticIds)
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv8").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv10").isSuccess)
+
+        val ownedSolarzord = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.zordId == "zord_max_solarzord" }
+        assertTrue("Claiming Mitchell Lv.80 must unlock Max Solarzord", ownedSolarzord.unlocked)
+        assertTrue("Claiming Mitchell Lv.80 must grant >= 25 shards", ownedSolarzord.shards >= 25L)
+
+        val ownedTitanium = repo.observeOwnedRangers(OfflineGameRepository.OFFLINE_USER_ID).first()
+            .first { it.rangerId == "ranger_titanium" }
+        assertTrue("Claiming Mitchell Lv.100 must unlock Titanium Ranger", ownedTitanium.unlocked)
+        assertTrue("Claiming Mitchell Lv.100 must grant >= 20 shards", ownedTitanium.shards >= 20L)
+        assertTrue("Claimed Titanium Laser Blueprint must empower weaponRank >= 2", ownedTitanium.weaponRank >= 2L)
     }
 
     // ---------------------------------------------------------------------

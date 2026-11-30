@@ -18,7 +18,7 @@ object RangerMoveCatalog {
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion", "lost_galaxy_phoenix" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow", "in_space_yellow" -> GemColor.YELLOW
         "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple" -> GemColor.BLACK
-        "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white", "zeo_gold" -> GemColor.GOLD
+        "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white", "zeo_gold", "ranger_titanium" -> GemColor.GOLD
         else -> GemColor.YELLOW
     }
 
@@ -114,6 +114,7 @@ object RangerMoveCatalog {
         rangerId.startsWith("jungle_") -> RangerSeason.JUNGLE_FURY
         rangerId.startsWith("zeo_") -> RangerSeason.ZEO
         rangerId.startsWith("turbo_") -> RangerSeason.TURBO
+        rangerId == "ranger_titanium" -> RangerSeason.LIGHTSPEED_RESCUE
         else -> RangerSeason.MMPR
     }
 
@@ -776,6 +777,19 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.PHOENIX_INFERNO, statusEffect = StatusEffectType.BURN, statusDuration = 2,
                 healTeamPercent = 0.14f, teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, critBonusPct = 16,
                 description = "Grid Power: 4-hit Phoenix Galactabeast flare scorching all enemies (Burn 2t), healing squad 14% HP & granting Evasion Up (2t)."),
+        ),
+
+        "ranger_titanium" to listOf(
+            coreMove("ranger_titanium", 0, "Titanium Laser Burst", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 20, 1.04f, hitCount = 2,
+                critBonusPct = 8,
+                description = "2-hit precision solar laser salvo from the Titanium Laser targeting any enemy slot (+20 Morphin EP)."),
+            coreMove("ranger_titanium", 1, "Titanium Axe Cleave", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.66f, hitCount = 2,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.18f, critBonusPct = 10,
+                description = "2-hit Battle Axe Mode piercing cleave that shatters target defenses with Armor Break (2t)."),
+            gridPower("ranger_titanium", "Max Solar Laser Overdrive", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.24f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.TITANIUM_SOLAR_LASER, statusEffect = StatusEffectType.BURN, statusDuration = 2,
+                teamBarrierPercent = 0.16f, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2, armorIgnorePct = 0.20f, critBonusPct = 12,
+                description = "Grid Power: 4-hit incandescent solar beam barrage scorching all foes (Burn 2t, 20% Armor Pierce) while raising a 16% Aquabase Grid Shield (2t)."),
         ),
     )
 

@@ -218,7 +218,7 @@ class MajorExpansionUnitTest {
 
     @Test
     fun allThirtyRangersHaveDistinctHelmetsWeaponChoreographiesAndFullProgressData() {
-        assertEquals(48, GameCatalog.rangers.size)
+        assertEquals(49, GameCatalog.rangers.size)
         val helmetStyles = mutableSetOf<Any>()
         val choreographies = mutableSetOf<Hd2dWeaponChoreography>()
 
@@ -236,7 +236,7 @@ class MajorExpansionUnitTest {
         }
 
         // Every single Ranger has an individualized helmet & multiple weapon choreographies are represented
-        assertEquals(48, helmetStyles.size)
+        assertEquals(49, helmetStyles.size)
         assertTrue("Expected at least 5 distinct weapon attack choreographies", choreographies.size >= 5)
     }
 
@@ -369,6 +369,8 @@ class MajorExpansionUnitTest {
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("mmpr_ninjor"))
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("in_space_silver"))
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("mmpr_pink"))
+        assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("ranger_titanium"))
+        assertTrue("zord_max_solarzord" in LootPodEligibilityPolicy.excludedEventZordIds)
         // Alien Rangers ARE explicitly allowed in Loot Pods!
         listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black").forEach { alienId ->
             assertTrue("Alien Ranger $alienId must be eligible for Loot Pods", LootPodEligibilityPolicy.isRangerEligibleForLootPods(alienId))
@@ -380,7 +382,7 @@ class MajorExpansionUnitTest {
         assertEquals("pod_alien", alienPod.id)
         assertEquals("zord_shogun_megazord", alienPod.signatureZordId)
         assertEquals(7, SeasonalPodCatalog.pods.size)
-        assertEquals(12, SeasonalPodCatalog.allPodDefs.size)
+        assertEquals(13, SeasonalPodCatalog.allPodDefs.size)
 
         // 2. Stress test 80 real pod openings (Standard + MMPR + In Space + Alien) WITH Ninjor & In Space Silver ALREADY UNLOCKED
         val repo = OfflineGameRepository(InMemoryOfflineStorage())

@@ -178,7 +178,7 @@ class UiRewardExchangeOverhaulTest {
     @Test
     fun all41RangersHaveExplicitUniqueSignatureWeaponSpritesAndPreservedMechanics() {
         val allRangers = GameCatalog.rangers
-        assertEquals("Roster should have all 48 Rangers", 48, allRangers.size)
+        assertEquals("Roster should have all 49 Rangers", 49, allRangers.size)
 
         val assignedStyles = mutableSetOf<Hd2dWeaponStyle>()
         allRangers.forEach { ranger ->

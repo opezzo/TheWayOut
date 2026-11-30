@@ -218,6 +218,43 @@ object ZordTransformationCatalog {
                 ),
             ),
         ),
+        "zord_max_solarzord" to TransformableZordSpec(
+            zordId = "zord_max_solarzord",
+            defaultFormId = "vehicle",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "vehicle",
+                    displayName = "Max Solarzord (Space Shuttle Mode)",
+                    shortLabel = "SHUTTLE MODE",
+                    roleTag = "Orbital Solar Shuttle",
+                    description = "Supersonic Lightspeed space shuttle with gold solar collector wings, cobalt booster fins, and rapid laser strafing. Base Shuttle Mode follows agile 3-move Zord combat rules (80 EN cap).",
+                    accentColor = CyberCyan,
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.11f,
+                        rangedAttackPct = 0.10f,
+                        accuracyPct = 0.07f,
+                        defensePct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "warrior",
+                    displayName = "Max Solarzord (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "Solar Collector Megazord",
+                    description = "Upright bipedal Warrior Mode with deployed golden solar wing collectors, crimson-trimmed chest reactor, and full 4-move Megazord combat rules (120 EN cap).",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.10f,
+                        attackPct = 0.11f,
+                        specialAttackPct = 0.12f,
+                        defensePct = 0.09f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
         "zord_astro_megazord" to TransformableZordSpec(
             zordId = "zord_astro_megazord",
             defaultFormId = "megazord",

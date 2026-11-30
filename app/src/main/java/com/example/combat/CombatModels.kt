@@ -370,6 +370,7 @@ data class TurnQueueEntry(
     val isActingNow: Boolean,
     val accentColor: Color,
     val suitFormId: String? = null,
+    val zordFormId: String = "",
 )
 
 data class BattleState(

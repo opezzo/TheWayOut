@@ -673,6 +673,8 @@ object RangerNineStatCatalog {
         "turbo_blue_centurion" to CombatStats(hp = 1080, speed = 96, accuracy = 112, attack = 144, defense = 114, rangedAttack = 158, rangedDefense = 114, specialAttack = 132, specialDefense = 104),
         // Original Turtle Ranger (Master Kaku Protege): Tectonic Vanguard wielding Hermes Shield — elite HP/DEF/S.DEF fortress with disciplined Qi martial strikes.
         "ranger_turtle" to CombatStats(hp = 1135, speed = 96, accuracy = 108, attack = 152, defense = 122, rangedAttack = 118, rangedDefense = 116, specialAttack = 146, specialDefense = 118),
+        // Titanium Ranger (Captain Mitchell Protege — Ryan Mitchell): Lightspeed Rescue vanguard wielding Titanium Laser — high ATK/R.ATK/DEF/R.DEF & swift tactical speed.
+        "ranger_titanium" to CombatStats(hp = 1120, speed = 108, accuracy = 114, attack = 158, defense = 114, rangedAttack = 160, rangedDefense = 116, specialAttack = 152, specialDefense = 112),
         // Dairanger Red (RyuRanger): Heavenly Fire Star martial artist wielding Star Sword & Dairen Rod — high Melee ATK, Speed, and Special Qi output.
         "dairanger_red" to CombatStats(hp = 1090, speed = 114, accuracy = 112, attack = 162, defense = 96, rangedAttack = 128, rangedDefense = 96, specialAttack = 156, specialDefense = 102),
 
@@ -745,6 +747,8 @@ object ZordNineStatCatalog {
         "zord_ninjor_battle_mode" to CombatStats(hp = 3420, speed = 96, accuracy = 108, attack = 352, defense = 186, rangedAttack = 284, rangedDefense = 182, specialAttack = 348, specialDefense = 188),
         // Tor the Shuttle Zord (Master Kaku Exclusive Carrier Zord): Colossal tortoise bastion — supreme HP/DEF/R.DEF fortress with twin shoulder cannons.
         "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
+        // Max Solarzord (Captain Mitchell Exclusive Orbital Solar Zord): Dual-mode Space Shuttle <-> Warrior Megazord — elite Speed, Ranged/Special solar beams & armored hull.
+        "zord_max_solarzord" to CombatStats(hp = 3620, speed = 108, accuracy = 114, attack = 344, defense = 194, rangedAttack = 360, rangedDefense = 196, specialAttack = 356, specialDefense = 192),
         // Red Dragon Thunder Zord (Transformable Dragon Form <-> Warrior Mode): Agile flame dragon & martial Power Staff mech.
         "zord_red_dragon_thunder" to CombatStats(hp = 3560, speed = 108, accuracy = 112, attack = 342, defense = 182, rangedAttack = 318, rangedDefense = 178, specialAttack = 348, specialDefense = 184),
         // Astro Megazord (NASADA Shuttle + Astro Megaship): Dual-mode orbital flagship Megazord — crisp Speed, Ranged/Special ordnance & Astro Saber strike.

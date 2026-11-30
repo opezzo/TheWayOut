@@ -820,6 +820,49 @@ object ZordCombatReworkCatalog {
                 description = "Unleashes a thunderous synchronized artillery salvo from Tor's twin lateral cannons and cranial horn laser!",
             ),
         ),
+        individual(
+            zordId = "zord_max_solarzord",
+            missingReason = "Lacks Guard in Space Shuttle Mode: supersonic orbital shuttle chassis prioritizes high-velocity strafing and solar beam barrages — transform into Warrior Mode for full 4-move Megazord combat rules!",
+            move1 = ZordCombatMoveDef(
+                actionKey = "primary",
+                name = "Orbital Shuttle Ion Pass",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 0,
+                baseEnergyGain = 18,
+                multiplier = 1.22f,
+                armorPiercePct = 0.12f,
+                description = "Supersonic Lightspeed flyby strafing enemy plating with ion thrusters (+Energy by Clash).",
+            ),
+            move2 = ZordCombatMoveDef(
+                actionKey = "secondary",
+                name = "Solar Wing Laser Salvo",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = 20,
+                baseEnergyGain = 0,
+                multiplier = 1.72f,
+                inflictsBurn = true,
+                armorPiercePct = 0.16f,
+                description = "Channels golden wing collectors into a rapid twin solar beam burst that inflicts Burn.",
+            ),
+            move3 = ZordCombatMoveDef(
+                actionKey = "signature",
+                name = "Lightspeed Orbital Dive",
+                role = ZordMoveSlotRole.SIGNATURE,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = 40,
+                baseEnergyGain = 0,
+                multiplier = 2.28f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.22f,
+                description = "Ignites full shuttle boosters for a blazing atmospheric reentry strike that shatters enemy guards!",
+            ),
+        ),
 
         // === 11 MEGAZORDS & RANK-100 COMBINATIONS (Strictly 4 Moves, All 3 Classifications, 120 EN Cap) ===
         megazord(
@@ -1144,9 +1187,31 @@ object ZordCombatReworkCatalog {
         finDesc = "Channels maximum emerald-gold carrier reactor power into an earth-shattering fortress body slam!",
     )
 
+    private val maxSolarzordWarriorProfile: ZordCombatProfile = megazord(
+        zordId = "zord_max_solarzord",
+        physClass = ZordMoveClassification.QUICK,
+        physName = "Titanium Solar Gauntlet Blitz",
+        physMult = 1.30f,
+        physDesc = "High-tempo Lightspeed piston strikes charged with golden solar current (+Energy by Clash).",
+        specClass = ZordMoveClassification.HEAVY,
+        specName = "Solar Wing Shield Cannon",
+        specMult = 2.26f,
+        specDesc = "Fires concentrated twin shoulder & arm solar lasers that pierce armor and inflict Burn.",
+        defClass = ZordMoveClassification.GUARD,
+        defName = "Gold Solar Collector Aegis",
+        defDesc = "Angles gold solar wing panels forward to absorb incoming blasts (+24% Shield & stabilizes systems).",
+        finClass = ZordMoveClassification.HEAVY,
+        finName = "Max Solarzord Full Power Finisher!",
+        finMult = 3.60f,
+        finDesc = "Unfolds full golden solar arrays in Warrior Mode to unleash a blinding orbital beam annihilation!",
+    )
+
     fun profileFor(zordId: String, formId: String? = null): ZordCombatProfile {
         if (zordId == "zord_tor_shuttle" && (formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true))) {
             return torBattleModeProfile
+        }
+        if (zordId == "zord_max_solarzord" && (formId.equals("warrior", ignoreCase = true) || formId.equals("battle", ignoreCase = true))) {
+            return maxSolarzordWarriorProfile
         }
         return profiles[zordId] ?: profiles.getValue("zord_dino_megazord")
     }

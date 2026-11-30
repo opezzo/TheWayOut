@@ -680,6 +680,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.ATTACK,
         ),
+        // Captain Mitchell Chosen: Titanium Ranger -> Vanguard/Marksman (+Attack & +Ranged Attack)
+        "ranger_titanium" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
         // Earth Prime Act I Hero: Dairanger Red -> Vanguard/Infiltrator (+Attack & +Speed)
         "dairanger_red" to ArchetypeProfile(
             primary = CombatArchetype.VANGUARD,
@@ -877,6 +884,13 @@ object ArchetypeCatalog {
             secondary = CombatArchetype.ENGINEER,
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.HP,
+        ),
+        // Max Solarzord: Marksman/Conduit -> +Ranged Attack (Orbital solar cannons) & +Special Attack (Solar collector overdrive)
+        "zord_max_solarzord" to ArchetypeProfile(
+            primary = CombatArchetype.MARKSMAN,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.RANGED_ATTACK,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
         // Red Dragon Thunder Zord: Vanguard/Conduit -> +Attack (Power Staff & Dragon Claws) & +Special Attack (Thunder Dragon Flame)
         "zord_red_dragon_thunder" to ArchetypeProfile(

@@ -1040,7 +1040,8 @@ private fun CompactRangerGridCard(
     val shards = (entry.owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
     val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
-    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
+    val masterSource = remember(def.id) { com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(def.id) }
+    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && masterSource == null && shards >= def.unlockShards
 
     Card(
         onClick = if (canUnlock) onUnlock else onInspect,
@@ -1134,12 +1135,14 @@ private fun CompactRangerGridCard(
                 Text(
                     text = when {
                         isAct3Reserved -> "ACT III"
+                        masterSource != null -> "${masterSource.master.masterName.substringAfterLast(' ').uppercase()} LV.${masterSource.reward.requiredLevel}"
                         canUnlock -> "READY!"
                         else -> "$shards/${def.unlockShards} Gems"
                     },
                     fontSize = 10.sp,
                     color = when {
                         isAct3Reserved -> CyberCyan
+                        masterSource != null -> MorphinGold
                         canUnlock -> RangerCrimson
                         else -> TextSecondary
                     },
@@ -1167,7 +1170,8 @@ private fun DetailedRangerRowCard(
     val shards = (owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
     val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
-    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
+    val masterSource = remember(def.id) { com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(def.id) }
+    val canUnlock = !entry.isUnlocked && !isEventExclusive && !isAct3Reserved && masterSource == null && shards >= def.unlockShards
 
     Card(
         onClick = onInspect,
@@ -1236,10 +1240,15 @@ private fun DetailedRangerRowCard(
                         text = when {
                             entry.isUnlocked -> "Lv.${entry.level} • ${entry.starRank}★$prestigeSuffix • Weapon: ${weapon.name} (Rk.$weaponRank)"
                             isAct3Reserved -> "Reserved for Campaign Act III • Weapon: ${weapon.name}"
+                            masterSource != null -> "${masterSource.master.masterName} Reward (Lv.${masterSource.reward.requiredLevel}) • Weapon: ${weapon.name}"
                             else -> "Locked • Shards: $shards/${def.unlockShards} • Weapon: ${weapon.name}"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (entry.isUnlocked || isAct3Reserved) CyberCyan else TextSecondary,
+                        color = when {
+                            entry.isUnlocked || isAct3Reserved -> CyberCyan
+                            masterSource != null -> MorphinGold
+                            else -> TextSecondary
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1515,12 +1524,13 @@ private fun LockedRangerRowCard(
     val shards = (owned?.shards ?: 0L).toInt()
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
     val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
-    val canUnlockWithShards = !isEventExclusive && !isAct3Reserved && shards >= def.unlockShards
+    val masterSource = remember(def.id) { com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(def.id) }
+    val canUnlockWithShards = !isEventExclusive && !isAct3Reserved && masterSource == null && shards >= def.unlockShards
 
     Card(
         onClick = onInspect,
         colors = CardDefaults.cardColors(containerColor = SteelSurface.copy(alpha = 0.88f)),
-        border = BorderStroke(1.dp, if (isEventExclusive || isAct3Reserved) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
+        border = BorderStroke(1.dp, if (masterSource != null) MorphinGold.copy(alpha = 0.7f) else if (isEventExclusive || isAct3Reserved) CyberCyan.copy(alpha = 0.6f) else BorderSteel),
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -1586,6 +1596,24 @@ private fun LockedRangerRowCard(
                                 text = "Reserved for Campaign Act III",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CyberCyan,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else if (masterSource != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = MorphinGold,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Terra Venture • ${masterSource.master.masterName} (Lv.${masterSource.reward.requiredLevel})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
                                 fontWeight = FontWeight.Bold,
                             )
                         }

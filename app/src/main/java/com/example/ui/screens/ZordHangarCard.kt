@@ -825,25 +825,9 @@ fun ZordHangarCard(
 
             // Unlock or Upgrade Controls
             if (!unlocked) {
-                UniversalMaterialBannerFlow(
-                    modifier = Modifier.testTag("zord_hangar_unlock_materials_${def.id}"),
-                ) {
-                    ResourceCostBadge(
-                        kind = CanonicalResourceKind.ZORD_SHARD,
-                        ownedAmount = shards.toLong(),
-                        requiredAmount = def.unlockShards.toLong(),
-                        labelOverride = "${def.name} Shards",
-                    )
+                val masterZordSource = remember(def.id) {
+                    com.example.model.TerraVentureCatalog.exclusiveMasterSourceForZord(def.id)
                 }
-                LinearProgressIndicator(
-                    progress = { (shards.toFloat() / def.unlockShards.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                    color = MorphinGold,
-                    trackColor = ObsidianVoid,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                )
                 if (com.example.model.EarthPrimeCampaignCatalog.isAct3ReservedZord(def.id)) {
                     Surface(
                         color = CyberCyan.copy(alpha = 0.12f),
@@ -859,7 +843,43 @@ fun ZordHangarCard(
                             modifier = Modifier.padding(10.dp),
                         )
                     }
+                } else if (masterZordSource != null) {
+                    Surface(
+                        color = MorphinGold.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, MorphinGold),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("zord_hangar_master_exclusive_${def.id}"),
+                    ) {
+                        Text(
+                            text = "TERRA VENTURE • ${masterZordSource.master.masterName.uppercase()} LV.${masterZordSource.reward.requiredLevel} REWARD",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(10.dp),
+                        )
+                    }
                 } else {
+                    UniversalMaterialBannerFlow(
+                        modifier = Modifier.testTag("zord_hangar_unlock_materials_${def.id}"),
+                    ) {
+                        ResourceCostBadge(
+                            kind = CanonicalResourceKind.ZORD_SHARD,
+                            ownedAmount = shards.toLong(),
+                            requiredAmount = def.unlockShards.toLong(),
+                            labelOverride = "${def.name} Shards",
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { (shards.toFloat() / def.unlockShards.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        color = MorphinGold,
+                        trackColor = ObsidianVoid,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                    )
                     Button(
                         onClick = { onAction("unlock") },
                         enabled = shards >= def.unlockShards,

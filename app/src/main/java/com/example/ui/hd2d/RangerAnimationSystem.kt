@@ -772,6 +772,20 @@ object RangerAnimationCatalog {
             rhythmScale = 1.06f,
         ),
 
+        // --- TERRA VENTURE CAPTAIN MITCHELL CHOSEN ---
+        "ranger_titanium" to RangerPersonalityAnimProfile(
+            rangerId = "ranger_titanium",
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.BLASTER_CHECK,
+            selectionFlourish = RangerSelectionFlourish.TACTICAL_LOCK,
+            movementStyle = RangerMovementStyle.HEROIC_DASH,
+            attackPosture = RangerAttackPosture.SNAP_SHOT,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.BLASTER_AIM_HIGH,
+            victoryChoreographyName = "Titanium Laser Lightspeed Salute",
+            energyMotif = RangerEnergyMotif.SOLAR_FLARE,
+            rhythmScale = 0.96f,
+        ),
+
         // --- EARTH PRIME CAMPAIGN ACT I — DAIRANGER RED ---
         "dairanger_red" to RangerPersonalityAnimProfile(
             rangerId = "dairanger_red",

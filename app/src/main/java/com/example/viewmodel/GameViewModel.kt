@@ -753,9 +753,73 @@ class GameViewModel(
 
     fun claimMasterReward(masterId: String, rewardId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val master = com.example.model.MasterId.fromId(masterId)
+        val reward = com.example.model.TerraVentureCatalog.rewardsByMaster[master].orEmpty().find { it.id == rewardId }
         viewModelScope.launch {
             repository.claimMasterReward(data.profile, masterId, rewardId)
-                .onSuccess { msg -> _statusBanner.value = msg }
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    if (reward != null) {
+                        val toastItems = buildList {
+                            when {
+                                reward.isExclusiveRanger && GameCatalog.getRanger(reward.targetId) != null -> {
+                                    add(
+                                        com.example.model.RewardToastItem(
+                                            kind = com.example.model.RewardCardVisualKind.RANGER,
+                                            label = GameCatalog.getRanger(reward.targetId)?.name ?: reward.title,
+                                            quantityText = "UNLOCKED +20",
+                                            entityId = reward.targetId,
+                                            accentColor = master.accentColor,
+                                        ),
+                                    )
+                                }
+                                reward.isExclusiveZord && GameCatalog.getZord(reward.targetId) != null -> {
+                                    add(
+                                        com.example.model.RewardToastItem(
+                                            kind = com.example.model.RewardCardVisualKind.ZORD,
+                                            label = GameCatalog.getZord(reward.targetId)?.name ?: reward.title,
+                                            quantityText = "UNLOCKED +25",
+                                            entityId = reward.targetId,
+                                            accentColor = master.secondaryAccent,
+                                        ),
+                                    )
+                                }
+                                reward.category == com.example.model.MasterRewardCategory.WEAPON -> {
+                                    add(
+                                        com.example.model.RewardToastItem(
+                                            kind = com.example.model.RewardCardVisualKind.WEAPON,
+                                            label = reward.title,
+                                            quantityText = "BLUEPRINT",
+                                            entityId = master.proposedRangerId,
+                                            accentColor = master.secondaryAccent,
+                                        ),
+                                    )
+                                }
+                                else -> {
+                                    val fallbackKind = when (reward.category) {
+                                        com.example.model.MasterRewardCategory.COSMETIC,
+                                        com.example.model.MasterRewardCategory.INSIGNIA -> com.example.model.RewardCardVisualKind.COSMETIC
+                                        else -> com.example.model.RewardCardVisualKind.INFO
+                                    }
+                                    add(
+                                        com.example.model.RewardToastItem(
+                                            kind = fallbackKind,
+                                            label = reward.title,
+                                            quantityText = "CLAIMED",
+                                            accentColor = master.accentColor,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        _rewardNotification.value = com.example.model.RewardNotificationEvent(
+                            id = System.nanoTime(),
+                            title = "${master.masterName.uppercase()} REWARD CLAIMED",
+                            subtitle = reward.title,
+                            items = toastItems,
+                        )
+                    }
+                }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim reward" }
         }
     }

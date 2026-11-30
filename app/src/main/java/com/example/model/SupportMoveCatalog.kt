@@ -976,5 +976,22 @@ object SupportAffixEngine {
             supportAffixes = defaultBuffAffixes(RangerSeason.LOST_GALAXY),
             description = "Spreads radiant Phoenix wings over the squad, healing 16% HP and raising Grid Shield (2t).",
         ),
+        "ranger_titanium" to RangerMoveDef(
+            id = "ranger_titanium_m4",
+            slotIndex = 4,
+            name = "Aquabase Solar Relay",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 20,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.SHIELD,
+            statusDuration = 2,
+            healTeamPercent = 0.15f,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.LIGHTSPEED_RESCUE),
+            description = "Relays Mariner Bay solar triage energy across the squad, healing 15% HP and raising Grid Shield (2t).",
+        ),
     )
 }

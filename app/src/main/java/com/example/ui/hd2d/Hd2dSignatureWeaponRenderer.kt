@@ -100,6 +100,7 @@ object Hd2dSignatureWeaponRegistry {
         "turbo_blue_centurion" to Hd2dWeaponStyle.CENTURION_SYNERGIZER,
         // Terra Venture Master Council Chosen
         "ranger_turtle" to Hd2dWeaponStyle.HERMES_SHIELD,
+        "ranger_titanium" to Hd2dWeaponStyle.TITANIUM_LASER,
         // Earth Prime Campaign Act I — Dairanger Red
         "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
     )
@@ -996,6 +997,19 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(3, 15, 3, 3, outline)
             p(4, 15, 2, 2, cobalt)
             p(2, 17, 2, 2, crimson)
+        }
+
+        Hd2dWeaponStyle.TITANIUM_LASER -> {
+            // Titanium Ranger's Titanium Laser (Battle Axe Mode): metallic silver-white handle, charcoal gunmetal receiver, golden axe blade edge & cyan solar emitter
+            p(3, 12, 10, 4, outline)
+            p(4, 13, 8, 2, ivory)
+            p(9, 7, 7, 7, outline)
+            p(10, 8, 5, 5, steelMid)
+            p(11, 5, 5, 4, outline)
+            p(12, 6, 3, 2, goldBright)
+            p(15, 9, 2, 2, cyan)
+            p(3, 14, 3, 3, outline)
+            p(4, 15, 2, 2, goldBase)
         }
     }
 

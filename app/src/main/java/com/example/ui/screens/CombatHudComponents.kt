@@ -506,6 +506,7 @@ private fun TurnQueueAvatarDot(
                     zordName = entry.name,
                     primaryColor = entry.accentColor,
                     accentColor = ArcadeNeonGold,
+                    formId = entry.zordFormId,
                     modifier = Modifier.size(iconSize),
                 )
             }

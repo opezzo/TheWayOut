@@ -443,6 +443,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_lost_galaxy_phoenix", "lost_galaxy_phoenix", "Phoenix Quasar Wingflare", 5, 3, 15, MoveStyle.RANGED, MoveRange.RANGED_ROW, 1.76f, 3,
             statusEffect = StatusEffectType.BURN, statusDuration = 2, teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2,
             description = "3-hit Phoenix Quasar flare scorching an enemy row (Burn 2t) and surging squad Evasion Up (2t)."),
+        WeaponActiveAbilityDef("wa_ranger_titanium", "ranger_titanium", "Titanium Laser Solar Blitz", 5, 3, 15, MoveStyle.RANGED, MoveRange.RANGED_ROW, 1.75f, 3,
+            statusEffect = StatusEffectType.BURN, statusDuration = 2, armorIgnorePct = 0.22f,
+            description = "3-hit Titanium Laser solar sweep piercing 22% DEF and scorching an enemy row with Burn (2t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -882,6 +885,12 @@ object WeaponOverhaulCatalog {
             teamHealPercent = 0.18f, teamBuffStatus = StatusEffectType.ATK_UP, teamBuffDuration = 3, critBonusPct = 22,
             primaryColor = Color(0xFF1D4ED8), secondaryColor = Color(0xFFFACC15),
             description = "5-hit supersonic azure-gold Phoenix flare scorching all enemies (Burn 3t), healing allies 18% HP & granting ATK Up (3t)."),
+        RangerUltimateDef("ult_ranger_titanium", "ranger_titanium", "Max Solar Titanium Overdrive",
+            "TITANIUM POWER — LIGHTSPEED RESCUE!", UltimateRole.FINISHER, UltimateCinematicStyle.SOLAR_BEAM_ASCENSION,
+            MoveRange.ALL_ENEMIES, 3.32f, 5, StatusEffectType.BURN, 3,
+            armorIgnorePct = 0.28f, critBonusPct = 22,
+            primaryColor = Color(0xFF94A3B8), secondaryColor = MorphinGold,
+            description = "5-hit orbital Max Solar beam barrage & Titanium Axe cleave ignoring 28% DEF (+22% Crit) and inflicting Burn (3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

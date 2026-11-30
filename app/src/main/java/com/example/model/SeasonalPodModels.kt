@@ -58,7 +58,8 @@ object LootPodEligibilityPolicy {
             "dairanger_red",
             "lost_galaxy_green",
             "lost_galaxy_phoenix",
-        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_RANGER_IDS
+            "ranger_titanium",
+        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_RANGER_IDS + TerraVentureCatalog.confirmedExclusiveRangerIds
 
     /**
      * Event-exclusive, Expedition-exclusive, Campaign Act-reserved, and Special Ops-exclusive Zords
@@ -78,9 +79,10 @@ object LootPodEligibilityPolicy {
             "zord_red_dragon_thunder",
             "zord_condor_galactazord",
             "zord_stratoforce_megazord",
+            "zord_max_solarzord",
             AuricConquerorRules.GIANT_ZORD_ID,
             AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID,
-        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_ZORD_IDS
+        ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_ZORD_IDS + TerraVentureCatalog.confirmedExclusiveZordIds
 
     fun isRangerEligibleForLootPods(rangerId: String): Boolean {
         if (rangerId in excludedEventRangerIds) return false
@@ -227,6 +229,16 @@ object SeasonalPodCatalog {
             signatureZordId = "zord_stratoforce_megazord",
             crystalColors = listOf(GemColor.GREEN, GemColor.BLUE, GemColor.GOLD),
             accentColor = DragonEmerald,
+            enabled = false,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.LIGHTSPEED_RESCUE,
+            id = "pod_lightspeed_rescue",
+            name = "Lightspeed Rescue Aquabase Pod",
+            subtitle = "Disabled — Titanium Ranger & Max Solarzord are exclusively earned via Captain Mitchell's Master Sanctuary",
+            signatureZordId = "zord_max_solarzord",
+            crystalColors = listOf(GemColor.GOLD, GemColor.BLUE, GemColor.RED),
+            accentColor = Color(0xFF94A3B8),
             enabled = false,
         ),
     )

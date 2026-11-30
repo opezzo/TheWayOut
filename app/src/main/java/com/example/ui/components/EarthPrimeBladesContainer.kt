@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -100,6 +102,10 @@ fun <T> EarthPrimeBladesContainer(
     styleFor: (T) -> EarthPrimeBladeStyle,
     testTagPrefix: String,
     modifier: Modifier = Modifier,
+    compactChrome: Boolean = false,
+    showSelectorPills: Boolean = true,
+    alwaysShowSelectorPills: Boolean = false,
+    pillTestTagFor: ((T) -> String)? = null,
     animatedBackdrop: (@Composable BoxScope.(item: T, style: EarthPrimeBladeStyle) -> Unit)? = null,
     bladeContent: @Composable (item: T, style: EarthPrimeBladeStyle, modifier: Modifier) -> Unit,
 ) {
@@ -121,13 +127,163 @@ fun <T> EarthPrimeBladesContainer(
     val hiddenRightCount = (items.lastIndex - (safeIndex + 2)).coerceAtLeast(0)
 
     var dragAccum by remember(safeIndex) { mutableFloatStateOf(0f) }
+    val flankWidth = if (compactChrome) 18.dp else 20.dp
+    val showPillsInBar = showSelectorPills && (items.size <= 5 || alwaysShowSelectorPills)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .testTag("${testTagPrefix}_blades_root"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactChrome) 3.dp else 4.dp),
     ) {
+        // Slim Unified Xbox 360-Inspired Metallic Blade Navigation Bar (strict 48.dp bar height)
+        Surface(
+            color = CommandDeck.copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, activeStyle.accentColor.copy(alpha = 0.72f)),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 3.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BladeArrowButton(
+                    isLeft = true,
+                    enabled = safeIndex > 0,
+                    accent = activeStyle.accentColor,
+                    contentDescription = "Previous Blade",
+                    onClick = { if (safeIndex > 0) onSelectIndex(safeIndex - 1) },
+                    modifier = Modifier.testTag("${testTagPrefix}_blade_prev"),
+                )
+
+                if (showPillsInBar) {
+                    val useScroll = alwaysShowSelectorPills && items.size > 5
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 3.dp)
+                            .let { base ->
+                                if (useScroll) {
+                                    base.horizontalScroll(rememberScrollState())
+                                } else {
+                                    base
+                                }
+                            },
+                        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items.forEachIndexed { idx, item ->
+                            val st = styleFor(item)
+                            val selected = idx == safeIndex
+                            val pillTag = pillTestTagFor?.invoke(item)
+                                ?: "${testTagPrefix}_nav_pill_${st.tagSuffix}"
+                            Box(
+                                modifier = Modifier
+                                    .then(if (useScroll) Modifier else Modifier.weight(1f))
+                                    .fillMaxHeight()
+                                    .heightIn(min = 48.dp)
+                                    .clickable(role = Role.Tab) { onSelectIndex(idx) }
+                                    .padding(vertical = 7.dp)
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(
+                                        if (selected) {
+                                            st.accentColor.copy(alpha = 0.24f)
+                                        } else {
+                                            ObsidianVoid.copy(alpha = 0.55f)
+                                        },
+                                    )
+                                    .border(
+                                        width = if (selected) 1.2.dp else 0.8.dp,
+                                        color = if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.28f),
+                                        shape = RoundedCornerShape(7.dp),
+                                    )
+                                    .padding(horizontal = if (useScroll) 9.dp else 4.dp)
+                                    .testTag(pillTag),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    if (st.hasAlertDot) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(st.accentColor),
+                                        )
+                                    }
+                                    Text(
+                                        text = st.verticalTabLabel.uppercase(),
+                                        fontFamily = PixelifySansFamily,
+                                        fontSize = if (compactChrome) 9.sp else 9.5.sp,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+                                        color = if (selected) TextPrimary else MetallicSilver.copy(alpha = 0.82f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Compact Pips + Active Label Indicator for 6+ blade lists
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            items.forEachIndexed { idx, item ->
+                                val st = styleFor(item)
+                                val selected = idx == safeIndex
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(
+                                            if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.35f),
+                                        )
+                                        .clickable(role = Role.Tab) { onSelectIndex(idx) }
+                                        .size(width = if (selected) 16.dp else 6.dp, height = 5.dp),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${safeIndex + 1}/${items.size} • ${activeStyle.verticalTabLabel.uppercase()}",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MetallicSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                BladeArrowButton(
+                    isLeft = false,
+                    enabled = safeIndex < items.lastIndex,
+                    accent = activeStyle.accentColor,
+                    contentDescription = "Next Blade",
+                    onClick = { if (safeIndex < items.lastIndex) onSelectIndex(safeIndex + 1) },
+                    modifier = Modifier.testTag("${testTagPrefix}_blade_next"),
+                )
+            }
+        }
+
         // Main Horizontal Blades Stage (Flanking Left Chrome Blades + Active Curved Blade + Flanking Right Chrome Blades)
         Row(
             modifier = Modifier
@@ -168,14 +324,14 @@ fun <T> EarthPrimeBladesContainer(
                             onClick = { onSelectIndex(idx) },
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .width(24.dp)
+                                .width(flankWidth)
                                 .testTag("${testTagPrefix}_blade_tab_${st.tagSuffix}"),
                         )
                     }
                 }
             }
 
-            // ACTIVE CENTRAL BLADE PANEL (Distinct per-activity gradient, chrome bevels, zero vertical scroll)
+            // ACTIVE CENTRAL BLADE PANEL (Distinct per-activity gradient, chrome bevels)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -200,6 +356,7 @@ fun <T> EarthPrimeBladesContainer(
                     val st = styleFor(item)
                     ActiveXboxBladeFrame(
                         style = st,
+                        compactChrome = compactChrome,
                         testTagName = "${testTagPrefix}_active_blade_${st.tagSuffix}",
                         modifier = Modifier.fillMaxSize(),
                         animatedBackdrop = animatedBackdrop?.let { renderer ->
@@ -228,80 +385,11 @@ fun <T> EarthPrimeBladesContainer(
                             onClick = { onSelectIndex(idx) },
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .width(24.dp)
+                                .width(flankWidth)
                                 .testTag("${testTagPrefix}_blade_tab_${st.tagSuffix}"),
                         )
                     }
                 }
-            }
-        }
-
-        // Xbox 360-Inspired Metallic Horizontal Navigation Guide Footer
-        Surface(
-            color = CommandDeck.copy(alpha = 0.94f),
-            border = BorderStroke(1.2.dp, activeStyle.accentColor.copy(alpha = 0.65f)),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BladeArrowButton(
-                    isLeft = true,
-                    enabled = safeIndex > 0,
-                    accent = activeStyle.accentColor,
-                    contentDescription = "Previous Blade",
-                    onClick = { if (safeIndex > 0) onSelectIndex(safeIndex - 1) },
-                    modifier = Modifier.testTag("${testTagPrefix}_blade_prev"),
-                )
-
-                // Center Indicator Pips + Counter
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        items.forEachIndexed { idx, item ->
-                            val st = styleFor(item)
-                            val selected = idx == safeIndex
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(
-                                        if (selected) st.accentColor else MetallicChrome.copy(alpha = 0.35f),
-                                    )
-                                    .clickable { onSelectIndex(idx) }
-                                    .size(width = if (selected) 18.dp else 7.dp, height = 6.dp),
-                            )
-                        }
-                    }
-                    Text(
-                        text = "${safeIndex + 1} / ${items.size} • SWIPE OR TAP BLADES",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MetallicSilver,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                BladeArrowButton(
-                    isLeft = false,
-                    enabled = safeIndex < items.lastIndex,
-                    accent = activeStyle.accentColor,
-                    contentDescription = "Next Blade",
-                    onClick = { if (safeIndex < items.lastIndex) onSelectIndex(safeIndex + 1) },
-                    modifier = Modifier.testTag("${testTagPrefix}_blade_next"),
-                )
             }
         }
     }
@@ -310,12 +398,13 @@ fun <T> EarthPrimeBladesContainer(
 @Composable
 private fun ActiveXboxBladeFrame(
     style: EarthPrimeBladeStyle,
+    compactChrome: Boolean,
     testTagName: String,
     modifier: Modifier = Modifier,
     animatedBackdrop: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
             .clip(shape)
@@ -329,7 +418,7 @@ private fun ActiveXboxBladeFrame(
                 ),
             )
             .border(
-                width = 1.8.dp,
+                width = 1.6.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         style.accentColor,
@@ -341,7 +430,7 @@ private fun ActiveXboxBladeFrame(
             )
             .testTag(testTagName),
     ) {
-        // Optional Full-Bleed Animated Blade Backdrop (e.g. Ranger + Tower themed parallax diorama)
+        // Optional Full-Bleed Animated Blade Backdrop
         animatedBackdrop?.invoke(this)
 
         // Xbox 360 Glossy Top Metallic Arch & Subtle Curved Side Bezel Sheen
@@ -349,8 +438,7 @@ private fun ActiveXboxBladeFrame(
             val w = size.width
             val h = size.height
 
-            // Glossy header arc band (iconic Xbox 360 curved top sheen)
-            val topArchHeight = (h * 0.14f).coerceIn(42f, 76f)
+            val topArchHeight = (h * (if (compactChrome) 0.10f else 0.12f)).coerceIn(30f, 58f)
             val archPath = Path().apply {
                 moveTo(0f, 0f)
                 lineTo(w, 0f)
@@ -362,15 +450,14 @@ private fun ActiveXboxBladeFrame(
                 path = archPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        style.accentColor.copy(alpha = 0.44f),
-                        style.accentColor.copy(alpha = 0.14f),
+                        style.accentColor.copy(alpha = 0.42f),
+                        style.accentColor.copy(alpha = 0.12f),
                         Color.Transparent,
                     ),
                     startY = 0f,
                     endY = topArchHeight * 1.15f,
                 ),
             )
-            // Specular highlight curve underneath the header arch
             val archLine = Path().apply {
                 moveTo(0f, topArchHeight * 0.72f)
                 quadraticTo(w * 0.5f, topArchHeight * 1.16f, w, topArchHeight * 0.72f)
@@ -378,11 +465,10 @@ private fun ActiveXboxBladeFrame(
             drawPath(
                 path = archLine,
                 color = Color.White.copy(alpha = 0.22f),
-                style = Stroke(width = 1.6f),
+                style = Stroke(width = 1.4f),
             )
 
-            // Left & right inward curved metallic blade contours
-            val curveInset = 8f
+            val curveInset = 7f
             val leftEdge = Path().apply {
                 moveTo(0f, 0f)
                 quadraticTo(curveInset, h * 0.5f, 0f, h)
@@ -394,19 +480,18 @@ private fun ActiveXboxBladeFrame(
             drawPath(
                 path = leftEdge,
                 color = MetallicChrome.copy(alpha = 0.35f),
-                style = Stroke(width = 2.2f),
+                style = Stroke(width = 2.0f),
             )
             drawPath(
                 path = rightEdge,
                 color = MetallicChrome.copy(alpha = 0.35f),
-                style = Stroke(width = 2.2f),
+                style = Stroke(width = 2.0f),
             )
 
-            // Ambient radial glow behind the center of the blade
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        style.accentColor.copy(alpha = 0.15f),
+                        style.accentColor.copy(alpha = 0.14f),
                         Color.Transparent,
                     ),
                     center = Offset(w * 0.5f, h * 0.38f),
@@ -420,10 +505,13 @@ private fun ActiveXboxBladeFrame(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(
+                    horizontal = if (compactChrome) 7.dp else 9.dp,
+                    vertical = if (compactChrome) 5.dp else 6.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (compactChrome) 4.dp else 5.dp),
         ) {
-            // Blade Metallic Header Strip
+            // Slim Blade Metallic Header Strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -432,42 +520,44 @@ private fun ActiveXboxBladeFrame(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(4.dp)
-                            .height(18.dp)
+                            .width(3.5.dp)
+                            .height(if (compactChrome) 13.dp else 15.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(style.accentColor),
                     )
                     Text(
                         text = style.headerTitle.uppercase(),
                         fontFamily = PixelifySansFamily,
-                        fontSize = 13.sp,
+                        fontSize = if (compactChrome) 11.5.sp else 12.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Surface(
-                    color = ObsidianVoid.copy(alpha = 0.80f),
-                    border = BorderStroke(1.dp, style.accentColor.copy(alpha = 0.85f)),
-                    shape = RoundedCornerShape(6.dp),
-                ) {
-                    Text(
-                        text = style.headerBadge,
-                        fontSize = 8.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = style.accentColor,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                if (style.headerBadge.isNotBlank()) {
+                    Surface(
+                        color = ObsidianVoid.copy(alpha = 0.80f),
+                        border = BorderStroke(1.dp, style.accentColor.copy(alpha = 0.85f)),
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            text = style.headerBadge,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = style.accentColor,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                        )
+                    }
                 }
             }
 
-            // Single-Page Non-Scrolling Content Slot
+            // Content Slot
             content(
                 Modifier
                     .fillMaxWidth()
@@ -610,30 +700,39 @@ private fun BladeArrowButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        color = if (enabled) ObsidianVoid else ObsidianVoid.copy(alpha = 0.45f),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) accent.copy(alpha = 0.85f) else MetallicChrome.copy(alpha = 0.25f),
-        ),
-        shape = RoundedCornerShape(9.dp),
+    Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .width(56.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = if (isLeft) {
-                    Icons.AutoMirrored.Filled.KeyboardArrowLeft
-                } else {
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight
-                },
-                contentDescription = contentDescription,
-                tint = if (enabled) accent else MetallicSilver.copy(alpha = 0.35f),
-                modifier = Modifier.size(24.dp),
+            .size(width = 48.dp, height = 48.dp)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = contentDescription,
+                onClick = onClick,
             )
+            .padding(horizontal = 3.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            color = if (enabled) ObsidianVoid else ObsidianVoid.copy(alpha = 0.45f),
+            border = BorderStroke(
+                1.dp,
+                if (enabled) accent.copy(alpha = 0.85f) else MetallicChrome.copy(alpha = 0.25f),
+            ),
+            shape = RoundedCornerShape(7.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (isLeft) {
+                        Icons.AutoMirrored.Filled.KeyboardArrowLeft
+                    } else {
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight
+                    },
+                    contentDescription = contentDescription,
+                    tint = if (enabled) accent else MetallicSilver.copy(alpha = 0.35f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -648,7 +747,7 @@ private fun Modifier.verticalLayoutMeasure(): Modifier = layout { measurable, co
             minWidth = 0,
             maxWidth = constraints.maxHeight.coerceAtMost(240),
             minHeight = 0,
-            maxHeight = constraints.maxWidth.coerceAtLeast(24),
+            maxHeight = constraints.maxWidth.coerceAtLeast(18),
         ),
     )
     layout(placeable.height, placeable.width) {

@@ -66,6 +66,7 @@ enum class Hd2dHelmetStyle {
     ASTRO_PINK,
     LOST_GALAXY_GREEN,
     LOST_GALAXY_PHOENIX,
+    TITANIUM_VISOR,
 }
 
 enum class Hd2dChestStyle {
@@ -147,6 +148,7 @@ enum class Hd2dWeaponStyle {
     SATELLITE_STUNNER,
     QUASAR_SABER,
     PHOENIX_QUASAR_SABER,
+    TITANIUM_LASER,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -199,6 +201,7 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.CRIMSON_BLASTER,
     Hd2dWeaponStyle.STAR_SLINGER,
     Hd2dWeaponStyle.SATELLITE_STUNNER,
+    Hd2dWeaponStyle.TITANIUM_LASER,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
@@ -986,6 +989,20 @@ object Hd2dRangerRegistry {
                 bloomAccent = Color(0xFFF97316),
             ),
         ),
+        "ranger_titanium" to Hd2dRangerVisualSpec(
+            rangerId = "ranger_titanium",
+            helmetStyle = Hd2dHelmetStyle.TITANIUM_VISOR,
+            chestStyle = Hd2dChestStyle.SOLARIS_PLATE,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.TITANIUM_LASER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF94A3B8),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF0A101A),
+                weaponGlow = CyberCyan,
+                bloomAccent = MorphinGold,
+            ),
+        ),
     )
 
     /**
@@ -1075,6 +1092,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.DINO_CHEVRON,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.QUASAR_SABER,
+                )
+                RangerSeason.LIGHTSPEED_RESCUE -> Quad(
+                    Hd2dHelmetStyle.TITANIUM_VISOR,
+                    Hd2dChestStyle.SOLARIS_PLATE,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.TITANIUM_LASER,
                 )
             }
 

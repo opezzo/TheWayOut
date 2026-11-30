@@ -1347,6 +1347,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.ZEO_SOVEREIGN,
         GridPowerVfxStyle.AURIC_CONQUEROR_SLASH,
         GridPowerVfxStyle.STAR_SLINGER_ORBIT,
+        GridPowerVfxStyle.TITANIUM_SOLAR_LASER,
         -> VfxElementType.LIGHT
 
         GridPowerVfxStyle.ABYSSAL_MIRAGE,

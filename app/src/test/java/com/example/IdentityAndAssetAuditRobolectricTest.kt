@@ -52,8 +52,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(48, GameCatalog.rangers.size)
-        assertEquals(48, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(49, GameCatalog.rangers.size)
+        assertEquals(49, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test
@@ -216,7 +216,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(41, locked.size)
+        assertEquals(42, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -566,9 +566,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 41 Locked Base Rangers + 41 Weapons
+        // 42 Locked Base Rangers + 42 Weapons
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(41, baseSpecs.size)
+        assertEquals(42, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -644,8 +644,10 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_stratoforce_megazord:megazord",
             "zord_stratoforce_megazord:beast",
             "zord_stratoforce_megazord:aircraft",
+            "zord_max_solarzord:vehicle",
+            "zord_max_solarzord:warrior",
         )
-        assertEquals(31, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(33, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -725,9 +727,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // All 41 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
+        // All 42 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(41, baseSpecs.size)
+        assertEquals(42, baseSpecs.size)
         baseSpecs.forEach { spec ->
             val bustRes = spec.helmetBustDrawableRes
             assertNotNull("Approved Ranger ${spec.rangerId} must have helmetBustDrawableRes", bustRes)
