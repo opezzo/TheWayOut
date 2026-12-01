@@ -359,14 +359,15 @@ fun CombatStageCanvas(
         )
 
         // Helper mapping 3x2 grid slots (0..2 Frontline, 3..5 Backline) to well-spaced stage anchors
-        // keeping the top sky clear for the docked telemetry bar and the bottom clear for floor pads.
+        // repositioned downward to make full use of the space freed by the thinner move interface
+        // and keep the top sky & popup banners completely clear of sprites.
         fun slotAnchor(slot: Int, isAllySide: Boolean): Offset {
             val isFront = TacticalGridEngine.isFrontSlot(slot)
             val lane = TacticalGridEngine.laneRow(slot)
             val yFrac = when (lane) {
-                0 -> 0.31f
-                1 -> 0.56f
-                else -> 0.81f
+                0 -> 0.40f
+                1 -> 0.62f
+                else -> 0.84f
             }
             // Stagger backline & frontline slightly per lane so sprites never eclipse one another
             val laneStagger = when (lane) {
@@ -387,12 +388,12 @@ fun CombatStageCanvas(
             state.allies.mapIndexed { idx, unit ->
                 if (state.inZordPhase || unit.isZord) {
                     if (state.allies.size <= 1) {
-                        Offset(stageWidthPx * 0.26f, stageHeightPx * 0.60f)
+                        Offset(stageWidthPx * 0.26f, stageHeightPx * 0.65f)
                     } else {
                         when (idx) {
-                            0 -> Offset(stageWidthPx * 0.29f, stageHeightPx * 0.57f)
-                            1 -> Offset(stageWidthPx * 0.15f, stageHeightPx * 0.39f)
-                            else -> Offset(stageWidthPx * 0.16f, stageHeightPx * 0.78f)
+                            0 -> Offset(stageWidthPx * 0.29f, stageHeightPx * 0.62f)
+                            1 -> Offset(stageWidthPx * 0.15f, stageHeightPx * 0.45f)
+                            else -> Offset(stageWidthPx * 0.16f, stageHeightPx * 0.81f)
                         }
                     }
                 } else {
@@ -404,7 +405,7 @@ fun CombatStageCanvas(
         val enemyBasePositions = remember(state.enemies.map { Triple(it.id, it.gridSlot, it.isGiant) }, state.inZordPhase, stageWidthPx, stageHeightPx) {
             state.enemies.map { enemy ->
                 if (state.inZordPhase || enemy.isGiant) {
-                    Offset(stageWidthPx * 0.74f, stageHeightPx * 0.58f)
+                    Offset(stageWidthPx * 0.74f, stageHeightPx * 0.63f)
                 } else {
                     slotAnchor(enemy.gridSlot.coerceIn(0, 5), isAllySide = false)
                 }
@@ -414,12 +415,12 @@ fun CombatStageCanvas(
         val envObjAnchors = remember(state.dungeonEnvObjects.map { it.id to it.slotPosition }, stageWidthPx, stageHeightPx) {
             state.dungeonEnvObjects.associate { obj ->
                 val anchor = when (obj.slotPosition.uppercase()) {
-                    "OVERHEAD_RIGHT" -> Offset(stageWidthPx * 0.74f, stageHeightPx * 0.25f)
-                    "OVERHEAD_LEFT" -> Offset(stageWidthPx * 0.28f, stageHeightPx * 0.25f)
-                    "WALL_MID" -> Offset(stageWidthPx * 0.54f, stageHeightPx * 0.43f)
-                    "FLOOR_SWITCH" -> Offset(stageWidthPx * 0.50f, stageHeightPx * 0.72f)
-                    "THRONE_CONDUIT" -> Offset(stageWidthPx * 0.53f, stageHeightPx * 0.54f)
-                    else -> Offset(stageWidthPx * 0.52f, stageHeightPx * 0.46f)
+                    "OVERHEAD_RIGHT" -> Offset(stageWidthPx * 0.74f, stageHeightPx * 0.30f)
+                    "OVERHEAD_LEFT" -> Offset(stageWidthPx * 0.28f, stageHeightPx * 0.30f)
+                    "WALL_MID" -> Offset(stageWidthPx * 0.54f, stageHeightPx * 0.48f)
+                    "FLOOR_SWITCH" -> Offset(stageWidthPx * 0.50f, stageHeightPx * 0.76f)
+                    "THRONE_CONDUIT" -> Offset(stageWidthPx * 0.53f, stageHeightPx * 0.59f)
+                    else -> Offset(stageWidthPx * 0.52f, stageHeightPx * 0.51f)
                 }
                 obj.id to anchor
             }
@@ -519,7 +520,7 @@ fun CombatStageCanvas(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val horizonY = h * 0.24f
+            val horizonY = h * 0.29f
 
             // Atmospheric 1990s Arcade Morphin Grid horizon & floor perspective lines
             val horizonColor = when {
@@ -1834,13 +1835,20 @@ private fun TacticalStageSkyTelemetryBar(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        ally.statuses.take(2).forEach { st ->
+                        ally.statuses.take(4).forEach { st ->
                             StatusEffectIconBadge(
                                 type = st.type,
                                 turnsRemaining = st.turnsRemaining,
                                 stacks = st.stacks,
                                 compact = true,
                                 onClick = { onInspectStatus(st) },
+                                modifier = Modifier.testTag(
+                                    if (inZordPhase || ally.isZord) {
+                                        "zord_status_chip_${st.type.name.lowercase()}"
+                                    } else {
+                                        "ranger_status_chip_${st.type.name.lowercase()}"
+                                    },
+                                ),
                             )
                         }
                         if (ally.barrierShieldHp > 0) {
@@ -1945,13 +1953,14 @@ private fun TacticalStageSkyTelemetryBar(
                                 color = CyberCyan,
                             )
                         }
-                        enemy.statuses.take(2).forEach { st ->
+                        enemy.statuses.take(4).forEach { st ->
                             StatusEffectIconBadge(
                                 type = st.type,
                                 turnsRemaining = st.turnsRemaining,
                                 stacks = st.stacks,
                                 compact = true,
                                 onClick = { onInspectStatus(st) },
+                                modifier = Modifier.testTag("enemy_status_chip_${st.type.name.lowercase()}"),
                             )
                         }
                         if (matchupIndicator != null) {

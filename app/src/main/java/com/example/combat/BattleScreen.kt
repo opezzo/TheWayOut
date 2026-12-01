@@ -821,44 +821,6 @@ fun RangerCommandDeck(
                 }
             }
 
-            if (state.activePassives.isNotEmpty() || activeUnit?.statuses?.isNotEmpty() == true) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    state.activePassives.take(3).forEach { passive ->
-                        Surface(
-                            color = passive.accentColor.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, passive.accentColor.copy(alpha = 0.65f)),
-                            shape = RoundedCornerShape(999.dp),
-                        ) {
-                            Text(
-                                text = passive.title,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = passive.accentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    activeUnit?.statuses.orEmpty().forEach { status ->
-                        StatusEffectIconBadge(
-                            type = status.type,
-                            turnsRemaining = status.turnsRemaining,
-                            stacks = status.stacks,
-                            compact = true,
-                            onClick = { inspectedStatus = status },
-                            modifier = Modifier.testTag("ranger_status_chip_${status.type.name.lowercase()}"),
-                        )
-                    }
-                }
-            }
-
             if (onToggleMoveTrayCollapsed != null) {
                 Surface(
                     onClick = onToggleMoveTrayCollapsed,
@@ -1081,7 +1043,7 @@ fun RangerCommandDeck(
                                 )
                             },
                             modifier = Modifier
-                                .weight(1.08f)
+                                .weight(1f)
                                 .testTag("attack_special_button"),
                         )
 
@@ -1117,7 +1079,7 @@ fun RangerCommandDeck(
                                 }
                             },
                             modifier = Modifier
-                                .weight(0.92f)
+                                .weight(1f)
                                 .testTag("weapon_ability_button"),
                         )
                     }
@@ -1508,29 +1470,6 @@ fun ZordCommandDeck(
                 )
             }
 
-            // Active Zord & Target Boss Status Chips (tappable -> StatusInspectorDialog)
-            val combinedStatuses = activeZord?.statuses.orEmpty()
-            if (combinedStatuses.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    combinedStatuses.forEach { st ->
-                        StatusEffectIconBadge(
-                            type = st.type,
-                            turnsRemaining = st.turnsRemaining,
-                            stacks = st.stacks,
-                            compact = true,
-                            onClick = { inspectedStatus = st },
-                            modifier = Modifier.testTag("zord_status_chip_${st.type.name.lowercase()}"),
-                        )
-                    }
-                }
-            }
-
             // 3. Battle-Only Component Condition Strip (100% Ephemeral, Zero Persistent Repairs, tap to inspect)
             val comps = activeZord?.battleComponents.orEmpty()
             if (comps.isNotEmpty()) {
@@ -1642,7 +1581,7 @@ fun ZordCommandDeck(
                 )
             }
 
-            // 4c. Multi-Zord Squadron Selector, Team Bonus & Zord Fusion Meter (<= 3 Components)
+            // 4c. Multi-Zord Squadron Selector & Zord Fusion Meter (<= 3 Components)
             if (state.isMultiZordBattle || state.allies.size > 1 || state.fusedCombinationId != null) {
                 val availableFusion = remember(state.allies, state.fusedCombinationId) {
                     if (state.fusedCombinationId != null) null
@@ -1719,49 +1658,37 @@ fun ZordCommandDeck(
                             }
                         }
 
-                        // Team Bonus + Multi-Zord Combination Attack Row
-                        if (!state.multiZordTeamBonusSummary.isNullOrBlank() || state.multiZordComboDef != null) {
+                        // Multi-Zord Combination Attack Row (without team synergy/partnership display)
+                        if (state.multiZordComboDef != null) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = state.multiZordTeamBonusSummary ?: "MULTI-ZORD SQUADRON ACTIVE",
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DragonEmerald,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                state.multiZordComboDef?.let { mzCombo ->
-                                    val canCombo = canAct &&
-                                        (state.allies.count { it.isAlive } >= 2 || state.fusedCombinationId != null) &&
-                                        charge >= 25
-                                    Surface(
-                                        onClick = onPerformMultiZordCombo,
-                                        enabled = canCombo,
-                                        color = if (canCombo) MorphinGold else SteelSurface,
-                                        border = BorderStroke(1.dp, if (canCombo) MorphinGold else BorderSteel),
-                                        shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier
-                                            .padding(start = 6.dp)
-                                            .heightIn(min = 34.dp)
-                                            .testTag("multi_zord_combo_button"),
+                                val canCombo = canAct &&
+                                    (state.allies.count { it.isAlive } >= 2 || state.fusedCombinationId != null) &&
+                                    charge >= 25
+                                Surface(
+                                    onClick = onPerformMultiZordCombo,
+                                    enabled = canCombo,
+                                    color = if (canCombo) MorphinGold else SteelSurface,
+                                    border = BorderStroke(1.dp, if (canCombo) MorphinGold else BorderSteel),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 34.dp)
+                                        .testTag("multi_zord_combo_button"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     ) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        ) {
-                                            Text(
-                                                text = "COMBO (25 EN)",
-                                                fontSize = 8.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (canCombo) ObsidianVoid else TextMuted,
-                                                maxLines = 1,
-                                            )
-                                        }
+                                        Text(
+                                            text = "COMBO (25 EN)",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (canCombo) ObsidianVoid else TextMuted,
+                                            maxLines = 1,
+                                        )
                                     }
                                 }
                             }
@@ -2040,8 +1967,6 @@ private fun ZordMoveActionCard(
     val hintText = when {
         move.shieldPercent > 0f -> "SHIELD+FIX"
         move.role == ZordMoveSlotRole.FINISHER -> "FINISHER ${move.multiplier}x"
-        move.inflictsBurn -> "BURN • ${move.multiplier}x"
-        move.breaksGuard -> "BREAK • ${move.multiplier}x"
         else -> "${move.role.label.uppercase()} • ${move.multiplier}x"
     }
 
@@ -2052,10 +1977,10 @@ private fun ZordMoveActionCard(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) move.classification.accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .heightIn(min = 84.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2067,60 +1992,68 @@ private fun ZordMoveActionCard(
                 onLongClick = onInspect,
             ),
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+                .fillMaxSize()
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                ZordMoveClassBadge(
-                    classification = move.classification,
-                    compact = true,
-                    enabled = enabled,
-                )
-                Text(
-                    text = costBadge,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (enabled) accentColor else TextMuted,
-                    maxLines = 1,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            Text(
-                text = move.name,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = 10.5.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            RetroAbilityIconBadge(
+                abilityName = move.name,
+                enabled = enabled,
+                accentOverride = move.classification.accentColor,
+                badgeSize = 24.dp,
+                iconSize = 14.dp,
             )
-
-            Spacer(modifier = Modifier.height(3.dp))
-
-            Surface(
-                color = if (enabled) accentColor.copy(alpha = 0.16f) else ObsidianVoid.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(999.dp),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
-                Text(
-                    text = hintText,
-                    fontSize = 7.8.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (enabled) CyberCyan else TextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = move.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ZordMoveClassBadge(
+                        classification = move.classification,
+                        compact = true,
+                        enabled = enabled,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = hintText,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (enabled) CyberCyan else TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = costBadge,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (enabled) accentColor else TextMuted,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -2137,7 +2070,6 @@ private fun rangerMoveTacticalHint(move: RangerMoveDef, isUnlocked: Boolean): St
         add("$styleLabel • ${move.range.shortLabel}")
         if (move.hitCount > 1) add("${move.hitCount}x HIT")
         if (move.healTeamPercent > 0f) add("HEAL")
-        move.statusEffect?.let { add(it.shortCode) }
     }
     return parts.take(3).joinToString(" • ")
 }
@@ -2147,7 +2079,6 @@ private fun rangerSkillTacticalHint(skill: RangerSkill?): String {
     val parts = buildList {
         if (skill.isAoe) add("ALL FOES")
         if (skill.healTeamPercent > 0f) add("HEAL")
-        skill.statusEffect?.let { add(it.shortCode) }
         if (isEmpty()) {
             add("${skill.multiplier}x DMG")
         }
@@ -2177,10 +2108,10 @@ private fun SupportMoveActionBar(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2195,16 +2126,16 @@ private fun SupportMoveActionBar(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             RetroAbilityIconBadge(
                 abilityName = move.name,
                 enabled = enabled,
                 accentOverride = accentColor,
-                badgeSize = 26.dp,
-                iconSize = 15.dp,
+                badgeSize = 24.dp,
+                iconSize = 14.dp,
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -2218,7 +2149,7 @@ private fun SupportMoveActionBar(
                     Text(
                         text = "SUPPORT: ${move.name}",
                         style = MaterialTheme.typography.labelMedium,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -2226,7 +2157,7 @@ private fun SupportMoveActionBar(
                     )
                     Text(
                         text = "R$moveRank",
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MorphinGold,
                         modifier = Modifier.padding(start = 6.dp),
@@ -2238,21 +2169,17 @@ private fun SupportMoveActionBar(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (teamSynergyLive) {
-                            "$tacticalHint • $teamBadgeCode AFFIX ACTIVE!"
-                        } else {
-                            tacticalHint
-                        },
-                        fontSize = 8.5.sp,
+                        text = tacticalHint,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (teamSynergyLive) MorphinGold else if (enabled) CyberCyan else TextMuted,
+                        color = if (enabled) CyberCyan else TextMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         text = costBadge,
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (enabled) accentColor else TextMuted,
                         maxLines = 1,
@@ -2284,10 +2211,10 @@ private fun TacticalMoveActionButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(58.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2302,7 +2229,7 @@ private fun TacticalMoveActionButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
@@ -2310,12 +2237,12 @@ private fun TacticalMoveActionButton(
                 abilityName = move.name,
                 enabled = enabled,
                 accentOverride = accentColor,
-                badgeSize = 26.dp,
-                iconSize = 15.dp,
+                badgeSize = 24.dp,
+                iconSize = 14.dp,
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2325,7 +2252,7 @@ private fun TacticalMoveActionButton(
                     Text(
                         text = move.name,
                         style = MaterialTheme.typography.labelMedium,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -2334,7 +2261,7 @@ private fun TacticalMoveActionButton(
                     if (moveRank > 1) {
                         Text(
                             text = "R$moveRank",
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,
                             modifier = Modifier.padding(start = 4.dp),
@@ -2348,7 +2275,7 @@ private fun TacticalMoveActionButton(
                 ) {
                     Text(
                         text = tacticalHint,
-                        fontSize = 8.5.sp,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (enabled) CyberCyan else TextMuted,
                         maxLines = 1,
@@ -2357,7 +2284,7 @@ private fun TacticalMoveActionButton(
                     )
                     Text(
                         text = costBadge,
-                        fontSize = 9.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (enabled) accentColor else TextMuted,
                         maxLines = 1,
@@ -2371,12 +2298,7 @@ private fun TacticalMoveActionButton(
 
 private fun zordSkillTacticalHint(skill: ZordSkill?): String {
     if (skill == null) return "MECHA"
-    return when {
-        skill.breaksGuard && skill.inflictsBurn -> "BREAK • BURN"
-        skill.breaksGuard -> "GUARD BREAK"
-        skill.inflictsBurn -> "BURN • ${skill.multiplier}x"
-        else -> "${skill.multiplier}x DMG"
-    }
+    return "${skill.multiplier}x DMG"
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2398,10 +2320,10 @@ private fun SkillActionButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(84.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2413,57 +2335,56 @@ private fun SkillActionButton(
                 onLongClick = onInspect,
             ),
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                RetroAbilityIconBadge(
-                    abilityName = title,
-                    enabled = enabled,
-                    accentOverride = accentColor,
-                    badgeSize = 24.dp,
-                    iconSize = 14.dp,
-                )
-                Text(
-                    text = costBadge,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (enabled) accentColor else TextSecondary.copy(alpha = 0.5f),
-                    maxLines = 1,
-                )
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                fontSize = 11.sp,
-                lineHeight = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+            RetroAbilityIconBadge(
+                abilityName = title,
+                enabled = enabled,
+                accentOverride = accentColor,
+                badgeSize = 24.dp,
+                iconSize = 14.dp,
             )
-
-            Surface(
-                color = if (enabled) accentColor.copy(alpha = 0.16f) else ObsidianVoid.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(999.dp),
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
-                    text = tacticalHint,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (enabled) CyberCyan else TextMuted,
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontSize = 10.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tacticalHint,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (enabled) CyberCyan else TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = costBadge,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (enabled) accentColor else TextSecondary.copy(alpha = 0.5f),
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
         }
     }
@@ -2489,10 +2410,10 @@ private fun WeaponAbilityActionButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
-            .height(58.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .height(50.dp)
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2507,28 +2428,28 @@ private fun WeaponAbilityActionButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Surface(
                 color = if (enabled) accentColor.copy(alpha = 0.22f) else ObsidianVoid.copy(alpha = 0.5f),
                 border = BorderStroke(1.dp, if (enabled) accentColor else BorderSteel),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.size(26.dp),
+                shape = RoundedCornerShape(7.dp),
+                modifier = Modifier.size(24.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (locked) Icons.Filled.Lock else Icons.Filled.FlashOn,
                         contentDescription = abilityName,
                         tint = if (enabled) accentColor else TextMuted,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
                     text = abilityName,
