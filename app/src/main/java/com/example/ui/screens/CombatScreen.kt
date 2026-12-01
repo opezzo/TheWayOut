@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.combat.AbilityFrameAnimationPlaceholder
 import com.example.combat.BattleMode
 import com.example.combat.BattleResultOverlay
@@ -74,6 +76,7 @@ import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RangerCrimson
 import com.example.ui.theme.SteelSurface
 import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.CombatViewModel
 import com.example.viewmodel.GameDashboardData
 import kotlinx.coroutines.delay
@@ -139,6 +142,7 @@ fun ActiveCombatScreen(
     turnQueue: List<TurnQueueEntry>,
     onSelectEnemy: (Int) -> Unit,
     onSelectAlly: (Int) -> Unit = {},
+    onSelectEnvObject: (String) -> Unit = {},
     onRangerAttack: (AttackCategory) -> Unit,
     onRangerMove: (Int) -> Unit = { idx ->
         when (idx) {
@@ -169,6 +173,7 @@ fun ActiveCombatScreen(
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
+    onOpenDungeonMap: (() -> Unit)? = null,
     onNextTowerFloor: (() -> Unit)? = null,
     isAdvancingTowerFloor: Boolean = false,
     towerAdvanceError: String? = null,
@@ -176,10 +181,12 @@ fun ActiveCombatScreen(
 ) {
     BackHandler { onExitBattle() }
 
+    val isGridDungeon = state.mode == BattleMode.GRID_DUNGEON
     val totalTurnMs = remember(turnDurationSeconds) { turnDurationSeconds.coerceAtLeast(3) * 1000L }
     var remainingTurnMs by remember { mutableLongStateOf(totalTurnMs) }
     var isMoveInfoOpen by remember { mutableStateOf(false) }
     var isIntelMenuOpen by remember { mutableStateOf(false) }
+    var isMoveTrayCollapsed by remember(state.mode) { mutableStateOf(false) }
     val isInfoOrIntelOpen = isMoveInfoOpen || isIntelMenuOpen
 
     LaunchedEffect(state.turnNumber, state.activeAllyIndex, state.inZordPhase, state.isPlayerTurn) {
@@ -187,7 +194,12 @@ fun ActiveCombatScreen(
         isMoveInfoOpen = false
     }
 
-    val isTimerTicking = state.isPlayerTurn && !state.isAnimating && !state.autoBattle && state.result == null && !isInfoOrIntelOpen
+    val isTimerTicking = state.isPlayerTurn &&
+        !state.isAnimating &&
+        !state.autoBattle &&
+        state.result == null &&
+        !isInfoOrIntelOpen &&
+        !isGridDungeon
     LaunchedEffect(
         isTimerTicking,
         state.turnNumber,
@@ -364,6 +376,11 @@ fun ActiveCombatScreen(
                     }
                     val headerSubtitle = when {
                         state.isExpertHiddenZordPhase -> "HIDDEN ZORD BOSS • SERPENTERA ECLIPSE"
+                        state.mode == BattleMode.GRID_DUNGEON -> {
+                            val coordPart = state.dungeonRoomCoord.ifBlank { "SECTOR" }
+                            val envPart = if (state.dungeonEnvObjects.any { it.isTargetable }) " • TAP FOE OR PROP" else " • TACTICAL ROOM"
+                            "SECTOR ${state.dungeonFloorNumber} • [$coordPart]$envPart"
+                        }
                         state.mode == BattleMode.BATTLE_TOWER -> {
                             val modText = if (state.activeModifierIds.isNotEmpty()) "${state.activeModifierIds.size}/3 MODS • " else ""
                             "TOWER FL ${state.towerFloor} • $modText${if (state.inZordPhase) "MEGAZORD" else "TAP TARGET"}"
@@ -381,12 +398,44 @@ fun ActiveCombatScreen(
                     )
                 }
 
-                TurnCountdownHeaderTimer(
-                    remainingMs = remainingTurnMs,
-                    totalMs = totalTurnMs,
-                    isActive = isTimerTicking,
-                    statusOverride = timerOverride,
-                )
+                if (!isGridDungeon) {
+                    TurnCountdownHeaderTimer(
+                        remainingMs = remainingTurnMs,
+                        totalMs = totalTurnMs,
+                        isActive = isTimerTicking,
+                        statusOverride = timerOverride,
+                    )
+                } else if (onOpenDungeonMap != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = CyberCyan.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, CyberCyan),
+                        onClick = onOpenDungeonMap,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("battle_dungeon_map_button"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.GridOn,
+                                contentDescription = "Open Dungeon Map",
+                                tint = CyberCyan,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "MAP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -452,6 +501,7 @@ fun ActiveCombatScreen(
                             onSelectAlly(idx)
                         }
                     },
+                    onSelectEnvObject = onSelectEnvObject,
                     isHitStopped = impactState.isHitStopped,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -522,6 +572,65 @@ fun ActiveCombatScreen(
                 }
             }
 
+            // 3B. Grid Dungeon Room Mechanics / Environmental Targets Quick Selector
+            if (isGridDungeon && state.dungeonEnvObjects.isNotEmpty()) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dungeon_env_targets_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items(state.dungeonEnvObjects.size) { idx ->
+                        val obj = state.dungeonEnvObjects[idx]
+                        val isSelected = state.selectedEnvObjectId == obj.id && obj.isTargetable
+                        val statusTag = when {
+                            obj.isActivated -> "ACTIVE"
+                            obj.isDestroyed -> "DESTROYED"
+                            !obj.isUnlocked -> "SEALED"
+                            else -> "${obj.hp}/${obj.maxHp}"
+                        }
+                        val chipColor = when {
+                            isSelected -> MorphinGold
+                            obj.isActivated -> DragonEmerald
+                            obj.isDestroyed -> BorderSteel
+                            !obj.isUnlocked -> TextSecondary
+                            else -> CyberCyan
+                        }
+                        Surface(
+                            onClick = { if (obj.isTargetable) onSelectEnvObject(obj.id) },
+                            enabled = obj.isTargetable,
+                            color = if (isSelected) MorphinGold.copy(alpha = 0.22f) else SteelSurface,
+                            border = BorderStroke(if (isSelected) 1.6.dp else 1.dp, chipColor.copy(alpha = 0.85f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("dungeon_env_quick_chip_${obj.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = obj.name.uppercase(),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isSelected) MorphinGold else TextPrimary,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = "${obj.kind.label} • $statusTag",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = chipColor,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 4. Focused Tactical Command Dock (Integrated Active Portrait, EP, Combo, Moves & Ult)
             if (state.inZordPhase) {
                 ZordCommandDeck(
@@ -535,6 +644,10 @@ fun ActiveCombatScreen(
                     onTriggerZordFusion = onTriggerZordFusion,
                     onSeparateFusedZord = onSeparateFusedZord,
                     onPerformMultiZordCombo = onPerformMultiZordCombo,
+                    isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
+                    onToggleMoveTrayCollapsed = if (isGridDungeon) {
+                        { isMoveTrayCollapsed = !isMoveTrayCollapsed }
+                    } else null,
                 )
             } else {
                 RangerCommandDeck(
@@ -548,6 +661,10 @@ fun ActiveCombatScreen(
                     onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onIntelMenuOpenChanged = { isIntelMenuOpen = it },
+                    isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
+                    onToggleMoveTrayCollapsed = if (isGridDungeon) {
+                        { isMoveTrayCollapsed = !isMoveTrayCollapsed }
+                    } else null,
                 )
             }
         }

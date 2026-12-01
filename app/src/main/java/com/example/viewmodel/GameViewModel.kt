@@ -1614,10 +1614,28 @@ class GameViewModel(
                                 rewards = rewards,
                             )
                         }
+                        val unlockedWeeklyIds = buildList {
+                            if (cfg.bossId == "boss_machine_machina") {
+                                add(com.example.model.DungeonBoundItemCatalog.IMPERIAL_ROYAL_KEYCARD.id)
+                            }
+                            if (cfg.bossId == "boss_machine_king_mondo") {
+                                add(com.example.model.DungeonBoundItemCatalog.MONDO_VAULT_DECREE.id)
+                            }
+                        }
+                        val floorRoom = com.example.model.MachineMoonBaseFloorCatalog
+                            .getFloor(cfg.floorNumber)
+                            .rooms.values
+                            .find { it.id == cfg.roomId }
+                        val checkpointString = if (floorRoom?.isCheckpoint == true) {
+                            "${floorRoom.floorIndex}:${floorRoom.coordLabel}"
+                        } else null
                         repository.saveGridDungeonExploration(
                             profile = data.profile,
                             exploredRoomIds = listOf(cfg.roomId),
                             solvedPuzzleIds = emptyList(),
+                            weeklyClearedRoomIds = listOf(cfg.roomId),
+                            unlockedWeeklyItemIds = unlockedWeeklyIds,
+                            checkpointFloorCoord = checkpointString,
                         )
                         _statusBanner.value = if (cfg.bossId == "boss_machine_king_mondo") {
                             "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
@@ -1704,10 +1722,60 @@ class GameViewModel(
         }
     }
 
-    fun saveGridDungeonExploration(exploredRoomIds: List<String>, solvedPuzzleIds: List<String>) {
+    fun saveGridDungeonExploration(
+        exploredRoomIds: List<String>,
+        solvedPuzzleIds: List<String>,
+        weeklyClearedRoomIds: List<String> = emptyList(),
+        unlockedWeeklyItemIds: List<String> = emptyList(),
+        triggeredBossRoomIds: List<String> = emptyList(),
+        checkpointFloorCoord: String? = null,
+        clearCheckpoint: Boolean = false,
+    ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
-            repository.saveGridDungeonExploration(data.profile, exploredRoomIds, solvedPuzzleIds)
+            repository.saveGridDungeonExploration(
+                profile = data.profile,
+                exploredRoomIds = exploredRoomIds,
+                solvedPuzzleIds = solvedPuzzleIds,
+                weeklyClearedRoomIds = weeklyClearedRoomIds,
+                unlockedWeeklyItemIds = unlockedWeeklyItemIds,
+                triggeredBossRoomIds = triggeredBossRoomIds,
+                checkpointFloorCoord = checkpointFloorCoord,
+                clearCheckpoint = clearCheckpoint,
+            )
+        }
+    }
+
+    fun claimGridDungeonRoomReward(
+        roomId: String,
+        credits: Long,
+        powerCoins: Long,
+        morphinCrystals: Int,
+        zordShards: Map<String, Int> = emptyMap(),
+        bonusMaterials: Map<com.example.model.ZordMaterialId, Int> = emptyMap(),
+        weeklyItemId: String? = null,
+        onComplete: (String?) -> Unit = {},
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimGridDungeonRoomReward(
+                profile = data.profile,
+                roomId = roomId,
+                credits = credits,
+                powerCoins = powerCoins,
+                morphinCrystals = morphinCrystals,
+                zordShards = zordShards,
+                bonusMaterials = bonusMaterials,
+                weeklyItemId = weeklyItemId,
+            )
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(msg)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Room cache already claimed"
+                    onComplete(null)
+                }
         }
     }
 

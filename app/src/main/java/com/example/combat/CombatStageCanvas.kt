@@ -103,6 +103,7 @@ import com.example.ui.theme.ArcadeNeonCyan
 import com.example.ui.theme.ArcadeNeonGold
 import com.example.ui.theme.ArcadePanelDeep
 import com.example.ui.theme.ArcadePixelShapeSmall
+import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.DragonEmerald
@@ -127,6 +128,7 @@ fun CombatStageCanvas(
     modifier: Modifier = Modifier,
     isHitStopped: Boolean = false,
     onSelectAlly: (Int) -> Unit = {},
+    onSelectEnvObject: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
@@ -409,13 +411,38 @@ fun CombatStageCanvas(
             }
         }
 
-        // HD 32-Bit Pixel-Art Arcade Arena Background with distinct Ranger vs. Zord Battle framing
+        val envObjAnchors = remember(state.dungeonEnvObjects.map { it.id to it.slotPosition }, stageWidthPx, stageHeightPx) {
+            state.dungeonEnvObjects.associate { obj ->
+                val anchor = when (obj.slotPosition.uppercase()) {
+                    "OVERHEAD_RIGHT" -> Offset(stageWidthPx * 0.74f, stageHeightPx * 0.25f)
+                    "OVERHEAD_LEFT" -> Offset(stageWidthPx * 0.28f, stageHeightPx * 0.25f)
+                    "WALL_MID" -> Offset(stageWidthPx * 0.54f, stageHeightPx * 0.43f)
+                    "FLOOR_SWITCH" -> Offset(stageWidthPx * 0.50f, stageHeightPx * 0.72f)
+                    "THRONE_CONDUIT" -> Offset(stageWidthPx * 0.53f, stageHeightPx * 0.54f)
+                    else -> Offset(stageWidthPx * 0.52f, stageHeightPx * 0.46f)
+                }
+                obj.id to anchor
+            }
+        }
+
+        // HD 32-Bit Pixel-Art Arcade Arena Background with distinct Ranger vs. Zord / Grid Dungeon framing
         Image(
-            painter = painterResource(id = R.drawable.img_pixel_arena_cityscape),
-            contentDescription = "HD Pixel-Art Battle Arena",
+            painter = painterResource(id = state.customBackdropResId ?: R.drawable.img_pixel_arena_cityscape),
+            contentDescription = if (state.mode == BattleMode.GRID_DUNGEON) {
+                "Grid Dungeon Room Environment"
+            } else {
+                "HD Pixel-Art Battle Arena"
+            },
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
+        if (state.customBackdropTintHex != 0L) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(state.customBackdropTintHex)),
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -753,7 +780,7 @@ fun CombatStageCanvas(
                     } else if (state.protectedAlly?.id == unitId) {
                         protectedAllyAnchor
                     } else {
-                        null
+                        envObjAnchors[unitId]
                     }
                 }
             }
@@ -1152,6 +1179,158 @@ fun CombatStageCanvas(
                 }
             }
 
+            // Layer 2A: Grid Dungeon Interactive Environmental Objects (Ceiling Turrets, Breakable Panels, Tactical Switches)
+            if (state.dungeonEnvObjects.isNotEmpty()) {
+                state.dungeonEnvObjects.forEach { obj ->
+                    val pos = envObjAnchors[obj.id] ?: return@forEach
+                    val isSelectedObj = state.selectedEnvObjectId == obj.id && obj.isTargetable
+                    val isStruck = vfx != null && obj.id in vfx.targetIds && p in 0.18f..0.78f
+                    val jitterX = if (isStruck) sin(p * PI * 6f).toFloat() * 5f else 0f
+                    val center = Offset(pos.x + jitterX, pos.y)
+
+                    if (isSelectedObj) {
+                        drawTargetLockReticle(
+                            center = center,
+                            isGiant = false,
+                            pulsePhase = idlePulse,
+                            rotationAngle = reticleRotation,
+                            scale = baseSpriteScale * 0.78f,
+                        )
+                    }
+
+                    when (obj.kind) {
+                        com.example.model.DungeonEnvObjectKind.CEILING_TURRET -> {
+                            val boxW = 36f * baseSpriteScale
+                            val boxH = 22f * baseSpriteScale
+                            val bodyColor = if (obj.isDestroyed) Color(0xFF282E3A) else Color(0xFF475569)
+                            val accentColor = when {
+                                obj.isDestroyed -> Color(0xFF4B5563)
+                                isStruck -> Color.White
+                                else -> RangerCrimson
+                            }
+                            drawLine(
+                                color = Color(0xFF64748B).copy(alpha = if (obj.isDestroyed) 0.35f else 0.85f),
+                                start = Offset(center.x, 0f),
+                                end = Offset(center.x, center.y - boxH * 0.4f),
+                                strokeWidth = 3f * baseSpriteScale,
+                            )
+                            drawRect(
+                                color = bodyColor.copy(alpha = if (obj.isDestroyed) 0.45f else 0.96f),
+                                topLeft = Offset(center.x - boxW * 0.5f, center.y - boxH * 0.5f),
+                                size = Size(boxW, boxH),
+                            )
+                            drawRect(
+                                color = accentColor,
+                                topLeft = Offset(center.x - boxW * 0.5f, center.y - boxH * 0.5f),
+                                size = Size(boxW, boxH),
+                                style = Stroke(width = 2.2f),
+                            )
+                            if (!obj.isDestroyed) {
+                                drawCircle(
+                                    color = RangerCrimson.copy(alpha = 0.65f + idlePulse * 0.35f),
+                                    radius = 5.5f * baseSpriteScale,
+                                    center = Offset(center.x - boxW * 0.18f, center.y + 1f),
+                                )
+                                drawLine(
+                                    color = Color(0xFF94A3B8),
+                                    start = Offset(center.x - boxW * 0.35f, center.y + 3f),
+                                    end = Offset(center.x - boxW * 0.80f, center.y + 8f),
+                                    strokeWidth = 4f * baseSpriteScale,
+                                )
+                            }
+                        }
+                        com.example.model.DungeonEnvObjectKind.BREAKABLE_PANEL -> {
+                            val pw = 34f * baseSpriteScale
+                            val ph = 38f * baseSpriteScale
+                            val plateAlpha = if (obj.isDestroyed) 0.25f else 0.95f
+                            drawRect(
+                                color = Color(0xFF334155).copy(alpha = plateAlpha),
+                                topLeft = Offset(center.x - pw * 0.5f, center.y - ph * 0.5f),
+                                size = Size(pw, ph),
+                            )
+                            drawRect(
+                                color = (if (obj.isDestroyed) BorderSteel else MorphinGold).copy(alpha = plateAlpha),
+                                topLeft = Offset(center.x - pw * 0.5f, center.y - ph * 0.5f),
+                                size = Size(pw, ph),
+                                style = Stroke(width = 2.2f),
+                            )
+                            if (!obj.isDestroyed) {
+                                drawLine(
+                                    color = MorphinGold.copy(alpha = 0.72f),
+                                    start = Offset(center.x - pw * 0.36f, center.y - ph * 0.36f),
+                                    end = Offset(center.x + pw * 0.36f, center.y + ph * 0.36f),
+                                    strokeWidth = 2.2f,
+                                )
+                                if (obj.hpFraction < 0.75f) {
+                                    drawLine(
+                                        color = CyberCyan,
+                                        start = Offset(center.x + pw * 0.30f, center.y - ph * 0.32f),
+                                        end = Offset(center.x - pw * 0.24f, center.y + ph * 0.26f),
+                                        strokeWidth = 2f,
+                                    )
+                                }
+                            }
+                        }
+                        com.example.model.DungeonEnvObjectKind.ENV_SWITCH -> {
+                            val swR = 16f * baseSpriteScale
+                            val switchColor = when {
+                                obj.isActivated -> SuccessGreen
+                                !obj.isUnlocked -> Color(0xFF4B5563)
+                                else -> CyberCyan
+                            }
+                            drawCircle(
+                                color = ObsidianVoid.copy(alpha = 0.88f),
+                                radius = swR,
+                                center = center,
+                            )
+                            drawCircle(
+                                color = switchColor.copy(alpha = if (obj.isUnlocked && !obj.isActivated) 0.65f + idlePulse * 0.35f else 0.9f),
+                                radius = swR * 0.72f,
+                                center = center,
+                                style = Stroke(width = 2.6f),
+                            )
+                            drawCircle(
+                                color = switchColor.copy(alpha = if (obj.isActivated) 0.95f else if (obj.isUnlocked) 0.75f else 0.30f),
+                                radius = swR * 0.36f,
+                                center = center,
+                            )
+                        }
+                        com.example.model.DungeonEnvObjectKind.HAZARD_VENT -> {
+                            val vw = 30f * baseSpriteScale
+                            val vh = 20f * baseSpriteScale
+                            drawRect(
+                                color = Color(0xFF1F2937).copy(alpha = if (obj.isDestroyed) 0.35f else 0.92f),
+                                topLeft = Offset(center.x - vw * 0.5f, center.y - vh * 0.5f),
+                                size = Size(vw, vh),
+                            )
+                            drawRect(
+                                color = if (obj.isDestroyed) BorderSteel else RangerYellow,
+                                topLeft = Offset(center.x - vw * 0.5f, center.y - vh * 0.5f),
+                                size = Size(vw, vh),
+                                style = Stroke(width = 2f),
+                            )
+                        }
+                    }
+
+                    // Compact HP bar above destructible props
+                    if (!obj.isDestroyed && obj.kind != com.example.model.DungeonEnvObjectKind.ENV_SWITCH) {
+                        val barW = 36f * baseSpriteScale
+                        val barH = 4.5f * baseSpriteScale
+                        val barTop = center.y + 20f * baseSpriteScale
+                        drawRect(
+                            color = ObsidianVoid.copy(alpha = 0.88f),
+                            topLeft = Offset(center.x - barW * 0.5f, barTop),
+                            size = Size(barW, barH),
+                        )
+                        drawRect(
+                            color = if (obj.kind == com.example.model.DungeonEnvObjectKind.CEILING_TURRET) RangerCrimson else MorphinGold,
+                            topLeft = Offset(center.x - barW * 0.5f, barTop),
+                            size = Size(barW * obj.hpFraction, barH),
+                        )
+                    }
+                }
+            }
+
             // Layer 2B: Non-Color-Only Geometric Status Indicators (VFX 06) cleanly above sprites
             with(HdPixelVfxCanvasRenderer) {
                 state.allies.forEachIndexed { idx, unit ->
@@ -1240,6 +1419,31 @@ fun CombatStageCanvas(
                             onClick = { onSelectEnemy(idx) },
                         )
                         .testTag("stage_enemy_target_$idx"),
+                )
+            }
+        }
+
+        // Interactive Hitboxes for Grid Dungeon Environmental Objects (>=48.dp touch target)
+        val envTapSizeDp = 56.dp
+        val envTapBoxPx = with(density) { envTapSizeDp.toPx() }
+        state.dungeonEnvObjects.forEach { obj ->
+            val anchor = envObjAnchors[obj.id]
+            if (obj.isTargetable && anchor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(envTapSizeDp)
+                        .offset {
+                            IntOffset(
+                                x = (anchor.x - envTapBoxPx / 2f).roundToInt().coerceIn(0, (stageWidthPx - envTapBoxPx).roundToInt().coerceAtLeast(0)),
+                                y = (anchor.y - envTapBoxPx / 2f).roundToInt().coerceIn(0, (stageHeightPx - envTapBoxPx).roundToInt().coerceAtLeast(0)),
+                            )
+                        }
+                        .semantics { contentDescription = "Target ${obj.name}" }
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onSelectEnvObject(obj.id) },
+                        )
+                        .testTag("stage_env_target_${obj.id}"),
                 )
             }
         }
@@ -1392,6 +1596,7 @@ fun CombatStageCanvas(
                         .takeIf { it >= 0 }?.let { allyBasePositions[it] }
                     ?: state.protectedAlly?.takeIf { it.id == targetId }
                         ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
+                    ?: envObjAnchors[targetId]
                     ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
                 val hits = vfx.perHitDamages[targetId].orEmpty()
                 val isMultiHit = hits.size > 1
@@ -1437,6 +1642,7 @@ fun CombatStageCanvas(
                         .takeIf { it >= 0 }?.let { allyBasePositions[it] }
                     ?: state.protectedAlly?.takeIf { it.id == targetId }
                         ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
+                    ?: envObjAnchors[targetId]
                     ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
                 Surface(
                     color = ObsidianVoid.copy(alpha = 0.75f),

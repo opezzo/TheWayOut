@@ -37,6 +37,7 @@ enum class BattleMode {
     PVP,
     CLAN_RAID,
     BATTLE_TOWER,
+    GRID_DUNGEON,
 }
 
 sealed interface BattleLaunchConfig {
@@ -75,11 +76,38 @@ sealed interface BattleLaunchConfig {
         val dungeonId: String,
         val floorNumber: Int,
         val roomId: String,
+        val roomCoordLabel: String = "",
         val bossId: String? = null,
         val mission: MissionDef,
         val isFirstWeeklyClear: Boolean = false,
         val guaranteedRewardBundle: com.example.model.GridDungeonRewardBundle? = null,
+        @param:DrawableRes val backdropResId: Int = com.example.R.drawable.img_dungeon_moon_foundry,
+        val backdropTintHex: Long = 0x00000000L,
+        val envObjects: List<com.example.model.DungeonRoomEnvObjectDef> = emptyList(),
     ) : BattleLaunchConfig
+}
+
+data class DungeonBattleEnvObject(
+    val id: String,
+    val name: String,
+    val kind: com.example.model.DungeonEnvObjectKind,
+    val description: String,
+    val hp: Int,
+    val maxHp: Int,
+    val slotPosition: String,
+    val blockedSwitchId: String? = null,
+    val unlockedByPanelId: String? = null,
+    val isUnlocked: Boolean = true,
+    val isActivated: Boolean = false,
+    val effectSummary: String = "",
+) {
+    val isDestroyed: Boolean get() = hp <= 0
+    val isTargetable: Boolean
+        get() = when (kind) {
+            com.example.model.DungeonEnvObjectKind.ENV_SWITCH -> isUnlocked && !isActivated && !isDestroyed
+            else -> !isDestroyed
+        }
+    val hpFraction: Float get() = if (maxHp <= 0) 0f else (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
 }
 
 data class ActiveStatus(
@@ -443,4 +471,11 @@ data class BattleState(
     val multiZordTeamBonusSummary: String = "",
     val multiZordComboDef: com.example.model.MultiZordComboDef? = null,
     val campaignZordOptionEnabled: Boolean = false,
+    // === Grid Dungeon Extended Battlefield State ===
+    @param:DrawableRes val customBackdropResId: Int? = null,
+    val customBackdropTintHex: Long = 0L,
+    val dungeonEnvObjects: List<DungeonBattleEnvObject> = emptyList(),
+    val selectedEnvObjectId: String? = null,
+    val dungeonFloorNumber: Int = 0,
+    val dungeonRoomCoord: String = "",
 )

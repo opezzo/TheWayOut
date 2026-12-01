@@ -43,6 +43,8 @@ data class GridDungeonDef(
     val loreSummary: String,
     val aestheticSummary: String,
     val supportedMechanics: List<String>,
+    @param:androidx.annotation.DrawableRes val bladeBackdropResId: Int = R.drawable.img_dungeon_blade_machine_moon_base,
+    val bladeTagline: String = "",
 )
 
 object GridDungeonRegistry {
@@ -71,6 +73,8 @@ object GridDungeonRegistry {
                 "Imperial Monocle Frequency Sync",
                 "Sword of Damocles Dual-Phase Boss",
             ),
+            bladeBackdropResId = R.drawable.img_dungeon_blade_machine_moon_base,
+            bladeTagline = "6-SECTOR LUNAR FORTRESS • SUPER ZEO ZORD CRYSTALS & MACHINE WEAPONS",
         ),
 
         // 2. The Subcraft — Turbo Canon (Architectural Support Only)
@@ -95,6 +99,8 @@ object GridDungeonRegistry {
                 "Depth Charge Pressure Gates",
                 "Pirate Locker Key Decryption",
             ),
+            bladeBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
+            bladeTagline = "DEEP OCEAN SUBMERSIBLE • TURBO CANON SECTOR (COMING SOON)",
         ),
 
         // 3. The Dark Fortress — In Space Canon (Architectural Support Only)
@@ -119,6 +125,8 @@ object GridDungeonRegistry {
                 "Subspace Teleport Conduits",
                 "Dark Energy Shield Harmonization",
             ),
+            bladeBackdropResId = R.drawable.img_tower_bg_expert_zedd,
+            bladeTagline = "DEEP VOID FLAGSHIP • IN SPACE SECTOR (COMING SOON)",
         ),
 
         // 4. The Scorpion Stinger — Lost Galaxy Canon (Architectural Support Only)
@@ -143,6 +151,8 @@ object GridDungeonRegistry {
                 "Pulsating Chitin Door Spores",
                 "Living Web Bridge Traversal",
             ),
+            bladeBackdropResId = R.drawable.img_tower_bg_standard,
+            bladeTagline = "LIVING SCORPION BIO-VESSEL • LOST GALAXY SECTOR (COMING SOON)",
         ),
     )
 
@@ -240,6 +250,44 @@ data class GridRoomRewardDef(
     val bonusMaterials: Map<ZordMaterialId, Int> = emptyMap(),
 )
 
+enum class DungeonEnvObjectKind(val label: String, val isHazard: Boolean) {
+    CEILING_TURRET("Ceiling Turret", true),
+    BREAKABLE_PANEL("Breakable Wall Panel", false),
+    ENV_SWITCH("Tactical Switch", false),
+    HAZARD_VENT("High-Voltage Conduit", true),
+}
+
+data class DungeonRoomEnvObjectDef(
+    val id: String,
+    val name: String,
+    val kind: DungeonEnvObjectKind,
+    val description: String,
+    val maxHp: Int = 240,
+    val slotPosition: String = "OVERHEAD_RIGHT",
+    val blockedSwitchId: String? = null,
+    val unlockedByPanelId: String? = null,
+    val effectSummary: String = "",
+)
+
+enum class DungeonBossTriggerType {
+    LASER_GRID_DISARM,
+    ARENA_CAPACITOR_OVERLOAD,
+    ORBITAL_FREQUENCY_SYNC,
+    DAMOCLES_THRONE_SEAL,
+}
+
+data class DungeonBossTriggerDef(
+    val id: String,
+    val type: DungeonBossTriggerType,
+    val title: String,
+    val mechanicConnection: String,
+    val actionPrompt: String,
+    val sequenceSteps: List<String>,
+    val preferredToolItemId: String? = null,
+    val triggeredLog: String,
+    val battleAdvantageNote: String,
+)
+
 data class GridRoomDef(
     val id: String,
     val floorIndex: Int,
@@ -259,6 +307,13 @@ data class GridRoomDef(
     val isFloorExit: Boolean = false,
     val targetFloorIndex: Int? = null,
     val loreSnippet: String? = null,
+    @param:androidx.annotation.DrawableRes val backdropResId: Int = R.drawable.img_dungeon_moon_foundry,
+    val backdropTintHex: Long = 0x00000000L,
+    val environmentTag: String = "Machine Moon Base Interior",
+    val isCheckpoint: Boolean = false,
+    val environmentalObjects: List<DungeonRoomEnvObjectDef> = emptyList(),
+    val bossTriggerCondition: DungeonBossTriggerDef? = null,
+    val requiredMechanicTags: List<String> = emptyList(),
 ) {
     val coordLabel: String get() = coordinate.id
 }

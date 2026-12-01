@@ -6210,20 +6210,111 @@ class GameRepository(
         profile: PlayerProfile,
         exploredRoomIds: List<String>,
         solvedPuzzleIds: List<String>,
+        weeklyClearedRoomIds: List<String>,
+        unlockedWeeklyItemIds: List<String>,
+        triggeredBossRoomIds: List<String>,
+        checkpointFloorCoord: String?,
+        clearCheckpoint: Boolean,
+        weekKey: String,
     ): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val nextExplored = (profile.gridDungeonExploredRooms + exploredRoomIds).distinct()
         val nextPuzzles = (profile.gridDungeonSolvedPuzzles + solvedPuzzleIds).distinct()
+        val nextWeeklyItems = (profile.gridDungeonWeeklyItems + unlockedWeeklyItemIds).distinct()
+        val nextClearedMap = profile.gridDungeonWeeklyClearedRooms.toMutableMap()
+        weeklyClearedRoomIds.forEach { rId ->
+            nextClearedMap["room:$rId"] = weekKey
+        }
+        triggeredBossRoomIds.forEach { rId ->
+            nextClearedMap["trigger:$rId"] = weekKey
+        }
+        unlockedWeeklyItemIds.forEach { wId ->
+            nextClearedMap["witem:$wId"] = weekKey
+        }
+        if (clearCheckpoint) {
+            nextClearedMap.remove("_checkpoint")
+        } else if (!checkpointFloorCoord.isNullOrBlank()) {
+            nextClearedMap["_checkpoint"] = checkpointFloorCoord
+        }
         val userRef = db.collection("users").document(uid)
         return try {
             userRef.update(
                 mapOf(
                     "gridDungeonExploredRooms" to nextExplored,
                     "gridDungeonSolvedPuzzles" to nextPuzzles,
+                    "gridDungeonWeeklyItems" to nextWeeklyItems,
+                    "gridDungeonWeeklyClearedRooms" to nextClearedMap,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimGridDungeonRoomReward(
+        profile: PlayerProfile,
+        roomId: String,
+        credits: Long,
+        powerCoins: Long,
+        morphinCrystals: Int,
+        zordShards: Map<String, Int>,
+        bonusMaterials: Map<com.example.model.ZordMaterialId, Int>,
+        weeklyItemId: String?,
+        weekKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val claimedKey = "claimed:$roomId"
+        if (profile.gridDungeonWeeklyClearedRooms[claimedKey] == weekKey) {
+            return Result.failure(IllegalStateException("Room cache already claimed for cycle $weekKey."))
+        }
+        val nextClearedMap = profile.gridDungeonWeeklyClearedRooms.toMutableMap()
+        nextClearedMap[claimedKey] = weekKey
+        nextClearedMap["room:$roomId"] = weekKey
+        if (!weeklyItemId.isNullOrBlank()) {
+            nextClearedMap["witem:$weeklyItemId"] = weekKey
+        }
+        val nextMaterials = profile.zordMaterials.toMutableMap()
+        bonusMaterials.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+        val nextWeeklyItems = if (!weeklyItemId.isNullOrBlank()) {
+            (profile.gridDungeonWeeklyItems + weeklyItemId).distinct()
+        } else profile.gridDungeonWeeklyItems
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "gridDungeonCredits" to (profile.gridDungeonCredits + credits),
+                    "powerCoins" to (profile.powerCoins + powerCoins),
+                    "morphinCrystals" to (profile.morphinCrystals + morphinCrystals),
+                    "zordMaterials" to nextMaterials,
+                    "gridDungeonWeeklyItems" to nextWeeklyItems,
+                    "gridDungeonWeeklyClearedRooms" to nextClearedMap,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            zordShards.forEach { (zordId, shards) ->
+                if (shards > 0) {
+                    val zRef = userRef.collection("zords").document(zordId)
+                    batch.update(zRef, mapOf("shards" to FieldValue.increment(shards.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                }
+            }
+            batch.commit().await()
+            Result.success(
+                buildString {
+                    append("Room Secured: +$credits Grid Credits")
+                    if (powerCoins > 0) append(" • +$powerCoins Coins")
+                    if (morphinCrystals > 0) append(" • +$morphinCrystals Crystals")
+                },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

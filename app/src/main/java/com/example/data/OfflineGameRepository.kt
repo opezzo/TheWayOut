@@ -4348,15 +4348,88 @@ class OfflineGameRepository(
         profile: PlayerProfile,
         exploredRoomIds: List<String>,
         solvedPuzzleIds: List<String>,
+        weeklyClearedRoomIds: List<String>,
+        unlockedWeeklyItemIds: List<String>,
+        triggeredBossRoomIds: List<String>,
+        checkpointFloorCoord: String?,
+        clearCheckpoint: Boolean,
+        weekKey: String,
     ): Result<Unit> = mutateSnapshot { snap ->
         val p = snap.profile
         val nextExplored = (p.gridDungeonExploredRooms + exploredRoomIds).distinct()
         val nextPuzzles = (p.gridDungeonSolvedPuzzles + solvedPuzzleIds).distinct()
+        val nextWeeklyItems = (p.gridDungeonWeeklyItems + unlockedWeeklyItemIds).distinct()
+        val nextClearedMap = p.gridDungeonWeeklyClearedRooms.toMutableMap()
+        weeklyClearedRoomIds.forEach { rId ->
+            nextClearedMap["room:$rId"] = weekKey
+        }
+        triggeredBossRoomIds.forEach { rId ->
+            nextClearedMap["trigger:$rId"] = weekKey
+        }
+        unlockedWeeklyItemIds.forEach { wId ->
+            nextClearedMap["witem:$wId"] = weekKey
+        }
+        if (clearCheckpoint) {
+            nextClearedMap.remove("_checkpoint")
+        } else if (!checkpointFloorCoord.isNullOrBlank()) {
+            nextClearedMap["_checkpoint"] = checkpointFloorCoord
+        }
         val nextP = p.copy(
             gridDungeonExploredRooms = nextExplored,
             gridDungeonSolvedPuzzles = nextPuzzles,
+            gridDungeonWeeklyItems = nextWeeklyItems,
+            gridDungeonWeeklyClearedRooms = nextClearedMap,
         )
         snap.copy(profile = nextP) to Unit
+    }
+
+    override suspend fun claimGridDungeonRoomReward(
+        profile: PlayerProfile,
+        roomId: String,
+        credits: Long,
+        powerCoins: Long,
+        morphinCrystals: Int,
+        zordShards: Map<String, Int>,
+        bonusMaterials: Map<com.example.model.ZordMaterialId, Int>,
+        weeklyItemId: String?,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val claimedKey = "claimed:$roomId"
+        if (p.gridDungeonWeeklyClearedRooms[claimedKey] == weekKey) {
+            throw IllegalStateException("Room cache already claimed for cycle $weekKey.")
+        }
+        val nextClearedMap = p.gridDungeonWeeklyClearedRooms.toMutableMap()
+        nextClearedMap[claimedKey] = weekKey
+        nextClearedMap["room:$roomId"] = weekKey
+        if (!weeklyItemId.isNullOrBlank()) {
+            nextClearedMap["witem:$weeklyItemId"] = weekKey
+        }
+        val nextMaterials = p.zordMaterials.toMutableMap()
+        bonusMaterials.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+        val nextZords = snap.zords.map { z ->
+            val added = zordShards[z.zordId] ?: 0
+            if (added > 0) z.copy(shards = z.shards + added) else z
+        }
+        val nextWeeklyItems = if (!weeklyItemId.isNullOrBlank()) {
+            (p.gridDungeonWeeklyItems + weeklyItemId).distinct()
+        } else p.gridDungeonWeeklyItems
+
+        val nextP = p.copy(
+            gridDungeonCredits = p.gridDungeonCredits + credits,
+            powerCoins = p.powerCoins + powerCoins,
+            morphinCrystals = p.morphinCrystals + morphinCrystals,
+            zordMaterials = nextMaterials,
+            gridDungeonWeeklyItems = nextWeeklyItems,
+            gridDungeonWeeklyClearedRooms = nextClearedMap,
+        )
+        snap.copy(profile = nextP, zords = nextZords) to buildString {
+            append("Room Secured: +$credits Grid Credits")
+            if (powerCoins > 0) append(" • +$powerCoins Coins")
+            if (morphinCrystals > 0) append(" • +$morphinCrystals Crystals")
+        }
     }
 
     override suspend fun recordGridDungeonBossClear(

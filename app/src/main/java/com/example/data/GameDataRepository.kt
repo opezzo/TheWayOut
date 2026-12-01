@@ -477,7 +477,28 @@ interface GameDataRepository {
     // --- Grid Dungeons (Machine Moon Base, Weapons & Shop) ---
     suspend fun openGridDungeonChest(profile: PlayerProfile): Result<com.example.model.GridDungeonRewardBundle>
     suspend fun purchaseGridDungeonShopOffer(profile: PlayerProfile, offer: com.example.model.GridDungeonShopOfferDef): Result<String>
-    suspend fun saveGridDungeonExploration(profile: PlayerProfile, exploredRoomIds: List<String>, solvedPuzzleIds: List<String>): Result<Unit>
+    suspend fun saveGridDungeonExploration(
+        profile: PlayerProfile,
+        exploredRoomIds: List<String>,
+        solvedPuzzleIds: List<String>,
+        weeklyClearedRoomIds: List<String> = emptyList(),
+        unlockedWeeklyItemIds: List<String> = emptyList(),
+        triggeredBossRoomIds: List<String> = emptyList(),
+        checkpointFloorCoord: String? = null,
+        clearCheckpoint: Boolean = false,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<Unit>
+    suspend fun claimGridDungeonRoomReward(
+        profile: PlayerProfile,
+        roomId: String,
+        credits: Long,
+        powerCoins: Long,
+        morphinCrystals: Int,
+        zordShards: Map<String, Int> = emptyMap(),
+        bonusMaterials: Map<com.example.model.ZordMaterialId, Int> = emptyMap(),
+        weeklyItemId: String? = null,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
     suspend fun recordGridDungeonBossClear(profile: PlayerProfile, bossId: String, isFirstWeeklyClear: Boolean, rewards: com.example.model.GridDungeonRewardBundle): Result<Unit>
     suspend fun equipMachineWeapon(profile: PlayerProfile, rangerId: String, weaponId: String): Result<String>
     suspend fun selectMachineWeaponPassive(profile: PlayerProfile, rangerId: String, weaponId: String, passiveId: String): Result<String>

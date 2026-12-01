@@ -515,6 +515,8 @@ fun RangerCommandDeck(
     onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
     onIntelMenuOpenChanged: (Boolean) -> Unit = {},
+    isMoveTrayCollapsed: Boolean = false,
+    onToggleMoveTrayCollapsed: (() -> Unit)? = null,
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
@@ -857,7 +859,44 @@ fun RangerCommandDeck(
                 }
             }
 
+            if (onToggleMoveTrayCollapsed != null) {
+                Surface(
+                    onClick = onToggleMoveTrayCollapsed,
+                    color = SteelSurface,
+                    border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("toggle_move_tray_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isMoveTrayCollapsed) "COMMAND TRAY COLLAPSED — INSPECT ROOM" else "COMMAND TRAY ACTIVE",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (isMoveTrayCollapsed) "EXPAND MOVES ▲" else "COLLAPSE ▼",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                        )
+                    }
+                }
+            }
+
             // 3 Core Moves (2 bespoke core moves + Slot 2 Unique Grid Power) + Independent Weapon Ability
+            androidx.compose.animation.AnimatedVisibility(visible = !isMoveTrayCollapsed) {
             if (activeMoves.size >= 3) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (modeChangeSpec != null && activeUnit != null) {
@@ -1170,6 +1209,7 @@ fun RangerCommandDeck(
                     )
                 }
             }
+            }
         }
     }
 
@@ -1215,6 +1255,8 @@ fun ZordCommandDeck(
     onTriggerZordFusion: () -> Unit = {},
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
+    isMoveTrayCollapsed: Boolean = false,
+    onToggleMoveTrayCollapsed: (() -> Unit)? = null,
 ) {
     val activeZord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
         ?: state.allies.firstOrNull { it.isAlive }
@@ -1400,6 +1442,45 @@ fun ZordCommandDeck(
                     }
                 }
             }
+
+            if (onToggleMoveTrayCollapsed != null) {
+                Surface(
+                    onClick = onToggleMoveTrayCollapsed,
+                    color = SteelSurface,
+                    border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("toggle_move_tray_button"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isMoveTrayCollapsed) "ZORD TRAY COLLAPSED — INSPECT ROOM" else "ZORD COCKPIT ACTIVE",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (isMoveTrayCollapsed) "EXPAND MOVES ▲" else "COLLAPSE ▼",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                        )
+                    }
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(visible = !isMoveTrayCollapsed) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 
             // 2. Move Classification Legend Strip (Quick > Heavy > Guard > Quick; no separate RPS stance buttons)
             Row(
@@ -1874,14 +1955,16 @@ fun ZordCommandDeck(
                                     )
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .testTag(tag),
+                                .weight(1f)
+                                .testTag(tag),
                             )
                         }
                     }
                 }
             }
+            }
         }
+    }
     }
 
     inspectedMove?.let { moveInfo ->

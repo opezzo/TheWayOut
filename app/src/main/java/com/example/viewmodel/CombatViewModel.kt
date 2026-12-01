@@ -114,7 +114,12 @@ import com.example.model.ZordDeploymentPolicy
 import com.example.model.ZordFusionCatalog
 import com.example.model.ZordFusionSpec
 import com.example.model.ZordTeamBonusEngine
+import com.example.combat.DungeonBattleEnvObject
+import com.example.model.DungeonEnvObjectKind
+import com.example.model.DungeonRoomEnvObjectDef
+import com.example.model.MachineMoonBaseFloorCatalog
 import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.RangerCrimson
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1264,15 +1269,44 @@ class CombatViewModel : ViewModel() {
         ownedRangers: List<OwnedRanger>,
         ownedZords: List<OwnedZord>,
         guaranteedRewardBundle: com.example.model.GridDungeonRewardBundle? = null,
+        roomCoordLabel: String = "",
+        backdropResId: Int? = null,
+        backdropTintHex: Long? = null,
+        envObjects: List<DungeonRoomEnvObjectDef> = emptyList(),
     ) {
+        val floorRoom = MachineMoonBaseFloorCatalog.getFloor(floorNumber).rooms.values.find { it.id == roomId }
+        val resolvedCoordLabel = roomCoordLabel.ifBlank { floorRoom?.coordLabel.orEmpty() }
+        val resolvedBackdropResId = backdropResId ?: floorRoom?.backdropResId ?: com.example.R.drawable.img_dungeon_moon_foundry
+        val resolvedBackdropTintHex = backdropTintHex ?: floorRoom?.backdropTintHex ?: 0L
+        val resolvedEnvDefs = envObjects.ifEmpty { floorRoom?.environmentalObjects.orEmpty() }
+        val battleEnvObjects = resolvedEnvDefs.map { def ->
+            DungeonBattleEnvObject(
+                id = def.id,
+                name = def.name,
+                kind = def.kind,
+                description = def.description,
+                hp = def.maxHp,
+                maxHp = def.maxHp,
+                slotPosition = def.slotPosition,
+                blockedSwitchId = def.blockedSwitchId,
+                unlockedByPanelId = def.unlockedByPanelId,
+                isUnlocked = def.unlockedByPanelId == null,
+                isActivated = false,
+                effectSummary = def.effectSummary,
+            )
+        }
         activeBattleConfig = BattleLaunchConfig.GridDungeon(
             dungeonId = dungeonId,
             floorNumber = floorNumber,
             roomId = roomId,
+            roomCoordLabel = resolvedCoordLabel,
             bossId = bossId,
             mission = mission,
             isFirstWeeklyClear = isFirstWeeklyClear,
             guaranteedRewardBundle = guaranteedRewardBundle,
+            backdropResId = resolvedBackdropResId,
+            backdropTintHex = resolvedBackdropTintHex,
+            envObjects = resolvedEnvDefs,
         )
         val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
             .ifEmpty { listOf("mmpr_red") }
@@ -1299,9 +1333,6 @@ class CombatViewModel : ViewModel() {
         activeEquippedSuits = profile.equippedSuits
         val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
         val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
-        val squadRangers = cleanSquadIds.map { id ->
-            ownedRangers.find { it.rangerId == id } ?: OwnedRanger(rangerId = id, unlocked = true)
-        }
         val allies = cleanSquadIds.map { id ->
             val existingOwned = ownedRangers.find { it.rangerId == id }
             buildRangerUnit(
@@ -1329,8 +1360,10 @@ class CombatViewModel : ViewModel() {
                 visualTier = visualTier,
             )
         }
+        val coordTag = if (resolvedCoordLabel.isNotBlank()) "[$resolvedCoordLabel] " else ""
+        val envHint = if (battleEnvObjects.isNotEmpty()) " • ${battleEnvObjects.size} room mech(s) active" else ""
         _battleState.value = BattleState(
-            mode = BattleMode.MISSION,
+            mode = BattleMode.GRID_DUNGEON,
             title = mission.title,
             inZordPhase = false,
             allies = allies,
@@ -1342,7 +1375,13 @@ class CombatViewModel : ViewModel() {
             zordTurnsRemaining = 0,
             participatingSquadIds = cleanSquadIds,
             activeArenaHazard = null,
-            combatLog = listOf("INFILTRATION ENGAGED: ${mission.title}"),
+            combatLog = listOf("${coordTag}INFILTRATION ENGAGED: ${mission.title}$envHint"),
+            customBackdropResId = resolvedBackdropResId,
+            customBackdropTintHex = resolvedBackdropTintHex,
+            dungeonEnvObjects = battleEnvObjects,
+            selectedEnvObjectId = null,
+            dungeonFloorNumber = floorNumber,
+            dungeonRoomCoord = resolvedCoordLabel,
         )
     }
 
@@ -1364,7 +1403,22 @@ class CombatViewModel : ViewModel() {
     fun selectEnemyTarget(index: Int) {
         val current = _battleState.value ?: return
         if (index in current.enemies.indices && current.enemies[index].isAlive) {
-            _battleState.value = current.copy(selectedTargetIndex = index)
+            _battleState.value = current.copy(
+                selectedTargetIndex = index,
+                selectedEnvObjectId = null,
+            )
+        }
+    }
+
+    fun selectDungeonEnvObject(objectId: String?) {
+        val current = _battleState.value ?: return
+        if (objectId == null) {
+            _battleState.value = current.copy(selectedEnvObjectId = null)
+            return
+        }
+        val obj = current.dungeonEnvObjects.find { it.id == objectId } ?: return
+        if (obj.isTargetable) {
+            _battleState.value = current.copy(selectedEnvObjectId = obj.id)
         }
     }
 
@@ -1466,6 +1520,29 @@ class CombatViewModel : ViewModel() {
         }
 
         viewModelScope.launch {
+            val isOffensiveAction = !move.isSupport || move.supportKind == SupportKind.ENEMY_DEBUFF
+            val targetedEnv = if (isOffensiveAction && state.selectedEnvObjectId != null) {
+                state.dungeonEnvObjects.find { it.id == state.selectedEnvObjectId && it.isTargetable }
+            } else {
+                null
+            }
+            if (targetedEnv != null) {
+                val envDamage = max(75, (attacker.atk * effectiveMultiplier).roundToInt())
+                resolveDungeonEnvObjectInteraction(
+                    state = state,
+                    attacker = attacker,
+                    targetObj = targetedEnv,
+                    actionName = move.name,
+                    epCost = move.epCost,
+                    epGain = move.epGain,
+                    rawDamage = envDamage,
+                    moveIndex = moveIndex,
+                    weaponAbilityCooldown = null,
+                    consumeUltimate = false,
+                )
+                return@launch
+            }
+
             val enemies = state.enemies.toMutableList()
             val allies = state.allies.toMutableList()
 
@@ -1991,6 +2068,28 @@ class CombatViewModel : ViewModel() {
         val scaledMult = ability.multiplier * ability.potencyScale(attacker.weaponLevel)
 
         viewModelScope.launch {
+            val targetedEnv = if (scaledMult > 0f && state.selectedEnvObjectId != null) {
+                state.dungeonEnvObjects.find { it.id == state.selectedEnvObjectId && it.isTargetable }
+            } else {
+                null
+            }
+            if (targetedEnv != null) {
+                val envDmg = max(95, (attacker.atk * scaledMult).roundToInt())
+                resolveDungeonEnvObjectInteraction(
+                    state = state,
+                    attacker = attacker,
+                    targetObj = targetedEnv,
+                    actionName = ability.name,
+                    epCost = 0,
+                    epGain = 10,
+                    rawDamage = envDmg,
+                    moveIndex = null,
+                    weaponAbilityCooldown = ability.cooldownTurns,
+                    consumeUltimate = false,
+                )
+                return@launch
+            }
+
             val enemies = state.enemies.toMutableList()
             val allies = state.allies.toMutableList()
             val enemySlotInfos = enemies.mapIndexed { idx, u -> GridUnitSlotInfo(idx, u.gridSlot, u.isAlive) }
@@ -2185,6 +2284,28 @@ class CombatViewModel : ViewModel() {
             delay(1920L)
 
             val postCinematic = _battleState.value ?: return@launch
+            val targetedEnv = if (ult.multiplier > 0f && postCinematic.selectedEnvObjectId != null) {
+                postCinematic.dungeonEnvObjects.find { it.id == postCinematic.selectedEnvObjectId && it.isTargetable }
+            } else {
+                null
+            }
+            if (targetedEnv != null) {
+                val envDmg = max(180, (attacker.atk * ult.multiplier).roundToInt())
+                resolveDungeonEnvObjectInteraction(
+                    state = postCinematic.copy(activeUltimateCinematic = null),
+                    attacker = attacker,
+                    targetObj = targetedEnv,
+                    actionName = ult.name,
+                    epCost = 0,
+                    epGain = 0,
+                    rawDamage = envDmg,
+                    moveIndex = null,
+                    weaponAbilityCooldown = null,
+                    consumeUltimate = true,
+                )
+                return@launch
+            }
+
             val enemies = postCinematic.enemies.toMutableList()
             val allies = postCinematic.allies.toMutableList()
             val enemySlotInfos = enemies.mapIndexed { idx, u -> GridUnitSlotInfo(idx, u.gridSlot, u.isAlive) }
@@ -2318,6 +2439,133 @@ class CombatViewModel : ViewModel() {
             delay(1480L)
             advanceAfterPlayerAction()
         }
+    }
+
+    private suspend fun resolveDungeonEnvObjectInteraction(
+        state: BattleState,
+        attacker: CombatUnit,
+        targetObj: DungeonBattleEnvObject,
+        actionName: String,
+        epCost: Int,
+        epGain: Int,
+        rawDamage: Int,
+        moveIndex: Int?,
+        weaponAbilityCooldown: Int?,
+        consumeUltimate: Boolean,
+    ) {
+        val allies = state.allies.toMutableList()
+        var enemies = state.enemies.toList()
+        var objects = state.dungeonEnvObjects.toMutableList()
+
+        val hasEnergyDisrupt = attacker.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }
+        val actualEpGain = if (hasEnergyDisrupt) (epGain * 0.55f).roundToInt() else epGain
+        val updatedCaster = attacker.copy(
+            ep = (attacker.ep - epCost + actualEpGain).coerceIn(0, attacker.maxEp),
+            weaponAbilityCooldown = weaponAbilityCooldown ?: attacker.weaponAbilityCooldown,
+            ultimateEnergy = if (consumeUltimate) 0 else min(100, attacker.ultimateEnergy + 12),
+            ultimateUsedCount = if (consumeUltimate) attacker.ultimateUsedCount + 1 else attacker.ultimateUsedCount,
+        )
+        allies[state.activeAllyIndex] = addModeChangeCharge(
+            updatedCaster,
+            com.example.model.RangerModeChangeCatalog.CHARGE_ON_CORE_MOVE,
+        )
+
+        var logLine: String
+        var bannerTitle: String? = null
+        var vfxDamage = emptyMap<String, Int>()
+        var nextSelectedEnvId = state.selectedEnvObjectId
+
+        if (targetObj.kind == DungeonEnvObjectKind.ENV_SWITCH) {
+            objects = objects.map { obj ->
+                when {
+                    obj.id == targetObj.id -> obj.copy(isActivated = true)
+                    obj.kind == DungeonEnvObjectKind.CEILING_TURRET || obj.kind == DungeonEnvObjectKind.HAZARD_VENT ->
+                        obj.copy(hp = 0)
+                    else -> obj
+                }
+            }.toMutableList()
+            enemies = enemies.map { e ->
+                if (!e.isAlive) e else e.copy(
+                    barrierShieldHp = 0,
+                    statuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2),
+                )
+            }
+            allies.indices.forEach { aIdx ->
+                val a = allies[aIdx]
+                if (a.isAlive) {
+                    val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                        StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
+                    } else a.statuses
+                    allies[aIdx] = a.copy(
+                        ep = (a.ep + 15).coerceIn(0, a.maxEp),
+                        statuses = boostedStatuses,
+                    )
+                }
+            }
+            nextSelectedEnvId = null
+            bannerTitle = "SWITCH ACTIVATED: ${targetObj.name}!"
+            logLine = "SWITCH ACTIVATED! ${attacker.name} triggered ${targetObj.name} with $actionName — turrets shut down, enemy barriers stripped & squad +15 EP!"
+        } else {
+            val nextHp = (targetObj.hp - rawDamage).coerceAtLeast(0)
+            var unlockedSwitchName: String? = null
+            objects = objects.map { obj ->
+                when {
+                    obj.id == targetObj.id -> obj.copy(hp = nextHp)
+                    targetObj.kind == DungeonEnvObjectKind.BREAKABLE_PANEL &&
+                        nextHp <= 0 &&
+                        (obj.id == targetObj.blockedSwitchId || obj.unlockedByPanelId == targetObj.id) -> {
+                        unlockedSwitchName = obj.name
+                        obj.copy(isUnlocked = true)
+                    }
+                    else -> obj
+                }
+            }.toMutableList()
+            if (nextHp <= 0) {
+                nextSelectedEnvId = null
+            }
+            vfxDamage = mapOf(targetObj.id to rawDamage)
+            logLine = when {
+                targetObj.kind == DungeonEnvObjectKind.BREAKABLE_PANEL && nextHp <= 0 -> {
+                    bannerTitle = "WALL PANEL BREACHED!"
+                    val suffix = unlockedSwitchName?.let { " — $it is now accessible!" } ?: "!"
+                    "BREACH! ${attacker.name} shattered ${targetObj.name} ($rawDamage DMG)$suffix"
+                }
+                nextHp <= 0 -> {
+                    bannerTitle = "${targetObj.name.uppercase()} DESTROYED!"
+                    "NEUTRALIZED! ${attacker.name} destroyed ${targetObj.name} ($rawDamage DMG)!"
+                }
+                else -> "${attacker.name} used $actionName on ${targetObj.name} for $rawDamage DMG ($nextHp/${targetObj.maxHp} HP)!"
+            }
+        }
+
+        _battleState.value = state.copy(
+            allies = allies,
+            enemies = enemies,
+            dungeonEnvObjects = objects,
+            selectedEnvObjectId = nextSelectedEnvId,
+            selectedMoveIndex = moveIndex ?: state.selectedMoveIndex,
+            comboGauge = min(100, state.comboGauge + 20),
+            zordGauge = min(100, state.zordGauge + 18),
+            isAnimating = true,
+            combatLog = listOf(logLine) + state.combatLog,
+            activeVfx = CombatVfxState(
+                id = ++vfxCounter,
+                kind = VfxKind.SPECIAL,
+                attackerId = attacker.id,
+                targetIds = listOf(targetObj.id),
+                primaryColor = if (targetObj.kind == DungeonEnvObjectKind.ENV_SWITCH) DragonEmerald else MorphinGold,
+                secondaryColor = attacker.primaryColor,
+                bannerTitle = bannerTitle,
+                abilityName = actionName,
+                abilityEffectType = if (targetObj.kind == DungeonEnvObjectKind.ENV_SWITCH) AbilityEffectType.SHIELD else AbilityEffectType.DAMAGE,
+                damageNumbers = vfxDamage,
+                hitCount = 1,
+                isCrit = false,
+                archetype = attacker.archetypeProfile.primary,
+            ),
+        )
+        delay(880L)
+        advanceAfterPlayerAction()
     }
 
     /**
@@ -3843,6 +4091,50 @@ class CombatViewModel : ViewModel() {
             delay(if (current.inZordPhase) 1180L else 960L)
         }
 
+        // Active Grid Dungeon Room Environmental Hazards (Ceiling Turrets / Conduits fire until destroyed or disabled)
+        val turretState = _battleState.value ?: return
+        val activeDungeonHazards = turretState.dungeonEnvObjects.filter {
+            !it.isDestroyed && (it.kind == DungeonEnvObjectKind.CEILING_TURRET || it.kind == DungeonEnvObjectKind.HAZARD_VENT)
+        }
+        if (!turretState.inZordPhase &&
+            activeDungeonHazards.isNotEmpty() &&
+            turretState.allies.any { it.isAlive } &&
+            turretState.enemies.any { it.isAlive }
+        ) {
+            val turretAllies = turretState.allies.toMutableList()
+            for (haz in activeDungeonHazards) {
+                val curSt = _battleState.value ?: return
+                val aliveIndices = turretAllies.indices.filter { turretAllies[it].isAlive }
+                if (aliveIndices.isEmpty()) break
+                val frontIndices = aliveIndices.filter { TacticalGridEngine.isFrontSlot(turretAllies[it].gridSlot) }
+                val targetIdx = (frontIndices.ifEmpty { aliveIndices }).random()
+                val targetAlly = turretAllies[targetIdx]
+                val baseHazardDmg = 95 + curSt.dungeonFloorNumber * 12
+                val mitigated = targetAlly.isGuarding || targetAlly.statuses.any { it.type == StatusEffectType.SHIELD }
+                val hazardDmg = if (mitigated) {
+                    (baseHazardDmg * 0.65f).roundToInt().coerceAtLeast(30)
+                } else {
+                    baseHazardDmg
+                }
+                turretAllies[targetIdx] = applyDamageWithBarrier(targetAlly, hazardDmg)
+                _battleState.value = curSt.copy(
+                    allies = turretAllies.toList(),
+                    isAnimating = true,
+                    combatLog = listOf("${haz.name} fired on ${targetAlly.name} for $hazardDmg DMG!") + curSt.combatLog,
+                    activeVfx = CombatVfxState(
+                        id = ++vfxCounter,
+                        kind = VfxKind.ENEMY_STRIKE,
+                        attackerId = haz.id,
+                        targetIds = listOf(targetAlly.id),
+                        primaryColor = RangerCrimson,
+                        secondaryColor = MorphinGold,
+                        damageNumbers = mapOf(targetAlly.id to hazardDmg),
+                    ),
+                )
+                delay(720L)
+            }
+        }
+
         // Difficulty-gated environmental hazards in Zord phase (NEVER active on StoryDifficulty.NORMAL)
         val hazardAfterEnemy = _battleState.value ?: return
         var hazardAllies = hazardAfterEnemy.allies.toMutableList()
@@ -4361,7 +4653,7 @@ class CombatViewModel : ViewModel() {
                 val passXp = if (victory) 50 else 15
                 BattleResultSummary(
                     victory = victory,
-                    mode = BattleMode.MISSION,
+                    mode = BattleMode.GRID_DUNGEON,
                     title = if (victory) {
                         if (cfg.bossId != null) "MACHINE EMPIRE BOSS DEFEATED!" else "SECTOR ENCOUNTER CLEARED!"
                     } else "DEFEATED IN GRID DUNGEON",
