@@ -218,7 +218,7 @@ fun BattleScreen(
                 val active = state.allies.getOrNull(state.activeAllyIndex)
                 val ep = active?.ep ?: 0
                 when {
-                    active != null && !active.isModeChanged && active.modeChangeCharge >= 100 &&
+                    active != null && !active.isModeChanged && active.modeChangeUnlocked && active.modeChangeCharge >= 100 &&
                         com.example.model.RangerModeChangeCatalog.hasModeChange(active.id) -> onTriggerModeChange()
                     state.comboGauge >= 100 -> onUnleashCombo()
                     (state.mode == BattleMode.PVP || (state.mode == BattleMode.MISSION && state.campaignZordOptionEnabled)) &&
@@ -518,7 +518,7 @@ fun RangerCommandDeck(
 ) {
     val activeUnit = state.allies.getOrNull(state.activeAllyIndex)
     val rangerDef = activeUnit?.let { GameCatalog.getRanger(it.id) }
-    val modeChangeSpec = activeUnit?.let { com.example.model.RangerModeChangeCatalog.specFor(it.id) }
+    val modeChangeSpec = activeUnit?.takeIf { it.modeChangeUnlocked }?.let { com.example.model.RangerModeChangeCatalog.specFor(it.id) }
     val activeMoves = activeUnit?.moves?.ifEmpty { rangerDef?.moves.orEmpty() }
         ?: rangerDef?.moves.orEmpty()
     val canAct = state.isPlayerTurn && !state.isAnimating && state.result == null && activeUnit != null

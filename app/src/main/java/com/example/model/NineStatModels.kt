@@ -753,6 +753,8 @@ object ZordNineStatCatalog {
         "zord_red_dragon_thunder" to CombatStats(hp = 3560, speed = 108, accuracy = 112, attack = 342, defense = 182, rangedAttack = 318, rangedDefense = 178, specialAttack = 348, specialDefense = 184),
         // Astro Megazord (NASADA Shuttle + Astro Megaship): Dual-mode orbital flagship Megazord — crisp Speed, Ranged/Special ordnance & Astro Saber strike.
         "zord_astro_megazord" to CombatStats(hp = 3540, speed = 106, accuracy = 112, attack = 346, defense = 188, rangedAttack = 338, rangedDefense = 184, specialAttack = 344, specialDefense = 184),
+        // Mega Winger (Silver Space Ranger Zhane): Transformable Winged Fighter Ship <-> Warrior Megazord — blistering Speed & Winger Cannon precision.
+        "zord_mega_winger" to CombatStats(hp = 3460, speed = 114, accuracy = 116, attack = 342, defense = 180, rangedAttack = 362, rangedDefense = 184, specialAttack = 354, specialDefense = 186),
         // Condor Galactabeast (Lost Galaxy Green): Agile avian Zord <-> Galactabeast — high Speed, Ranged & Special razor feather volleys.
         "zord_condor_galactazord" to CombatStats(hp = 3280, speed = 114, accuracy = 112, attack = 336, defense = 168, rangedAttack = 352, rangedDefense = 172, specialAttack = 344, specialDefense = 170),
         // Stratoforce Megazord (Five-Jet GigaWing / Phoenix Galactabeast): Supersonic cobalt-gold titan — elite Speed, Attack, Ranged & Special output.

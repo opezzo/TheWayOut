@@ -598,19 +598,21 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.THUNDER_STAFF -> {
-            // Navy Thunder Ranger's Navy Antler Staff: navy-gold twin stag-beetle antler voltaic staff
-            for (i in 0..9) {
-                val x = 3 + i
-                val y = 16 - i
-                p(x - 1, y, 3, 1, outline)
-                p(x, y, 1, 1, Color(0xFF1A3A7A))
-            }
-            // Twin curved stag beetle antlers with lightning arc
-            p(11, 2, 7, 7, outline)
-            p(12, 2, 2, 5, goldBase) // left antler
-            p(15, 3, 2, 5, goldBase) // right antler
-            p(13, 4, 2, 2, cyan) // voltaic spark core
-            p(11, 6, 5, 2, Color(0xFF1A3A7A))
+            // Navy Thunder Ranger's Navy Antler: handheld curved navy-blue stag-beetle pincer weapon
+            // Twin curved cobalt-navy pincer blades arching upward
+            p(3, 3, 4, 9, outline)
+            p(4, 4, 2, 7, Color(0xFF1A3A7A))
+            p(5, 3, 2, 3, Color(0xFF2B5CD6))
+            p(11, 3, 4, 9, outline)
+            p(12, 4, 2, 7, Color(0xFF1A3A7A))
+            p(11, 3, 2, 3, Color(0xFF2B5CD6))
+            // Gold stag-beetle medallions & horizontal crossbar + bottom knuckle-guard handle
+            p(4, 11, 10, 4, outline)
+            p(5, 12, 2, 2, goldBase) // left medallion
+            p(11, 12, 2, 2, goldBase) // right medallion
+            p(7, 12, 4, 2, obsidian) // grip bar
+            p(6, 15, 6, 3, outline)
+            p(7, 16, 4, 1, goldBase) // curved knuckle guard
         }
 
         Hd2dWeaponStyle.SAMURAI_SABER -> {

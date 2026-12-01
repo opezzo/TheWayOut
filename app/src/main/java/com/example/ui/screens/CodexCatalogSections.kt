@@ -121,7 +121,7 @@ fun CodexRangersTab(
     var seasonFilter by remember { mutableStateOf<RangerSeason?>(null) }
     var expandedRangerId by remember { mutableStateOf<String?>(null) }
 
-    val allRangers = remember { GameCatalog.rangers }
+    val allRangers = remember { GameCatalog.selectableRangers }
     val ownedById = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
 
     val filtered = remember(allRangers, query, archetypeFilter, seasonFilter) {
@@ -288,7 +288,7 @@ private fun CodexRangerGemsInventoryCard(
     var expanded by remember { mutableStateOf(false) }
     var filterMode by remember { mutableStateOf("ALL") }
 
-    val allRangers = remember { GameCatalog.rangers }
+    val allRangers = remember { GameCatalog.selectableRangers }
     val ownedMap = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
     val totalGems = remember(data.rangers) {
         data.rangers.sumOf { it.shards }

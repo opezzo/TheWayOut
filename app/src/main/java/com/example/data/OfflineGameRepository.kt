@@ -214,6 +214,18 @@ private data class OfflineProfileDto(
     val expeditionBestStars: Map<String, Long> = emptyMap(),
     val expeditionBestScores: Map<String, Long> = emptyMap(),
     val expeditionLegacyGrades: Map<String, String> = emptyMap(),
+    val gridDungeonCredits: Long = 0L,
+    val unlockedMachineWeaponIds: List<String> = emptyList(),
+    val equippedMachineWeapons: Map<String, String> = emptyMap(),
+    val selectedMachineWeaponPassives: Map<String, String> = emptyMap(),
+    val gridDungeonBossClears: Map<String, Long> = emptyMap(),
+    val gridDungeonWeeklyMondoClearWeek: String = "",
+    val gridDungeonChestsOpened: Long = 0L,
+    val gridDungeonShopPurchases: Map<String, Long> = emptyMap(),
+    val gridDungeonExploredRooms: List<String> = emptyList(),
+    val gridDungeonSolvedPuzzles: List<String> = emptyList(),
+    val gridDungeonWeeklyItems: List<String> = emptyList(),
+    val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -227,6 +239,8 @@ private data class OfflineRangerDto(
     val moveRanks: Map<String, Long> = emptyMap(),
     val weaponRank: Long = 1L,
     val equippedWeaponEnhancements: List<String> = emptyList(),
+    val equippedAlternateWeaponId: String = "",
+    val selectedMachinePassiveId: String = "",
 )
 
 @Serializable
@@ -3670,6 +3684,18 @@ class OfflineGameRepository(
         expeditionBestStars = expeditionBestStars,
         expeditionBestScores = expeditionBestScores,
         expeditionLegacyGrades = expeditionLegacyGrades,
+        gridDungeonCredits = gridDungeonCredits,
+        unlockedMachineWeaponIds = unlockedMachineWeaponIds,
+        equippedMachineWeapons = equippedMachineWeapons,
+        selectedMachineWeaponPassives = selectedMachineWeaponPassives,
+        gridDungeonBossClears = gridDungeonBossClears,
+        gridDungeonWeeklyMondoClearWeek = gridDungeonWeeklyMondoClearWeek,
+        gridDungeonChestsOpened = gridDungeonChestsOpened,
+        gridDungeonShopPurchases = gridDungeonShopPurchases,
+        gridDungeonExploredRooms = gridDungeonExploredRooms,
+        gridDungeonSolvedPuzzles = gridDungeonSolvedPuzzles,
+        gridDungeonWeeklyItems = gridDungeonWeeklyItems,
+        gridDungeonWeeklyClearedRooms = gridDungeonWeeklyClearedRooms,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(
@@ -3684,6 +3710,8 @@ class OfflineGameRepository(
         moveRanks = moveRanks,
         weaponRank = weaponRank,
         equippedWeaponEnhancements = equippedWeaponEnhancements,
+        equippedAlternateWeaponId = equippedAlternateWeaponId,
+        selectedMachinePassiveId = selectedMachinePassiveId,
     )
 
     override suspend fun toggleWeaponEnhancement(
@@ -4222,6 +4250,189 @@ class OfflineGameRepository(
         zordUsedId = zordUsedId,
         createdAt = Timestamp(timestampSeconds, 0),
     )
+
+    override suspend fun openGridDungeonChest(profile: PlayerProfile): Result<com.example.model.GridDungeonRewardBundle> = mutateSnapshot { snap ->
+        val p = snap.profile
+        if (p.gridDungeonCredits < com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST) {
+            throw IllegalStateException("Requires ${com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST} Grid Dungeon Credits to open chest.")
+        }
+        val bundle = com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
+            unlockedMachineWeaponIds = p.unlockedMachineWeaponIds.toSet(),
+        )
+        val nextCredits = p.gridDungeonCredits - com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST + bundle.gridDungeonCreditsEarned
+        val nextCoins = p.powerCoins + bundle.powerCoinsEarned
+        val nextWeapons = if (bundle.droppedMachineWeaponId != null) {
+            (p.unlockedMachineWeaponIds + bundle.droppedMachineWeaponId).distinct()
+        } else p.unlockedMachineWeaponIds
+
+        val nextZords = snap.zords.map { z ->
+            val added = bundle.zordCrystalsEarned[z.zordId] ?: 0
+            if (added > 0) z.copy(shards = z.shards + added) else z
+        }
+        val nextMaterials = p.zordMaterials.toMutableMap()
+        bundle.bonusMaterialsEarned.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+
+        val nextP = p.copy(
+            gridDungeonCredits = nextCredits,
+            powerCoins = nextCoins,
+            unlockedMachineWeaponIds = nextWeapons,
+            gridDungeonChestsOpened = p.gridDungeonChestsOpened + 1L,
+            zordMaterials = nextMaterials,
+        )
+        snap.copy(profile = nextP, zords = nextZords) to bundle
+    }
+
+    override suspend fun purchaseGridDungeonShopOffer(
+        profile: PlayerProfile,
+        offer: com.example.model.GridDungeonShopOfferDef,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        if (p.gridDungeonCredits < offer.creditCost) {
+            throw IllegalStateException("Insufficient Grid Dungeon Credits. Have: ${p.gridDungeonCredits}, Need: ${offer.creditCost}")
+        }
+        val currentPurchases = p.gridDungeonShopPurchases[offer.id] ?: 0L
+        if (currentPurchases >= offer.weeklyPurchaseLimit) {
+            throw IllegalStateException("Weekly purchase limit reached for this offer.")
+        }
+
+        val nextCredits = p.gridDungeonCredits - offer.creditCost
+        val nextPurchases = p.gridDungeonShopPurchases + (offer.id to (currentPurchases + 1L))
+        var nextWeapons = p.unlockedMachineWeaponIds
+        var nextRangers = snap.rangers
+        var nextZords = snap.zords
+        val nextMaterials = p.zordMaterials.toMutableMap()
+        var msg = "Purchased ${offer.title} for ${offer.creditCost} Credits!"
+
+        when (offer.rewardType) {
+            com.example.model.GridDungeonShopRewardType.MACHINE_WEAPON -> {
+                nextWeapons = (p.unlockedMachineWeaponIds + offer.targetId).distinct()
+                msg = "Unlocked Machine Empire Alternate Weapon: ${offer.title}!"
+            }
+            com.example.model.GridDungeonShopRewardType.RANGER_CRYSTALS -> {
+                nextRangers = snap.rangers.map { r ->
+                    if (r.rangerId == offer.targetId) r.copy(shards = r.shards + offer.rewardAmount) else r
+                }
+            }
+            com.example.model.GridDungeonShopRewardType.ZORD_CRYSTALS -> {
+                nextZords = snap.zords.map { z ->
+                    if (z.zordId == offer.targetId) z.copy(shards = z.shards + offer.rewardAmount) else z
+                }
+            }
+            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_X -> {
+                nextMaterials[com.example.model.ZordMaterialId.X.key] = (nextMaterials[com.example.model.ZordMaterialId.X.key] ?: 0L) + offer.rewardAmount
+            }
+            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Y -> {
+                nextMaterials[com.example.model.ZordMaterialId.Y.key] = (nextMaterials[com.example.model.ZordMaterialId.Y.key] ?: 0L) + offer.rewardAmount
+            }
+            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Z -> {
+                nextMaterials[com.example.model.ZordMaterialId.Z.key] = (nextMaterials[com.example.model.ZordMaterialId.Z.key] ?: 0L) + offer.rewardAmount
+            }
+            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_XA -> {
+                nextMaterials[com.example.model.ZordMaterialId.X_A.key] = (nextMaterials[com.example.model.ZordMaterialId.X_A.key] ?: 0L) + offer.rewardAmount
+            }
+            else -> {}
+        }
+
+        val nextP = p.copy(
+            gridDungeonCredits = nextCredits,
+            gridDungeonShopPurchases = nextPurchases,
+            unlockedMachineWeaponIds = nextWeapons,
+            zordMaterials = nextMaterials,
+        )
+        snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to msg
+    }
+
+    override suspend fun saveGridDungeonExploration(
+        profile: PlayerProfile,
+        exploredRoomIds: List<String>,
+        solvedPuzzleIds: List<String>,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val nextExplored = (p.gridDungeonExploredRooms + exploredRoomIds).distinct()
+        val nextPuzzles = (p.gridDungeonSolvedPuzzles + solvedPuzzleIds).distinct()
+        val nextP = p.copy(
+            gridDungeonExploredRooms = nextExplored,
+            gridDungeonSolvedPuzzles = nextPuzzles,
+        )
+        snap.copy(profile = nextP) to Unit
+    }
+
+    override suspend fun recordGridDungeonBossClear(
+        profile: PlayerProfile,
+        bossId: String,
+        isFirstWeeklyClear: Boolean,
+        rewards: com.example.model.GridDungeonRewardBundle,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val currentClears = p.gridDungeonBossClears[bossId] ?: 0L
+        val nextClears = p.gridDungeonBossClears + (bossId to (currentClears + 1L))
+        val nextCredits = p.gridDungeonCredits + rewards.gridDungeonCreditsEarned
+        val nextCoins = p.powerCoins + rewards.powerCoinsEarned
+        val nextWeekClear = if (bossId == "boss_machine_king_mondo") {
+            com.example.model.GridDungeonShopCatalog.currentIsoWeekKey()
+        } else p.gridDungeonWeeklyMondoClearWeek
+
+        val nextWeapons = if (rewards.droppedMachineWeaponId != null) {
+            (p.unlockedMachineWeaponIds + rewards.droppedMachineWeaponId).distinct()
+        } else p.unlockedMachineWeaponIds
+
+        val nextZords = snap.zords.map { z ->
+            val added = rewards.zordCrystalsEarned[z.zordId] ?: 0
+            if (added > 0) z.copy(shards = z.shards + added) else z
+        }
+        val nextMaterials = p.zordMaterials.toMutableMap()
+        rewards.bonusMaterialsEarned.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+
+        val nextP = p.copy(
+            gridDungeonCredits = nextCredits,
+            powerCoins = nextCoins,
+            gridDungeonBossClears = nextClears,
+            gridDungeonWeeklyMondoClearWeek = nextWeekClear,
+            unlockedMachineWeaponIds = nextWeapons,
+            zordMaterials = nextMaterials,
+        )
+        snap.copy(profile = nextP, zords = nextZords) to Unit
+    }
+
+    override suspend fun equipMachineWeapon(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        if (weaponId.isNotBlank() && weaponId !in p.unlockedMachineWeaponIds) {
+            throw IllegalStateException("Weapon not yet unlocked.")
+        }
+        val nextEquipped = if (weaponId.isBlank()) {
+            p.equippedMachineWeapons - rangerId
+        } else {
+            p.equippedMachineWeapons + (rangerId to weaponId)
+        }
+        val nextRangers = snap.rangers.map { r ->
+            if (r.rangerId == rangerId) r.copy(equippedAlternateWeaponId = weaponId) else r
+        }
+        val nextP = p.copy(equippedMachineWeapons = nextEquipped)
+        snap.copy(profile = nextP, rangers = nextRangers) to "Equipped Machine Empire Weapon for $rangerId"
+    }
+
+    override suspend fun selectMachineWeaponPassive(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+        passiveId: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val p = snap.profile
+        val nextPassives = p.selectedMachineWeaponPassives + (weaponId to passiveId)
+        val nextRangers = snap.rangers.map { r ->
+            if (r.rangerId == rangerId) r.copy(selectedMachinePassiveId = passiveId) else r
+        }
+        val nextP = p.copy(selectedMachineWeaponPassives = nextPassives)
+        snap.copy(profile = nextP, rangers = nextRangers) to "Selected Machine Empire Passive"
+    }
 
     companion object {
         const val OFFLINE_USER_ID = "offline_local_ranger"

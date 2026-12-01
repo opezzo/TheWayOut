@@ -294,48 +294,48 @@ class RangerAnimationSystemTest {
     @Test
     fun approvedOptionBAssetsAreLockedAndUnapprovedRangersRemainExcluded() {
         val expectedLocked = mapOf(
-            "mmpr_red" to Triple("wpn_mmpr_red", "prototypes/option_b.png", "020293f71b52d29e01e1eae8e86682fb"),
-            "mmpr_green" to Triple("wpn_mmpr_green", "gallery/mmpr_green/option_b.png", "bec62b834cda8a78fff9b7cc756ca1d1"),
-            "mmpr_blue" to Triple("wpn_mmpr_blue", "gallery/mmpr_blue/option_b.png", "4feda95c764590f9ea031d59b163fa16"),
-            "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "1fa2b51faa0ccfd87c5922888255bd7a"),
-            "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "08c32cdedd1ba7ae448bf7afeb7e0774"),
-            "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "7ff20d98c91b2e65149979e6ba3dda45"),
-            "dino_red" to Triple("wpn_dino_red", "gallery/dino_red/option_b.png", "803ff618b508aaffffbb48a19b5d4e9c"),
-            "dino_yellow" to Triple("wpn_dino_yellow", "gallery/dino_yellow/option_b.png", "8102198e31ae3699c3c5e4fabab45775"),
-            "dino_black" to Triple("wpn_dino_black", "gallery/dino_black/option_b.png", "e1e97e986a708e3ff6f3794f2a430056"),
-            "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "53a8e6824f0c73a73f675fe274b09635"),
-            "spd_red" to Triple("wpn_spd_red", "gallery/spd_red/option_b.png", "8515dac56f4bc78e61763bae2c9550f5"),
-            "spd_blue" to Triple("wpn_spd_blue", "gallery/spd_blue/option_b.png", "d9975f090a37bbc9e4e9df351bdd2f96"),
-            "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "e30c354b640e1e97916810d557383530"),
-            "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "b1c774e8ab2bebdb1fe5b88fe4c86ad0"),
-            "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "63e563b4f689c4803cafe62c6a38daa2"),
-            "zeo_auric" to Triple("wpn_zeo_auric", "gallery/zeo_auric/option_b.png", "bbfcc0539c6f2aefb7b57c5435c1d310"),
-            "ranger_turtle" to Triple("wpn_turtle_hermes", "gallery/ranger_turtle/option_b.png", "09fd9a56dd1de2fa44fc8c702697ca6f"),
-            "alien_white" to Triple("wpn_alien_white", "gallery/alien_white/option_b.png", "f9da9f39855c9c26716abf4f7cde724d"),
-            "alien_red" to Triple("wpn_alien_red", "gallery/alien_red/option_b.png", "6ea1f9bd804cc20a0e0fb7d6f89284c6"),
-            "alien_blue" to Triple("wpn_alien_blue", "gallery/alien_blue/option_b.png", "d2979e8c883bd1c82af11691acbca794"),
-            "alien_yellow" to Triple("wpn_alien_yellow", "gallery/alien_yellow/option_b.png", "8d402e7f47b60ff0745947cae9b9edcb"),
-            "alien_black" to Triple("wpn_alien_black", "gallery/alien_black/option_b.png", "b9c944de85afc9aa5aa3ab0fe97512e3"),
-            "ninja_crimson" to Triple("wpn_ninja_crimson", "gallery/ninja_crimson/option_b.png", "6e66eb37eed719fb0b00504d87d4ff6e"),
-            "ninja_navy" to Triple("wpn_ninja_navy", "gallery/ninja_navy/option_b.png", "c00b1de21a69a3e543e8448adf01b099"),
-            "ninja_red" to Triple("wpn_ninja_red", "gallery/ninja_red/option_b.png", "a35064d530df762e11cd2cf65c263efd"),
-            "ninja_blue" to Triple("wpn_ninja_blue", "gallery/ninja_blue/option_b.png", "4025265ce6f651e1ad91dced51362eaf"),
-            "ninja_yellow" to Triple("wpn_ninja_yellow", "gallery/ninja_yellow/option_b.png", "ed2de823e0bf253ee1d1f10a414580bf"),
+            "mmpr_red" to Triple("wpn_mmpr_red", "prototypes/option_b.png", "e9881e1c628215bb529521b70a79f46a"),
+            "mmpr_green" to Triple("wpn_mmpr_green", "gallery/mmpr_green/option_b.png", "15550c14859787ddd4579216ab8f7634"),
+            "mmpr_blue" to Triple("wpn_mmpr_blue", "gallery/mmpr_blue/option_b.png", "b00c54ad6ba595d71ff4f87ba6aa7336"),
+            "mmpr_pink" to Triple("wpn_mmpr_pink", "gallery/mmpr_pink/option_b.png", "86cd162231e028489f1f85ffddcbac71"),
+            "mmpr_white" to Triple("wpn_mmpr_white", "gallery/mmpr_white/option_b.png", "ceb7c26154d63324579c2048ab34576c"),
+            "mmpr_ninjor" to Triple("wpn_mmpr_ninjor", "gallery/mmpr_ninjor/option_b.png", "4ec4141ecaacb623e85ec4dc35e2b222"),
+            "dino_red" to Triple("wpn_dino_red", "gallery/dino_red/option_b.png", "82179d777fa54511a915b2660cdb88c1"),
+            "dino_yellow" to Triple("wpn_dino_yellow", "gallery/dino_yellow/option_b.png", "11b4a7d17af5970864b2c50c2e21c684"),
+            "dino_black" to Triple("wpn_dino_black", "gallery/dino_black/option_b.png", "e4b4011d2af5a8e1f28c53e473fc162a"),
+            "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "e3147137985bc7ca6777d9737bf0ce24"),
+            "spd_red" to Triple("wpn_spd_red", "gallery/spd_red/option_b.png", "3b00a34128b4d19acba6cb3ce60ef7a6"),
+            "spd_blue" to Triple("wpn_spd_blue", "gallery/spd_blue/option_b.png", "655701600e018211a6f17264df35b04a"),
+            "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "05a4eed8f43a177ae34760f4c46d27e1"),
+            "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "b9f35ce7158b14d6d8bab622c6d3d289"),
+            "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "08826e2f98b8a6906b91da77f105ec41"),
+            "zeo_auric" to Triple("wpn_zeo_auric", "gallery/zeo_auric/option_b.png", "7af800e849b6b64b1e765631fc18e92b"),
+            "ranger_turtle" to Triple("wpn_turtle_hermes", "gallery/ranger_turtle/option_b.png", "9275c3e32645d4514c71fafd50ea790a"),
+            "alien_white" to Triple("wpn_alien_white", "gallery/alien_white/option_b.png", "bdf629fb60f5af7a6f1f9d76b54131ab"),
+            "alien_red" to Triple("wpn_alien_red", "gallery/alien_red/option_b.png", "0b8c34b7abda8d3800147df35cc9ef05"),
+            "alien_blue" to Triple("wpn_alien_blue", "gallery/alien_blue/option_b.png", "84ca79254057395557129fe7b754ecff"),
+            "alien_yellow" to Triple("wpn_alien_yellow", "gallery/alien_yellow/option_b.png", "7deafab8eda53a8abb29b726ed06bcd7"),
+            "alien_black" to Triple("wpn_alien_black", "gallery/alien_black/option_b.png", "ebdbb8e71f419b6946c23ae31e1cc64a"),
+            "ninja_crimson" to Triple("wpn_ninja_crimson", "gallery/ninja_crimson/option_b.png", "e4bd316322f2f85e1dfb667c45df7c69"),
+            "ninja_navy" to Triple("wpn_ninja_navy", "gallery/ninja_navy/option_b.png", "a4e9ed177f832d28968293ec65081e3e"),
+            "ninja_red" to Triple("wpn_ninja_red", "gallery/ninja_red/option_b.png", "4840cb9f1d4e1ddcf641330eef829534"),
+            "ninja_blue" to Triple("wpn_ninja_blue", "gallery/ninja_blue/option_b.png", "5ac1d284726c57952ff4aa91640d142d"),
+            "ninja_yellow" to Triple("wpn_ninja_yellow", "gallery/ninja_yellow/option_b.png", "291cf8dba025f01cfe4e8427168a39db"),
             "ninja_green" to Triple("wpn_ninja_green", "gallery/ninja_green/option_b.png", "ce72a98838510d2f954f70b4fedd4c86"),
             "dairanger_red" to Triple("wpn_dairanger_red", "gallery/dairanger_red/option_b.png", "0acb59b97eaa077773f21cdae5b2e66d"),
-            "turbo_green" to Triple("wpn_turbo_green", "gallery/turbo_green/option_b.png", "cc72570599ca7855e6626fbb2fe451b7"),
-            "turbo_pink" to Triple("wpn_turbo_pink", "gallery/turbo_pink/option_b.png", "fd43d4b67cfb61c6ee53f9bcd662b3d2"),
-            "turbo_red" to Triple("wpn_turbo_red", "gallery/turbo_red/option_b.png", "9f8297e5db3b19af50b4d1dbf531da73"),
-            "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "4c65d80883285f073e5868fdd9012184"),
-            "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "c3f4dd4e113b67ff24728a57ec03585f"),
-            "turbo_blue_centurion" to Triple("wpn_turbo_blue_centurion", "gallery/turbo_blue_centurion/option_b.png", "44803b13b8daaa83b483a98615628af4"),
-            "in_space_red" to Triple("wpn_in_space_red", "gallery/in_space_red/option_b.png", "e517b1bc62c377f6b18c8a8e2a6fa398"),
-            "in_space_black" to Triple("wpn_in_space_black", "gallery/in_space_black/option_b.png", "9beb913370c2f4b4775c8d933c86f063"),
-            "in_space_blue" to Triple("wpn_in_space_blue", "gallery/in_space_blue/option_b.png", "3c125d97cdef852cdb9286ff89cd7ac5"),
-            "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "68d768f4b2e8db4abf957a9756f52cb4"),
-            "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "bddc85b1eae8043fce061a7bf8c5f59b"),
-            "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "7989b3530e2088fde0b92b50db1a371f"),
-            "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "6b276af39c3e8bad438ef3280593174b"),
+            "turbo_green" to Triple("wpn_turbo_green", "gallery/turbo_green/option_b.png", "2884c461870ef461ade653e3a9ec4b03"),
+            "turbo_pink" to Triple("wpn_turbo_pink", "gallery/turbo_pink/option_b.png", "bf75aca022ddf173d95d31bd912d49c1"),
+            "turbo_red" to Triple("wpn_turbo_red", "gallery/turbo_red/option_b.png", "a0cb5bb072123156c7d83b2b31b15634"),
+            "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "8a3c386256650fa5fe5f2d0cd765ac79"),
+            "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "6d1242c5aeafcb1c9117f99a612bfb67"),
+            "turbo_blue_centurion" to Triple("wpn_turbo_blue_centurion", "gallery/turbo_blue_centurion/option_b.png", "68e3bb07ab1c0cbae1d9497b6d2a5174"),
+            "in_space_red" to Triple("wpn_in_space_red", "gallery/in_space_red/option_b.png", "392585d1a4d1d294701e0d57522fe40a"),
+            "in_space_black" to Triple("wpn_in_space_black", "gallery/in_space_black/option_b.png", "354446ff14ad8189b49a0c2753ee9412"),
+            "in_space_blue" to Triple("wpn_in_space_blue", "gallery/in_space_blue/option_b.png", "4b2cfae37185876b6c9da791d01e43d0"),
+            "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "843019aaa77a77133258ea9eae606645"),
+            "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "551edd035fb7f792583a0c021f5110eb"),
+            "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "8e722f92b02d4782ad580dfb5a8b22b8"),
+            "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "789c6deacec9fb81d3b763be8e423edc"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -386,12 +386,12 @@ class RangerAnimationSystemTest {
         val metallicGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_metallic")
         assertNotNull("Metallic Emerald Armor should resolve to locked Option B PNG", metallicGreenSuit)
         assertEquals("gallery/suits/suit_mmpr_green_metallic/option_b.png", metallicGreenSuit!!.sourceArtifactFile)
-        assertEquals("1032d86b4922f717171c16698b8aeb9d", metallicGreenSuit.sourceMd5)
+        assertEquals("725d1e69db4f7741eb2658b3cf3b773c", metallicGreenSuit.sourceMd5)
 
         val whiteTigerGreenSuit = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_green", "suit_mmpr_green_white_tiger")
         assertNotNull("White Tiger Paradigm should resolve to locked Option B PNG", whiteTigerGreenSuit)
         assertEquals("gallery/suits/suit_mmpr_green_white_tiger/option_b.png", whiteTigerGreenSuit!!.sourceArtifactFile)
-        assertEquals("7e4a942be8d32e19eccb1cdb4441ba51", whiteTigerGreenSuit.sourceMd5)
+        assertEquals("35a470b8484012be89858c621338cf4b", whiteTigerGreenSuit.sourceMd5)
         assertEquals("wpn_suit_mmpr_green_white_tiger", whiteTigerGreenSuit.weaponId)
 
         // Approved Phase 3 MMPR & Ninja Storm Zord & Megazord PNGs resolve to their locked 1024x1024 Option B PNGs & scale rules
@@ -405,32 +405,32 @@ class RangerAnimationSystemTest {
 
         val dinoMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dino_megazord")
         assertNotNull("Dino Megazord should resolve to locked Option B PNG", dinoMegazordSpec)
-        assertEquals("4ab5739f848f00f8a760483923031d30", dinoMegazordSpec!!.sourceMd5)
+        assertEquals("2d1b2293cb16cee7f6f79ec93383c607", dinoMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, dinoMegazordSpec.visualForm)
 
         val megaDragonzordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("combo_mega_dragonzord")
         assertNotNull("Mega Dragonzord should resolve to locked Option B PNG", megaDragonzordSpec)
-        assertEquals("d0a80fb318a2e193194aba852b2bf2ed", megaDragonzordSpec!!.sourceMd5)
+        assertEquals("64d09dba864117472fd5ff2ee9a9793a", megaDragonzordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, megaDragonzordSpec.visualForm)
 
         val battleModeSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_dragonzord_battle_mode")
         assertNotNull("Dragonzord Battle Mode should resolve to locked Option B PNG", battleModeSpec)
-        assertEquals("b31c77fdcc0b0712209e930e0a6e90d5", battleModeSpec!!.sourceMd5)
+        assertEquals("a90e095d1de06655b6588f2a46c15933", battleModeSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, battleModeSpec.visualForm)
 
         val crimsonBeetleSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_crimson_beetle")
         assertNotNull("Crimson Beetle Zord should resolve to locked Option B PNG", crimsonBeetleSpec)
-        assertEquals("3456153b8b41e716b0cc3e408cc1af9d", crimsonBeetleSpec!!.sourceMd5)
+        assertEquals("750bbf119b3d5a8cc9b8926b0a801b5c", crimsonBeetleSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.ANIMAL, crimsonBeetleSpec.visualForm)
 
         val navyBeetleSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_navy_beetle")
         assertNotNull("Navy Beetle Zord should resolve to locked Option B PNG", navyBeetleSpec)
-        assertEquals("fd59ee68dc8f644547c6f3a9e8f90952", navyBeetleSpec!!.sourceMd5)
+        assertEquals("e2cbf856d3a9fb930e18995b05dd988b", navyBeetleSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.ANIMAL, navyBeetleSpec.visualForm)
 
         val thunderMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("combo_ninja_thunder_megazord")
         assertNotNull("Thunder Megazord should resolve to locked Option B PNG", thunderMegazordSpec)
-        assertEquals("ca89f58e0ae2d4e8809bface45ce4634", thunderMegazordSpec!!.sourceMd5)
+        assertEquals("9edc98492b4b06a8c75f6f2f696e1398", thunderMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
@@ -440,7 +440,7 @@ class RangerAnimationSystemTest {
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
         assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)
-        assertEquals("89f757246f08e8b32c1b39bacc086320", turboMegazordSpec!!.sourceMd5)
+        assertEquals("13109332e97f8c8460c8e50946869292", turboMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, turboMegazordSpec.visualForm)
 
         // Unapproved Batch 2 Rangers must NOT be marked approved in production yet

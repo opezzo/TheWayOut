@@ -122,8 +122,18 @@ object SignatureWeaponCatalog {
         )
     }
 
-    fun weaponFor(rangerId: String): SignatureWeaponDef =
-        weaponsByRangerId[rangerId] ?: storyTemplateWeaponsByRangerId[rangerId] ?: SignatureWeaponDef(
+    fun weaponFor(
+        rangerId: String,
+        equippedAlternateWeaponId: String? = null,
+        selectedMachinePassiveId: String? = null,
+    ): SignatureWeaponDef {
+        if (!equippedAlternateWeaponId.isNullOrBlank()) {
+            val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+            if (machineDef != null && machineDef.rangerId == rangerId) {
+                return machineDef.toSignatureWeaponDef(selectedMachinePassiveId)
+            }
+        }
+        return weaponsByRangerId[rangerId] ?: storyTemplateWeaponsByRangerId[rangerId] ?: SignatureWeaponDef(
             id = "wpn_$rangerId",
             rangerId = rangerId,
             name = "Morphin Sidearm",
@@ -138,6 +148,7 @@ object SignatureWeaponCatalog {
             startEpBonus = 5,
             accentColor = MorphinGold,
         )
+    }
 
     val allWeapons: List<SignatureWeaponDef> = listOf(
         // MMPR (4)
@@ -345,10 +356,10 @@ object SignatureWeaponCatalog {
         SignatureWeaponDef(
             id = "wpn_ninja_navy",
             rangerId = "ninja_navy",
-            name = "Navy Antler Staff",
-            archetype = "Voltaic Polearm",
+            name = "Navy Antler",
+            archetype = "Beetle Pincer & Staff Attachment",
             passiveTitle = "Stag Volt Conduit",
-            passiveDescription = "Balances heavy armor plating with crackling lightning impact.",
+            passiveDescription = "Handheld stag-beetle pincer that mounts onto the Thunder Staff, pairing heavy armor plating with crackling lightning impact.",
             baseAtkBonus = 24,
             baseHpBonus = 104,
             baseDefBonus = 16,

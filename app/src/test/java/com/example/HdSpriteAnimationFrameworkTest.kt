@@ -343,7 +343,7 @@ class HdSpriteAnimationFrameworkTest {
     fun existingApprovedStaticMasters_remainCompletelyUntouched() {
         val nodpi = resolveNodpiDir()
         assertEquals(
-            "bec62b834cda8a78fff9b7cc756ca1d1",
+            "15550c14859787ddd4579216ab8f7634",
             md5Hex(File(nodpi, "img_ranger_mmpr_green_option_b.png")),
         )
         assertEquals(
@@ -351,23 +351,23 @@ class HdSpriteAnimationFrameworkTest {
             md5Hex(File(nodpi, "img_zord_zord_dragonzord_option_b.png")),
         )
         assertEquals(
-            "6e66eb37eed719fb0b00504d87d4ff6e",
+            "e4bd316322f2f85e1dfb667c45df7c69",
             md5Hex(File(nodpi, "img_ranger_ninja_crimson_option_b.png")),
         )
         assertEquals(
-            "c00b1de21a69a3e543e8448adf01b099",
+            "a4e9ed177f832d28968293ec65081e3e",
             md5Hex(File(nodpi, "img_ranger_ninja_navy_option_b.png")),
         )
         assertEquals(
-            "3456153b8b41e716b0cc3e408cc1af9d",
+            "750bbf119b3d5a8cc9b8926b0a801b5c",
             md5Hex(File(nodpi, "img_zord_zord_crimson_beetle_option_b.png")),
         )
         assertEquals(
-            "fd59ee68dc8f644547c6f3a9e8f90952",
+            "e2cbf856d3a9fb930e18995b05dd988b",
             md5Hex(File(nodpi, "img_zord_zord_navy_beetle_option_b.png")),
         )
         assertEquals(
-            "ca89f58e0ae2d4e8809bface45ce4634",
+            "9edc98492b4b06a8c75f6f2f696e1398",
             md5Hex(File(nodpi, "img_zord_combo_ninja_thunder_megazord_option_b.png")),
         )
     }

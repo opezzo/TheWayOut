@@ -473,4 +473,12 @@ interface GameDataRepository {
         profile: PlayerProfile,
         actId: String,
     ): Result<String>
+
+    // --- Grid Dungeons (Machine Moon Base, Weapons & Shop) ---
+    suspend fun openGridDungeonChest(profile: PlayerProfile): Result<com.example.model.GridDungeonRewardBundle>
+    suspend fun purchaseGridDungeonShopOffer(profile: PlayerProfile, offer: com.example.model.GridDungeonShopOfferDef): Result<String>
+    suspend fun saveGridDungeonExploration(profile: PlayerProfile, exploredRoomIds: List<String>, solvedPuzzleIds: List<String>): Result<Unit>
+    suspend fun recordGridDungeonBossClear(profile: PlayerProfile, bossId: String, isFirstWeeklyClear: Boolean, rewards: com.example.model.GridDungeonRewardBundle): Result<Unit>
+    suspend fun equipMachineWeapon(profile: PlayerProfile, rangerId: String, weaponId: String): Result<String>
+    suspend fun selectMachineWeaponPassive(profile: PlayerProfile, rangerId: String, weaponId: String, passiveId: String): Result<String>
 }

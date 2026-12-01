@@ -28,7 +28,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_idle,
             resourceName = "hd_anim_ninja_crimson_idle",
-            md5Hash = "80646c03b270431835ea115b1a936963",
+            md5Hash = "42f80e8eb3c1aa921fae3273e75bff80",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -40,7 +40,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_battle_idle,
             resourceName = "hd_anim_ninja_crimson_battle_idle",
-            md5Hash = "df57e62221c1d9fa65e5ace57b6232cb",
+            md5Hash = "e6d35197ad94f00118019e072fc9ba65",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -52,7 +52,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_basic_attack,
             resourceName = "hd_anim_ninja_crimson_basic_attack",
-            md5Hash = "a340a0360550854d7ef81ae228cb40e6",
+            md5Hash = "5a5cef085d6e94af023c9dd345df0090",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -64,7 +64,7 @@ internal object HdThunderSpritePackages {
         weaponAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_weapon_attack,
             resourceName = "hd_anim_ninja_crimson_weapon_attack",
-            md5Hash = "faf10fda658c775e5c84f97ea8041a36",
+            md5Hash = "065508f93c6121b6be49df4d68ac532a",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -76,7 +76,7 @@ internal object HdThunderSpritePackages {
         uniqueAbilityAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_unique_ability,
             resourceName = "hd_anim_ninja_crimson_unique_ability",
-            md5Hash = "d9473dc1c074aa068355b71e6a8019af",
+            md5Hash = "b5700f5914a4fa5df3fdecd7e6348569",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -88,7 +88,7 @@ internal object HdThunderSpritePackages {
         ultimateAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_ultimate,
             resourceName = "hd_anim_ninja_crimson_ultimate",
-            md5Hash = "dd60aa0d1612c8a5a9bdac574c6926f6",
+            md5Hash = "75844677f11663c7eb24d5d0524337d4",
             atlasWidthPx = 1536,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -100,7 +100,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_hit,
             resourceName = "hd_anim_ninja_crimson_hit",
-            md5Hash = "ef6fe87ddb39d745717256b4c94d1dba",
+            md5Hash = "a0406052cf7477c8967e9aa3769e1332",
             atlasWidthPx = 768,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -112,7 +112,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_victory,
             resourceName = "hd_anim_ninja_crimson_victory",
-            md5Hash = "8b8784e1ddf6d4b5ca01e04d3ce9b8e9",
+            md5Hash = "f6b4ea95f1834fa53ecde9f27b9a0b18",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -124,7 +124,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_defeat,
             resourceName = "hd_anim_ninja_crimson_defeat",
-            md5Hash = "4b933d48d6436a8f6159e7e8b2a0cd5a",
+            md5Hash = "5262e1da3a8d676d9ea099ae3b505093",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -146,7 +146,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_idle,
             resourceName = "hd_anim_ninja_navy_idle",
-            md5Hash = "7462e95e3329ac8ee796b01eab104e91",
+            md5Hash = "1cb9b824df231967e4448f45421f908b",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -158,7 +158,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_battle_idle,
             resourceName = "hd_anim_ninja_navy_battle_idle",
-            md5Hash = "d8d2b4f2ca05ed7dc3ae99d7e5d404b6",
+            md5Hash = "2e3654ef44ea5ebdfe953dd16395f3a6",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -172,7 +172,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_basic_attack,
             resourceName = "hd_anim_ninja_navy_basic_attack",
-            md5Hash = "ff515a413d3ee678700e339db30b791d",
+            md5Hash = "1a03f49506388715c99c4bf233922e73",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -184,7 +184,7 @@ internal object HdThunderSpritePackages {
         weaponAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_weapon_attack,
             resourceName = "hd_anim_ninja_navy_weapon_attack",
-            md5Hash = "e6305e81c48cbc2658cfcb706b485db0",
+            md5Hash = "9564334b415868923d8c0139afd5519e",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -196,7 +196,7 @@ internal object HdThunderSpritePackages {
         uniqueAbilityAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_unique_ability,
             resourceName = "hd_anim_ninja_navy_unique_ability",
-            md5Hash = "eb50d4ac59a1fab649ec26551c259ac3",
+            md5Hash = "0867f7148f0808f658fae18c6a463442",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -208,7 +208,7 @@ internal object HdThunderSpritePackages {
         ultimateAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_ultimate,
             resourceName = "hd_anim_ninja_navy_ultimate",
-            md5Hash = "85f3ae1dcff7334e0dde804c3f2c6d74",
+            md5Hash = "3ff0f3b29b9c36dc6b800ae35b850119",
             atlasWidthPx = 1536,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -220,7 +220,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_hit,
             resourceName = "hd_anim_ninja_navy_hit",
-            md5Hash = "e6fcaa52bcd37bf447b581b4d1c8635a",
+            md5Hash = "e2ca9294d8fa0ffce0a1dfbd9138b52a",
             atlasWidthPx = 768,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -232,7 +232,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_victory,
             resourceName = "hd_anim_ninja_navy_victory",
-            md5Hash = "f399e35cabf6758280005d84008a54a8",
+            md5Hash = "21cfe32f2c97f93bca2cd66eae14a08f",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -244,7 +244,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_defeat,
             resourceName = "hd_anim_ninja_navy_defeat",
-            md5Hash = "751e961247a31a34b82843dc0dd95b46",
+            md5Hash = "db8a46ac97540ffacd9f85567b7789e4",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -269,7 +269,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_idle,
             resourceName = "hd_anim_zord_crimson_beetle_idle",
-            md5Hash = "496176f563cb0acb3e6996b6f5e8d7a4",
+            md5Hash = "bb09d291ae87662a63f7155308c60c3f",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -281,7 +281,7 @@ internal object HdThunderSpritePackages {
         battleStanceAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_battle_stance,
             resourceName = "hd_anim_zord_crimson_beetle_battle_stance",
-            md5Hash = "d2035f6e187a6f51a01d8db97edb0b83",
+            md5Hash = "769083791bb068bd0cde92d5a3a52ca0",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -293,7 +293,7 @@ internal object HdThunderSpritePackages {
         walkAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_walk,
             resourceName = "hd_anim_zord_crimson_beetle_walk",
-            md5Hash = "d4852769f806016fd87141d075311637",
+            md5Hash = "0c12a13dac8a416651e9fc46af9738c1",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -305,7 +305,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_basic_attack,
             resourceName = "hd_anim_zord_crimson_beetle_basic_attack",
-            md5Hash = "fcd6837b8c8209ccfdefbc5d2a6691e7",
+            md5Hash = "8942fd0d9bc701495173e8d5c0ac9908",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -317,7 +317,7 @@ internal object HdThunderSpritePackages {
         tailAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_tail_attack,
             resourceName = "hd_anim_zord_crimson_beetle_tail_attack",
-            md5Hash = "987d2e4d9c3b96f1b54e823071064bfb",
+            md5Hash = "2206a309a9f5129c5ed74cbc36527181",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -329,7 +329,7 @@ internal object HdThunderSpritePackages {
         drillAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_drill_attack,
             resourceName = "hd_anim_zord_crimson_beetle_drill_attack",
-            md5Hash = "21ef62939f6371abd59ab1208fb74943",
+            md5Hash = "06d9f7cdc648f4760ad833cb615b885a",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -341,7 +341,7 @@ internal object HdThunderSpritePackages {
         specialAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_special_attack,
             resourceName = "hd_anim_zord_crimson_beetle_special_attack",
-            md5Hash = "a735eea0637c61acb12412a62f651312",
+            md5Hash = "dbd12b5b156c655ebb02ae982a33e395",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -353,7 +353,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_hit,
             resourceName = "hd_anim_zord_crimson_beetle_hit",
-            md5Hash = "993c264a693c3a74eec3b676cd078fa7",
+            md5Hash = "6e0da80354a6570c30131d18348e1963",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -365,7 +365,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_victory,
             resourceName = "hd_anim_zord_crimson_beetle_victory",
-            md5Hash = "9868d973a1cff63a9879b45a41227cf0",
+            md5Hash = "d52bc55be6514eb88b35d5973eb17864",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -377,7 +377,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_crimson_beetle_defeat,
             resourceName = "hd_anim_zord_crimson_beetle_defeat",
-            md5Hash = "9dfa7596bbb295da27d201f334a31273",
+            md5Hash = "c8faf8b65d98b85f3dbea19d985c4fa5",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -402,7 +402,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_idle,
             resourceName = "hd_anim_zord_navy_beetle_idle",
-            md5Hash = "0bbfec7b3078f8b0ea7c6ebc04577528",
+            md5Hash = "ad5861ab75bb88c0a8c44f3c297d410f",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -414,7 +414,7 @@ internal object HdThunderSpritePackages {
         battleStanceAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_battle_stance,
             resourceName = "hd_anim_zord_navy_beetle_battle_stance",
-            md5Hash = "abadf1090054e52826bc09bed8b080e1",
+            md5Hash = "3032c02385bd0cea168ad8b7723fc936",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -426,7 +426,7 @@ internal object HdThunderSpritePackages {
         walkAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_walk,
             resourceName = "hd_anim_zord_navy_beetle_walk",
-            md5Hash = "c22402d08d4e62c22463bd073c1cb681",
+            md5Hash = "a41dbf4b3c0e6e12bc35310f2cea6080",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -438,7 +438,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_basic_attack,
             resourceName = "hd_anim_zord_navy_beetle_basic_attack",
-            md5Hash = "7fc72befee2a8d14b4af4c63f9a2a028",
+            md5Hash = "ee6c401b08637105ea03a994a8ecefd9",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -450,7 +450,7 @@ internal object HdThunderSpritePackages {
         tailAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_tail_attack,
             resourceName = "hd_anim_zord_navy_beetle_tail_attack",
-            md5Hash = "9424d3e3f18c87d3e6142ea324a5136e",
+            md5Hash = "436733a7754cc8164b469d3f878f0819",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -462,7 +462,7 @@ internal object HdThunderSpritePackages {
         drillAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_drill_attack,
             resourceName = "hd_anim_zord_navy_beetle_drill_attack",
-            md5Hash = "18ef824bf116773d1b5629a6a27a3d60",
+            md5Hash = "9d4fcab8c5760fcec54ec7638f957e09",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -474,7 +474,7 @@ internal object HdThunderSpritePackages {
         specialAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_special_attack,
             resourceName = "hd_anim_zord_navy_beetle_special_attack",
-            md5Hash = "addce8fbe2bceb1efcb8db66cf1f7629",
+            md5Hash = "1f548bfe89cb105f99457c8cc0d02347",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -486,7 +486,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_hit,
             resourceName = "hd_anim_zord_navy_beetle_hit",
-            md5Hash = "5db52579f30d25d39ce6d6548ed86ecb",
+            md5Hash = "405b0d64cb2e96a63026be5ede1c397c",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -498,7 +498,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_victory,
             resourceName = "hd_anim_zord_navy_beetle_victory",
-            md5Hash = "7de28877d4cc7bacbc3ec4766b551b27",
+            md5Hash = "6116327916b5fda134e625157fad0adb",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -510,7 +510,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_zord_navy_beetle_defeat,
             resourceName = "hd_anim_zord_navy_beetle_defeat",
-            md5Hash = "fadb1d7930742abbc9fc503e65ef8630",
+            md5Hash = "08b5e65b8ccabcef1893cd3236a34bb2",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -535,7 +535,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_idle,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_idle",
-            md5Hash = "45605827c740d22225937a85c035fceb",
+            md5Hash = "ab1860c5ebced3289340cca248e37a28",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -547,7 +547,7 @@ internal object HdThunderSpritePackages {
         battleStanceAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_battle_stance,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_battle_stance",
-            md5Hash = "3c7d48b84cd8a1eec829e11669124e4c",
+            md5Hash = "566c832c326affcec9fe199ad176ee79",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -559,7 +559,7 @@ internal object HdThunderSpritePackages {
         walkAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_walk,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_walk",
-            md5Hash = "f01bac1cbfe26a5620615c00c7b17a6a",
+            md5Hash = "0f9bc2637ece3b55854d08698fbc463f",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -571,7 +571,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_basic_attack,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_basic_attack",
-            md5Hash = "265de4604a53a43ac3972c2ce63907c9",
+            md5Hash = "96271748003301720919460daf1a3246",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -583,7 +583,7 @@ internal object HdThunderSpritePackages {
         tailAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_tail_attack,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_tail_attack",
-            md5Hash = "d6329e2c57526d5fac2bf2e7be5e6d90",
+            md5Hash = "535ce3a7c318c041c7833a9491fbd727",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -595,7 +595,7 @@ internal object HdThunderSpritePackages {
         drillAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_drill_attack,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_drill_attack",
-            md5Hash = "d74b79d0c4ee06f43efd242d5797cc86",
+            md5Hash = "06fae2caf15a623095bdf3a2e860e72f",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -607,7 +607,7 @@ internal object HdThunderSpritePackages {
         specialAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_special_attack,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_special_attack",
-            md5Hash = "58b7aa51f385e32838cef1d01d9f1cda",
+            md5Hash = "8ea38a5af0f3b982f2c06f2128e719b5",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -619,7 +619,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_hit,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_hit",
-            md5Hash = "3fe47b6e520b79a1c14f0385d39de33a",
+            md5Hash = "0330ca0791478ccfbf786e7a4d2f41f8",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -631,7 +631,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_victory,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_victory",
-            md5Hash = "cd3fbdc1f44bc3da09a34550a932a264",
+            md5Hash = "9d7da7f47ff333a105bf66c3be66282a",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -643,7 +643,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_combo_ninja_thunder_megazord_defeat,
             resourceName = "hd_anim_combo_ninja_thunder_megazord_defeat",
-            md5Hash = "dda547e9295cebeceeae6258dad2a69e",
+            md5Hash = "00829f50167d1578aad8457616ee4bba",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,

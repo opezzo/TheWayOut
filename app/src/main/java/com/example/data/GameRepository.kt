@@ -6082,5 +6082,263 @@ class GameRepository(
             Result.failure(e)
         }
     }
+
+    // --- Grid Dungeons (Machine Moon Base, Weapons & Shop) ---
+    override suspend fun openGridDungeonChest(
+        profile: PlayerProfile,
+    ): Result<com.example.model.GridDungeonRewardBundle> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (profile.gridDungeonCredits < com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST) {
+            return Result.failure(IllegalStateException("Requires ${com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST} Grid Dungeon Credits to open chest."))
+        }
+        val bundle = com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
+            unlockedMachineWeaponIds = profile.unlockedMachineWeaponIds.toSet(),
+        )
+        val nextCredits = profile.gridDungeonCredits - com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST + bundle.gridDungeonCreditsEarned
+        val nextCoins = profile.powerCoins + bundle.powerCoinsEarned
+        val nextWeapons = if (bundle.droppedMachineWeaponId != null) {
+            (profile.unlockedMachineWeaponIds + bundle.droppedMachineWeaponId).distinct()
+        } else profile.unlockedMachineWeaponIds
+        val nextMaterials = profile.zordMaterials.toMutableMap()
+        bundle.bonusMaterialsEarned.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "gridDungeonCredits" to nextCredits,
+                    "powerCoins" to nextCoins,
+                    "unlockedMachineWeaponIds" to nextWeapons,
+                    "gridDungeonChestsOpened" to (profile.gridDungeonChestsOpened + 1L),
+                    "zordMaterials" to nextMaterials,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            bundle.zordCrystalsEarned.forEach { (zordId, shards) ->
+                if (shards > 0) {
+                    val zRef = userRef.collection("zords").document(zordId)
+                    batch.update(zRef, mapOf("shards" to FieldValue.increment(shards.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                }
+            }
+            batch.commit().await()
+            Result.success(bundle)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun purchaseGridDungeonShopOffer(
+        profile: PlayerProfile,
+        offer: com.example.model.GridDungeonShopOfferDef,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (profile.gridDungeonCredits < offer.creditCost) {
+            return Result.failure(IllegalStateException("Insufficient Grid Dungeon Credits. Have: ${profile.gridDungeonCredits}, Need: ${offer.creditCost}"))
+        }
+        val currentPurchases = profile.gridDungeonShopPurchases[offer.id] ?: 0L
+        if (currentPurchases >= offer.weeklyPurchaseLimit) {
+            return Result.failure(IllegalStateException("Weekly purchase limit reached for this offer."))
+        }
+
+        val nextCredits = profile.gridDungeonCredits - offer.creditCost
+        val nextPurchases = profile.gridDungeonShopPurchases + (offer.id to (currentPurchases + 1L))
+        var nextWeapons = profile.unlockedMachineWeaponIds
+        val nextMaterials = profile.zordMaterials.toMutableMap()
+        var msg = "Purchased ${offer.title} for ${offer.creditCost} Credits!"
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            when (offer.rewardType) {
+                com.example.model.GridDungeonShopRewardType.MACHINE_WEAPON -> {
+                    nextWeapons = (profile.unlockedMachineWeaponIds + offer.targetId).distinct()
+                    msg = "Unlocked Machine Empire Alternate Weapon: ${offer.title}!"
+                }
+                com.example.model.GridDungeonShopRewardType.RANGER_CRYSTALS -> {
+                    val rRef = userRef.collection("rangers").document(offer.targetId)
+                    batch.update(rRef, mapOf("shards" to FieldValue.increment(offer.rewardAmount.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                    msg = "Acquired ${offer.rewardAmount}x ${offer.title}!"
+                }
+                com.example.model.GridDungeonShopRewardType.ZORD_CRYSTALS -> {
+                    val zRef = userRef.collection("zords").document(offer.targetId)
+                    batch.update(zRef, mapOf("shards" to FieldValue.increment(offer.rewardAmount.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                    msg = "Acquired ${offer.rewardAmount}x ${offer.title}!"
+                }
+                com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_X -> {
+                    nextMaterials[com.example.model.ZordMaterialId.X.key] = (nextMaterials[com.example.model.ZordMaterialId.X.key] ?: 0L) + offer.rewardAmount
+                }
+                com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Y -> {
+                    nextMaterials[com.example.model.ZordMaterialId.Y.key] = (nextMaterials[com.example.model.ZordMaterialId.Y.key] ?: 0L) + offer.rewardAmount
+                }
+                com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Z -> {
+                    nextMaterials[com.example.model.ZordMaterialId.Z.key] = (nextMaterials[com.example.model.ZordMaterialId.Z.key] ?: 0L) + offer.rewardAmount
+                }
+                com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_XA -> {
+                    nextMaterials[com.example.model.ZordMaterialId.X_A.key] = (nextMaterials[com.example.model.ZordMaterialId.X_A.key] ?: 0L) + offer.rewardAmount
+                }
+                else -> {}
+            }
+
+            batch.update(
+                userRef,
+                mapOf(
+                    "gridDungeonCredits" to nextCredits,
+                    "gridDungeonShopPurchases" to nextPurchases,
+                    "unlockedMachineWeaponIds" to nextWeapons,
+                    "zordMaterials" to nextMaterials,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            batch.commit().await()
+            Result.success(msg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun saveGridDungeonExploration(
+        profile: PlayerProfile,
+        exploredRoomIds: List<String>,
+        solvedPuzzleIds: List<String>,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val nextExplored = (profile.gridDungeonExploredRooms + exploredRoomIds).distinct()
+        val nextPuzzles = (profile.gridDungeonSolvedPuzzles + solvedPuzzleIds).distinct()
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "gridDungeonExploredRooms" to nextExplored,
+                    "gridDungeonSolvedPuzzles" to nextPuzzles,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordGridDungeonBossClear(
+        profile: PlayerProfile,
+        bossId: String,
+        isFirstWeeklyClear: Boolean,
+        rewards: com.example.model.GridDungeonRewardBundle,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val currentClears = profile.gridDungeonBossClears[bossId] ?: 0L
+        val nextClears = profile.gridDungeonBossClears + (bossId to (currentClears + 1L))
+        val nextCredits = profile.gridDungeonCredits + rewards.gridDungeonCreditsEarned
+        val nextCoins = profile.powerCoins + rewards.powerCoinsEarned
+        val nextWeekClear = if (bossId == "boss_machine_king_mondo") {
+            com.example.model.GridDungeonShopCatalog.currentIsoWeekKey()
+        } else profile.gridDungeonWeeklyMondoClearWeek
+
+        val nextWeapons = if (rewards.droppedMachineWeaponId != null) {
+            (profile.unlockedMachineWeaponIds + rewards.droppedMachineWeaponId).distinct()
+        } else profile.unlockedMachineWeaponIds
+
+        val nextMaterials = profile.zordMaterials.toMutableMap()
+        rewards.bonusMaterialsEarned.forEach { (mat, amt) ->
+            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
+        }
+
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "gridDungeonCredits" to nextCredits,
+                    "powerCoins" to nextCoins,
+                    "gridDungeonBossClears" to nextClears,
+                    "gridDungeonWeeklyMondoClearWeek" to nextWeekClear,
+                    "unlockedMachineWeaponIds" to nextWeapons,
+                    "zordMaterials" to nextMaterials,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            )
+            rewards.zordCrystalsEarned.forEach { (zordId, shards) ->
+                if (shards > 0) {
+                    val zRef = userRef.collection("zords").document(zordId)
+                    batch.update(zRef, mapOf("shards" to FieldValue.increment(shards.toLong()), "updatedAt" to FieldValue.serverTimestamp()))
+                }
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun equipMachineWeapon(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        if (weaponId.isNotBlank() && weaponId !in profile.unlockedMachineWeaponIds) {
+            return Result.failure(IllegalStateException("Weapon not yet unlocked."))
+        }
+        val nextEquipped = if (weaponId.isBlank()) {
+            profile.equippedMachineWeapons - rangerId
+        } else {
+            profile.equippedMachineWeapons + (rangerId to weaponId)
+        }
+        val userRef = db.collection("users").document(uid)
+        val rRef = userRef.collection("rangers").document(rangerId)
+        return try {
+            val batch = db.batch()
+            batch.update(userRef, mapOf("equippedMachineWeapons" to nextEquipped, "updatedAt" to FieldValue.serverTimestamp()))
+            batch.update(rRef, mapOf("equippedAlternateWeaponId" to weaponId, "updatedAt" to FieldValue.serverTimestamp()))
+            batch.commit().await()
+            Result.success("Equipped Machine Empire Weapon for $rangerId")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun selectMachineWeaponPassive(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+        passiveId: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val nextPassives = profile.selectedMachineWeaponPassives + (weaponId to passiveId)
+        val userRef = db.collection("users").document(uid)
+        val rRef = userRef.collection("rangers").document(rangerId)
+        return try {
+            val batch = db.batch()
+            batch.update(userRef, mapOf("selectedMachineWeaponPassives" to nextPassives, "updatedAt" to FieldValue.serverTimestamp()))
+            batch.update(rRef, mapOf("selectedMachinePassiveId" to passiveId, "updatedAt" to FieldValue.serverTimestamp()))
+            batch.commit().await()
+            Result.success("Selected Machine Empire Passive")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
 }
 

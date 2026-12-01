@@ -244,10 +244,35 @@ object ColorSeasonPassCatalog {
      * [BattlizerChoiceSlot.Implemented].
      */
     val battlizerSelections: Map<SeasonPassTrackId, BattlizerSelectionRewardDef> = mapOf(
-        SeasonPassTrackId.COLOR_RED to buildBattlizerSelectionDef(
+        SeasonPassTrackId.COLOR_RED to BattlizerSelectionRewardDef(
             trackId = SeasonPassTrackId.COLOR_RED,
             gemColor = GemColor.RED,
+            requiredRank = BattlePassCatalog.MAX_BASE_RANK,
+            title = "Red Battlizer Selection Vault",
+            subtitle = "Rank 200 Final Reward • Choose 1 of 3 Red-aligned Battlizers exclusively from the Red Season Pass.",
             accentColor = RangerCrimson,
+            slots = listOf(
+                BattlizerChoiceSlot.Implemented(
+                    slotIndex = 1,
+                    gemColor = GemColor.RED,
+                    battlizerId = "suit_mystic_red_battlizer",
+                    rangerId = "mystic_red",
+                    title = "Red Dragon Fire Ranger",
+                    subtitle = "Mystic Red Battlizer • Unlocks Nick's in-battle Fire Heart Battlizer Mode Change.",
+                ),
+                BattlizerChoiceSlot.ReservedFuture(
+                    slotIndex = 2,
+                    gemColor = GemColor.RED,
+                    title = "Red Battlizer Choice II",
+                    subtitle = "Reserved for upcoming Red Battlizer release — exclusive to this Season Pass.",
+                ),
+                BattlizerChoiceSlot.ReservedFuture(
+                    slotIndex = 3,
+                    gemColor = GemColor.RED,
+                    title = "Red Battlizer Choice III",
+                    subtitle = "Reserved for upcoming Red Battlizer release — exclusive to this Season Pass.",
+                ),
+            ),
         ),
         SeasonPassTrackId.COLOR_BLUE to buildBattlizerSelectionDef(
             trackId = SeasonPassTrackId.COLOR_BLUE,

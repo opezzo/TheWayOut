@@ -130,18 +130,38 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
         else -> ZordVisualForm.COMBINED_MEGAZORD
     }
 
+    "zord_solaris_titan" -> if (formId.equals("vehicle", ignoreCase = true) || formId.equals("train", ignoreCase = true)) {
+        ZordVisualForm.VEHICLE
+    } else {
+        ZordVisualForm.COMBINED_MEGAZORD
+    }
+
+    "zord_mega_winger" -> if (formId.equals("ship", ignoreCase = true) || formId.equals("fighter", ignoreCase = true)) {
+        ZordVisualForm.VEHICLE
+    } else {
+        ZordVisualForm.COMBINED_MEGAZORD
+    }
+
+    "zord_super_zeo_1",
+    "zord_super_zeo_2",
+    "zord_super_zeo_3",
+    "zord_super_zeo_4",
+    "zord_super_zeo_5",
+    -> ZordVisualForm.HUMANOID_MECHA
+
     "zord_dino_megazord",
     "zord_dragonzord_battle_mode",
     "zord_thundersaurus",
     "zord_delta_squad",
-    "zord_solaris_titan",
     "zord_shogun_megazord",
     "zord_turbo_megazord",
+    "zord_super_zeo_megazord",
     "zord_auric_giant",
     "zord_ninjor_battle_mode",
     "combo_mega_dragonzord",
     "combo_shogun_megafalconzord",
     "combo_ninja_thunder_megazord",
+    "combo_super_zeo_megazord",
     -> ZordVisualForm.COMBINED_MEGAZORD
 
     else -> ZordVisualForm.COMBINED_MEGAZORD
@@ -2203,48 +2223,85 @@ private fun DrawScope.drawThundersaurusSprite(
     idleWave: Float,
     s: Float,
 ) {
-    val bob = sin(idleWave * PI).toFloat() * 3.2f * s
+    // TV-canon MMPR Mega Thunder Megazord (reference: mmpr-zd-thundermegazord.jpg)
+    val bob = sin(idleWave * PI).toFloat() * 3.0f * s
     val swing = if (isAttacking) 22f * s else 0f
-    val red = if (isHit) Color.White else Color(0xFFD90429)
-    val silver = if (isHit) Color.White else Color(0xFFCBD5E1)
-    val dark = if (isHit) Color.White else Color(0xFF1A202C)
-    val yellow = if (isHit) Color.White else RangerYellow
-    val blue = if (isHit) Color.White else RangerBlue
+    val ink = if (isHit) Color.White else Color(0xFF05070C)
+    val red = if (isHit) Color.White else Color(0xFFD6222E)
+    val gold = if (isHit) Color.White else Color(0xFFDAB452)
+    val emerald = if (isHit) Color.White else Color(0xFF28A866)
+    val emeraldBright = if (isHit) Color.White else Color(0xFF66F2A6)
+    val silver = if (isHit) Color.White else Color(0xFFE6ECF4)
+    val dark = if (isHit) Color.White else Color(0xFF1A1F2B)
+    val unicornBlue = if (isHit) Color.White else Color(0xFF265CC4)
+    val griffinYellow = if (isHit) Color.White else Color(0xFFE8B838)
 
-    // Silver Upper Thighs + Dark Armored Shins + Red Tyranno Boots
-    drawRoundRect(silver, topLeft = Offset(center.x - 28f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(silver, topLeft = Offset(center.x + 8f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x - 30f * s, center.y + 22f * s), size = Size(22f * s, 32f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x + 8f * s, center.y + 22f * s), size = Size(22f * s, 32f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRoundRect(red, topLeft = Offset(center.x - 34f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(red, topLeft = Offset(center.x + 6f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    // White Upper Thighs + Blue Unicorn Right Leg & Yellow Griffin Left Leg + Black/Gold Boots
+    drawRoundRect(silver, topLeft = Offset(center.x - 29f * s, center.y + 8f * s), size = Size(20f * s, 16f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(silver, topLeft = Offset(center.x + 9f * s, center.y + 8f * s), size = Size(20f * s, 16f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    // Viewer-left leg: Blue Unicorn Thunderzord shin
+    drawRoundRect(dark, topLeft = Offset(center.x - 34f * s, center.y + 21f * s), size = Size(26f * s, 33f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(unicornBlue, topLeft = Offset(center.x - 31f * s, center.y + 23f * s), size = Size(19f * s, 27f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    // Viewer-right leg: Yellow Griffin Thunderzord shin with silver armor grill
+    drawRoundRect(dark, topLeft = Offset(center.x + 8f * s, center.y + 21f * s), size = Size(26f * s, 33f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(griffinYellow, topLeft = Offset(center.x + 12f * s, center.y + 23f * s), size = Size(17f * s, 14f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(silver, topLeft = Offset(center.x + 13f * s, center.y + 37f * s), size = Size(15f * s, 12f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
+    // Black & gold-trimmed boots
+    drawRoundRect(dark, topLeft = Offset(center.x - 36f * s, center.y + 47f * s), size = Size(30f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(dark, topLeft = Offset(center.x + 6f * s, center.y + 47f * s), size = Size(30f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRect(gold, Offset(center.x - 32f * s, center.y + 52f * s), Size(22f * s, 3.2f * s))
+    drawRect(gold, Offset(center.x + 10f * s, center.y + 52f * s), Size(22f * s, 3.2f * s))
 
-    // Torso, Connected Shoulders & Ptera/Tyranno Jaw Chest
-    drawRoundRect(red, topLeft = Offset(center.x - 37f * s, center.y - 38f * s + bob), size = Size(74f * s, 48f * s), cornerRadius = CornerRadius(9f * s, 9f * s))
-    drawRoundRect(blue, topLeft = Offset(center.x - 48f * s, center.y - 34f * s + bob), size = Size(14f * s, 24f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(red, topLeft = Offset(center.x + 34f * s, center.y - 34f * s + bob), size = Size(14f * s, 26f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(yellow, topLeft = Offset(center.x - 24f * s, center.y - 30f * s + bob), size = Size(48f * s, 22f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRect(dark, Offset(center.x - 16f * s, center.y - 23f * s + bob), Size(32f * s, 9f * s))
+    // Massive Black/White/Green/Gold Lion Shoulder Pauldrons
+    drawRoundRect(dark, topLeft = Offset(center.x - 56f * s, center.y - 44f * s + bob), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(7f * s, 7f * s))
+    drawRoundRect(dark, topLeft = Offset(center.x + 33f * s, center.y - 44f * s + bob), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(7f * s, 7f * s))
+    drawRect(emerald, Offset(center.x - 42f * s, center.y - 40f * s + bob), Size(5f * s, 18f * s))
+    drawRect(emerald, Offset(center.x + 37f * s, center.y - 40f * s + bob), Size(5f * s, 18f * s))
+    drawRoundRect(silver, topLeft = Offset(center.x - 58f * s, center.y - 24f * s + bob), size = Size(24f * s, 18f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(silver, topLeft = Offset(center.x + 34f * s, center.y - 24f * s + bob), size = Size(24f * s, 18f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    // Red circular thunder emblems on white shoulder guards
+    drawCircle(red, radius = 5.5f * s, center = Offset(center.x - 46f * s, center.y - 15f * s + bob), style = Stroke(width = 2.0f * s))
+    drawCircle(red, radius = 5.5f * s, center = Offset(center.x + 46f * s, center.y - 15f * s + bob), style = Stroke(width = 2.0f * s))
+    // Black forearms & fists
+    drawRoundRect(dark, topLeft = Offset(center.x - 52f * s, center.y - 8f * s + bob), size = Size(16f * s, 18f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(dark, topLeft = Offset(center.x + 36f * s, center.y - 8f * s + bob), size = Size(16f * s, 18f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
 
-    // Connected Tricera Left Shield/Horn Arm
-    val drillCone = Path().apply {
-        moveTo(center.x - 42f * s, center.y - 14f * s + bob)
-        lineTo(center.x - 78f * s, center.y - 4f * s + bob)
-        lineTo(center.x - 42f * s, center.y + 8f * s + bob)
+    // Crimson Chest Chassis + Gold Zigzag Collar + Glowing Emerald Chest Orb
+    drawRoundRect(red, topLeft = Offset(center.x - 36f * s, center.y - 38f * s + bob), size = Size(72f * s, 44f * s), cornerRadius = CornerRadius(8f * s, 8f * s))
+    drawRoundRect(gold, topLeft = Offset(center.x - 27f * s, center.y - 35f * s + bob), size = Size(54f * s, 32f * s), cornerRadius = CornerRadius(7f * s, 7f * s))
+    drawCircle(dark, radius = 15.5f * s, center = Offset(center.x, center.y - 21f * s + bob))
+    drawCircle(emerald, radius = 13f * s, center = Offset(center.x, center.y - 21f * s + bob))
+    drawCircle(emeraldBright.copy(alpha = 0.72f), radius = 6.5f * s, center = Offset(center.x - 3.5f * s, center.y - 24.5f * s + bob))
+
+    // Red Samurai Tasset Skirt + Green/Gold Lion Waist Crest
+    drawRoundRect(red, topLeft = Offset(center.x - 36f * s, center.y - 2f * s + bob), size = Size(72f * s, 16f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    val lionCrest = Path().apply {
+        moveTo(center.x - 16f * s, center.y - 4f * s + bob)
+        lineTo(center.x + 16f * s, center.y - 4f * s + bob)
+        lineTo(center.x + 10f * s, center.y + 13f * s + bob)
+        lineTo(center.x, center.y + 22f * s + bob)
+        lineTo(center.x - 10f * s, center.y + 13f * s + bob)
         close()
     }
-    drawPath(drillCone, color = blue)
-    drawPath(drillCone, color = Color.White, style = Stroke(width = 1.8f * s))
+    drawPath(lionCrest, color = emerald)
+    drawPath(lionCrest, color = gold, style = Stroke(width = 2.4f * s))
 
-    // Helmet
-    drawRoundRect(red, topLeft = Offset(center.x - 18f * s, center.y - 62f * s + bob), size = Size(36f * s, 25f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    drawRoundRect(CyberCyan, topLeft = Offset(center.x - 11f * s, center.y - 52f * s + bob), size = Size(22f * s, 6.5f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    // Samurai Topknot Helmet + Green Forehead Jewel + Crimson Cheek Guards
+    drawRoundRect(dark, topLeft = Offset(center.x - 17f * s, center.y - 62f * s + bob), size = Size(34f * s, 24f * s), cornerRadius = CornerRadius(8f * s, 8f * s))
+    drawRoundRect(red, topLeft = Offset(center.x - 20f * s, center.y - 49f * s + bob), size = Size(40f * s, 11f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(silver, topLeft = Offset(center.x - 11f * s, center.y - 48f * s + bob), size = Size(22f * s, 9f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    // Topknot spire & gold brow crest with emerald jewel
+    drawRoundRect(dark, topLeft = Offset(center.x - 5f * s, center.y - 74f * s + bob), size = Size(10f * s, 14f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(gold, topLeft = Offset(center.x - 15f * s, center.y - 59f * s + bob), size = Size(30f * s, 7f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawCircle(emeraldBright, radius = 4.2f * s, center = Offset(center.x, center.y - 55.5f * s + bob))
+    drawRoundRect(ink, topLeft = Offset(center.x - 11f * s, center.y - 52f * s + bob), size = Size(22f * s, 5.2f * s), cornerRadius = CornerRadius(2f * s, 2f * s))
 
-    // Connected Right Tyranno Tail Drill/Cleaver Arm
+    // Thunder Saber (sheathed/raised samurai katana)
     val swordBase = Offset(center.x + 42f * s + swing * 0.4f, center.y - 4f * s + bob)
-    val swordTip = Offset(swordBase.x + 34f * s + swing * 0.5f, swordBase.y - 58f * s)
-    drawLine(MorphinGold.copy(alpha = 0.6f), swordBase, swordTip, strokeWidth = 14f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, swordBase, swordTip, strokeWidth = 5f * s, cap = StrokeCap.Round)
+    val swordTip = Offset(swordBase.x + 34f * s + swing * 0.5f, swordBase.y - 62f * s)
+    drawLine(emeraldBright.copy(alpha = 0.55f), swordBase, swordTip, strokeWidth = 14f * s, cap = StrokeCap.Round)
+    drawLine(silver, swordBase, swordTip, strokeWidth = 6.5f * s, cap = StrokeCap.Round)
+    drawLine(gold, swordBase, Offset(swordBase.x + 8f * s, swordBase.y - 14f * s), strokeWidth = 9f * s, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawDeltaSquadMegazordSprite(
@@ -2360,76 +2417,133 @@ private fun DrawScope.drawShogunMegazordSprite(
     s: Float,
     withFalcon: Boolean,
 ) {
+    // TV-canon Shogun Megazord & Shogun Mega Falconzord (references: mmpr-zrds-shogunmega.png & a318229ff88ec4e09812ede2511dd38d.jpg)
     val bob = sin(idleWave * PI).toFloat() * 3.0f * s
     val swing = if (isAttacking) 22f * s else 0f
-    val crimson = if (isHit) Color.White else Color(0xFFDC2626)
-    val gold = if (isHit) Color.White else MorphinGold
-    val chrome = if (isHit) Color.White else Color(0xFFCBD5E1)
-    val dark = if (isHit) Color.White else Color(0xFF1E222E)
+    val stone = if (isHit) Color.White else Color(0xFF222834)
+    val stoneLight = if (isHit) Color.White else Color(0xFF3A4456)
+    val white = if (isHit) Color.White else Color(0xFFF3F6FA)
+    val crimson = if (isHit) Color.White else Color(0xFFD9262E)
+    val gold = if (isHit) Color.White else Color(0xFFE6C24C)
+    val wolfBlue = if (isHit) Color.White else Color(0xFF1E56A8)
+    val bearYellow = if (isHit) Color.White else Color(0xFFEEC036)
 
-    // White Falcon Wings if Shogun Mega Falconzord Combination
+    // White Falcon Wings Behind Shoulders if Shogun Mega Falconzord Combination
     if (withFalcon) {
         val leftWing = Path().apply {
-            moveTo(center.x - 24f * s, center.y - 28f * s + bob)
-            lineTo(center.x - 94f * s, center.y - 76f * s + bob)
-            lineTo(center.x - 82f * s, center.y - 18f * s + bob)
-            lineTo(center.x - 48f * s, center.y + 4f * s + bob)
+            moveTo(center.x - 24f * s, center.y - 32f * s + bob)
+            lineTo(center.x - 96f * s, center.y - 78f * s + bob)
+            lineTo(center.x - 84f * s, center.y - 18f * s + bob)
+            lineTo(center.x - 46f * s, center.y + 4f * s + bob)
             close()
         }
         val rightWing = Path().apply {
-            moveTo(center.x + 24f * s, center.y - 28f * s + bob)
-            lineTo(center.x + 94f * s, center.y - 76f * s + bob)
-            lineTo(center.x + 82f * s, center.y - 18f * s + bob)
-            lineTo(center.x + 48f * s, center.y + 4f * s + bob)
+            moveTo(center.x + 24f * s, center.y - 32f * s + bob)
+            lineTo(center.x + 96f * s, center.y - 78f * s + bob)
+            lineTo(center.x + 84f * s, center.y - 18f * s + bob)
+            lineTo(center.x + 46f * s, center.y + 4f * s + bob)
             close()
         }
-        drawPath(leftWing, color = Color(0xFFF8FAFC))
-        drawPath(rightWing, color = Color(0xFFF8FAFC))
-        drawPath(leftWing, color = gold, style = Stroke(width = 2.6f * s))
-        drawPath(rightWing, color = gold, style = Stroke(width = 2.6f * s))
-    } else {
-        drawRoundRect(dark, topLeft = Offset(center.x - 42f * s, center.y - 68f * s + bob), size = Size(84f * s, 32f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-        drawRect(gold, Offset(center.x - 40f * s, center.y - 66f * s + bob), Size(80f * s, 5f * s))
+        drawPath(leftWing, color = white)
+        drawPath(rightWing, color = white)
+        drawPath(leftWing, color = crimson, style = Stroke(width = 2.6f * s))
+        drawPath(rightWing, color = crimson, style = Stroke(width = 2.6f * s))
     }
 
-    // Silver Upper Thighs + Black Frog & Yellow Bear Shogunzord Lower Legs
-    drawRoundRect(chrome, topLeft = Offset(center.x - 29f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(chrome, topLeft = Offset(center.x + 9f * s, center.y + 10f * s), size = Size(20f * s, 15f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(Color(0xFF1E2430), topLeft = Offset(center.x - 31f * s, center.y + 22f * s), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    drawRoundRect(RangerYellow, topLeft = Offset(center.x + 8f * s, center.y + 22f * s), size = Size(23f * s, 32f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x - 34f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
-    drawRoundRect(dark, topLeft = Offset(center.x + 6f * s, center.y + 46f * s), size = Size(28f * s, 10f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    // Red-and-Gold Upper Thighs + Heavy Castle-Stone Legs (Yellow Bear Right Leg + Black Frog Left Leg)
+    drawRoundRect(crimson, topLeft = Offset(center.x - 29f * s, center.y + 10f * s), size = Size(20f * s, 14f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRoundRect(crimson, topLeft = Offset(center.x + 9f * s, center.y + 10f * s), size = Size(20f * s, 14f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawCircle(gold, radius = 5f * s, center = Offset(center.x - 19f * s, center.y + 17f * s))
+    drawCircle(gold, radius = 5f * s, center = Offset(center.x + 19f * s, center.y + 17f * s))
 
-    // Crimson Red Ape Chest & Kanji Seal
-    drawRoundRect(crimson, topLeft = Offset(center.x - 37f * s, center.y - 38f * s + bob), size = Size(74f * s, 48f * s), cornerRadius = CornerRadius(8f * s, 8f * s))
-    drawRect(gold, Offset(center.x - 12f * s, center.y - 26f * s + bob), Size(24f * s, 4f * s))
-    drawRect(gold, Offset(center.x - 3f * s, center.y - 30f * s + bob), Size(6f * s, 20f * s))
+    // Castle-stone flared lower legs with gold roof trims
+    drawRoundRect(stone, topLeft = Offset(center.x - 36f * s, center.y + 23f * s), size = Size(29f * s, 34f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRoundRect(stone, topLeft = Offset(center.x + 7f * s, center.y + 23f * s), size = Size(29f * s, 34f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRect(bearYellow, Offset(center.x - 13f * s, center.y + 26f * s), Size(6f * s, 26f * s))
+    drawRect(gold, Offset(center.x - 35f * s, center.y + 29f * s), Size(27f * s, 4.5f * s))
+    drawRect(gold, Offset(center.x + 8f * s, center.y + 29f * s), Size(27f * s, 4.5f * s))
+    drawRect(crimson, Offset(center.x - 36f * s, center.y + 53f * s), Size(29f * s, 3.5f * s))
+    drawRect(crimson, Offset(center.x + 7f * s, center.y + 53f * s), Size(29f * s, 3.5f * s))
 
-    // White Crane Left Arm + Blue Wolf Right Arm (Full Shoulder-to-Gauntlet Connection)
-    drawRoundRect(Color(0xFFF3F6FA), topLeft = Offset(center.x - 50f * s, center.y - 42f * s + bob), size = Size(17f * s, 42f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-    drawRoundRect(RangerBlue, topLeft = Offset(center.x + 33f * s, center.y - 42f * s + bob), size = Size(17f * s, 42f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
-
-    // Samurai Helmet + Golden Kabuto Crescent Crest
-    drawRoundRect(Color(0xFFB71C1C), topLeft = Offset(center.x - 19f * s, center.y - 64f * s + bob), size = Size(38f * s, 26f * s), cornerRadius = CornerRadius(6f * s, 6f * s))
-    val kabuto = Path().apply {
-        moveTo(center.x - 32f * s, center.y - 80f * s + bob)
-        lineTo(center.x - 10f * s, center.y - 64f * s + bob)
-        lineTo(center.x, center.y - 76f * s + bob)
-        lineTo(center.x + 10f * s, center.y - 64f * s + bob)
-        lineTo(center.x + 32f * s, center.y - 80f * s + bob)
-        lineTo(center.x + 14f * s, center.y - 58f * s + bob)
-        lineTo(center.x - 14f * s, center.y - 58f * s + bob)
+    // Castle-Roof Hip Skirt with Twin White Triangular Gables
+    val skirt = Path().apply {
+        moveTo(center.x - 31f * s, center.y - 5f * s + bob)
+        lineTo(center.x + 31f * s, center.y - 5f * s + bob)
+        lineTo(center.x + 41f * s, center.y + 13f * s + bob)
+        lineTo(center.x - 41f * s, center.y + 13f * s + bob)
         close()
     }
-    drawPath(kabuto, color = gold)
-    drawRoundRect(RangerYellow, topLeft = Offset(center.x - 11f * s, center.y - 52f * s + bob), size = Size(22f * s, 6.5f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawPath(skirt, color = stone)
+    drawPath(skirt, color = stoneLight, style = Stroke(width = 2.0f * s))
+    val leftGable = Path().apply {
+        moveTo(center.x - 28f * s, center.y + 7f * s + bob)
+        lineTo(center.x - 16f * s, center.y - 2f * s + bob)
+        lineTo(center.x - 4f * s, center.y + 7f * s + bob)
+        close()
+    }
+    val rightGable = Path().apply {
+        moveTo(center.x + 4f * s, center.y + 7f * s + bob)
+        lineTo(center.x + 16f * s, center.y - 2f * s + bob)
+        lineTo(center.x + 28f * s, center.y + 7f * s + bob)
+        close()
+    }
+    drawPath(leftGable, color = white)
+    drawPath(rightGable, color = white)
 
-    // Blazing Shogun Fire Saber
-    val swordBase = Offset(center.x + 42f * s + swing * 0.4f, center.y - 4f * s + bob)
-    val swordTip = Offset(swordBase.x + 36f * s + swing * 0.55f, swordBase.y - 66f * s)
-    drawLine(Color(0xFFFF5722).copy(alpha = 0.65f), swordBase, swordTip, strokeWidth = 18f * s, cap = StrokeCap.Round)
-    drawLine(gold, swordBase, swordTip, strokeWidth = 9f * s, cap = StrokeCap.Round)
-    drawLine(Color.White, swordBase, swordTip, strokeWidth = 3.2f * s, cap = StrokeCap.Round)
+    // Black Castle-Fortress Torso with Golden Pentagonal "忍" Crest
+    drawRoundRect(stone, topLeft = Offset(center.x - 33f * s, center.y - 40f * s + bob), size = Size(66f * s, 37f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRect(crimson, Offset(center.x - 24f * s, center.y - 16f * s + bob), Size(48f * s, 6f * s))
+    val chestCrest = Path().apply {
+        moveTo(center.x, center.y - 36f * s + bob)
+        lineTo(center.x + 17f * s, center.y - 23f * s + bob)
+        lineTo(center.x + 12f * s, center.y - 10f * s + bob)
+        lineTo(center.x - 12f * s, center.y - 10f * s + bob)
+        lineTo(center.x - 17f * s, center.y - 23f * s + bob)
+        close()
+    }
+    drawPath(chestCrest, color = gold)
+    drawPath(chestCrest, color = white, style = Stroke(width = 2.0f * s))
+    // Stylized kanji emblem bars inside pentagonal seal
+    drawRect(stone, Offset(center.x - 7f * s, center.y - 27f * s + bob), Size(14f * s, 3f * s))
+    drawRect(stone, Offset(center.x - 2f * s, center.y - 27f * s + bob), Size(4f * s, 12f * s))
+
+    // Blue Wolf Right Arm (viewer-left) & White Crane Left Arm (viewer-right) with Black Castle Gauntlets
+    drawRoundRect(stone, topLeft = Offset(center.x - 53f * s, center.y - 44f * s + bob), size = Size(20f * s, 26f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRect(wolfBlue, Offset(center.x - 51f * s, center.y - 28f * s + bob), Size(16f * s, 14f * s))
+    drawRoundRect(stone, topLeft = Offset(center.x - 55f * s, center.y - 16f * s + bob), size = Size(20f * s, 22f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+
+    drawRoundRect(white, topLeft = Offset(center.x + 33f * s, center.y - 44f * s + bob), size = Size(20f * s, 26f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+    drawRect(stone, Offset(center.x + 35f * s, center.y - 42f * s + bob), Size(16f * s, 10f * s))
+    drawRoundRect(stone, topLeft = Offset(center.x + 35f * s, center.y - 16f * s + bob), size = Size(20f * s, 22f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+
+    // White Crane-Crest Helmet + Yellow V-Horns + Blue Robot Face
+    drawRoundRect(white, topLeft = Offset(center.x - 16f * s, center.y - 64f * s + bob), size = Size(32f * s, 24f * s), cornerRadius = CornerRadius(5f * s, 5f * s))
+    drawRoundRect(wolfBlue, topLeft = Offset(center.x - 9f * s, center.y - 55f * s + bob), size = Size(18f * s, 13f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawRect(crimson, Offset(center.x - 8f * s, center.y - 54f * s + bob), Size(16f * s, 3.5f * s))
+    // White vertical crane spire + sweeping yellow V-horns
+    drawRoundRect(white, topLeft = Offset(center.x - 4.5f * s, center.y - 80f * s + bob), size = Size(9f * s, 18f * s), cornerRadius = CornerRadius(3f * s, 3f * s))
+    drawLine(gold, Offset(center.x - 10f * s, center.y - 58f * s + bob), Offset(center.x - 34f * s, center.y - 74f * s + bob), strokeWidth = 4.2f * s, cap = StrokeCap.Round)
+    drawLine(gold, Offset(center.x + 10f * s, center.y - 58f * s + bob), Offset(center.x + 34f * s, center.y - 74f * s + bob), strokeWidth = 4.2f * s, cap = StrokeCap.Round)
+
+    // Twin White-and-Gold 4-Barrel Red-Tipped Shoulder/Chest Cannons for Shogun Mega Falconzord!
+    if (withFalcon) {
+        drawRoundRect(white, topLeft = Offset(center.x - 36f * s, center.y - 44f * s + bob), size = Size(16f * s, 36f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+        drawRoundRect(white, topLeft = Offset(center.x + 20f * s, center.y - 44f * s + bob), size = Size(16f * s, 36f * s), cornerRadius = CornerRadius(4f * s, 4f * s))
+        for (i in 0..3) {
+            val cy = center.y - (38f - i * 8.5f) * s + bob
+            drawCircle(crimson, radius = 4.2f * s, center = Offset(center.x - 28f * s, cy))
+            drawCircle(stone, radius = 2.0f * s, center = Offset(center.x - 28f * s, cy))
+            drawCircle(crimson, radius = 4.2f * s, center = Offset(center.x + 28f * s, cy))
+            drawCircle(stone, radius = 2.0f * s, center = Offset(center.x + 28f * s, cy))
+        }
+    }
+
+    // Blazing Shogun Fire Saber (curved golden fish-guard blade)
+    val swordBase = Offset(center.x + 44f * s + swing * 0.4f, center.y - 4f * s + bob)
+    val swordTip = Offset(swordBase.x + 34f * s + swing * 0.55f, swordBase.y - 68f * s)
+    drawLine(Color(0xFFFF5722).copy(alpha = 0.65f), swordBase, swordTip, strokeWidth = 17f * s, cap = StrokeCap.Round)
+    drawLine(gold, swordBase, swordTip, strokeWidth = 8.5f * s, cap = StrokeCap.Round)
+    drawLine(white, swordBase, swordTip, strokeWidth = 3.0f * s, cap = StrokeCap.Round)
 }
 
 private fun DrawScope.drawThunderNinjaMegazordSprite(

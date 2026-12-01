@@ -906,6 +906,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
+        // Mega Winger: Marksman/Infiltrator -> +Ranged Attack (Winger Cannon) & +Speed (Supersonic Ship Mode)
+        "zord_mega_winger" to ArchetypeProfile(
+            primary = CombatArchetype.MARKSMAN,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.RANGED_ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
         "zord_condor_galactazord" to ArchetypeProfile(
             primary = CombatArchetype.INFILTRATOR,
             secondary = CombatArchetype.MARKSMAN,

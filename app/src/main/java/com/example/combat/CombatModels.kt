@@ -71,6 +71,15 @@ sealed interface BattleLaunchConfig {
         val activeModifierIds: List<String>,
         val allThreeModifiersLocked: Boolean,
     ) : BattleLaunchConfig
+    data class GridDungeon(
+        val dungeonId: String,
+        val floorNumber: Int,
+        val roomId: String,
+        val bossId: String? = null,
+        val mission: MissionDef,
+        val isFirstWeeklyClear: Boolean = false,
+        val guaranteedRewardBundle: com.example.model.GridDungeonRewardBundle? = null,
+    ) : BattleLaunchConfig
 }
 
 data class ActiveStatus(
@@ -171,6 +180,7 @@ data class CombatUnit(
     // === In-Battle Mode Change System (Super Samurai Mode / Super Dino Mode / Zord Mode Change) ===
     val modeChangeCharge: Int = 0,
     val isModeChanged: Boolean = false,
+    val modeChangeUnlocked: Boolean = true,
     val isTrialStoryUnit: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0

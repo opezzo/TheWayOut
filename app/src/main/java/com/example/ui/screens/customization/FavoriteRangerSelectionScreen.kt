@@ -98,7 +98,7 @@ fun FavoriteRangerSelectionScreen(
 ) {
     BackHandler { onNavigateBack() }
 
-    val allRangers = remember { GameCatalog.rangers }
+    val allRangers = remember { GameCatalog.selectableRangers }
     val ownedMap = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
     val equippedId = data.profile.favoriteRangerId.ifBlank { allRangers.firstOrNull()?.id.orEmpty() }
 

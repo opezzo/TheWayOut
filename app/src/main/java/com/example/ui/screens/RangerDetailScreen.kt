@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -480,6 +481,7 @@ fun RangerDetailScreen(
                             RangerModeChangeShowcaseCard(
                                 spec = modeChangeSpec,
                                 baseDef = def,
+                                isUnlocked = RangerModeChangeCatalog.isModeChangeUnlocked(def.id, data.profile),
                             )
                         }
                     }
@@ -1870,6 +1872,7 @@ private fun AlternateSuitArmoryCard(
 private fun RangerModeChangeShowcaseCard(
     spec: RangerModeChangeSpec,
     baseDef: RangerDef,
+    isUnlocked: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -1877,7 +1880,7 @@ private fun RangerModeChangeShowcaseCard(
             .fillMaxWidth()
             .testTag("ranger_mode_change_showcase_card"),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.5.dp, spec.primaryAuraColor.copy(alpha = 0.85f)),
+        border = BorderStroke(1.5.dp, spec.primaryAuraColor.copy(alpha = if (isUnlocked) 0.85f else 0.45f)),
         colors = CardDefaults.cardColors(containerColor = CommandDeck),
     ) {
         Column(
@@ -1896,16 +1899,16 @@ private fun RangerModeChangeShowcaseCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Mode Change",
-                        tint = spec.primaryAuraColor,
+                        imageVector = if (isUnlocked) Icons.Default.AutoAwesome else Icons.Default.Lock,
+                        contentDescription = if (isUnlocked) "Mode Change" else "Locked Mode Change",
+                        tint = if (isUnlocked) spec.primaryAuraColor else MorphinGold,
                         modifier = Modifier.size(20.dp),
                     )
                     Column {
                         Text(
-                            text = "IN-BATTLE MODE CHANGE",
+                            text = if (isUnlocked) "IN-BATTLE MODE CHANGE" else "LOCKED BATTLIZER MODE CHANGE",
                             style = MaterialTheme.typography.labelSmall,
-                            color = spec.primaryAuraColor,
+                            color = if (isUnlocked) spec.primaryAuraColor else MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.sp,
                         )
@@ -1918,16 +1921,33 @@ private fun RangerModeChangeShowcaseCard(
                     }
                 }
                 Surface(
-                    color = spec.primaryAuraColor.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, spec.primaryAuraColor.copy(alpha = 0.7f)),
+                    color = (if (isUnlocked) spec.primaryAuraColor else MorphinGold).copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, (if (isUnlocked) spec.primaryAuraColor else MorphinGold).copy(alpha = 0.7f)),
                     shape = RoundedCornerShape(6.dp),
                 ) {
                     Text(
-                        text = spec.shortBadgeLabel,
+                        text = if (isUnlocked) spec.shortBadgeLabel else "LOCKED",
                         style = MaterialTheme.typography.labelSmall,
-                        color = spec.primaryAuraColor,
+                        color = if (isUnlocked) spec.primaryAuraColor else MorphinGold,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+            val unlockHint = spec.unlockSourceHint
+            if (!isUnlocked && !unlockHint.isNullOrBlank()) {
+                Surface(
+                    color = MorphinGold.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Unlock via $unlockHint",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MorphinGold,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
             }

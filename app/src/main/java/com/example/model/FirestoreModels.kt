@@ -102,6 +102,19 @@ data class PlayerProfile(
     val expeditionBestStars: Map<String, Long> = emptyMap(),
     val expeditionBestScores: Map<String, Long> = emptyMap(),
     val expeditionLegacyGrades: Map<String, String> = emptyMap(),
+    // Machine Moon Base Grid Dungeon, Machine Empire Alternate Weapons & Grid Dungeon Shop
+    val gridDungeonCredits: Long = 0L,
+    val unlockedMachineWeaponIds: List<String> = emptyList(),
+    val equippedMachineWeapons: Map<String, String> = emptyMap(),
+    val selectedMachineWeaponPassives: Map<String, String> = emptyMap(),
+    val gridDungeonBossClears: Map<String, Long> = emptyMap(),
+    val gridDungeonWeeklyMondoClearWeek: String = "",
+    val gridDungeonChestsOpened: Long = 0L,
+    val gridDungeonShopPurchases: Map<String, Long> = emptyMap(),
+    val gridDungeonExploredRooms: List<String> = emptyList(),
+    val gridDungeonSolvedPuzzles: List<String> = emptyList(),
+    val gridDungeonWeeklyItems: List<String> = emptyList(),
+    val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -120,6 +133,8 @@ data class OwnedRanger(
     val weaponRank: Long = 1L,
     val moveRanks: Map<String, Long> = emptyMap(),
     val equippedWeaponEnhancements: List<String> = emptyList(),
+    val equippedAlternateWeaponId: String = "",
+    val selectedMachinePassiveId: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

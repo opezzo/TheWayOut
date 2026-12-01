@@ -907,7 +907,7 @@ private fun ExpeditionDeployDialog(
     val busyRangers = remember(data.profile.activeExpeditions) { ExpeditionEngine.busyRangerIds(data.profile) }
     val busyZords = remember(data.profile.activeExpeditions) { ExpeditionEngine.busyZordIds(data.profile) }
     val availableRangers = remember(data.rangers, busyRangers) {
-        GameCatalog.rangers.mapNotNull { def ->
+        GameCatalog.selectableRangers.mapNotNull { def ->
             val owned = data.rangers.find { it.rangerId == def.id && it.unlocked }
             if (owned != null && def.id !in busyRangers) def to owned else null
         }.sortedByDescending { (def, owned) -> GameCatalog.computeRangerPower(def, owned) }

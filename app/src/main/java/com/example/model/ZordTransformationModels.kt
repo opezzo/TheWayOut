@@ -379,6 +379,78 @@ object ZordTransformationCatalog {
                 ),
             ),
         ),
+        "zord_solaris_titan" to TransformableZordSpec(
+            zordId = "zord_solaris_titan",
+            defaultFormId = "combat",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "combat",
+                    displayName = "Solar Streak Megazord (Combat Mode)",
+                    shortLabel = "MEGAZORD MODE",
+                    roleTag = "Arcane Solar Titan",
+                    description = "Combined navy-gold-crimson Solaris Locomotive Megazord powered by the blazing Sun Crest chest reactor and cowcatcher armor.",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.09f,
+                        attackPct = 0.11f,
+                        defensePct = 0.10f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+                ZordFormDef(
+                    formId = "vehicle",
+                    displayName = "Solar Streak Express (Vehicle Mode)",
+                    shortLabel = "EXPRESS MODE",
+                    roleTag = "Mystic Steam Locomotive",
+                    description = "High-velocity dimensional steam locomotive charging along arcane light-rails for superior Speed, Ranged Attack, and Furnace Ramming.",
+                    accentColor = Color(0xFF3B82F6),
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.12f,
+                        rangedAttackPct = 0.10f,
+                        specialAttackPct = 0.08f,
+                        defensePct = -0.06f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+            ),
+        ),
+        "zord_mega_winger" to TransformableZordSpec(
+            zordId = "zord_mega_winger",
+            defaultFormId = "warrior",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "warrior",
+                    displayName = "Mega Winger (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "KO-35 Winged Mech",
+                    description = "Zhane's upright silver-cobalt-crimson combat mech wielding the detachable Wing Cannon and high-thrust dorsal stabilizers.",
+                    accentColor = Color(0xFF2563EB),
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.07f,
+                        attackPct = 0.11f,
+                        defensePct = 0.08f,
+                        speedPct = -0.04f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+                ZordFormDef(
+                    formId = "ship",
+                    displayName = "Mega Winger (Fighter Mode)",
+                    shortLabel = "FIGHTER MODE",
+                    roleTag = "Supersonic Space Jet",
+                    description = "Sleek delta-wing KO-35 interceptor jet built for blistering orbital Speed, Ranged Attack, and twin wing-blaster strafes.",
+                    accentColor = CyberCyan,
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.13f,
+                        rangedAttackPct = 0.12f,
+                        accuracyPct = 0.07f,
+                        defensePct = -0.06f,
+                    ),
+                    isCombinationCompatibleForm = false,
+                ),
+            ),
+        ),
     )
 
     fun isTransformable(zordId: String): Boolean = zordId in specsByZordId

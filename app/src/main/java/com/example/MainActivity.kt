@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Public
@@ -74,6 +75,7 @@ import com.example.ui.screens.CombatScreen
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.EventsScreen
 import com.example.ui.screens.ExpeditionHubScreen
+import com.example.ui.screens.GridDungeonsScreen
 import com.example.ui.screens.LeaderboardScreen
 import com.example.ui.screens.MorphinLoadingScreen
 import com.example.ui.screens.RangerDetailScreen
@@ -125,6 +127,9 @@ data object PassRoute : AppDestination
 
 @Serializable
 data object TerraVentureRoute : AppDestination
+
+@Serializable
+data object GridDungeonsRoute : AppDestination
 
 @Serializable
 data object FavoriteRangerSelectionRoute : AppDestination
@@ -381,6 +386,7 @@ private fun RangerSagaShell(
                 ShellNavItem(EventsRoute, "events", "Events", Icons.Filled.AutoAwesome),
                 ShellNavItem(ClansRoute, "clans", "Earth Prime", Icons.Filled.Explore, compactLabel = "Earth P."),
                 ShellNavItem(TerraVentureRoute, "terra_venture", "Terra Venture", Icons.Filled.Public, compactLabel = "Terra V."),
+                ShellNavItem(GridDungeonsRoute, "grid_dungeons", "Grid Dungeons", Icons.Filled.GridOn, compactLabel = "Grid D."),
             )
         }
 
@@ -524,6 +530,7 @@ private fun RangerSagaShell(
                                                     "advisor" -> showAdvisorSheet = true
                                                     "favorite_ranger_select" -> navController.navigate(FavoriteRangerSelectionRoute) { launchSingleTop = true }
                                                     "profile", "terra_venture" -> navigateToTopLevel(TerraVentureRoute)
+                                                    "grid_dungeons" -> navigateToTopLevel(GridDungeonsRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
                                                     "codex" -> navController.navigate(CodexRoute) { launchSingleTop = true }
                                                 }
@@ -722,6 +729,32 @@ private fun RangerSagaShell(
                                             onCompleteChallenge = viewModel::completeMasterChallenge,
                                             onSelectFocusNode = viewModel::selectMasterFocusNode,
                                             onClaimReward = viewModel::claimMasterReward,
+                                        )
+                                    }
+                                    composable<GridDungeonsRoute> {
+                                        GridDungeonsScreen(
+                                            data = data,
+                                            onLaunchBattle = { dungeonId, floorNumber, roomId, bossId, mission, isFirstClear ->
+                                                combatViewModel.startGridDungeonBattle(
+                                                    dungeonId = dungeonId,
+                                                    floorNumber = floorNumber,
+                                                    roomId = roomId,
+                                                    bossId = bossId,
+                                                    mission = mission,
+                                                    isFirstWeeklyClear = isFirstClear,
+                                                    profile = data.profile,
+                                                    ownedRangers = data.rangers,
+                                                    ownedZords = data.zords,
+                                                )
+                                                navController.navigate(CombatRoute) { launchSingleTop = true }
+                                            },
+                                            onOpenChest = { onComplete ->
+                                                viewModel.openGridDungeonChest(onComplete)
+                                            },
+                                            onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
+                                            onSaveExploration = viewModel::saveGridDungeonExploration,
+                                            onEquipWeapon = viewModel::equipMachineWeapon,
+                                            onSelectPassive = viewModel::selectMachineWeaponPassive,
                                         )
                                     }
                                     composable<FavoriteRangerSelectionRoute> {

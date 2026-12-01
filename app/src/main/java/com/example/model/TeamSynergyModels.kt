@@ -1839,6 +1839,7 @@ object ZordSynergyCatalog {
         "zord_max_solarzord" to listOf("ranger_titanium"),
         "zord_red_dragon_thunder" to listOf("dairanger_red"),
         "zord_astro_megazord" to listOf("in_space_red", "in_space_black", "in_space_blue", "in_space_yellow", "in_space_pink"),
+        "zord_mega_winger" to listOf("in_space_silver"),
         "zord_condor_galactazord" to listOf("lost_galaxy_green"),
         "zord_stratoforce_megazord" to listOf("lost_galaxy_phoenix"),
     )
@@ -1850,6 +1851,7 @@ object ZordSynergyCatalog {
         "zord_max_solarzord" -> 108
         "zord_red_dragon_thunder" -> 106
         "zord_astro_megazord" -> 104
+        "zord_mega_winger" -> 112
         "zord_condor_galactazord" -> 112
         "zord_stratoforce_megazord" -> 110
         "zord_white_falcon" -> 104

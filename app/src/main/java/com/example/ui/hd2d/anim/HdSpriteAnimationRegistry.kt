@@ -108,7 +108,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_basic_attack,
                     resourceName = "hd_anim_mmpr_green_basic_attack",
-                    md5Hash = "3d7667239e51e0a90c658b1fcdb60edf",
+                    md5Hash = "e6c732bdb4f4d2986eab9433a1626798",
                     atlasWidthPx = 1280,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -162,7 +162,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_weapon_attack,
                     resourceName = "hd_anim_mmpr_green_weapon_attack",
-                    md5Hash = "719bbc58bb705cb4fa5562d15c050db0",
+                    md5Hash = "0705ae4c9efa50a10b96bf61fd8958ba",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -214,7 +214,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_unique_ability,
                     resourceName = "hd_anim_mmpr_green_unique_ability",
-                    md5Hash = "1962233c07b711bc8f30e80c67798259",
+                    md5Hash = "778bdfddfc37b6a494be798311185e17",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -266,7 +266,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_ultimate,
                     resourceName = "hd_anim_mmpr_green_ultimate",
-                    md5Hash = "d0871c3308de83268b14ac4d176adfbf",
+                    md5Hash = "dfd25bb3aa085a869ad7418c4fffffb8",
                     atlasWidthPx = 2048,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -320,7 +320,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_hit,
                     resourceName = "hd_anim_mmpr_green_hit",
-                    md5Hash = "cf26085bb8499d07761f2affa7df455a",
+                    md5Hash = "5f39b68361525436bf9f2e4fd2646c30",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 768,
                     cellWidthPx = CELL_PX,
@@ -362,7 +362,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_victory,
                     resourceName = "hd_anim_mmpr_green_victory",
-                    md5Hash = "1d9e2d6326c6749d62e3e0db1e5998c4",
+                    md5Hash = "3d16b9a378336ef74dae341229b0fbc5",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -395,7 +395,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_mmpr_green_defeat,
                     resourceName = "hd_anim_mmpr_green_defeat",
-                    md5Hash = "1c489865355ce4b4980f58fd9cddbd91",
+                    md5Hash = "d5c3908c1bd5ae4b3e8f21d384cd3094",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -452,7 +452,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_idle,
                     resourceName = "hd_anim_zord_dragonzord_idle",
-                    md5Hash = "5c177815c03d8e093e84cba61ad3c3f4",
+                    md5Hash = "5d191fef981cbd15c73ce48d99e8aad5",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -514,7 +514,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_walk,
                     resourceName = "hd_anim_zord_dragonzord_walk",
-                    md5Hash = "c63713c107bf1b62cfdc4fd17fec4a31",
+                    md5Hash = "686ec70d578730e049fd6541d232aeb9",
                     atlasWidthPx = 1280,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -547,7 +547,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_basic_attack,
                     resourceName = "hd_anim_zord_dragonzord_basic_attack",
-                    md5Hash = "971ae332fd108392fbb4f9c0422da569",
+                    md5Hash = "a2ac38bb592ced75cdb9d2b61828f9f3",
                     atlasWidthPx = 1280,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -595,7 +595,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_tail_attack,
                     resourceName = "hd_anim_zord_dragonzord_tail_attack",
-                    md5Hash = "75552408c337d31b81e0851dd726c642",
+                    md5Hash = "8da321d2fa72f449131422672821317f",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -643,7 +643,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_drill_attack,
                     resourceName = "hd_anim_zord_dragonzord_drill_attack",
-                    md5Hash = "fcd4fbbced17fcc36043196b3a7d690a",
+                    md5Hash = "0c3a4ccff3479bdb94b57dc9704fe7d9",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -691,7 +691,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_special_attack,
                     resourceName = "hd_anim_zord_dragonzord_special_attack",
-                    md5Hash = "2534be2b2a7809d04b6cfa89944e524b",
+                    md5Hash = "afd6a91af70438322de6442f1703ea6d",
                     atlasWidthPx = 2048,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -741,7 +741,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_hit,
                     resourceName = "hd_anim_zord_dragonzord_hit",
-                    md5Hash = "e3b83000b779f60bdac17ca92ba58e79",
+                    md5Hash = "7dfea66a67526c8b63e80131282fea6d",
                     atlasWidthPx = 1024,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -778,7 +778,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_victory,
                     resourceName = "hd_anim_zord_dragonzord_victory",
-                    md5Hash = "0f54ea0cf3e758b6ef4fb63c8b70ee66",
+                    md5Hash = "364f48fdb2bb09d961a5ab5c1ad66e77",
                     atlasWidthPx = 1536,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -815,7 +815,7 @@ object HdSpriteAnimationRegistry {
                 atlas = HdAtlasSheetMeta(
                     drawableRes = R.drawable.hd_anim_zord_dragonzord_defeat,
                     resourceName = "hd_anim_zord_dragonzord_defeat",
-                    md5Hash = "d0d3dffb64c54728db74500bced11d5b",
+                    md5Hash = "05dc9ea4fb7ff97520e0fc599a50e572",
                     atlasWidthPx = 1280,
                     atlasHeightPx = 1024,
                     cellWidthPx = CELL_PX,
@@ -881,6 +881,22 @@ object HdSpriteAnimationRegistry {
     val whiteFalconZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.whiteFalconZordPackage
     val astroMegashipZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegashipZordPackage
     val astroMegazordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegazordPackage
+    val inSpaceSilverPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.inSpaceSilverPackage
+    val mysticRedPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticRedPackage
+    val mysticRedBattlizerPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticRedBattlizerPackage
+    val mysticBluePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticBluePackage
+    val mysticGreenPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGreenPackage
+    val mysticGoldPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGoldPackage
+    val mysticGoldAncientPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGoldAncientPackage
+    val spdRedPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdRedPackage
+    val spdBluePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdBluePackage
+    val spdGreenPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdGreenPackage
+    val spdShadowPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdShadowPackage
+    val solarStreakVehiclePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.solarStreakVehiclePackage
+    val solarStreakCombatPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.solarStreakCombatPackage
+    val megaWingerShipPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerShipPackage
+    val megaWingerWarriorPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerWarriorPackage
+    val deltaSquadMegazordPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.deltaSquadMegazordPackage
 
     private val builtInPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
@@ -904,6 +920,17 @@ object HdSpriteAnimationRegistry {
         "in_space_blue" to inSpaceBluePackage,
         "in_space_yellow" to inSpaceYellowPackage,
         "in_space_pink" to inSpacePinkPackage,
+        "in_space_silver" to inSpaceSilverPackage,
+        "mystic_red" to mysticRedPackage,
+        "mystic_red_battlizer" to mysticRedBattlizerPackage,
+        "mystic_blue" to mysticBluePackage,
+        "mystic_green" to mysticGreenPackage,
+        "mystic_gold" to mysticGoldPackage,
+        "mystic_gold_ancient" to mysticGoldAncientPackage,
+        "spd_red" to spdRedPackage,
+        "spd_blue" to spdBluePackage,
+        "spd_green" to spdGreenPackage,
+        "spd_shadow" to spdShadowPackage,
         PROTOTYPE_ZORD_ID to dragonzordPackage,
         "zord_crimson_beetle" to crimsonBeetleZordPackage,
         "zord_navy_beetle" to navyBeetleZordPackage,
@@ -921,6 +948,11 @@ object HdSpriteAnimationRegistry {
         "zord_white_falcon" to whiteFalconZordPackage,
         "zord_astro_megaship" to astroMegashipZordPackage,
         "zord_astro_megazord" to astroMegazordPackage,
+        "zord_solar_streak_vehicle" to solarStreakVehiclePackage,
+        "zord_solar_streak_combat" to solarStreakCombatPackage,
+        "zord_mega_winger_ship" to megaWingerShipPackage,
+        "zord_mega_winger_warrior" to megaWingerWarriorPackage,
+        "zord_delta_squad" to deltaSquadMegazordPackage,
     )
 
     /**
@@ -932,8 +964,8 @@ object HdSpriteAnimationRegistry {
         (builtInPackages + runtimeOverrides).values.toList()
 
     /**
-     * Resolves an HD sprite-sheet package for a Ranger.
-     * Supports `ninja_green` in Base / Super Samurai Mode and `lost_galaxy_green` in Base / Lights of Orion Mode.
+     * Resolves an HD sprite-sheet package for a Ranger, including in-battle Mode Changes
+     * (`ninja_green`, `lost_galaxy_green`, `mystic_red`, and `mystic_gold`).
      */
     fun resolveRangerPackage(
         rangerId: String,
@@ -945,6 +977,12 @@ object HdSpriteAnimationRegistry {
         if (rangerId == "lost_galaxy_green" && suitFormId.equals("suit_lost_galaxy_green_orion", ignoreCase = true)) {
             return runtimeOverrides["lost_galaxy_green_orion"] ?: lostGalaxyGreenOrionPackage
         }
+        if (rangerId == "mystic_red" && suitFormId.equals("suit_mystic_red_battlizer", ignoreCase = true)) {
+            return runtimeOverrides["mystic_red_battlizer"] ?: mysticRedBattlizerPackage
+        }
+        if (rangerId == "mystic_gold" && suitFormId.equals("suit_mystic_gold_ancient_mystic", ignoreCase = true)) {
+            return runtimeOverrides["mystic_gold_ancient"] ?: mysticGoldAncientPackage
+        }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||
             suitFormId.equals("standard", ignoreCase = true)
@@ -955,7 +993,8 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Resolves an HD sprite-sheet package for a Zord or Megazord, including multi-form Zords
-     * (`zord_samurai_star`, `zord_robo_racer`, and `zord_astro_megazord` Megazord/Megaship).
+     * (`zord_samurai_star`, `zord_robo_racer`, `zord_astro_megazord`, `zord_solaris_titan`,
+     * `zord_mega_winger`, and `zord_delta_squad`).
      */
     fun resolveZordPackage(
         zordId: String,
@@ -993,6 +1032,29 @@ object HdSpriteAnimationRegistry {
         }
         if (zordId == "zord_astro_megaship") {
             return runtimeOverrides["zord_astro_megaship"] ?: astroMegashipZordPackage
+        }
+        if (zordId == "zord_solaris_titan" || zordId == "zord_solar_streak_combat") {
+            return if (formId.equals("vehicle", ignoreCase = true) || formId.equals("train", ignoreCase = true)) {
+                runtimeOverrides["zord_solar_streak_vehicle"] ?: solarStreakVehiclePackage
+            } else {
+                runtimeOverrides["zord_solar_streak_combat"] ?: solarStreakCombatPackage
+            }
+        }
+        if (zordId == "zord_solar_streak_vehicle") {
+            return runtimeOverrides["zord_solar_streak_vehicle"] ?: solarStreakVehiclePackage
+        }
+        if (zordId == "zord_mega_winger" || zordId == "zord_mega_winger_warrior") {
+            return if (formId.equals("ship", ignoreCase = true) || formId.equals("fighter", ignoreCase = true) || formId.equals("vehicle", ignoreCase = true)) {
+                runtimeOverrides["zord_mega_winger_ship"] ?: megaWingerShipPackage
+            } else {
+                runtimeOverrides["zord_mega_winger_warrior"] ?: megaWingerWarriorPackage
+            }
+        }
+        if (zordId == "zord_mega_winger_ship") {
+            return runtimeOverrides["zord_mega_winger_ship"] ?: megaWingerShipPackage
+        }
+        if (zordId == "zord_delta_squad") {
+            return runtimeOverrides["zord_delta_squad"] ?: deltaSquadMegazordPackage
         }
         val isBaseForm = formId.isBlank() ||
             formId.equals("standard", ignoreCase = true) ||

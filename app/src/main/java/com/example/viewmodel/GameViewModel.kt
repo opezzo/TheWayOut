@@ -1592,6 +1592,55 @@ class GameViewModel(
                     ).onSuccess { defeated -> bossDefeated = defeated }
                     onClanBossDefeated(bossDefeated)
                 }
+                is BattleLaunchConfig.GridDungeon -> {
+                    if (summary.victory) {
+                        if (cfg.bossId != null) {
+                            val bossDef = com.example.model.GridDungeonCatalog.bossById(cfg.bossId)
+                            val rewards = cfg.guaranteedRewardBundle ?: (if (bossDef != null) {
+                                com.example.model.GridDungeonCatalog.rollBossRewards(
+                                    boss = bossDef,
+                                    isFirstClearOfWeek = cfg.isFirstWeeklyClear,
+                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                                )
+                            } else {
+                                com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
+                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                                )
+                            })
+                            repository.recordGridDungeonBossClear(
+                                profile = data.profile,
+                                bossId = cfg.bossId,
+                                isFirstWeeklyClear = cfg.isFirstWeeklyClear,
+                                rewards = rewards,
+                            )
+                        }
+                        repository.saveGridDungeonExploration(
+                            profile = data.profile,
+                            exploredRoomIds = listOf(cfg.roomId),
+                            solvedPuzzleIds = emptyList(),
+                        )
+                        _statusBanner.value = if (cfg.bossId == "boss_machine_king_mondo") {
+                            "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
+                        } else if (cfg.bossId != null) {
+                            "Sector Boss Neutralized!"
+                        } else {
+                            "Sector Room Secured!"
+                        }
+                    }
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.victory && summary.hadActiveSynergy,
+                        usedZordWin = summary.victory && summary.usedZordPhase,
+                        bossesDefeated = if (summary.victory && cfg.bossId != null) 1 else 0,
+                    )
+                    if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
+                }
             }
             if (summary.codexObservations.isNotEmpty() || summary.bossAdaptationUpdates.isNotEmpty()) {
                 repository.recordCodexBattleObservations(
@@ -1627,6 +1676,56 @@ class GameViewModel(
             repository.claimActMastery(data.profile, actId)
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Act Mastery requirements not yet met" }
+        }
+    }
+
+    // --- Grid Dungeons ---
+    fun openGridDungeonChest(onComplete: (com.example.model.GridDungeonRewardBundle?) -> Unit = {}) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.openGridDungeonChest(data.profile)
+                .onSuccess { bundle ->
+                    _statusBanner.value = "Grid Dungeon Chest Opened! +${bundle.gridDungeonCreditsEarned} Credits • +${bundle.powerCoinsEarned} Coins"
+                    onComplete(bundle)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Could not open Grid Dungeon Chest"
+                    onComplete(null)
+                }
+        }
+    }
+
+    fun purchaseGridDungeonShopOffer(offer: com.example.model.GridDungeonShopOfferDef) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.purchaseGridDungeonShopOffer(data.profile, offer)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Purchase failed" }
+        }
+    }
+
+    fun saveGridDungeonExploration(exploredRoomIds: List<String>, solvedPuzzleIds: List<String>) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.saveGridDungeonExploration(data.profile, exploredRoomIds, solvedPuzzleIds)
+        }
+    }
+
+    fun equipMachineWeapon(rangerId: String, weaponId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.equipMachineWeapon(data.profile, rangerId, weaponId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to equip weapon" }
+        }
+    }
+
+    fun selectMachineWeaponPassive(rangerId: String, weaponId: String, passiveId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.selectMachineWeaponPassive(data.profile, rangerId, weaponId, passiveId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to select passive" }
         }
     }
 

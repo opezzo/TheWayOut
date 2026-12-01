@@ -49,6 +49,9 @@ data class RangerModeChangeSpec(
     val instantBarrierPctMaxHp: Float = 0.18f,
     val instantEpRestore: Int = 20,
     val alternateMoves: List<RangerMoveDef>,
+    /** Optional suit/Battlizer ID that must be unlocked on [PlayerProfile] before this Mode Change activates in battle. */
+    val requiresUnlockedSuitFormId: String? = null,
+    val unlockSourceHint: String? = null,
 )
 
 /**
@@ -547,6 +550,172 @@ object RangerModeChangeCatalog {
                 ),
             ),
         ),
+        // =====================================================================
+        // 7. MYSTIC FORCE SOLARIS KNIGHT -> ANCIENT MYSTIC MODE
+        // =====================================================================
+        RangerModeChangeSpec(
+            rangerId = "mystic_gold",
+            modeName = "Ancient Mystic Mode",
+            shortBadgeLabel = "ANCIENT MYSTIC",
+            transformedSuitFormId = "suit_mystic_gold_ancient_mystic",
+            hdVariantId = "suit_mystic_gold_ancient_mystic",
+            transformationTitle = "ANCIENT MYSTIC MODE!",
+            transformationCallout = "Power of the Sun — Ancient Mystic Awakening!",
+            transformationChoreographyDesc = "Daggeron invokes the primordial spell of the Ancient Mystics, dissolving his Solaris Knight armor into radiant bronze-gold celestial battle robes, an ornate sunburst helm, and blazing emerald-gold solar energy gauntlets.",
+            statSummaryLabel = "+28% Special ATK • +24% Melee ATK • +22% DEF • +16 SPD • +16% CRIT • +22% Max HP Barrier",
+            primaryAuraColor = MorphinGold,
+            secondaryAuraColor = Color(0xFFFF6B35),
+            atkMultiplier = 1.24f,
+            defMultiplier = 1.22f,
+            rangedAtkMultiplier = 1.22f,
+            rangedDefMultiplier = 1.18f,
+            specialAtkMultiplier = 1.28f,
+            specialDefMultiplier = 1.22f,
+            speedDelta = 16,
+            accuracyDelta = 8,
+            critBonusDeltaPct = 16,
+            evasionBonusDeltaPct = 10,
+            instantBarrierPctMaxHp = 0.22f,
+            instantEpRestore = 25,
+            alternateMoves = listOf(
+                RangerMoveDef(
+                    id = "mystic_gold_ancient_m0",
+                    slotIndex = 0,
+                    name = "Ancient Sunburst Fist",
+                    style = MoveStyle.MELEE,
+                    range = MoveRange.MELEE_FRONT,
+                    epCost = 0,
+                    epGain = 20,
+                    multiplier = 1.38f,
+                    hitCount = 3,
+                    armorIgnorePct = 0.22f,
+                    critBonusPct = 16,
+                    description = "Daggeron channels ancient solar fire through blazing bronze-gold gauntlets for a 3-hit martial combo (+20 EP).",
+                ),
+                RangerMoveDef(
+                    id = "mystic_gold_ancient_m1",
+                    slotIndex = 1,
+                    name = "Solar Flare Sanctuary",
+                    style = MoveStyle.RANGED,
+                    range = MoveRange.RANGED_ROW,
+                    epCost = 20,
+                    epGain = 0,
+                    multiplier = 1.78f,
+                    hitCount = 3,
+                    statusEffect = StatusEffectType.BURN,
+                    statusDuration = 2,
+                    teamBarrierPercent = 0.14f,
+                    critBonusPct = 18,
+                    description = "Unleashes a row-piercing sunburst lance that inflicts Burn while wrapping allies in a 14% solar barrier.",
+                ),
+                RangerMoveDef(
+                    id = "mystic_gold_ancient_m2",
+                    slotIndex = 2,
+                    name = "Ancient Mystic Solar Judgment",
+                    style = MoveStyle.MELEE,
+                    range = MoveRange.ALL_ENEMIES,
+                    epCost = 35,
+                    epGain = 0,
+                    multiplier = 2.34f,
+                    hitCount = 5,
+                    isGridPower = true,
+                    gridPowerVfxStyle = GridPowerVfxStyle.TYRANNO_FLARE,
+                    statusEffect = StatusEffectType.BURN,
+                    statusDuration = 2,
+                    teamBuffStatus = StatusEffectType.DEF_UP,
+                    teamBuffDuration = 2,
+                    teamBarrierPercent = 0.18f,
+                    critBonusPct = 24,
+                    armorIgnorePct = 0.30f,
+                    description = "Summons a blinding golden sun-seal above the arena, scorching every enemy while fortifying the entire squad!",
+                ),
+            ),
+        ),
+
+        // =====================================================================
+        // 8. MYSTIC FORCE RED RANGER -> RED DRAGON FIRE RANGER (BATTLIZER)
+        //    Unlocked exclusively via the Red Season Pass Rank 200 Battlizer Vault!
+        // =====================================================================
+        RangerModeChangeSpec(
+            rangerId = "mystic_red",
+            modeName = "Red Dragon Fire Ranger",
+            shortBadgeLabel = "BATTLIZER",
+            transformedSuitFormId = "suit_mystic_red_battlizer",
+            hdVariantId = "suit_mystic_red_battlizer",
+            transformationTitle = "RED DRAGON FIRE RANGER!",
+            transformationCallout = "Fire Heart Merge — Mystic Battlizer Ignite!",
+            transformationChoreographyDesc = "Nick fuses directly with the dragon Fire Heart, unfurling blazing crimson-and-steel dragon wings, horned golden dragon-crest armor, a roaring dragon belt buckle, and twin Dragon Fire battle blades.",
+            statSummaryLabel = "+35% Melee ATK • +32% Special ATK • +20% DEF • +22 SPD • +22% CRIT • +24% Max HP Barrier",
+            primaryAuraColor = RangerCrimson,
+            secondaryAuraColor = MorphinGold,
+            atkMultiplier = 1.35f,
+            defMultiplier = 1.20f,
+            rangedAtkMultiplier = 1.24f,
+            rangedDefMultiplier = 1.15f,
+            specialAtkMultiplier = 1.32f,
+            specialDefMultiplier = 1.18f,
+            speedDelta = 22,
+            accuracyDelta = 10,
+            critBonusDeltaPct = 22,
+            evasionBonusDeltaPct = 12,
+            instantBarrierPctMaxHp = 0.24f,
+            instantEpRestore = 28,
+            requiresUnlockedSuitFormId = "suit_mystic_red_battlizer",
+            unlockSourceHint = "Red Season Pass • Rank 200 Battlizer Selection Vault",
+            alternateMoves = listOf(
+                RangerMoveDef(
+                    id = "mystic_red_battlizer_m0",
+                    slotIndex = 0,
+                    name = "Dragon Fire Twin Slash",
+                    style = MoveStyle.MELEE,
+                    range = MoveRange.MELEE_FRONT,
+                    epCost = 0,
+                    epGain = 20,
+                    multiplier = 1.44f,
+                    hitCount = 4,
+                    armorIgnorePct = 0.26f,
+                    critBonusPct = 20,
+                    description = "Nick dives on blazing dragon wings for a 4-hit Dragon Fire Blade flurry that cleaves 26% DEF (+20 EP).",
+                ),
+                RangerMoveDef(
+                    id = "mystic_red_battlizer_m1",
+                    slotIndex = 1,
+                    name = "Fire Heart Wing Inferno",
+                    style = MoveStyle.RANGED,
+                    range = MoveRange.RANGED_ROW,
+                    epCost = 20,
+                    epGain = 0,
+                    multiplier = 1.86f,
+                    hitCount = 3,
+                    statusEffect = StatusEffectType.BURN,
+                    statusDuration = 3,
+                    armorIgnorePct = 0.28f,
+                    critBonusPct = 22,
+                    description = "Sweeps armored crimson dragon wings to launch a piercing torrent of draconic flame with 3-turn Burn.",
+                ),
+                RangerMoveDef(
+                    id = "mystic_red_battlizer_m2",
+                    slotIndex = 2,
+                    name = "Red Dragon Fire Supernova",
+                    style = MoveStyle.MELEE,
+                    range = MoveRange.ALL_ENEMIES,
+                    epCost = 35,
+                    epGain = 0,
+                    multiplier = 2.46f,
+                    hitCount = 5,
+                    isGridPower = true,
+                    gridPowerVfxStyle = GridPowerVfxStyle.TYRANNO_FLARE,
+                    statusEffect = StatusEffectType.BURN,
+                    statusDuration = 3,
+                    teamBuffStatus = StatusEffectType.ATK_UP,
+                    teamBuffDuration = 2,
+                    teamBarrierPercent = 0.18f,
+                    critBonusPct = 28,
+                    armorIgnorePct = 0.35f,
+                    description = "Soars skyward with Fire Heart's full Battlizer might and detonates a catastrophic crimson dragon inferno across all enemies!",
+                ),
+            ),
+        ),
     ).associateBy { it.rangerId }
 
     val allSpecs: List<RangerModeChangeSpec>
@@ -557,6 +726,17 @@ object RangerModeChangeCatalog {
     fun specFor(rangerId: String): RangerModeChangeSpec? = specsByRangerId[rangerId]
 
     fun hasModeChange(rangerId: String): Boolean = specsByRangerId.containsKey(rangerId)
+
+    fun isModeChangeUnlocked(rangerId: String, profile: PlayerProfile?): Boolean {
+        val spec = specsByRangerId[rangerId] ?: return false
+        val requiredSuitId = spec.requiresUnlockedSuitFormId ?: return true
+        if (profile == null) return false
+        return profile.unlockedSuitIds.contains(requiredSuitId) ||
+            profile.claimedBattlizerSelections.values.contains(requiredSuitId)
+    }
+
+    fun specForIfUnlocked(rangerId: String, profile: PlayerProfile?): RangerModeChangeSpec? =
+        if (isModeChangeUnlocked(rangerId, profile)) specsByRangerId[rangerId] else null
 
     fun isModeChangeSuitForm(suitFormId: String?): Boolean =
         suitFormId != null && modeChangeSuitFormIds.contains(suitFormId)

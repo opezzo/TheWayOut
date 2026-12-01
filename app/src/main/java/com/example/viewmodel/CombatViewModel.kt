@@ -1253,6 +1253,99 @@ class CombatViewModel : ViewModel() {
         return true
     }
 
+    fun startGridDungeonBattle(
+        dungeonId: String,
+        floorNumber: Int,
+        roomId: String,
+        bossId: String?,
+        mission: MissionDef,
+        isFirstWeeklyClear: Boolean,
+        profile: PlayerProfile,
+        ownedRangers: List<OwnedRanger>,
+        ownedZords: List<OwnedZord>,
+        guaranteedRewardBundle: com.example.model.GridDungeonRewardBundle? = null,
+    ) {
+        activeBattleConfig = BattleLaunchConfig.GridDungeon(
+            dungeonId = dungeonId,
+            floorNumber = floorNumber,
+            roomId = roomId,
+            bossId = bossId,
+            mission = mission,
+            isFirstWeeklyClear = isFirstWeeklyClear,
+            guaranteedRewardBundle = guaranteedRewardBundle,
+        )
+        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+            .ifEmpty { listOf("mmpr_red") }
+        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+            requestedZordId = profile.activeZordId,
+            activeSquadIds = cleanSquadIds,
+            ownedZords = ownedZords,
+        )
+        activeZordId = safeZordId
+        activeCombinedZordId = profile.activeCombinedZordId
+        activeOwnedZords = ownedZords
+        activeOwnedZord = ownedZords.find { it.zordId == safeZordId }
+        rangerPhaseSurviving = null
+        rangerPhaseTotal = null
+        rangerPhaseAvgHp = null
+        activeTowerFirstClearEligible = false
+        resetBattleTelemetry(
+            existingCodex = profile.codexDiscoveries,
+            bossMemory = profile.bossAdaptationMemory,
+        )
+        _completionEvent.value = null
+
+        activeSquadIds = cleanSquadIds
+        activeEquippedSuits = profile.equippedSuits
+        val synergy = TeamSynergyEngine.evaluateSquad(cleanSquadIds)
+        val formationMap = TacticalGridEngine.normalizeFormation(cleanSquadIds, profile.squadFormation)
+        val squadRangers = cleanSquadIds.map { id ->
+            ownedRangers.find { it.rangerId == id } ?: OwnedRanger(rangerId = id, unlocked = true)
+        }
+        val allies = cleanSquadIds.map { id ->
+            val existingOwned = ownedRangers.find { it.rangerId == id }
+            buildRangerUnit(
+                rangerId = id,
+                owned = existingOwned,
+                isAlly = true,
+                gridSlot = formationMap[id] ?: 0,
+                synergy = synergy,
+                suitFormId = activeEquippedSuits[id],
+                profile = profile,
+            )
+        }
+        val cappedEnemies = mission.enemies.take(TacticalGridEngine.TOTAL_SLOTS)
+        val enemySlots = TacticalGridEngine.assignEnemySlots(cappedEnemies.size)
+        val enemies = cappedEnemies.mapIndexed { idx, e ->
+            val codexKey = CombatCodexCatalog.normalizeCodexKey(e.id, e.name)
+            recordEnemyCodexEvent(codexKey, encounterInc = 1)
+            val visualTier = EnemyVisualTier.fromOpponentTier(e.tier, e.id)
+            buildEnemyUnit(
+                enemy = e,
+                gridSlot = enemySlots.getOrElse(idx) { idx },
+                isGiant = e.isGiant,
+                codexKey = codexKey,
+                accentColor = e.color,
+                visualTier = visualTier,
+            )
+        }
+        _battleState.value = BattleState(
+            mode = BattleMode.MISSION,
+            title = mission.title,
+            inZordPhase = false,
+            allies = allies,
+            enemies = enemies,
+            activeCombo = synergy.primaryCombo ?: GameCatalog.fallbackCombo,
+            zordPassive = null,
+            activeZordId = safeZordId,
+            enemyZordId = mission.giantBoss?.id ?: "",
+            zordTurnsRemaining = 0,
+            participatingSquadIds = cleanSquadIds,
+            activeArenaHazard = null,
+            combatLog = listOf("INFILTRATION ENGAGED: ${mission.title}"),
+        )
+    }
+
     fun dismissBossPhaseAlert() {
         val current = _battleState.value ?: return
         if (current.bossPhaseAlert != null) {
@@ -2321,7 +2414,7 @@ class CombatViewModel : ViewModel() {
         }
 
         val spec = com.example.model.RangerModeChangeCatalog.specFor(activeAlly.id) ?: return
-        if (activeAlly.isModeChanged || activeAlly.modeChangeCharge < spec.maxCharge) return
+        if (!activeAlly.modeChangeUnlocked || activeAlly.isModeChanged || activeAlly.modeChangeCharge < spec.maxCharge) return
 
         viewModelScope.launch {
             val allies = state.allies.toMutableList()
@@ -2386,7 +2479,7 @@ class CombatViewModel : ViewModel() {
             val newCharge = (unit.modeChangeCharge + delta).coerceIn(0, ZordModeChangeCatalog.MAX_CHARGE)
             return unit.copy(modeChangeCharge = newCharge)
         }
-        if (unit.isModeChanged) return unit
+        if (unit.isModeChanged || !unit.modeChangeUnlocked) return unit
         if (!com.example.model.RangerModeChangeCatalog.hasModeChange(unit.id)) return unit
         val newCharge = (unit.modeChangeCharge + delta).coerceIn(0, 100)
         return unit.copy(modeChangeCharge = newCharge)
@@ -3263,6 +3356,7 @@ class CombatViewModel : ViewModel() {
             val pendingGiantBoss = when (cfg) {
                 is BattleLaunchConfig.Mission -> cfg.mission.giantBoss
                 is BattleLaunchConfig.SpecialOps -> cfg.mission.giantBoss
+                is BattleLaunchConfig.GridDungeon -> cfg.mission.giantBoss
                 else -> null
             }
             if (!state.inZordPhase && pendingGiantBoss != null) {
@@ -3914,6 +4008,7 @@ class CombatViewModel : ViewModel() {
             is BattleLaunchConfig.BattleTower -> cfg.floor == cfg.towerId.maxFloor || cfg.floor % 10 == 0
             is BattleLaunchConfig.ClanRaid -> true
             is BattleLaunchConfig.Pvp -> false
+            is BattleLaunchConfig.GridDungeon -> cfg.bossId != null
         }
         val isElite = cfg is BattleLaunchConfig.Mission &&
             (cfg.mission.recommendedPower >= 900 || cfg.mission.enemies.any { it.tier == OpponentTier.MAJOR })
@@ -4261,6 +4356,29 @@ class CombatViewModel : ViewModel() {
                     usedZordPhase = true,
                 )
             }
+            is BattleLaunchConfig.GridDungeon -> {
+                val coins = if (victory) 250 else 50
+                val passXp = if (victory) 50 else 15
+                BattleResultSummary(
+                    victory = victory,
+                    mode = BattleMode.MISSION,
+                    title = if (victory) {
+                        if (cfg.bossId != null) "MACHINE EMPIRE BOSS DEFEATED!" else "SECTOR ENCOUNTER CLEARED!"
+                    } else "DEFEATED IN GRID DUNGEON",
+                    subtitle = if (victory) {
+                        if (cfg.bossId != null) "Sector ${cfg.floorNumber} Boss neutralized." else "Room ${cfg.roomId} secured."
+                    } else "Rangers evacuated to safe zone.",
+                    coinsEarned = coins,
+                    passXpEarned = passXp,
+                    victoryPresentation = victoryPresentation,
+                    unitedAttacksUsed = battleUnitedAttacksUsed,
+                    specialAttacksUsed = battleSpecialAttacksUsed,
+                    statusAppliedCount = battleStatusAppliedCount,
+                    supportMovesUsed = battleSupportMovesUsed,
+                    hadActiveSynergy = hadSynergy,
+                    bossesDefeatedCount = if (victory && cfg.bossId != null) 1 else 0,
+                )
+            }
         }
 
         // Package Combat Codex battle observations + recurring-boss-only adaptation memory
@@ -4458,6 +4576,11 @@ class CombatViewModel : ViewModel() {
             ultimateEnergy = 0, // Strictly resets at the start of every battle!
             modeChangeCharge = 0,
             isModeChanged = false,
+            modeChangeUnlocked = if (isAlly) {
+                com.example.model.RangerModeChangeCatalog.isModeChangeUnlocked(def.id, profile)
+            } else {
+                false
+            },
         )
     }
 

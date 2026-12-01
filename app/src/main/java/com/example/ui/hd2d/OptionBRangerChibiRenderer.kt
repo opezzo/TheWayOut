@@ -1900,5 +1900,25 @@ object OptionBRangerChibiRenderer {
             layer.fillEllipse(cx, cy, (rx * 0.24f).coerceAtLeast(1f), (ry * 0.24f).coerceAtLeast(1f), OPTION_B_WHITE_HI)
         }
     }
+
+    private fun drawOptionBSignatureWeaponLayer(
+        layer: OptionBPixelCanvas,
+        handX: Int,
+        handY: Int,
+        weaponStyle: Hd2dWeaponStyle,
+        pal: OptionBPackedPalette,
+        isAttacking: Boolean,
+        weaponSwingStep: Int,
+        isDefeat: Boolean,
+    ) {
+        if (isDefeat) return
+        val swingDx = if (isAttacking) (weaponSwingStep * 4).coerceIn(-6, 10) else 0
+        val swingDy = if (isAttacking) (weaponSwingStep * 3).coerceIn(-8, 6) else 0
+        val tipX = (handX - 10 + swingDx).coerceIn(4, 90)
+        val tipY = (handY - 18 + swingDy).coerceIn(8, 86)
+        layer.drawLine(handX, handY, tipX, tipY, OPTION_B_SILVER_MID, 3)
+        layer.drawLine(handX, handY - 1, tipX, tipY - 1, OPTION_B_WHITE_HI, 1)
+        layer.fillRect(handX - 2, handY - 2, 5, 4, pal.trim)
+    }
 }
 

@@ -168,7 +168,7 @@ fun RosterScreen(
     }
 
     val unlockedEntries = remember(data.rangers) {
-        GameCatalog.rangers.mapNotNull { def ->
+        GameCatalog.selectableRangers.mapNotNull { def ->
             val owned = data.rangers.find { it.rangerId == def.id }
             if (owned?.unlocked == true) def to owned else null
         }
@@ -379,7 +379,7 @@ private fun RangersTabList(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "RANGER ROSTER ($unlockedCount/${GameCatalog.rangers.size})",
+                                text = "RANGER ROSTER ($unlockedCount/${GameCatalog.selectableRangers.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MorphinGold,
                                 fontWeight = FontWeight.ExtraBold,

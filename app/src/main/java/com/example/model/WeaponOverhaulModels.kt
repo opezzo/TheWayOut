@@ -228,8 +228,18 @@ object WeaponOverhaulCatalog {
 
     const val MAX_EQUIPPED_ENHANCEMENTS: Int = UltimateEnergyEngine.MAX_EQUIPPED_ENHANCEMENTS
 
-    fun weaponAbilityFor(rangerId: String): WeaponActiveAbilityDef =
-        weaponAbilitiesByRanger[rangerId] ?: defaultWeaponAbility(rangerId)
+    fun weaponAbilityFor(
+        rangerId: String,
+        equippedAlternateWeaponId: String? = null,
+    ): WeaponActiveAbilityDef {
+        if (!equippedAlternateWeaponId.isNullOrBlank()) {
+            val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+            if (machineDef != null && machineDef.rangerId == rangerId) {
+                return machineDef.replacementWeaponAbility
+            }
+        }
+        return weaponAbilitiesByRanger[rangerId] ?: defaultWeaponAbility(rangerId)
+    }
 
     fun enhancementsFor(rangerId: String): List<WeaponMoveEnhancementDef> =
         enhancementsByRanger[rangerId] ?: buildEnhancementsFor(rangerId)
@@ -280,8 +290,18 @@ object WeaponOverhaulCatalog {
         return result
     }
 
-    fun ultimateFor(rangerId: String): RangerUltimateDef =
-        ultimatesByRanger[rangerId] ?: defaultUltimate(rangerId)
+    fun ultimateFor(
+        rangerId: String,
+        equippedAlternateWeaponId: String? = null,
+    ): RangerUltimateDef {
+        if (!equippedAlternateWeaponId.isNullOrBlank()) {
+            val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+            if (machineDef != null && machineDef.rangerId == rangerId) {
+                return machineDef.replacementUltimate
+            }
+        }
+        return ultimatesByRanger[rangerId] ?: defaultUltimate(rangerId)
+    }
 
     fun isUltimateUnlocked(weaponLevel: Int): Boolean =
         weaponLevel >= UltimateEnergyEngine.ULTIMATE_UNLOCK_WEAPON_LEVEL

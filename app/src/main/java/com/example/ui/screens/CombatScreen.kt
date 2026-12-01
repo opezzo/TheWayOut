@@ -252,6 +252,7 @@ fun ActiveCombatScreen(
                 val lockedDown = active?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
                 val canModeChange = active != null &&
                     !active.isModeChanged &&
+                    active.modeChangeUnlocked &&
                     active.modeChangeCharge >= 100 &&
                     com.example.model.RangerModeChangeCatalog.specFor(active.id) != null
                 if (canModeChange) {

@@ -72,7 +72,7 @@ fun BattleHubScreen(
     onUpdateCombatHubSession: ((CombatHubUiTempState) -> CombatHubUiTempState) -> Unit = {},
 ) {
     var localTab by remember { mutableIntStateOf(0) }
-    val selectedTab = combatHubSession?.selectedTab ?: localTab
+    val selectedTab = (combatHubSession?.selectedTab ?: localTab).coerceIn(0, 1)
     val setSelectedTab: (Int) -> Unit = { idx ->
         localTab = idx
         onUpdateCombatHubSession { it.copy(selectedTab = idx) }

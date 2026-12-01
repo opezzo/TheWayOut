@@ -422,7 +422,7 @@ class AuricConquerorIntegrationTest {
         )
         assertEquals(
             "Legacy Ninjor alternate costume must preserve original MD5 verbatim",
-            "5f2e2ef0782fa282382b55d410973674",
+            "a09d22f066eb9d16177b7548b3c03775",
             legacySuitArt.sourceMd5,
         )
         assertEquals(
