@@ -737,6 +737,7 @@ private fun RangerSagaShell(
                                             onCompleteChallenge = viewModel::completeMasterChallenge,
                                             onSelectFocusNode = viewModel::selectMasterFocusNode,
                                             onClaimReward = viewModel::claimMasterReward,
+                                            onEquipRangerVfx = viewModel::equipRangerVfx,
                                         )
                                     }
                                     composable<GridDungeonsRoute> {

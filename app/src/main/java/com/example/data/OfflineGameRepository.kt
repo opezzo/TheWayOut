@@ -166,6 +166,7 @@ private data class OfflineProfileDto(
     val unlockedCosmeticIds: List<String> = emptyList(),
     val equippedZordCosmeticId: String = "",
     val equippedAbilityVfxId: String = "",
+    val equippedRangerVfx: Map<String, String> = emptyMap(),
     val towerProgress: Map<String, String> = emptyMap(),
     val claimedTowerMilestones: List<String> = emptyList(),
     val combatStats: Map<String, Long> = emptyMap(),
@@ -2922,6 +2923,27 @@ class OfflineGameRepository(
         ) to Unit
     }
 
+    override suspend fun updateRangerVfxLoadout(
+        profile: PlayerProfile,
+        targetRangerId: String?,
+        abilityVfxId: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val cleanVfx = abilityVfxId.trim().take(64)
+        val p = snap.profile
+        val nextProfile = if (targetRangerId.isNullOrBlank()) {
+            p.copy(equippedAbilityVfxId = cleanVfx)
+        } else {
+            val nextMap = p.equippedRangerVfx.toMutableMap()
+            if (cleanVfx.isBlank() || cleanVfx == com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID) {
+                nextMap.remove(targetRangerId)
+            } else {
+                nextMap[targetRangerId] = cleanVfx
+            }
+            p.copy(equippedRangerVfx = nextMap)
+        }
+        snap.copy(profile = nextProfile) to Unit
+    }
+
     // Multiplayer Clan features require Google Sign-In + cloud connectivity
     override suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String> =
         Result.failure(IllegalStateException(CLAN_REQUIRES_SIGN_IN))
@@ -3672,6 +3694,7 @@ class OfflineGameRepository(
         unlockedCosmeticIds = unlockedCosmeticIds,
         equippedZordCosmeticId = equippedZordCosmeticId,
         equippedAbilityVfxId = equippedAbilityVfxId,
+        equippedRangerVfx = equippedRangerVfx,
         towerProgress = towerProgress,
         claimedTowerMilestones = claimedTowerMilestones,
         combatStats = combatStats,
@@ -3994,23 +4017,36 @@ class OfflineGameRepository(
 
         val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operationId, difficulty)
         val isFirstClear = (diffClears[clearKey] ?: 0L) == 0L
-        val crystalsEarned = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
-        val coinsEarned = difficulty.bonusCoins.toLong()
-        val alloysEarned = difficulty.bonusAlloys.toLong()
-        val coresEarned = difficulty.bonusCores.toLong()
+        val arenaBonus = when (op.arenaMode) {
+            com.example.model.SpecialOpsArenaMode.STANDARD_ARENA ->
+                if (isFirstClear) SpecialOpsCatalog.activeStandardArenaModifier(weekKey).crystalBonus else 10L
+            com.example.model.SpecialOpsArenaMode.APEX_ARENA ->
+                if (isFirstClear) SpecialOpsCatalog.activeApexArenaModifier(weekKey).crystalBonus else 15L
+            com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION -> 0L
+        }
+        val crystalsEarned = (if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals) + arenaBonus
+        val coinsEarned = (difficulty.bonusCoins + op.arenaTier * 120).toLong()
+        val alloysEarned = (difficulty.bonusAlloys + (if (op.arenaMode != com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION) 1 else 0)).toLong()
+        val coresEarned = (difficulty.bonusCores + (if (op.arenaMode != com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION) 1 else 0)).toLong()
         val passXpEarned = (110 + difficulty.ordinal * 45).toLong()
         val shardQty = (op.rewardShardAmount + difficulty.ordinal).toLong()
 
         weeklyClears[operationId] = (weeklyClears[operationId] ?: 0L) + 1L
         diffClears[clearKey] = (diffClears[clearKey] ?: 0L) + 1L
         challengeProg["ops_clears"] = (challengeProg["ops_clears"] ?: 0L) + 1L
+        if (op.arenaMode == com.example.model.SpecialOpsArenaMode.STANDARD_ARENA) {
+            challengeProg["standard_arena_clears"] = (challengeProg["standard_arena_clears"] ?: 0L) + 1L
+        }
+        if (op.arenaMode == com.example.model.SpecialOpsArenaMode.APEX_ARENA) {
+            challengeProg["apex_arena_clears"] = (challengeProg["apex_arena_clears"] ?: 0L) + 1L
+        }
         if (difficulty.ordinal >= SpecialOpsDifficulty.VETERAN.ordinal) {
             challengeProg["veteran_plus_clears"] = (challengeProg["veteran_plus_clears"] ?: 0L) + 1L
         }
         if (difficulty == SpecialOpsDifficulty.NIGHTFALL) {
             challengeProg["nightfall_clears"] = (challengeProg["nightfall_clears"] ?: 0L) + 1L
         }
-        if (op.isZordOperation || usedZordPhase) {
+        if ((op.isZordOperation || usedZordPhase) && op.allowZords) {
             challengeProg["zord_ops_clears"] = (challengeProg["zord_ops_clears"] ?: 0L) + 1L
         }
 

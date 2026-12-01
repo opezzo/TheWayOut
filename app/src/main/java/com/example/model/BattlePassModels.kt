@@ -162,6 +162,32 @@ enum class SeasonPassTrackId(
         gemColor = null,
         associatedTowerId = BattleTowerId.GALAXY_STRATOFORCE,
         xpPerRank = BattlePassCatalog.XP_PER_RANK,
+    ),
+    AQUITAR_RED_TOWER(
+        id = "aquitar_red_tower",
+        title = "Aquitar Crimson Spire Tower Pass",
+        shortLabel = "Aquitar Red",
+        subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Red Alien Ranger (Aurico)",
+        accentColor = RangerCrimson,
+        claimPrefix = "AQUITAR_RED_TOWER_",
+        capstoneRangerId = "alien_red",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.AQUITAR_RED_SPIRE,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
+    ),
+    AQUITAR_BLACK_TOWER(
+        id = "aquitar_black_tower",
+        title = "Aquitar Obsidian Trench Tower Pass",
+        shortLabel = "Aquitar Black",
+        subtitle = "200 Ranks + Prestige • Rank 200 Unlocks Black Alien Ranger (Corcus)",
+        accentColor = ShadowViolet,
+        claimPrefix = "AQUITAR_BLACK_TOWER_",
+        capstoneRangerId = "alien_black",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.AQUITAR_BLACK_ABYSS,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     );
 
     val isSeasonPass: Boolean
@@ -761,7 +787,7 @@ object BattlePassCatalog {
             rangerId = "mystic_gold",
             name = "Ancient Mystic Mode",
             subtitle = "Primordial Solaris Battle Form",
-            description = "Daggeron invokes the Ancient Mystic spell, transforming into his bronze-gold solar warrior form with sunburst crown, armored pauldrons, and radiant solar battle robes.",
+            description = "Daggeron invokes the Ancient Mystic spell, transforming into his radiant celestial gold-and-white solar knight form with sunburst crown diadem, angelic light-wings, flowing battle cape, and solar blade.",
             primaryAccent = MorphinGold,
             trimAccent = Color(0xFFFF6B35),
             atkBonusPercent = 8,
@@ -782,6 +808,20 @@ object BattlePassCatalog {
             hpBonusPercent = 8,
             spdBonus = 8,
             unlockSourceLabel = "Red Season Pass • Rank 200 Battlizer Selection Vault",
+            isModeChangeForm = true,
+        ),
+        SuitFormDef(
+            id = "suit_lost_galaxy_green_orion",
+            rangerId = "lost_galaxy_green",
+            name = "Lights of Orion Mode",
+            subtitle = "Orion Star Crest Golden Armor",
+            description = "Damon channels the ancient Lights of Orion, adorning his emerald Quasar suit with golden Orion chest armor, shoulder guards, and gauntlets.",
+            primaryAccent = DragonEmerald,
+            trimAccent = MorphinGold,
+            atkBonusPercent = 8,
+            defBonusPercent = 8,
+            spdBonus = 6,
+            unlockSourceLabel = "Native In-Battle Mode Change (Galaxy Green)",
             isModeChangeForm = true,
         ),
     )
@@ -923,12 +963,12 @@ object BattlePassCatalog {
     )
 
     private val generalRangerRotation = listOf(
-        "mmpr_red", "mmpr_green", "mmpr_blue", "mmpr_white",
-        "dino_red", "dino_black", "dino_yellow", "dino_white",
-        "spd_red", "spd_shadow", "spd_blue", "spd_green",
-        "ninja_red", "ninja_navy", "ninja_yellow", "ninja_green",
-        "mystic_red", "mystic_gold", "mystic_green", "mystic_blue",
-        "in_space_red", "in_space_black", "alien_white", "alien_red",
+        "dino_red", "ninja_red", "ninja_crimson", "in_space_red",
+        "mmpr_blue", "spd_blue", "mystic_blue", "in_space_blue", "ninja_navy",
+        "mmpr_green", "ninja_yellow", "in_space_black", "alien_white",
+        "mmpr_red", "mmpr_white", "dino_black", "dino_yellow", "dino_white",
+        "spd_red", "spd_shadow", "spd_green", "ninja_blue",
+        "mystic_red", "mystic_green", "alien_blue", "alien_yellow",
     )
 
     private val zordRotation = listOf(
@@ -1237,6 +1277,22 @@ object BattlePassCatalog {
         rank150UnlockZordName = "Stratoforce Megazord",
     )
 
+    val aquitarRedTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.AQUITAR_RED_TOWER,
+        featuredRangerId = "alien_red",
+        featuredName = "Red Alien Ranger (Aurico)",
+        featuredGemColor = GemColor.RED,
+        featuredSuitId = "suit_mystic_red_battlizer",
+    )
+
+    val aquitarBlackTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.AQUITAR_BLACK_TOWER,
+        featuredRangerId = "alien_black",
+        featuredName = "Black Alien Ranger (Corcus)",
+        featuredGemColor = GemColor.BLACK,
+        featuredSuitId = "suit_dino_black_super",
+    )
+
     val seasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isSeasonPass }
 
     val colorSeasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isColorSeasonPass }
@@ -1257,6 +1313,8 @@ object BattlePassCatalog {
         SeasonPassTrackId.STANDARD_TOWER -> standardTowerRanks
         SeasonPassTrackId.ADVANCED_TOWER -> advancedTowerRanks
         SeasonPassTrackId.GALAXY_TOWER -> galaxyTowerRanks
+        SeasonPassTrackId.AQUITAR_RED_TOWER -> aquitarRedTowerRanks
+        SeasonPassTrackId.AQUITAR_BLACK_TOWER -> aquitarBlackTowerRanks
     }
 
     /**
@@ -1561,16 +1619,19 @@ object BattlePassCatalog {
 
     fun getSuitForm(id: String?): SuitFormDef? = id?.let { target -> suitForms.find { it.id == target } }
 
-    fun suitsForRanger(rangerId: String): List<SuitFormDef> = suitForms.filter { it.rangerId == rangerId }
+    fun suitsForRanger(rangerId: String): List<SuitFormDef> =
+        suitForms.filter { it.rangerId == rangerId && it.isModeChangeForm }
 
-    fun equippableSuitsForRanger(rangerId: String): List<SuitFormDef> =
-        suitForms.filter { it.rangerId == rangerId && !it.isModeChangeForm }
+    fun modeChangeSuitsForRanger(rangerId: String): List<SuitFormDef> =
+        suitForms.filter { it.rangerId == rangerId && it.isModeChangeForm }
 
-    fun equippedSuitForRanger(profile: PlayerProfile, rangerId: String): SuitFormDef? {
-        val suitId = profile.equippedSuits[rangerId] ?: return null
-        if (suitId !in profile.unlockedSuitIds) return null
-        return getSuitForm(suitId)?.takeIf { it.rangerId == rangerId && !it.isModeChangeForm }
-    }
+    /**
+     * Non-transformation cosmetic Alternate Costumes have been retired and replaced by
+     * legitimate in-battle Mode Changes ([RangerModeChangeCatalog]).
+     */
+    fun equippableSuitsForRanger(rangerId: String): List<SuitFormDef> = emptyList()
+
+    fun equippedSuitForRanger(profile: PlayerProfile, rangerId: String): SuitFormDef? = null
 
     fun currentRank(
         passXp: Long,

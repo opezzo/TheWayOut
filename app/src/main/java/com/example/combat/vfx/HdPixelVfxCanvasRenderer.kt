@@ -89,26 +89,26 @@ object HdPixelVfxCanvasRenderer {
             spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS
 
         val footprintFactor = when {
-            spec.attachment == VfxAttachmentPoint.FULL_SCREEN -> 2.05f
-            isMultiTeam -> 1.82f
+            spec.attachment == VfxAttachmentPoint.FULL_SCREEN -> 1.75f
+            isMultiTeam -> 1.58f
             spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT ||
-                spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS -> 1.88f
-            spec.category == VfxCategory.VFX_11_ZORD_COMBAT -> 1.62f
+                spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS -> 1.62f
+            spec.category == VfxCategory.VFX_11_ZORD_COMBAT -> 1.44f
             spec.category == VfxCategory.VFX_03_ELEMENTAL_COMBAT ||
-                spec.category == VfxCategory.VFX_02_ENERGY_COMBAT -> 1.46f
+                spec.category == VfxCategory.VFX_02_ENERGY_COMBAT -> 1.28f
             spec.category == VfxCategory.VFX_04_WEAPON_EFFECTS ||
                 spec.category == VfxCategory.VFX_05_HEALING_SUPPORT ||
                 spec.category == VfxCategory.VFX_07_DEFENSIVE ||
-                spec.category == VfxCategory.VFX_08_TRANSFORMATIONS_SUMMONS -> 1.38f
+                spec.category == VfxCategory.VFX_08_TRANSFORMATIONS_SUMMONS -> 1.22f
             spec.category == VfxCategory.VFX_10_ENEMY_COMBAT ||
-                spec.category == VfxCategory.VFX_14_VICTORY_FINISHING -> 1.40f
-            else -> 1.18f
+                spec.category == VfxCategory.VFX_14_VICTORY_FINISHING -> 1.24f
+            else -> 1.08f
         }
 
-        val maxWFrac = if (isColossalOrFull || isMultiTeam) 0.72f else 0.54f
-        val maxHFrac = if (isColossalOrFull || isMultiTeam) 0.80f else 0.68f
+        val maxWFrac = if (isColossalOrFull || isMultiTeam) 0.62f else 0.46f
+        val maxHFrac = if (isColossalOrFull || isMultiTeam) 0.68f else 0.54f
         val maxMajorPx = kotlin.math.min(safeW * maxWFrac, safeH * maxHFrac).coerceAtLeast(64f)
-        val minMajorPx = (metrics.baseUnitSpanPx * 0.72f).coerceIn(52f, maxMajorPx)
+        val minMajorPx = (metrics.baseUnitSpanPx * 0.68f).coerceIn(48f, maxMajorPx)
 
         val scaleFactor = instanceScaleMultiplier.coerceIn(0.75f, 1.55f)
         val desiredMajor = (unitSpan * footprintFactor * (0.72f + scaleFactor * 0.28f))

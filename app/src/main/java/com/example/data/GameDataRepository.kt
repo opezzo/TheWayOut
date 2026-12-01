@@ -336,6 +336,12 @@ interface GameDataRepository {
         abilityVfxId: String,
     ): Result<Unit>
 
+    suspend fun updateRangerVfxLoadout(
+        profile: PlayerProfile,
+        targetRangerId: String?,
+        abilityVfxId: String,
+    ): Result<Unit>
+
     suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String>
     suspend fun joinClan(clan: Clan): Result<Unit>
     suspend fun leaveClan(clan: Clan): Result<Unit>

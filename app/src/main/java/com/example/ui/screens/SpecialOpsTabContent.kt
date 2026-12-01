@@ -147,7 +147,7 @@ fun SpecialOpsTabContent(
                                 color = CyberCyan,
                             )
                             Text(
-                                text = "Weekly Rotation $weekKey • 4 Active High-Stakes Operations",
+                                text = "Weekly Rotation $weekKey • ${activeOperations.size} Active Operations + Standard & Apex Arenas",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )
@@ -213,6 +213,46 @@ fun SpecialOpsTabContent(
                                 .testTag("specops_tab_weekly_ops"),
                         )
                         FilterChip(
+                            selected = selectedSection == 3,
+                            onClick = { setSelectedSection(3) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = {
+                                Text("STANDARD ARENA (3v3)", fontWeight = FontWeight.Bold)
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MorphinGold,
+                                selectedLabelColor = ObsidianVoid,
+                                selectedLeadingIconColor = ObsidianVoid,
+                                containerColor = CommandDeck,
+                                labelColor = TextPrimary,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("specops_tab_standard_arena"),
+                        )
+                        FilterChip(
+                            selected = selectedSection == 4,
+                            onClick = { setSelectedSection(4) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = {
+                                Text("APEX ARENA (1v1 SOLO)", fontWeight = FontWeight.Bold)
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = RangerCrimson,
+                                selectedLabelColor = ObsidianVoid,
+                                selectedLeadingIconColor = ObsidianVoid,
+                                containerColor = CommandDeck,
+                                labelColor = TextPrimary,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("specops_tab_apex_arena"),
+                        )
+                        FilterChip(
                             selected = selectedSection == 1,
                             onClick = { setSelectedSection(1) },
                             leadingIcon = {
@@ -275,6 +315,100 @@ fun SpecialOpsTabContent(
                 }
             }
 
+            3 -> {
+                item(key = "specops_standard_arena_header") {
+                    val stdMod = remember(weekKey) { SpecialOpsCatalog.activeStandardArenaModifier(weekKey) }
+                    val stdClears = if (isCurrentWeekSaved) (data.profile.specOpsChallengeProgress["standard_arena_clears"] ?: 0L) else 0L
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = "STANDARD ARENA • 3-RANGER TRIAD ACTIVITY",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                            Text(
+                                text = "Deploys your top 3 Squad Rangers. Supports Standard Ranger combat, Zord encounters, and Multi-Zord battles with separate Arena progression ($stdClears wins this week).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                            Text(
+                                text = "ACTIVE WEEKLY MODIFIER: ${stdMod.title} — ${stdMod.summary}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = stdMod.accentColor,
+                            )
+                        }
+                    }
+                }
+                items(SpecialOpsCatalog.standardArenaOperations, key = { it.id }) { op ->
+                    val difficulty = selectedDifficultyByOp[op.id] ?: SpecialOpsDifficulty.OPERATIVE
+                    SpecialOpsMissionCard(
+                        operation = op,
+                        difficulty = difficulty,
+                        profile = data.profile,
+                        weekKey = weekKey,
+                        onSelectDifficulty = { selectedDifficultyByOp[op.id] = it },
+                        onDeploy = { onLaunchSpecialOps(op, difficulty) },
+                    )
+                }
+            }
+
+            4 -> {
+                item(key = "specops_apex_arena_header") {
+                    val apexMod = remember(weekKey) { SpecialOpsCatalog.activeApexArenaModifier(weekKey) }
+                    val apexClears = if (isCurrentWeekSaved) (data.profile.specOpsChallengeProgress["apex_arena_clears"] ?: 0L) else 0L
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.2.dp, RangerCrimson.copy(alpha = 0.8f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = "APEX ARENA • 1-RANGER SOLO CRUCIBLE (NO ZORDS)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = RangerCrimson,
+                            )
+                            Text(
+                                text = "Deploys ONLY your lead Squad Ranger in 1-Ranger solo combat. Zord participation is strictly disabled. Separate solo progression ($apexClears wins this week).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                            Text(
+                                text = "ACTIVE WEEKLY MODIFIER: ${apexMod.title} — ${apexMod.summary}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = apexMod.accentColor,
+                            )
+                        }
+                    }
+                }
+                items(SpecialOpsCatalog.apexArenaOperations, key = { it.id }) { op ->
+                    val difficulty = selectedDifficultyByOp[op.id] ?: SpecialOpsDifficulty.OPERATIVE
+                    SpecialOpsMissionCard(
+                        operation = op,
+                        difficulty = difficulty,
+                        profile = data.profile,
+                        weekKey = weekKey,
+                        onSelectDifficulty = { selectedDifficultyByOp[op.id] = it },
+                        onDeploy = { onLaunchSpecialOps(op, difficulty) },
+                    )
+                }
+            }
+
             1 -> {
                 items(weeklyChallenges, key = { it.id }) { challenge ->
                     val progress = if (isCurrentWeekSaved) {
@@ -311,7 +445,7 @@ fun SpecialOpsTabContent(
                                 color = DragonEmerald,
                             )
                             Text(
-                                text = "Exchange Spec Ops Crystals for the Ninja Storm Green Samurai Ranger, Samurai Star Zord, and weekly combat supplies. Previously earned Crystals carry over across weekly resets.",
+                                text = "Exchange Spec Ops Crystals for the Green Samurai Ranger, Samurai Star Zord, unassigned Megazords (Dragonzord Battle Mode, Mega Thunder, Delta Squad, Shogun Megazord), and weekly supplies.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                             )

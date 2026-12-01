@@ -1079,6 +1079,11 @@ fun ZordEventCampaignCard(
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    val requiredActNumeral = if (event.requiresActCompletionId == com.example.model.EarthPrimeCampaignCatalog.ACT_2_ID) {
+                        "Earth Prime Act II (Mission 2-9)"
+                    } else {
+                        "Earth Prime Act I (Mission 1-9)"
+                    }
                     if (!isEventUnlocked) {
                         Surface(
                             color = RangerCrimson.copy(alpha = 0.16f),
@@ -1095,12 +1100,12 @@ fun ZordEventCampaignCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Lock,
-                                    contentDescription = "Locked behind Earth Prime Act I",
+                                    contentDescription = "Locked behind $requiredActNumeral",
                                     tint = RangerCrimson,
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Text(
-                                    text = "LOCKED • Complete Earth Prime Act I (Mission 1-9) to permanently unlock this Event!",
+                                    text = "LOCKED • Complete $requiredActNumeral to permanently unlock this Event!",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextPrimary,
                                     fontWeight = FontWeight.Bold,
@@ -1115,7 +1120,7 @@ fun ZordEventCampaignCard(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "PERMANENT EVENT • Unlocked via Earth Prime Act I Completion",
+                                text = "PERMANENT EVENT • Unlocked via $requiredActNumeral Completion",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = DragonEmerald,
                                 fontWeight = FontWeight.ExtraBold,
@@ -1394,11 +1399,12 @@ fun ZordEventCampaignCard(
                         }
                     }
 
-                    // 6. Repeatable Post-Unlock White Falconzord Shard-Farming Sub-Card
+                    // 6. Repeatable Post-Unlock Zord Shard-Farming Sub-Card (3 completions/day)
                     HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
                     val farmStage = event.shardFarmMission
                     val isFarmUnlocked = SpecialCampaignCatalog.isZordEventFinalBossCleared(event, missionStars)
                     PostEventZordShardFarmingSubCard(
+                        profile = data.profile,
                         farmMission = farmStage,
                         featuredZordName = featuredZordName,
                         shardRewardAmount = event.shardFarmRewardAmount,
@@ -1592,6 +1598,7 @@ private fun ZordCampaignStageBriefing(
 
 @Composable
 private fun PostEventZordShardFarmingSubCard(
+    profile: PlayerProfile,
     farmMission: CampaignMissionDef,
     featuredZordName: String,
     shardRewardAmount: Int,
@@ -1600,6 +1607,9 @@ private fun PostEventZordShardFarmingSubCard(
     onDeploy: () -> Unit,
 ) {
     val missionDef = remember(farmMission.id) { farmMission.toMissionDef() }
+    val runsLeft = MaterialFarmingCatalog.runsRemainingToday(profile, farmMission.id)
+    val maxRuns = MaterialFarmingCatalog.maxDailyRunsFor(farmMission.id)
+    val canRunToday = runsLeft > 0
     val foeArchetypes = remember(farmMission.id) {
         farmMission.allDisplayedOpponents.map { foe ->
             ArchetypeCatalog.profileForEnemy(foe.id, foe.name, foe.tier)
@@ -1654,13 +1664,13 @@ private fun PostEventZordShardFarmingSubCard(
                 if (isUnlocked) {
                     Surface(
                         color = ObsidianVoid,
-                        border = BorderStroke(1.dp, DragonEmerald),
+                        border = BorderStroke(1.dp, if (canRunToday) DragonEmerald else RangerCrimson),
                         shape = ArcadePixelShapeSmall,
                     ) {
                         Text(
-                            text = "UNLIMITED RUNS",
+                            text = "$runsLeft/$maxRuns TODAY • UTC RESET",
                             style = MaterialTheme.typography.labelSmall,
-                            color = DragonEmerald,
+                            color = if (canRunToday) DragonEmerald else RangerCrimson,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                         )
@@ -1673,7 +1683,7 @@ private fun PostEventZordShardFarmingSubCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 ArcadePixelBadge(
-                    text = "ZORD SHARD FARM",
+                    text = "ZORD SHARD FARM • $maxRuns/DAY",
                     accent = MorphinGold,
                     fontSize = 8.5.sp,
                 )
@@ -1693,9 +1703,9 @@ private fun PostEventZordShardFarmingSubCard(
             )
             Text(
                 text = if (isUnlocked) {
-                    "Farm +$shardRewardAmount $featuredZordName Shards per victory for 5-Star & Prestige rank upgrades."
+                    "Farm +$shardRewardAmount $featuredZordName Shards per victory ($maxRuns completions/day, resets 00:00 UTC) for 5-Star & Prestige rank upgrades."
                 } else {
-                    "Clear $finalMissionCode to permanently unlock this repeatable $featuredZordName Shard farming mission."
+                    "Clear $finalMissionCode to permanently unlock this repeatable $featuredZordName Shard farming mission ($maxRuns completions/day)."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary,
@@ -1755,7 +1765,7 @@ private fun PostEventZordShardFarmingSubCard(
 
             Button(
                 onClick = onDeploy,
-                enabled = isUnlocked,
+                enabled = isUnlocked && canRunToday,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CyberCyan,
                     contentColor = ObsidianVoid,
@@ -1769,16 +1779,16 @@ private fun PostEventZordShardFarmingSubCard(
                     .testTag("deploy_zord_shard_farm_${farmMission.id}"),
             ) {
                 Icon(
-                    imageVector = if (isUnlocked) Icons.Filled.PlayArrow else Icons.Filled.Lock,
+                    imageVector = if (isUnlocked && canRunToday) Icons.Filled.PlayArrow else Icons.Filled.Lock,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isUnlocked) {
-                        "DEPLOY SHARD TRIAL (+${shardRewardAmount} SHARDS)"
-                    } else {
-                        "CLEAR $finalMissionCode TO UNLOCK SHARD FARM"
+                    text = when {
+                        !isUnlocked -> "CLEAR $finalMissionCode TO UNLOCK SHARD FARM"
+                        !canRunToday -> "DAILY LIMIT REACHED (0/$maxRuns) — RESETS 00:00 UTC"
+                        else -> "DEPLOY SHARD TRIAL (+${shardRewardAmount} SHARDS • $runsLeft/$maxRuns LEFT)"
                     },
                     fontFamily = PixelifySansFamily,
                     fontSize = 12.sp,

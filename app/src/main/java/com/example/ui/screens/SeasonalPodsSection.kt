@@ -114,7 +114,7 @@ fun SeasonalSupplyPodsSection(
                     ) {
                         Icon(Icons.Filled.Inventory2, contentDescription = null, tint = MorphinGold, modifier = Modifier.size(18.dp))
                         Text(
-                            text = "SEASONAL SUPPLY PODS",
+                            text = "COLOR-ALIGNED LOOT PODS",
                             style = MaterialTheme.typography.titleSmall,
                             color = MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
@@ -139,7 +139,7 @@ fun SeasonalSupplyPodsSection(
                     }
                 }
                 Text(
-                    text = "Each Season Pod grants strictly 3 rewards sampled from eligible Ranger Shards, Signature Zord Shards, Signature Weapons, Color Crystals, Upgrade Materials, Coins, and Grid Creds. Event-Exclusive Rangers never drop from Pods.",
+                    text = "Six Color-Aligned Loot Pods corresponding to the six Crystal Colors. Each pod features strictly 2 color-matched Rangers and 1 eligible Zord, granting 3 rewards per opening.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
@@ -221,7 +221,7 @@ private fun SeasonalPodCard(
                     shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
-                        text = pod.season.badgeCode,
+                        text = "${pod.gemColor.label.uppercase()} POD",
                         style = MaterialTheme.typography.labelSmall,
                         color = pod.accentColor,
                         fontWeight = FontWeight.ExtraBold,

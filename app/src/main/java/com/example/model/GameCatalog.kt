@@ -1017,7 +1017,7 @@ object GameCatalog {
             baseDef = 74,
             baseSpd = 110,
             unlockShards = 20,
-            isEnabled = false,
+            isEnabled = true,
             physical = RangerSkill(
                 name = "Magi Spark Bolt",
                 category = AttackCategory.PHYSICAL,
@@ -1103,7 +1103,7 @@ object GameCatalog {
             baseDef = 86,
             baseSpd = 103,
             unlockShards = 20,
-            isEnabled = false,
+            isEnabled = true,
             physical = RangerSkill(
                 name = "Briar Thorn Bolt",
                 category = AttackCategory.PHYSICAL,
@@ -1607,7 +1607,7 @@ object GameCatalog {
             baseDef = 88,
             baseSpd = 102,
             unlockShards = 20,
-            isEnabled = false,
+            isEnabled = true,
             physical = RangerSkill(
                 name = "Magi Tidal Bolt",
                 category = AttackCategory.PHYSICAL,

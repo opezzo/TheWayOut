@@ -108,16 +108,16 @@ object ColorSeasonPassCatalog {
             badgeColor = RangerCrimson,
             bannerTagline = "Crimson Crystal Alignment • Red & Pink Vanguards • Crimson Battlizer Vault",
             featuredRangerIds = listOf(
-                "mmpr_red", "dino_red", "spd_red", "ninja_red",
-                "ninja_crimson", "mystic_red", "in_space_red", "alien_red",
-                "mmpr_pink", "turbo_red", "turbo_pink",
+                "dino_red", "ninja_red", "ninja_crimson", "in_space_red",
+                "mmpr_red", "spd_red", "mystic_red",
             ),
-            milestoneUnlockRangerIds = listOf("dino_red", "ninja_red", "in_space_red"),
+            milestoneUnlockRangerIds = listOf("dino_red", "ninja_red", "ninja_crimson", "in_space_red"),
             spotlightLabels = listOf(
                 25 to "Crimson Shards",
                 50 to "Dino Red",
+                85 to "Red Wind",
                 100 to "Crimson SC",
-                125 to "Red Wind",
+                125 to "Crimson Thunder",
                 175 to "Space Red",
                 200 to "Battlizer Pick",
             ),
@@ -131,17 +131,18 @@ object ColorSeasonPassCatalog {
             badgeColor = RangerBlue,
             bannerTagline = "Cobalt Crystal Alignment • Blue Tacticians & Guardians • Cobalt Battlizer Vault",
             featuredRangerIds = listOf(
-                "mmpr_blue", "spd_blue", "ninja_blue", "ninja_navy",
-                "in_space_blue", "mystic_blue", "alien_blue", "mmpr_ninjor",
-                "turbo_blue", "turbo_blue_centurion",
+                "mmpr_blue", "spd_blue", "mystic_blue", "in_space_blue", "ninja_navy",
+                "ninja_blue", "alien_blue",
             ),
-            milestoneUnlockRangerIds = listOf("spd_blue", "ninja_blue", "in_space_blue"),
+            milestoneUnlockRangerIds = listOf("mmpr_blue", "spd_blue", "mystic_blue", "in_space_blue", "ninja_navy"),
             spotlightLabels = listOf(
                 25 to "Cobalt Shards",
-                50 to "SPD Blue",
+                50 to "Blue Tricera",
+                85 to "SPD Blue",
                 100 to "Cobalt SC",
-                125 to "Blue Wind",
-                175 to "Space Blue",
+                125 to "Mystic Mermaid",
+                155 to "Space Blue",
+                175 to "Navy Thunder",
                 200 to "Battlizer Pick",
             ),
         ),
@@ -152,17 +153,17 @@ object ColorSeasonPassCatalog {
             gradientMid = Color(0xFF082016),
             gradientEnd = Color(0xFF06110D),
             badgeColor = DragonEmerald,
-            bannerTagline = "Emerald Crystal Alignment • Green Strikers & Samurai • Emerald Battlizer Vault",
+            bannerTagline = "Emerald Crystal Alignment • Green Strikers & Vanguards • Emerald Battlizer Vault",
             featuredRangerIds = listOf(
-                "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green",
+                "mmpr_green", "mystic_green", "spd_green",
             ),
-            milestoneUnlockRangerIds = listOf("mystic_green", "spd_green", "ninja_green"),
+            milestoneUnlockRangerIds = listOf("mmpr_green", "mystic_green", "spd_green"),
             spotlightLabels = listOf(
                 25 to "Emerald Shards",
-                50 to "Minotaur",
+                50 to "Green Dragon",
                 100 to "Emerald SC",
-                125 to "SPD Green",
-                175 to "Samurai Green",
+                125 to "Minotaur",
+                175 to "SPD Green",
                 200 to "Battlizer Pick",
             ),
         ),
@@ -175,14 +176,14 @@ object ColorSeasonPassCatalog {
             badgeColor = RangerYellow,
             bannerTagline = "Solar Crystal Alignment • High-Speed Solar Rangers • Solar Battlizer Vault",
             featuredRangerIds = listOf(
-                "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow",
+                "ninja_yellow", "dino_yellow", "alien_yellow",
             ),
-            milestoneUnlockRangerIds = listOf("dino_yellow", "ninja_yellow", "alien_yellow"),
+            milestoneUnlockRangerIds = listOf("ninja_yellow", "dino_yellow", "alien_yellow"),
             spotlightLabels = listOf(
                 25 to "Solar Shards",
-                50 to "Dino Yellow",
+                50 to "Yellow Wind",
                 100 to "Solar SC",
-                125 to "Yellow Wind",
+                125 to "Dino Yellow",
                 175 to "Aquitar Yellow",
                 200 to "Battlizer Pick",
             ),
@@ -196,15 +197,15 @@ object ColorSeasonPassCatalog {
             badgeColor = Color(0xFF94A3B8),
             bannerTagline = "Obsidian Crystal Alignment • Shadow & Black Vanguards • Obsidian Battlizer Vault",
             featuredRangerIds = listOf(
-                "dino_black", "spd_shadow", "in_space_black", "alien_black",
+                "in_space_black", "dino_black", "spd_shadow",
             ),
-            milestoneUnlockRangerIds = listOf("dino_black", "spd_shadow", "in_space_black"),
+            milestoneUnlockRangerIds = listOf("in_space_black", "dino_black", "spd_shadow"),
             spotlightLabels = listOf(
                 25 to "Obsidian Shards",
-                50 to "Dino Brachio",
+                50 to "Space Black",
                 100 to "Obsidian SC",
-                125 to "SPD Shadow",
-                175 to "Space Black",
+                125 to "Dino Brachio",
+                175 to "SPD Shadow",
                 200 to "Battlizer Pick",
             ),
         ),
@@ -217,15 +218,15 @@ object ColorSeasonPassCatalog {
             badgeColor = MorphinGold,
             bannerTagline = "Aurelia Crystal Alignment • Gold, White & Silver Legends • Aurelia Battlizer Vault",
             featuredRangerIds = listOf(
-                "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white",
+                "alien_white", "mmpr_white", "dino_white",
             ),
-            milestoneUnlockRangerIds = listOf("mystic_gold", "dino_white", "in_space_silver"),
+            milestoneUnlockRangerIds = listOf("alien_white", "mmpr_white", "dino_white"),
             spotlightLabels = listOf(
                 25 to "Aurelia Shards",
-                50 to "Solaris Knight",
+                50 to "Aquitar White",
                 100 to "Aurelia SC",
-                125 to "Dino White",
-                175 to "Space Silver",
+                125 to "White Tiger",
+                175 to "Dino White",
                 200 to "Battlizer Pick",
             ),
         ),
@@ -396,7 +397,7 @@ object ColorSeasonPassCatalog {
                     gemAmount = 6,
                 )
 
-                // Evenly spaced Major Ranger Milestone Unlocks across the track (Ranks 50, 125, 175)
+                // Evenly spaced Major Ranger Milestone Unlocks across the track (3, 4, or 5 milestones)
                 rank == 50 -> {
                     val rId = milestones[0]
                     val rName = GameCatalog.getRanger(rId)?.name ?: rId
@@ -416,8 +417,27 @@ object ColorSeasonPassCatalog {
                     )
                 }
 
-                rank == 125 -> {
+                rank == 85 && milestones.size >= 4 -> {
                     val rId = milestones[1]
+                    val rName = GameCatalog.getRanger(rId)?.name ?: rId
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = requiredXp,
+                        title = "Rank 85 Milestone: $rName + 8x ${color.label} LG Crystals",
+                        subtitle = "Unlocks $rName (or +22 Shards) & ${color.label} vanguard cache",
+                        category = PassRewardCategory.RANGER_SHARDS,
+                        unlockRangerId = rId,
+                        shardTargetId = rId,
+                        shardAmount = 22,
+                        gemColor = color,
+                        gemTier = GemTier.LARGE,
+                        gemAmount = 8,
+                        gridCreds = 100,
+                    )
+                }
+
+                rank == 125 -> {
+                    val rId = if (milestones.size >= 4) milestones[2] else milestones[1]
                     val rName = GameCatalog.getRanger(rId)?.name ?: rId
                     FreePassRankDef(
                         rank = rank,
@@ -435,8 +455,27 @@ object ColorSeasonPassCatalog {
                     )
                 }
 
+                rank == 155 && milestones.size >= 5 -> {
+                    val rId = milestones[3]
+                    val rName = GameCatalog.getRanger(rId)?.name ?: rId
+                    FreePassRankDef(
+                        rank = rank,
+                        requiredXp = requiredXp,
+                        title = "Rank 155 Milestone: $rName + 4x ${color.label} SC Crystals",
+                        subtitle = "Unlocks $rName (or +28 Shards) & high-energy ${color.label} cache",
+                        category = PassRewardCategory.RANGER_SHARDS,
+                        unlockRangerId = rId,
+                        shardTargetId = rId,
+                        shardAmount = 28,
+                        gemColor = color,
+                        gemTier = GemTier.SUPER_CHARGED,
+                        gemAmount = 4,
+                        gridCreds = 135,
+                    )
+                }
+
                 rank == 175 -> {
-                    val rId = milestones[2]
+                    val rId = milestones.last()
                     val rName = GameCatalog.getRanger(rId)?.name ?: rId
                     FreePassRankDef(
                         rank = rank,

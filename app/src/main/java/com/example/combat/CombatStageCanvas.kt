@@ -1706,11 +1706,8 @@ fun CombatStageCanvas(
 
         // Slim Combo / Finisher Callout Ribbon docked at the bottom frame border below all sprites
         if (vfx?.bannerTitle != null && p < 0.85f) {
-            val vfxBorderColor = when (state.equippedAbilityVfxId) {
-                "vfx_prismatic_surge" -> CyberCyan
-                "vfx_crimson_dragon_flame" -> RangerCrimson
-                else -> vfx.primaryColor
-            }
+            val equippedVfxDef = com.example.model.ProfileCatalog.getCosmetic(state.equippedAbilityVfxId)
+            val vfxBorderColor = equippedVfxDef?.accentColor ?: vfx.primaryColor
             Surface(
                 color = ObsidianVoid.copy(alpha = 0.84f),
                 border = BorderStroke(1.5.dp, vfxBorderColor),

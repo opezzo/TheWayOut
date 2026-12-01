@@ -466,13 +466,19 @@ class GameViewModel(
         if (gatedZordEvent != null &&
             !SpecialCampaignCatalog.isZordEventUnlockedForProfile(gatedZordEvent, data.profile)
         ) {
-            return "${gatedZordEvent.title} is locked! Complete Earth Prime Act I first to permanently unlock this event."
+            val reqActTitle = gatedZordEvent.requiresActCompletionId
+                ?.let { EarthPrimeCampaignCatalog.actById(it)?.actNumeral }
+                ?: "Earth Prime Act I"
+            return "${gatedZordEvent.title} is locked! Complete $reqActTitle first to permanently unlock this event."
         }
         val zordShardFarmEvent = SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId)
         if (zordShardFarmEvent != null &&
             !SpecialCampaignCatalog.isZordEventUnlockedForProfile(zordShardFarmEvent, data.profile)
         ) {
-            return "${zordShardFarmEvent.title} is locked! Complete Earth Prime Act I first to permanently unlock this event."
+            val reqActTitle = zordShardFarmEvent.requiresActCompletionId
+                ?.let { EarthPrimeCampaignCatalog.actById(it)?.actNumeral }
+                ?: "Earth Prime Act I"
+            return "${zordShardFarmEvent.title} is locked! Complete $reqActTitle first to permanently unlock this event."
         }
         if (zordShardFarmEvent != null &&
             !SpecialCampaignCatalog.isZordEventFinalBossCleared(zordShardFarmEvent, data.profile.missionStars)
@@ -490,6 +496,7 @@ class GameViewModel(
             val label = ColorCrystalTrialCatalog.findByMissionId(missionId)?.title
                 ?: MaterialFarmingCatalog.findMaterialEvent(missionId)?.title
                 ?: postFarm?.title
+                ?: zordShardFarmEvent?.shardFarmMission?.title
                 ?: "Daily Event"
             return "$label: Daily limit ($maxRuns/day) reached! Resets at UTC midnight."
         }
@@ -830,6 +837,27 @@ class GameViewModel(
             repository.updateCosmeticLoadout(data.profile, zordCosmeticId, abilityVfxId)
                 .onSuccess { _statusBanner.value = "Visual Cosmetics Loadout updated!" }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not equip cosmetics" }
+        }
+    }
+
+    fun equipRangerVfx(targetRangerId: String?, abilityVfxId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val vfxName = com.example.model.ProfileCatalog.getCosmetic(abilityVfxId)?.name ?: "Standard Grid VFX"
+        val targetName = if (targetRangerId.isNullOrBlank()) {
+            "All Rangers (Global Default)"
+        } else {
+            GameCatalog.getRanger(targetRangerId)?.name ?: "Ranger"
+        }
+        viewModelScope.launch {
+            repository.updateRangerVfxLoadout(data.profile, targetRangerId, abilityVfxId)
+                .onSuccess {
+                    _statusBanner.value = if (abilityVfxId.isBlank() || abilityVfxId == com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID) {
+                        "Reset Visual Effect for $targetName to Standard Morphin Grid Sparks!"
+                    } else {
+                        "Equipped $vfxName on $targetName!"
+                    }
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Visual Effect" }
         }
     }
 

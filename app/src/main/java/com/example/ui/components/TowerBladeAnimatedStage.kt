@@ -88,6 +88,8 @@ fun towerBackdropRes(tower: BattleTowerId): Int = when (tower) {
     BattleTowerId.ADVANCED -> R.drawable.img_tower_bg_advanced
     BattleTowerId.EXPERT_LORD_ZEDD -> R.drawable.img_tower_bg_expert_zedd
     BattleTowerId.GALAXY_STRATOFORCE -> R.drawable.img_expedition_bg_starlight_dunes
+    BattleTowerId.AQUITAR_RED_SPIRE -> R.drawable.img_tower_bg_standard
+    BattleTowerId.AQUITAR_BLACK_ABYSS -> R.drawable.img_tower_bg_advanced
 }
 
 /**
@@ -292,6 +294,8 @@ fun TowerBladeAnimatedWindow(
                     allThreeArmed = allThreeModsArmed,
                 )
                 BattleTowerId.GALAXY_STRATOFORCE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
+                BattleTowerId.AQUITAR_RED_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
+                BattleTowerId.AQUITAR_BLACK_ABYSS -> drawWolfPagodaVfx(fxPhase, pulse)
             }
         }
 
@@ -352,6 +356,10 @@ fun TowerBladeAnimatedWindow(
                                 }
                             BattleTowerId.GALAXY_STRATOFORCE ->
                                 "100-FL Galaxy climb • CP every 10 • Stratoforce & Phoenix Pass."
+                            BattleTowerId.AQUITAR_RED_SPIRE ->
+                                "100-FL Aquitar Waterfall climb • CP every 10 • Red Alien Pass."
+                            BattleTowerId.AQUITAR_BLACK_ABYSS ->
+                                "100-FL Aquitar Trench climb • CP every 10 • Black Alien Pass."
                         },
                         fontSize = 8.5.sp,
                         lineHeight = 11.sp,
@@ -473,6 +481,8 @@ fun TowerBladeAnimatedWindow(
                             BattleTowerId.ADVANCED -> "GOLD ZEO SOVEREIGN"
                             BattleTowerId.EXPERT_LORD_ZEDD -> "LORD ZEDD CITADEL"
                             BattleTowerId.GALAXY_STRATOFORCE -> "GALAXY STRATOFORCE SPIRE"
+                            BattleTowerId.AQUITAR_RED_SPIRE -> "AQUITAR CRIMSON WATERFALL"
+                            BattleTowerId.AQUITAR_BLACK_ABYSS -> "AQUITAR OBSIDIAN TRENCH"
                         },
                         fontFamily = PixelifySansFamily,
                         fontSize = 9.5.sp,

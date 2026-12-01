@@ -169,6 +169,13 @@ data class ActMissionDef(
     val rewardCores: Int,
     val rewardGridCreds: Int = 10,
 ) {
+    val hasZordGameplay: Boolean
+        get() = isStoryZordMission ||
+            giantBoss != null ||
+            allowMultiZordDeployment ||
+            !forcedStoryZordId.isNullOrBlank() ||
+            forcedStoryZordIds.isNotEmpty()
+
     fun toMissionDef(): MissionDef = MissionDef(
         id = id,
         chapter = 1,

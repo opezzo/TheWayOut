@@ -340,6 +340,30 @@ private fun towerBladeStyle(
                 hasAlertDot = unlocked && hasClaimablePass,
             )
         }
+        BattleTowerId.AQUITAR_RED_SPIRE -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "AQUITAR RED",
+            headerTitle = tower.title,
+            headerBadge = "100 FL • CP EVERY 10",
+            accentColor = RangerCrimson,
+            secondaryAccent = CyberCyan,
+            bodyTopColor = Color(0xFF3A1024),
+            bodyMidColor = Color(0xFF1F0C1A),
+            bodyBottomColor = Color(0xFF0D0710),
+            hasAlertDot = hasClaimablePass,
+        )
+        BattleTowerId.AQUITAR_BLACK_ABYSS -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "AQUITAR BLK",
+            headerTitle = tower.title,
+            headerBadge = "100 FL • CP EVERY 10",
+            accentColor = ShadowViolet,
+            secondaryAccent = CyberCyan,
+            bodyTopColor = Color(0xFF1A1638),
+            bodyMidColor = Color(0xFF100E24),
+            bodyBottomColor = Color(0xFF080712),
+            hasAlertDot = hasClaimablePass,
+        )
     }
 }
 

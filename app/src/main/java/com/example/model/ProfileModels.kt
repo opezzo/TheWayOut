@@ -100,7 +100,16 @@ data class CosmeticFinishDef(
     val accentColor: Color,
     val secondaryColor: Color,
     val unlockHint: String,
-)
+    val unlockSourceCategory: String = "Season Pass & Shop",
+    val compatibleRangerIds: Set<String> = emptySet(),
+    val isUnlockedByStats: ((ProfileStatsSnapshot) -> Boolean)? = null,
+) {
+    val isUniversalRangerVfx: Boolean
+        get() = compatibleRangerIds.isEmpty()
+
+    fun isCompatibleWithRanger(rangerId: String): Boolean =
+        compatibleRangerIds.isEmpty() || rangerId in compatibleRangerIds
+}
 
 data class ProfileStatsSnapshot(
     val commanderLevel: Int,
@@ -840,6 +849,8 @@ object ProfileCatalog {
         ),
     )
 
+    const val DEFAULT_ABILITY_VFX_ID: String = "vfx_standard_grid"
+
     val cosmeticFinishes: List<CosmeticFinishDef> = listOf(
         CosmeticFinishDef(
             id = "zord_skin_obsidian_gold",
@@ -849,6 +860,7 @@ object ProfileCatalog {
             accentColor = MorphinGold,
             secondaryColor = Color(0xFF1E293B),
             unlockHint = "Cred Shop (70 Creds)",
+            unlockSourceCategory = "Cred Shop",
         ),
         CosmeticFinishDef(
             id = "zord_skin_prism_overdrive",
@@ -858,6 +870,19 @@ object ProfileCatalog {
             accentColor = CyberCyan,
             secondaryColor = DragonEmerald,
             unlockHint = "Morphin Wave Pass Rank 150",
+            unlockSourceCategory = "Season Pass",
+        ),
+        // ── ABILITY & RANGER VISUAL EFFECTS (VFX) ──
+        CosmeticFinishDef(
+            id = DEFAULT_ABILITY_VFX_ID,
+            name = "Standard Morphin Grid Sparks",
+            subtitle = "Classic 90s arcade Morphin Grid impact sparks and clean weapon trails",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = CyberCyan,
+            unlockHint = "Unlocked by Default for all Rangers",
+            unlockSourceCategory = "Standard Issue",
+            isUnlockedByStats = { true },
         ),
         CosmeticFinishDef(
             id = "vfx_prismatic_surge",
@@ -866,16 +891,187 @@ object ProfileCatalog {
             category = "ABILITY_VFX",
             accentColor = CyberCyan,
             secondaryColor = MorphinGold,
-            unlockHint = "Cred Shop (65 Creds)",
+            unlockHint = "Cred Shop (65 Creds) or Reach Rank 50 on any Color Season Pass",
+            unlockSourceCategory = "Season Pass & Cred Shop",
+            isUnlockedByStats = { it.maxColorPassRank >= 50 || "vfx_prismatic_surge" in it.unlockedCosmeticIds },
         ),
         CosmeticFinishDef(
             id = "vfx_crimson_dragon_flame",
             name = "Crimson Dragon Flame VFX",
-            subtitle = "Ember vortex sparks along combo slashes",
+            subtitle = "Ember vortex sparks and dragon fire arcs along combo slashes",
             category = "ABILITY_VFX",
             accentColor = RangerCrimson,
             secondaryColor = MorphinGold,
-            unlockHint = "Morphin Wave Pass Rank 100",
+            unlockHint = "Morphin Wave General Pass Rank 100 or Earth Prime Act I Completion",
+            unlockSourceCategory = "Season Pass & Campaign",
+            isUnlockedByStats = { it.hasAct1Complete || "vfx_crimson_dragon_flame" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zeo_subcrystal_burst",
+            name = "Zeo Sub-Crystal Prism Burst",
+            subtitle = "Geometric gold-crimson Zeo crystal refractions on weapon impacts",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = RangerCrimson,
+            unlockHint = "Grid Dungeons: Defeat 1+ Machine Moon Base Boss",
+            unlockSourceCategory = "Grid Dungeons",
+            isUnlockedByStats = { it.machineBossesCleared >= 1 || "vfx_zeo_subcrystal_burst" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_machine_gear_sparks",
+            name = "Machine Empire Gear-Spark Overdrive",
+            subtitle = "Gilded clockwork lightning and molten alloy sparks from the Moon Forge",
+            category = "ABILITY_VFX",
+            accentColor = Color(0xFFF59E0B),
+            secondaryColor = MetallicChrome,
+            unlockHint = "Grid Dungeons: Defeat King Mondo in Machine Moon Base Assault",
+            unlockSourceCategory = "Grid Dungeons",
+            isUnlockedByStats = { it.hasClearedKingMondo || "vfx_machine_gear_sparks" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_dark_fortress_eclipse",
+            name = "Dark Fortress Cyber-Eclipse",
+            subtitle = "Neon violet-cyan digital slash matrices from Astronema's Dark Fortress",
+            category = "ABILITY_VFX",
+            accentColor = ShadowViolet,
+            secondaryColor = CyberCyan,
+            unlockHint = "Grid Dungeons: Unlock 2+ Machine Empire Alternate Weapons or clear 2+ Dungeon Bosses",
+            unlockSourceCategory = "Grid Dungeons",
+            isUnlockedByStats = { it.unlockedMachineWeaponsCount >= 2 || it.machineBossesCleared >= 2 || "vfx_dark_fortress_eclipse" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_emerald_samurai_cyclone",
+            name = "Samurai Cyclone Wind Slash",
+            subtitle = "Razor emerald wind-scroll ribbons and golden shuriken afterimages",
+            category = "ABILITY_VFX",
+            accentColor = DragonEmerald,
+            secondaryColor = MorphinGold,
+            unlockHint = "Special Ops: Complete any Special Ops Mission or unlock Green Samurai Ranger",
+            unlockSourceCategory = "Special Ops",
+            compatibleRangerIds = setOf("ninja_green", "ninja_red", "ninja_blue", "ninja_yellow", "ninja_crimson", "ninja_navy", "mmpr_green", "spd_green", "mystic_green", "lost_galaxy_green", "turbo_green"),
+            isUnlockedByStats = { it.battlesWon >= 5 || "vfx_emerald_samurai_cyclone" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_spec_ops_nightfall_flare",
+            name = "Special Ops Nightfall Plasma",
+            subtitle = "High-voltage tactical cyan-violet plasma tracers forged in Special Ops Arenas",
+            category = "ABILITY_VFX",
+            accentColor = CyberCyan,
+            secondaryColor = ShadowViolet,
+            unlockHint = "Special Ops: Win 10+ total battles or purchase in Special Ops / Cred Exchange",
+            unlockSourceCategory = "Special Ops & Arena",
+            isUnlockedByStats = { it.battlesWon >= 10 || "vfx_spec_ops_nightfall_flare" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_apex_crimson_overdrive",
+            name = "Apex Arena Solo Overdrive",
+            subtitle = "Focused crimson-gold champion aura burst for solo duelist strikes",
+            category = "ABILITY_VFX",
+            accentColor = RangerCrimson,
+            secondaryColor = Color.White,
+            unlockHint = "Special Ops Apex Arena & Challenges: Reach Squad Power 1,800+ or 15+ Battles Won",
+            unlockSourceCategory = "Special Ops Apex Arena",
+            isUnlockedByStats = { it.squadPower >= 1800 || it.battlesWon >= 15 || "vfx_apex_crimson_overdrive" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_wolf_violet_spirit",
+            name = "Pai Zhuq Violet Wolf Spirit",
+            subtitle = "Crescent violet animal-spirit slashes from the Standard Battle Tower",
+            category = "ABILITY_VFX",
+            accentColor = ShadowViolet,
+            secondaryColor = Color(0xFFE9D5FF),
+            unlockHint = "Battle Towers: Reach Floor 10+ in any Battle Tower or unlock Jungle Fury Wolf Ranger",
+            unlockSourceCategory = "Battle Towers & Tower Pass",
+            isUnlockedByStats = { it.highestTowerFloor >= 10 || it.hasJungleWolf || "vfx_wolf_violet_spirit" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_triforian_golden_halos",
+            name = "Triforian Golden Power Halos",
+            subtitle = "Radiant triple-ringed pyramid lightning from the Advanced Battle Tower",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = Color.White,
+            unlockHint = "Battle Towers: Reach Floor 25+ in any Battle Tower or unlock Zeo Gold Ranger",
+            unlockSourceCategory = "Battle Towers & Tower Pass",
+            isUnlockedByStats = { it.highestTowerFloor >= 25 || it.hasZeoGold || "vfx_triforian_golden_halos" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zedd_dark_lightning",
+            name = "Emperor Zedd Crimson Lightning",
+            subtitle = "Crackling scarlet-violet throne lightning from Lord Zedd's Citadel",
+            category = "ABILITY_VFX",
+            accentColor = RangerCrimson,
+            secondaryColor = ShadowViolet,
+            unlockHint = "Battle Towers: Reach Floor 50+ in any Battle Tower",
+            unlockSourceCategory = "Battle Towers",
+            isUnlockedByStats = { it.highestTowerFloor >= 50 || "vfx_zedd_dark_lightning" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_aquitar_tidal_vortex",
+            name = "Aquitar Hydro-Tidal Vortex",
+            subtitle = "Pressurized cerulean waterfall rings and Aquitian hydro-slashes",
+            category = "ABILITY_VFX",
+            accentColor = RangerBlue,
+            secondaryColor = CyberCyan,
+            unlockHint = "Aquitar Battle Towers: Reach Floor 15+ or unlock any Alien Ranger",
+            unlockSourceCategory = "Battle Towers & Tower Pass",
+            compatibleRangerIds = setOf("alien_red", "alien_blue", "alien_yellow", "alien_black", "alien_white", "mmpr_blue", "spd_blue", "ninja_blue", "ninja_navy", "in_space_blue", "mystic_blue", "turbo_blue", "turbo_blue_centurion"),
+            isUnlockedByStats = { it.highestTowerFloor >= 15 || "vfx_aquitar_tidal_vortex" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_turbo_slipstream_exhaust",
+            name = "Turbo Slipstream Nitro Arcs",
+            subtitle = "High-velocity neon cyan-crimson turbocharger trails on dash attacks",
+            category = "ABILITY_VFX",
+            accentColor = CyberCyan,
+            secondaryColor = RangerCrimson,
+            unlockHint = "Turbo Expeditions: Complete 1+ Expedition or unlock any Turbo Ranger",
+            unlockSourceCategory = "Turbo Expeditions",
+            isUnlockedByStats = { it.completedExpeditions >= 1L || it.hasTurboRanger || "vfx_turbo_slipstream_exhaust" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_mirinoi_quasar_starlight",
+            name = "Mirinoi Quasar Starlight",
+            subtitle = "Transdagger emerald-gold constellation bursts from Earth Prime Act II",
+            category = "ABILITY_VFX",
+            accentColor = DragonEmerald,
+            secondaryColor = MorphinGold,
+            unlockHint = "Campaign & Challenges: Complete Earth Prime Act II or earn 20+ Campaign Stars",
+            unlockSourceCategory = "Campaign & Challenges",
+            isUnlockedByStats = { it.hasAct2Complete || it.campaignStars >= 20 || "vfx_mirinoi_quasar_starlight" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_sanctuary_mentor_aura",
+            name = "Terra Venture Master Resonance",
+            subtitle = "Sacred Eltarian-Animarium harmonic rings bestowed by the Council of Masters",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = CyberCyan,
+            unlockHint = "Terra Venture: Reach Level 10+ with any Mentor in Terra Venture",
+            unlockSourceCategory = "Terra Venture Sanctuary",
+            isUnlockedByStats = { it.maxMasterLevel >= 10 || it.completedMastersCount >= 1 || "vfx_sanctuary_mentor_aura" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_codex_tactical_matrix",
+            name = "Combat Codex Tactical Matrix",
+            subtitle = "Precision holographic target-lock reticles and arcade scanline bursts",
+            category = "ABILITY_VFX",
+            accentColor = CyberCyan,
+            secondaryColor = DragonEmerald,
+            unlockHint = "Combat Codex & Challenges: Unlock 8+ Rangers or upgrade Moves 5+ times",
+            unlockSourceCategory = "Combat Codex & Challenges",
+            isUnlockedByStats = { it.unlockedRangersCount >= 8 || it.totalMoveUpgrades >= 5 || "vfx_codex_tactical_matrix" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_solar_supernova_flare",
+            name = "Solaris Ancient Mystic Supernova",
+            subtitle = "Golden sun-rune flares and Jenji lamp-fire sparks on spell and sword strikes",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = RangerYellow,
+            unlockHint = "Color Season Pass & Challenges: Unlock 12+ Rangers or collect 25+ Color Crystals",
+            unlockSourceCategory = "Season Pass & Challenges",
+            isUnlockedByStats = { it.unlockedRangersCount >= 12 || it.totalColorCrystals >= 25L || "vfx_solar_supernova_flare" in it.unlockedCosmeticIds },
         ),
     )
 
@@ -1166,6 +1362,26 @@ object ProfileCatalog {
     fun getInsignia(id: String): ProfileInsigniaDef? =
         if (id.isBlank()) null else insignias.find { it.id == id }
     fun getCosmetic(id: String): CosmeticFinishDef? = cosmeticFinishes.find { it.id == id }
+
+    val abilityVfxCatalog: List<CosmeticFinishDef>
+        get() = cosmeticFinishes.filter { it.category == "ABILITY_VFX" }
+
+    fun isAbilityVfxUnlocked(
+        vfx: CosmeticFinishDef,
+        profile: PlayerProfile,
+        stats: ProfileStatsSnapshot,
+    ): Boolean {
+        if (vfx.id == DEFAULT_ABILITY_VFX_ID) return true
+        if (vfx.id in profile.unlockedCosmeticIds) return true
+        return vfx.isUnlockedByStats?.invoke(stats) == true
+    }
+
+    fun effectiveVfxForRanger(profile: PlayerProfile, rangerId: String): String {
+        val perRanger = profile.equippedRangerVfx[rangerId]?.takeIf { it.isNotBlank() }
+        if (perRanger != null) return perRanger
+        val global = profile.equippedAbilityVfxId.takeIf { it.isNotBlank() }
+        return global ?: DEFAULT_ABILITY_VFX_ID
+    }
 
     fun computeStats(
         profile: PlayerProfile,

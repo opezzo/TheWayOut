@@ -446,7 +446,8 @@ object MaterialFarmingCatalog {
     fun isDailyLimitedFarmingMission(missionId: String): Boolean =
         ColorCrystalTrialCatalog.findByMissionId(missionId) != null ||
             findMaterialEvent(missionId) != null ||
-            findPostEventFarm(missionId) != null
+            findPostEventFarm(missionId) != null ||
+            SpecialCampaignCatalog.findZordEventByShardFarmMissionId(missionId) != null
 
     fun maxDailyRunsFor(missionId: String): Int =
         findMaterialEvent(missionId)?.maxDailyRuns

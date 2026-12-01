@@ -715,6 +715,7 @@ class CombatViewModel : ViewModel() {
         val diffTag = if (difficulty != StoryDifficulty.NORMAL) " [${difficulty.label.uppercase()}]" else ""
 
         val forceDirectZordCombat = canUseEquippedZord &&
+            (actMission == null || actMission.hasZordGameplay) &&
             selectedZordOption == com.example.model.CampaignZordDeployOption.DIRECT_ZORD_COMBAT &&
             resolvedMission.protectedAlly == null
         val synthesizedGiantBoss = resolvedMission.giantBoss ?: if (forceDirectZordCombat) {
@@ -857,15 +858,30 @@ class CombatViewModel : ViewModel() {
             mission = playableMission,
             isFirstClear = isFirstClear,
         )
-        val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        val maxRangersForMode = operation.maxDeployedRangers.coerceIn(1, TacticalGridEngine.MAX_SQUAD_SIZE)
+        val cleanSquadIds = profile.squadIds.distinct().take(maxRangersForMode)
             .ifEmpty { listOf("mmpr_red") }
-        val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
+        val fallbackSafeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
             requestedZordId = profile.activeZordId,
             activeSquadIds = cleanSquadIds,
             ownedZords = ownedZords,
         )
+        val deployedZordIds = if (!operation.allowZords || operation.arenaMode == com.example.model.SpecialOpsArenaMode.APEX_ARENA) {
+            emptyList()
+        } else {
+            ZordDeploymentPolicy.resolveDeployedZordIds(
+                mission = playableMission,
+                profile = profile,
+                ownedZords = ownedZords,
+                fallbackActiveZordId = fallbackSafeZordId,
+                enforceStoryZord = false,
+            )
+        }
+        val safeZordId = deployedZordIds.firstOrNull() ?: fallbackSafeZordId
         activeZordId = safeZordId
-        activeCombinedZordId = profile.activeCombinedZordId
+        activeCombinedZordId = if (!operation.allowZords) "" else profile.activeCombinedZordId
+        activeMultiZordIds = deployedZordIds
+        activeEnforceStoryZord = false
         activeOwnedZords = ownedZords
         activeOwnedZord = ownedZords.find { it.zordId == safeZordId }
         rangerPhaseSurviving = null
@@ -893,12 +909,18 @@ class CombatViewModel : ViewModel() {
                 profile = profile,
             )
         }
-        val (activeZord, deployedZordDef, zordPassive) = buildActiveZordDeployment(
-            zordId = safeZordId,
-            combinedZordId = profile.activeCombinedZordId,
+        val zordBundle = buildMultiOrSingleZordDeployment(
+            deployedIds = deployedZordIds.ifEmpty { listOf(safeZordId) },
+            enforceStoryZords = false,
+            trialLevel = 15L,
+            forcedFormId = null,
+            combinedZordId = activeCombinedZordId,
             ownedZords = ownedZords,
             squadIds = cleanSquadIds,
         )
+        val activeZord = zordBundle.units.first()
+        val deployedZordDef = zordBundle.primaryDef
+        val zordPassive = zordBundle.primaryPassive
         activeDeployedZordDef = deployedZordDef
         val mappedStoryDiff = when (difficulty) {
             SpecialOpsDifficulty.OPERATIVE -> StoryDifficulty.NORMAL
@@ -907,16 +929,19 @@ class CombatViewModel : ViewModel() {
             SpecialOpsDifficulty.NIGHTFALL -> StoryDifficulty.NIGHTMARE
         }
 
-        if (playableMission.isZordMission && playableMission.giantBoss != null) {
+        if (operation.allowZords && playableMission.isZordMission && playableMission.giantBoss != null) {
             val boss = playableMission.giantBoss
             val bossCodexKey = CombatCodexCatalog.normalizeCodexKey(boss.id, boss.name)
             recordEnemyCodexEvent(bossCodexKey, encounterInc = 1)
             val initialHazard = ZordArenaHazardCatalog.activeHazardForTurn(mappedStoryDiff, 1)
+            val isMultiZord = zordBundle.units.size > 1
+            val deployedNames = zordBundle.units.joinToString(" + ") { it.name }
             _battleState.value = BattleState(
                 mode = BattleMode.SPECIAL_OPS,
                 title = "${operation.title} [${difficulty.label.uppercase()}]",
                 inZordPhase = true,
-                allies = listOf(activeZord),
+                isMultiZordBattle = isMultiZord,
+                allies = zordBundle.units,
                 enemies = listOf(
                     buildEnemyUnit(
                         enemy = boss,
@@ -939,7 +964,7 @@ class CombatViewModel : ViewModel() {
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 activeArenaHazard = initialHazard,
                 combatLog = listOf(
-                    "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label}) • ${activeZord.name} intercepts ${boss.name}!",
+                    "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label}) • $deployedNames intercepts ${boss.name}!",
                 ),
             )
             return
@@ -3603,7 +3628,7 @@ class CombatViewModel : ViewModel() {
             val cfg = activeBattleConfig
             val pendingGiantBoss = when (cfg) {
                 is BattleLaunchConfig.Mission -> cfg.mission.giantBoss
-                is BattleLaunchConfig.SpecialOps -> cfg.mission.giantBoss
+                is BattleLaunchConfig.SpecialOps -> if (cfg.operation.allowZords && cfg.operation.arenaMode != com.example.model.SpecialOpsArenaMode.APEX_ARENA) cfg.mission.giantBoss else null
                 is BattleLaunchConfig.GridDungeon -> cfg.mission.giantBoss
                 else -> null
             }
@@ -4485,11 +4510,18 @@ class CombatViewModel : ViewModel() {
                 }
             }
             is BattleLaunchConfig.SpecialOps -> {
-                val crystalsEarned = if (cfg.isFirstClear) {
+                val arenaBonus = when (cfg.operation.arenaMode) {
+                    com.example.model.SpecialOpsArenaMode.STANDARD_ARENA ->
+                        if (cfg.isFirstClear) SpecialOpsCatalog.activeStandardArenaModifier(cfg.weekKey).crystalBonus else 10L
+                    com.example.model.SpecialOpsArenaMode.APEX_ARENA ->
+                        if (cfg.isFirstClear) SpecialOpsCatalog.activeApexArenaModifier(cfg.weekKey).crystalBonus else 15L
+                    com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION -> 0L
+                }
+                val crystalsEarned = (if (cfg.isFirstClear) {
                     cfg.difficulty.firstClearCrystals
                 } else {
                     cfg.difficulty.repeatClearCrystals
-                }
+                }) + arenaBonus
                 val shardCount = cfg.operation.rewardShardAmount + cfg.difficulty.ordinal
                 val shardTargetName = if (cfg.operation.isZordShardReward) {
                     GameCatalog.getZord(cfg.operation.rewardShardTargetId)?.name

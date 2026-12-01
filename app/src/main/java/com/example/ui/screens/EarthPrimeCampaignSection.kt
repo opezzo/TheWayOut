@@ -950,7 +950,7 @@ private fun EarthPrimeActMissionCard(
             }
 
             val equippedZordUnlocked = EarthPrimeCampaignCatalog.isEquippedZordUnlockedForCampaign(profile)
-            if (equippedZordUnlocked && isUnlocked) {
+            if (equippedZordUnlocked && isUnlocked && mission.hasZordGameplay) {
                 val activeZordOption = EarthPrimeCampaignCatalog.zordOptionForMission(mission.id)
                 val equippedZordLabel = remember(profile.activeZordId, profile.multiZordIds, mission.allowMultiZordDeployment) {
                     if (mission.allowMultiZordDeployment && profile.multiZordIds.isNotEmpty()) {

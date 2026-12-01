@@ -487,16 +487,6 @@ fun RangerDetailScreen(
                             mastery = mastery,
                         )
 
-                        if (suitForms.isNotEmpty()) {
-                            AlternateSuitArmoryCard(
-                                rangerDef = def,
-                                suitForms = suitForms,
-                                unlockedSuitIds = data.profile.unlockedSuitIds,
-                                equippedSuitId = equippedSuit?.id,
-                                onEquipSuit = onEquipSuit,
-                            )
-                        }
-
                         if (modeChangeSpec != null) {
                             RangerModeChangeShowcaseCard(
                                 spec = modeChangeSpec,
@@ -1926,7 +1916,7 @@ private fun RangerModeChangeShowcaseCard(
                     )
                     Column {
                         Text(
-                            text = if (isUnlocked) "IN-BATTLE MODE CHANGE" else "LOCKED BATTLIZER MODE CHANGE",
+                            text = if (isUnlocked) "MODE CHANGES • IN-BATTLE TRANSFORMATION" else "MODE CHANGES • LOCKED BATTLIZER",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isUnlocked) spec.primaryAuraColor else MorphinGold,
                             fontWeight = FontWeight.ExtraBold,

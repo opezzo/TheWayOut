@@ -3834,6 +3834,42 @@ class GameRepository(
         }
     }
 
+    override suspend fun updateRangerVfxLoadout(
+        profile: PlayerProfile,
+        targetRangerId: String?,
+        abilityVfxId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val cleanVfx = abilityVfxId.trim().take(64)
+        return try {
+            val updates = if (targetRangerId.isNullOrBlank()) {
+                mapOf(
+                    "equippedAbilityVfxId" to cleanVfx,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            } else {
+                val nextMap = profile.equippedRangerVfx.toMutableMap()
+                if (cleanVfx.isBlank() || cleanVfx == com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID) {
+                    nextMap.remove(targetRangerId)
+                } else {
+                    nextMap[targetRangerId] = cleanVfx
+                }
+                mapOf(
+                    "equippedRangerVfx" to nextMap,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            }
+            userRef.update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val cleanName = name.trim()
@@ -5409,23 +5445,36 @@ class GameRepository(
 
             val clearKey = SpecialOpsCatalog.difficultyClearKey(weekKey, operationId, difficulty)
             val isFirstClear = (baseDiffClears[clearKey] ?: 0L) == 0L
-            val crystalsEarned = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
-            val coinsEarned = difficulty.bonusCoins.toLong()
-            val alloysEarned = difficulty.bonusAlloys.toLong()
-            val coresEarned = difficulty.bonusCores.toLong()
+            val arenaBonus = when (op.arenaMode) {
+                com.example.model.SpecialOpsArenaMode.STANDARD_ARENA ->
+                    if (isFirstClear) SpecialOpsCatalog.activeStandardArenaModifier(weekKey).crystalBonus else 10L
+                com.example.model.SpecialOpsArenaMode.APEX_ARENA ->
+                    if (isFirstClear) SpecialOpsCatalog.activeApexArenaModifier(weekKey).crystalBonus else 15L
+                com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION -> 0L
+            }
+            val crystalsEarned = (if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals) + arenaBonus
+            val coinsEarned = (difficulty.bonusCoins + op.arenaTier * 120).toLong()
+            val alloysEarned = (difficulty.bonusAlloys + (if (op.arenaMode != com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION) 1 else 0)).toLong()
+            val coresEarned = (difficulty.bonusCores + (if (op.arenaMode != com.example.model.SpecialOpsArenaMode.ROTATING_OPERATION) 1 else 0)).toLong()
             val passXpEarned = (110 + difficulty.ordinal * 45).toLong()
             val shardQty = (op.rewardShardAmount + difficulty.ordinal).toLong()
 
             baseWeeklyClears[operationId] = (baseWeeklyClears[operationId] ?: 0L) + 1L
             baseDiffClears[clearKey] = (baseDiffClears[clearKey] ?: 0L) + 1L
             baseChallengeProg["ops_clears"] = (baseChallengeProg["ops_clears"] ?: 0L) + 1L
+            if (op.arenaMode == com.example.model.SpecialOpsArenaMode.STANDARD_ARENA) {
+                baseChallengeProg["standard_arena_clears"] = (baseChallengeProg["standard_arena_clears"] ?: 0L) + 1L
+            }
+            if (op.arenaMode == com.example.model.SpecialOpsArenaMode.APEX_ARENA) {
+                baseChallengeProg["apex_arena_clears"] = (baseChallengeProg["apex_arena_clears"] ?: 0L) + 1L
+            }
             if (difficulty.ordinal >= SpecialOpsDifficulty.VETERAN.ordinal) {
                 baseChallengeProg["veteran_plus_clears"] = (baseChallengeProg["veteran_plus_clears"] ?: 0L) + 1L
             }
             if (difficulty == SpecialOpsDifficulty.NIGHTFALL) {
                 baseChallengeProg["nightfall_clears"] = (baseChallengeProg["nightfall_clears"] ?: 0L) + 1L
             }
-            if (op.isZordOperation || usedZordPhase) {
+            if ((op.isZordOperation || usedZordPhase) && op.allowZords) {
                 baseChallengeProg["zord_ops_clears"] = (baseChallengeProg["zord_ops_clears"] ?: 0L) + 1L
             }
 

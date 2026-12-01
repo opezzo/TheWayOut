@@ -59,6 +59,26 @@ enum class BattleTowerId(
         accentColor = CyberCyan,
         featuredRangerId = "lost_galaxy_phoenix",
         requiredCompletedActId = EarthPrimeCampaignCatalog.ACT_2_ID,
+    ),
+    AQUITAR_RED_SPIRE(
+        key = "aquitar_red_spire",
+        title = "Tower 5: Aquitar Crimson Waterfall Spire",
+        subtitle = "100 Floors • Checkpoints Every 10 Floors • Red Alien Ranger (Aurico) Featured",
+        maxFloor = 100,
+        checkpointInterval = 10,
+        difficultyLabel = "AQUITAR",
+        accentColor = RangerCrimson,
+        featuredRangerId = "alien_red",
+    ),
+    AQUITAR_BLACK_ABYSS(
+        key = "aquitar_black_abyss",
+        title = "Tower 6: Aquitar Obsidian Trench Bastion",
+        subtitle = "100 Floors • Checkpoints Every 10 Floors • Black Alien Ranger (Corcus) Featured",
+        maxFloor = 100,
+        checkpointInterval = 10,
+        difficultyLabel = "ABYSSAL",
+        accentColor = ShadowViolet,
+        featuredRangerId = "alien_black",
     );
 
     companion object {
@@ -250,6 +270,10 @@ object BattleTowerCatalog {
         "${BattleTowerId.EXPERT_LORD_ZEDD.key}_highest" to "0",
         "${BattleTowerId.GALAXY_STRATOFORCE.key}_current" to "1",
         "${BattleTowerId.GALAXY_STRATOFORCE.key}_highest" to "0",
+        "${BattleTowerId.AQUITAR_RED_SPIRE.key}_current" to "1",
+        "${BattleTowerId.AQUITAR_RED_SPIRE.key}_highest" to "0",
+        "${BattleTowerId.AQUITAR_BLACK_ABYSS.key}_current" to "1",
+        "${BattleTowerId.AQUITAR_BLACK_ABYSS.key}_highest" to "0",
     )
 
     val milestones: List<TowerMilestoneDef> = listOf(
@@ -330,6 +354,48 @@ object BattleTowerCatalog {
             shardAmount = 50,
             morphinCrystals = 220,
         ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.AQUITAR_RED_SPIRE,
+            floor = 50,
+            milestoneKey = "tower_aquitar_red_f50",
+            title = "Aquitar Crimson Floor 50: Eternal Falls Forge",
+            rewardLabel = "50 Red Alien Ranger Weapon Materials (50 Large Crimson Crystals) + 3,200 Coins",
+            gemColor = GemColor.RED,
+            gemTier = GemTier.LARGE,
+            gemAmount = 50,
+            coins = 3200,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.AQUITAR_RED_SPIRE,
+            floor = 100,
+            milestoneKey = "tower_aquitar_red_f100",
+            title = "Aquitar Crimson Floor 100: Aurico Tidal Mastery",
+            rewardLabel = "50 Red Alien Ranger Shards + 200 Morphin Crystals",
+            shardRangerId = "alien_red",
+            shardAmount = 50,
+            morphinCrystals = 200,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.AQUITAR_BLACK_ABYSS,
+            floor = 50,
+            milestoneKey = "tower_aquitar_black_f50",
+            title = "Aquitar Trench Floor 50: Deep Current Forge",
+            rewardLabel = "50 Black Alien Ranger Weapon Materials (50 Large Obsidian Crystals) + 3,200 Coins",
+            gemColor = GemColor.BLACK,
+            gemTier = GemTier.LARGE,
+            gemAmount = 50,
+            coins = 3200,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.AQUITAR_BLACK_ABYSS,
+            floor = 100,
+            milestoneKey = "tower_aquitar_black_f100",
+            title = "Aquitar Trench Floor 100: Corcus Abyssal Mastery",
+            rewardLabel = "50 Black Alien Ranger Shards + 200 Morphin Crystals",
+            shardRangerId = "alien_black",
+            shardAmount = 50,
+            morphinCrystals = 200,
+        ),
     )
 
     fun milestoneFor(towerId: BattleTowerId, floor: Int): TowerMilestoneDef? =
@@ -356,6 +422,8 @@ object BattleTowerCatalog {
             BattleTowerId.ADVANCED -> 1.15f + clampedFloor * 0.025f
             BattleTowerId.EXPERT_LORD_ZEDD -> 1.50f + clampedFloor * 0.045f
             BattleTowerId.GALAXY_STRATOFORCE -> 1.25f + clampedFloor * 0.028f
+            BattleTowerId.AQUITAR_RED_SPIRE -> 1.18f + clampedFloor * 0.026f
+            BattleTowerId.AQUITAR_BLACK_ABYSS -> 1.20f + clampedFloor * 0.027f
         }
 
         val isFinalBossFloor = clampedFloor == towerId.maxFloor
@@ -403,18 +471,26 @@ object BattleTowerCatalog {
                     BattleTowerId.ADVANCED -> "zeo_"
                     BattleTowerId.EXPERT_LORD_ZEDD -> "mmpr_"
                     BattleTowerId.GALAXY_STRATOFORCE -> "galaxy_"
+                    BattleTowerId.AQUITAR_RED_SPIRE -> "aquitar_red_"
+                    BattleTowerId.AQUITAR_BLACK_ABYSS -> "aquitar_black_"
                 }
                 val leadName = when {
                     isFinalBossFloor && towerId == BattleTowerId.STANDARD -> "Dai Shi Phantom General"
                     isFinalBossFloor && towerId == BattleTowerId.ADVANCED -> "King Mondo Sovereign"
                     isFinalBossFloor && towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Trakeena Scorpion Sovereign"
+                    isFinalBossFloor && towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Emperor Hydro-Hog Prime"
+                    isFinalBossFloor && towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Master Vile Abyssal Overlord"
                     isMiniBoss && towerId == BattleTowerId.STANDARD -> "Camille Warden"
                     isMiniBoss && towerId == BattleTowerId.ADVANCED -> "General Klank Mk-X"
                     isMiniBoss && towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Villamax Vanguard"
+                    isMiniBoss && towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Professor Longnose Warden"
+                    isMiniBoss && towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Slotsky Trench Commander"
                     isMiniBoss -> "Rito Revolto Commander"
                     towerId == BattleTowerId.STANDARD -> "Rinshi Sentinel"
                     towerId == BattleTowerId.ADVANCED -> "Cog Enforcer"
                     towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Stingwinger Sentinel"
+                    towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Barbaric Simon Raider"
+                    towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Bratboy Trench Vanguard"
                     else -> "Z-Putty Vanguard"
                 }
                 val unitCount = when {
@@ -461,12 +537,16 @@ object BattleTowerCatalog {
             BattleTowerId.ADVANCED -> 640f
             BattleTowerId.EXPERT_LORD_ZEDD -> 780f
             BattleTowerId.GALAXY_STRATOFORCE -> 690f
+            BattleTowerId.AQUITAR_RED_SPIRE -> 660f
+            BattleTowerId.AQUITAR_BLACK_ABYSS -> 670f
         }
         val recLevel = when (towerId) {
             BattleTowerId.STANDARD -> (6 + clampedFloor * 0.45f).roundToInt()
             BattleTowerId.ADVANCED -> (18 + clampedFloor * 0.60f).roundToInt()
             BattleTowerId.EXPERT_LORD_ZEDD -> (35 + clampedFloor * 1.10f).roundToInt()
             BattleTowerId.GALAXY_STRATOFORCE -> (22 + clampedFloor * 0.65f).roundToInt()
+            BattleTowerId.AQUITAR_RED_SPIRE -> (20 + clampedFloor * 0.62f).roundToInt()
+            BattleTowerId.AQUITAR_BLACK_ABYSS -> (20 + clampedFloor * 0.62f).roundToInt()
         }.coerceIn(1, 100)
 
         return MissionDef(
@@ -543,6 +623,8 @@ object BattleTowerCatalog {
             BattleTowerId.ADVANCED -> if (clamped % 5 == 0) GemColor.GOLD else null
             BattleTowerId.EXPERT_LORD_ZEDD -> GemColor.entries[clamped % GemColor.entries.size]
             BattleTowerId.GALAXY_STRATOFORCE -> if (clamped % 5 == 0) GemColor.RED else null
+            BattleTowerId.AQUITAR_RED_SPIRE -> if (clamped % 5 == 0) GemColor.RED else null
+            BattleTowerId.AQUITAR_BLACK_ABYSS -> if (clamped % 5 == 0) GemColor.BLACK else null
         }
         var gemTier: GemTier? = when (towerId) {
             BattleTowerId.STANDARD -> if (clamped >= 60) GemTier.MEDIUM else GemTier.SMALL
@@ -553,6 +635,8 @@ object BattleTowerCatalog {
                 else -> GemTier.MEDIUM
             }
             BattleTowerId.GALAXY_STRATOFORCE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
+            BattleTowerId.AQUITAR_RED_SPIRE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
+            BattleTowerId.AQUITAR_BLACK_ABYSS -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
         }
         var gemAmount = when (towerId) {
             BattleTowerId.EXPERT_LORD_ZEDD -> if (clamped == 50) 4 else 2
@@ -637,11 +721,15 @@ object BattleTowerCatalog {
         val adv = snapshotFor(profile, BattleTowerId.ADVANCED)
         val exp = snapshotFor(profile, BattleTowerId.EXPERT_LORD_ZEDD)
         val gal = snapshotFor(profile, BattleTowerId.GALAXY_STRATOFORCE)
+        val aqRed = snapshotFor(profile, BattleTowerId.AQUITAR_RED_SPIRE)
+        val aqBlk = snapshotFor(profile, BattleTowerId.AQUITAR_BLACK_ABYSS)
         return std.highestFloor * 100L +
             adv.highestFloor * 140L +
             exp.highestFloor * 260L +
             gal.highestFloor * 160L +
-            (std.clearCount + adv.clearCount + gal.clearCount) * 600L +
+            aqRed.highestFloor * 150L +
+            aqBlk.highestFloor * 150L +
+            (std.clearCount + adv.clearCount + gal.clearCount + aqRed.clearCount + aqBlk.clearCount) * 600L +
             exp.clearCount * 1500L +
             (profile.combatStats["tower_hidden_zord_clears"] ?: 0L) * 2000L
     }
