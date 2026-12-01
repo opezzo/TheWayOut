@@ -175,26 +175,30 @@ fun Hd2dRangerHelmetArtwork(
             //    - Unapproved Rangers retain the procedural Option B floating helmet fallback until approved.
             val approvedBustRes = approvedSpec?.helmetBustDrawableRes
             val approvedBustBitmap = approvedBustRes?.let { ApprovedRangerBitmapStore.loadDrawable(it) }
-            val gridScale = if (approvedBustBitmap != null) {
-                if (compact) 0.94f else 0.84f
-            } else {
-                if (compact) 0.88f else 0.74f
-            }
-            val sidePx = min(w, h) * gridScale
-            val cell = (sidePx / 24f).coerceAtLeast(1f)
-            val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (cell * 0.55f) else 0f
+            val minDim = min(w, h)
+            val baseCell = (minDim * 0.84f / 24f).coerceAtLeast(1f)
+            val bobOffsetPx = if (animated && !locked && !compact) sin(hoverWave * PI).toFloat() * (baseCell * 0.55f) else 0f
             val renderCenter = Offset(
                 x = w * 0.50f,
                 y = h * (if (compact) 0.50f else 0.44f) - bobOffsetPx,
             )
 
-            if (approvedBustBitmap != null) {
+            if (approvedBustBitmap != null && approvedBustRes != null) {
+                val bounds = ApprovedRangerArtworkRegistry.helmetBoundsFor(approvedBustRes)
+                val targetHeightFraction = if (compact) 0.79f else 0.71f
+                val maxWidthFraction = if (compact) 0.88f else 0.80f
+                val normalizedScale = (targetHeightFraction / bounds.heightFraction.coerceAtLeast(0.45f))
+                    .coerceAtMost(maxWidthFraction / bounds.widthFraction.coerceAtLeast(0.45f))
+                val drawSidePx = minDim * normalizedScale
+                val centerShiftX = (0.5f - bounds.centerXFraction) * drawSidePx
+                val centerShiftY = (0.5f - bounds.centerYFraction) * drawSidePx
+
                 drawApprovedPixelAsset(
                     bitmap = approvedBustBitmap,
-                    centerX = renderCenter.x,
-                    centerY = renderCenter.y,
-                    drawWidthPx = sidePx,
-                    drawHeightPx = sidePx,
+                    centerX = renderCenter.x + centerShiftX,
+                    centerY = renderCenter.y + centerShiftY,
+                    drawWidthPx = drawSidePx,
+                    drawHeightPx = drawSidePx,
                     alpha = if (locked) 0.62f else 1f,
                     colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
                 )
@@ -202,9 +206,10 @@ fun Hd2dRangerHelmetArtwork(
                 if (animated && !locked && !compact) {
                     val glintAlpha = (sin(shimmerPhase * PI).toFloat().coerceIn(0f, 1f)) * 0.30f
                     if (glintAlpha > 0.04f) {
+                        val glintSide = drawSidePx * 0.84f
                         val glintCenter = Offset(
-                            x = renderCenter.x + sidePx * (0.14f + (shimmerPhase - 0.5f) * 0.14f),
-                            y = renderCenter.y - sidePx * 0.04f,
+                            x = renderCenter.x + glintSide * (0.14f + (shimmerPhase - 0.5f) * 0.14f),
+                            y = renderCenter.y - glintSide * 0.04f,
                         )
                         drawCircle(
                             brush = Brush.radialGradient(
@@ -214,14 +219,17 @@ fun Hd2dRangerHelmetArtwork(
                                     Color.Transparent,
                                 ),
                                 center = glintCenter,
-                                radius = sidePx * 0.18f,
+                                radius = glintSide * 0.18f,
                             ),
-                            radius = sidePx * 0.18f,
+                            radius = glintSide * 0.18f,
                             center = glintCenter,
                         )
                     }
                 }
             } else {
+                // OptionBRangerChibiRenderer renders a 64x64 oval bust (~72% height, ~74% width).
+                // Scale slightly larger so procedural helmets visually match normalized approved busts.
+                val proceduralSidePx = minDim * (if (compact) 1.06f else 0.94f)
                 val glintBucket = if (animated && !locked) ((shimmerPhase * 4f).toInt().coerceIn(0, 3)) else 1
                 val helmetKey = "optB_h64_front:${spec.rangerId}:${spec.suitFormId ?: "std"}:${if (locked) 1 else 0}:$glintBucket"
                 val helmetBitmap = OptionBSpriteBitmapCache.getOrRender(helmetKey) {
@@ -234,12 +242,13 @@ fun Hd2dRangerHelmetArtwork(
                 drawOptionBPixelBitmap(
                     bitmap = helmetBitmap,
                     center = renderCenter,
-                    drawWidthPx = sidePx,
-                    drawHeightPx = sidePx,
+                    drawWidthPx = proceduralSidePx,
+                    drawHeightPx = proceduralSidePx,
                     alpha = if (locked) 0.62f else 1f,
                     colorFilter = if (locked) ApprovedRangerBitmapStore.lockedDesaturationFilter else null,
                 )
             }
+            val cell = baseCell
 
             // 5. Floating HD-2D Pixel Motes (ambient Morphin energy dust)
             if (!compact && !locked) {

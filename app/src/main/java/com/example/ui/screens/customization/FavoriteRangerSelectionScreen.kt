@@ -65,6 +65,7 @@ import com.example.model.SignatureWeaponCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
 import com.example.ui.components.RangerPortraitThumbnail
+import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.theme.ArcadeNeonCyan
@@ -191,17 +192,30 @@ fun FavoriteRangerSelectionScreen(
                 .testTag("favorite_ranger_preview_card"),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                previewDef.color.copy(alpha = 0.28f),
-                                ObsidianVoid.copy(alpha = 0.90f),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Hd2dRangerHelmetArtwork(
+                    rangerId = previewDef.id,
+                    rangerName = previewDef.name,
+                    fallbackDef = previewDef,
+                    locked = !isPreviewUnlocked,
+                    animated = true,
+                    compact = false,
+                    suitFormId = data.profile.equippedSuits[previewDef.id],
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    ObsidianVoid.copy(alpha = 0.44f),
+                                    ObsidianVoid.copy(alpha = 0.84f),
+                                ),
                             ),
                         ),
-                    ),
-            ) {
+                )
                 // Interactive HD-2D Sprite with subtle breathing scale
                 Box(
                     modifier = Modifier

@@ -54,12 +54,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ArchetypeCatalog
+import com.example.model.AuricConquerorRules
+import com.example.model.BattleTowerId
+import com.example.model.ColorSeasonPassCatalog
 import com.example.model.CombatArchetype
 import com.example.model.CombatStatType
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.ExpeditionShopCatalog
 import com.example.model.GameCatalog
+import com.example.model.MachineWeaponCatalog
+import com.example.model.MasterId
 import com.example.model.OwnedZord
 import com.example.model.RangerDef
+import com.example.model.RangerModeChangeCatalog
 import com.example.model.RangerNineStatCatalog
 import com.example.model.RangerSeason
 import com.example.model.SignatureWeaponCatalog
@@ -68,6 +75,7 @@ import com.example.model.SpecialOpsCatalog
 import com.example.model.StatusEffectCategory
 import com.example.model.StatusEffectRegistry
 import com.example.model.StatusEffectType
+import com.example.model.TerraVentureCatalog
 import com.example.model.ZordCombatMoveDef
 import com.example.model.ZordCombatReworkCatalog
 import com.example.model.ZordCombinationCatalog
@@ -566,6 +574,70 @@ private fun CodexRangerEntryCard(
                             )
                             Text(
                                 text = "${weapon.passiveTitle} — ${weapon.passiveDescription}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                }
+                val modeChangeSpec = remember(ranger.id) { RangerModeChangeCatalog.specFor(ranger.id) }
+                if (modeChangeSpec != null) {
+                    Surface(
+                        color = ArcadeCabinetDark,
+                        border = BorderStroke(1.dp, modeChangeSpec.primaryAuraColor.copy(alpha = 0.72f)),
+                        shape = ArcadePixelShapeSmall,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "IN-COMBAT MODE CHANGE: ${modeChangeSpec.modeName.uppercase()}",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = modeChangeSpec.primaryAuraColor,
+                            )
+                            Text(
+                                text = modeChangeSpec.statSummaryLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextPrimary,
+                            )
+                            modeChangeSpec.unlockSourceHint?.takeIf { it.isNotBlank() }?.let { hint ->
+                                Text(
+                                    text = "Activation Requirement: $hint",
+                                    fontSize = 9.5.sp,
+                                    color = ArcadeNeonGold,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                }
+                val machineWeapon = remember(ranger.id) {
+                    MachineWeaponCatalog.allWeapons.firstOrNull { it.rangerId == ranger.id }
+                }
+                if (machineWeapon != null) {
+                    Surface(
+                        color = ArcadeCabinetDark,
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.72f)),
+                        shape = ArcadePixelShapeSmall,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Text(
+                                text = "MACHINE ALTERNATE WEAPON: ${machineWeapon.name.uppercase()}",
+                                fontFamily = PixelifySansFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MorphinGold,
+                            )
+                            Text(
+                                text = "Passives: ${machineWeapon.passiveOption1.name} / ${machineWeapon.passiveOption2.name} • Forged with Machine Moon Base bonus effects.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )
@@ -1206,11 +1278,14 @@ fun CodexSystemsGuideTab(
                         trailingBadge = "LIVE SYNC",
                     )
                     Text(
-                        text = "• SPECIAL OPS (${SpecialOpsCatalog.WEEKLY_ACTIVE_MISSION_COUNT} weekly rotating ops from ${SpecialOpsCatalog.allRotatingOperations.size}-op pool): Earns Spec Ops Crystals (separate from Ranger Gems) for Green Samurai Ranger and Samurai Star Zord.\n" +
-                            "• EXPEDITIONS (Turbo Season): Free 500-Level Expedition Pass unlocking Turbo Rangers, Turbo Zords, Blue Centurion, and Expedition-exclusive Robo Racer Zord.\n" +
-                            "• BATTLE TOWERS: Standard, Advanced, and Expert climbing tracks awarding Tower Score, Shards, and Rank-100 progression resources.\n" +
-                            "• CHARACTER EVENTS & CRYSTAL TRIALS: Featured Ranger/Zord unlock campaigns plus 24 Color Crystal Trials.\n" +
-                            "• RANGER GEMS: Preserved across Supply Vault, Shop, and progression tracks.",
+                        text = "• MACHINE MOON BASE GRID DUNGEON (6 Floors): Tactical dungeon featuring rotating puzzles, Grid Credits, 6 Machine Empire Alternate Weapons (dual passives + custom Ultimates), and Super Zeo Zords I–V / Super Zeo Megazord.\n" +
+                            "• EARTH PRIME CAMPAIGN (Acts I–II): Narrative graphic-novel missions unlocking Red Dairanger (Act I), Red Dragon Thunder Zord, Lost Galaxy Green Orion Mode, and Condor Galactazord.\n" +
+                            "• BATTLE TOWERS (4 Towers + Passes): Standard (Wolf Ranger), Advanced (Gold Zeo Ranger), Expert Lord Zedd's Throne (Serpentera Eclipse Titan), and Tower 4 Galaxy Stratoforce Spire (Stratoforce Megazord & Lost Galaxy Phoenix Ranger).\n" +
+                            "• TERRA VENTURE MASTERS SANCTUARY (${MasterId.entries.size} Masters • Lv.1–100): Train under Zordon, Gosei, Princess Shayla, Master Kaku (Turtle Ranger & Tor), Captain Mitchell (Titanium Ranger & Max Solarzord), and Dimitria to unlock Focus Nodes, Lv.20 Titles, and Lv.60 Insignias.\n" +
+                            "• COLOR SEASON PASSES (6 Crystal Tracks + Main Pass): 200-rank color tracks at ${ColorSeasonPassCatalog.COLOR_PASS_XP_PER_RANK} XP/Rank matching each Ranger's Gem Color, culminating in Rank 200 Sovereign Armor Vault picks.\n" +
+                            "• IN-COMBAT MODE CHANGES (${RangerModeChangeCatalog.allSpecs.size} Specs): Charge 100% in battle to shift into Super Samurai Mode, Super Dino Mode, Orion Mode, or Red Dragon Fire Armor.\n" +
+                            "• SPECIAL OPS & EXPEDITIONS: ${SpecialOpsCatalog.WEEKLY_ACTIVE_MISSION_COUNT} weekly rotating Ops for Spec Ops Crystals (Green Samurai, Samurai Star Zord, Auric), plus the 500-Level Turbo Expedition Pass for Blue Senturion and Robo Racer.\n" +
+                            "• CHARACTER EVENTS & CRYSTAL TRIALS: Featured Ranger/Zord unlock campaigns plus 24 Color Crystal Trials and preserved Ranger Gems across Supply Vault & Shop.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextPrimary,
                         lineHeight = 18.sp,
@@ -1324,6 +1399,30 @@ private fun CodexMovePill(
 }
 
 private fun resolveRangerUnlockSource(rangerId: String): String {
+    if (EarthPrimeCampaignCatalog.isAct3ReservedRanger(rangerId)) {
+        return "Earth Prime Act III (Reserved Upcoming Release)"
+    }
+    if (rangerId == "dairanger_red") {
+        return "Earth Prime Campaign • Act I Clear"
+    }
+    if (rangerId == "lost_galaxy_green") {
+        return "Earth Prime Campaign • Act II Clear"
+    }
+    if (rangerId == "lost_galaxy_phoenix") {
+        return "Battle Tower 4 (Galaxy Stratoforce) Pass Rank 200"
+    }
+    if (rangerId == "ranger_turtle") {
+        return "Terra Venture Sanctuary • Master Kaku"
+    }
+    if (rangerId == "ranger_titanium") {
+        return "Terra Venture Sanctuary • Captain Mitchell"
+    }
+    if (rangerId == AuricConquerorRules.RANGER_ID) {
+        return "Special Ops Shop & Auric Event"
+    }
+    BattleTowerId.entries.firstOrNull { it.featuredRangerId == rangerId }?.let { tower ->
+        return "${tower.title} & Tower Battle Pass"
+    }
     if (SpecialOpsCatalog.shopListings.any { it.targetId == rangerId }) {
         return "Special Ops Shop (Spec Ops Crystals)"
     }
@@ -1337,10 +1436,40 @@ private fun resolveRangerUnlockSource(rangerId: String): String {
             "Turbo Expeditions & Expedition Shop"
         }
     }
+    ColorSeasonPassCatalog.themeSpecs.values.firstOrNull { rangerId in it.milestoneUnlockRangerIds }?.let { colorPass ->
+        return "${colorPass.gemColor.label} Season Pass & Supply Vault"
+    }
     return "Supply Vault Pods, Story Campaign & Shard Missions"
 }
 
 private fun resolveZordUnlockSource(zordId: String): String {
+    if (zordId == "zord_super_zeo_megazord") {
+        return "Machine Moon Base Grid Dungeon • King Mondo Vault"
+    }
+    if (zordId.startsWith("zord_super_zeo_")) {
+        return "Machine Moon Base Grid Dungeon & Dungeon Shop"
+    }
+    if (zordId == "zord_tor_shuttle") {
+        return "Terra Venture Sanctuary • Master Kaku Exclusive"
+    }
+    if (zordId == "zord_max_solarzord") {
+        return "Terra Venture Sanctuary • Captain Mitchell Exclusive"
+    }
+    if (zordId == "zord_red_dragon_thunder") {
+        return "Earth Prime Act I & Red Dragon Thunder Event"
+    }
+    if (zordId == "zord_condor_galactazord") {
+        return "Earth Prime Act II • Condor Galactazord Trial"
+    }
+    if (zordId == "zord_stratoforce_megazord") {
+        return "Battle Tower 4 (Galaxy Stratoforce) • Pass Rank 150"
+    }
+    if (zordId == "zord_astro_megazord" || zordId == "zord_mega_winger") {
+        return "In Space Zord Foundry, Story & Battle Towers"
+    }
+    if (zordId == "zord_crimson_beetle" || zordId == "zord_navy_beetle") {
+        return "Thunder Ninjas Zord Foundry & Tower Milestones"
+    }
     if (zordId == "zord_auric_giant") {
         return "Character Event • Auric the Conqueror (Giant Form)"
     }

@@ -1402,6 +1402,7 @@ object CombatVfxRegistry {
         EnemyFaction.MESOGOG_LAB -> VfxElementType.CORROSIVE
         EnemyFaction.TROOBIAN_ARMADA -> VfxElementType.NONE
         EnemyFaction.DRAKKON_REGIME -> VfxElementType.DARKNESS
+        EnemyFaction.MACHINE_EMPIRE -> VfxElementType.LIGHTNING
         EnemyFaction.GRID_ANOMALIES -> VfxElementType.DARKNESS
         null -> VfxElementType.DARKNESS
     }
@@ -1457,6 +1458,7 @@ object CombatVfxRegistry {
             lower.contains("zeltrax") || lower.contains("tyranno") || lower.contains("mesogog") -> EnemyFaction.MESOGOG_LAB
             lower.contains("krybot") || lower.contains("troobian") || lower.contains("grumm") -> EnemyFaction.TROOBIAN_ARMADA
             lower.contains("drakkon") || lower.contains("sentry") -> EnemyFaction.DRAKKON_REGIME
+            lower.contains("cog") || lower.contains("mondo") || lower.contains("machina") || lower.contains("klank") || lower.contains("sprocket") || lower.contains("gasket") || lower.contains("archerina") || lower.contains("machine") -> EnemyFaction.MACHINE_EMPIRE
             lower.contains("anomaly") || lower.contains("rift") -> EnemyFaction.GRID_ANOMALIES
             lower.contains("putty") || lower.contains("goldar") || lower.contains("tenga") || lower.contains("rita") -> EnemyFaction.RITAS_ARMADA
             else -> null

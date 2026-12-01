@@ -42,7 +42,7 @@ object HdSpriteAnimationRegistry {
             normalizedX = 0.50f,
             normalizedY = 236f / 256f, // Ground-pinned boot line (exact y = 236/256)
             groundAlignY = 236f / 256f,
-            referenceScale = 1.08f,
+            referenceScale = 0.91f,
         ),
         defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
         defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,

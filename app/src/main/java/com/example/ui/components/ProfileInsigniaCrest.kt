@@ -428,5 +428,112 @@ private fun DrawScope.drawInsigniaEmblem(
             drawLine(color = accent.copy(alpha = 0.85f), start = Offset(cx, cy - r * 0.84f), end = Offset(cx, cy + r * 0.84f), strokeWidth = 1.2f)
             drawLine(color = accent.copy(alpha = 0.85f), start = Offset(cx - r * 0.60f, cy), end = Offset(cx + r * 0.60f, cy), strokeWidth = 1.2f)
         }
+
+        InsigniaEmblemStyle.MACHINE_COG_CROWN -> {
+            drawCircle(color = primary, radius = r * 0.62f, center = Offset(cx, cy), style = Stroke(width = (r * 0.24f).coerceAtLeast(2.4f)))
+            for (i in 0 until 8) {
+                val a = (i * 45.0) * PI / 180.0
+                val x = cx + (r * 0.80f * cos(a)).toFloat()
+                val y = cy + (r * 0.80f * sin(a)).toFloat()
+                drawCircle(color = accent, radius = r * 0.14f, center = Offset(x, y))
+            }
+            drawCircle(color = secondary, radius = r * 0.24f, center = Offset(cx, cy))
+        }
+
+        InsigniaEmblemStyle.SUPER_ZEO_STARS -> {
+            val star = Path().apply {
+                for (i in 0 until 10) {
+                    val rad = if (i % 2 == 0) r * 0.86f else r * 0.40f
+                    val a = (-90.0 + i * 36.0) * PI / 180.0
+                    val x = cx + (rad * cos(a)).toFloat()
+                    val y = cy + (rad * sin(a)).toFloat()
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(star, color = primary)
+            drawPath(star, color = secondary, style = Stroke(width = 1.5f))
+            drawCircle(color = accent, radius = r * 0.17f, center = Offset(cx, cy))
+        }
+
+        InsigniaEmblemStyle.PRIME_DRAGON_CREST -> {
+            val shield = Path().apply {
+                moveTo(cx, cy - r * 0.88f)
+                lineTo(cx + r * 0.76f, cy - r * 0.24f)
+                lineTo(cx + r * 0.48f, cy + r * 0.72f)
+                lineTo(cx, cy + r * 0.92f)
+                lineTo(cx - r * 0.48f, cy + r * 0.72f)
+                lineTo(cx - r * 0.76f, cy - r * 0.24f)
+                close()
+            }
+            drawPath(shield, color = primary)
+            drawPath(shield, color = secondary, style = Stroke(width = 1.8f))
+            drawCircle(color = accent, radius = r * 0.22f, center = Offset(cx, cy))
+        }
+
+        InsigniaEmblemStyle.STRATOFORCE_WINGS -> {
+            val wing = Path().apply {
+                moveTo(cx, cy - r * 0.64f)
+                lineTo(cx + r * 0.92f, cy - r * 0.14f)
+                lineTo(cx + r * 0.46f, cy + r * 0.74f)
+                lineTo(cx, cy + r * 0.28f)
+                lineTo(cx - r * 0.46f, cy + r * 0.74f)
+                lineTo(cx - r * 0.92f, cy - r * 0.14f)
+                close()
+            }
+            drawPath(wing, color = primary)
+            drawPath(wing, color = accent, style = Stroke(width = 1.5f))
+            drawCircle(color = secondary, radius = r * 0.18f, center = Offset(cx, cy))
+        }
+
+        InsigniaEmblemStyle.PRISMATIC_CRYSTAL -> {
+            val hex = buildHexPath(cx, cy, r * 0.78f)
+            drawPath(hex, brush = Brush.linearGradient(listOf(primary, secondary, accent), Offset(cx - r, cy - r), Offset(cx + r, cy + r)))
+            drawPath(hex, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 1.5f))
+            drawCircle(color = ObsidianVoid.copy(alpha = 0.55f), radius = r * 0.28f, center = Offset(cx, cy))
+        }
+
+        InsigniaEmblemStyle.WOLF_MORPHER -> {
+            val crest = Path().apply {
+                moveTo(cx - r * 0.68f, cy - r * 0.74f)
+                lineTo(cx - r * 0.24f, cy - r * 0.24f)
+                lineTo(cx + r * 0.24f, cy - r * 0.24f)
+                lineTo(cx + r * 0.68f, cy - r * 0.74f)
+                lineTo(cx + r * 0.56f, cy + r * 0.46f)
+                lineTo(cx, cy + r * 0.86f)
+                lineTo(cx - r * 0.56f, cy + r * 0.46f)
+                close()
+            }
+            drawPath(crest, color = primary)
+            drawPath(crest, color = secondary, style = Stroke(width = 1.6f))
+            drawCircle(color = accent, radius = r * 0.15f, center = Offset(cx - r * 0.22f, cy + r * 0.12f))
+            drawCircle(color = accent, radius = r * 0.15f, center = Offset(cx + r * 0.22f, cy + r * 0.12f))
+        }
+
+        InsigniaEmblemStyle.TITANIUM_VISOR -> {
+            val barH = r * 0.34f
+            drawRect(color = primary, topLeft = Offset(cx - r * 0.78f, cy - r * 0.58f), size = Size(r * 1.56f, barH))
+            drawRect(color = secondary, topLeft = Offset(cx - r * 0.20f, cy - r * 0.24f), size = Size(r * 0.40f, r * 0.96f))
+            drawCircle(color = accent, radius = r * 0.16f, center = Offset(cx, cy - r * 0.41f))
+        }
+
+        InsigniaEmblemStyle.SPD_SHADOW_SIRIUS -> {
+            val badge = Path().apply {
+                moveTo(cx, cy - r * 0.84f)
+                lineTo(cx + r * 0.72f, cy + r * 0.14f)
+                lineTo(cx, cy + r * 0.84f)
+                lineTo(cx - r * 0.72f, cy + r * 0.14f)
+                close()
+            }
+            drawPath(badge, color = primary)
+            drawPath(badge, color = secondary, style = Stroke(width = 1.8f))
+            drawLine(
+                color = accent,
+                start = Offset(cx - r * 0.44f, cy + r * 0.44f),
+                end = Offset(cx + r * 0.44f, cy - r * 0.44f),
+                strokeWidth = (r * 0.16f).coerceAtLeast(2.0f),
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }

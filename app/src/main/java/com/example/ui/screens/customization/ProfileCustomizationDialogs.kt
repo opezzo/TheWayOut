@@ -802,7 +802,7 @@ fun PlayerInsigniaSelectionDialog(
                                 color = ArcadeNeonGold,
                             )
                             Text(
-                                text = "${unlockedInsignias.size}/${allInsignias.size} EARNED • FAVORITE RANGER CREST",
+                                text = "${unlockedInsignias.size}/${allInsignias.size} EARNED • INSIGNIAS & CAREER BADGES",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ArcadeNeonCyan,

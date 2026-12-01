@@ -22,49 +22,6 @@ import com.example.ui.theme.ArcadePixelOutline
 import com.example.ui.theme.ArcadePixelShapeSmall
 import com.example.ui.theme.ObsidianVoid
 
-private enum class EnemyPixelArchetype {
-    LORD_ZEDD,
-    GOLDAR,
-    PUTTY,
-    TENGA,
-    MESOGOG,
-    TYRANNODRONE,
-    KRYBOT,
-    GRUUMM,
-    KELZAK,
-    PSYCHO,
-    ECLIPTOR,
-    DRAKKON,
-    MORTO_MYSTIC,
-    KAIJU_COLOSSUS,
-}
-
-private fun classifyEnemyPixelArchetype(enemyKey: String, name: String): EnemyPixelArchetype {
-    val raw = "${enemyKey.lowercase()} ${name.lowercase()}"
-    return when {
-        "zedd" in raw -> EnemyPixelArchetype.LORD_ZEDD
-        "goldar" in raw -> EnemyPixelArchetype.GOLDAR
-        "putty" in raw || "z_putty" in raw -> EnemyPixelArchetype.PUTTY
-        "tenga" in raw -> EnemyPixelArchetype.TENGA
-        "mesogog" in raw -> EnemyPixelArchetype.MESOGOG
-        "tyrannodrone" in raw || "zeltrax" in raw -> EnemyPixelArchetype.TYRANNODRONE
-        "krybot" in raw -> EnemyPixelArchetype.KRYBOT
-        "gruumm" in raw || "mora" in raw -> EnemyPixelArchetype.GRUUMM
-        "kelzak" in raw || "zurgane" in raw || "lothor" in raw -> EnemyPixelArchetype.KELZAK
-        "psycho" in raw -> EnemyPixelArchetype.PSYCHO
-        "ecliptor" in raw || "astronema" in raw || "specter" in raw -> EnemyPixelArchetype.ECLIPTOR
-        "drakkon" in raw -> EnemyPixelArchetype.DRAKKON
-        "morticon" in raw || "koragg" in raw || "hidiac" in raw || "octomus" in raw -> EnemyPixelArchetype.MORTO_MYSTIC
-        "colossus" in raw || "giant" in raw || "kaiju" in raw || "cyclopsis" in raw || "vile" in raw -> EnemyPixelArchetype.KAIJU_COLOSSUS
-        else -> EnemyPixelArchetype.KAIJU_COLOSSUS
-    }
-}
-
-/**
- * Framed 64x64 Option B HD Pixel-Art Enemy / Elite / Boss Portrait used throughout the Combat Codex,
- * Mission Enemy Previews, and Battle Tower Boss Briefings.
- * Renders unmistakable faction-accurate silhouettes with bold dark pixel outlines and stepped shading.
- */
 @Composable
 fun Hd2dEnemyPixelPortrait(
     enemyKey: String,
@@ -74,7 +31,7 @@ fun Hd2dEnemyPixelPortrait(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier,
 ) {
-    val archetype = classifyEnemyPixelArchetype(enemyKey, enemyName)
+    val archetype = classifyOptionBEnemyArchetype(enemyKey, enemyName)
     Surface(
         color = ArcadePixelOutline,
         border = BorderStroke(2.dp, if (discovered) accentColor else accentColor.copy(alpha = 0.42f)),

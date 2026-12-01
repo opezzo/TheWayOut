@@ -31,6 +31,14 @@ enum class PlatePatternStyle {
     SOLARIS_RUNES,
     MORPHIN_CROWN,
     THUNDER_BEETLE,
+    MACHINE_MOON_FORGE,
+    SUPER_ZEO_PRISM,
+    EARTH_PRIME_DRAGON,
+    GALAXY_STRATOFORCE,
+    PRISMATIC_COLOR_PASS,
+    SANCTUARY_MASTERS,
+    SHADOW_SIRIUS_BADGE,
+    TITANIUM_RESCUE,
 }
 
 data class ProfilePlateDef(
@@ -61,6 +69,14 @@ enum class InsigniaEmblemStyle {
     TURBO_WHEEL,
     NINJA_STORM,
     DRAGON_ECLIPSE,
+    MACHINE_COG_CROWN,
+    SUPER_ZEO_STARS,
+    PRIME_DRAGON_CREST,
+    STRATOFORCE_WINGS,
+    PRISMATIC_CRYSTAL,
+    WOLF_MORPHER,
+    TITANIUM_VISOR,
+    SPD_SHADOW_SIRIUS,
 }
 
 data class ProfileInsigniaDef(
@@ -112,6 +128,25 @@ data class ProfileStatsSnapshot(
     val masterLevels: Map<String, Long> = emptyMap(),
     val completedExpeditions: Long = 0L,
     val hasTurboRanger: Boolean = false,
+    val machineBossesCleared: Int = 0,
+    val hasClearedKingMondo: Boolean = false,
+    val unlockedMachineWeaponsCount: Int = 0,
+    val hasSuperZeoMegazord: Boolean = false,
+    val completedEarthPrimeActsCount: Int = 0,
+    val hasAct1Complete: Boolean = false,
+    val hasAct2Complete: Boolean = false,
+    val galaxyTowerHighestFloor: Int = 0,
+    val unlockedSuitFormsCount: Int = 0,
+    val completedMastersCount: Int = 0,
+    val maxMasterLevel: Int = 0,
+    val maxColorPassRank: Int = 0,
+    val claimedBattlizerCount: Int = 0,
+    val hasJungleWolf: Boolean = false,
+    val hasZeoGold: Boolean = false,
+    val hasSpdShadow: Boolean = false,
+    val hasTitaniumRanger: Boolean = false,
+    val hasTurtleRanger: Boolean = false,
+    val hasAuric: Boolean = false,
 )
 
 object ProfileCatalog {
@@ -245,6 +280,166 @@ object ProfileCatalog {
             unlockHint = "Unlock 12+ Rangers & earn 25+ Campaign Stars",
             accentColor = MorphinGold,
             isUnlocked = { it.unlockedRangersCount >= 12 && it.campaignStars >= 25 },
+        ),
+        // ── TERRA VENTURE MASTERS SANCTUARY LV.20 TITLES ──
+        ProfileTitleDef(
+            id = "title_disciple_qi",
+            label = "Disciple of Qi",
+            unlockHint = "Reach Master Kaku Lv. 20 in Terra Venture Sanctuary",
+            accentColor = DragonEmerald,
+            isUnlocked = {
+                "title_disciple_qi" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.MASTER_KAKU.id] ?: 0L) >= 20L
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_eltar_initiate",
+            label = "Eltar Initiate",
+            unlockHint = "Reach Master Zordon Lv. 20 in Terra Venture Sanctuary",
+            accentColor = CyberCyan,
+            isUnlocked = {
+                "title_eltar_initiate" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.ZORDON.id] ?: it.masterLevels["zordon"] ?: 0L) >= 20L
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_earth_defender",
+            label = "Earth Defender",
+            unlockHint = "Reach Master Gosei Lv. 20 in Terra Venture Sanctuary",
+            accentColor = MorphinGold,
+            isUnlocked = {
+                "title_earth_defender" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.GOSEI.id] ?: it.masterLevels["gosei"] ?: 0L) >= 20L
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_animarium_guardian",
+            label = "Animarium Guardian",
+            unlockHint = "Reach Princess Shayla Lv. 20 in Terra Venture Sanctuary",
+            accentColor = Color(0xFF10B981),
+            isUnlocked = {
+                "title_animarium_guardian" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.PRINCESS_SHAYLA.id] ?: it.masterLevels["princess_shayla"] ?: 0L) >= 20L
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_lightspeed_specialist",
+            label = "Lightspeed Specialist",
+            unlockHint = "Reach Captain Mitchell Lv. 20 in Terra Venture Sanctuary",
+            accentColor = RangerCrimson,
+            isUnlocked = {
+                "title_lightspeed_specialist" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: it.masterLevels["captain_mitchell"] ?: 0L) >= 20L
+            },
+        ),
+        ProfileTitleDef(
+            id = "title_inquiris_seeker",
+            label = "Inquiris Seeker",
+            unlockHint = "Reach Dimitria Lv. 20 in Terra Venture Sanctuary",
+            accentColor = ShadowViolet,
+            isUnlocked = {
+                "title_inquiris_seeker" in it.unlockedCosmeticIds ||
+                    (it.masterLevels[MasterId.DIMITRIA.id] ?: it.masterLevels["dimitria"] ?: 0L) >= 20L
+            },
+        ),
+        // ── MACHINE MOON BASE, EARTH PRIME, TOWERS & COLOR PASSES TITLES ──
+        ProfileTitleDef(
+            id = "title_moon_base_conqueror",
+            label = "Moon Base Conqueror",
+            unlockHint = "Defeat King Mondo inside the Machine Moon Base Vault",
+            accentColor = MorphinGold,
+            isUnlocked = { it.hasClearedKingMondo },
+        ),
+        ProfileTitleDef(
+            id = "title_machine_forgemaster",
+            label = "Machine Forgemaster",
+            unlockHint = "Unlock 2+ Machine Empire Alternate Weapons",
+            accentColor = Color(0xFFF59E0B),
+            isUnlocked = { it.unlockedMachineWeaponsCount >= 2 },
+        ),
+        ProfileTitleDef(
+            id = "title_super_zeo_sovereign",
+            label = "Super Zeo Sovereign",
+            unlockHint = "Assemble the Super Zeo Megazord",
+            accentColor = RangerCrimson,
+            isUnlocked = { it.hasSuperZeoMegazord },
+        ),
+        ProfileTitleDef(
+            id = "title_dragon_earth_prime",
+            label = "Earth Prime Vanguard",
+            unlockHint = "Complete Earth Prime Campaign Act I",
+            accentColor = RangerCrimson,
+            isUnlocked = { it.hasAct1Complete },
+        ),
+        ProfileTitleDef(
+            id = "title_phoenix_stratoforce",
+            label = "Galactic Orion Ace",
+            unlockHint = "Complete Earth Prime Campaign Act II",
+            accentColor = DragonEmerald,
+            isUnlocked = { it.hasAct2Complete },
+        ),
+        ProfileTitleDef(
+            id = "title_stratoforce_ace",
+            label = "Stratoforce Ascendant",
+            unlockHint = "Reach Floor 25+ in Tower 4: Galaxy Stratoforce Spire",
+            accentColor = CyberCyan,
+            isUnlocked = { it.galaxyTowerHighestFloor >= 25 },
+        ),
+        ProfileTitleDef(
+            id = "title_phantom_wolf",
+            label = "Pai Zhuq Wolf Master",
+            unlockHint = "Unlock the Jungle Fury Wolf Ranger",
+            accentColor = ShadowViolet,
+            isUnlocked = { it.hasJungleWolf },
+        ),
+        ProfileTitleDef(
+            id = "title_zeo_gold_sovereign",
+            label = "Triforian Gold Sovereign",
+            unlockHint = "Unlock the Gold Zeo Ranger",
+            accentColor = MorphinGold,
+            isUnlocked = { it.hasZeoGold },
+        ),
+        ProfileTitleDef(
+            id = "title_shadow_sirius",
+            label = "Sirius Shadow Commander",
+            unlockHint = "Unlock the S.P.D. Shadow Ranger",
+            accentColor = CyberCyan,
+            isUnlocked = { it.hasSpdShadow },
+        ),
+        ProfileTitleDef(
+            id = "title_titanium_rescue",
+            label = "Titanium Rescue Ace",
+            unlockHint = "Unlock the Lightspeed Titanium Ranger",
+            accentColor = MetallicChrome,
+            isUnlocked = { it.hasTitaniumRanger },
+        ),
+        ProfileTitleDef(
+            id = "title_tectonic_fortress",
+            label = "Turtle Tectonic Warden",
+            unlockHint = "Unlock Original Turtle Ranger",
+            accentColor = DragonEmerald,
+            isUnlocked = { it.hasTurtleRanger },
+        ),
+        ProfileTitleDef(
+            id = "title_ancient_auric",
+            label = "Keystone Conqueror",
+            unlockHint = "Unlock Auric the Conqueror",
+            accentColor = MorphinGold,
+            isUnlocked = { it.hasAuric },
+        ),
+        ProfileTitleDef(
+            id = "title_prismatic_vanguard",
+            label = "Prismatic Crystal Vanguard",
+            unlockHint = "Reach Rank 50+ in any Color-Themed Season Pass",
+            accentColor = CyberCyan,
+            isUnlocked = { it.maxColorPassRank >= 50 },
+        ),
+        ProfileTitleDef(
+            id = "title_armor_vault_sovereign",
+            label = "Sovereign Armor Bearer",
+            unlockHint = "Claim a Rank 200 Color Season Pass Sovereign Armor selection",
+            accentColor = MorphinGold,
+            isUnlocked = { it.claimedBattlizerCount >= 1 },
         ),
     )
 
@@ -470,6 +665,111 @@ object ProfileCatalog {
             pattern = PlatePatternStyle.MORPHIN_CROWN,
             isUnlocked = { it.campaignStars >= 24 },
         ),
+        // ── MACHINE MOON BASE, EARTH PRIME, TOWER 4, SANCTUARY & COLOR PASS PLATES ──
+        ProfilePlateDef(
+            id = "plate_machine_moon_forge",
+            name = "Machine Moon Forge",
+            subtitle = "Clockwork lunar alloy plate forged from King Mondo's Vault",
+            unlockHint = "Clear 2+ Machine Moon Base bosses or unlock a Machine Weapon",
+            gradientStart = Color(0xFF1F1607),
+            gradientMid = Color(0xFF573B0B),
+            gradientEnd = Color(0xFF171311),
+            borderColor = MorphinGold,
+            accentColor = Color(0xFFF59E0B),
+            pattern = PlatePatternStyle.MACHINE_MOON_FORGE,
+            isUnlocked = { it.machineBossesCleared >= 2 || it.unlockedMachineWeaponsCount >= 1 },
+        ),
+        ProfilePlateDef(
+            id = "plate_super_zeo_prism",
+            name = "Super Zeo Five-Gem Plate",
+            subtitle = "Geometric crimson-gold crest honoring the Super Zeo Megazord",
+            unlockHint = "Assemble the Super Zeo Megazord or defeat King Mondo",
+            gradientStart = Color(0xFF2B070B),
+            gradientMid = Color(0xFF7F1D1D),
+            gradientEnd = Color(0xFF221606),
+            borderColor = MorphinGold,
+            accentColor = CyberCyan,
+            pattern = PlatePatternStyle.SUPER_ZEO_PRISM,
+            isUnlocked = { it.hasSuperZeoMegazord || it.hasClearedKingMondo },
+        ),
+        ProfilePlateDef(
+            id = "plate_earth_prime_dragon",
+            name = "Earth Prime Thunder Dragon",
+            subtitle = "Imperial crimson-gold banner of the Earth Prime Act I Vanguard",
+            unlockHint = "Complete Earth Prime Campaign Act I",
+            gradientStart = Color(0xFF2C0808),
+            gradientMid = Color(0xFF881337),
+            gradientEnd = Color(0xFF1C1306),
+            borderColor = RangerCrimson,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.EARTH_PRIME_DRAGON,
+            isUnlocked = { it.hasAct1Complete },
+        ),
+        ProfilePlateDef(
+            id = "plate_galaxy_stratoforce",
+            name = "Galaxy Stratoforce Horizon",
+            subtitle = "Stratospheric cyan-emerald banner from Tower 4 & Act II",
+            unlockHint = "Complete Earth Prime Act II or reach Tower 4 Floor 15+",
+            gradientStart = Color(0xFF041D2E),
+            gradientMid = Color(0xFF0C4A6E),
+            gradientEnd = Color(0xFF062C22),
+            borderColor = CyberCyan,
+            accentColor = DragonEmerald,
+            pattern = PlatePatternStyle.GALAXY_STRATOFORCE,
+            isUnlocked = { it.hasAct2Complete || it.galaxyTowerHighestFloor >= 15 },
+        ),
+        ProfilePlateDef(
+            id = "plate_prismatic_color_pass",
+            name = "Prismatic Crystal Prism",
+            subtitle = "Refracted six-crystal aurora crest from the Color Season Passes",
+            unlockHint = "Reach Rank 25+ in any Color Season Pass",
+            gradientStart = Color(0xFF180C32),
+            gradientMid = Color(0xFF2A1959),
+            gradientEnd = Color(0xFF0B253A),
+            borderColor = CyberCyan,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.PRISMATIC_COLOR_PASS,
+            isUnlocked = { it.maxColorPassRank >= 25 || it.claimedBattlizerCount >= 1 },
+        ),
+        ProfilePlateDef(
+            id = "plate_sanctuary_masters",
+            name = "Terra Venture Sanctuary",
+            subtitle = "Gilded command pillar honoring the six Terra Venture Masters",
+            unlockHint = "Reach Master Lv. 20+ with any Terra Venture Master",
+            gradientStart = Color(0xFF0A241E),
+            gradientMid = Color(0xFF134E4A),
+            gradientEnd = Color(0xFF1C1917),
+            borderColor = DragonEmerald,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.SANCTUARY_MASTERS,
+            isUnlocked = { it.maxMasterLevel >= 20 || it.completedMastersCount >= 1 },
+        ),
+        ProfilePlateDef(
+            id = "plate_shadow_sirius",
+            name = "S.P.D. Shadow Sirius",
+            subtitle = "Midnight cobalt commander banner honoring Anubis Cruger",
+            unlockHint = "Unlock S.P.D. Shadow Ranger",
+            gradientStart = Color(0xFF060C1D),
+            gradientMid = Color(0xFF172554),
+            gradientEnd = Color(0xFF0F172A),
+            borderColor = CyberCyan,
+            accentColor = MetallicChrome,
+            pattern = PlatePatternStyle.SHADOW_SIRIUS_BADGE,
+            isUnlocked = { it.hasSpdShadow },
+        ),
+        ProfilePlateDef(
+            id = "plate_titanium_rescue",
+            name = "Mariner Bay Titanium",
+            subtitle = "Reinforced silver-gold Lightspeed rescue armor banner",
+            unlockHint = "Unlock Lightspeed Titanium Ranger",
+            gradientStart = Color(0xFF1E293B),
+            gradientMid = Color(0xFF475569),
+            gradientEnd = Color(0xFF261215),
+            borderColor = MetallicChrome,
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.TITANIUM_RESCUE,
+            isUnlocked = { it.hasTitaniumRanger },
+        ),
     )
 
     val cosmeticFinishes: List<CosmeticFinishDef> = listOf(
@@ -625,7 +925,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ELTAR_TUBE,
             isUnlocked = {
                 "insignia_zordon" in it.unlockedCosmeticIds ||
-                    (it.masterLevels["zordon"] ?: 0L) >= 60L
+                    (it.masterLevels[MasterId.ZORDON.id] ?: it.masterLevels["zordon"] ?: 0L) >= 60L
             },
         ),
         ProfileInsigniaDef(
@@ -640,7 +940,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.GUARDIAN_TOTEM,
             isUnlocked = {
                 "insignia_gosei" in it.unlockedCosmeticIds ||
-                    (it.masterLevels["gosei"] ?: 0L) >= 60L
+                    (it.masterLevels[MasterId.GOSEI.id] ?: it.masterLevels["gosei"] ?: 0L) >= 60L
             },
         ),
         ProfileInsigniaDef(
@@ -655,7 +955,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ANIMARIUM_CREST,
             isUnlocked = {
                 "insignia_shayla" in it.unlockedCosmeticIds ||
-                    (it.masterLevels["princess_shayla"] ?: 0L) >= 60L
+                    (it.masterLevels[MasterId.PRINCESS_SHAYLA.id] ?: it.masterLevels["princess_shayla"] ?: 0L) >= 60L
             },
         ),
         ProfileInsigniaDef(
@@ -670,7 +970,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.LIGHTS_SIREN,
             isUnlocked = {
                 "insignia_mitchell" in it.unlockedCosmeticIds ||
-                    (it.masterLevels["captain_mitchell"] ?: 0L) >= 60L
+                    (it.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: it.masterLevels["captain_mitchell"] ?: 0L) >= 60L
             },
         ),
         ProfileInsigniaDef(
@@ -685,8 +985,105 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ORACLE_PRISM,
             isUnlocked = {
                 "insignia_dimitria" in it.unlockedCosmeticIds ||
-                    (it.masterLevels["dimitria"] ?: 0L) >= 60L
+                    (it.masterLevels[MasterId.DIMITRIA.id] ?: it.masterLevels["dimitria"] ?: 0L) >= 60L
             },
+        ),
+        // ── RECENT CAREER BADGES (MACHINE MOON BASE, EARTH PRIME, TOWERS, PASSES & SPECIAL RANGERS) ──
+        ProfileInsigniaDef(
+            id = "insignia_machine_moon_base",
+            name = "Machine Moon Conqueror Badge",
+            subtitle = "Riveted brass lunar cog-crown earned inside King Mondo's Grid Dungeon",
+            sourceLabel = "CAREER BADGE • MOON BASE",
+            unlockHint = "Defeat 2+ Machine Moon Base bosses or forge a Machine Weapon",
+            primaryColor = Color(0xFFF59E0B),
+            secondaryColor = RangerCrimson,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.MACHINE_COG_CROWN,
+            isUnlocked = { it.machineBossesCleared >= 2 || it.unlockedMachineWeaponsCount >= 1 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_super_zeo_gem",
+            name = "Super Zeo Five-Gem Crest",
+            subtitle = "Five geometric Zeo power crystals united around the Super Zeo Star",
+            sourceLabel = "CAREER BADGE • ZEO VAULT",
+            unlockHint = "Assemble the Super Zeo Megazord or clear King Mondo",
+            primaryColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            accentColor = CyberCyan,
+            emblemStyle = InsigniaEmblemStyle.SUPER_ZEO_STARS,
+            isUnlocked = { it.hasSuperZeoMegazord || it.hasClearedKingMondo },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_earth_prime_dragon",
+            name = "Earth Prime Dragon Badge",
+            subtitle = "Scarlet Thunder Dragon emblem awarded to Earth Prime Act I champions",
+            sourceLabel = "CAREER BADGE • EARTH PRIME",
+            unlockHint = "Complete Earth Prime Campaign Act I",
+            primaryColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            accentColor = Color.White,
+            emblemStyle = InsigniaEmblemStyle.PRIME_DRAGON_CREST,
+            isUnlocked = { it.hasAct1Complete },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_galaxy_stratoforce",
+            name = "Stratoforce Phoenix Badge",
+            subtitle = "Twin-wing starship badge from Earth Prime Act II & Battle Tower 4",
+            sourceLabel = "CAREER BADGE • TOWER 4",
+            unlockHint = "Complete Earth Prime Act II or reach Tower 4 Floor 15+",
+            primaryColor = CyberCyan,
+            secondaryColor = DragonEmerald,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.STRATOFORCE_WINGS,
+            isUnlocked = { it.hasAct2Complete || it.galaxyTowerHighestFloor >= 15 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_color_season_prism",
+            name = "Color Alignment Prism Badge",
+            subtitle = "Multi-facet Morphin Crystal emblem for Color Season Pass veterans",
+            sourceLabel = "CAREER BADGE • COLOR PASS",
+            unlockHint = "Reach Rank 25+ in any Color Season Pass or claim Sovereign Armor",
+            primaryColor = CyberCyan,
+            secondaryColor = ShadowViolet,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.PRISMATIC_CRYSTAL,
+            isUnlocked = { it.maxColorPassRank >= 25 || it.claimedBattlizerCount >= 1 },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_jungle_wolf",
+            name = "Order of the Claw Wolf Badge",
+            subtitle = "Violet Pai Zhuq claw-crest honoring the Jungle Fury Wolf Ranger",
+            sourceLabel = "CAREER BADGE • STANDARD TOWER",
+            unlockHint = "Unlock Wolf Ranger (Jungle Fury)",
+            primaryColor = ShadowViolet,
+            secondaryColor = MetallicChrome,
+            accentColor = CyberCyan,
+            emblemStyle = InsigniaEmblemStyle.WOLF_MORPHER,
+            isUnlocked = { it.hasJungleWolf },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_titanium_rescue",
+            name = "Lightspeed Titanium Badge",
+            subtitle = "Chrome-crimson Mariner Bay rescue crest honoring Ryan Mitchell",
+            sourceLabel = "CAREER BADGE • LIGHTSPEED",
+            unlockHint = "Unlock Titanium Ranger",
+            primaryColor = MetallicChrome,
+            secondaryColor = RangerCrimson,
+            accentColor = MorphinGold,
+            emblemStyle = InsigniaEmblemStyle.TITANIUM_VISOR,
+            isUnlocked = { it.hasTitaniumRanger },
+        ),
+        ProfileInsigniaDef(
+            id = "insignia_spd_shadow",
+            name = "S.P.D. Shadow Sirius Badge",
+            subtitle = "Shadow Saber & Sirius crest honoring Commander Anubis Cruger",
+            sourceLabel = "CAREER BADGE • S.P.D.",
+            unlockHint = "Unlock S.P.D. Shadow Ranger",
+            primaryColor = RangerBlue,
+            secondaryColor = CyberCyan,
+            accentColor = MetallicChrome,
+            emblemStyle = InsigniaEmblemStyle.SPD_SHADOW_SIRIUS,
+            isUnlocked = { it.hasSpdShadow },
         ),
     )
 
@@ -736,6 +1133,27 @@ object ProfileCatalog {
         val hasTurboRanger = unlockedIds.any { it.startsWith("turbo_") }
         val completedExpeditions = profile.completedExpeditionCounts.values.sum()
 
+        val machineBossesCleared = profile.gridDungeonBossClears.count { it.value > 0L }
+        val hasClearedKingMondo = (profile.gridDungeonBossClears["boss_machine_king_mondo"] ?: 0L) > 0L ||
+            profile.gridDungeonBossClears.any { (k, v) -> k.contains("mondo", ignoreCase = true) && v > 0L }
+        val unlockedMachineWeaponsCount = profile.unlockedMachineWeaponIds.distinct().size
+        val hasSuperZeoMegazord = unlockedZords.any { it.zordId == "zord_super_zeo_megazord" }
+        val completedEarthPrimeActsCount = profile.completedCampaignActs.distinct().size
+        val hasAct1Complete = EarthPrimeCampaignCatalog.ACT_1_ID in profile.completedCampaignActs
+        val hasAct2Complete = EarthPrimeCampaignCatalog.ACT_2_ID in profile.completedCampaignActs
+        val galaxyTowerHighestFloor = BattleTowerCatalog.snapshotFor(profile, BattleTowerId.GALAXY_STRATOFORCE).highestFloor
+        val unlockedSuitFormsCount = profile.unlockedSuitIds.distinct().size
+        val completedMastersCount = profile.completedMasterIds.distinct().size
+        val maxMasterLevel = profile.masterLevels.values.maxOrNull()?.toInt() ?: 0
+        val maxColorPassRank = SeasonPassTrackId.entries
+            .filter { it.systemKind == PassSystemKind.SEASON_PASS && it.gemColor != null }
+            .maxOfOrNull { track ->
+                val xp = profile.passXpByTrack[track.id] ?: 0L
+                val xpPerRank = track.xpPerRank.coerceAtLeast(1)
+                (xp / xpPerRank).toInt().coerceAtMost(BattlePassCatalog.MAX_BASE_RANK)
+            } ?: 0
+        val claimedBattlizerCount = profile.claimedBattlizerSelections.size
+
         return ProfileStatsSnapshot(
             commanderLevel = profile.level.toInt(),
             squadPower = squadPower,
@@ -762,6 +1180,25 @@ object ProfileCatalog {
             masterLevels = profile.masterLevels,
             completedExpeditions = completedExpeditions,
             hasTurboRanger = hasTurboRanger,
+            machineBossesCleared = machineBossesCleared,
+            hasClearedKingMondo = hasClearedKingMondo,
+            unlockedMachineWeaponsCount = unlockedMachineWeaponsCount,
+            hasSuperZeoMegazord = hasSuperZeoMegazord,
+            completedEarthPrimeActsCount = completedEarthPrimeActsCount,
+            hasAct1Complete = hasAct1Complete,
+            hasAct2Complete = hasAct2Complete,
+            galaxyTowerHighestFloor = galaxyTowerHighestFloor,
+            unlockedSuitFormsCount = unlockedSuitFormsCount,
+            completedMastersCount = completedMastersCount,
+            maxMasterLevel = maxMasterLevel,
+            maxColorPassRank = maxColorPassRank,
+            claimedBattlizerCount = claimedBattlizerCount,
+            hasJungleWolf = "jungle_purple" in unlockedIds,
+            hasZeoGold = "zeo_gold" in unlockedIds,
+            hasSpdShadow = "spd_shadow" in unlockedIds,
+            hasTitaniumRanger = "ranger_titanium" in unlockedIds,
+            hasTurtleRanger = "ranger_turtle" in unlockedIds,
+            hasAuric = AuricConquerorRules.RANGER_ID in unlockedIds,
         )
     }
 

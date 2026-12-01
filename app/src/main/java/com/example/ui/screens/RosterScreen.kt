@@ -987,21 +987,49 @@ private fun CompactRangerGridCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .clip(RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
+                Hd2dRangerHelmetArtwork(
+                    rangerId = def.id,
+                    rangerName = def.name,
+                    fallbackDef = def,
+                    locked = !entry.isUnlocked,
+                    animated = false,
+                    compact = false,
+                    suitFormId = equippedSuitId,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to ObsidianVoid.copy(alpha = 0.48f),
+                                    0.45f to ObsidianVoid.copy(alpha = 0.32f),
+                                    1.0f to ObsidianVoid.copy(alpha = 0.88f),
+                                ),
+                            ),
+                        ),
+                )
                 RangerPortraitThumbnail(
                     rangerId = def.id,
                     rangerName = def.name,
                     accentColor = def.color,
-                    size = 56.dp,
+                    size = 50.dp,
                     locked = !entry.isUnlocked,
                     suitFormId = equippedSuitId,
                 )
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.85f),
+                    color = ObsidianVoid.copy(alpha = 0.86f),
                     shape = RoundedCornerShape(4.dp),
-                    modifier = Modifier.align(Alignment.TopStart),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp),
                 ) {
                     Text(
                         text = def.allSeasons.joinToString("/") { it.badgeCode },
@@ -1015,7 +1043,9 @@ private fun CompactRangerGridCard(
                     Surface(
                         color = if (onExpedition) CyberCyan else SuccessGreen,
                         shape = RoundedCornerShape(4.dp),
-                        modifier = Modifier.align(Alignment.TopEnd),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp),
                     ) {
                         Text(
                             text = if (onExpedition) "EXP" else "SQD",
@@ -1106,15 +1136,39 @@ private fun DetailedRangerRowCard(
             .fillMaxWidth()
             .testTag("detailed_ranger_card_${def.id}"),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Hd2dRangerHelmetArtwork(
+                rangerId = def.id,
+                rangerName = def.name,
+                fallbackDef = def,
+                locked = !entry.isUnlocked,
+                animated = false,
+                compact = false,
+                suitFormId = equippedSuitId,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0.0f to ObsidianVoid.copy(alpha = 0.78f),
+                                0.58f to ObsidianVoid.copy(alpha = 0.62f),
+                                1.0f to ObsidianVoid.copy(alpha = 0.88f),
+                            ),
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 RangerPortraitThumbnail(
                     rangerId = def.id,
                     rangerName = def.name,
@@ -1228,6 +1282,7 @@ private fun DetailedRangerRowCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -1287,12 +1342,12 @@ private fun UnlockedRangerGridCard(
                         ),
                 )
 
-                // Top Overlay: Multi-Season Affiliation Badges
+                // Top Overlay: Multi-Season Affiliation Badges (kept clear of top-right 48.dp live chibi box)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(8.dp),
+                        .padding(start = 8.dp, top = 8.dp, end = 56.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1457,15 +1512,38 @@ private fun LockedRangerRowCard(
             .fillMaxWidth()
             .testTag("locked_ranger_card_${def.id}"),
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Hd2dRangerHelmetArtwork(
+                rangerId = def.id,
+                rangerName = def.name,
+                fallbackDef = def,
+                locked = true,
+                animated = false,
+                compact = false,
+                modifier = Modifier.matchParentSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0.0f to ObsidianVoid.copy(alpha = 0.80f),
+                                0.58f to ObsidianVoid.copy(alpha = 0.64f),
+                                1.0f to ObsidianVoid.copy(alpha = 0.90f),
+                            ),
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                 RangerPortraitThumbnail(
                     rangerId = def.id,
                     rangerName = def.name,
@@ -1603,6 +1681,7 @@ private fun LockedRangerRowCard(
                     )
                 }
             }
+        }
         }
     }
 }

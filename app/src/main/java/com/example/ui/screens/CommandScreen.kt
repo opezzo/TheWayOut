@@ -1016,6 +1016,11 @@ private fun CommandCareerStatsBanner(
             Triple("TOWER SCORE", "${stats.towerScore}", ArcadeNeonGold),
             Triple("ZORDS", "${stats.unlockedZordsCount}/${stats.totalZordsCount}", MorphinGold),
             Triple("CAMPAIGN", "${stats.campaignStars}★", ArcadeNeonCyan),
+            Triple("PRIME ACTS", "${stats.completedEarthPrimeActsCount}/2", MorphinGold),
+            Triple("MOON BOSSES", "${stats.machineBossesCleared}", ArcadeNeonGold),
+            Triple("MACHINE WPNS", "${stats.unlockedMachineWeaponsCount}/6", ArcadeNeonCyan),
+            Triple("SUIT FORMS", "${stats.unlockedSuitFormsCount}", ShadowViolet),
+            Triple("MASTER MAX", "LV.${stats.maxMasterLevel}", DragonEmerald),
             Triple("ZORD PWR", "${stats.activeZordPower}", DragonEmerald),
             Triple("UPGRADES", "${stats.totalWeaponUpgrades + stats.totalMoveUpgrades}", MetallicSilver),
         )

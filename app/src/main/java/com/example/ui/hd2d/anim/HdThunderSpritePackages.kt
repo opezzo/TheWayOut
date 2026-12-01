@@ -682,7 +682,7 @@ internal object HdThunderSpritePackages {
             normalizedX = 0.50f,
             normalizedY = 236f / 256f,
             groundAlignY = 236f / 256f,
-            referenceScale = 1.08f,
+            referenceScale = 1.00f,
         ),
         defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
         defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,

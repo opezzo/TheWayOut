@@ -34,12 +34,24 @@ enum class OptionBEnemyArchetype(
     ECLIPTOR("Commander Ecliptor", true),
     DRAKKON("Lord Drakkon", true),
     MORTO_MYSTIC("Underworld General", true),
+    MACHINE_COG("Machine Empire Cog", false),
+    KLANK_ORBUS("Klank & Orbus", true),
+    ROYAL_MACHINE("Machine Royal", true),
+    QUEEN_MACHINA("Queen Machina", true),
+    KING_MONDO("King Mondo", true),
+    TRAKEENA_INSECTOID("Trakeena & Swarm", true),
+    VEXOR_MALAKOR("Prime Rift Warlord", true),
     KAIJU_COLOSSUS("Titan Colossus", true),
 }
 
 fun classifyOptionBEnemyArchetype(enemyKey: String, name: String): OptionBEnemyArchetype {
     val raw = "${enemyKey.lowercase()} ${name.lowercase()}"
     return when {
+        "mondo" in raw -> OptionBEnemyArchetype.KING_MONDO
+        "machina" in raw -> OptionBEnemyArchetype.QUEEN_MACHINA
+        "gasket" in raw || "archerina" in raw || "sprocket" in raw -> OptionBEnemyArchetype.ROYAL_MACHINE
+        "klank" in raw || "orbus" in raw -> OptionBEnemyArchetype.KLANK_ORBUS
+        "cog" in raw || "shock_overseer" in raw || "overseer" in raw -> OptionBEnemyArchetype.MACHINE_COG
         "zedd" in raw -> OptionBEnemyArchetype.LORD_ZEDD
         "goldar" in raw -> OptionBEnemyArchetype.GOLDAR
         "putty" in raw || "z_putty" in raw -> OptionBEnemyArchetype.PUTTY
@@ -52,6 +64,8 @@ fun classifyOptionBEnemyArchetype(enemyKey: String, name: String): OptionBEnemyA
         "psycho" in raw -> OptionBEnemyArchetype.PSYCHO
         "ecliptor" in raw || "astronema" in raw || "specter" in raw || "darkonda" in raw -> OptionBEnemyArchetype.ECLIPTOR
         "drakkon" in raw -> OptionBEnemyArchetype.DRAKKON
+        "trakeena" in raw || "villamax" in raw || "stingwinger" in raw -> OptionBEnemyArchetype.TRAKEENA_INSECTOID
+        "vexor" in raw || "malakor" in raw || "dai" in raw || "camille" in raw || "rinshi" in raw -> OptionBEnemyArchetype.VEXOR_MALAKOR
         "morticon" in raw || "koragg" in raw || "hidiac" in raw || "octomus" in raw || "necrolai" in raw || "vile" in raw -> OptionBEnemyArchetype.MORTO_MYSTIC
         else -> OptionBEnemyArchetype.KAIJU_COLOSSUS
     }
@@ -121,17 +135,27 @@ object OptionBEnemyRenderer {
                 )
                 layer.drawLine(56 + lungeX, 46 + bobY, 84 + lungeX, 34 + bobY, 0xFF475569.toInt(), 2)
             }
-            OptionBEnemyArchetype.LORD_ZEDD, OptionBEnemyArchetype.GRUUMM, OptionBEnemyArchetype.MORTO_MYSTIC, OptionBEnemyArchetype.DRAKKON -> {
+            OptionBEnemyArchetype.LORD_ZEDD, OptionBEnemyArchetype.GRUUMM, OptionBEnemyArchetype.MORTO_MYSTIC, OptionBEnemyArchetype.DRAKKON, OptionBEnemyArchetype.KING_MONDO, OptionBEnemyArchetype.VEXOR_MALAKOR -> {
                 val capeCol = when {
                     isHit -> OPTION_B_WHITE_HI
                     archetype == OptionBEnemyArchetype.LORD_ZEDD -> 0xFF7F1D1D.toInt()
                     archetype == OptionBEnemyArchetype.DRAKKON -> 0xFF1E293B.toInt()
+                    archetype == OptionBEnemyArchetype.KING_MONDO -> 0xFF92400E.toInt()
+                    archetype == OptionBEnemyArchetype.VEXOR_MALAKOR -> 0xFF311042.toInt()
                     else -> 0xFF3B0764.toInt()
                 }
                 layer.fillPolygon(
                     intArrayOf(44 + lungeX, 66 + lungeX, 84 + lungeX, 74 + lungeX, 48 + lungeX),
                     intArrayOf(48 + bobY, 48 + bobY, 86 + bobY, 89 + bobY, 82 + bobY),
                     capeCol,
+                )
+            }
+            OptionBEnemyArchetype.TRAKEENA_INSECTOID -> {
+                val wingCol = if (isHit) OPTION_B_WHITE_HI else 0xFF047857.toInt()
+                layer.fillPolygon(
+                    intArrayOf(50 + lungeX, 84 + lungeX, 89 + lungeX, 68 + lungeX, 55 + lungeX),
+                    intArrayOf(46 + bobY, 24 + bobY, 46 + bobY, 62 + bobY, 58 + bobY),
+                    wingCol,
                 )
             }
             else -> {}
@@ -220,6 +244,20 @@ object OptionBEnemyRenderer {
                     OPTION_B_GOLD_MID,
                 )
                 layer.fillDiamond(cx, topY + 9, 4, 4, DragonEmerald.toArgb())
+            }
+            OptionBEnemyArchetype.MACHINE_COG, OptionBEnemyArchetype.KLANK_ORBUS -> {
+                // Exposed Brass Gear & Hydraulic Piston Chest
+                layer.fillEllipse(cx.toFloat(), topY + 10f, 6.5f, 6.5f, OPTION_B_GOLD_MID)
+                layer.fillEllipse(cx.toFloat(), topY + 10f, 3.2f, 3.2f, OPTION_B_CYAN_MID)
+            }
+            OptionBEnemyArchetype.KING_MONDO, OptionBEnemyArchetype.QUEEN_MACHINA, OptionBEnemyArchetype.ROYAL_MACHINE -> {
+                // Regal Brass Chest Plate + Glowing Sovereign Ruby/Gear Core
+                layer.fillPolygon(
+                    intArrayOf(cx - 14, cx + 14, cx + 10, cx, cx - 10),
+                    intArrayOf(topY + 3, topY + 3, topY + 14, topY + 19, topY + 14),
+                    OPTION_B_GOLD_MID,
+                )
+                layer.fillDiamond(cx, topY + 10, 4, 4, RangerCrimson.toArgb())
             }
             else -> {
                 layer.fillDiamond(cx, topY + 10, 6, 5, accArgb)
@@ -357,6 +395,18 @@ object OptionBEnemyRenderer {
                     layer.drawLine(handX - 19, handY - 4, 2, handY - 6, OPTION_B_WHITE_HI, 1)
                 }
             }
+            OptionBEnemyArchetype.KING_MONDO -> {
+                // Iconic Sword of Damocles Greatsword!
+                layer.fillShadedCapsule(handX.toFloat(), handY.toFloat(), handX + dx * 48f, handY + dy * 48f, 4.4f, OPTION_B_GOLD_HI, OPTION_B_SILVER_HI, OPTION_B_GOLD_SHADE)
+                layer.fillShadedCapsule(handX + dx * 8f - nx * 10f, handY + dy * 8f - ny * 10f, handX + dx * 8f + nx * 10f, handY + dy * 8f + ny * 10f, 3.0f, OPTION_B_GOLD_HI, OPTION_B_GOLD_MID, OPTION_B_INK_ARGB)
+            }
+            OptionBEnemyArchetype.MACHINE_COG, OptionBEnemyArchetype.KLANK_ORBUS, OptionBEnemyArchetype.ROYAL_MACHINE, OptionBEnemyArchetype.QUEEN_MACHINA -> {
+                // Machine Empire Electro-Spear / Gear Halberd
+                layer.fillShadedCapsule(handX.toFloat(), handY.toFloat(), handX + dx * 42f, handY + dy * 42f, 3.2f, OPTION_B_GOLD_HI, 0xFFB45309.toInt(), OPTION_B_INK_ARGB)
+                val tipX = (handX + dx * 42f).roundToInt()
+                val tipY = (handY + dy * 42f).roundToInt()
+                layer.fillDiamond(tipX, tipY, 5, 5, if (isAttacking) OPTION_B_CYAN_MID else OPTION_B_GOLD_HI)
+            }
             else -> {
                 // Jagged Dark Arcade Villain Blade / Halberd
                 layer.fillShadedCapsule(handX.toFloat(), handY.toFloat(), handX + dx * 44f, handY + dy * 44f, 3.8f, OPTION_B_SILVER_HI, accArgb, OPTION_B_SILVER_DEEP)
@@ -479,9 +529,63 @@ object OptionBEnemyRenderer {
                 }
             }
 
+            OptionBEnemyArchetype.MACHINE_COG -> {
+                // Brass Clockwork Dome + Gear Teeth Ridge + Glowing Red/Cyan Cyclops Visor!
+                layer.fillShadedDome(cx.toFloat(), cy.toFloat(), rx * 0.92f, ry * 0.94f, 0xFFFBBF24.toInt(), 0xFFB45309.toInt(), 0xFF78350F.toInt(), 0xFF451A03.toInt(), lightDirX = -0.4f)
+                for (gx in -12..10 step 6) {
+                    layer.fillRect(ox(gx.toFloat()), oy(-20f), 4, 4, OPTION_B_GOLD_HI)
+                }
+                layer.fillRoundRect(ox(-15f), oy(-4f), (28 * sx).roundToInt(), (8 * sy).roundToInt(), 3, OPTION_B_INK_ARGB)
+                layer.fillEllipse(ox(-3f).toFloat(), oy(0f).toFloat(), 5.5f * sx, 3.2f * sy, if (baseArgb == 0xFF0EA5E9.toInt()) OPTION_B_CYAN_MID else 0xFFFF1744.toInt())
+                layer.fillRoundRect(ox(-10f), oy(7f), (18 * sx).roundToInt(), (7 * sy).roundToInt(), 2, OPTION_B_SILVER_MID)
+            }
+
+            OptionBEnemyArchetype.KLANK_ORBUS -> {
+                // Conical Bronze Head + Dual Teal Lenses + Spinning Gear Collar
+                layer.fillPolygon(
+                    intArrayOf(ox(-2f), ox(16f), ox(-18f)),
+                    intArrayOf(oy(-23f), oy(6f), oy(6f)),
+                    0xFFD97706.toInt(),
+                )
+                layer.fillShadedDome(cx.toFloat(), cy + 3f * sy, rx * 0.88f, ry * 0.78f, 0xFFFCD34D.toInt(), 0xFFB45309.toInt(), 0xFF78350F.toInt(), 0xFF451A03.toInt(), lightDirX = -0.4f)
+                layer.fillEllipse(ox(-9f).toFloat(), oy(0f).toFloat(), 4.2f * sx, 3.5f * sy, OPTION_B_CYAN_MID)
+                layer.fillEllipse(ox(4f).toFloat(), oy(0f).toFloat(), 4.2f * sx, 3.5f * sy, OPTION_B_CYAN_MID)
+            }
+
+            OptionBEnemyArchetype.KING_MONDO, OptionBEnemyArchetype.QUEEN_MACHINA, OptionBEnemyArchetype.ROYAL_MACHINE -> {
+                // Jagged Machine Empire Crown + Regal Visored Mask + Metallic Grille Jaw!
+                val crownCol = if (archetype == OptionBEnemyArchetype.QUEEN_MACHINA) RangerCrimson.toArgb() else OPTION_B_GOLD_HI
+                layer.fillPolygon(intArrayOf(ox(-16f), ox(-13f), ox(-7f)), intArrayOf(oy(-12f), oy(-25f), oy(-15f)), crownCol)
+                layer.fillPolygon(intArrayOf(ox(-5f), ox(0f), ox(5f)), intArrayOf(oy(-15f), oy(-26f), oy(-15f)), crownCol)
+                layer.fillPolygon(intArrayOf(ox(7f), ox(13f), ox(16f)), intArrayOf(oy(-15f), oy(-25f), oy(-12f)), crownCol)
+                val helmCol = when (archetype) {
+                    OptionBEnemyArchetype.QUEEN_MACHINA -> 0xFF9D174D.toInt()
+                    OptionBEnemyArchetype.ROYAL_MACHINE -> baseArgb
+                    else -> 0xFFB45309.toInt()
+                }
+                layer.fillShadedDome(cx.toFloat(), cy.toFloat(), rx * 0.96f, ry * 0.94f, lightenArgb(helmCol, 0.25f), helmCol, darkenArgb(helmCol, 0.28f), darkenArgb(helmCol, 0.52f), lightDirX = -0.4f)
+                layer.fillRoundRect(ox(-16f), oy(-4f), (30 * sx).roundToInt(), (6 * sy).roundToInt(), 2, OPTION_B_INK_ARGB)
+                layer.fillRect(ox(-13f), oy(-2f), (10 * sx).roundToInt(), (2.5f * sy).roundToInt().coerceAtLeast(1), 0xFFFF1744.toInt())
+                layer.fillRect(ox(2f), oy(-2f), (10 * sx).roundToInt(), (2.5f * sy).roundToInt().coerceAtLeast(1), 0xFFFF1744.toInt())
+                layer.fillRoundRect(ox(-11f), oy(7f), (20 * sx).roundToInt(), (8 * sy).roundToInt(), 2, OPTION_B_SILVER_HI)
+                for (tx in -8..6 step 4) {
+                    layer.drawLine(ox(tx.toFloat()), oy(7f), ox(tx.toFloat()), oy(15f), OPTION_B_INK_ARGB, 1)
+                }
+            }
+
+            OptionBEnemyArchetype.TRAKEENA_INSECTOID -> {
+                // Emerald/Gold Insectoid Crest + Swept Antennae + Glowing Optic Lenses
+                layer.drawLine(ox(-6f), oy(-14f), ox(-16f), oy(-25f), OPTION_B_GOLD_HI, 2)
+                layer.drawLine(ox(6f), oy(-14f), ox(16f), oy(-25f), OPTION_B_GOLD_HI, 2)
+                layer.fillShadedDome(cx.toFloat(), cy.toFloat(), rx * 0.94f, ry * 0.94f, hiArgb, baseArgb, shadeArgb, deepArgb, lightDirX = -0.4f)
+                layer.fillEllipse(ox(-9f).toFloat(), oy(-2f).toFloat(), 4.8f * sx, 3.2f * sy, 0xFFF43F5E.toInt())
+                layer.fillEllipse(ox(5f).toFloat(), oy(-2f).toFloat(), 4.8f * sx, 3.2f * sy, 0xFFF43F5E.toInt())
+                layer.fillPolygon(intArrayOf(ox(-8f), ox(6f), ox(0f)), intArrayOf(oy(8f), oy(8f), oy(17f)), OPTION_B_GOLD_MID)
+            }
+
             else -> {
-                // Armored Villain / Psycho / Drakkon / Gruumm / Ecliptor / Krybot / Kelzak Option B Sculpted Helm!
-                if (archetype == OptionBEnemyArchetype.GRUUMM || archetype == OptionBEnemyArchetype.MORTO_MYSTIC || archetype == OptionBEnemyArchetype.DRAKKON || archetype == OptionBEnemyArchetype.KAIJU_COLOSSUS) {
+                // Armored Villain / Psycho / Drakkon / Gruumm / Ecliptor / Krybot / Kelzak / Vexor Option B Sculpted Helm!
+                if (archetype == OptionBEnemyArchetype.GRUUMM || archetype == OptionBEnemyArchetype.MORTO_MYSTIC || archetype == OptionBEnemyArchetype.DRAKKON || archetype == OptionBEnemyArchetype.KAIJU_COLOSSUS || archetype == OptionBEnemyArchetype.VEXOR_MALAKOR) {
                     val hornCol = if (archetype == OptionBEnemyArchetype.DRAKKON) OPTION_B_GOLD_HI else accArgb
                     layer.fillPolygon(intArrayOf(ox(-14f), ox(-20f), ox(-7f)), intArrayOf(oy(-12f), oy(-25f), oy(-17f)), hornCol)
                     layer.fillPolygon(intArrayOf(ox(7f), ox(20f), ox(14f)), intArrayOf(oy(-17f), oy(-25f), oy(-12f)), hornCol)
@@ -491,6 +595,7 @@ object OptionBEnemyRenderer {
                 val visorGlow = when (archetype) {
                     OptionBEnemyArchetype.KRYBOT, OptionBEnemyArchetype.ECLIPTOR -> OPTION_B_CYAN_MID
                     OptionBEnemyArchetype.DRAKKON -> DragonEmerald.toArgb()
+                    OptionBEnemyArchetype.VEXOR_MALAKOR -> ShadowViolet.toArgb()
                     else -> 0xFFFF1744.toInt()
                 }
                 layer.fillPolygon(

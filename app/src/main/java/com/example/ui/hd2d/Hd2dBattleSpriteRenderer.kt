@@ -255,15 +255,27 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             else -> null
         }
         val assetAlpha = (if (effectiveDefeat) 0.72f else 1f) * alpha
-        val approvedDrawSize = spriteSizePx * 1.06f
+        // Canonical height fraction anchored to recent HD animated Rangers (194/256 = 0.758f)
+        val targetCharacterHeightPx = spriteSizePx * 0.758f
+        val spriteBounds = approvedSpec?.spriteDrawableRes?.let {
+            ApprovedRangerArtworkRegistry.spriteBoundsFor(it)
+        } ?: ApprovedRangerArtworkRegistry.OpaqueSpriteBounds(heightFraction = 0.94f, bottomFraction = 0.97f)
+        val approvedDrawSize = targetCharacterHeightPx / spriteBounds.heightFraction.coerceIn(0.65f, 1.0f)
+        val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY
+        val drawCenterX = (center.x + bodyShiftX) - (spriteBounds.centerXFraction - 0.5f) * approvedDrawSize
+        val drawCenterY = groundLineY - (spriteBounds.bottomFraction - 0.5f) * approvedDrawSize
+        val footPivot = Offset(center.x + bodyShiftX, groundLineY)
         withTransform({
-            rotate(degrees = animRotationDeg, pivot = spriteCenter)
-            scale(scaleX = animScaleX, scaleY = animScaleY, pivot = spriteCenter)
+            if (flipHorizontal) {
+                scale(scaleX = -1f, scaleY = 1f, pivot = footPivot)
+            }
+            rotate(degrees = animRotationDeg, pivot = footPivot)
+            scale(scaleX = animScaleX, scaleY = animScaleY, pivot = footPivot)
         }) {
             drawApprovedPixelAsset(
                 bitmap = approvedBitmap,
-                centerX = spriteCenter.x,
-                centerY = spriteCenter.y,
+                centerX = drawCenterX,
+                centerY = drawCenterY,
                 drawWidthPx = approvedDrawSize,
                 drawHeightPx = approvedDrawSize,
                 alpha = assetAlpha,
@@ -307,13 +319,27 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             )
         }
 
-        drawOptionBPixelBitmap(
-            bitmap = spriteBitmap,
-            center = spriteCenter,
-            drawWidthPx = spriteSizePx,
-            drawHeightPx = spriteSizePx,
-            alpha = alpha,
+        // Normalize procedural 96x96 Option B sprite height (0.935) and boot baseline (0.985)
+        // to match the exact visual scale and ground line of recent HD animated Rangers.
+        val proceduralDrawSize = spriteSizePx * (0.758f / 0.935f)
+        val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY
+        val drawCenter = Offset(
+            x = center.x + bodyShiftX,
+            y = groundLineY - (0.985f - 0.5f) * proceduralDrawSize,
         )
+        withTransform({
+            if (flipHorizontal) {
+                scale(scaleX = -1f, scaleY = 1f, pivot = Offset(center.x + bodyShiftX, groundLineY))
+            }
+        }) {
+            drawOptionBPixelBitmap(
+                bitmap = spriteBitmap,
+                center = drawCenter,
+                drawWidthPx = proceduralDrawSize,
+                drawHeightPx = proceduralDrawSize,
+                alpha = alpha,
+            )
+        }
     }
 
     // Note: Legacy per-sprite block-pixel VFX & duplicate status overlays have been removed.

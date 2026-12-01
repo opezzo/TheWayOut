@@ -370,6 +370,119 @@ fun DrawScope.drawProfilePlatePattern(
             drawPath(horns, color = accent.copy(alpha = 0.56f * pulse), style = Stroke(if (isSwatch) 1.4f else 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawOrbitingMotes(center, r * 1.38f, animationPhase, 6, crimsonArc, navyArc, isSwatch)
         }
+
+        PlatePatternStyle.MACHINE_MOON_FORGE -> {
+            val gearCenter = Offset(w * 0.80f, h * 0.69f)
+            val gearR = emblemRadius * 0.96f
+            rotate(degrees = animationPhase * 90f, pivot = gearCenter) {
+                for (i in 0 until 8) {
+                    val a = i * (PI / 4.0)
+                    val tx = gearCenter.x + cos(a).toFloat() * gearR
+                    val ty = gearCenter.y + sin(a).toFloat() * gearR
+                    drawCircle(accent.copy(alpha = 0.42f * pulse), radius = if (isSwatch) 2.0f else 4.2f, center = Offset(tx, ty))
+                }
+            }
+            drawCircle(accent.copy(alpha = 0.34f * pulse), radius = gearR * 0.82f, center = gearCenter, style = Stroke(if (isSwatch) 1.5f else 3.0f))
+            drawCircle(border.copy(alpha = 0.48f * pulse), radius = gearR * 0.44f, center = gearCenter, style = Stroke(if (isSwatch) 1.1f else 2.0f))
+            drawRisingSparks(w * 0.52f, w * 0.44f, h, animationPhase, if (isSwatch) 4 else 8, accent, border, isSwatch)
+        }
+
+        PlatePatternStyle.SUPER_ZEO_PRISM -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            val star = Path().apply {
+                for (i in 0 until 10) {
+                    val rad = if (i % 2 == 0) emblemRadius * 1.15f else emblemRadius * 0.50f
+                    val a = (-90.0 + i * 36.0) * PI / 180.0
+                    val x = center.x + (rad * cos(a)).toFloat()
+                    val y = center.y + (rad * sin(a)).toFloat()
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(star, color = border.copy(alpha = 0.25f * pulse))
+            drawPath(star, color = accent.copy(alpha = 0.52f * pulse), style = Stroke(if (isSwatch) 1.2f else 2.2f))
+            val gemColors = listOf(Color(0xFFEF4444), Color(0xFF3B82F6), Color(0xFF10B981), Color(0xFFFACC15), Color(0xFFEC4899))
+            for (i in 0 until 5) {
+                val a = (-90.0 + i * 72.0 + animationPhase * 36.0) * PI / 180.0
+                val gx = center.x + (emblemRadius * 1.28f * cos(a)).toFloat()
+                val gy = center.y + (emblemRadius * 1.28f * sin(a)).toFloat()
+                drawCircle(gemColors[i].copy(alpha = 0.70f), radius = if (isSwatch) 1.5f else 3.0f, center = Offset(gx, gy))
+            }
+        }
+
+        PlatePatternStyle.EARTH_PRIME_DRAGON -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            for (i in -2..2) {
+                val yOffset = i * emblemRadius * 0.34f
+                val arc = Path().apply {
+                    moveTo(center.x - emblemRadius * 1.3f, center.y + yOffset)
+                    quadraticTo(center.x, center.y + yOffset - emblemRadius * 0.55f, center.x + emblemRadius * 1.3f, center.y + yOffset)
+                }
+                drawPath(arc, color = accent.copy(alpha = 0.28f * pulse), style = Stroke(if (isSwatch) 1.2f else 2.2f, cap = StrokeCap.Round))
+            }
+            drawRisingSparks(w * 0.54f, w * 0.42f, h, animationPhase, if (isSwatch) 4 else 8, border, accent, isSwatch)
+        }
+
+        PlatePatternStyle.GALAXY_STRATOFORCE -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            val wings = Path().apply {
+                moveTo(center.x, center.y - emblemRadius * 0.72f)
+                lineTo(center.x + emblemRadius * 1.38f, center.y - emblemRadius * 0.16f)
+                lineTo(center.x + emblemRadius * 0.60f, center.y + emblemRadius * 0.84f)
+                lineTo(center.x, center.y + emblemRadius * 0.36f)
+                lineTo(center.x - emblemRadius * 0.60f, center.y + emblemRadius * 0.84f)
+                lineTo(center.x - emblemRadius * 1.38f, center.y - emblemRadius * 0.16f)
+                close()
+            }
+            drawPath(wings, color = accent.copy(alpha = 0.24f * pulse))
+            drawPath(wings, color = border.copy(alpha = 0.48f * pulse), style = Stroke(if (isSwatch) 1.2f else 2.2f, join = StrokeJoin.Round))
+            drawOrbitingMotes(center, emblemRadius * 1.25f, animationPhase, 5, border, accent, isSwatch)
+        }
+
+        PlatePatternStyle.PRISMATIC_COLOR_PASS -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            val spectrum = listOf(Color(0xFFEF4444), Color(0xFF3B82F6), Color(0xFF10B981), Color(0xFFFACC15), Color(0xFFA855F7), Color(0xFFF59E0B))
+            spectrum.forEachIndexed { idx, col ->
+                val shiftX = w * (0.48f + idx * 0.08f)
+                drawLine(
+                    color = col.copy(alpha = 0.24f * pulse),
+                    start = Offset(shiftX, 0f),
+                    end = Offset(shiftX - h * 0.35f, h),
+                    strokeWidth = if (isSwatch) 2.2f else 5.0f,
+                )
+            }
+            drawHexCrest(center, emblemRadius, animationPhase * 90f, Color.White.copy(alpha = 0.45f * pulse), if (isSwatch) 1.2f else 2.2f)
+        }
+
+        PlatePatternStyle.SANCTUARY_MASTERS -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            drawHexCrest(center, emblemRadius * 1.15f, 0f, border.copy(alpha = 0.38f * pulse), if (isSwatch) 1.3f else 2.4f)
+            drawHexCrest(center, emblemRadius * 0.72f, 30f, accent.copy(alpha = 0.48f * pulse), if (isSwatch) 1.0f else 1.8f)
+            drawOrbitingMotes(center, emblemRadius * 1.15f, animationPhase, 6, accent, border, isSwatch)
+        }
+
+        PlatePatternStyle.SHADOW_SIRIUS_BADGE -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            val slashX = w * ((animationPhase * 1.4f) % 1f)
+            drawLine(
+                color = border.copy(alpha = 0.42f * pulse),
+                start = Offset(w * 0.56f, h * 0.85f),
+                end = Offset(w * 0.94f, h * 0.20f),
+                strokeWidth = if (isSwatch) 1.8f else 3.6f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(accent.copy(alpha = 0.26f * pulse), radius = emblemRadius, center = center, style = Stroke(if (isSwatch) 1.2f else 2.0f))
+            drawCircle(Color.White.copy(alpha = 0.35f), radius = if (isSwatch) 1.5f else 2.6f, center = Offset((w * 0.5f + slashX * 0.4f).coerceAtMost(w * 0.95f), h * 0.52f))
+        }
+
+        PlatePatternStyle.TITANIUM_RESCUE -> {
+            val center = Offset(w * 0.80f, h * 0.68f)
+            val tBarW = emblemRadius * 1.5f
+            val tStemW = emblemRadius * 0.42f
+            drawRect(border.copy(alpha = 0.28f * pulse), Offset(center.x - tBarW * 0.5f, center.y - emblemRadius * 0.8f), Size(tBarW, tStemW))
+            drawRect(border.copy(alpha = 0.28f * pulse), Offset(center.x - tStemW * 0.5f, center.y - emblemRadius * 0.4f), Size(tStemW, emblemRadius * 1.25f))
+            drawHexCrest(center, emblemRadius * 1.1f, animationPhase * 45f, accent.copy(alpha = 0.38f * pulse), if (isSwatch) 1.1f else 2.0f)
+        }
     }
 }
 

@@ -81,6 +81,7 @@ import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.EarthPrimeBladeStyle
 import com.example.ui.components.EarthPrimeBladesContainer
 import com.example.ui.components.NineStatGridPanel
+import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.components.ResourceCostBadge
 import com.example.ui.components.UniversalMaterialBannerFlow
 import com.example.ui.hd2d.Hd2dRangerHelmetArtwork
@@ -361,30 +362,49 @@ fun RangerDetailScreen(
                     }
                 }
 
-                // Bottom Identity & Badges Overlay
+                // Bottom Identity & Badges Overlay (ID photo badge + title/name clear of right-side live sprite)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(start = 12.dp, end = 128.dp, top = 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text(
-                        text = "${def.title.uppercase()} • ${def.role.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MorphinGold,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = def.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        RangerPortraitThumbnail(
+                            rangerId = def.id,
+                            rangerName = def.name,
+                            accentColor = def.color,
+                            size = 48.dp,
+                            locked = !unlocked,
+                            fallbackDef = def,
+                            suitFormId = equippedSuit?.id,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "${def.title.uppercase()} • ${def.role.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = def.name,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),

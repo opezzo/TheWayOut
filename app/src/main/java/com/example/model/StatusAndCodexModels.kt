@@ -86,6 +86,7 @@ enum class EnemyFaction(
     MESOGOG_LAB("mesogog_lab", "Mesogog's Dino Lab", "Mesogog Lab", Color(0xFF7209B7)),
     TROOBIAN_ARMADA("troobian_armada", "Troobian Empire", "Troobian", RangerBlue),
     DRAKKON_REGIME("drakkon_regime", "Lord Drakkon's Regime", "Drakkon Regime", DragonEmerald),
+    MACHINE_EMPIRE("machine_empire", "King Mondo's Machine Empire", "Machine Empire", MorphinGold),
     GRID_ANOMALIES("grid_anomalies", "Morphin Grid Anomalies", "Anomalies", ShadowViolet),
 }
 
@@ -1073,7 +1074,225 @@ object CombatCodexCatalog {
             color = CyberCyan,
         ),
 
-        // === MORPHIN GRID ANOMALIES (Zord Missions / Events / Battle Towers) ===
+        // === KING MONDO'S MACHINE EMPIRE (MACHINE MOON BASE) ===
+        EnemyCodexProfile(
+            enemyKey = "machine_cog",
+            displayName = "Machine Empire Cog",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.STANDARD,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.ENGINEER),
+            baseResistances = resMap(poison = ResistanceCategory.VERY_HIGH, energyDisrupt = ResistanceCategory.LOW, stun = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.STUN),
+            abilities = emptyList(),
+            attackPatterns = listOf("Gear-Blade Rush", "Cyclops Optic Snap"),
+            specialMechanics = listOf("Clockwork Chassis: Resistant to biological toxins; vulnerable to EMP surges."),
+            observedBehaviorSummary = "Standard mechanized Machine Empire foot-soldiers guarding lunar corridors.",
+            tacticalNotes = "Use Energy Disruption and Stun to short-circuit Cog packs rapidly.",
+            color = Color(0xFFD97706),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "shock_overseer",
+            displayName = "Shock Overseer Automaton",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.LESSER_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.ENGINEER),
+            baseResistances = resMap(poison = ResistanceCategory.VERY_HIGH, stun = ResistanceCategory.MODERATE, energyDisrupt = ResistanceCategory.LOW, armorBreak = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.ARMOR_BREAK),
+            abilities = listOf(abilEnergyDisrupt),
+            attackPatterns = listOf("Arc Reactor Pulse", "Containment Overload"),
+            specialMechanics = listOf("Relay Capacitor: Amplifies allied Machine Empire charge output."),
+            observedBehaviorSummary = "Armored lunar security overseer firing electrostatic disruptions.",
+            tacticalNotes = "Energy Disruption bleeds its capacitor; Armor Break cracks its alloy plating.",
+            color = Color(0xFF0EA5E9),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "klank_orbus",
+            displayName = "Klank & Orbus",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.MAJOR_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.ENGINEER, CombatArchetype.CONDUIT),
+            baseResistances = resMap(poison = ResistanceCategory.HIGH, energyDisrupt = ResistanceCategory.LOW, accDown = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.ACCURACY_DOWN),
+            abilities = listOf(abilSquadRally, abilMorphDisruption),
+            attackPatterns = listOf("Orbus Growth Volley", "Clockwork Wrench Toss"),
+            specialMechanics = listOf("Royal Quartermasters: Shields allied Machine officers and scrambles Morphin frequency."),
+            observedBehaviorSummary = "Floor 1 wardens of the Machine Moon Base who shield allies and toss Orbus artillery.",
+            tacticalNotes = "Focus Klank before he chains shield rallies with Orbus.",
+            color = Color(0xFFF59E0B),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "prince_sprocket",
+            displayName = "Prince Sprocket",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.MAJOR_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.ENGINEER),
+            baseResistances = resMap(sleep = ResistanceCategory.HIGH, atkDown = ResistanceCategory.LOW, stun = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.WEAKEN, StatusEffectType.STUN),
+            abilities = listOf(abilCombatLockdown, abilEnergyDisrupt),
+            attackPatterns = listOf("Royal Sabotage Trap", "Clockwork Ambush"),
+            specialMechanics = listOf("Floor 2 Trapmaker: Inflicts Combat Lockdown on high-EP Rangers."),
+            observedBehaviorSummary = "Cunning lunar prince who springs high-voltage ambushes across Floor 2.",
+            tacticalNotes = "Apply Attack Down to dampen his ambush bursts and stun before his lockdown turns.",
+            color = Color(0xFFFB7185),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "princess_archerina",
+            displayName = "Princess Archerina",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.MAJOR_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.MARKSMAN),
+            baseResistances = resMap(poison = ResistanceCategory.HIGH, accDown = ResistanceCategory.LOW, armorBreak = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ACCURACY_DOWN, StatusEffectType.ARMOR_BREAK),
+            abilities = listOf(abilArmorBreak, abilCoordinatedBarrage),
+            attackPatterns = listOf("Heart-Seeker Laser Arrow", "Royal Volley"),
+            specialMechanics = listOf("Precision Marksman: Ignores loose cover and marks backline targets."),
+            observedBehaviorSummary = "Deadly lunar sharpshooter commanding Floor 3 with armor-piercing laser arrows.",
+            tacticalNotes = "Accuracy Down breaks her lethal crit rhythm while Armor Break cuts down her chassis.",
+            color = Color(0xFFEC4899),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "prince_gasket",
+            displayName = "Prince Gasket",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.MAJOR_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.INFILTRATOR),
+            baseResistances = resMap(burn = ResistanceCategory.HIGH, stun = ResistanceCategory.HIGH, armorBreak = ResistanceCategory.LOW, atkDown = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ARMOR_BREAK, StatusEffectType.WEAKEN),
+            abilities = listOf(abilArmorBreak, abilCombatLockdown),
+            attackPatterns = listOf("Arena Duelist Glaive", "Sovereign Counterstance"),
+            specialMechanics = listOf("Warlord Duelist: Demands heavy Armor Break to breach his royal alloy."),
+            observedBehaviorSummary = "King Mondo's eldest heir guarding Floor 4 with relentless glaive strikes.",
+            tacticalNotes = "Strip his heavy vanguard armor first and blunt his counter-strikes with Attack Down.",
+            color = Color(0xFF8B5CF6),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "queen_machina",
+            displayName = "Queen Machina",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.MAJOR_ELITE,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.CONDUIT),
+            baseResistances = resMap(sleep = ResistanceCategory.VERY_HIGH, energyDisrupt = ResistanceCategory.LOW, burn = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.BURN),
+            abilities = listOf(abilGridSuppression, abilSquadRally),
+            attackPatterns = listOf("Empress Fan Matrix", "Sovereign Lunar Decree"),
+            specialMechanics = listOf("Floor 5 Matriarch: Reinforces royal escorts and suppresses Ultimate gauges."),
+            observedBehaviorSummary = "Regal Machine Empire strategist holding the inner sanctum before King Mondo's throne.",
+            tacticalNotes = "Interrupt her Grid Suppression cycle with sustained Energy Disruption and Burn.",
+            color = Color(0xFFE11D48),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "king_mondo",
+            displayName = "King Mondo",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.ENGINEER),
+            baseResistances = resMap(poison = ResistanceCategory.VERY_HIGH, stun = ResistanceCategory.HIGH, sleep = ResistanceCategory.HIGH, armorBreak = ResistanceCategory.LOW, energyDisrupt = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ARMOR_BREAK, StatusEffectType.ENERGY_DISRUPTION),
+            abilities = listOf(abilArmorBreak, abilEnergyDrain, abilGridSuppression),
+            attackPatterns = listOf("Sword of Damocles Cleave", "Imperial Gearquake", "Lunar Crown Overload"),
+            specialMechanics = listOf("Throne Core Phase Shift", "Recurring Boss Adaptation"),
+            observedBehaviorSummary = "Ruler of the Machine Empire commanding the Moon Base Vault with the Sword of Damocles.",
+            tacticalNotes = "Pair Armor Break with Energy Disruption and reserve Machine-forged passives for Floor 6.",
+            isRecurringBoss = true,
+            color = MorphinGold,
+        ),
+        EnemyCodexProfile(
+            enemyKey = "giant_king_mondo",
+            displayName = "Giant King Mondo",
+            faction = EnemyFaction.MACHINE_EMPIRE,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+            baseResistances = resMap(poison = ResistanceCategory.VERY_HIGH, stun = ResistanceCategory.VERY_HIGH, armorBreak = ResistanceCategory.LOW, energyDisrupt = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ARMOR_BREAK, StatusEffectType.ENERGY_DISRUPTION),
+            abilities = listOf(abilArmorBreak, abilCoordinatedBarrage, abilGridSuppression),
+            attackPatterns = listOf("Colossal Sword of Damocles", "Moon-Shatter Stomp", "Super Zeo Clash"),
+            specialMechanics = listOf("Zord-Scale Emperor: Built to test the Super Zeo Megazord."),
+            observedBehaviorSummary = "Overclocked colossal form of King Mondo challenging Megazord squads above the Moon Base.",
+            tacticalNotes = "Unleash Super Zeo Megazord finishers after disrupting his chest reactor.",
+            isRecurringBoss = true,
+            color = Color(0xFFB45309),
+        ),
+
+        // === MORPHIN GRID ANOMALIES (Zord Missions / Events / Earth Prime / Battle Towers) ===
+        EnemyCodexProfile(
+            enemyKey = "dread_general_vexor",
+            displayName = "Dread General Vexor",
+            faction = EnemyFaction.GRID_ANOMALIES,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.VANGUARD, CombatArchetype.CONDUIT),
+            baseResistances = resMap(stun = ResistanceCategory.HIGH, sleep = ResistanceCategory.HIGH, armorBreak = ResistanceCategory.LOW, energyDisrupt = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ARMOR_BREAK, StatusEffectType.ENERGY_DISRUPTION),
+            abilities = listOf(abilArmorBreak, abilMorphDisruption, abilCoordinatedBarrage),
+            attackPatterns = listOf("Rift Cleaver Assault", "Prime Nexus Rupture", "Sovereign Command Strike"),
+            specialMechanics = listOf("Earth Prime Vanguard Boss: Escalates force across Act I encounters."),
+            observedBehaviorSummary = "Dimensional warlord spearheading the Earth Prime invasion across Act I.",
+            tacticalNotes = "Crack his Vanguard plating early and cleanse Morph Disruption before burst phases.",
+            isRecurringBoss = true,
+            color = Color(0xFFDC2626),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "archon_malakor",
+            displayName = "Archon Malakor",
+            faction = EnemyFaction.GRID_ANOMALIES,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.CONDUIT, CombatArchetype.INFILTRATOR),
+            baseResistances = resMap(poison = ResistanceCategory.HIGH, stun = ResistanceCategory.VERY_HIGH, energyDisrupt = ResistanceCategory.LOW, atkDown = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.WEAKEN),
+            abilities = listOf(abilGridSuppression, abilCorruption, abilCombatLockdown),
+            attackPatterns = listOf("Void Singularity Lance", "Act II Eclipse Decree", "Grid Inversion Pulse"),
+            specialMechanics = listOf("Act II Sovereign: Chains Corruption with Grid Suppression on Prime squads."),
+            observedBehaviorSummary = "Mastermind behind Earth Prime Act II's cosmic rift storm.",
+            tacticalNotes = "Keep Attack Down and Energy Disruption active to break his eclipse rotation.",
+            isRecurringBoss = true,
+            color = ShadowViolet,
+        ),
+        EnemyCodexProfile(
+            enemyKey = "trakeena_sovereign",
+            displayName = "Trakeena & Stingwinger Swarm",
+            faction = EnemyFaction.GRID_ANOMALIES,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.MARKSMAN),
+            baseResistances = resMap(poison = ResistanceCategory.VERY_HIGH, burn = ResistanceCategory.LOW, accDown = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.BURN, StatusEffectType.ACCURACY_DOWN),
+            abilities = listOf(abilVenomLash, abilCoordinatedBarrage),
+            attackPatterns = listOf("Scorpion Stinger Flurry", "Villamax Vanguard March", "Stingwinger Barrage"),
+            specialMechanics = listOf("Tower 4 Apex: Leads Villamax & Stingwingers atop the Stratoforce Tower."),
+            observedBehaviorSummary = "Insectoid empress commanding Battle Tower 4 alongside Villamax and Stingwinger Sentinels.",
+            tacticalNotes = "Burn cuts through her carapace while Accuracy Down blunts Stingwinger ambushes.",
+            isRecurringBoss = true,
+            color = Color(0xFF10B981),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "dai_shi_general",
+            displayName = "Dai Shi Phantom General",
+            faction = EnemyFaction.GRID_ANOMALIES,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.INFILTRATOR, CombatArchetype.VANGUARD),
+            baseResistances = resMap(sleep = ResistanceCategory.HIGH, stun = ResistanceCategory.LOW, atkDown = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.STUN, StatusEffectType.WEAKEN),
+            abilities = listOf(abilArmorBreak, abilCombatLockdown),
+            attackPatterns = listOf("Phantom Beast Roar", "Camille Venom Strike", "Rinshi Swarm Ambush"),
+            specialMechanics = listOf("Jungle Tower Warden: Pairs fast Phantom combos with Rinshi & Camille flanks."),
+            observedBehaviorSummary = "Phantom lion warlord guarding elite Battle Tower and Jungle Fury challenge tiers.",
+            tacticalNotes = "Stun breaks his multi-strike cadence while Attack Down shields squishy supports.",
+            isRecurringBoss = true,
+            color = Color(0xFF7C3AED),
+        ),
+        EnemyCodexProfile(
+            enemyKey = "master_vile",
+            displayName = "Master Vile",
+            faction = EnemyFaction.GRID_ANOMALIES,
+            visualTier = EnemyVisualTier.BOSS,
+            archetypeProfile = ArchetypeProfile(CombatArchetype.CONDUIT),
+            baseResistances = resMap(poison = ResistanceCategory.HIGH, stun = ResistanceCategory.HIGH, energyDisrupt = ResistanceCategory.LOW, burn = ResistanceCategory.LOW),
+            hiddenWeaknesses = listOf(StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.BURN),
+            abilities = listOf(abilMorphDisruption, abilEnergyDrain),
+            attackPatterns = listOf("Orb of Doom Hex", "Skeletal Staff Surge"),
+            specialMechanics = listOf("White Falcon Ritualist: Drains Morphin energy across multi-turn sieges."),
+            observedBehaviorSummary = "Ancient dark sorcerer encountered in White Falconzord and Lunar Fortress raids.",
+            tacticalNotes = "Disrupt his dark Orb channeling early with Energy Disruption and Burn.",
+            color = Color(0xFF6D28D9),
+        ),
         EnemyCodexProfile(
             enemyKey = "cyclopsis",
             displayName = "Cyclopsis Dreadnought",
@@ -1113,7 +1332,7 @@ object CombatCodexCatalog {
 
     /**
      * Maps any concrete enemy instance ID + display name from Campaign, Events, Towers,
-     * or Raids to its canonical Combat Codex profile key.
+     * Machine Moon Base, Earth Prime, or Raids to its canonical Combat Codex profile key.
      */
     fun normalizeCodexKey(enemyId: String, enemyName: String): String {
         val id = enemyId.lowercase()
@@ -1121,6 +1340,15 @@ object CombatCodexCatalog {
         return when {
             id.contains("giant_goldar") || name.contains("giant goldar") -> "giant_goldar_titan"
             id.contains("goldar") || name.contains("goldar") -> "goldar"
+            id.contains("giant_king_mondo") || name.contains("giant king mondo") -> "giant_king_mondo"
+            id.contains("king_mondo") || id.contains("mondo") || name.contains("king mondo") -> "king_mondo"
+            id.contains("machina") || name.contains("machina") -> "queen_machina"
+            id.contains("gasket") || name.contains("gasket") -> "prince_gasket"
+            id.contains("archerina") || name.contains("archerina") -> "princess_archerina"
+            id.contains("sprocket") || name.contains("sprocket") -> "prince_sprocket"
+            id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus") -> "klank_orbus"
+            id.contains("shock_overseer") || name.contains("shock overseer") -> "shock_overseer"
+            id.contains("cog") || name.contains("cog ") || name.endsWith(" cog") -> "machine_cog"
             id.contains("zputty_cpt") || name.contains("z-putty captain") -> "zputty_captain"
             id.contains("zputty") || name.contains("z-putty") -> "zputty_patroller"
             id.contains("putty") || name.contains("putty") -> "putty_patroller"
@@ -1146,6 +1374,13 @@ object CombatCodexCatalog {
             id.contains("drakkon_titan") || id.contains("grid_colossus") || name.contains("colossus") -> "grid_colossus"
             id.contains("drakkon") || name.contains("drakkon") -> "lord_drakkon"
             id.contains("sentry") || name.contains("sentry") || id.contains("drakkon_guard") -> "ranger_sentry"
+            id.contains("malakor") || name.contains("malakor") -> "archon_malakor"
+            id.contains("vexor") || id.contains("ep_major_foe") || name.contains("vexor") -> "dread_general_vexor"
+            id.contains("trakeena") || id.contains("villamax") || id.contains("stingwinger") ||
+                name.contains("trakeena") || name.contains("villamax") || name.contains("stingwinger") -> "trakeena_sovereign"
+            id.contains("dai_shi") || id.contains("daishi") || id.contains("camille") || id.contains("rinshi") ||
+                name.contains("dai shi") || name.contains("camille") || name.contains("rinshi") -> "dai_shi_general"
+            id.contains("vile") || id.contains("rito") || name.contains("master vile") || name.contains("rito") -> "master_vile"
             id.contains("cyclopsis") || name.contains("cyclopsis") -> "cyclopsis"
             else -> "grid_anomaly_guardian"
         }
