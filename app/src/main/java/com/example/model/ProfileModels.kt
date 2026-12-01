@@ -126,6 +126,7 @@ data class ProfileStatsSnapshot(
     val hasWindTrio: Boolean = false,
     val hasThunderBrothers: Boolean = false,
     val masterLevels: Map<String, Long> = emptyMap(),
+    val completedMasterIds: Set<String> = emptySet(),
     val completedExpeditions: Long = 0L,
     val hasTurboRanger: Boolean = false,
     val machineBossesCleared: Int = 0,
@@ -289,6 +290,7 @@ object ProfileCatalog {
             accentColor = DragonEmerald,
             isUnlocked = {
                 "title_disciple_qi" in it.unlockedCosmeticIds ||
+                    MasterId.MASTER_KAKU.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.MASTER_KAKU.id] ?: 0L) >= 20L
             },
         ),
@@ -299,6 +301,7 @@ object ProfileCatalog {
             accentColor = CyberCyan,
             isUnlocked = {
                 "title_eltar_initiate" in it.unlockedCosmeticIds ||
+                    MasterId.ZORDON.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.ZORDON.id] ?: it.masterLevels["zordon"] ?: 0L) >= 20L
             },
         ),
@@ -309,6 +312,7 @@ object ProfileCatalog {
             accentColor = MorphinGold,
             isUnlocked = {
                 "title_earth_defender" in it.unlockedCosmeticIds ||
+                    MasterId.GOSEI.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.GOSEI.id] ?: it.masterLevels["gosei"] ?: 0L) >= 20L
             },
         ),
@@ -319,6 +323,7 @@ object ProfileCatalog {
             accentColor = Color(0xFF10B981),
             isUnlocked = {
                 "title_animarium_guardian" in it.unlockedCosmeticIds ||
+                    MasterId.PRINCESS_SHAYLA.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.PRINCESS_SHAYLA.id] ?: it.masterLevels["princess_shayla"] ?: 0L) >= 20L
             },
         ),
@@ -329,6 +334,7 @@ object ProfileCatalog {
             accentColor = RangerCrimson,
             isUnlocked = {
                 "title_lightspeed_specialist" in it.unlockedCosmeticIds ||
+                    MasterId.CAPTAIN_MITCHELL.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: it.masterLevels["captain_mitchell"] ?: 0L) >= 20L
             },
         ),
@@ -339,7 +345,69 @@ object ProfileCatalog {
             accentColor = ShadowViolet,
             isUnlocked = {
                 "title_inquiris_seeker" in it.unlockedCosmeticIds ||
+                    MasterId.DIMITRIA.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.DIMITRIA.id] ?: it.masterLevels["dimitria"] ?: 0L) >= 20L
+            },
+        ),
+        // ── TERRA VENTURE MASTERS SANCTUARY 100% LEGACY CAPSTONE TITLES ──
+        ProfileTitleDef(
+            id = "legacy_master_kaku",
+            label = "Grandmaster of the Morphin Turtle",
+            unlockHint = "Achieve 100% Completion with Master Kaku in Terra Venture Sanctuary",
+            accentColor = DragonEmerald,
+            isUnlocked = {
+                "legacy_master_kaku" in it.unlockedCosmeticIds ||
+                    MasterId.MASTER_KAKU.id in it.completedMasterIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "legacy_zordon",
+            label = "Eltar Morphin Sovereign",
+            unlockHint = "Achieve 100% Completion with Master Zordon in Terra Venture Sanctuary",
+            accentColor = CyberCyan,
+            isUnlocked = {
+                "legacy_zordon" in it.unlockedCosmeticIds ||
+                    MasterId.ZORDON.id in it.completedMasterIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "legacy_gosei",
+            label = "Earth Guardian Sovereign",
+            unlockHint = "Achieve 100% Completion with Master Gosei in Terra Venture Sanctuary",
+            accentColor = MorphinGold,
+            isUnlocked = {
+                "legacy_gosei" in it.unlockedCosmeticIds ||
+                    MasterId.GOSEI.id in it.completedMasterIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "legacy_shayla",
+            label = "Animarium Wild Sovereign",
+            unlockHint = "Achieve 100% Completion with Princess Shayla in Terra Venture Sanctuary",
+            accentColor = Color(0xFF10B981),
+            isUnlocked = {
+                "legacy_shayla" in it.unlockedCosmeticIds ||
+                    MasterId.PRINCESS_SHAYLA.id in it.completedMasterIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "legacy_mitchell",
+            label = "Mariner Bay Rescue Commander",
+            unlockHint = "Achieve 100% Completion with Captain Mitchell in Terra Venture Sanctuary",
+            accentColor = RangerCrimson,
+            isUnlocked = {
+                "legacy_mitchell" in it.unlockedCosmeticIds ||
+                    MasterId.CAPTAIN_MITCHELL.id in it.completedMasterIds
+            },
+        ),
+        ProfileTitleDef(
+            id = "legacy_dimitria",
+            label = "Oracle of Inquiris Sovereign",
+            unlockHint = "Achieve 100% Completion with Dimitria in Terra Venture Sanctuary",
+            accentColor = ShadowViolet,
+            isUnlocked = {
+                "legacy_dimitria" in it.unlockedCosmeticIds ||
+                    MasterId.DIMITRIA.id in it.completedMasterIds
             },
         ),
         // ── MACHINE MOON BASE, EARTH PRIME, TOWERS & COLOR PASSES TITLES ──
@@ -910,6 +978,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.LOTUS_SEAL,
             isUnlocked = {
                 "insignia_kaku_lotus" in it.unlockedCosmeticIds ||
+                    MasterId.MASTER_KAKU.id in it.completedMasterIds ||
                     (it.masterLevels["master_kaku"] ?: 0L) >= 60L
             },
         ),
@@ -925,6 +994,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ELTAR_TUBE,
             isUnlocked = {
                 "insignia_zordon" in it.unlockedCosmeticIds ||
+                    MasterId.ZORDON.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.ZORDON.id] ?: it.masterLevels["zordon"] ?: 0L) >= 60L
             },
         ),
@@ -940,6 +1010,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.GUARDIAN_TOTEM,
             isUnlocked = {
                 "insignia_gosei" in it.unlockedCosmeticIds ||
+                    MasterId.GOSEI.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.GOSEI.id] ?: it.masterLevels["gosei"] ?: 0L) >= 60L
             },
         ),
@@ -955,6 +1026,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ANIMARIUM_CREST,
             isUnlocked = {
                 "insignia_shayla" in it.unlockedCosmeticIds ||
+                    MasterId.PRINCESS_SHAYLA.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.PRINCESS_SHAYLA.id] ?: it.masterLevels["princess_shayla"] ?: 0L) >= 60L
             },
         ),
@@ -970,6 +1042,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.LIGHTS_SIREN,
             isUnlocked = {
                 "insignia_mitchell" in it.unlockedCosmeticIds ||
+                    MasterId.CAPTAIN_MITCHELL.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: it.masterLevels["captain_mitchell"] ?: 0L) >= 60L
             },
         ),
@@ -985,6 +1058,7 @@ object ProfileCatalog {
             emblemStyle = InsigniaEmblemStyle.ORACLE_PRISM,
             isUnlocked = {
                 "insignia_dimitria" in it.unlockedCosmeticIds ||
+                    MasterId.DIMITRIA.id in it.completedMasterIds ||
                     (it.masterLevels[MasterId.DIMITRIA.id] ?: it.masterLevels["dimitria"] ?: 0L) >= 60L
             },
         ),
@@ -1143,8 +1217,21 @@ object ProfileCatalog {
         val hasAct2Complete = EarthPrimeCampaignCatalog.ACT_2_ID in profile.completedCampaignActs
         val galaxyTowerHighestFloor = BattleTowerCatalog.snapshotFor(profile, BattleTowerId.GALAXY_STRATOFORCE).highestFloor
         val unlockedSuitFormsCount = profile.unlockedSuitIds.distinct().size
-        val completedMastersCount = profile.completedMasterIds.distinct().size
-        val maxMasterLevel = profile.masterLevels.values.maxOrNull()?.toInt() ?: 0
+        val effectiveCompletedMasterIds = TerraVentureCatalog.masters
+            .filter { TerraVentureCatalog.isMasterCompleted(it, profile) }
+            .map { it.id }
+            .toSet()
+        val effectiveMasterLevels = profile.masterLevels.toMutableMap().apply {
+            TerraVentureCatalog.masters.forEach { master ->
+                val effective = TerraVentureCatalog.effectiveMasterLevel(master, profile).toLong()
+                val existing = this[master.id] ?: 0L
+                if (effective > existing) {
+                    this[master.id] = effective
+                }
+            }
+        }
+        val completedMastersCount = effectiveCompletedMasterIds.size
+        val maxMasterLevel = effectiveMasterLevels.values.maxOrNull()?.toInt() ?: 0
         val maxColorPassRank = SeasonPassTrackId.entries
             .filter { it.systemKind == PassSystemKind.SEASON_PASS && it.gemColor != null }
             .maxOfOrNull { track ->
@@ -1177,7 +1264,8 @@ object ProfileCatalog {
             unlockedCosmeticIds = profile.unlockedCosmeticIds.toSet(),
             hasWindTrio = hasWindTrio,
             hasThunderBrothers = hasThunderBrothers,
-            masterLevels = profile.masterLevels,
+            masterLevels = effectiveMasterLevels,
+            completedMasterIds = effectiveCompletedMasterIds,
             completedExpeditions = completedExpeditions,
             hasTurboRanger = hasTurboRanger,
             machineBossesCleared = machineBossesCleared,

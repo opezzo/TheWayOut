@@ -739,7 +739,7 @@ private fun RangerProgressionAndStatsCard(
                 }
             } else if (!unlocked && com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(def.id) != null) {
                 val masterSource = com.example.model.TerraVentureCatalog.exclusiveMasterSourceForRanger(def.id)!!
-                val currentMasterLevel = (profile.masterLevels[masterSource.master.id] ?: 0L).toInt()
+                val currentMasterLevel = com.example.model.TerraVentureCatalog.effectiveMasterLevel(masterSource.master, profile)
                 Surface(
                     color = MorphinGold.copy(alpha = 0.12f),
                     border = BorderStroke(1.2.dp, MorphinGold),

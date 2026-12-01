@@ -379,7 +379,7 @@ internal fun ZordUpgradesDialog(
                             fontWeight = FontWeight.SemiBold,
                         )
                     } else if (masterZordSource != null) {
-                        val curLvl = (data.profile.masterLevels[masterZordSource.master.id] ?: 0L).toInt()
+                        val curLvl = com.example.model.TerraVentureCatalog.effectiveMasterLevel(masterZordSource.master, data.profile)
                         Text(
                             text = "${selectedDef.name} unlocks exclusively from ${masterZordSource.master.masterName} at Master Level ${masterZordSource.reward.requiredLevel} in Terra Venture (${masterZordSource.master.environmentName}) — Current Level: $curLvl/${masterZordSource.reward.requiredLevel}.",
                             style = MaterialTheme.typography.bodySmall,

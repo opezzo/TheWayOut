@@ -1843,24 +1843,39 @@ class OfflineGameRepository(
         profile: PlayerProfile,
         masterId: String,
     ): Result<String> = mutateSnapshot { snap ->
-        val currentMaster = snap.profile.activeMasterId
-        val completed = snap.profile.completedMasterIds.contains(currentMaster)
-        if (currentMaster.isNotBlank() && currentMaster != masterId && !completed) {
+        val domainProfile = snap.profile.toDomain()
+        val currentMasterObj = com.example.model.MasterId.fromIdOrNull(snap.profile.activeMasterId)
+        val completed = currentMasterObj == null ||
+            com.example.model.TerraVentureCatalog.isMasterCompleted(currentMasterObj, domainProfile)
+        val targetMaster = com.example.model.TerraVentureCatalog.getMaster(masterId)
+        val targetMasterId = targetMaster.id
+        if (currentMasterObj != null && currentMasterObj != targetMaster && !completed) {
             throw IllegalStateException("Complete 100% of your current Master's milestones before switching.")
         }
-        val committed = (snap.profile.committedMasterIds + masterId).distinct()
+        val committed = (snap.profile.committedMasterIds + targetMasterId).distinct()
         val currentLevels = snap.profile.masterLevels.toMutableMap()
-        if (!currentLevels.containsKey(masterId)) {
-            currentLevels[masterId] = 1L
+        val currentXp = snap.profile.masterXp.toMutableMap()
+        var updatedCompletedIds = snap.profile.completedMasterIds
+        if (currentMasterObj != null && completed) {
+            updatedCompletedIds = (updatedCompletedIds + currentMasterObj.id).distinct()
+            if ((currentLevels[currentMasterObj.id] ?: 0L) < com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()) {
+                currentLevels[currentMasterObj.id] = com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()
+                currentXp[currentMasterObj.id] = 0L
+            }
         }
-        val master = com.example.model.TerraVentureCatalog.getMaster(masterId)
+        if (!currentLevels.containsKey(targetMasterId)) {
+            val targetEffective = com.example.model.TerraVentureCatalog.effectiveMasterLevel(targetMaster, domainProfile)
+            currentLevels[targetMasterId] = targetEffective.coerceAtLeast(1).toLong()
+        }
         snap.copy(
             profile = snap.profile.copy(
-                activeMasterId = masterId,
+                activeMasterId = targetMasterId,
                 committedMasterIds = committed,
+                completedMasterIds = updatedCompletedIds,
                 masterLevels = currentLevels,
+                masterXp = currentXp,
             ),
-        ) to "Committed to ${master.masterName}."
+        ) to "Committed to ${targetMaster.masterName}."
     }
 
     override suspend fun completeMasterChallenge(
@@ -1868,10 +1883,12 @@ class OfflineGameRepository(
         masterId: String,
         challengeId: String,
     ): Result<String> = mutateSnapshot { snap ->
-        if (snap.profile.activeMasterId != masterId) {
+        val masterObj = com.example.model.MasterId.fromIdOrNull(masterId)
+            ?: throw IllegalArgumentException("Unknown Master.")
+        if (!masterObj.matchesId(snap.profile.activeMasterId)) {
             throw IllegalStateException("Commit to this Master to complete their challenges.")
         }
-        val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
+        val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId == masterObj }
             ?: throw IllegalArgumentException("Challenge not found.")
         if (com.example.model.TerraVentureCatalog.isChallengeCompleted(challenge, snap.profile.completedMasterChallengeIds)) {
             throw IllegalStateException("${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle.")
@@ -1903,18 +1920,18 @@ class OfflineGameRepository(
         masterId: String,
         nodeId: String,
     ): Result<String> = mutateSnapshot { snap ->
-        if (snap.profile.activeMasterId != masterId) {
-            throw IllegalStateException("Only your currently committed Master's Focus Tree can be active.")
-        }
         val master = com.example.model.MasterId.fromIdOrNull(masterId)
             ?: throw IllegalArgumentException("Unknown Master.")
+        if (!master.matchesId(snap.profile.activeMasterId)) {
+            throw IllegalStateException("Only your currently committed Master's Focus Tree can be active.")
+        }
         val node = com.example.model.TerraVentureCatalog.findFocusNode(master, nodeId)
             ?: throw IllegalArgumentException("Focus node not found.")
-        val currentLvl = (snap.profile.masterLevels[masterId] ?: 1L).toInt()
+        val currentLvl = com.example.model.TerraVentureCatalog.effectiveMasterLevel(master, snap.profile.toDomain())
         if (currentLvl < node.requiredLevel) {
             throw IllegalStateException("Reach ${master.masterName} Level ${node.requiredLevel} to unlock ${node.title}.")
         }
-        val newNodes = snap.profile.activeMasterFocusNodes.toMutableMap().apply { put(masterId, nodeId) }
+        val newNodes = snap.profile.activeMasterFocusNodes.toMutableMap().apply { put(master.id, nodeId) }
         snap.copy(
             profile = snap.profile.copy(activeMasterFocusNodes = newNodes),
         ) to "${node.title} Focus Passive active!"
@@ -1925,16 +1942,20 @@ class OfflineGameRepository(
         masterId: String,
         rewardId: String,
     ): Result<String> = mutateSnapshot { snap ->
+        val domainProfile = snap.profile.toDomain()
         val masterObj = com.example.model.MasterId.fromId(masterId)
+        val canonicalMasterId = masterObj.id
         val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[masterObj].orEmpty()
         val reward = rewards.find { it.id == rewardId }
             ?: throw IllegalArgumentException("Reward not found.")
-        val lvl = (snap.profile.masterLevels[masterId] ?: 0L).toInt()
-        if (reward.isLegacy) {
-            val isComplete = snap.profile.completedMasterIds.contains(masterId)
-            if (!isComplete) throw IllegalStateException("Achieve 100% Master Completion to claim Legacy Capstone.")
-        } else if (lvl < reward.requiredLevel) {
-            throw IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward.")
+        val isComplete = com.example.model.TerraVentureCatalog.isMasterCompleted(masterObj, domainProfile)
+        val isUnlocked = com.example.model.TerraVentureCatalog.isRewardUnlocked(reward, domainProfile)
+        if (!isUnlocked) {
+            if (reward.isLegacy) {
+                throw IllegalStateException("Achieve 100% Master Completion to claim Legacy Capstone.")
+            } else {
+                throw IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward.")
+            }
         }
         val alreadyClaimed = snap.profile.claimedMasterRewardIds.contains(rewardId)
         val newClaimed = (snap.profile.claimedMasterRewardIds + rewardId).distinct()
@@ -1942,10 +1963,20 @@ class OfflineGameRepository(
         var updatedRangers = snap.rangers
         var updatedZords = snap.zords
         var updatedCosmetics = snap.profile.unlockedCosmeticIds
+        val updatedLevels = snap.profile.masterLevels.toMutableMap()
+        val updatedXp = snap.profile.masterXp.toMutableMap()
+        var updatedCompletedIds = snap.profile.completedMasterIds
+        if (isComplete) {
+            updatedCompletedIds = (updatedCompletedIds + canonicalMasterId).distinct()
+            if ((updatedLevels[canonicalMasterId] ?: 0L) < com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()) {
+                updatedLevels[canonicalMasterId] = com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()
+                updatedXp[canonicalMasterId] = 0L
+            }
+        }
         val weaponRewardIds = rewards.filter { it.category == com.example.model.MasterRewardCategory.WEAPON }.map { it.id }.toSet()
         val hasWeaponBlueprint = weaponRewardIds.any { it in newClaimed }
 
-        if (reward.isExclusiveRanger && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+        if (reward.isExclusiveRanger && GameCatalog.getRanger(reward.targetId) != null) {
             val rangerId = reward.targetId
             val minWeaponRank = if (hasWeaponBlueprint) 2L else 1L
             updatedRangers = snap.rangers.map { r ->
@@ -1968,7 +1999,7 @@ class OfflineGameRepository(
                 )
             }
         }
-        if (reward.isExclusiveZord && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveZordIds) {
+        if (reward.isExclusiveZord && GameCatalog.getZord(reward.targetId) != null) {
             val zordId = reward.targetId
             updatedZords = snap.zords.map { z ->
                 if (z.zordId == zordId) z.copy(unlocked = true, shards = maxOf(z.shards, 25L)) else z
@@ -1981,11 +2012,13 @@ class OfflineGameRepository(
             updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
             if (!alreadyClaimed) {
                 val pairedRangerId = masterObj.proposedRangerId
-                updatedRangers = updatedRangers.map { r ->
-                    if (r.rangerId == pairedRangerId && r.unlocked) {
-                        r.copy(weaponRank = (r.weaponRank + 1L).coerceAtMost(10L))
-                    } else {
-                        r
+                if (GameCatalog.getRanger(pairedRangerId) != null) {
+                    updatedRangers = updatedRangers.map { r ->
+                        if (r.rangerId == pairedRangerId && r.unlocked) {
+                            r.copy(weaponRank = (r.weaponRank + 1L).coerceAtMost(10L))
+                        } else {
+                            r
+                        }
                     }
                 }
             }
@@ -2001,6 +2034,9 @@ class OfflineGameRepository(
             profile = snap.profile.copy(
                 claimedMasterRewardIds = newClaimed,
                 unlockedCosmeticIds = updatedCosmetics,
+                completedMasterIds = updatedCompletedIds,
+                masterLevels = updatedLevels,
+                masterXp = updatedXp,
             ),
             rangers = updatedRangers,
             zords = updatedZords,

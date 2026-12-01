@@ -455,4 +455,161 @@ class TerraVentureRulesUnitTest {
             }
         }
     }
+
+    private fun patchOfflineProfileJson(
+        storage: com.example.data.InMemoryOfflineStorage,
+        patch: Map<String, kotlinx.serialization.json.JsonElement>,
+    ) {
+        val raw = storage.readStateJson()!!
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(raw) as kotlinx.serialization.json.JsonObject
+        val profileObj = root["profile"] as kotlinx.serialization.json.JsonObject
+        val nextProfile = kotlinx.serialization.json.JsonObject(profileObj + patch)
+        val nextRoot = kotlinx.serialization.json.JsonObject(root + ("profile" to nextProfile))
+        storage.writeStateJson(nextRoot.toString())
+    }
+
+    @Test
+    fun legacyCompletedMentorPathUnlocksAllRewardsMilestonesFocusAndProfileCosmetics() = kotlinx.coroutines.test.runTest {
+        val storage = com.example.data.InMemoryOfflineStorage()
+        val seedRepo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(seedRepo.ensurePlayerInitialized().isSuccess)
+
+        // Simulate a legacy save that completed Master Kaku when MAX_MASTER_LEVEL was 10
+        patchOfflineProfileJson(
+            storage,
+            mapOf(
+                "activeMasterId" to kotlinx.serialization.json.JsonPrimitive(MasterId.MASTER_KAKU.id),
+                "committedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.MASTER_KAKU.id)),
+                ),
+                "completedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.MASTER_KAKU.id)),
+                ),
+                "masterLevels" to kotlinx.serialization.json.JsonObject(
+                    mapOf(MasterId.MASTER_KAKU.id to kotlinx.serialization.json.JsonPrimitive(10L)),
+                ),
+            ),
+        )
+
+        val repo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        var profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        // Snapshot and effective level must normalize to 100 so no rewards/milestones/focus nodes stay locked
+        val kakuSnap = TerraVentureCatalog.computeSnapshot(MasterId.MASTER_KAKU, profile)
+        assertTrue(kakuSnap.is100PercentComplete)
+        assertEquals(TerraVentureCatalog.MAX_MASTER_LEVEL, kakuSnap.currentLevel)
+        assertTrue(kakuSnap.isMaxLevel)
+
+        // Tier 4 Focus node (requires Lv.80) must be selectable
+        assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n4").isSuccess)
+
+        // Every single Master Kaku reward (Lv.20, 40, 60, 80, 100, and 100% Legacy Capstone) must be unlocked & claimable
+        val kakuRewards = TerraVentureCatalog.rewardsByMaster[MasterId.MASTER_KAKU].orEmpty()
+        assertEquals(6, kakuRewards.size)
+        kakuRewards.forEach { reward ->
+            assertTrue("Reward ${reward.id} must be unlocked for completed mentor", TerraVentureCatalog.isRewardUnlocked(reward, profile))
+            val res = repo.claimMasterReward(profile, MasterId.MASTER_KAKU.id, reward.id)
+            assertTrue("Claiming ${reward.id} failed: ${res.exceptionOrNull()?.message}", res.isSuccess)
+            profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        }
+
+        // Persisted level self-healed to 100, and exclusive Zord & Ranger unlocked
+        assertEquals(100L, profile.masterLevels[MasterId.MASTER_KAKU.id])
+        val rangers = repo.observeOwnedRangers(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
+        val zords = repo.observeOwnedZords(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
+        assertTrue("Turtle Ranger must be unlocked after claiming Lv.100 reward", rangers.any { it.rangerId == "ranger_turtle" && it.unlocked })
+        assertTrue("Tor the Shuttle Zord must be unlocked after claiming Lv.80 reward", zords.any { it.zordId == "zord_tor_shuttle" && it.unlocked })
+
+        // Profile titles, insignias, Sanctuary plate, and 100% Legacy Capstone title must all be unlocked
+        val stats = com.example.model.ProfileCatalog.computeStats(profile, rangers, zords)
+        val unlockedTitleIds = com.example.model.ProfileCatalog.unlockedTitles(stats).map { it.id }.toSet()
+        val unlockedInsigniaIds = com.example.model.ProfileCatalog.unlockedInsignias(stats).map { it.id }.toSet()
+        val unlockedPlateIds = com.example.model.ProfileCatalog.unlockedPlates(stats).map { it.id }.toSet()
+        assertTrue("title_disciple_qi" in unlockedTitleIds)
+        assertTrue("legacy_master_kaku" in unlockedTitleIds)
+        assertTrue("insignia_kaku_lotus" in unlockedInsigniaIds)
+        assertTrue("plate_sanctuary_masters" in unlockedPlateIds)
+    }
+
+    @Test
+    fun level100AllPermanentChallengesUnlocksLegacyCapstoneAndSwitchingWithoutExplicitCompletedId() = kotlinx.coroutines.test.runTest {
+        val storage = com.example.data.InMemoryOfflineStorage()
+        val seedRepo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(seedRepo.ensurePlayerInitialized().isSuccess)
+
+        val mitchellPermIds = TerraVentureCatalog.permanentChallengesFor(MasterId.CAPTAIN_MITCHELL).map { it.id }
+        patchOfflineProfileJson(
+            storage,
+            mapOf(
+                "activeMasterId" to kotlinx.serialization.json.JsonPrimitive(MasterId.CAPTAIN_MITCHELL.id),
+                "committedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.CAPTAIN_MITCHELL.id)),
+                ),
+                "completedMasterIds" to kotlinx.serialization.json.JsonArray(emptyList()),
+                "masterLevels" to kotlinx.serialization.json.JsonObject(
+                    mapOf(MasterId.CAPTAIN_MITCHELL.id to kotlinx.serialization.json.JsonPrimitive(100L)),
+                ),
+                "completedMasterChallengeIds" to kotlinx.serialization.json.JsonArray(
+                    mitchellPermIds.map { kotlinx.serialization.json.JsonPrimitive(it) },
+                ),
+            ),
+        )
+
+        val repo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        var profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        // Legacy Capstone claim must succeed and self-heal completedMasterIds
+        val claimRes = repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_legacy")
+        assertTrue("Legacy Capstone claim failed: ${claimRes.exceptionOrNull()?.message}", claimRes.isSuccess)
+        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(MasterId.CAPTAIN_MITCHELL.id in profile.completedMasterIds)
+
+        // Combat bonuses must include Captain Mitchell's permanent +3% Ranged DEF capstone
+        val bonuses = TerraVentureCatalog.evaluateCombatBonuses(profile)
+        assertTrue(bonuses.statModifiers.rangedDefensePct >= 0.03f)
+
+        // Switching to another Master must succeed
+        assertTrue(repo.commitMaster(profile, MasterId.ZORDON.id).isSuccess)
+    }
+
+    @Test
+    fun dimitriaCompletedPathUnlocksSolarStreakMegazordAndSolarisKnight() = kotlinx.coroutines.test.runTest {
+        val storage = com.example.data.InMemoryOfflineStorage()
+        val seedRepo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(seedRepo.ensurePlayerInitialized().isSuccess)
+
+        patchOfflineProfileJson(
+            storage,
+            mapOf(
+                "activeMasterId" to kotlinx.serialization.json.JsonPrimitive(MasterId.DIMITRIA.id),
+                "committedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.DIMITRIA.id)),
+                ),
+                "completedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.DIMITRIA.id)),
+                ),
+                "masterLevels" to kotlinx.serialization.json.JsonObject(
+                    mapOf(MasterId.DIMITRIA.id to kotlinx.serialization.json.JsonPrimitive(100L)),
+                ),
+            ),
+        )
+
+        val repo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        var profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        val lv8 = TerraVentureCatalog.rewardsByMaster[MasterId.DIMITRIA]!!.first { it.id == "dimitria_rew_lv8" }
+        assertEquals("zord_solaris_titan", lv8.targetId)
+
+        assertTrue(repo.claimMasterReward(profile, MasterId.DIMITRIA.id, "dimitria_rew_lv8").isSuccess)
+        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(repo.claimMasterReward(profile, MasterId.DIMITRIA.id, "dimitria_rew_lv10").isSuccess)
+
+        val rangers = repo.observeOwnedRangers(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
+        val zords = repo.observeOwnedZords(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
+        assertTrue("Solar Streak Megazord must be unlocked", zords.any { it.zordId == "zord_solaris_titan" && it.unlocked })
+        assertTrue("Solaris Knight must be unlocked", rangers.any { it.rangerId == "mystic_gold" && it.unlocked })
+    }
 }

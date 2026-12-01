@@ -1230,7 +1230,8 @@ private fun MasterProgressionRoomSection(
                     .filter {
                         it.category == MasterRewardCategory.WEAPON ||
                             it.isExclusiveZord ||
-                            it.isExclusiveRanger
+                            it.isExclusiveRanger ||
+                            it.isLegacy
                     }
             }
             Surface(
@@ -1268,7 +1269,11 @@ private fun MasterProgressionRoomSection(
 
                     masterRewards.forEach { rew ->
                         val isClaimed = profile.claimedMasterRewardIds.contains(rew.id)
-                        val isUnlocked = snapshot.currentLevel >= rew.requiredLevel
+                        val isUnlocked = if (rew.isLegacy) {
+                            snapshot.is100PercentComplete
+                        } else {
+                            snapshot.is100PercentComplete || snapshot.currentLevel >= rew.requiredLevel
+                        }
                         val canClaim = isUnlocked && !isClaimed
                         val rangerDef = if (rew.isExclusiveRanger) GameCatalog.getRanger(rew.targetId) else null
                         val zordDef = if (rew.isExclusiveZord) GameCatalog.getZord(rew.targetId) else null
@@ -1353,7 +1358,7 @@ private fun MasterProgressionRoomSection(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
-                                        text = "Master Lv.${rew.requiredLevel} • ${rew.description}",
+                                        text = if (rew.isLegacy) "100% Mastery • ${rew.description}" else "Master Lv.${rew.requiredLevel} • ${rew.description}",
                                         fontSize = 8.2.sp,
                                         color = TextSecondary,
                                         maxLines = 2,
@@ -1384,7 +1389,7 @@ private fun MasterProgressionRoomSection(
                                             .testTag("room_claim_rew_${rew.id}"),
                                     ) {
                                         Text(
-                                            text = if (canClaim) "CLAIM" else "LV.${rew.requiredLevel}",
+                                            text = if (canClaim) "CLAIM" else if (rew.isLegacy) "100%" else "LV.${rew.requiredLevel}",
                                             fontSize = 8.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                         )

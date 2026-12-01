@@ -535,8 +535,8 @@ private fun TerraVentureExteriorCouncilSection(
                     // Subtle orbital telemetry links connecting each Master module to the station core
                     stationAnchors.forEach { anchor ->
                         val pos = Offset(w * anchor.xFraction, h * anchor.yFraction)
-                        val isCommitted = profile.activeMasterId == anchor.master.id
-                        val isMastered = profile.completedMasterIds.contains(anchor.master.id)
+                        val isCommitted = anchor.master.matchesId(profile.activeMasterId)
+                        val isMastered = TerraVentureCatalog.isMasterCompleted(anchor.master, profile)
                         val lineColor = when {
                             isCommitted -> ArcadeNeonEmerald
                             isMastered -> ArcadeNeonGold
@@ -817,7 +817,11 @@ private fun MasterRewardShopSection(
         ) {
             items(rewards, key = { it.id }) { rew ->
                 val isClaimed = claimedIds.contains(rew.id)
-                val isUnlocked = if (rew.isLegacy) snapshot.is100PercentComplete else snapshot.currentLevel >= rew.requiredLevel
+                val isUnlocked = if (rew.isLegacy) {
+                    snapshot.is100PercentComplete
+                } else {
+                    snapshot.is100PercentComplete || snapshot.currentLevel >= rew.requiredLevel
+                }
                 val canClaim = isUnlocked && !isClaimed
 
                 Surface(
@@ -941,7 +945,7 @@ private fun MasterLegacySection(
     profile: PlayerProfile,
     onVisitMaster: (String) -> Unit,
 ) {
-    val completedCount = profile.completedMasterIds.size
+    val completedCount = TerraVentureCatalog.masters.count { TerraVentureCatalog.isMasterCompleted(it, profile) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -976,8 +980,8 @@ private fun MasterLegacySection(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(TerraVentureCatalog.masters, key = { it.id }) { m ->
-                val done = profile.completedMasterIds.contains(m.id)
-                val isActive = profile.activeMasterId == m.id
+                val done = TerraVentureCatalog.isMasterCompleted(m, profile)
+                val isActive = m.matchesId(profile.activeMasterId)
                 Surface(
                     onClick = { onVisitMaster(m.id) },
                     color = if (done) m.accentColor.copy(alpha = 0.16f) else SteelSurface,

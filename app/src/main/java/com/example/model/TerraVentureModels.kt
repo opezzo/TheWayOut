@@ -140,9 +140,22 @@ enum class MasterId(
     val roomGradientStart: Color get() = themeAccent.copy(alpha = 0.35f)
     val roomGradientEnd: Color get() = ObsidianVoid
 
+    fun matchesId(candidate: String): Boolean {
+        if (candidate.isBlank()) return false
+        if (candidate == id) return true
+        return when (this) {
+            ZORDON -> candidate == "zordon"
+            GOSEI -> candidate == "gosei"
+            PRINCESS_SHAYLA -> candidate == "princess_shayla" || candidate == "shayla"
+            MASTER_KAKU -> candidate == "kaku"
+            CAPTAIN_MITCHELL -> candidate == "captain_mitchell" || candidate == "mitchell"
+            DIMITRIA -> candidate == "dimitria"
+        }
+    }
+
     companion object {
-        fun fromId(id: String): MasterId = entries.firstOrNull { it.id == id } ?: ZORDON
-        fun fromIdOrNull(id: String): MasterId? = entries.firstOrNull { it.id == id }
+        fun fromId(id: String): MasterId = entries.firstOrNull { it.matchesId(id) } ?: ZORDON
+        fun fromIdOrNull(id: String): MasterId? = entries.firstOrNull { it.matchesId(id) }
     }
 }
 
@@ -390,11 +403,17 @@ object TerraVentureCatalog {
         xpDelta: Long,
         extraCompletedChallengeIds: List<String> = profile.completedMasterChallengeIds,
     ): MasterXpGainOutcome? {
-        val activeId = profile.activeMasterId
-        if (activeId.isBlank() || MasterId.fromIdOrNull(activeId) == null) return null
+        val activeMaster = MasterId.fromIdOrNull(profile.activeMasterId) ?: return null
+        val activeId = activeMaster.id
         if (xpDelta <= 0L && extraCompletedChallengeIds == profile.completedMasterChallengeIds) return null
 
-        val oldLvl = (profile.masterLevels[activeId] ?: 1L).toInt().coerceIn(1, MAX_MASTER_LEVEL)
+        val wasCompleted = profile.completedMasterIds.any { activeMaster.matchesId(it) }
+        val rawOldLvl = profile.masterLevels.entries
+            .filter { (k, _) -> activeMaster.matchesId(k) }
+            .maxOfOrNull { it.value }
+            ?.toInt()
+            ?: 1
+        val oldLvl = if (wasCompleted) MAX_MASTER_LEVEL else rawOldLvl.coerceIn(1, MAX_MASTER_LEVEL)
         val totalXpPool = if (oldLvl >= MAX_MASTER_LEVEL) 0L else (profile.masterXp[activeId] ?: 0L) + xpDelta.coerceAtLeast(0L)
         val levelsGained = (totalXpPool / XP_PER_LEVEL).toInt()
         val newLvl = (oldLvl + levelsGained).coerceAtMost(MAX_MASTER_LEVEL)
@@ -403,11 +422,13 @@ object TerraVentureCatalog {
         val newXpMap = profile.masterXp.toMutableMap().apply { put(activeId, remXp) }
         val newLvlMap = profile.masterLevels.toMutableMap().apply { put(activeId, newLvl.toLong()) }
         val permanentMasterChallenges = challenges.filter {
-            it.masterId.id == activeId && it.cadence == MasterChallengeCadence.PERMANENT
+            it.masterId == activeMaster && it.cadence == MasterChallengeCadence.PERMANENT
         }
-        val allDone = permanentMasterChallenges.isNotEmpty() &&
-            permanentMasterChallenges.all { it.id in extraCompletedChallengeIds } &&
-            newLvl >= MAX_MASTER_LEVEL
+        val allDone = wasCompleted || (
+            permanentMasterChallenges.isNotEmpty() &&
+                permanentMasterChallenges.all { it.id in extraCompletedChallengeIds } &&
+                newLvl >= MAX_MASTER_LEVEL
+            )
         val newCompleted = if (allDone) {
             (profile.completedMasterIds + activeId).distinct()
         } else {
@@ -421,7 +442,7 @@ object TerraVentureCatalog {
             newLevel = newLvl,
             remXp = remXp,
             leveledUp = newLvl > oldLvl,
-            completedNow = allDone && activeId !in profile.completedMasterIds,
+            completedNow = allDone && !wasCompleted,
             newLevelsMap = newLvlMap,
             newXpMap = newXpMap,
             newCompletedIds = newCompleted,
@@ -1434,11 +1455,62 @@ object TerraVentureCatalog {
             MasterRewardItemDef("dimitria_rew_lv2", MasterId.DIMITRIA, 20, "Title: Inquiris Seeker", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_inquiris_seeker"),
             MasterRewardItemDef("dimitria_rew_lv4", MasterId.DIMITRIA, 40, "Solar Streak Conductor Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_solar_conductor"),
             MasterRewardItemDef("dimitria_rew_lv6", MasterId.DIMITRIA, 60, "Crystalline Oracle Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_dimitria"),
-            MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 80, "Exclusive Zord: Solar Streak (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solar_streak"),
+            MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 80, "Exclusive Zord: Solar Streak (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solaris_titan"),
             MasterRewardItemDef("dimitria_rew_lv10", MasterId.DIMITRIA, 100, "Exclusive Ranger: Solaris Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "mystic_gold"),
             MasterRewardItemDef("dimitria_rew_legacy", MasterId.DIMITRIA, 100, "Dimitria 100% Oracle Legacy Capstone", "Permanent -2 Squad EP Cost & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_dimitria"),
         ),
     )
+
+    fun rawMasterLevel(masterId: MasterId, profile: PlayerProfile): Int {
+        val isCommitted = masterId.matchesId(profile.activeMasterId)
+        val hasStarted = isCommitted ||
+            profile.committedMasterIds.any { masterId.matchesId(it) } ||
+            profile.completedMasterIds.any { masterId.matchesId(it) } ||
+            profile.masterLevels.keys.any { masterId.matchesId(it) }
+        val storedLevel = profile.masterLevels.entries
+            .filter { (k, _) -> masterId.matchesId(k) }
+            .maxOfOrNull { it.value }
+        return (storedLevel ?: if (hasStarted) 1L else 0L)
+            .toInt()
+            .coerceIn(0, MAX_MASTER_LEVEL)
+    }
+
+    fun isMasterCompleted(
+        masterId: MasterId,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Boolean {
+        if (profile.completedMasterIds.any { masterId.matchesId(it) }) return true
+        val rawLvl = rawMasterLevel(masterId, profile)
+        if (rawLvl < MAX_MASTER_LEVEL) return false
+        val permanentChallenges = challengesFor(masterId, MasterChallengeCadence.PERMANENT)
+        if (permanentChallenges.isEmpty()) return false
+        return permanentChallenges.all {
+            isChallengeCompleted(it, profile.completedMasterChallengeIds, dayKey, weekKey)
+        }
+    }
+
+    fun effectiveMasterLevel(
+        masterId: MasterId,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Int {
+        if (isMasterCompleted(masterId, profile, dayKey, weekKey)) return MAX_MASTER_LEVEL
+        return rawMasterLevel(masterId, profile)
+    }
+
+    fun isRewardUnlocked(
+        reward: MasterRewardItemDef,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Boolean {
+        val completed = isMasterCompleted(reward.masterId, profile, dayKey, weekKey)
+        if (reward.isLegacy) return completed
+        return completed || effectiveMasterLevel(reward.masterId, profile, dayKey, weekKey) >= reward.requiredLevel
+    }
 
     fun evaluateCombatBonuses(profile: PlayerProfile): MasterCombatPassiveBonuses {
         var mods = AdditiveStatModifiers.ZERO
@@ -1452,24 +1524,25 @@ object TerraVentureCatalog {
         var roundRegen = 0f
 
         // 1. Permanent Legacy Capstones from 100% Completed Masters
-        profile.completedMasterIds.forEach { masterKey ->
-            when (MasterId.fromIdOrNull(masterKey)) {
-                MasterId.MASTER_KAKU -> {
-                    mods += AdditiveStatModifiers(defensePct = 0.03f, rangedDefensePct = 0.03f, specialDefensePct = 0.03f)
+        MasterId.entries.forEach { master ->
+            if (isMasterCompleted(master, profile)) {
+                when (master) {
+                    MasterId.MASTER_KAKU -> {
+                        mods += AdditiveStatModifiers(defensePct = 0.03f, rangedDefensePct = 0.03f, specialDefensePct = 0.03f)
+                    }
+                    MasterId.ZORDON -> comboDamage += 0.03f
+                    MasterId.GOSEI -> mods += AdditiveStatModifiers(defensePct = 0.03f)
+                    MasterId.PRINCESS_SHAYLA -> mods += AdditiveStatModifiers(hpPct = 0.03f)
+                    MasterId.CAPTAIN_MITCHELL -> mods += AdditiveStatModifiers(rangedDefensePct = 0.03f)
+                    MasterId.DIMITRIA -> epCostReduction += 2
                 }
-                MasterId.ZORDON -> comboDamage += 0.03f
-                MasterId.GOSEI -> mods += AdditiveStatModifiers(defensePct = 0.03f)
-                MasterId.PRINCESS_SHAYLA -> mods += AdditiveStatModifiers(hpPct = 0.03f)
-                MasterId.CAPTAIN_MITCHELL -> mods += AdditiveStatModifiers(rangedDefensePct = 0.03f)
-                MasterId.DIMITRIA -> epCostReduction += 2
-                null -> Unit
             }
         }
 
         // 2. Active Committed Master's Selected Focus Tree Passive (scaled 1.0x..2.0x across Levels 1..100)
         val activeMaster = MasterId.fromIdOrNull(profile.activeMasterId)
         val activeLevel = if (activeMaster != null) {
-            (profile.masterLevels[activeMaster.id] ?: 1L).toInt().coerceIn(1, MAX_MASTER_LEVEL)
+            effectiveMasterLevel(activeMaster, profile).coerceIn(1, MAX_MASTER_LEVEL)
         } else {
             0
         }
@@ -1631,19 +1704,11 @@ object TerraVentureCatalog {
         dayKey: String = currentDailyKey(),
         weekKey: String = currentWeeklyKey(),
     ): MasterProgressSnapshot {
-        val isCommitted = profile.activeMasterId == masterId.id
+        val isCommitted = masterId.matchesId(profile.activeMasterId)
         val hasStarted = isCommitted ||
-            profile.committedMasterIds.contains(masterId.id) ||
-            profile.completedMasterIds.contains(masterId.id) ||
-            profile.masterLevels.containsKey(masterId.id)
-        val lvl = (profile.masterLevels[masterId.id] ?: if (hasStarted) 1L else 0L)
-            .toInt()
-            .coerceIn(0, MAX_MASTER_LEVEL)
-        val xp = if (lvl >= MAX_MASTER_LEVEL) {
-            0L
-        } else {
-            (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, XP_PER_LEVEL - 1L)
-        }
+            profile.committedMasterIds.any { masterId.matchesId(it) } ||
+            profile.completedMasterIds.any { masterId.matchesId(it) } ||
+            profile.masterLevels.keys.any { masterId.matchesId(it) }
         val permanentChallenges = challengesFor(masterId, MasterChallengeCadence.PERMANENT)
         val dailyChallenges = challengesFor(masterId, MasterChallengeCadence.DAILY)
         val weeklyChallenges = challengesFor(masterId, MasterChallengeCadence.WEEKLY)
@@ -1656,8 +1721,13 @@ object TerraVentureCatalog {
         val completedWeekly = weeklyChallenges.count {
             isChallengeCompleted(it, profile.completedMasterChallengeIds, dayKey, weekKey)
         }
-        val isCompleted = profile.completedMasterIds.contains(masterId.id) ||
-            (lvl >= MAX_MASTER_LEVEL && permanentChallenges.isNotEmpty() && completedPermanent >= permanentChallenges.size)
+        val isCompleted = isMasterCompleted(masterId, profile, dayKey, weekKey)
+        val lvl = if (isCompleted) MAX_MASTER_LEVEL else rawMasterLevel(masterId, profile)
+        val xp = if (lvl >= MAX_MASTER_LEVEL) {
+            0L
+        } else {
+            (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, XP_PER_LEVEL - 1L)
+        }
         val completionPercent = when {
             isCompleted -> 100
             !hasStarted -> 0
@@ -1672,8 +1742,11 @@ object TerraVentureCatalog {
         // Masters are NEVER auto-assigned: players can commit to any Master when none is active,
         // or switch only after 100% completing their currently committed Master.
         val hasActiveCommitment = profile.activeMasterId.isNotBlank()
-        val currentCommittedCompleted = !hasActiveCommitment ||
-            profile.completedMasterIds.contains(profile.activeMasterId)
+        val currentCommittedCompleted = !hasActiveCommitment || (
+            MasterId.fromIdOrNull(profile.activeMasterId)?.let { active ->
+                isMasterCompleted(active, profile, dayKey, weekKey)
+            } ?: true
+        )
         val canSwitchMaster = currentCommittedCompleted && !isCommitted
 
         return MasterProgressSnapshot(
@@ -1682,7 +1755,7 @@ object TerraVentureCatalog {
             currentXp = xp,
             xpForNextLevel = XP_PER_LEVEL,
             progressFraction = if (lvl >= MAX_MASTER_LEVEL) 1f else (xp.toFloat() / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f),
-            completedChallengesCount = completedPermanent,
+            completedChallengesCount = if (isCompleted && completedPermanent < permanentChallenges.size) permanentChallenges.size else completedPermanent,
             totalChallengesCount = permanentChallenges.size,
             completionPercent = completionPercent,
             isCommitted = isCommitted,

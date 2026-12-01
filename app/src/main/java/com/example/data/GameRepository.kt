@@ -5746,28 +5746,42 @@ class GameRepository(
         masterId: String,
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        val currentMaster = profile.activeMasterId
-        val completed = profile.completedMasterIds.contains(currentMaster)
-        if (currentMaster.isNotBlank() && currentMaster != masterId && !completed) {
+        val currentMasterObj = com.example.model.MasterId.fromIdOrNull(profile.activeMasterId)
+        val completed = currentMasterObj == null ||
+            com.example.model.TerraVentureCatalog.isMasterCompleted(currentMasterObj, profile)
+        val targetMaster = com.example.model.TerraVentureCatalog.getMaster(masterId)
+        val targetMasterId = targetMaster.id
+        if (currentMasterObj != null && currentMasterObj != targetMaster && !completed) {
             return Result.failure(IllegalStateException("Complete 100% of your current Master's milestones before switching."))
         }
-        val committed = (profile.committedMasterIds + masterId).distinct()
+        val committed = (profile.committedMasterIds + targetMasterId).distinct()
         val currentLevels = profile.masterLevels.toMutableMap()
-        if (!currentLevels.containsKey(masterId)) {
-            currentLevels[masterId] = 1L
+        val currentXp = profile.masterXp.toMutableMap()
+        var updatedCompletedIds = profile.completedMasterIds
+        if (currentMasterObj != null && completed) {
+            updatedCompletedIds = (updatedCompletedIds + currentMasterObj.id).distinct()
+            if ((currentLevels[currentMasterObj.id] ?: 0L) < com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()) {
+                currentLevels[currentMasterObj.id] = com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()
+                currentXp[currentMasterObj.id] = 0L
+            }
         }
-        val master = com.example.model.TerraVentureCatalog.getMaster(masterId)
+        if (!currentLevels.containsKey(targetMasterId)) {
+            val targetEffective = com.example.model.TerraVentureCatalog.effectiveMasterLevel(targetMaster, profile)
+            currentLevels[targetMasterId] = targetEffective.coerceAtLeast(1).toLong()
+        }
         val userRef = db.collection("users").document(uid)
         return try {
             userRef.update(
                 mapOf(
-                    "activeMasterId" to masterId,
+                    "activeMasterId" to targetMasterId,
                     "committedMasterIds" to committed,
+                    "completedMasterIds" to updatedCompletedIds,
                     "masterLevels" to currentLevels,
+                    "masterXp" to currentXp,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
-            Result.success("Committed to ${master.masterName}.")
+            Result.success("Committed to ${targetMaster.masterName}.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -5782,10 +5796,12 @@ class GameRepository(
         challengeId: String,
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        if (profile.activeMasterId != masterId) {
+        val masterObj = com.example.model.MasterId.fromIdOrNull(masterId)
+            ?: return Result.failure(IllegalArgumentException("Unknown Master."))
+        if (!masterObj.matchesId(profile.activeMasterId)) {
             return Result.failure(IllegalStateException("Commit to this Master to complete their challenges."))
         }
-        val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId.id == masterId }
+        val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId == masterObj }
             ?: return Result.failure(IllegalArgumentException("Challenge not found."))
         if (com.example.model.TerraVentureCatalog.isChallengeCompleted(challenge, profile.completedMasterChallengeIds)) {
             return Result.failure(IllegalStateException("${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle."))
@@ -5826,18 +5842,18 @@ class GameRepository(
         nodeId: String,
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        if (profile.activeMasterId != masterId) {
-            return Result.failure(IllegalStateException("Only your currently committed Master's Focus Tree can be active."))
-        }
         val master = com.example.model.MasterId.fromIdOrNull(masterId)
             ?: return Result.failure(IllegalArgumentException("Unknown Master."))
+        if (!master.matchesId(profile.activeMasterId)) {
+            return Result.failure(IllegalStateException("Only your currently committed Master's Focus Tree can be active."))
+        }
         val node = com.example.model.TerraVentureCatalog.findFocusNode(master, nodeId)
             ?: return Result.failure(IllegalArgumentException("Focus node not found."))
-        val currentLvl = (profile.masterLevels[masterId] ?: 1L).toInt()
+        val currentLvl = com.example.model.TerraVentureCatalog.effectiveMasterLevel(master, profile)
         if (currentLvl < node.requiredLevel) {
             return Result.failure(IllegalStateException("Reach ${master.masterName} Level ${node.requiredLevel} to unlock ${node.title}."))
         }
-        val newNodes = profile.activeMasterFocusNodes.toMutableMap().apply { put(masterId, nodeId) }
+        val newNodes = profile.activeMasterFocusNodes.toMutableMap().apply { put(master.id, nodeId) }
         val userRef = db.collection("users").document(uid)
         return try {
             userRef.update(
@@ -5862,15 +5878,18 @@ class GameRepository(
     ): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val masterObj = com.example.model.MasterId.fromId(masterId)
+        val canonicalMasterId = masterObj.id
         val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[masterObj].orEmpty()
         val reward = rewards.find { it.id == rewardId }
             ?: return Result.failure(IllegalArgumentException("Reward not found."))
-        val lvl = (profile.masterLevels[masterId] ?: 0L).toInt()
-        if (reward.isLegacy) {
-            val isComplete = profile.completedMasterIds.contains(masterId)
-            if (!isComplete) return Result.failure(IllegalStateException("Achieve 100% Master Completion to claim Legacy Capstone."))
-        } else if (lvl < reward.requiredLevel) {
-            return Result.failure(IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward."))
+        val isComplete = com.example.model.TerraVentureCatalog.isMasterCompleted(masterObj, profile)
+        val isUnlocked = com.example.model.TerraVentureCatalog.isRewardUnlocked(reward, profile)
+        if (!isUnlocked) {
+            return if (reward.isLegacy) {
+                Result.failure(IllegalStateException("Achieve 100% Master Completion to claim Legacy Capstone."))
+            } else {
+                Result.failure(IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward."))
+            }
         }
         val alreadyClaimed = profile.claimedMasterRewardIds.contains(rewardId)
         val newClaimed = (profile.claimedMasterRewardIds + rewardId).distinct()
@@ -5884,6 +5903,22 @@ class GameRepository(
                 "claimedMasterRewardIds" to newClaimed,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
+            if (isComplete) {
+                val healedCompleted = (profile.completedMasterIds + canonicalMasterId).distinct()
+                if (healedCompleted != profile.completedMasterIds) {
+                    profileUpdates["completedMasterIds"] = healedCompleted
+                }
+                if ((profile.masterLevels[canonicalMasterId] ?: 0L) < com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong()) {
+                    val healedLevels = profile.masterLevels.toMutableMap().apply {
+                        put(canonicalMasterId, com.example.model.TerraVentureCatalog.MAX_MASTER_LEVEL.toLong())
+                    }
+                    val healedXp = profile.masterXp.toMutableMap().apply {
+                        put(canonicalMasterId, 0L)
+                    }
+                    profileUpdates["masterLevels"] = healedLevels
+                    profileUpdates["masterXp"] = healedXp
+                }
+            }
             if (reward.category == com.example.model.MasterRewardCategory.TITLE ||
                 reward.category == com.example.model.MasterRewardCategory.INSIGNIA ||
                 reward.category == com.example.model.MasterRewardCategory.LEGACY ||
@@ -5893,7 +5928,7 @@ class GameRepository(
             }
             if (reward.category == com.example.model.MasterRewardCategory.WEAPON && !alreadyClaimed) {
                 val pairedRangerId = masterObj.proposedRangerId
-                if (pairedRangerId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+                if (GameCatalog.getRanger(pairedRangerId) != null) {
                     val rRef = userRef.collection("rangers").document(pairedRangerId)
                     val rSnap = rRef.get().await()
                     if (rSnap.exists() && rSnap.getBoolean("unlocked") == true) {
@@ -5902,22 +5937,22 @@ class GameRepository(
                     }
                 }
             }
-            if (reward.isExclusiveRanger && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveRangerIds) {
+            if (reward.isExclusiveRanger && GameCatalog.getRanger(reward.targetId) != null) {
                 val rangerId = reward.targetId
                 val minWeaponRank = if (hasWeaponBlueprint) 2L else 1L
                 val rRef = userRef.collection("rangers").document(rangerId)
                 val rSnap = rRef.get().await()
                 if (rSnap.exists()) {
                     val curRank = rSnap.getLong("weaponRank") ?: 1L
-                    batch.update(
-                        rRef,
-                        mapOf(
-                            "unlocked" to true,
-                            "shards" to FieldValue.increment(20L),
-                            "weaponRank" to maxOf(curRank, minWeaponRank),
-                            "updatedAt" to FieldValue.serverTimestamp(),
-                        ),
+                    val rangerUpdates = mutableMapOf<String, Any>(
+                        "unlocked" to true,
+                        "weaponRank" to maxOf(curRank, minWeaponRank),
+                        "updatedAt" to FieldValue.serverTimestamp(),
                     )
+                    if (!alreadyClaimed) {
+                        rangerUpdates["shards"] = FieldValue.increment(20L)
+                    }
+                    batch.update(rRef, rangerUpdates)
                 } else {
                     batch.set(
                         rRef,
@@ -5936,12 +5971,19 @@ class GameRepository(
                     )
                 }
             }
-            if (reward.isExclusiveZord && reward.targetId in com.example.model.TerraVentureCatalog.confirmedExclusiveZordIds) {
+            if (reward.isExclusiveZord && GameCatalog.getZord(reward.targetId) != null) {
                 val zordId = reward.targetId
                 val zRef = userRef.collection("zords").document(zordId)
                 val zSnap = zRef.get().await()
                 if (zSnap.exists()) {
-                    batch.update(zRef, mapOf("unlocked" to true, "shards" to FieldValue.increment(25L), "updatedAt" to FieldValue.serverTimestamp()))
+                    val zordUpdates = mutableMapOf<String, Any>(
+                        "unlocked" to true,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )
+                    if (!alreadyClaimed) {
+                        zordUpdates["shards"] = FieldValue.increment(25L)
+                    }
+                    batch.update(zRef, zordUpdates)
                 } else {
                     batch.set(
                         zRef,
