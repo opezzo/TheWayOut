@@ -175,6 +175,7 @@ fun ActiveCombatScreen(
     onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
     onDismissWeaknessNotification: (Long) -> Unit = {},
     onToggleAuto: () -> Unit,
+    onCycleCombatSpeed: () -> Unit = {},
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
     onSelectEndlessArenaPerk: (String) -> Unit = {},
@@ -457,6 +458,31 @@ fun ActiveCombatScreen(
                                 maxLines = 1,
                             )
                         }
+                    }
+                }
+
+                val speedMult = state.combatSpeedMultiplier.coerceIn(1, 3)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (speedMult > 1) CyberCyan.copy(alpha = 0.24f) else SteelSurface,
+                    border = BorderStroke(1.dp, if (speedMult > 1) CyberCyan else BorderSteel),
+                    onClick = onCycleCombatSpeed,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("battle_speed_button"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = "${speedMult}×",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (speedMult > 1) CyberCyan else TextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                        )
                     }
                 }
 

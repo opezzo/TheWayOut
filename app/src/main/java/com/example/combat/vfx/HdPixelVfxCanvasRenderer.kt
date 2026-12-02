@@ -585,8 +585,11 @@ object HdPixelVfxCanvasRenderer {
     }
 
     /**
-     * Draws clean, non-color-only persistent geometric status indicators for units carrying
-     * active [StatusEffectType] buffs or debuffs, dynamically positioned above each unit's helmet
+     * Draws clean, non-color-only persistent geometric status indicators AND character-attached
+     * Option B pixel-art sustained status VFX (Burn embers/flames, Poison rising miasma bubbles,
+     * Sleep floating Z-motes, Stun orbiting stars, Freeze/Lockdown crystalline lattice, Shock/Energy
+     * Disruption arcs, Corruption dark tendrils, Blind/Accuracy Down optic static) for units
+     * carrying active [StatusEffectType] buffs or debuffs, dynamically positioned on the unit
      * and clamped cleanly below top HUD bars so indicators never cover silhouettes or telemetry.
      */
     fun DrawScope.drawSustainedStatusIndicators(
@@ -602,6 +605,19 @@ object HdPixelVfxCanvasRenderer {
         val haloY = (unitCenter.y - spriteSpanPx * 0.54f).coerceAtLeast(safeTopPx + px * 4f)
         val spacingPx = (spriteSpanPx * 0.16f).coerceIn(14f, 30f)
 
+        // 1. Character-attached persistent on-body Option B pixel-art status effects
+        unit.statuses.take(4).forEachIndexed { idx, active ->
+            drawPersistentCharacterAttachedStatusEffect(
+                statusType = active.type,
+                unitCenter = unitCenter,
+                spriteSpanPx = spriteSpanPx,
+                px = px,
+                pulsePhase = (pulsePhase + idx * 0.23f) % 1f,
+                safeTopPx = safeTopPx,
+            )
+        }
+
+        // 2. Top helmet halo geometric status glyphs
         unit.statuses.take(3).forEachIndexed { idx, active ->
             val xOffset = (idx - (minOf(unit.statuses.size, 3) - 1) / 2f) * spacingPx
             val anchor = Offset(
@@ -613,6 +629,113 @@ object HdPixelVfxCanvasRenderer {
             val c1 = spec?.defaultPrimaryColor ?: VfxPaletteTokens.MorphinCrestGold
             val c2 = spec?.defaultSecondaryColor ?: Color.White
             drawCompactStatusGlyph(anchor, glyph, px * 0.88f, c1, c2, pulsePhase)
+        }
+    }
+
+    private fun DrawScope.drawPersistentCharacterAttachedStatusEffect(
+        statusType: StatusEffectType,
+        unitCenter: Offset,
+        spriteSpanPx: Float,
+        px: Float,
+        pulsePhase: Float,
+        safeTopPx: Float,
+    ) {
+        val bodyRadius = spriteSpanPx * 0.30f
+        val torsoY = unitCenter.y.coerceAtLeast(safeTopPx + px * 6f)
+        val headY = (unitCenter.y - spriteSpanPx * 0.36f).coerceAtLeast(safeTopPx + px * 3f)
+        val feetY = (unitCenter.y + spriteSpanPx * 0.32f).coerceAtMost(size.height - px * 4f)
+
+        when (statusType) {
+            StatusEffectType.BURN -> {
+                // Flickering 5-tone pixel flame tongues & rising embers along character torso/shoulders
+                for (i in 0 until 4) {
+                    val cycle = (pulsePhase + i * 0.25f) % 1f
+                    val laneX = unitCenter.x + (i - 1.5f) * (bodyRadius * 0.55f) + sin((cycle + i) * 6.283f) * px * 1.4f
+                    val flameY = feetY - cycle * (spriteSpanPx * 0.52f)
+                    val fade = (1f - kotlin.math.abs(cycle - 0.45f) * 1.6f).coerceIn(0.25f, 0.95f)
+                    snapPixel(laneX - px * 1.1f, flameY - px * 1.1f, 2.4f, 2.8f, px, VfxPaletteTokens.InkOutline.copy(alpha = fade * 0.75f))
+                    snapPixel(laneX - px * 0.6f, flameY - px * 0.6f, 1.6f, 2.0f, px, Color(0xFFE52521).copy(alpha = fade * 0.90f))
+                    snapPixel(laneX - px * 0.3f, flameY - px * 0.3f, 1.1f, 1.4f, px, Color(0xFFFF6D00).copy(alpha = fade * 0.95f))
+                    snapPixel(laneX, flameY, 0.7f, 0.8f, px, Color(0xFFFFF59D).copy(alpha = fade))
+                }
+            }
+            StatusEffectType.POISON -> {
+                // Rising toxic violet-emerald bubbles around waist & chest
+                for (i in 0 until 4) {
+                    val cycle = (pulsePhase + i * 0.27f) % 1f
+                    val bx = unitCenter.x + cos((i * 1.7f + cycle * 4f).toDouble()).toFloat() * (bodyRadius * 0.72f)
+                    val by = feetY - cycle * (spriteSpanPx * 0.56f)
+                    val r = px * (1.1f + (i % 2) * 0.45f)
+                    val alpha = (1f - cycle * 0.85f).coerceIn(0.25f, 0.92f)
+                    drawCircle(color = VfxPaletteTokens.InkOutline.copy(alpha = alpha * 0.8f), radius = r + px * 0.45f, center = Offset(bx, by))
+                    drawCircle(color = Color(0xFFA855F7).copy(alpha = alpha * 0.88f), radius = r, center = Offset(bx, by))
+                    snapPixel(bx - px * 0.35f, by - px * 0.35f, 0.7f, 0.7f, px, Color(0xFF4ADE80).copy(alpha = alpha))
+                }
+            }
+            StatusEffectType.SLEEP -> {
+                // Crisp stepped pixel "Z" sleep motes & dream sparkles drifting above head/shoulder
+                for (i in 0..1) {
+                    val cycle = (pulsePhase + i * 0.5f) % 1f
+                    val zx = unitCenter.x + bodyRadius * 0.45f + cycle * px * 5f
+                    val zy = (headY - cycle * px * 7f).coerceAtLeast(safeTopPx + px * 2f)
+                    val alpha = (1f - kotlin.math.abs(cycle - 0.5f) * 1.7f).coerceIn(0.3f, 0.95f)
+                    val s = px * (0.85f + i * 0.25f)
+                    snapPixel(zx - s * 1.4f, zy - s * 1.4f, 3.2f, 3.2f, s, VfxPaletteTokens.InkOutline.copy(alpha = alpha * 0.7f))
+                    snapPixel(zx - s, zy - s, 2.4f, 0.75f, s, Color(0xFF93C5FD).copy(alpha = alpha))
+                    snapPixel(zx - s * 0.2f, zy - s * 0.2f, 0.9f, 0.75f, s, Color.White.copy(alpha = alpha))
+                    snapPixel(zx - s, zy + s * 0.55f, 2.4f, 0.75f, s, Color(0xFF93C5FD).copy(alpha = alpha))
+                }
+            }
+            StatusEffectType.STUN -> {
+                // Orbiting golden-white pixel stars around helmet
+                for (i in 0..2) {
+                    val angle = pulsePhase * 6.283f + i * 2.094f
+                    val sx = unitCenter.x + cos(angle) * (bodyRadius * 0.82f)
+                    val sy = headY + sin(angle) * (px * 2.2f)
+                    drawOutlinedPixel(sx, sy, px * 0.95f, if (i == 0) Color.White else Color(0xFFFFEA00), 0.92f)
+                }
+            }
+            StatusEffectType.COMBAT_LOCKDOWN, StatusEffectType.GRID_SUPPRESSION -> {
+                // Crystalline containment / lockdown frame brackets around torso
+                val w = bodyRadius * 0.85f
+                val h = spriteSpanPx * 0.22f
+                val c = if (statusType == StatusEffectType.COMBAT_LOCKDOWN) Color(0xFFA5F3FC) else Color(0xFFC084FC)
+                drawLine(color = VfxPaletteTokens.InkOutline.copy(alpha = 0.75f), start = Offset(unitCenter.x - w, torsoY - h * 0.4f), end = Offset(unitCenter.x + w, torsoY + h * 0.4f), strokeWidth = px * 1.8f)
+                drawLine(color = c.copy(alpha = 0.88f), start = Offset(unitCenter.x - w, torsoY - h * 0.4f), end = Offset(unitCenter.x + w, torsoY + h * 0.4f), strokeWidth = px * 1.0f)
+                drawLine(color = Color.White.copy(alpha = 0.82f), start = Offset(unitCenter.x - w, torsoY + h * 0.4f), end = Offset(unitCenter.x + w, torsoY - h * 0.4f), strokeWidth = px * 0.8f)
+            }
+            StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.MORPH_DISRUPTION, StatusEffectType.ENERGY_DRAIN -> {
+                // Snapping voltaic/disruption lightning arcs across torso
+                val arcX1 = unitCenter.x - bodyRadius * 0.65f
+                val arcX2 = unitCenter.x + bodyRadius * 0.65f
+                val midY = torsoY + sin(pulsePhase * 12.56f) * px * 2.5f
+                drawLine(color = VfxPaletteTokens.InkOutline.copy(alpha = 0.75f), start = Offset(arcX1, torsoY - px * 2f), end = Offset(unitCenter.x, midY), strokeWidth = px * 1.7f)
+                drawLine(color = Color(0xFF38F6FF).copy(alpha = 0.92f), start = Offset(arcX1, torsoY - px * 2f), end = Offset(unitCenter.x, midY), strokeWidth = px * 0.95f)
+                drawLine(color = Color.White.copy(alpha = 0.92f), start = Offset(unitCenter.x, midY), end = Offset(arcX2, torsoY + px * 2f), strokeWidth = px * 0.85f)
+            }
+            StatusEffectType.CORRUPTION, StatusEffectType.ARMOR_BREAK, StatusEffectType.WEAKEN, StatusEffectType.ACCURACY_DOWN -> {
+                // Jagged crimson/violet corruption or fracture shards around torso
+                val shardCol = if (statusType == StatusEffectType.CORRUPTION) Color(0xFFD946EF) else Color(0xFFF43F5E)
+                for (i in -1..1 step 2) {
+                    val sx = unitCenter.x + i * bodyRadius * 0.68f
+                    val sy = torsoY + sin(pulsePhase * 6.283f + i) * px * 1.8f
+                    drawOutlinedPixel(sx, sy, px * 0.95f, shardCol, 0.88f)
+                }
+            }
+            StatusEffectType.SHIELD, StatusEffectType.DEF_UP, StatusEffectType.ATK_UP, StatusEffectType.EVASION_UP -> {
+                // Subtle ascending buff motes along character flanks
+                val buffCol = when (statusType) {
+                    StatusEffectType.ATK_UP -> Color(0xFFFFD54F)
+                    StatusEffectType.DEF_UP, StatusEffectType.SHIELD -> Color(0xFF38F6FF)
+                    else -> Color(0xFF4ADE80)
+                }
+                for (i in -1..1 step 2) {
+                    val cycle = (pulsePhase + if (i < 0) 0f else 0.5f) % 1f
+                    val mx = unitCenter.x + i * bodyRadius * 0.76f
+                    val my = feetY - cycle * (spriteSpanPx * 0.48f)
+                    drawOutlinedPixel(mx, my, px * 0.85f, buffCol, 0.82f)
+                }
+            }
         }
     }
 

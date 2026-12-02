@@ -96,6 +96,7 @@ import kotlin.math.sin
 enum class TerraVentureSection(val label: String) {
     COUNCIL("Council"),
     REWARD_SHOP("Rewards"),
+    MASTERED_WEAPONS("Weapons"),
     VISUAL_EFFECTS("VFX"),
     LEGACY("Legacy"),
     ARCHIVE("Archive"),
@@ -191,6 +192,7 @@ fun TerraVentureScreen(
             onSelectIndex = { idx -> activeSection = sections[idx] },
             compactChrome = true,
             showSelectorPills = true,
+            alwaysShowSelectorPills = true,
             pillTestTagFor = { section -> "tv_tab_${section.name.lowercase()}" },
             testTagPrefix = "tv",
             styleFor = { section -> terraVentureBladeStyle(section, activeCommittedMaster) },
@@ -221,8 +223,14 @@ fun TerraVentureScreen(
                             claimedIds = profile.claimedMasterRewardIds,
                             onSelectBrowseMaster = { browsingRewardMasterId = it },
                             onClaimReward = { rewId -> onClaimReward(shopMaster.id, rewId) },
+                            onOpenMasteredWeaponsArmory = { activeSection = TerraVentureSection.MASTERED_WEAPONS },
                         )
                     }
+                    TerraVentureSection.MASTERED_WEAPONS -> TerraVentureMasteredWeaponsSection(
+                        data = data,
+                        selectedMasterFilterId = browsingRewardMasterId,
+                        onSelectMasterFilter = { browsingRewardMasterId = it },
+                    )
                     TerraVentureSection.VISUAL_EFFECTS -> TerraVentureVisualEffectsSection(
                         data = data,
                         onEquipRangerVfx = onEquipRangerVfx,
@@ -266,6 +274,17 @@ private fun terraVentureBladeStyle(
             secondaryAccent = MorphinGold,
             bodyTopColor = Color(0xFF10221C),
             bodyMidColor = Color(0xFF0C1618),
+            bodyBottomColor = ObsidianVoid,
+        )
+        TerraVentureSection.MASTERED_WEAPONS -> EarthPrimeBladeStyle(
+            tagSuffix = section.name.lowercase(),
+            verticalTabLabel = section.label.uppercase(),
+            headerTitle = "Terra Venture • Mastered Weapons",
+            headerBadge = "18 MASTERED",
+            accentColor = MorphinGold,
+            secondaryAccent = ArcadeNeonCyan,
+            bodyTopColor = Color(0xFF1E1910),
+            bodyMidColor = Color(0xFF121420),
             bodyBottomColor = ObsidianVoid,
         )
         TerraVentureSection.VISUAL_EFFECTS -> EarthPrimeBladeStyle(
@@ -758,6 +777,7 @@ private fun MasterRewardShopSection(
     claimedIds: List<String>,
     onSelectBrowseMaster: (String) -> Unit,
     onClaimReward: (String) -> Unit,
+    onOpenMasteredWeaponsArmory: () -> Unit = {},
 ) {
     val rewards = remember(selectedMaster) {
         TerraVentureCatalog.rewardsByMaster[selectedMaster].orEmpty()
@@ -818,13 +838,38 @@ private fun MasterRewardShopSection(
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = "NO CURRENCY REQUIRED (${selectedMaster.masterName.uppercase()} • LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Rewards unlock automatically by Master Level and stay permanently owned.",
-                fontSize = 8.8.sp,
-                color = ArcadeNeonCyan,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "NO CURRENCY REQUIRED (${selectedMaster.masterName.uppercase()} • LV.${snapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL}): Rewards unlock automatically by Master Level and stay permanently owned.",
+                    fontSize = 8.8.sp,
+                    color = ArcadeNeonCyan,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    onClick = onOpenMasteredWeaponsArmory,
+                    color = MorphinGold.copy(alpha = 0.20f),
+                    border = BorderStroke(1.dp, MorphinGold),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.testTag("tv_open_mastered_weapons_button"),
+                ) {
+                    Text(
+                        text = "VIEW MASTERED WEAPONS",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MorphinGold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    )
+                }
+            }
         }
 
         LazyColumn(
@@ -1632,3 +1677,339 @@ private fun TerraVentureVisualEffectsSection(
         }
     }
 }
+
+/**
+ * 6. Terra Venture Mastered Weapons Section:
+ * Dedicated inspection armory for all 18 Morphin Master [Mastered] prefix weapons.
+ * Strictly displays only weapons belonging to the Mastered weapon category (Levels 25, 55, 85
+ * across the 6 Council Masters) with zero purchasing functionality.
+ */
+@Composable
+private fun TerraVentureMasteredWeaponsSection(
+    data: GameDashboardData,
+    selectedMasterFilterId: String,
+    onSelectMasterFilter: (String) -> Unit,
+) {
+    val profile = data.profile
+    val allMasteredMetas = remember {
+        com.example.model.PrefixWeaponPolicyRegistry.terraVentureMasteredMetas()
+    }
+    var showAllMasters by remember { mutableStateOf(true) }
+
+    val activeFilterMaster = remember(selectedMasterFilterId) {
+        TerraVentureCatalog.getMaster(selectedMasterFilterId)
+    }
+    val displayedMetas = remember(allMasteredMetas, showAllMasters, activeFilterMaster) {
+        if (showAllMasters) {
+            allMasteredMetas
+        } else {
+            allMasteredMetas.filter { it.masterId == activeFilterMaster }
+        }
+    }
+    val ownedCount = remember(allMasteredMetas, profile.unlockedMachineWeaponIds, profile.claimedMasterRewardIds) {
+        allMasteredMetas.count { meta ->
+            meta.weapon.id in profile.unlockedMachineWeaponIds || meta.rewardId in profile.claimedMasterRewardIds
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("terra_venture_mastered_weapons_section"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Header Card
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.85f)),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("tv_mastered_weapons_header"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "MORPHIN MASTER MASTERED WEAPONS ARMORY",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                    Text(
+                        text = "Inspect all 18 Mastered prefix weapons unlocked exclusively via Morphin Master Sanctuary Level Milestones (Lv.25 • Lv.55 • Lv.85). Mastered weapons cannot be purchased.",
+                        fontSize = 8.6.sp,
+                        color = TextSecondary,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                ArcadePixelBadge(
+                    text = "$ownedCount/${allMasteredMetas.size} MASTERED",
+                    accent = ArcadeNeonGold,
+                    fontSize = 8.sp,
+                )
+            }
+        }
+
+        // Filter Pills (ALL 6 MASTERS + Individual Morphin Masters)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Surface(
+                onClick = { showAllMasters = true },
+                color = if (showAllMasters) MorphinGold.copy(alpha = 0.24f) else SteelSurface,
+                border = BorderStroke(
+                    width = if (showAllMasters) 1.5.dp else 1.dp,
+                    color = if (showAllMasters) ArcadeNeonGold else BorderSteel,
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .testTag("mastered_weapon_filter_all"),
+            ) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "ALL MASTERS (${allMasteredMetas.size})",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 8.8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (showAllMasters) MorphinGold else TextSecondary,
+                    )
+                }
+            }
+
+            TerraVentureCatalog.masters.forEach { m ->
+                val isSelected = !showAllMasters && m.id == activeFilterMaster.id
+                val isActive = m.id == profile.activeMasterId
+                Surface(
+                    onClick = {
+                        showAllMasters = false
+                        onSelectMasterFilter(m.id)
+                    },
+                    color = if (isSelected) m.accentColor.copy(alpha = 0.24f) else SteelSurface,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) ArcadeNeonGold else if (isActive) ArcadeNeonEmerald else BorderSteel,
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .heightIn(min = 38.dp)
+                        .testTag("mastered_weapon_filter_${m.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = masterPlaceholderIcon(m),
+                            contentDescription = null,
+                            tint = if (isSelected) ArcadeNeonGold else m.accentColor,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = m.masterName.uppercase(),
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 8.8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) TextPrimary else TextSecondary,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Scrollable Mastered Weapons List
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .testTag("tv_mastered_weapons_list"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 12.dp),
+        ) {
+            items(displayedMetas, key = { it.weapon.id }) { meta ->
+                val weapon = meta.weapon
+                val master = meta.masterId
+                val masterSnapshot = remember(profile, master) {
+                    TerraVentureCatalog.computeSnapshot(master, profile)
+                }
+                val rangerDef = remember(weapon.rangerId) { GameCatalog.getRanger(weapon.rangerId) }
+                val isOwned = weapon.id in profile.unlockedMachineWeaponIds || meta.rewardId in profile.claimedMasterRewardIds
+                val isMilestoneReached = masterSnapshot.is100PercentComplete || masterSnapshot.currentLevel >= meta.requiredMasterLevel
+                val ownedRanger = data.rangers.find { it.rangerId == weapon.rangerId && it.unlocked }
+                val isEquipped = profile.equippedMachineWeapons[weapon.rangerId] == weapon.id ||
+                    ownedRanger?.equippedAlternateWeaponId == weapon.id
+
+                Surface(
+                    color = SteelSurface,
+                    border = BorderStroke(
+                        width = if (isEquipped || isOwned) 1.5.dp else 1.dp,
+                        color = when {
+                            isEquipped -> ArcadeNeonEmerald
+                            isOwned -> MorphinGold
+                            isMilestoneReached -> ArcadeNeonCyan
+                            else -> master.accentColor.copy(alpha = 0.6f)
+                        },
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("tv_mastered_weapon_card_${weapon.id}"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Hd2dSignatureWeaponSprite(
+                                rangerId = weapon.rangerId,
+                                size = 50.dp,
+                                showArcadeFrame = true,
+                                accentOverride = weapon.primaryColor,
+                                alternateWeaponId = weapon.id,
+                                animateGlow = isOwned || isEquipped,
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = "MASTERED PREFIX • ${master.masterName.uppercase()} TIER ${meta.tierIndex} (LV.${meta.requiredMasterLevel})",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = master.accentColor,
+                                )
+                                Text(
+                                    text = weapon.name,
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = TextPrimary,
+                                )
+                                Text(
+                                    text = "Ranger: ${rangerDef?.name ?: weapon.rangerId} • Base: ${weapon.baseWeaponName}",
+                                    fontSize = 9.sp,
+                                    color = TextSecondary,
+                                )
+                            }
+
+                            ArcadePixelBadge(
+                                text = when {
+                                    isEquipped -> "EQUIPPED"
+                                    isOwned -> "MASTERED"
+                                    isMilestoneReached -> "CLAIM IN REWARDS"
+                                    else -> "LV.${meta.requiredMasterLevel} MILESTONE"
+                                },
+                                accent = when {
+                                    isEquipped -> ArcadeNeonEmerald
+                                    isOwned -> ArcadeNeonGold
+                                    isMilestoneReached -> ArcadeNeonCyan
+                                    else -> MetallicSilver
+                                },
+                                fontSize = 7.5.sp,
+                            )
+                        }
+
+                        // Stats Strip
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, ArcadeNeonCyan.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "STATS: ATK +${weapon.baseAtkBonus} • HP +${weapon.baseHpBonus} • DEF +${weapon.baseDefBonus} • SPD +${weapon.baseSpdBonus} • CRIT +${weapon.critRateBonusPercent}% • START EP +${weapon.startEpBonus}",
+                                fontSize = 8.8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ArcadeNeonCyan,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            )
+                        }
+
+                        // Lore & Sanctuary Attunement Summary
+                        Text(
+                            text = weapon.attachmentSummary,
+                            fontSize = 9.2.sp,
+                            color = TextPrimary,
+                        )
+
+                        // Dual Sanctuary Passives
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                weapon.passiveOptions.forEach { passive ->
+                                    Text(
+                                        text = "P${passive.optionSlot} • ${passive.name} (${passive.themeTag}): ${passive.baseDescription}",
+                                        fontSize = 8.6.sp,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                        }
+
+                        // Replacement Weapon Ability & Ultimate
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(
+                                    text = "SKILL: ${weapon.replacementWeaponAbility.name} — ${weapon.replacementWeaponAbility.description}",
+                                    fontSize = 8.6.sp,
+                                    color = ArcadeNeonCyan,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Text(
+                                    text = "ULTIMATE: ${weapon.replacementUltimate.name} — ${weapon.replacementUltimate.description}",
+                                    fontSize = 8.6.sp,
+                                    color = MorphinGold,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+
+                        // Acquisition Requirement Footer (No purchasing)
+                        Text(
+                            text = "ACQUISITION: ${master.masterName} Sanctuary Level ${meta.requiredMasterLevel} Milestone (Current Level: ${masterSnapshot.currentLevel}/${TerraVentureCatalog.MAX_MASTER_LEVEL} • No Currency or Purchase Required)",
+                            fontSize = 8.4.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isOwned || isMilestoneReached) ArcadeNeonEmerald else MorphinGold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

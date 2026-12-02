@@ -1038,6 +1038,7 @@ private fun RangerSagaShell(
                 onPerformMultiZordComboById = combatViewModel::performMultiZordComboById,
                 onDismissWeaknessNotification = combatViewModel::dismissWeaknessNotification,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
+                onCycleCombatSpeed = combatViewModel::cycleCombatSpeed,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
                 onSelectEndlessArenaPerk = combatViewModel::selectEndlessArenaPerk,
                 onRetreatEndlessArena = combatViewModel::retreatFromEndlessArena,

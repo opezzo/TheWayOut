@@ -809,6 +809,7 @@ class CombatViewModel : ViewModel() {
                 availableZordCombos = resolveUsableZordCombos(zordBundle.units, null),
                 campaignZordOptionEnabled = canUseEquippedZord,
                 actedAllyIndicesThisRound = emptySet(),
+                combatSpeedMultiplier = persistedCombatSpeedMultiplier,
                 combatLog = listOf(zordLog),
             )
         } else {
@@ -860,6 +861,7 @@ class CombatViewModel : ViewModel() {
                 availableCombos = resolveUsableRangerCombos(squadRangers.map { it.id }),
                 availableZordCombos = emptyList(),
                 campaignZordOptionEnabled = zordSupportActive,
+                combatSpeedMultiplier = persistedCombatSpeedMultiplier,
                 combatLog = listOf("IT'S MORPHIN TIME!$diffTag$trialNote ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote$protectNote$zordNote"),
             )
         }
@@ -1023,6 +1025,7 @@ class CombatViewModel : ViewModel() {
                 availableCombos = emptyList(),
                 availableZordCombos = resolveUsableZordCombos(zordBundle.units, null),
                 actedAllyIndicesThisRound = emptySet(),
+                combatSpeedMultiplier = persistedCombatSpeedMultiplier,
                 combatLog = blackTigerLog + listOf(
                     "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label})$debuffBanner • $deployedNames intercepts ${if (enemyUnits.size > 1) "${enemyUnits.size} Giant Foes" else boss.name}!",
                 ),
@@ -1072,6 +1075,7 @@ class CombatViewModel : ViewModel() {
             equippedAbilityVfxId = profile.equippedAbilityVfxId,
             storyDifficulty = mappedStoryDiff,
             knownCodexDiscoveries = profile.codexDiscoveries,
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf(
                 "SPECIAL OPS DEPLOYED! ${operation.codeName} (${difficulty.label}) • Hazard: ${operation.hazardTitle}",
             ),
@@ -1169,6 +1173,7 @@ class CombatViewModel : ViewModel() {
             towerFloor = cfg.floor,
             equippedZordCosmeticId = profile.equippedZordCosmeticId,
             equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("BATTLE TOWER FLOOR ${cfg.floor}!${modNote}$hiddenWarning"),
         )
     }
@@ -1263,6 +1268,7 @@ class CombatViewModel : ViewModel() {
             activeZordId = safePvpZordId,
             enemyZordId = opponent.activeZordId,
             participatingSquadIds = cleanSquadIds,
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("ARENA DUEL! ${opponent.callsign} (${opponent.pvpRating} MMR) challenges your squad!"),
         )
     }
@@ -1356,6 +1362,7 @@ class CombatViewModel : ViewModel() {
             zordTurnsRemaining = 8,
             participatingSquadIds = activeSquadIds,
             activeArenaHazard = null,
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("CLAN ZORD RAID! Pilot ${activeZord.name} for 8 tactical turns!"),
         )
         return true
@@ -1455,6 +1462,7 @@ class CombatViewModel : ViewModel() {
             endlessActivePerkIds = emptyList(),
             endlessPendingPerkChoices = emptyList(),
             endlessEarnedWeaponIds = emptyList(),
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf(
                 "ENDLESS SURVIVAL INITIATED: ${arenaKind.title} • ${wave1.title} (PR ${wave1.targetPowerRating}) teleported in!",
             ),
@@ -1747,6 +1755,7 @@ class CombatViewModel : ViewModel() {
             dungeonRoomCoord = resolvedCoordLabel,
             isGridDungeonChallengeMode = isChallengeMode,
             challengeModifierIds = cleanChallengeMods,
+            combatSpeedMultiplier = persistedCombatSpeedMultiplier,
         )
     }
 
@@ -1799,9 +1808,35 @@ class CombatViewModel : ViewModel() {
         _battleState.value = current.copy(selectedMoveIndex = moveIndex.coerceIn(0, 4))
     }
 
+    private var persistedCombatSpeedMultiplier: Int = 1
+
     fun toggleAutoBattle() {
         val current = _battleState.value ?: return
         _battleState.value = current.copy(autoBattle = !current.autoBattle)
+    }
+
+    fun cycleCombatSpeed() {
+        val current = _battleState.value
+        val currentMult = current?.combatSpeedMultiplier ?: persistedCombatSpeedMultiplier
+        val nextMult = when (currentMult) {
+            1 -> 2
+            2 -> 3
+            else -> 1
+        }
+        setCombatSpeedMultiplier(nextMult)
+    }
+
+    fun setCombatSpeedMultiplier(multiplier: Int) {
+        val clamped = multiplier.coerceIn(1, 3)
+        persistedCombatSpeedMultiplier = clamped
+        val current = _battleState.value ?: return
+        _battleState.value = current.copy(combatSpeedMultiplier = clamped)
+    }
+
+    private suspend fun combatDelay(baseMs: Long) {
+        val mult = (_battleState.value?.combatSpeedMultiplier ?: persistedCombatSpeedMultiplier).coerceIn(1, 3)
+        val scaledMs = (baseMs / mult.toLong()).coerceAtLeast(80L)
+        kotlinx.coroutines.delay(scaledMs)
     }
 
     fun exitBattle() {
@@ -2018,7 +2053,7 @@ class CombatViewModel : ViewModel() {
                             statusEffectsApplied = listOfNotNull(move.teamBuffStatus, move.statusEffect).distinct(),
                         ),
                     )
-                    delay(1120L)
+                    combatDelay(1120L)
                     advanceAfterPlayerAction()
                     return@launch
                 } else {
@@ -2123,7 +2158,7 @@ class CombatViewModel : ViewModel() {
                             statusEffectsApplied = listOfNotNull(move.statusEffect),
                         ),
                     )
-                    delay(1120L)
+                    combatDelay(1120L)
                     advanceAfterPlayerAction()
                     return@launch
                 }
@@ -2406,7 +2441,7 @@ class CombatViewModel : ViewModel() {
                     statusEffectsApplied = listOfNotNull(move.statusEffect, move.teamBuffStatus).distinct(),
                 ),
             )
-            delay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
+            combatDelay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
             advanceAfterPlayerAction()
         }
     }
@@ -2608,7 +2643,7 @@ class CombatViewModel : ViewModel() {
                     statusEffectsApplied = listOfNotNull(ability.statusEffect, ability.teamBuffStatus).distinct(),
                 ),
             )
-            delay(1280L)
+            combatDelay(1280L)
             advanceAfterPlayerAction()
         }
     }
@@ -2648,7 +2683,7 @@ class CombatViewModel : ViewModel() {
                     suitFormId = attacker.suitFormId,
                 ),
             )
-            delay(1920L)
+            combatDelay(1920L)
 
             val postCinematic = _battleState.value ?: return@launch
             val targetedEnv = if (ult.multiplier > 0f && postCinematic.selectedEnvObjectId != null) {
@@ -2803,7 +2838,7 @@ class CombatViewModel : ViewModel() {
                     archetype = attacker.archetypeProfile.primary,
                 ),
             )
-            delay(1480L)
+            combatDelay(1480L)
             advanceAfterPlayerAction()
         }
     }
@@ -2931,7 +2966,7 @@ class CombatViewModel : ViewModel() {
                 archetype = attacker.archetypeProfile.primary,
             ),
         )
-        delay(880L)
+        combatDelay(880L)
         advanceAfterPlayerAction()
     }
 
@@ -3017,7 +3052,7 @@ class CombatViewModel : ViewModel() {
                         isZordSummon = true,
                     ),
                 )
-                delay(1150L)
+                combatDelay(1150L)
                 val refreshed = _battleState.value ?: return@launch
                 _battleState.value = refreshed.copy(
                     isAnimating = false,
@@ -3076,7 +3111,7 @@ class CombatViewModel : ViewModel() {
                     archetype = activeAlly.archetypeProfile.primary,
                 ),
             )
-            delay(1150L)
+            combatDelay(1150L)
             // After transformation animation finishes, player keeps their turn on the SAME Ranger to attack!
             val refreshedState = _battleState.value ?: return@launch
             _battleState.value = refreshedState.copy(
@@ -3250,7 +3285,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = true,
                 ),
             )
-            delay(1680L)
+            combatDelay(1680L)
             advanceAfterPlayerAction()
         }
     }
@@ -3320,7 +3355,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = true,
                 ),
             )
-            delay(1260L)
+            combatDelay(1260L)
             advanceAfterPlayerAction()
         }
     }
@@ -3473,7 +3508,7 @@ class CombatViewModel : ViewModel() {
                     isZordSummon = true,
                 ),
             )
-            delay(1150L)
+            combatDelay(1150L)
             val refreshed = _battleState.value ?: return@launch
             _battleState.value = refreshed.copy(
                 isAnimating = false,
@@ -3637,7 +3672,7 @@ class CombatViewModel : ViewModel() {
                     isMegazordAttack = true,
                 ),
             )
-            delay(1650L)
+            combatDelay(1650L)
             advanceAfterPlayerAction()
         }
     }
@@ -3922,7 +3957,7 @@ class CombatViewModel : ViewModel() {
                     isMegazordAttack = profile.isMegazord,
                 ),
             )
-            delay(
+            combatDelay(
                 when {
                     isFinisher -> 1820L
                     profile.isMegazord -> 1420L
@@ -3996,7 +4031,7 @@ class CombatViewModel : ViewModel() {
                     archetype = triggeredAlert.newProfile.primary,
                 ),
             )
-            delay(1380L)
+            combatDelay(1380L)
         }
     }
 
@@ -4154,7 +4189,7 @@ class CombatViewModel : ViewModel() {
                         isMegazordAttack = zordUnit?.isMegazord ?: true,
                     ),
                 )
-                delay(1850L)
+                combatDelay(1850L)
                 _battleState.value = _battleState.value?.copy(cinematicFinisherTitle = null)
             }
 
@@ -4283,7 +4318,7 @@ class CombatViewModel : ViewModel() {
             }
 
             if (!afterTick.isAlive || resolution.skipTurn) {
-                delay(520L)
+                combatDelay(520L)
                 val postSkip = _battleState.value ?: return
                 val nextActed = postSkip.actedAllyIndicesThisRound + idx
                 _battleState.value = postSkip.copy(actedAllyIndicesThisRound = nextActed)
@@ -4318,7 +4353,7 @@ class CombatViewModel : ViewModel() {
         val enemies = current.enemies.toMutableList()
         val allies = current.allies.toMutableList()
 
-        delay(260L)
+        combatDelay(260L)
         for (eIdx in enemies.indices) {
             val enemy = enemies[eIdx]
             if (!enemy.isAlive) continue
@@ -4347,7 +4382,7 @@ class CombatViewModel : ViewModel() {
 
             if (!tickedEnemy.isAlive) continue
             if (turnStart.skipTurn) {
-                delay(560L)
+                combatDelay(560L)
                 continue
             }
 
@@ -4377,7 +4412,7 @@ class CombatViewModel : ViewModel() {
                     ),
                 )
                 _battleState.value = current
-                delay(900L)
+                combatDelay(900L)
                 if (nextHp <= 0) {
                     val fallenState = (_battleState.value ?: current).copy(
                         combatLog = listOf("CRITICAL DEFEAT! ${protectedTarget.name} has fallen!") + (_battleState.value?.combatLog ?: current.combatLog),
@@ -4405,7 +4440,7 @@ class CombatViewModel : ViewModel() {
                     combatLog = listOf("${enemy.name} is STAGGERED and loses its Colossus attack!") + current.combatLog,
                 )
                 _battleState.value = current
-                delay(620L)
+                combatDelay(620L)
                 continue
             }
 
@@ -4590,7 +4625,7 @@ class CombatViewModel : ViewModel() {
                 ),
             )
             _battleState.value = current
-            delay(if (current.inZordPhase) 1180L else 960L)
+            combatDelay(if (current.inZordPhase) 1180L else 960L)
         }
 
         // Active Grid Dungeon Room Environmental Hazards (Ceiling Turrets / Conduits fire until destroyed or disabled)
@@ -4633,7 +4668,7 @@ class CombatViewModel : ViewModel() {
                         damageNumbers = mapOf(targetAlly.id to hazardDmg),
                     ),
                 )
-                delay(720L)
+                combatDelay(720L)
             }
         }
 

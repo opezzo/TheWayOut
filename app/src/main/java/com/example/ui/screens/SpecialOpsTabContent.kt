@@ -301,6 +301,54 @@ fun SpecialOpsTabContent(
                                 .testTag("specops_tab_shop"),
                         )
                     }
+
+                    // Contextual Black-Ops Prefix Weapons inspection toggle bar (always visible without horizontal scroll)
+                    val specOpsWeapons = remember { com.example.model.PrefixWeaponPolicyRegistry.specialOpsWeapons() }
+                    val ownedSpecOpsWeaponCount = remember(specOpsWeapons, data.profile.unlockedMachineWeaponIds) {
+                        specOpsWeapons.count { it.id in data.profile.unlockedMachineWeaponIds }
+                    }
+                    Surface(
+                        onClick = { setSelectedSection(if (selectedSection == 5) 0 else 5) },
+                        color = if (selectedSection == 5) CyberCyan else CommandDeck,
+                        border = BorderStroke(1.2.dp, if (selectedSection == 5) MorphinGold else CyberCyan.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("specops_tab_weapons"),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    Icons.Filled.Diamond,
+                                    contentDescription = "Special Ops Black-Ops Weapons",
+                                    tint = if (selectedSection == 5) ObsidianVoid else CyberCyan,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = "BLACK-OPS PREFIX WEAPONS ($ownedSpecOpsWeaponCount/${specOpsWeapons.size} OWNED)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selectedSection == 5) ObsidianVoid else CyberCyan,
+                                )
+                            }
+                            Text(
+                                text = if (selectedSection == 5) "CLOSE COLLECTION" else "VIEW COLLECTION",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (selectedSection == 5) ObsidianVoid else MorphinGold,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -382,6 +430,64 @@ fun SpecialOpsTabContent(
                         progress = progress,
                         claimed = claimed,
                         onClaim = { onClaimSpecialOpsChallenge(challenge.id) },
+                    )
+                }
+            }
+
+            5 -> {
+                val specOpsWeapons = com.example.model.PrefixWeaponPolicyRegistry.specialOpsWeapons()
+                val ownedCount = specOpsWeapons.count { it.id in data.profile.unlockedMachineWeaponIds }
+                item(key = "specops_weapons_header") {
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("specops_weapons_collection_header"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "SPECIAL OPS BLACK-OPS WEAPON COLLECTION",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CyberCyan,
+                                )
+                                Surface(
+                                    color = ObsidianVoid,
+                                    border = BorderStroke(1.dp, MorphinGold),
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = "$ownedCount/${specOpsWeapons.size} ACQUIRED",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MorphinGold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Inspect all prefix weapons obtainable exclusively through Special Ops Master Difficulty operations and Endless Spec Ops Arena milestones. These tactical weapons are earned through combat drops only and cannot be purchased.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                }
+
+                items(specOpsWeapons, key = { it.id }) { weapon ->
+                    SpecialOpsPrefixWeaponInspectionCard(
+                        weapon = weapon,
+                        data = data,
                     )
                 }
             }
@@ -1250,4 +1356,210 @@ private fun EndlessArenaLaunchCard(
         }
     }
 }
+
+@Composable
+private fun SpecialOpsPrefixWeaponInspectionCard(
+    weapon: com.example.model.SpecOpsExclusiveWeaponDef,
+    data: GameDashboardData,
+) {
+    val profile = data.profile
+    val rangerDef = remember(weapon.rangerId) { GameCatalog.getRanger(weapon.rangerId) }
+    val assignedOp = remember(weapon.assignedOperationId) {
+        weapon.assignedOperationId?.let { opId ->
+            SpecialOpsCatalog.allRotatingOperations.firstOrNull { it.id == opId }
+        }
+    }
+    val isOwned = weapon.id in profile.unlockedMachineWeaponIds
+    val ownedRanger = data.rangers.find { it.rangerId == weapon.rangerId && it.unlocked }
+    val isEquipped = profile.equippedMachineWeapons[weapon.rangerId] == weapon.id ||
+        ownedRanger?.equippedAlternateWeaponId == weapon.id
+    val prefixBadge = if (weapon.isSoloArenaExclusive) "BLACK SABA • SOLO ARENA EXCLUSIVE" else "BLACK-OPS PREFIX • ${weapon.tacticalProfile.label.uppercase()}"
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(
+            width = if (weapon.isSoloArenaExclusive || isEquipped) 1.6.dp else 1.2.dp,
+            color = when {
+                isEquipped -> SuccessGreen
+                weapon.isSoloArenaExclusive -> MorphinGold
+                isOwned -> CyberCyan
+                else -> weapon.accentColor.copy(alpha = 0.7f)
+            },
+        ),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("specops_weapon_card_${weapon.id}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Hd2dSignatureWeaponSprite(
+                    rangerId = weapon.rangerId,
+                    size = 54.dp,
+                    showArcadeFrame = true,
+                    accentOverride = weapon.accentColor,
+                    alternateWeaponId = weapon.id,
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = prefixBadge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (weapon.isSoloArenaExclusive) MorphinGold else weapon.accentColor,
+                    )
+                    Text(
+                        text = weapon.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "Ranger: ${rangerDef?.name ?: weapon.rangerId} • Base: ${weapon.originalWeaponName}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                }
+
+                Surface(
+                    color = when {
+                        isEquipped -> SuccessGreen.copy(alpha = 0.22f)
+                        isOwned -> MorphinGold.copy(alpha = 0.2f)
+                        else -> CommandDeck
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isEquipped -> SuccessGreen
+                            isOwned -> MorphinGold
+                            else -> BorderSteel
+                        },
+                    ),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = when {
+                            isEquipped -> "EQUIPPED"
+                            isOwned -> "OWNED"
+                            else -> "DROP ONLY"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = when {
+                            isEquipped -> SuccessGreen
+                            isOwned -> MorphinGold
+                            else -> TextSecondary
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            // Stat Strip
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "STATS: ATK +${weapon.attackBonus} • HP +${weapon.hpBonus} • DEF +${weapon.defenseBonus} • SPD +6 • CRIT +${weapon.critBonusPercent}% • START EP +${weapon.startEpBonus}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = CyberCyan,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+
+            // Visual & Tactical Description
+            Text(
+                text = weapon.visualSummary,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextPrimary,
+            )
+
+            // Replacement Weapon Skill & Ultimate
+            Surface(
+                color = ObsidianVoid,
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "WEAPON SKILL: ${weapon.weaponAbility.name} (${weapon.weaponAbility.hitCount}x • ${(weapon.weaponAbility.multiplier * 100).toInt()}% ATK)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = weapon.accentColor,
+                    )
+                    Text(
+                        text = weapon.weaponAbility.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "ULTIMATE: ${weapon.ultimate.name} (${weapon.ultimate.hitCount}x • ${(weapon.ultimate.multiplier * 100).toInt()}% ATK)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MorphinGold,
+                    )
+                    Text(
+                        text = weapon.ultimate.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+
+            // Acquisition Source Callout (No purchasing)
+            Surface(
+                color = ObsidianVoid,
+                border = BorderStroke(
+                    1.dp,
+                    if (weapon.isSoloArenaExclusive) MorphinGold else DragonEmerald.copy(alpha = 0.7f),
+                ),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = if (weapon.isSoloArenaExclusive) {
+                            "ACQUISITION: Endless Solo Spec Ops Arena Qualifying Milestone Drop Exclusive (Not Purchasable)"
+                        } else {
+                            "ACQUISITION: Master Difficulty (${assignedOp?.title ?: "Assigned Special Ops Mission"} • ${weapon.masterDropChancePct}% Drop) & Endless Arena Milestones"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (weapon.isSoloArenaExclusive) MorphinGold else DragonEmerald,
+                    )
+                    if (weapon.isSoloArenaExclusive) {
+                        Text(
+                            text = "MEGAZORD SYNERGY: Equipping Black Saba on White Tiger MMPR Ranger automatically transforms White Tiger Megazord into Black Tiger Megazord.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextPrimary,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 

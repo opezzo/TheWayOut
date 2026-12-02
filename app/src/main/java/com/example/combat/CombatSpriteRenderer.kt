@@ -53,8 +53,10 @@ import com.example.ui.hd2d.OptionBEnemyRenderer
 import com.example.ui.hd2d.OptionBSpriteBitmapCache
 import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.hd2d.RangerAnimationCatalog
+import com.example.ui.hd2d.anim.CharacterAnimationStateMachine
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
 import com.example.ui.hd2d.anim.HdZordAnimState
+import androidx.compose.ui.graphics.drawscope.withTransform
 import com.example.ui.hd2d.drawApprovedPixelAsset
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
@@ -397,9 +399,9 @@ fun DrawScope.drawUnitFloorPedestalBars(
 
 /**
  * Master entry point drawing any combat unit using its tailored sprite (HD-2D pixel-art
- * Rangers, articulated Villains, Megazords, and Giant Kaiju) and idle/attack/hit animation
- * offsets. All hit sparks, status indicators, and combat VFX render exclusively through the
- * centralized HD Pixel VFX Framework ([com.example.combat.vfx.HdPixelVfxCanvasRenderer]).
+ * Rangers, articulated Villains, Megazords, and Giant Kaiju) driven by the 12-state
+ * [CharacterAnimationStateMachine]. All hit sparks, status indicators, and combat VFX render
+ * exclusively through the centralized HD Pixel VFX Framework ([com.example.combat.vfx.HdPixelVfxCanvasRenderer]).
  */
 fun DrawScope.drawArticulatedCombatUnit(
     center: Offset,
@@ -414,6 +416,9 @@ fun DrawScope.drawArticulatedCombatUnit(
     hdRangerAnimState: com.example.ui.hd2d.anim.HdRangerAnimState? = null,
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
     alpha: Float = 1f,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
@@ -446,6 +451,10 @@ fun DrawScope.drawArticulatedCombatUnit(
                 statusReaction = statusReaction,
                 hdRangerAnimState = hdRangerAnimState,
                 alpha = alpha,
+                inCombatScene = true,
+                isBlockingOrParrying = isBlockingOrParrying,
+                isDodgingOrEvading = isDodgingOrEvading,
+                attackProgress = attackProgress,
             )
             val altWeaponId = unit.equippedAlternateWeaponId
             if (altWeaponId.isNotBlank()) {
@@ -543,6 +552,9 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             alpha = alpha,
+            isBlockingOrParrying = isBlockingOrParrying,
+            isDodgingOrEvading = isDodgingOrEvading,
+            attackProgress = attackProgress,
         )
         CombatSpriteArchetype.ENEMY_GENERAL -> drawVillainGeneral(
             center = center,
@@ -552,6 +564,9 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             alpha = alpha,
+            isBlockingOrParrying = isBlockingOrParrying,
+            isDodgingOrEvading = isDodgingOrEvading,
+            attackProgress = attackProgress,
         )
         CombatSpriteArchetype.ENEMY_BOSS -> drawVillainBossOverlord(
             center = center,
@@ -561,6 +576,9 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             alpha = alpha,
+            isBlockingOrParrying = isBlockingOrParrying,
+            isDodgingOrEvading = isDodgingOrEvading,
+            attackProgress = attackProgress,
         )
         CombatSpriteArchetype.ENEMY_GIANT_KAIJU -> drawGiantKaijuBoss(
             center = center,
@@ -585,16 +603,47 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
     idleWave: Float,
     scale: Float,
     alpha: Float = 1f,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
-    val s = scale * tierScale * (if (isHit) 1.06f else 1f)
-    val stepFrame = ((idleWave * 4f).toInt()).coerceIn(0, 3)
+    val s = scale * tierScale * (if (isHit) 1.05f else 1f)
+    val motionArchetype = CharacterAnimationStateMachine.resolveMotionArchetype(
+        unitId = unit.id,
+        isAlly = false,
+        isZord = unit.isZord,
+        isGiant = unit.isGiant,
+        enemyTier = unit.enemyTier,
+    )
+    val animState = CharacterAnimationStateMachine.resolveState(
+        inCombatScene = true,
+        isAlive = unit.isAlive,
+        isVictory = false,
+        isAttacking = isAttacking,
+        isSpecialOrUltimate = isAttacking && isBossVisual,
+        isHit = isHit,
+        isBlockingOrParrying = isBlockingOrParrying,
+        isDodgingOrEvading = isDodgingOrEvading,
+        attackProgress = attackProgress,
+    )
+    val poseSample = CharacterAnimationStateMachine.evaluatePoseSample(
+        state = animState,
+        archetype = motionArchetype,
+        idleWave = idleWave,
+        attackProgress = attackProgress,
+        activeStatuses = unit.statuses.map { it.type },
+    )
+    val stepFrame = ((poseSample.mappedSheetPhase * 4f).toInt()).coerceIn(0, 3)
     val spriteSizePx = 94f * s
-    val lungePx = if (isAttacking) -10f * s else 0f
-    val hoverPx = if (isBossVisual) sin(idleWave * PI).toFloat() * 3.5f * s else 0f
-    val spriteCenter = Offset(center.x + lungePx, center.y - 4f * s - hoverPx)
+    val shiftX = poseSample.bodyShiftXPx * 0.72f * s
+    val shiftY = poseSample.bodyShiftYPx * 0.68f * s
+    val hoverPx = if (isBossVisual) sin(idleWave * PI).toFloat() * 2.2f * s else 0f
+    val spriteCenter = Offset(center.x + shiftX, center.y - 4f * s + shiftY - hoverPx)
 
     // Menacing Option B Arcade Boss / Elite Backlight Halo
     val auraColor = when {
+        isDodgingOrEvading -> CyberCyan
+        isBlockingOrParrying -> MorphinGold
         isHit -> Color.White
         isBossVisual -> RangerCrimson
         else -> unit.primaryColor
@@ -619,20 +668,37 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
 
     if (approvedEnemyBitmap != null) {
         val approvedSpanPx = 112f * s
-        val stepBobPx = sin(idleWave * 2.0 * PI).toFloat() * 1.8f * s
-        drawApprovedPixelAsset(
-            bitmap = approvedEnemyBitmap,
-            centerX = spriteCenter.x,
-            centerY = spriteCenter.y - 2f * s - stepBobPx,
-            drawWidthPx = approvedSpanPx,
-            drawHeightPx = approvedSpanPx,
-            alpha = alpha,
-            colorFilter = if (isHit) {
-                ColorFilter.tint(Color.White.copy(alpha = 0.62f), BlendMode.SrcAtop)
-            } else {
-                null
-            },
-        )
+        val footPivot = Offset(spriteCenter.x, center.y + 39f * s)
+        if (isDodgingOrEvading) {
+            drawApprovedPixelAsset(
+                bitmap = approvedEnemyBitmap,
+                centerX = spriteCenter.x - 14f * s,
+                centerY = spriteCenter.y - 2f * s,
+                drawWidthPx = approvedSpanPx,
+                drawHeightPx = approvedSpanPx,
+                alpha = 0.32f * alpha,
+                colorFilter = ColorFilter.tint(CyberCyan.copy(alpha = 0.65f), BlendMode.SrcAtop),
+            )
+        }
+        val enemyFilter = when {
+            isHit -> ColorFilter.tint(Color.White.copy(alpha = 0.62f), BlendMode.SrcAtop)
+            isBlockingOrParrying -> ColorFilter.tint(MorphinGold.copy(alpha = 0.26f), BlendMode.SrcAtop)
+            else -> null
+        }
+        withTransform({
+            rotate(degrees = poseSample.torsoTiltDeg, pivot = footPivot)
+            scale(scaleX = poseSample.scaleX, scaleY = poseSample.scaleY, pivot = footPivot)
+        }) {
+            drawApprovedPixelAsset(
+                bitmap = approvedEnemyBitmap,
+                centerX = spriteCenter.x,
+                centerY = spriteCenter.y - 2f * s,
+                drawWidthPx = approvedSpanPx,
+                drawHeightPx = approvedSpanPx,
+                alpha = alpha,
+                colorFilter = enemyFilter,
+            )
+        }
         return
     }
 
@@ -664,13 +730,19 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
         )
     }
 
-    drawOptionBPixelBitmap(
-        bitmap = bitmap,
-        center = spriteCenter,
-        drawWidthPx = spriteSizePx,
-        drawHeightPx = spriteSizePx,
-        alpha = alpha,
-    )
+    val footPivot = Offset(spriteCenter.x, center.y + 39f * s)
+    withTransform({
+        rotate(degrees = poseSample.torsoTiltDeg * 0.6f, pivot = footPivot)
+        scale(scaleX = poseSample.scaleX, scaleY = poseSample.scaleY, pivot = footPivot)
+    }) {
+        drawOptionBPixelBitmap(
+            bitmap = bitmap,
+            center = spriteCenter,
+            drawWidthPx = spriteSizePx,
+            drawHeightPx = spriteSizePx,
+            alpha = alpha,
+        )
+    }
 }
 
 private fun DrawScope.drawVillainMinion(
@@ -681,6 +753,9 @@ private fun DrawScope.drawVillainMinion(
     idleWave: Float,
     scale: Float,
     alpha: Float = 1f,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -692,6 +767,9 @@ private fun DrawScope.drawVillainMinion(
         idleWave = idleWave,
         scale = scale,
         alpha = alpha,
+        isBlockingOrParrying = isBlockingOrParrying,
+        isDodgingOrEvading = isDodgingOrEvading,
+        attackProgress = attackProgress,
     )
 }
 
@@ -703,6 +781,9 @@ private fun DrawScope.drawVillainGeneral(
     idleWave: Float,
     scale: Float,
     alpha: Float = 1f,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -714,6 +795,9 @@ private fun DrawScope.drawVillainGeneral(
         idleWave = idleWave,
         scale = scale,
         alpha = alpha,
+        isBlockingOrParrying = isBlockingOrParrying,
+        isDodgingOrEvading = isDodgingOrEvading,
+        attackProgress = attackProgress,
     )
 }
 
@@ -725,6 +809,9 @@ private fun DrawScope.drawVillainBossOverlord(
     idleWave: Float,
     scale: Float,
     alpha: Float = 1f,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
     drawOptionBEnemyUnitSprite(
         center = center,
@@ -736,6 +823,9 @@ private fun DrawScope.drawVillainBossOverlord(
         idleWave = idleWave,
         scale = scale,
         alpha = alpha,
+        isBlockingOrParrying = isBlockingOrParrying,
+        isDodgingOrEvading = isDodgingOrEvading,
+        attackProgress = attackProgress,
     )
 }
 

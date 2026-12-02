@@ -204,13 +204,14 @@ fun CombatStageCanvas(
         label = "hdIdlePhase",
     )
     var hdStageClockMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(combatHdPackages.isNotEmpty(), isHitStopped) {
+    val speedMult = state.combatSpeedMultiplier.coerceIn(1, 3)
+    LaunchedEffect(combatHdPackages.isNotEmpty(), isHitStopped, speedMult) {
         if (combatHdPackages.isEmpty() || isHitStopped) return@LaunchedEffect
         var lastFrameMs = 0L
         while (true) {
             withFrameMillis { nowMs ->
                 if (lastFrameMs != 0L) {
-                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L)
+                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L) * speedMult
                     hdStageClockMs += deltaMs
                 }
                 lastFrameMs = nowMs
@@ -233,7 +234,7 @@ fun CombatStageCanvas(
         val alert = state.bossPhaseAlert
         visibleBossPhaseAlert = alert
         if (alert != null) {
-            delay(2600L)
+            delay(2600L / speedMult)
             if (visibleBossPhaseAlert?.id == alert.id) {
                 visibleBossPhaseAlert = null
             }
@@ -246,12 +247,13 @@ fun CombatStageCanvas(
         vfxManager.dispatch(CombatVfxEventBridge.toPrimaryCombatEvent(vfx, state))
         vfxDispatchPulse++
         vfxProgress.snapTo(0f)
-        val duration = when (vfx.kind) {
+        val baseDuration = when (vfx.kind) {
             VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
             VfxKind.ZORD_BEAM, VfxKind.ZORD_PHYSICAL, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.BOSS_PHASE_SHIFT -> 1080
             VfxKind.ENEMY_ABILITY -> 840
             else -> 760
         }
+        val duration = (baseDuration / speedMult).coerceAtLeast(180)
         vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
         vfxManager.syncExternalProgress(vfx.id, 1f)
     }
@@ -274,13 +276,13 @@ fun CombatStageCanvas(
     }
 
     // Frame-paced VFX timeline runner (pauses automatically when zero effects are active)
-    LaunchedEffect(vfxDispatchPulse, isHitStopped) {
+    LaunchedEffect(vfxDispatchPulse, isHitStopped, speedMult) {
         if (isHitStopped || vfxManager.activeInstances().isEmpty()) return@LaunchedEffect
         var lastFrameMs = 0L
         while (vfxManager.activeInstances().isNotEmpty()) {
             withFrameMillis { nowMs ->
                 if (lastFrameMs != 0L) {
-                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L)
+                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L) * speedMult
                     vfxManager.advanceTime(deltaMs)
                 }
                 lastFrameMs = nowMs
@@ -289,18 +291,19 @@ fun CombatStageCanvas(
         }
     }
 
-    LaunchedEffect(isHitStopped, state.activeVfx?.id) {
+    LaunchedEffect(isHitStopped, state.activeVfx?.id, speedMult) {
         val vfx = state.activeVfx ?: return@LaunchedEffect
         if (isHitStopped) {
             vfxProgress.stop()
         } else if (vfxProgress.value < 0.99f) {
-            val totalDuration = when (vfx.kind) {
+            val baseDuration = when (vfx.kind) {
                 VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
                 VfxKind.ZORD_BEAM, VfxKind.ZORD_PHYSICAL, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.BOSS_PHASE_SHIFT -> 1080
                 VfxKind.ENEMY_ABILITY -> 840
                 else -> 760
             }
-            val remainingMs = ((1f - vfxProgress.value) * totalDuration).roundToInt().coerceAtLeast(150)
+            val totalDuration = (baseDuration / speedMult).coerceAtLeast(180)
+            val remainingMs = ((1f - vfxProgress.value) * totalDuration).roundToInt().coerceAtLeast(100)
             vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = remainingMs, easing = LinearEasing))
         }
     }

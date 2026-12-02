@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.DungeonBoundItemCatalog
+import com.example.model.PrefixWeaponPolicyRegistry
 import com.example.model.DungeonBoundItemDef
 import com.example.model.GridDungeonCatalog
 import com.example.model.GridDungeonChallengeCatalog
@@ -564,21 +565,21 @@ fun DungeonInventoryPanel(
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = "MODIFIED & MASTERED WEAPON ARSENAL",
+                    text = "MACHINE MOON BASE WEAPON ARSENAL",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = CyberCyan,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Equip Machine Empire alternate weapons and Morphin Master Mastered Weapons onto eligible Rangers and select between two passive configurations.",
+                    text = "Equip Machine Empire alternate weapons and Lunar Forge Challenge Mode weapons obtainable in Grid Dungeons onto eligible Rangers and configure their passives.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
             }
         }
 
-        MachineWeaponCatalog.allModifiedWeapons.forEach { weapon ->
+        PrefixWeaponPolicyRegistry.gridDungeonWeapons().forEach { weapon ->
             val challengeDef = remember(weapon.id) { GridDungeonChallengeCatalog.challengeWeaponById(weapon.id) }
             val specOpsDef = remember(weapon.id) { SpecialOpsWeaponCatalog.byId(weapon.id) }
             val isOwned = profile.unlockedMachineWeaponIds.contains(weapon.id)

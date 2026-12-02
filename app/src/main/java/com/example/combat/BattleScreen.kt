@@ -187,6 +187,7 @@ fun BattleScreen(
     onPerformMultiZordCombo: () -> Unit = {},
     onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
     onToggleAuto: () -> Unit,
+    onCycleCombatSpeed: () -> Unit = {},
     onExitBattle: () -> Unit,
 ) {
     BackHandler { onExitBattle() }
@@ -310,33 +311,62 @@ fun BattleScreen(
                         }
                     }
 
-                    Surface(
-                        shape = ArcadePixelShapeSmall,
-                        color = if (state.autoBattle) ArcadeNeonGold else ArcadePanelDeep,
-                        border = BorderStroke(1.5.dp, if (state.autoBattle) ArcadeNeonGold else ArcadeNeonCyan.copy(alpha = 0.7f)),
-                        onClick = onToggleAuto,
-                        modifier = Modifier
-                            .heightIn(min = 40.dp)
-                            .testTag("battle_auto_button"),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        val speedMult = state.combatSpeedMultiplier.coerceIn(1, 3)
+                        Surface(
+                            shape = ArcadePixelShapeSmall,
+                            color = if (speedMult > 1) ArcadeNeonCyan.copy(alpha = 0.24f) else ArcadePanelDeep,
+                            border = BorderStroke(1.5.dp, if (speedMult > 1) ArcadeNeonCyan else BorderSteel),
+                            onClick = onCycleCombatSpeed,
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("battle_speed_button"),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PlayArrow,
-                                contentDescription = "Auto battle",
-                                tint = if (state.autoBattle) ObsidianVoid else ArcadeNeonCyan,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                text = if (state.autoBattle) "AUTO ON" else "AUTO",
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 11.sp,
-                                color = if (state.autoBattle) ObsidianVoid else TextPrimary,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${speedMult}×",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 11.sp,
+                                    color = if (speedMult > 1) ArcadeNeonCyan else TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = ArcadePixelShapeSmall,
+                            color = if (state.autoBattle) ArcadeNeonGold else ArcadePanelDeep,
+                            border = BorderStroke(1.5.dp, if (state.autoBattle) ArcadeNeonGold else ArcadeNeonCyan.copy(alpha = 0.7f)),
+                            onClick = onToggleAuto,
+                            modifier = Modifier
+                                .heightIn(min = 40.dp)
+                                .testTag("battle_auto_button"),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = "Auto battle",
+                                    tint = if (state.autoBattle) ObsidianVoid else ArcadeNeonCyan,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = if (state.autoBattle) "AUTO ON" else "AUTO",
+                                    fontFamily = PixelifySansFamily,
+                                    fontSize = 11.sp,
+                                    color = if (state.autoBattle) ObsidianVoid else TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
                 }

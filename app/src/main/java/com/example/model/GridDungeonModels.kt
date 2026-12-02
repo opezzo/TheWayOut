@@ -641,6 +641,15 @@ object MachineWeaponCatalog {
     private val byWeaponId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.id }
     private val byRangerId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.rangerId }
 
+    /**
+     * Strictly Grid Dungeon obtainable prefix weapons ONLY:
+     * - 10 Machine Moon Base Modified Weapons ([allWeapons])
+     * - 3 Machine Moon Base Challenge Mode Weapons ([GridDungeonChallengeCatalog.allChallengeWeaponsAsAlternates])
+     * Excludes all Special Ops Black-Ops weapons and Terra Venture Morphin Master Mastered weapons.
+     */
+    val gridDungeonWeapons: List<MachineAlternateWeaponDef>
+        get() = allWeapons + GridDungeonChallengeCatalog.allChallengeWeaponsAsAlternates
+
     val allModifiedWeapons: List<MachineAlternateWeaponDef>
         get() = allWeapons +
             MasteredWeaponCatalog.allWeapons +
@@ -676,6 +685,152 @@ object MachineWeaponCatalog {
         return def.rangerId == rangerId
     }
 }
+
+/**
+ * Authoritative acquisition system classification for all prefix/alternate weapons.
+ *
+ * Permanent Policy:
+ * Every existing and future prefix weapon must be bound to its primary acquisition system
+ * ([GRID_DUNGEON], [SPECIAL_OPS], or [TERRA_VENTURE_MASTERED]) and displayed ONLY inside
+ * that system's dedicated weapon-viewing interface. Prefix weapon viewing interfaces are
+ * strictly inspection/loadout surfaces and never introduce purchasing functionality.
+ */
+enum class PrefixWeaponSource(
+    val id: String,
+    val displayTitle: String,
+    val systemLocationName: String,
+) {
+    GRID_DUNGEON(
+        id = "grid_dungeon",
+        displayTitle = "Grid Dungeons • Machine Moon Base",
+        systemLocationName = "Grid Dungeons Weapon Armory",
+    ),
+    SPECIAL_OPS(
+        id = "special_ops",
+        displayTitle = "Special Ops • Black-Ops & Endless Arena",
+        systemLocationName = "Special Ops Black-Ops Weapon Collection",
+    ),
+    TERRA_VENTURE_MASTERED(
+        id = "terra_venture_mastered",
+        displayTitle = "Terra Venture • Morphin Master Sanctuary",
+        systemLocationName = "Terra Venture Mastered Weapons Armory",
+    ),
+}
+
+data class PrefixWeaponSourceRegistration(
+    val weaponId: String,
+    val rangerId: String,
+    val displayName: String,
+    val prefixLabel: String,
+    val source: PrefixWeaponSource,
+    val acquisitionSummary: String,
+    val allowsPurchaseInSourceView: Boolean = false,
+)
+
+object PrefixWeaponPolicyRegistry {
+
+    /**
+     * Prefix weapons obtainable exclusively through Grid Dungeon encounters, crates,
+     * and Grid Dungeon Challenge Mode rewards. Never contains Special Ops or Mastered weapons.
+     */
+    fun gridDungeonWeapons(): List<MachineAlternateWeaponDef> =
+        MachineWeaponCatalog.gridDungeonWeapons
+
+    /**
+     * Prefix weapons obtainable exclusively through Special Ops Master Difficulty operations
+     * and Endless Arena milestones (including Solo Arena exclusive Black Saba).
+     */
+    fun specialOpsWeapons(): List<SpecOpsExclusiveWeaponDef> =
+        SpecialOpsWeaponCatalog.allExclusiveWeapons
+
+    /**
+     * Prefix weapons obtainable exclusively through Terra Venture Morphin Master Sanctuary
+     * milestone progression (Lv.25, Lv.55, Lv.85 across all 6 Morphin Masters).
+     */
+    fun terraVentureMasteredWeapons(): List<MachineAlternateWeaponDef> =
+        MasteredWeaponCatalog.allWeapons
+
+    fun terraVentureMasteredMetas(): List<MasteredWeaponMeta> =
+        MasteredWeaponCatalog.allMasteredWeaponMetas
+
+    fun sourceForWeaponId(weaponId: String?): PrefixWeaponSource? {
+        if (weaponId.isNullOrBlank()) return null
+        return when {
+            MachineWeaponCatalog.allWeapons.any { it.id == weaponId } ||
+                GridDungeonChallengeCatalog.isChallengeWeapon(weaponId) ->
+                PrefixWeaponSource.GRID_DUNGEON
+            SpecialOpsWeaponCatalog.isSpecOpsWeapon(weaponId) ->
+                PrefixWeaponSource.SPECIAL_OPS
+            MasteredWeaponCatalog.isMasteredWeaponId(weaponId) ->
+                PrefixWeaponSource.TERRA_VENTURE_MASTERED
+            else -> null
+        }
+    }
+
+    fun isAllowedInSourceView(weaponId: String?, source: PrefixWeaponSource): Boolean =
+        sourceForWeaponId(weaponId) == source
+
+    fun registrationForWeaponId(weaponId: String?): PrefixWeaponSourceRegistration? {
+        if (weaponId.isNullOrBlank()) return null
+        MachineWeaponCatalog.allWeapons.firstOrNull { it.id == weaponId }?.let { w ->
+            return PrefixWeaponSourceRegistration(
+                weaponId = w.id,
+                rangerId = w.rangerId,
+                displayName = w.name,
+                prefixLabel = "Machine",
+                source = PrefixWeaponSource.GRID_DUNGEON,
+                acquisitionSummary = "Machine Moon Base Grid Dungeon Boss Drops & Dungeon Supply Crate",
+                allowsPurchaseInSourceView = false,
+            )
+        }
+        GridDungeonChallengeCatalog.challengeWeaponById(weaponId)?.let { cw ->
+            return PrefixWeaponSourceRegistration(
+                weaponId = cw.id,
+                rangerId = cw.rangerId,
+                displayName = cw.name,
+                prefixLabel = "Lunar Forge",
+                source = PrefixWeaponSource.GRID_DUNGEON,
+                acquisitionSummary = "Machine Moon Base Grid Dungeon Challenge Mode Encounter & Boss Drop",
+                allowsPurchaseInSourceView = false,
+            )
+        }
+        SpecialOpsWeaponCatalog.weaponById(weaponId)?.let { sw ->
+            val opTitle = sw.assignedOperationId?.let { opId ->
+                SpecialOpsCatalog.allRotatingOperations.firstOrNull { it.id == opId }?.title ?: opId
+            }
+            val acq = if (sw.isSoloArenaExclusive) {
+                "Endless Solo Spec Ops Arena Qualifying Milestone Drop Exclusive"
+            } else {
+                "Assigned Master Mission (${opTitle ?: "Special Ops"}) & Endless Arena Milestone Drop"
+            }
+            return PrefixWeaponSourceRegistration(
+                weaponId = sw.id,
+                rangerId = sw.rangerId,
+                displayName = sw.name,
+                prefixLabel = if (sw.isSoloArenaExclusive) "Black" else "Black-Ops",
+                source = PrefixWeaponSource.SPECIAL_OPS,
+                acquisitionSummary = acq,
+                allowsPurchaseInSourceView = false,
+            )
+        }
+        MasteredWeaponCatalog.metaByWeaponId(weaponId)?.let { meta ->
+            return PrefixWeaponSourceRegistration(
+                weaponId = meta.weapon.id,
+                rangerId = meta.weapon.rangerId,
+                displayName = meta.weapon.name,
+                prefixLabel = "Mastered",
+                source = PrefixWeaponSource.TERRA_VENTURE_MASTERED,
+                acquisitionSummary = "Terra Venture • ${meta.masterId.masterName} Sanctuary Milestone Lv.${meta.requiredMasterLevel}",
+                allowsPurchaseInSourceView = false,
+            )
+        }
+        return null
+    }
+
+    fun allRegistrations(): List<PrefixWeaponSourceRegistration> =
+        MachineWeaponCatalog.allModifiedWeapons.mapNotNull { registrationForWeaponId(it.id) }
+}
+
 
 // ============================================================================================
 // MACHINE MOON BASE GRID DUNGEON — BOSSES, SUPER ZEO ZORD DROP RULES & DUNGEON CHEST

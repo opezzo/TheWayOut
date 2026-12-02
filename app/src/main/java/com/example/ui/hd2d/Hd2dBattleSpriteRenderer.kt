@@ -30,6 +30,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.example.model.RangerDef
+import com.example.ui.hd2d.anim.CharacterAnimationStateMachine
+import com.example.ui.hd2d.anim.CharacterCombatAnimState
+import com.example.ui.hd2d.anim.CharacterMotionArchetype
 import com.example.ui.hd2d.anim.HdRangerAnimState
 import com.example.ui.hd2d.anim.HdSpriteAnimController
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
@@ -43,18 +46,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Draws an approved **Option B — Classic 90s Arcade Chibi** Ranger sprite rasterized on our
- * high-resolution 96×96 crisp pixel-art framebuffer ([OptionBRangerChibiRenderer]) and drawn
- * with nearest-neighbor (`FilterQuality.None`) pixel fidelity.
- *
- * Matches the approved Option B prototype (`option_b.png`) across all 41 Rangers:
- * - Oversized 3/4 sculpted chibi helmet (~48% height) with dino/animal/season brow details,
- *   silver toothed visor trim, glossy black visor with electric-cyan reflection, and silver lips.
- * - Compact athletic torso with season chest emblem/armor & silver-gold Morpher belt buckle.
- * - Oversized cuffed white Pocket-Fighter fists (viewer-left gripping full-scale signature pixel
- *   weapon, viewer-right raised in fighting guard) and wide-stance flared cuffed boots.
- * - Driven by [RangerAnimationCatalog] across all 11 [RangerAnimCategory] sequences with
- *   decoupled Ranger-color pixel VFX and combat status visual reactions.
+ * Draws an approved **Option B — Classic 90s Arcade Chibi** Ranger sprite driven by the
+ * 12-state [CharacterAnimationStateMachine] across both HD multi-frame sprite sheets and
+ * locked 1024×1024 Option B master artwork.
  */
 fun DrawScope.drawHd2dRangerBattleSprite(
     center: Offset,
@@ -73,6 +67,10 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     hdRangerAnimState: HdRangerAnimState? = null,
     flipHorizontal: Boolean = false,
     alpha: Float = 1f,
+    inCombatScene: Boolean = false,
+    isBlockingOrParrying: Boolean = false,
+    isDodgingOrEvading: Boolean = false,
+    attackProgress: Float = idleWave,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -97,20 +95,41 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         resolvedCategory == RangerAnimCategory.BASIC_ATTACK ||
         resolvedCategory == RangerAnimCategory.WEAPON_ATTACK ||
         resolvedCategory == RangerAnimCategory.SIGNATURE_ATTACK
-    val effectiveGuard = resolvedCategory == RangerAnimCategory.DEFENSIVE_REACTION
+    val effectiveGuard = isBlockingOrParrying || resolvedCategory == RangerAnimCategory.DEFENSIVE_REACTION
     val effectiveVictory = resolvedCategory == RangerAnimCategory.VICTORY
     val effectiveDefeat = resolvedCategory == RangerAnimCategory.DEFEAT
     val effectiveSelected = isActing || resolvedCategory == RangerAnimCategory.SELECTION
     val flutterFrame = ((idleWave * 3f).toInt()).coerceIn(0, 2)
 
+    val resolvedCombatAnimState = CharacterAnimationStateMachine.resolveState(
+        inCombatScene = inCombatScene || hdRangerAnimState == HdRangerAnimState.BATTLE_IDLE || effectiveSelected,
+        isAlive = !effectiveDefeat,
+        isVictory = effectiveVictory,
+        isAttacking = effectiveAttacking,
+        isSpecialOrUltimate = resolvedCategory == RangerAnimCategory.SIGNATURE_ATTACK ||
+            hdRangerAnimState == HdRangerAnimState.UNIQUE_ABILITY ||
+            hdRangerAnimState == HdRangerAnimState.ULTIMATE_ABILITY,
+        isHit = effectiveHit,
+        isBlockingOrParrying = effectiveGuard,
+        isDodgingOrEvading = isDodgingOrEvading,
+        attackProgress = attackProgress,
+    )
+    val kinematicSample = CharacterAnimationStateMachine.evaluatePoseSample(
+        state = resolvedCombatAnimState,
+        archetype = CharacterMotionArchetype.HUMANOID_RANGER,
+        idleWave = idleWave,
+        attackProgress = attackProgress,
+    )
+
     // World footprint matching existing Battle Arena / Detail / Victory / Roster slots cleanly
     val spriteSizePx = 94f * scale * (if (effectiveHit) 1.05f else 1f)
-    val bodyShiftX = frame.bodyOffsetX * 2.2f * scale
-    val bodyShiftY = frame.bodyOffsetY * 1.4f * scale
+    val bodyShiftX = (frame.bodyOffsetX * 1.4f + kinematicSample.bodyShiftXPx * 0.65f) * scale
+    val bodyShiftY = (frame.bodyOffsetY * 1.0f + kinematicSample.bodyShiftYPx * 0.65f) * scale
     val spriteCenter = Offset(center.x + bodyShiftX, center.y - 4f * scale + bodyShiftY)
 
     // 1. Option B 90s Arcade Backlight Aura behind the sprite
     val bloomColor = when {
+        isDodgingOrEvading -> CyberCyan
         effectiveHit -> Color.White
         effectiveVictory -> MorphinGold
         effectiveGuard -> CyberCyan
@@ -122,7 +141,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     val bloomRadius = when {
         effectiveVictory -> 58f * scale
         effectiveSelected || effectiveAttacking -> 52f * scale
-        effectiveGuard -> 48f * scale
+        effectiveGuard || isDodgingOrEvading -> 48f * scale
         effectiveDefeat -> 22f * scale
         else -> 38f * scale
     }
@@ -134,7 +153,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
                         effectiveDefeat -> 0.14f
                         effectiveVictory -> 0.50f
                         effectiveSelected || effectiveAttacking -> 0.42f
-                        effectiveGuard -> 0.34f
+                        effectiveGuard || isDodgingOrEvading -> 0.36f
                         else -> 0.22f
                     },
                 ),
@@ -148,13 +167,13 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         center = Offset(spriteCenter.x, spriteCenter.y - 2f * scale),
     )
 
-    // 2. Render HD Multi-Frame Sprite-Sheet Animation Package when registered (prototype: MMPR Green Ranger)
+    // 2. Render HD Multi-Frame Sprite-Sheet Animation Package when registered
     val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
     val hdResolvedState = if (hdAnimPkg != null) {
         hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
             category = resolvedCategory,
             pose = resolvedPose,
-            isActing = isActing,
+            isActing = isActing || inCombatScene,
             isAttacking = effectiveAttacking,
             isHit = effectiveHit,
         )
@@ -178,15 +197,31 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     }
 
     if (hdAnimPkg != null && hdSequence != null && hdAtlasBitmap != null) {
-        val sample = HdSpriteAnimController.sampleNormalized(hdSequence, idleWave)
+        val samplePhase = if (effectiveAttacking) kinematicSample.mappedSheetPhase else idleWave
+        val sample = HdSpriteAnimController.sampleNormalized(hdSequence, samplePhase)
         val hdDrawSize = spriteSizePx * hdAnimPkg.pivot.referenceScale
         // Ground-pinned alignment keeps feet locked cleanly onto combat/pedestal floor line
         val groundCenter = Offset(
-            x = center.x,
-            y = center.y + spriteSizePx * 0.43f,
+            x = center.x + (if (isDodgingOrEvading || effectiveGuard) kinematicSample.bodyShiftXPx * scale else 0f),
+            y = center.y + spriteSizePx * 0.43f + (if (isDodgingOrEvading) kinematicSample.bodyShiftYPx * scale else 0f),
         )
+        if (isDodgingOrEvading) {
+            // Crisp arcade speed-afterimage ghost behind evading Ranger
+            drawHdAnimatedSpriteFrame(
+                atlasBitmap = hdAtlasBitmap,
+                pkg = hdAnimPkg,
+                sample = sample,
+                groundCenter = Offset(groundCenter.x + 12f * scale, groundCenter.y),
+                drawWidthPx = hdDrawSize,
+                drawHeightPx = hdDrawSize,
+                alpha = 0.34f * alpha,
+                colorFilter = ColorFilter.tint(CyberCyan.copy(alpha = 0.65f), BlendMode.SrcAtop),
+                flipHorizontal = flipHorizontal,
+            )
+        }
         val hdFilter = when {
             effectiveHit -> ColorFilter.tint(Color.White.copy(alpha = 0.65f), BlendMode.SrcAtop)
+            effectiveGuard -> ColorFilter.tint(CyberCyan.copy(alpha = 0.25f), BlendMode.SrcAtop)
             effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             else -> null
         }
@@ -225,32 +260,34 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             } + frame.bodyOffsetY * -0.9f
         } else 0f
         val animScaleX = when {
-            effectiveAttacking -> 1.08f
+            effectiveAttacking -> kinematicSample.scaleX
             effectiveVictory -> 1.05f - victoryBob
             isMoving -> 1.02f + (frame.bodyOffsetY * -0.02f)
-            effectiveGuard -> 0.96f
+            effectiveGuard || isDodgingOrEvading -> kinematicSample.scaleX
             effectiveDefeat -> 0.94f
-            else -> 1f + (frame.bodyOffsetY * -0.015f)
+            else -> kinematicSample.scaleX
         }
         val animScaleY = when {
-            effectiveAttacking -> 0.96f
+            effectiveAttacking -> kinematicSample.scaleY
             effectiveVictory -> 1.05f + victoryBob
             isMoving -> 0.99f + (frame.bodyOffsetY * 0.024f)
-            effectiveGuard -> 0.96f
+            effectiveGuard || isDodgingOrEvading -> kinematicSample.scaleY
             effectiveDefeat -> 0.88f
-            else -> 1f + (frame.bodyOffsetY * 0.018f)
+            else -> kinematicSample.scaleY
         }
         val animRotationDeg = when {
-            effectiveHit -> -8f
-            effectiveAttacking -> 7f + frame.weaponSwingStep * 4.5f
+            effectiveHit -> kinematicSample.torsoTiltDeg
+            effectiveAttacking -> kinematicSample.torsoTiltDeg
             effectiveVictory -> victoryTilt
             isMoving -> 4.5f + frame.torsoLeanPx * 2.5f
             effectiveDefeat -> -12f
+            effectiveGuard || isDodgingOrEvading -> kinematicSample.torsoTiltDeg
             effectiveSelected -> 4f * frame.bodyOffsetX
-            else -> frame.torsoLeanPx * 2.2f
+            else -> kinematicSample.torsoTiltDeg
         }
         val assetFilter = when {
             effectiveHit -> ColorFilter.tint(Color.White.copy(alpha = 0.55f), BlendMode.SrcAtop)
+            effectiveGuard -> ColorFilter.tint(CyberCyan.copy(alpha = 0.24f), BlendMode.SrcAtop)
             effectiveDefeat -> ApprovedRangerBitmapStore.lockedDesaturationFilter
             else -> null
         }
@@ -265,6 +302,17 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         val drawCenterX = (center.x + bodyShiftX) - (spriteBounds.centerXFraction - 0.5f) * approvedDrawSize
         val drawCenterY = groundLineY - (spriteBounds.bottomFraction - 0.5f) * approvedDrawSize
         val footPivot = Offset(center.x + bodyShiftX, groundLineY)
+        if (isDodgingOrEvading) {
+            drawApprovedPixelAsset(
+                bitmap = approvedBitmap,
+                centerX = drawCenterX + 14f * scale,
+                centerY = drawCenterY + 3f * scale,
+                drawWidthPx = approvedDrawSize,
+                drawHeightPx = approvedDrawSize,
+                alpha = 0.32f * assetAlpha,
+                colorFilter = ColorFilter.tint(CyberCyan.copy(alpha = 0.65f), BlendMode.SrcAtop),
+            )
+        }
         withTransform({
             if (flipHorizontal) {
                 scale(scaleX = -1f, scaleY = 1f, pivot = footPivot)
@@ -280,6 +328,17 @@ fun DrawScope.drawHd2dRangerBattleSprite(
                 drawHeightPx = approvedDrawSize,
                 alpha = assetAlpha,
                 colorFilter = assetFilter,
+            )
+        }
+        // Secondary weapon / cape / armor energy accent pulse during combat stance & attacks
+        if ((inCombatScene || effectiveAttacking) && !effectiveDefeat) {
+            val px = (2.4f * scale).coerceAtLeast(1.5f)
+            val weaponAccentX = drawCenterX + (18f + kinematicSample.secondaryWeaponAngleDeg * 0.35f) * scale
+            val weaponAccentY = drawCenterY - (8f - kinematicSample.secondaryAppendageLagPx * 0.3f) * scale
+            drawRect(
+                color = basePalette.weaponGlow.copy(alpha = (0.35f + 0.45f * kinematicSample.secondaryMechanicalPulse) * assetAlpha),
+                topLeft = Offset(weaponAccentX, weaponAccentY),
+                size = Size(px, px),
             )
         }
     } else {

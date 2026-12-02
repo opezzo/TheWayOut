@@ -513,6 +513,7 @@ data class BattleState(
     val endlessPendingPerkChoices: List<com.example.model.ArenaRoguelitePerkDef> = emptyList(),
     val endlessEarnedWeaponIds: List<String> = emptyList(),
     val blackTigerTransformActive: Boolean = false,
+    val combatSpeedMultiplier: Int = 1,
 ) {
     val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
     val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive
