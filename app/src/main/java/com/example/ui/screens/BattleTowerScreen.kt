@@ -627,17 +627,17 @@ private fun TowerSinglePageBladeContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)
-                .testTag("tower_view_reward_track_button_${tower.key}"),
+                .testTag("tower_challenges_button_${tower.key}"),
         ) {
             Icon(
                 imageVector = Icons.Filled.EmojiEvents,
-                contentDescription = "View Reward Track",
+                contentDescription = "Challenges",
                 tint = MorphinGold,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "VIEW REWARD TRACK & MILESTONES ($claimedMilestoneCount/${milestones.size})",
+                text = "CHALLENGES & REWARD TRACK ($claimedMilestoneCount/${milestones.size})",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = MorphinGold,
@@ -692,27 +692,41 @@ private fun TowerMilestonesDialog(
     val milestones = remember(tower) {
         BattleTowerCatalog.milestones.filter { it.towerId == tower }
     }
+    val associatedPass = remember(tower) {
+        BattlePassCatalog.battlePassForTower(tower)
+    }
+    val passRanks = remember(associatedPass) {
+        associatedPass?.let { BattlePassCatalog.ranksForTrack(it) }.orEmpty()
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MetallicGunmetal,
         titleContentColor = tower.accentColor,
         title = {
             Text(
-                text = "${tower.title.uppercase()} REWARD TRACK & MILESTONES",
-                style = MaterialTheme.typography.titleMedium,
+                text = "${tower.title.uppercase()} • CHALLENGES & REWARD TRACK",
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = tower.accentColor,
             )
         },
         text = {
             Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 380.dp)
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
                     .testTag("tower_milestones_dialog_${tower.key}"),
             ) {
+                Text(
+                    text = "ONE-TIME FLOOR MILESTONES",
+                    fontFamily = PixelifySansFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CyberCyan,
+                )
                 if (milestones.isEmpty()) {
                     Text(
                         text = "No one-time milestones configured for this tower.",
@@ -752,6 +766,52 @@ private fun TowerMilestonesDialog(
                                         color = TextSecondary,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (passRanks.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "TOWER BATTLE PASS REWARD TRACK & DROPS",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MorphinGold,
+                    )
+                    passRanks.forEach { rankDef ->
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Rank ${rankDef.rank} • ${rankDef.title}",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MorphinGold,
+                                    )
+                                    Text(
+                                        text = "${rankDef.requiredXp} XP",
+                                        fontSize = 8.sp,
+                                        color = MetallicSilver,
+                                    )
+                                }
+                                Text(
+                                    text = rankDef.subtitle,
+                                    fontSize = 8.5.sp,
+                                    color = TextPrimary,
+                                )
                             }
                         }
                     }
