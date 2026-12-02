@@ -5973,6 +5973,44 @@ class GameRepository(
         }
     }
 
+    override suspend fun updateUserSettings(
+        profile: PlayerProfile,
+        brightness: Float,
+        screenShake: Boolean,
+        masterVolume: Float,
+        musicVolume: Float,
+        sfxVolume: Float,
+        muted: Boolean,
+        haptics: Boolean,
+        reducedFlashes: Boolean,
+        notifications: Boolean,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "settingsBrightness" to brightness,
+                    "settingsScreenShake" to screenShake,
+                    "settingsMasterVolume" to masterVolume,
+                    "settingsMusicVolume" to musicVolume,
+                    "settingsSfxVolume" to sfxVolume,
+                    "settingsMuted" to muted,
+                    "settingsHaptics" to haptics,
+                    "settingsReducedFlashes" to reducedFlashes,
+                    "settingsNotifications" to notifications,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun selectMasterFocusNode(
         profile: PlayerProfile,
         masterId: String,

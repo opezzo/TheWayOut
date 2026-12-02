@@ -229,6 +229,19 @@ interface GameDataRepository {
         sectionId: String,
     ): Result<Unit>
 
+    suspend fun updateUserSettings(
+        profile: PlayerProfile,
+        brightness: Float,
+        screenShake: Boolean,
+        masterVolume: Float,
+        musicVolume: Float,
+        sfxVolume: Float,
+        muted: Boolean,
+        haptics: Boolean,
+        reducedFlashes: Boolean,
+        notifications: Boolean,
+    ): Result<Unit>
+
     suspend fun unlockOrUpgradeZord(
         profile: PlayerProfile,
         owned: OwnedZord,

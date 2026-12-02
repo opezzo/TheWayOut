@@ -284,6 +284,8 @@ private fun RangerSagaShell(
     var lastBattleCompletionEvent by remember { mutableStateOf<com.example.viewmodel.BattleCompletionEvent?>(null) }
     var activeCutscene by remember { mutableStateOf<ActiveCutscenePrompt?>(null) }
     var showAdvisorSheet by remember { mutableStateOf(false) }
+    var showSettingsModal by remember { mutableStateOf(false) }
+    var showTutorialHelpCenter by remember { mutableStateOf(false) }
     var pendingExpeditionHubTab by remember { mutableStateOf<Int?>(null) }
     var pendingLeaderboardScope by remember { mutableStateOf(com.example.model.LeaderboardScope.GLOBAL) }
     var hasRequestedPlay by rememberSaveable { mutableStateOf(false) }
@@ -438,6 +440,7 @@ private fun RangerSagaShell(
                         isCodexActive = currentDestination?.hasRoute(CodexRoute::class) == true,
                         isOfflineMode = isOfflineMode,
                         onSignInFromOffline = onRequestSignIn,
+                        onOpenSettings = { showSettingsModal = true },
                     )
                 },
                 bottomBar = {
@@ -1171,6 +1174,36 @@ private fun RangerSagaShell(
                     viewModel.completeTutorial(tutId)
                 },
             )
+        }
+
+        if (showSettingsModal) {
+            (dashboardState as? UiState.Success)?.data?.let { data ->
+                com.example.ui.components.SettingsModal(
+                    profile = data.profile,
+                    isOfflineMode = isOfflineMode,
+                    onUpdateSettings = viewModel::updateUserSettings,
+                    onOpenTutorialHelp = {
+                        showSettingsModal = false
+                        showTutorialHelpCenter = true
+                    },
+                    onSignOut = { signOut(credentialManager, scope); showSettingsModal = false },
+                    onSignIn = { onRequestSignIn(); showSettingsModal = false },
+                    onClose = { showSettingsModal = false },
+                )
+            }
+        }
+
+        if (showTutorialHelpCenter) {
+            (dashboardState as? UiState.Success)?.data?.let { data ->
+                com.example.ui.components.Alpha5TutorialHelpScreen(
+                    completedTutorialIds = data.profile.completedTutorialIds,
+                    onReplayTutorial = { tutorial ->
+                        showTutorialHelpCenter = false
+                        viewModel.showTutorial(tutorial)
+                    },
+                    onClose = { showTutorialHelpCenter = false },
+                )
+            }
         }
     }
 }

@@ -230,6 +230,15 @@ private data class OfflineProfileDto(
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
     val completedTutorialIds: List<String> = emptyList(),
     val visitedTutorialSections: List<String> = emptyList(),
+    val settingsBrightness: Float = 1.0f,
+    val settingsScreenShake: Boolean = true,
+    val settingsMasterVolume: Float = 1.0f,
+    val settingsMusicVolume: Float = 1.0f,
+    val settingsSfxVolume: Float = 1.0f,
+    val settingsMuted: Boolean = false,
+    val settingsHaptics: Boolean = true,
+    val settingsReducedFlashes: Boolean = false,
+    val settingsNotifications: Boolean = true,
 )
 
 @Serializable
@@ -1967,6 +1976,33 @@ class OfflineGameRepository(
     ): Result<Unit> = mutateSnapshot { snap ->
         val updated = (snap.profile.visitedTutorialSections + sectionId).distinct()
         snap.copy(profile = snap.profile.copy(visitedTutorialSections = updated)) to Unit
+    }
+
+    override suspend fun updateUserSettings(
+        profile: PlayerProfile,
+        brightness: Float,
+        screenShake: Boolean,
+        masterVolume: Float,
+        musicVolume: Float,
+        sfxVolume: Float,
+        muted: Boolean,
+        haptics: Boolean,
+        reducedFlashes: Boolean,
+        notifications: Boolean,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        snap.copy(
+            profile = snap.profile.copy(
+                settingsBrightness = brightness,
+                settingsScreenShake = screenShake,
+                settingsMasterVolume = masterVolume,
+                settingsMusicVolume = musicVolume,
+                settingsSfxVolume = sfxVolume,
+                settingsMuted = muted,
+                settingsHaptics = haptics,
+                settingsReducedFlashes = reducedFlashes,
+                settingsNotifications = notifications,
+            ),
+        ) to Unit
     }
 
     override suspend fun selectMasterFocusNode(
@@ -3853,6 +3889,15 @@ class OfflineGameRepository(
         gridDungeonWeeklyClearedRooms = gridDungeonWeeklyClearedRooms,
         completedTutorialIds = completedTutorialIds,
         visitedTutorialSections = visitedTutorialSections,
+        settingsBrightness = settingsBrightness,
+        settingsScreenShake = settingsScreenShake,
+        settingsMasterVolume = settingsMasterVolume,
+        settingsMusicVolume = settingsMusicVolume,
+        settingsSfxVolume = settingsSfxVolume,
+        settingsMuted = settingsMuted,
+        settingsHaptics = settingsHaptics,
+        settingsReducedFlashes = settingsReducedFlashes,
+        settingsNotifications = settingsNotifications,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(

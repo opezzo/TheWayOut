@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.ExpandLess
@@ -142,6 +143,7 @@ fun CommandCenterTopHeader(
     isCodexActive: Boolean = false,
     isOfflineMode: Boolean = false,
     onSignInFromOffline: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var resourcesExpanded by remember { mutableStateOf(false) }
@@ -194,11 +196,7 @@ fun CommandCenterTopHeader(
                                     onClick = { resourcesExpanded = !resourcesExpanded },
                                 )
                             }
-                            if (isOfflineMode) {
-                                CommandOfflineSignInButton(onSignIn = onSignInFromOffline)
-                            } else {
-                                CommandSignOutButton(onSignOut = onSignOut)
-                            }
+                            CommandSettingsButton(onOpenSettings = onOpenSettings)
                         }
                     }
                     if (profile != null) {
@@ -287,11 +285,7 @@ fun CommandCenterTopHeader(
                         }
                     }
 
-                    if (isOfflineMode) {
-                        CommandOfflineSignInButton(onSignIn = onSignInFromOffline)
-                    } else {
-                        CommandSignOutButton(onSignOut = onSignOut)
-                    }
+                    CommandSettingsButton(onOpenSettings = onOpenSettings)
                 }
             }
         }
@@ -873,22 +867,22 @@ private fun CommandOfflineSignInButton(onSignIn: () -> Unit) {
 }
 
 @Composable
-private fun CommandSignOutButton(onSignOut: () -> Unit) {
+private fun CommandSettingsButton(onOpenSettings: () -> Unit) {
     Surface(
-        onClick = onSignOut,
+        onClick = onOpenSettings,
         color = MetallicAlloy,
         border = BorderStroke(1.5.dp, MetallicChrome),
         shape = ArcadePixelShapeSmall,
         modifier = Modifier
             .size(48.dp)
-            .testTag("sign_out_button"),
+            .testTag("settings_button"),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Logout,
-                contentDescription = "Sign out",
+                imageVector = Icons.Filled.Settings,
+                contentDescription = "Settings",
                 tint = ArcadeNeonGold,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }

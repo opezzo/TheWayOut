@@ -150,6 +150,34 @@ class GameViewModel(
         }
     }
 
+    fun updateUserSettings(
+        brightness: Float,
+        screenShake: Boolean,
+        masterVolume: Float,
+        musicVolume: Float,
+        sfxVolume: Float,
+        muted: Boolean,
+        haptics: Boolean,
+        reducedFlashes: Boolean,
+        notifications: Boolean,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.updateUserSettings(
+                profile = data.profile,
+                brightness = brightness,
+                screenShake = screenShake,
+                masterVolume = masterVolume,
+                musicVolume = musicVolume,
+                sfxVolume = sfxVolume,
+                muted = muted,
+                haptics = haptics,
+                reducedFlashes = reducedFlashes,
+                notifications = notifications,
+            ).onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update settings" }
+        }
+    }
+
     private val tabSessionStore = TabSessionStateStore()
     private val _tabSessionState = MutableStateFlow(tabSessionStore.snapshot)
     val tabSessionState: StateFlow<TabSessionSnapshot> = _tabSessionState.asStateFlow()
