@@ -371,20 +371,22 @@ class MajorExpansionUnitTest {
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("mmpr_pink"))
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("ranger_titanium"))
         assertTrue("zord_max_solarzord" in LootPodEligibilityPolicy.excludedEventZordIds)
-        // Alien Rangers ARE explicitly allowed in Loot Pods!
-        listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black").forEach { alienId ->
+        // Alien Blue, Yellow & White are eligible in Color Pods/Passes while Aquitar Red & Black headline the Aquitar Battle Towers
+        listOf("alien_white", "alien_blue", "alien_yellow").forEach { alienId ->
             assertTrue("Alien Ranger $alienId must be eligible for Loot Pods", LootPodEligibilityPolicy.isRangerEligibleForLootPods(alienId))
         }
+        assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("alien_red"))
+        assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("alien_black"))
         // In Space Blue (no longer an event-exclusive Ranger) IS eligible for Loot Pods
         assertTrue(LootPodEligibilityPolicy.isRangerEligibleForLootPods("in_space_blue"))
-        // Shogun Megazord shards ARE eligible via Alien Aquitar Seasonal Pod
-        val alienPod = SeasonalPodCatalog.podFor(RangerSeason.ALIEN)
-        assertEquals("pod_alien", alienPod.id)
-        assertEquals("zord_shogun_megazord", alienPod.signatureZordId)
-        assertEquals(7, SeasonalPodCatalog.pods.size)
+        // Shogun Megazord shards ARE eligible via Obsidian (IN_SPACE) Color Pod
+        val obsidianPod = SeasonalPodCatalog.podFor(RangerSeason.IN_SPACE)
+        assertEquals("pod_color_black", obsidianPod.id)
+        assertEquals("zord_shogun_megazord", obsidianPod.signatureZordId)
+        assertEquals(6, SeasonalPodCatalog.pods.size)
         assertEquals(13, SeasonalPodCatalog.allPodDefs.size)
 
-        // 2. Stress test 80 real pod openings (Standard + MMPR + In Space + Alien) WITH Ninjor & In Space Silver ALREADY UNLOCKED
+        // 2. Stress test 80 real pod openings (Standard + MMPR + In Space + SPD) WITH Ninjor & In Space Silver ALREADY UNLOCKED
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
         val initialProfile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -415,7 +417,7 @@ class MajorExpansionUnitTest {
             }
         val baseZords = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
 
-        val testSeasons = listOf(RangerSeason.MMPR, RangerSeason.IN_SPACE, RangerSeason.ALIEN)
+        val testSeasons = listOf(RangerSeason.MMPR, RangerSeason.IN_SPACE, RangerSeason.SPD)
         repeat(40) { idx ->
             val stdRes = repo.openSupplyPod(profile, baseRangers, baseZords, isMegaPod = idx % 2 == 0)
             assertTrue("Standard pod #$idx failed: ${stdRes.exceptionOrNull()}", stdRes.isSuccess)

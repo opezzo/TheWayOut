@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -31,6 +35,11 @@ fun Hd2dEnemyPixelPortrait(
     size: Dp = 56.dp,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    remember(context) { ApprovedRangerBitmapStore.init(context) }
+    val approvedSpec = remember(enemyKey, enemyName) {
+        OverhaulPipelineCatalog.resolveForEnemy(enemyKey, enemyName)
+    }
     val archetype = classifyOptionBEnemyArchetype(enemyKey, enemyName)
     Surface(
         color = ArcadePixelOutline,
@@ -66,21 +75,40 @@ fun Hd2dEnemyPixelPortrait(
                     ),
                 )
 
-                val key = "optB_ep64:${archetype.name}:${if (discovered) 1 else 0}:${accentColor.hashCode()}"
-                val bitmap = OptionBSpriteBitmapCache.getOrRender(key) {
-                    OptionBEnemyRenderer.renderEnemyPortraitCanvas(
-                        enemyKey = enemyKey,
-                        enemyName = enemyName,
-                        accentColor = accentColor,
-                        discovered = discovered,
+                val approvedBitmap = approvedSpec?.let {
+                    ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes)
+                }
+                if (approvedBitmap != null) {
+                    val approvedSidePx = minOf(w, h) * 0.96f
+                    drawApprovedPixelAsset(
+                        bitmap = approvedBitmap,
+                        centerX = w * 0.50f,
+                        centerY = h * 0.52f,
+                        drawWidthPx = approvedSidePx,
+                        drawHeightPx = approvedSidePx,
+                        colorFilter = if (discovered) {
+                            null
+                        } else {
+                            ColorFilter.tint(Color(0xFF0A0F1A), BlendMode.SrcIn)
+                        },
+                    )
+                } else {
+                    val key = "optB_ep64:${archetype.name}:${if (discovered) 1 else 0}:${accentColor.hashCode()}"
+                    val bitmap = OptionBSpriteBitmapCache.getOrRender(key) {
+                        OptionBEnemyRenderer.renderEnemyPortraitCanvas(
+                            enemyKey = enemyKey,
+                            enemyName = enemyName,
+                            accentColor = accentColor,
+                            discovered = discovered,
+                        )
+                    }
+                    drawOptionBPixelBitmap(
+                        bitmap = bitmap,
+                        center = Offset(w * 0.50f, h * 0.52f),
+                        drawWidthPx = sidePx,
+                        drawHeightPx = sidePx,
                     )
                 }
-                drawOptionBPixelBitmap(
-                    bitmap = bitmap,
-                    center = Offset(w * 0.50f, h * 0.52f),
-                    drawWidthPx = sidePx,
-                    drawHeightPx = sidePx,
-                )
 
                 // Glowing arcade eyes remain faintly visible even on undiscovered silhouettes
                 if (!discovered) {

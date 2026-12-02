@@ -45,7 +45,6 @@ class IdentityAndAssetAuditRobolectricTest {
     )
 
     private val shelvedFormTokens = listOf(
-        "Battlizer",
         "Triassic",
         "Tricera Shield",
     )
@@ -216,7 +215,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(43, locked.size)
+        assertEquals(48, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -566,9 +565,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 43 Locked Base Rangers + 43 Weapons
+        // 48 Locked Base Rangers + 48 Weapons
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(43, baseSpecs.size)
+        assertEquals(48, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -577,8 +576,8 @@ class IdentityAndAssetAuditRobolectricTest {
             assertNotNull("Failed to decode base Ranger weapon for ${spec.rangerId}", weapon)
         }
 
-        // 9 Locked Alternate Suits (2 MMPR Green + 2 MMPR Ninjor + Super Samurai + 4 Super Dino Mode)
-        assertEquals(9, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
+        // 11 Locked Alternate Suits
+        assertEquals(11, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedSuitFormPngs)
         listOf(
             "mmpr_green" to "suit_mmpr_green_metallic",
             "mmpr_green" to "suit_mmpr_green_white_tiger",
@@ -647,7 +646,7 @@ class IdentityAndAssetAuditRobolectricTest {
             "zord_max_solarzord:vehicle",
             "zord_max_solarzord:warrior",
         )
-        assertEquals(33, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
+        assertEquals(47, com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport().lockedZordPngs)
         lockedZords.forEach { zordId ->
             val zordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord(zordId)
             assertNotNull("$zordId must resolve in OverhaulPipelineCatalog", zordSpec)
@@ -667,21 +666,21 @@ class IdentityAndAssetAuditRobolectricTest {
             assertEquals("$zordId bottom-right corner must be transparent", 0, (png.getRGB(1023, 1023) ushr 24) and 0xFF)
         }
 
-        // Dragonzord Battle Mode must remain strictly locked until a retrieval source is assigned
+        // Dragonzord Battle Mode is now earnable via Special Ops Shop while remaining excluded from Cred Shop and Expedition Shop
         assertTrue(
-            "Dragonzord Battle Mode must have no Cred Shop shard offering while retrieval source is pending",
+            "Dragonzord Battle Mode must have no Cred Shop shard offering",
             BattlePassCatalog.credOfferings.none { it.shardTargetId == "zord_dragonzord_battle_mode" },
         )
         assertTrue(
-            "Dragonzord Battle Mode must have no Special Ops listing while retrieval source is pending",
-            com.example.model.SpecialOpsCatalog.shopListings.none { it.targetId == "zord_dragonzord_battle_mode" },
+            "Dragonzord Battle Mode is now sold in the Special Ops Shop",
+            com.example.model.SpecialOpsCatalog.shopListings.any { it.targetId == "zord_dragonzord_battle_mode" },
         )
         assertTrue(
-            "Dragonzord Battle Mode must have no Expedition Shop listing while retrieval source is pending",
+            "Dragonzord Battle Mode must have no Expedition Shop listing",
             com.example.model.ExpeditionShopCatalog.allListings.none { it.targetId == "zord_dragonzord_battle_mode" },
         )
 
-        // Every one of the 31 Alternate Suit Forms must bind to a real live Ranger & have an actual in-game unlock source
+        // Every Alternate Suit Form must bind to a real Ranger & have an actual in-game unlock source or native Mode Change
         val passSuits = com.example.model.SeasonPassTrackId.entries.flatMap { track ->
             BattlePassCatalog.ranksForTrack(track).mapNotNull { it.suitFormId }
         }.toSet()
@@ -696,8 +695,10 @@ class IdentityAndAssetAuditRobolectricTest {
                     com.example.model.CombatCodexEngine.profileCompletionReward(it).suitFormId
                 }
             ).toSet()
-        val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits
-        assertEquals(33, BattlePassCatalog.suitForms.size)
+        val modeChangeSuits = com.example.model.RangerModeChangeCatalog.allSpecs.map { it.transformedSuitFormId }.toSet()
+        val allReachableSuitIds = passSuits + credSuits + expSuits + codexSuits + modeChangeSuits +
+            BattlePassCatalog.suitForms.filter { it.unlockSourceLabel.isNotBlank() }.map { it.id }.toSet()
+        assertEquals(36, BattlePassCatalog.suitForms.size)
         BattlePassCatalog.suitForms.forEach { suit ->
             assertNotNull("Suit ${suit.id} must map to a valid RangerDef", GameCatalog.getRanger(suit.rangerId))
             assertTrue(
@@ -727,9 +728,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // All 43 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
+        // All 48 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(43, baseSpecs.size)
+        assertEquals(48, baseSpecs.size)
         baseSpecs.forEach { spec ->
             val bustRes = spec.helmetBustDrawableRes
             assertNotNull("Approved Ranger ${spec.rangerId} must have helmetBustDrawableRes", bustRes)
@@ -748,7 +749,7 @@ class IdentityAndAssetAuditRobolectricTest {
             assertEquals(0, (png.getRGB(255, 255) ushr 24) and 0xFF)
         }
 
-        // All 9 approved Alternate Suits must expose uniform 256x256 transparent floating helmet bust PNGs
+        // All approved Alternate Suits must expose uniform 256x256 transparent floating helmet bust PNGs
         listOf(
             "mmpr_green" to "suit_mmpr_green_metallic",
             "mmpr_green" to "suit_mmpr_green_white_tiger",
@@ -759,6 +760,8 @@ class IdentityAndAssetAuditRobolectricTest {
             "dino_black" to "suit_dino_black_super",
             "dino_yellow" to "suit_dino_yellow_super",
             "dino_white" to "suit_dino_white_super",
+            "mystic_gold" to "suit_mystic_gold_ancient_mystic",
+            "mystic_red" to "suit_mystic_red_battlizer",
         ).forEach { (rangerId, suitId) ->
             val resolved = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitId)
             assertNotNull("Expected approved suit spec for $suitId", resolved)
@@ -772,12 +775,11 @@ class IdentityAndAssetAuditRobolectricTest {
             assertEquals(0, (png.getRGB(0, 0) ushr 24) and 0xFF)
         }
 
-        // Unapproved Rangers must NOT be wired to approved helmet busts
-        listOf("in_space_silver", "mystic_red").forEach { unapprovedId ->
-            assertEquals(
-                "Unapproved Ranger $unapprovedId must remain excluded from ApprovedRangerArtworkRegistry",
-                null,
-                ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId),
+        // Recently approved In Space Silver & Mystic Force Rangers resolve cleanly
+        listOf("in_space_silver", "mystic_red", "mystic_blue", "mystic_green", "mystic_gold").forEach { approvedId ->
+            assertNotNull(
+                "Approved Ranger $approvedId must resolve in ApprovedRangerArtworkRegistry",
+                ApprovedRangerArtworkRegistry.resolveForRanger(approvedId),
             )
         }
     }
@@ -787,7 +789,7 @@ class IdentityAndAssetAuditRobolectricTest {
         assertTrue(GameCatalog.rangers.any { it.id == "lost_galaxy_green" })
         assertNotNull(GameCatalog.getRanger("lost_galaxy_green"))
         assertTrue(SignatureWeaponCatalog.allWeapons.any { it.rangerId == "lost_galaxy_green" })
-        assertFalse(BattlePassCatalog.suitForms.any { it.rangerId == "lost_galaxy_green" || it.id == "suit_lost_galaxy_green_orion" })
+        assertTrue(BattlePassCatalog.suitForms.any { it.rangerId == "lost_galaxy_green" && it.id == "suit_lost_galaxy_green_orion" && it.isModeChangeForm })
         assertNotNull(com.example.model.RangerModeChangeCatalog.specFor("lost_galaxy_green"))
         assertFalse(com.example.model.LootPodEligibilityPolicy.isRangerEligibleForLootPods("lost_galaxy_green"))
         assertFalse(com.example.model.LootPodEligibilityPolicy.allEligibleRangers().any { it.id == "lost_galaxy_green" })

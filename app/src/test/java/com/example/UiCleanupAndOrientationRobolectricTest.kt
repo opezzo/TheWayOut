@@ -495,8 +495,14 @@ class UiCleanupAndOrientationRobolectricTest {
         // Check Reward Shop level gates (20/40 unlocked at Lv.45, 80 locked)
         composeRule.onNodeWithTag("tv_tab_reward_shop").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tv_reward_shop_list")
+            .performScrollToNode(hasTestTag("rew_item_kaku_rew_lv2_title"))
         composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv2_title").assertTextContains("CLAIM")
+        composeRule.onNodeWithTag("tv_reward_shop_list")
+            .performScrollToNode(hasTestTag("rew_item_kaku_rew_lv4_weapon"))
         composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv4_weapon").assertTextContains("CLAIM")
+        composeRule.onNodeWithTag("tv_reward_shop_list")
+            .performScrollToNode(hasTestTag("rew_item_kaku_rew_lv8_zord"))
         composeRule.onNodeWithTag("btn_claim_rew_kaku_rew_lv8_zord").assertTextContains("LOCKED")
 
         // Return to Council and enter Master Kaku's Sanctuary Room

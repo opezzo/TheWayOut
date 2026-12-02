@@ -20,15 +20,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.model.GridDungeonChallengeCatalog
 import com.example.model.SignatureWeaponCatalog
+import com.example.model.SpecOpsTacticalProfile
+import com.example.model.SpecialOpsWeaponCatalog
 import com.example.ui.theme.ArcadeCabinetDark
 import com.example.ui.theme.ArcadePixelShapeSmall
 import kotlin.math.sin
@@ -142,21 +148,39 @@ fun Hd2dSignatureWeaponSprite(
     accentOverride: Color? = null,
     animateGlow: Boolean = true,
     suitFormId: String? = null,
+    alternateWeaponId: String? = null,
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val weaponDef = remember(rangerId) { SignatureWeaponCatalog.weaponFor(rangerId) }
     val weaponStyle = remember(rangerId, suitFormId) { Hd2dSignatureWeaponRegistry.styleForRanger(rangerId, suitFormId) }
     val approvedWeaponSpec = remember(rangerId, suitFormId) { ApprovedRangerArtworkRegistry.resolveForWeapon(rangerId, suitFormId) }
-    val accent = accentOverride ?: weaponDef.accentColor
+    val challengeWeapon = remember(alternateWeaponId) {
+        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { GridDungeonChallengeCatalog.challengeWeaponById(it) }
+    }
+    val specOpsWeapon = remember(alternateWeaponId) {
+        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { SpecialOpsWeaponCatalog.byId(it) }
+    }
+    val machineWeapon = remember(alternateWeaponId) {
+        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { com.example.model.MachineWeaponCatalog.weaponById(it) }
+    }
+    val accent = accentOverride
+        ?: challengeWeapon?.auraStyle?.secondaryColor
+        ?: specOpsWeapon?.accentColor
+        ?: machineWeapon?.accentColor
+        ?: weaponDef.accentColor
+    val contentLabel = challengeWeapon?.name
+        ?: specOpsWeapon?.name
+        ?: machineWeapon?.name
+        ?: weaponDef.name
 
     val glowPhase = if (animateGlow) {
-        val transition = rememberInfiniteTransition(label = "sig_weapon_glow_$rangerId")
+        val transition = rememberInfiniteTransition(label = "sig_weapon_glow_${rangerId}_${alternateWeaponId ?: "base"}")
         val phase by transition.animateFloat(
             initialValue = 0f,
             targetValue = 6.2831855f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2400, easing = LinearEasing),
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "sig_weapon_phase",
@@ -170,43 +194,85 @@ fun Hd2dSignatureWeaponSprite(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .semantics { contentDescription = "${weaponDef.name} signature weapon sprite" },
+                .semantics { contentDescription = "$contentLabel weapon sprite" },
         ) {
             val side = minOf(this.size.width, this.size.height)
             val origin = Offset((this.size.width - side) / 2f, (this.size.height - side) / 2f)
-            val approvedWeaponBitmap = approvedWeaponSpec?.let {
-                ApprovedRangerBitmapStore.loadDrawable(it.weaponDrawableRes)
-            }
-            if (approvedWeaponBitmap != null) {
-                val pulse = 0.5f + 0.5f * sin(glowPhase)
-                val center = Offset(origin.x + side * 0.5f, origin.y + side * 0.5f)
+            val pulse = 0.5f + 0.5f * sin(glowPhase)
+            val center = Offset(origin.x + side * 0.5f, origin.y + side * 0.5f)
+            val px = side / 20f
+
+            if (challengeWeapon != null) {
+                val auraPrimary = challengeWeapon.auraStyle.primaryColor
+                val auraSecondary = challengeWeapon.auraStyle.secondaryColor
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            accent.copy(alpha = 0.24f + 0.12f * pulse),
+                            auraPrimary.copy(alpha = 0.34f + 0.16f * pulse),
+                            auraSecondary.copy(alpha = 0.18f + 0.10f * pulse),
                             Color.Transparent,
                         ),
                         center = center,
-                        radius = side * 0.48f,
+                        radius = side * 0.52f,
                     ),
-                    radius = side * 0.48f,
+                    radius = side * 0.52f,
                     center = center,
                 )
-                drawApprovedPixelAsset(
-                    bitmap = approvedWeaponBitmap,
-                    centerX = center.x,
-                    centerY = center.y,
-                    drawWidthPx = side * 0.96f,
-                    drawHeightPx = side * 0.96f,
-                )
-            } else {
-                drawSignatureWeaponSprite(
-                    style = weaponStyle,
-                    accentColor = accent,
+            }
+
+            if (specOpsWeapon != null) {
+                drawSpecOpsTacticalWeaponSprite(
+                    spec = specOpsWeapon,
                     topLeft = origin,
                     sizePx = side,
-                    glowPhase = glowPhase,
+                    pulse = pulse,
                 )
+            } else {
+                val approvedWeaponBitmap = approvedWeaponSpec?.let {
+                    ApprovedRangerBitmapStore.loadDrawable(it.weaponDrawableRes)
+                }
+                if (approvedWeaponBitmap != null) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.24f + 0.12f * pulse),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = side * 0.48f,
+                        ),
+                        radius = side * 0.48f,
+                        center = center,
+                    )
+                    drawApprovedPixelAsset(
+                        bitmap = approvedWeaponBitmap,
+                        centerX = center.x,
+                        centerY = center.y,
+                        drawWidthPx = side * 0.96f,
+                        drawHeightPx = side * 0.96f,
+                    )
+                } else {
+                    drawSignatureWeaponSprite(
+                        style = weaponStyle,
+                        accentColor = accent,
+                        topLeft = origin,
+                        sizePx = side,
+                        glowPhase = glowPhase,
+                    )
+                }
+            }
+
+            if (challengeWeapon != null) {
+                val aura1 = challengeWeapon.auraStyle.primaryColor
+                val aura2 = challengeWeapon.auraStyle.secondaryColor
+                val p1 = Color.White.copy(alpha = 0.85f)
+                val step = if (pulse > 0.5f) 1 else 0
+                drawRect(aura1, Offset(origin.x + (2 + step) * px, origin.y + 3 * px), Size(px * 1.6f, px * 1.6f))
+                drawRect(aura2, Offset(origin.x + 15 * px, origin.y + (2 + step) * px), Size(px * 1.6f, px * 1.6f))
+                drawRect(aura2, Offset(origin.x + (3 - step) * px, origin.y + 15 * px), Size(px * 1.5f, px * 1.5f))
+                drawRect(p1, Offset(origin.x + 16 * px, origin.y + (14 - step) * px), Size(px * 1.4f, px * 1.4f))
+                drawRect(aura1.copy(alpha = 0.9f), Offset(origin.x + px, origin.y + px), Size(px * 3f, px * 0.8f))
+                drawRect(aura2.copy(alpha = 0.9f), Offset(origin.x + 16 * px, origin.y + 18.2f * px), Size(px * 3f, px * 0.8f))
             }
         }
     }
@@ -214,7 +280,7 @@ fun Hd2dSignatureWeaponSprite(
     if (showArcadeFrame) {
         Surface(
             color = ArcadeCabinetDark,
-            border = BorderStroke(1.5.dp, accent.copy(alpha = 0.85f)),
+            border = BorderStroke(if (challengeWeapon != null) 2.dp else 1.5.dp, accent.copy(alpha = 0.90f)),
             shape = ArcadePixelShapeSmall,
             modifier = modifier.size(size),
         ) {
@@ -234,6 +300,111 @@ fun Hd2dSignatureWeaponSprite(
         ) {
             canvasContent()
         }
+    }
+}
+
+private fun DrawScope.drawSpecOpsTacticalWeaponSprite(
+    spec: com.example.model.SpecOpsExclusiveWeaponDef,
+    topLeft: Offset,
+    sizePx: Float,
+    pulse: Float,
+) {
+    val px = sizePx / 20f
+    val outline = Color(0xFF05070C)
+    val obsidianDark = Color(0xFF11151E)
+    val obsidianMid = Color(0xFF232A38)
+    val gunmetalHighlight = Color(0xFF475569)
+    val accent = spec.accentColor
+    val trim = spec.secondaryAccentColor
+
+    fun p(x: Int, y: Int, w: Int = 1, h: Int = 1, c: Color) {
+        drawRect(
+            color = c,
+            topLeft = Offset(topLeft.x + x * px, topLeft.y + y * px),
+            size = Size(w * px + 0.35f, h * px + 0.35f),
+        )
+    }
+
+    val center = Offset(topLeft.x + sizePx * 0.5f, topLeft.y + sizePx * 0.5f)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(accent.copy(alpha = 0.26f + 0.10f * pulse), Color.Transparent),
+            center = center,
+            radius = sizePx * 0.48f,
+        ),
+        radius = sizePx * 0.48f,
+        center = center,
+    )
+
+    if (spec.id == SpecialOpsWeaponCatalog.BLACK_SABA_ID) {
+        for (i in 0..11) {
+            val bx = 6 + i
+            val by = 13 - i
+            p(bx - 1, by - 1, 3, 3, outline)
+            p(bx, by, 2, 2, obsidianMid)
+            p(bx + 1, by, 1, 1, gunmetalHighlight)
+            if (i % 3 == 0) p(bx, by + 1, 1, 1, trim)
+        }
+        p(17, 1, 2, 2, Color.White)
+        p(4, 10, 6, 5, outline)
+        p(5, 11, 4, 3, obsidianDark)
+        p(5, 11, 4, 1, trim)
+        p(2, 14, 4, 4, outline)
+        p(3, 15, 2, 2, obsidianMid)
+        p(1, 16, 3, 3, outline)
+        p(2, 17, 1, 1, trim)
+        p(1, 17, 1, 1, Color(0xFFFF3B30))
+        return
+    }
+
+    when (spec.tacticalProfile) {
+        SpecOpsTacticalProfile.HEAVY_TACTICAL_SWORD,
+        SpecOpsTacticalProfile.TACTICAL_SABER_LONG,
+        -> {
+            for (i in 0..10) {
+                val bx = 6 + i
+                val by = 13 - i
+                p(bx - 1, by - 1, 3, 3, outline)
+                p(bx, by, 2, 2, obsidianMid)
+                p(bx + 1, by, 1, 1, if (i % 2 == 0) accent else gunmetalHighlight)
+            }
+            p(16, 2, 2, 2, Color.White)
+            p(4, 11, 6, 4, outline); p(5, 12, 4, 2, obsidianDark); p(6, 12, 2, 1, trim)
+            p(2, 14, 4, 4, outline); p(3, 15, 2, 2, accent)
+        }
+        SpecOpsTacticalProfile.TACTICAL_CARBINE_RIFLE -> {
+            p(2, 8, 16, 6, outline)
+            p(3, 9, 14, 4, obsidianDark)
+            p(4, 9, 12, 1, gunmetalHighlight)
+            p(6, 6, 6, 3, outline); p(7, 7, 4, 1, accent)
+            p(15, 9, 3, 2, trim)
+            p(4, 13, 3, 4, outline); p(5, 14, 1, 2, obsidianMid)
+            p(9, 13, 3, 4, outline); p(10, 14, 1, 2, accent)
+        }
+        SpecOpsTacticalProfile.REINFORCED_POLEARM -> {
+            for (i in 0..12) {
+                val pxPos = 3 + i
+                val pyPos = 16 - i
+                p(pxPos - 1, pyPos - 1, 2, 2, outline)
+                p(pxPos, pyPos, 1, 1, obsidianMid)
+            }
+            p(13, 2, 5, 5, outline); p(14, 3, 3, 3, accent); p(15, 3, 1, 2, Color.White)
+            p(1, 15, 4, 4, outline); p(2, 16, 2, 2, trim)
+        }
+        SpecOpsTacticalProfile.STEALTH_DAGGER_CLAW -> {
+            for (i in 0..7) {
+                val dx = 7 + i
+                val dy = 12 - i
+                p(dx - 1, dy - 1, 3, 3, outline)
+                p(dx, dy, 2, 2, obsidianMid)
+                p(dx + 1, dy, 1, 1, accent)
+            }
+            p(4, 11, 5, 5, outline); p(5, 12, 3, 3, obsidianDark); p(5, 13, 2, 1, trim)
+            p(2, 14, 3, 3, outline); p(3, 15, 1, 1, accent)
+        }
+    }
+    if (pulse > 0.6f) {
+        p(14, 4, 1, 1, Color.White)
     }
 }
 

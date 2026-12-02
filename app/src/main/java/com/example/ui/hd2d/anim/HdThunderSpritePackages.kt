@@ -88,7 +88,7 @@ internal object HdThunderSpritePackages {
         ultimateAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_ultimate,
             resourceName = "hd_anim_ninja_crimson_ultimate",
-            md5Hash = "75844677f11663c7eb24d5d0524337d4",
+            md5Hash = "c7ab7829ed3d3070b71af1aa95d5c564",
             atlasWidthPx = 1536,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -146,7 +146,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_idle,
             resourceName = "hd_anim_ninja_navy_idle",
-            md5Hash = "1cb9b824df231967e4448f45421f908b",
+            md5Hash = "38fae113c137154a65c21b6905dd8fe3",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -158,7 +158,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_battle_idle,
             resourceName = "hd_anim_ninja_navy_battle_idle",
-            md5Hash = "2e3654ef44ea5ebdfe953dd16395f3a6",
+            md5Hash = "f5dec9d43a971b54b46ce447a67c2662",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,

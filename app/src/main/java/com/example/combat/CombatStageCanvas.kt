@@ -346,9 +346,15 @@ fun CombatStageCanvas(
                 (gridFitScale * 1.15f).coerceAtMost((stageHeightPx / 225f).coerceAtLeast(1.45f))
             }
         }
-        val colossalSpriteScale = remember(stageWidthPx, stageHeightPx) {
-            kotlin.math.min(stageWidthPx / 260f, stageHeightPx / 210f)
+        val isMultiZordGrid = state.inZordPhase && (state.allies.size > 1 || state.enemies.size > 1)
+        val colossalSpriteScale = remember(stageWidthPx, stageHeightPx, isMultiZordGrid) {
+            val baseColossal = kotlin.math.min(stageWidthPx / 260f, stageHeightPx / 210f)
                 .coerceIn(1.60f, 3.15f)
+            if (isMultiZordGrid) {
+                (baseColossal * 0.78f).coerceIn(1.24f, 2.45f)
+            } else {
+                baseColossal
+            }
         }
 
         // Smooth step-forward animation value for active ally
@@ -390,10 +396,11 @@ fun CombatStageCanvas(
                     if (state.allies.size <= 1) {
                         Offset(stageWidthPx * 0.26f, stageHeightPx * 0.65f)
                     } else {
-                        when (idx) {
-                            0 -> Offset(stageWidthPx * 0.29f, stageHeightPx * 0.62f)
-                            1 -> Offset(stageWidthPx * 0.15f, stageHeightPx * 0.45f)
-                            else -> Offset(stageWidthPx * 0.16f, stageHeightPx * 0.81f)
+                        val slot = (if (unit.gridSlot in 0..2) unit.gridSlot else idx).coerceIn(0, 2)
+                        when (slot) {
+                            0 -> Offset(stageWidthPx * 0.31f, stageHeightPx * 0.62f)
+                            1 -> Offset(stageWidthPx * 0.16f, stageHeightPx * 0.44f)
+                            else -> Offset(stageWidthPx * 0.17f, stageHeightPx * 0.81f)
                         }
                     }
                 } else {
@@ -403,9 +410,18 @@ fun CombatStageCanvas(
         }
 
         val enemyBasePositions = remember(state.enemies.map { Triple(it.id, it.gridSlot, it.isGiant) }, state.inZordPhase, stageWidthPx, stageHeightPx) {
-            state.enemies.map { enemy ->
+            state.enemies.mapIndexed { idx, enemy ->
                 if (state.inZordPhase || enemy.isGiant) {
-                    Offset(stageWidthPx * 0.74f, stageHeightPx * 0.63f)
+                    if (state.enemies.size <= 1) {
+                        Offset(stageWidthPx * 0.74f, stageHeightPx * 0.63f)
+                    } else {
+                        val slot = (if (enemy.gridSlot in 0..2) enemy.gridSlot else idx).coerceIn(0, 2)
+                        when (slot) {
+                            0 -> Offset(stageWidthPx * 0.69f, stageHeightPx * 0.62f)
+                            1 -> Offset(stageWidthPx * 0.84f, stageHeightPx * 0.44f)
+                            else -> Offset(stageWidthPx * 0.83f, stageHeightPx * 0.81f)
+                        }
+                    }
                 } else {
                     slotAnchor(enemy.gridSlot.coerceIn(0, 5), isAllySide = false)
                 }
@@ -1400,7 +1416,11 @@ fun CombatStageCanvas(
             }
         }
 
-        val enemyTapSizeDp = if (isCrowdedGrid) 92.dp else 112.dp
+        val enemyTapSizeDp = when {
+            isCrowdedGrid -> 92.dp
+            isMultiZordGrid -> 96.dp
+            else -> 112.dp
+        }
         val enemyTapBoxPx = with(density) { enemyTapSizeDp.toPx() }
         state.enemies.forEachIndexed { idx, unit ->
             if (unit.isAlive) {

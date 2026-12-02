@@ -642,16 +642,34 @@ object MachineWeaponCatalog {
     private val byRangerId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.rangerId }
 
     val allModifiedWeapons: List<MachineAlternateWeaponDef>
-        get() = allWeapons + MasteredWeaponCatalog.allWeapons
+        get() = allWeapons +
+            MasteredWeaponCatalog.allWeapons +
+            GridDungeonChallengeCatalog.allChallengeWeaponsAsAlternates +
+            SpecialOpsWeaponCatalog.allSpecOpsWeaponsAsAlternates
 
-    fun weaponById(weaponId: String?): MachineAlternateWeaponDef? =
-        if (weaponId.isNullOrBlank()) null else (byWeaponId[weaponId] ?: MasteredWeaponCatalog.weaponById(weaponId))
+    fun weaponById(weaponId: String?): MachineAlternateWeaponDef? {
+        if (weaponId.isNullOrBlank()) return null
+        return byWeaponId[weaponId]
+            ?: MasteredWeaponCatalog.weaponById(weaponId)
+            ?: GridDungeonChallengeCatalog.challengeWeaponById(weaponId)?.toMachineAlternateWeaponDef()
+            ?: SpecialOpsWeaponCatalog.weaponById(weaponId)?.toMachineAlternateWeaponDef()
+    }
 
     fun weaponForRanger(rangerId: String): MachineAlternateWeaponDef? =
-        byRangerId[rangerId] ?: MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId).firstOrNull()
+        byRangerId[rangerId]
+            ?: GridDungeonChallengeCatalog.challengeWeaponForRanger(rangerId)?.toMachineAlternateWeaponDef()
+            ?: SpecialOpsWeaponCatalog.allExclusiveWeapons.firstOrNull { it.rangerId == rangerId }?.toMachineAlternateWeaponDef()
+            ?: MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId).firstOrNull()
 
     fun allModifiedWeaponsForRanger(rangerId: String): List<MachineAlternateWeaponDef> =
-        listOfNotNull(byRangerId[rangerId]) + MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId)
+        listOfNotNull(byRangerId[rangerId]) +
+            GridDungeonChallengeCatalog.allChallengeWeapons
+                .filter { it.rangerId == rangerId }
+                .map { it.toMachineAlternateWeaponDef() } +
+            SpecialOpsWeaponCatalog.allExclusiveWeapons
+                .filter { it.rangerId == rangerId }
+                .map { it.toMachineAlternateWeaponDef() } +
+            MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId)
 
     fun isMachineWeaponEquipped(rangerId: String, equippedWeaponId: String?): Boolean {
         val def = weaponById(equippedWeaponId) ?: return false

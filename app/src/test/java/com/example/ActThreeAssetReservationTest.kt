@@ -63,10 +63,10 @@ class ActThreeAssetReservationTest {
         assertFalse("in_space_pink" in eligibleAllIds)
 
         val inSpacePodRangerIds = SeasonalPodCatalog.eligibleRangersFor(RangerSeason.IN_SPACE).map { it.id }.toSet()
-        assertEquals(setOf("in_space_red", "in_space_black", "in_space_blue"), inSpacePodRangerIds)
+        assertEquals(setOf("spd_shadow", "dino_black"), inSpacePodRangerIds)
 
         val inSpacePodZordIds = SeasonalPodCatalog.eligibleZordShardIdsForSeason(RangerSeason.IN_SPACE)
-        assertTrue("Astro Megazord must not drop in pod_in_space", inSpacePodZordIds.isEmpty())
+        assertFalse("Astro Megazord must not drop in pod_in_space", "zord_astro_megazord" in inSpacePodZordIds)
     }
 
     @Test

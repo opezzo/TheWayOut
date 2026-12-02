@@ -765,6 +765,55 @@ object ZordMasteryCatalog {
                 baseFinisherBonusPct = 0.15f,
             ),
         ),
+        "zord_white_tiger_megazord" to listOf(
+            ZordPassiveAbilityDef(
+                id = "zp_wtiger_25",
+                zordId = "zord_white_tiger_megazord",
+                slotIndex = 0,
+                unlockRank = 25,
+                name = "Saba Cockpit Acoustic Link",
+                description = "Channels Saba's talking-saber harmonics into White Tiger Warrior servos (+8 SPD, +5 Charge/turn, +8% HP).",
+                accentColor = MorphinGold,
+                baseHpBonusPct = 0.08f,
+                baseSpdBonus = 8,
+                baseChargePerTurn = 5,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_wtiger_50",
+                zordId = "zord_white_tiger_megazord",
+                slotIndex = 1,
+                unlockRank = 50,
+                name = "Ivory Tiger Crown Bulkhead",
+                description = "Reinforces the white-and-gold tiger chest crest and shoulder armor (+12% DEF, +10% HP).",
+                accentColor = CyberCyan,
+                baseHpBonusPct = 0.10f,
+                baseDefBonusPct = 0.12f,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_wtiger_75",
+                zordId = "zord_white_tiger_megazord",
+                slotIndex = 2,
+                unlockRank = 75,
+                name = "Golden Tiger Bolt Capacitor",
+                description = "Supercharges the Tiger Crown sonic orb and tail-saber strikes (+14% ATK, +13% Finisher potency).",
+                accentColor = RangerCrimson,
+                baseAtkBonusPct = 0.14f,
+                baseFinisherBonusPct = 0.13f,
+            ),
+            ZordPassiveAbilityDef(
+                id = "zp_wtiger_100",
+                zordId = "zord_white_tiger_megazord",
+                slotIndex = 3,
+                unlockRank = 100,
+                name = "Sovereign White Tiger Warrior Apex",
+                description = "Peak Tiger Mode & Warrior Mode mastery (+16% HP, +16% ATK, +14% DEF, +18% Finisher).",
+                accentColor = MorphinGold,
+                baseHpBonusPct = 0.16f,
+                baseAtkBonusPct = 0.16f,
+                baseDefBonusPct = 0.14f,
+                baseFinisherBonusPct = 0.18f,
+            ),
+        ),
         "zord_turbo_red_lightning" to listOf(
             ZordPassiveAbilityDef("zp_tred_25", "zord_turbo_red_lightning", 0, 25, "Turbocharger Intake", "Supercharges ignition speed (+8 SPD, +4 Charge/turn).", RangerCrimson, baseSpdBonus = 8, baseChargePerTurn = 4),
             ZordPassiveAbilityDef("zp_tred_50", "zord_turbo_red_lightning", 1, 50, "Crimson Aero Frame", "Reinforces lightweight chassis (+8% HP, +8% ATK).", MorphinGold, baseHpBonusPct = 0.08f, baseAtkBonusPct = 0.08f),
@@ -1215,43 +1264,110 @@ object ZordCombinationCatalog {
 
     /**
      * Converts an eligible [ZordCombinationDef] into a deployable [ZordDef] and merged [ZordComputedStats]
-     * without mutating or replacing either participating Zord's individual progression.
+     * using dynamic `(Lv_A + Lv_B + ...)/N` mapped onto [AdditiveStatPipeline] without creating any
+     * duplicate [OwnedZord] rows in persistence or mutating component Zord progression.
      */
     fun buildCombinedStats(
         combo: ZordCombinationDef,
         ownedZords: List<OwnedZord>,
         squadIds: List<String>,
     ): Pair<ZordDef, ZordComputedStats> {
-        val componentStats = combo.requiredZordIds.mapNotNull { id ->
-            val def = GameCatalog.getZord(id) ?: return@mapNotNull null
-            val owned = ownedZords.find { it.zordId == id }
-            val cockpit = ZordSynergyCatalog.evaluatePassive(def, squadIds)
-            ZordSynergyCatalog.computeStats(def, owned, cockpit)
-        }
-        val avgHp = if (componentStats.isNotEmpty()) componentStats.map { it.hp }.average().roundToInt() else 5200
-        val avgAtk = if (componentStats.isNotEmpty()) componentStats.map { it.atk }.average().roundToInt() else 700
-        val avgDef = if (componentStats.isNotEmpty()) componentStats.map { it.def }.average().roundToInt() else 340
-        val avgAcc = if (componentStats.isNotEmpty()) componentStats.map { it.accuracy }.average().roundToInt() else 104
-        val avgRangedAtk = if (componentStats.isNotEmpty()) componentStats.map { it.rangedAtk }.average().roundToInt() else 620
-        val avgRangedDef = if (componentStats.isNotEmpty()) componentStats.map { it.rangedDef }.average().roundToInt() else 310
-        val avgSpecialAtk = if (componentStats.isNotEmpty()) componentStats.map { it.specialAtk }.average().roundToInt() else 680
-        val avgSpecialDef = if (componentStats.isNotEmpty()) componentStats.map { it.specialDef }.average().roundToInt() else 330
-        val maxSpd = componentStats.maxOfOrNull { it.spd } ?: 95
+        val componentCount = combo.requiredZordIds.size.coerceAtLeast(1)
+        val presentOwned = combo.requiredZordIds.mapNotNull { id -> ownedZords.find { it.zordId == id } }
+        val dynamicLevel = combo.requiredZordIds.map { id ->
+            (ownedZords.find { it.zordId == id }?.level ?: combo.requiredRank.toLong())
+                .toInt()
+                .coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
+        }.average().roundToInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
 
-        // Additive combination bonus percentages (exact parity with Nine-Stat Additive Pipeline)
-        val hpBonus = (combo.combinedHpMultiplier - 1f).coerceAtLeast(0f)
-        val atkBonus = (combo.combinedAtkMultiplier - 1f).coerceAtLeast(0f)
-        val defBonus = (combo.combinedDefMultiplier - 1f).coerceAtLeast(0f)
-        val finalStats = CombatStats(
-            hp = (avgHp * (1f + hpBonus)).roundToInt(),
-            speed = maxSpd + combo.bonusSpd,
-            accuracy = avgAcc + 6,
-            attack = (avgAtk * (1f + atkBonus)).roundToInt(),
-            defense = (avgDef * (1f + defBonus)).roundToInt(),
-            rangedAttack = (avgRangedAtk * (1f + atkBonus)).roundToInt(),
-            rangedDefense = (avgRangedDef * (1f + defBonus)).roundToInt(),
-            specialAttack = (avgSpecialAtk * (1f + atkBonus + 0.04f)).roundToInt(),
-            specialDefense = (avgSpecialDef * (1f + defBonus + 0.04f)).roundToInt(),
+        val avgStars = if (presentOwned.isNotEmpty()) {
+            presentOwned.map { it.stars.toInt() }.average().roundToInt().toLong().coerceIn(1L, 5L)
+        } else 1L
+        val maxPrestige = presentOwned.maxOfOrNull { it.prestigeLevel } ?: 0L
+        val avgReactor = if (presentOwned.isNotEmpty()) {
+            presentOwned.map { it.reactorTier.toInt() }.average().roundToInt().toLong().coerceAtLeast(1L)
+        } else 1L
+        val avgChassis = if (presentOwned.isNotEmpty()) {
+            presentOwned.map { it.chassisTier.toInt() }.average().roundToInt().toLong().coerceAtLeast(1L)
+        } else 1L
+
+        // Ephemeral in-memory projection only — NEVER stored as a duplicate OwnedZord entry
+        val syntheticOwned = OwnedZord(
+            zordId = combo.id,
+            unlocked = true,
+            level = dynamicLevel.toLong(),
+            stars = avgStars,
+            prestigeLevel = maxPrestige,
+            reactorTier = avgReactor,
+            chassisTier = avgChassis,
+        )
+
+        var totalCompHp = 0
+        var totalCompAtk = 0
+        var totalCompDef = 0
+        var totalCompSpd = 0
+        combo.requiredZordIds.forEach { reqId ->
+            val compBonus = ZordComponentCatalog.aggregateBonuses(reqId, ownedZords.find { it.zordId == reqId })
+            totalCompHp += compBonus.hp
+            totalCompAtk += compBonus.atk
+            totalCompDef += compBonus.def
+            totalCompSpd += compBonus.spd
+        }
+        val avgCompHp = (totalCompHp.toFloat() / componentCount.toFloat()).roundToInt()
+        val avgCompAtk = (totalCompAtk.toFloat() / componentCount.toFloat()).roundToInt()
+        val avgCompDef = (totalCompDef.toFloat() / componentCount.toFloat()).roundToInt()
+        val avgCompSpd = (totalCompSpd.toFloat() / componentCount.toFloat()).roundToInt()
+
+        val componentPassives = combo.requiredZordIds.mapNotNull { reqId ->
+            GameCatalog.getZord(reqId)?.let { def -> ZordSynergyCatalog.evaluatePassive(def, squadIds) }
+        }
+        val mergedCockpitPassive = if (componentPassives.isNotEmpty()) {
+            ZordPassiveBonus(
+                zordId = combo.id,
+                title = "${combo.name} Rank $dynamicLevel Sync",
+                summary = combo.subtitle,
+                assignedPilotsActive = componentPassives.flatMap { it.assignedPilotsActive }.distinct(),
+                seasonTeamCount = componentPassives.maxOf { it.seasonTeamCount },
+                isPilotBonusActive = componentPassives.any { it.isPilotBonusActive },
+                isTeamBonusActive = componentPassives.any { it.isTeamBonusActive },
+                hpBonusPct = componentPassives.maxOf { it.hpBonusPct },
+                atkBonusPct = componentPassives.maxOf { it.atkBonusPct },
+                defBonusPct = componentPassives.maxOf { it.defBonusPct },
+                spdBonus = componentPassives.maxOf { it.spdBonus },
+                bonusChargePerTurn = componentPassives.maxOf { it.bonusChargePerTurn },
+            )
+        } else {
+            null
+        }
+
+        // Additive combination multipliers & averaged component upgrades routed through AdditiveStatPipeline
+        val hpBonusPct = (combo.combinedHpMultiplier - 1f).coerceAtLeast(0f)
+        val atkBonusPct = (combo.combinedAtkMultiplier - 1f).coerceAtLeast(0f)
+        val defBonusPct = (combo.combinedDefMultiplier - 1f).coerceAtLeast(0f)
+        val extraModifiers = AdditiveStatModifiers(
+            hpPct = hpBonusPct,
+            attackPct = atkBonusPct,
+            rangedAttackPct = atkBonusPct,
+            specialAttackPct = atkBonusPct + 0.04f,
+            defensePct = defBonusPct,
+            rangedDefensePct = defBonusPct,
+            specialDefensePct = defBonusPct + 0.04f,
+            speedFlat = combo.bonusSpd + avgCompSpd,
+            accuracyFlat = 6,
+            hpFlat = avgCompHp,
+            attackFlat = avgCompAtk,
+            rangedAttackFlat = avgCompAtk,
+            specialAttackFlat = avgCompAtk,
+            defenseFlat = avgCompDef,
+            rangedDefenseFlat = avgCompDef,
+            specialDefenseFlat = avgCompDef,
+        )
+
+        val finalStats = AdditiveStatPipeline.computeZordStats(
+            zordId = combo.id,
+            owned = syntheticOwned,
+            passiveBonus = mergedCockpitPassive,
+            extraModifiers = extraModifiers,
         )
         val finalPower = finalStats.combatPower
 

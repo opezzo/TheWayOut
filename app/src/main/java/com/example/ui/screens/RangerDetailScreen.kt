@@ -54,10 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.model.AdditiveStatPipeline
 import com.example.model.BattlePassCatalog
 import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
+import com.example.model.GridDungeonChallengeCatalog
+import com.example.model.MachineAlternateWeaponDef
+import com.example.model.MasteredWeaponCatalog
 import com.example.model.MoveProgressionCatalog
 import com.example.model.PlayerProfile
 import com.example.model.RangerComboQueryEngine
@@ -71,8 +75,10 @@ import com.example.model.RangerUniqueAbilityDef
 import com.example.model.SignatureWeaponCatalog
 import com.example.model.SignatureWeaponDef
 import com.example.model.SpecialCampaignCatalog
+import com.example.model.SpecialOpsWeaponCatalog
 import com.example.model.SuitFormDef
 import com.example.model.WeaponComputedStats
+import com.example.model.WeaponEquipmentResolver
 import com.example.model.WeaponOverhaulCatalog
 import com.example.model.WeaponUpgradeCost
 import com.example.ui.components.ArchetypeBadgeRow
@@ -129,6 +135,8 @@ fun RangerDetailScreen(
     onUpgradeWeapon: () -> Unit = {},
     onToggleWeaponEnhancement: (String) -> Unit = {},
     onEquipSuit: (String?) -> Unit = {},
+    onEquipWeapon: (String) -> Unit = {},
+    onSelectWeaponPassive: (weaponId: String, passiveId: String) -> Unit = { _, _ -> },
 ) {
     val def = remember(rangerId) { GameCatalog.getRanger(rangerId) }
     if (def == null) {
@@ -155,7 +163,10 @@ fun RangerDetailScreen(
         return
     }
 
-    val owned = data.rangers.find { it.rangerId == def.id }
+    val rawOwned = data.rangers.find { it.rangerId == def.id }
+    val owned = remember(rawOwned, data.profile) {
+        rawOwned?.let { WeaponEquipmentResolver.reconcileOwnedRanger(it, data.profile) }
+    }
     val unlocked = owned?.unlocked == true
     val isEventExclusive = def.id in SpecialCampaignCatalog.eventRangerIds
     val isAct3Reserved = EarthPrimeCampaignCatalog.isAct3ReservedRanger(def.id)
@@ -180,7 +191,22 @@ fun RangerDetailScreen(
     val modeChangeSpec = remember(def.id) { RangerModeChangeCatalog.specFor(def.id) }
     val equippedSuit = BattlePassCatalog.equippedSuitForRanger(data.profile, def.id)
 
-    val weaponDef = remember(def.id) { SignatureWeaponCatalog.weaponFor(def.id) }
+    val equippedAlternateWeaponId = remember(def.id, owned, data.profile) {
+        WeaponEquipmentResolver.resolveEquippedAlternateWeaponId(def.id, owned, data.profile)
+    }
+    val selectedPassiveId = remember(equippedAlternateWeaponId, owned, data.profile) {
+        WeaponEquipmentResolver.resolveSelectedPassiveId(equippedAlternateWeaponId, owned, data.profile)
+    }
+    val unlockedAltWeapons = remember(def.id, data.profile.unlockedMachineWeaponIds) {
+        WeaponEquipmentResolver.unlockedEligibleAlternateWeapons(def.id, data.profile)
+    }
+    val weaponDef = remember(def.id, equippedAlternateWeaponId, selectedPassiveId) {
+        SignatureWeaponCatalog.weaponFor(
+            rangerId = def.id,
+            equippedAlternateWeaponId = equippedAlternateWeaponId.ifBlank { null },
+            selectedMachinePassiveId = selectedPassiveId.ifBlank { null },
+        )
+    }
     val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
     val weaponStats = remember(weaponDef.id, weaponRank) {
         SignatureWeaponCatalog.computeStats(weaponDef, weaponRank)
@@ -205,6 +231,7 @@ fun RangerDetailScreen(
 
     var selectedBladeIndex by remember(def.id) { mutableIntStateOf(0) }
     var showCombosModal by remember(def.id) { mutableStateOf(false) }
+    var showWeaponSelectModal by remember(def.id) { mutableStateOf(false) }
 
     val blades = RangerDetailBlade.entries
 
@@ -499,26 +526,42 @@ fun RangerDetailScreen(
 
                 RangerDetailBlade.WEAPON -> {
                     Column(
-                        modifier = contentModifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(vertical = 2.dp)
-                            .testTag("ranger_blade_weapon_content"),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = contentModifier,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SignatureWeaponArmoryCard(
-                            def = def,
-                            weapon = weaponDef,
-                            weaponRank = weaponRank,
-                            weaponStats = weaponStats,
-                            equippedEnhancementIds = owned?.equippedWeaponEnhancements.orEmpty(),
-                            unlocked = unlocked,
-                            profile = data.profile,
-                            suitFormId = equippedSuit?.id,
-                            suitForms = suitForms,
-                            unlockedSuitIds = data.profile.unlockedSuitIds,
-                            onEquipSuit = onEquipSuit,
-                            onUpgradeWeapon = onUpgradeWeapon,
-                            onToggleWeaponEnhancement = onToggleWeaponEnhancement,
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 2.dp)
+                                .testTag("ranger_blade_weapon_content"),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SignatureWeaponArmoryCard(
+                                def = def,
+                                weapon = weaponDef,
+                                weaponRank = weaponRank,
+                                weaponStats = weaponStats,
+                                equippedEnhancementIds = owned?.equippedWeaponEnhancements.orEmpty(),
+                                unlocked = unlocked,
+                                profile = data.profile,
+                                suitFormId = equippedSuit?.id,
+                                suitForms = suitForms,
+                                unlockedSuitIds = data.profile.unlockedSuitIds,
+                                onEquipSuit = onEquipSuit,
+                                onUpgradeWeapon = onUpgradeWeapon,
+                                onToggleWeaponEnhancement = onToggleWeaponEnhancement,
+                                equippedAlternateWeaponId = equippedAlternateWeaponId,
+                            )
+                        }
+                        RangerWeaponBottomSelectorBar(
+                            rangerId = def.id,
+                            activeWeaponName = weaponDef.name,
+                            activeWeaponAccent = weaponDef.accentColor,
+                            unlockedCount = 1 + unlockedAltWeapons.size,
+                            isAlternateEquipped = equippedAlternateWeaponId.isNotBlank(),
+                            enabled = unlocked,
+                            onClick = { showWeaponSelectModal = true },
                         )
                     }
                 }
@@ -541,6 +584,7 @@ fun RangerDetailScreen(
                             weaponRank = weaponRank,
                             showQuickFilterBar = true,
                             showUltimateCard = true,
+                            equippedAlternateWeaponId = equippedAlternateWeaponId.ifBlank { null },
                         )
                     }
                 }
@@ -569,6 +613,29 @@ fun RangerDetailScreen(
             summary = combosSummary,
             equippedSuits = data.profile.equippedSuits,
             onDismiss = { showCombosModal = false },
+        )
+    }
+
+    if (showWeaponSelectModal) {
+        RangerWeaponSelectionDialog(
+            def = def,
+            baseWeapon = SignatureWeaponCatalog.weaponFor(def.id),
+            unlockedAltWeapons = unlockedAltWeapons,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
+            weaponRank = weaponRank,
+            profile = data.profile,
+            onSelectBaseWeapon = {
+                onEquipWeapon("")
+                showWeaponSelectModal = false
+            },
+            onSelectAlternateWeapon = { altWeaponId ->
+                onEquipWeapon(altWeaponId)
+                showWeaponSelectModal = false
+            },
+            onSelectPassive = { altWeaponId, passiveId ->
+                onSelectWeaponPassive(altWeaponId, passiveId)
+            },
+            onDismiss = { showWeaponSelectModal = false },
         )
     }
 }
@@ -1286,6 +1353,7 @@ private fun SignatureWeaponArmoryCard(
     onEquipSuit: (String?) -> Unit = {},
     onUpgradeWeapon: () -> Unit,
     onToggleWeaponEnhancement: (String) -> Unit,
+    equippedAlternateWeaponId: String = "",
 ) {
     val nextCost: WeaponUpgradeCost? = SignatureWeaponCatalog.costForNextRank(weaponRank)
     val ownedGems = nextCost?.let { MoveProgressionCatalog.gemCount(profile, def.gemColor, it.gemTier) } ?: 0L
@@ -1294,7 +1362,9 @@ private fun SignatureWeaponArmoryCard(
         profile.powerCoins >= nextCost.powerCoins &&
         ownedGems >= nextCost.gemAmount
 
-    val weaponAbility = remember(def.id) { WeaponOverhaulCatalog.weaponAbilityFor(def.id) }
+    val weaponAbility = remember(def.id, equippedAlternateWeaponId) {
+        WeaponOverhaulCatalog.weaponAbilityFor(def.id, equippedAlternateWeaponId.ifBlank { null })
+    }
     val weaponAbilityUnlocked = WeaponOverhaulCatalog.isWeaponAbilityUnlocked(weaponRank)
     val enhancements = remember(def.id) { WeaponOverhaulCatalog.enhancementsFor(def.id) }
     val activeEnhancementIds = remember(def.id, weaponRank, equippedEnhancementIds) {
@@ -1331,11 +1401,17 @@ private fun SignatureWeaponArmoryCard(
                         showArcadeFrame = true,
                         accentOverride = weapon.accentColor,
                         suitFormId = suitFormId,
+                        alternateWeaponId = equippedAlternateWeaponId.ifBlank { null },
                         modifier = Modifier.testTag("signature_weapon_sprite_${def.id}"),
                     )
                     Column(modifier = Modifier.weight(1f)) {
+                        val eyebrow = if (equippedAlternateWeaponId.isNotBlank()) {
+                            "EQUIPPED ALTERNATE WEAPON • MAX LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK}"
+                        } else {
+                            "SIGNATURE WEAPON • MAX LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK}"
+                        }
                         Text(
-                            text = "SIGNATURE WEAPON • MAX LV.${SignatureWeaponCatalog.MAX_WEAPON_RANK}",
+                            text = eyebrow,
                             style = MaterialTheme.typography.labelSmall,
                             color = weapon.accentColor,
                             fontWeight = FontWeight.ExtraBold,
@@ -1879,6 +1955,359 @@ private fun RangerModeChangeShowcaseCard(
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(start = 8.dp),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RangerWeaponBottomSelectorBar(
+    rangerId: String,
+    activeWeaponName: String,
+    activeWeaponAccent: Color,
+    unlockedCount: Int,
+    isAlternateEquipped: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        color = CommandDeck,
+        border = BorderStroke(1.4.dp, if (enabled) activeWeaponAccent.copy(alpha = 0.85f) else BorderSteel),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .testTag("ranger_weapon_selector_button_$rangerId"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (isAlternateEquipped) "ACTIVE ALTERNATE WEAPON" else "ACTIVE SIGNATURE WEAPON",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (enabled) activeWeaponAccent else TextSecondary,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = activeWeaponName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (enabled) TextPrimary else TextSecondary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Surface(
+                color = if (enabled) MorphinGold else SteelElevated,
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(
+                    text = if (enabled) "SELECT WEAPON ($unlockedCount)" else "LOCKED",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (enabled) ObsidianVoid else TextSecondary,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RangerWeaponSelectionDialog(
+    def: RangerDef,
+    baseWeapon: SignatureWeaponDef,
+    unlockedAltWeapons: List<MachineAlternateWeaponDef>,
+    equippedAlternateWeaponId: String,
+    weaponRank: Int,
+    profile: PlayerProfile,
+    onSelectBaseWeapon: () -> Unit,
+    onSelectAlternateWeapon: (String) -> Unit,
+    onSelectPassive: (weaponId: String, passiveId: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = SteelSurface,
+            border = BorderStroke(1.8.dp, MorphinGold),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 600.dp)
+                .testTag("ranger_weapon_selector_dialog_${def.id}"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "SELECT WEAPON",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MorphinGold,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "${def.name} • Unlocked Armory (${1 + unlockedAltWeapons.size} Available)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        border = BorderStroke(1.dp, BorderSteel),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("ranger_weapon_selector_close_${def.id}"),
+                    ) {
+                        Text("CLOSE", style = MaterialTheme.typography.labelSmall, color = TextPrimary)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // 1. Always-Unlocked Base Signature Weapon
+                    val isBaseEquipped = equippedAlternateWeaponId.isBlank()
+                    val baseStats = remember(baseWeapon.id, weaponRank) {
+                        SignatureWeaponCatalog.computeStats(baseWeapon, weaponRank)
+                    }
+                    Surface(
+                        color = if (isBaseEquipped) DragonEmerald.copy(alpha = 0.14f) else CommandDeck,
+                        border = BorderStroke(1.4.dp, if (isBaseEquipped) SuccessGreen else baseWeapon.accentColor.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("weapon_select_option_base_${def.id}"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Hd2dSignatureWeaponSprite(
+                                    rangerId = def.id,
+                                    size = 46.dp,
+                                    showArcadeFrame = true,
+                                    accentOverride = baseWeapon.accentColor,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = baseWeapon.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                    Text(
+                                        text = "Base Signature Weapon • ${baseWeapon.archetype}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = baseWeapon.accentColor,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                Button(
+                                    onClick = onSelectBaseWeapon,
+                                    enabled = !isBaseEquipped,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MorphinGold,
+                                        contentColor = ObsidianVoid,
+                                        disabledContainerColor = SuccessGreen.copy(alpha = 0.25f),
+                                        disabledContentColor = SuccessGreen,
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("weapon_equip_btn_base_${def.id}"),
+                                ) {
+                                    Text(
+                                        text = if (isBaseEquipped) "EQUIPPED" else "EQUIP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                    )
+                                }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                DossierBadge("+${baseStats.atkBonus} ATK", RangerCrimson)
+                                DossierBadge("+${baseStats.hpBonus} HP", DragonEmerald)
+                                DossierBadge("+${baseStats.defBonus} DEF", MorphinGold)
+                                DossierBadge("+${baseStats.spdBonus} SPD", CyberCyan)
+                            }
+                        }
+                    }
+
+                    // 2. Unlocked, Eligible Alternate Weapons
+                    unlockedAltWeapons.forEach { alt ->
+                        val isEquipped = equippedAlternateWeaponId == alt.id
+                        val isChallenge = GridDungeonChallengeCatalog.challengeWeaponById(alt.id) != null
+                        val isSpecOps = SpecialOpsWeaponCatalog.byId(alt.id) != null
+                        val isMastered = MasteredWeaponCatalog.weaponById(alt.id) != null
+                        val categoryLabel = when {
+                            isChallenge -> "Challenge Mode Exclusive"
+                            isSpecOps -> "Special Ops Exclusive"
+                            isMastered -> "Mastered Milestone Weapon"
+                            else -> "Grid Dungeon Armament"
+                        }
+                        val activePassiveId = WeaponEquipmentResolver.resolveSelectedPassiveId(alt.id, null, profile)
+                        val altSigStats = remember(alt.id, weaponRank, activePassiveId) {
+                            SignatureWeaponCatalog.computeStats(alt.toSignatureWeaponDef(activePassiveId), weaponRank)
+                        }
+
+                        Surface(
+                            color = if (isEquipped) DragonEmerald.copy(alpha = 0.14f) else CommandDeck,
+                            border = BorderStroke(1.4.dp, if (isEquipped) SuccessGreen else alt.primaryColor.copy(alpha = 0.75f)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("weapon_select_option_${alt.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Hd2dSignatureWeaponSprite(
+                                        rangerId = def.id,
+                                        size = 46.dp,
+                                        showArcadeFrame = true,
+                                        accentOverride = alt.accentColor,
+                                        alternateWeaponId = alt.id,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = alt.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        Text(
+                                            text = "$categoryLabel • ${alt.subtitle}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = alt.accentColor,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Button(
+                                        onClick = { onSelectAlternateWeapon(alt.id) },
+                                        enabled = !isEquipped,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = CyberCyan,
+                                            contentColor = ObsidianVoid,
+                                            disabledContainerColor = SuccessGreen.copy(alpha = 0.25f),
+                                            disabledContentColor = SuccessGreen,
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("weapon_equip_btn_${alt.id}"),
+                                    ) {
+                                        Text(
+                                            text = if (isEquipped) "EQUIPPED" else "EQUIP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    DossierBadge("+${altSigStats.atkBonus} ATK", RangerCrimson)
+                                    DossierBadge("+${altSigStats.hpBonus} HP", DragonEmerald)
+                                    DossierBadge("+${altSigStats.defBonus} DEF", MorphinGold)
+                                    DossierBadge("+${altSigStats.spdBonus} SPD", CyberCyan)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    listOf(alt.passiveOption1, alt.passiveOption2).forEach { passive ->
+                                        val pSelected = activePassiveId == passive.id
+                                        Surface(
+                                            onClick = { onSelectPassive(alt.id, passive.id) },
+                                            color = if (pSelected) MorphinGold.copy(alpha = 0.16f) else ObsidianVoid,
+                                            border = BorderStroke(1.dp, if (pSelected) MorphinGold else BorderSteel),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("weapon_passive_btn_${alt.id}_${passive.id}"),
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (pSelected) "★ ${passive.name}" else passive.name,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (pSelected) MorphinGold else TextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = passive.baseDescription,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontSize = 10.sp,
+                                                    color = TextSecondary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (unlockedAltWeapons.isEmpty()) {
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.7f),
+                            border = BorderStroke(1.dp, BorderSteel),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "Additional alternate weapons unlocked via Grid Dungeons, Challenge Mode, Special Ops, or Morphin Masters will appear here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
                     }
                 }
             }

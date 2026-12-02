@@ -294,6 +294,8 @@ private fun RangerSagaShell(
     var activeGridDungeonFloor by rememberSaveable { mutableIntStateOf(1) }
     var activeGridDungeonCoord by rememberSaveable { mutableStateOf("A1") }
     var activeGridDungeonRunTools by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var activeGridDungeonChallengeMode by rememberSaveable { mutableStateOf(false) }
+    var activeGridDungeonChallengeMods by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var isDungeonMapOverlayInBattle by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(hasRequestedPlay, dashboardState) {
@@ -611,6 +613,10 @@ private fun RangerSagaShell(
                                             onUpgradeWeapon = { viewModel.upgradeRangerWeapon(route.rangerId) },
                                             onToggleWeaponEnhancement = { enhId -> viewModel.toggleWeaponEnhancement(route.rangerId, enhId) },
                                             onEquipSuit = { suitId -> viewModel.equipRangerSuit(route.rangerId, suitId) },
+                                            onEquipWeapon = { weaponId -> viewModel.equipMachineWeapon(route.rangerId, weaponId) },
+                                            onSelectWeaponPassive = { weaponId, passiveId ->
+                                                viewModel.selectMachineWeaponPassive(route.rangerId, weaponId, passiveId)
+                                            },
                                         )
                                     }
                                     composable<CombatRoute> {
@@ -705,6 +711,17 @@ private fun RangerSagaShell(
                                             onPurchaseSpecialOpsShopItem = { listingId ->
                                                 viewModel.purchaseSpecialOpsShopItem(listingId)
                                             },
+                                            onLaunchEndlessArena = { arenaKind ->
+                                                viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
+                                                triggerDeployOverlay("${arenaKind.title} • Wave 1")
+                                                combatViewModel.startEndlessArenaBattle(
+                                                    arenaKind = arenaKind,
+                                                    weekKey = com.example.model.SpecialOpsCatalog.currentWeekKey(),
+                                                    profile = data.profile,
+                                                    ownedRangers = data.rangers,
+                                                    ownedZords = data.zords,
+                                                )
+                                            },
                                             combatHubSession = tabSessionState.combatHub,
                                             onUpdateCombatHubSession = viewModel::updateCombatHubTabSession,
                                         )
@@ -752,10 +769,12 @@ private fun RangerSagaShell(
                                         GridDungeonsScreen(
                                             data = data,
                                             temporaryRunItemIds = activeGridDungeonRunTools,
-                                            onEnterDungeon = { dungeon, startFloor, startCoord ->
+                                            onEnterDungeon = { dungeon, startFloor, startCoord, isChallengeMode, selectedMods ->
                                                 activeGridDungeonFloor = startFloor
                                                 activeGridDungeonCoord = startCoord
                                                 activeGridDungeonExploreId = dungeon.id.id
+                                                activeGridDungeonChallengeMode = isChallengeMode
+                                                activeGridDungeonChallengeMods = if (isChallengeMode) selectedMods.take(3) else emptyList()
                                                 isDungeonMapOverlayInBattle = false
                                                 val floorDef = com.example.model.MachineMoonBaseFloorCatalog.getFloor(startFloor)
                                                 val startRoom = floorDef.roomAt(startCoord)
@@ -769,6 +788,8 @@ private fun RangerSagaShell(
                                             },
                                             onResetCheckpoint = {
                                                 activeGridDungeonRunTools = emptyList()
+                                                activeGridDungeonChallengeMode = false
+                                                activeGridDungeonChallengeMods = emptyList()
                                                 viewModel.saveGridDungeonExploration(
                                                     exploredRoomIds = emptyList(),
                                                     solvedPuzzleIds = emptyList(),
@@ -781,6 +802,7 @@ private fun RangerSagaShell(
                                             onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
                                             onEquipWeapon = viewModel::equipMachineWeapon,
                                             onSelectPassive = viewModel::selectMachineWeaponPassive,
+                                            onSelectChallengeWeaponPerks = viewModel::selectChallengeWeaponPerks,
                                         )
                                     }
                                     composable<FavoriteRangerSelectionRoute> {
@@ -827,6 +849,7 @@ private fun RangerSagaShell(
                                             onClaimTowerPassRank = viewModel::claimFreePassRank,
                                             onClaimTowerPassPrestige = viewModel::claimPrestigeRank,
                                             onClaimAllTowerPass = viewModel::claimAllPassRewards,
+                                            onClaimTowerMilestone = viewModel::claimTowerMilestone,
                                             onEquipSuit = viewModel::equipRangerSuit,
                                             requestedTab = pendingExpeditionHubTab,
                                             onRequestedTabConsumed = { pendingExpeditionHubTab = null },
@@ -905,6 +928,8 @@ private fun RangerSagaShell(
                     initialCoordId = activeGridDungeonCoord,
                     temporaryRunItemIds = activeGridDungeonRunTools,
                     isInActiveBattleOverlay = false,
+                    isChallengeMode = activeGridDungeonChallengeMode,
+                    selectedModifierIds = activeGridDungeonChallengeMods,
                     onCollectTemporaryItem = { itemId ->
                         if (itemId !in activeGridDungeonRunTools) {
                             activeGridDungeonRunTools = activeGridDungeonRunTools + itemId
@@ -917,7 +942,8 @@ private fun RangerSagaShell(
                     onLaunchRoomBattle = { floorNumber, room, mission, isFirstClear ->
                         isDungeonMapOverlayInBattle = false
                         viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
-                        triggerDeployOverlay("${activeDungeon.name} • Sec $floorNumber [${room.coordLabel}]")
+                        val modeTag = if (activeGridDungeonChallengeMode) " [CHALLENGE]" else ""
+                        triggerDeployOverlay("${activeDungeon.name}$modeTag • Sec $floorNumber [${room.coordLabel}]")
                         combatViewModel.startGridDungeonBattle(
                             dungeonId = activeDungeon.id.id,
                             floorNumber = floorNumber,
@@ -932,6 +958,8 @@ private fun RangerSagaShell(
                             backdropResId = room.backdropResId,
                             backdropTintHex = room.backdropTintHex,
                             envObjects = room.environmentalObjects,
+                            isChallengeMode = activeGridDungeonChallengeMode,
+                            selectedChallengeModifierIds = activeGridDungeonChallengeMods,
                         )
                     },
                     onClaimRoomReward = { room, onComplete ->
@@ -963,9 +991,12 @@ private fun RangerSagaShell(
                     },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,
+                    onSelectChallengeWeaponPerks = viewModel::selectChallengeWeaponPerks,
                     onExitDungeon = {
                         activeGridDungeonExploreId = null
                         activeGridDungeonRunTools = emptyList()
+                        activeGridDungeonChallengeMode = false
+                        activeGridDungeonChallengeMods = emptyList()
                         isDungeonMapOverlayInBattle = false
                     },
                 )
@@ -994,6 +1025,7 @@ private fun RangerSagaShell(
                 onWeaponAbility = combatViewModel::performWeaponAbility,
                 onRangerUltimate = combatViewModel::performRangerUltimate,
                 onUnleashCombo = combatViewModel::unleashComboAttack,
+                onUnleashComboById = combatViewModel::unleashComboById,
                 onCallZordStrike = combatViewModel::callPvpZordStrike,
                 onTriggerModeChange = combatViewModel::performModeChange,
                 onZordAttack = combatViewModel::performZordAttack,
@@ -1003,9 +1035,12 @@ private fun RangerSagaShell(
                 onTriggerZordFusion = combatViewModel::triggerZordFusion,
                 onSeparateFusedZord = { combatViewModel.separateFusedZord(false) },
                 onPerformMultiZordCombo = combatViewModel::performMultiZordCombo,
+                onPerformMultiZordComboById = combatViewModel::performMultiZordComboById,
                 onDismissWeaknessNotification = combatViewModel::dismissWeaknessNotification,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onTurnTimeout = combatViewModel::performTimeoutDefaultAction,
+                onSelectEndlessArenaPerk = combatViewModel::selectEndlessArenaPerk,
+                onRetreatEndlessArena = combatViewModel::retreatFromEndlessArena,
                 onOpenDungeonMap = if (activeBattle.mode == BattleMode.GRID_DUNGEON && activeGridDungeonExploreId != null) {
                     { isDungeonMapOverlayInBattle = true }
                 } else {
@@ -1085,6 +1120,8 @@ private fun RangerSagaShell(
                     initialCoordId = activeGridDungeonCoord,
                     temporaryRunItemIds = activeGridDungeonRunTools,
                     isInActiveBattleOverlay = true,
+                    isChallengeMode = activeGridDungeonChallengeMode,
+                    selectedModifierIds = activeGridDungeonChallengeMods,
                     onCollectTemporaryItem = { itemId ->
                         if (itemId !in activeGridDungeonRunTools) {
                             activeGridDungeonRunTools = activeGridDungeonRunTools + itemId
@@ -1124,12 +1161,15 @@ private fun RangerSagaShell(
                     },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,
+                    onSelectChallengeWeaponPerks = viewModel::selectChallengeWeaponPerks,
                     onReturnToBattle = { isDungeonMapOverlayInBattle = false },
                     onExitDungeon = {
                         isDungeonMapOverlayInBattle = false
                         combatViewModel.exitBattle()
                         activeGridDungeonExploreId = null
                         activeGridDungeonRunTools = emptyList()
+                        activeGridDungeonChallengeMode = false
+                        activeGridDungeonChallengeMods = emptyList()
                     },
                 )
             }

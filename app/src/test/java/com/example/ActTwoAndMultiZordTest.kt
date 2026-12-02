@@ -128,13 +128,18 @@ class ActTwoAndMultiZordTest {
         assertEquals(RangerSeason.NINJA_STORM, ninjaBonus.matchedSeason)
         assertNotNull(ninjaBonus.combinationAttack)
 
-        // 2. Five-component Megazords must NEVER be eligible for in-combat Zord Fusion
-        assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_dino_megazord"))
+        // 2. Only explicitly designated combinable Zords are eligible for in-combat Zord Fusion
         assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_stratoforce_megazord"))
         assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_turbo_megazord"))
+        assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_delta_squad"))
+        assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_condor_galactazord"))
+        assertFalse(ZordFusionCatalog.isEligibleForFusion("zord_red_dragon_thunder"))
+        assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_dino_megazord"))
+        assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_dragonzord"))
+        assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_shogun_megazord"))
+        assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_white_falcon"))
         assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_crimson_beetle"))
         assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_navy_beetle"))
-        assertTrue(ZordFusionCatalog.isEligibleForFusion("zord_condor_galactazord"))
 
         // 3. Compatible <= 3 component Zords find valid fusion spec
         val crimsonUnit = CombatUnit(

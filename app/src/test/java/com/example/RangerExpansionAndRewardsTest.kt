@@ -206,14 +206,16 @@ class RangerExpansionAndRewardsTest {
         assertTrue(ZordCombinationCatalog.isCombinationEligible(combo, listOf(baseOwnedCrimson, baseOwnedNavy)))
         assertTrue(baseOwnedCrimson.unlocked && baseOwnedNavy.unlocked)
 
-        // Ninja Storm Loot Pod includes all 6 Ninja Storm Rangers + both independent Beetle Zord shards
+        // Emerald Color Pod (NINJA_STORM slot) includes 2 green Rangers + Mega Thunder Megazord shards, while Beetle Zords drop in Solar & Aurelia Color Pods
         val ninjaPodRangers = SeasonalPodCatalog.eligibleRangersFor(RangerSeason.NINJA_STORM).map { it.id }.toSet()
         assertEquals(
-            setOf("ninja_red", "ninja_blue", "ninja_yellow", "ninja_crimson", "ninja_navy", "ninja_green"),
+            setOf("spd_green", "mystic_green"),
             ninjaPodRangers,
         )
         val ninjaPodZords = SeasonalPodCatalog.eligibleZordShardIdsForSeason(RangerSeason.NINJA_STORM).toSet()
-        assertEquals(setOf("zord_crimson_beetle", "zord_navy_beetle"), ninjaPodZords)
+        assertEquals(setOf("zord_thundersaurus"), ninjaPodZords)
+        assertEquals(setOf("zord_crimson_beetle"), SeasonalPodCatalog.eligibleZordShardIdsForSeason(RangerSeason.DINO_THUNDER).toSet())
+        assertEquals(setOf("zord_navy_beetle"), SeasonalPodCatalog.eligibleZordShardIdsForSeason(RangerSeason.MYSTIC_FORCE).toSet())
         assertFalse(SeasonalPodCatalog.isPodEnabled(RangerSeason.JUNGLE_FURY))
         assertFalse(SeasonalPodCatalog.isPodEnabled(RangerSeason.ZEO))
         assertFalse(LootPodEligibilityPolicy.isRangerEligibleForLootPods("jungle_purple"))

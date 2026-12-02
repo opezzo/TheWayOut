@@ -227,20 +227,30 @@ fun CanonicalResourceIcon(
                 p(6, 6, 4, 4, Color(0xFFFFF59D))
                 p(7, 7, 2, 2, outline)
             }
-            CanonicalResourceKind.MORPHIN_CRYSTALS,
-            CanonicalResourceKind.SPEC_OPS_CRYSTALS,
-            CanonicalResourceKind.EXPEDITION_GEMS,
-            CanonicalResourceKind.COLOR_CRYSTAL,
-            -> {
-                p(6, 1, 4, 14, outline); p(4, 3, 8, 10, outline); p(3, 5, 10, 6, outline)
-                p(6, 2, 4, 12, accent); p(5, 4, 6, 8, accent); p(4, 6, 8, 4, accent)
-                p(6, 3, 2, 5, bright.copy(alpha = 0.85f))
-                p(8, 7, 2, 5, accent.copy(alpha = 0.55f))
-                if (kind == CanonicalResourceKind.EXPEDITION_GEMS) {
-                    p(7, 6, 2, 4, bright)
-                } else if (kind == CanonicalResourceKind.SPEC_OPS_CRYSTALS) {
-                    p(5, 7, 6, 2, Color(0xFFFFF3E0).copy(alpha = 0.7f))
-                }
+            CanonicalResourceKind.MORPHIN_CRYSTALS -> {
+                p(6, 1, 4, 14, outline); p(4, 3, 8, 10, outline)
+                p(6, 2, 4, 12, accent); p(5, 4, 6, 8, accent)
+                p(6, 3, 2, 7, bright.copy(alpha = 0.9f))
+                p(7, 7, 2, 4, Color(0xFF0E7490))
+            }
+            CanonicalResourceKind.SPEC_OPS_CRYSTALS -> {
+                p(4, 2, 8, 12, outline); p(2, 4, 12, 8, outline)
+                p(3, 5, 10, 6, Color(0xFF1E2430))
+                p(5, 3, 6, 10, accent); p(4, 5, 8, 6, accent)
+                p(6, 5, 4, 4, Color(0xFFFFEDD5))
+                p(2, 6, 2, 4, accent); p(12, 6, 2, 4, accent)
+            }
+            CanonicalResourceKind.EXPEDITION_GEMS -> {
+                p(5, 2, 6, 12, outline); p(2, 5, 12, 6, outline); p(3, 3, 10, 10, outline)
+                p(5, 3, 6, 10, Color(0xFFFFC83D)); p(3, 5, 10, 6, Color(0xFFFFC83D))
+                p(5, 4, 6, 8, accent); p(4, 5, 8, 6, accent)
+                p(7, 4, 2, 8, bright); p(5, 7, 6, 2, bright)
+            }
+            CanonicalResourceKind.COLOR_CRYSTAL -> {
+                p(3, 4, 5, 11, outline); p(8, 2, 5, 13, outline)
+                p(4, 5, 3, 9, accent); p(9, 3, 3, 11, accent)
+                p(4, 5, 2, 5, bright.copy(alpha = 0.85f))
+                p(9, 4, 2, 6, bright.copy(alpha = 0.9f))
             }
             CanonicalResourceKind.SUPPLY_KEYS -> {
                 p(2, 4, 6, 6, outline); p(3, 5, 4, 4, accent); p(4, 6, 2, 2, outline)
@@ -268,7 +278,6 @@ fun CanonicalResourceIcon(
                 p(2, 2, 12, 12, outline)
                 p(3, 3, 10, 10, Color(0xFF142130))
                 p(3, 3, 10, 2, accent); p(3, 11, 10, 2, accent)
-                // Sharp 'X' kinetic actuator cross
                 p(5, 5, 2, 2, bright); p(9, 5, 2, 2, bright)
                 p(7, 7, 2, 2, accent)
                 p(5, 9, 2, 2, bright); p(9, 9, 2, 2, bright)
@@ -277,7 +286,6 @@ fun CanonicalResourceIcon(
                 p(2, 2, 12, 12, outline)
                 p(3, 3, 10, 10, Color(0xFF122820))
                 p(3, 3, 10, 2, accent); p(3, 11, 10, 2, accent)
-                // 'Y' plasma conduit fork
                 p(5, 5, 2, 2, bright); p(9, 5, 2, 2, bright)
                 p(6, 7, 4, 2, accent)
                 p(7, 9, 2, 2, bright)
@@ -286,7 +294,6 @@ fun CanonicalResourceIcon(
                 p(2, 2, 12, 12, outline)
                 p(3, 3, 10, 10, Color(0xFF211635))
                 p(3, 3, 10, 2, accent); p(3, 11, 10, 2, accent)
-                // 'Z' apex hyper-alloy zig-zag
                 p(5, 5, 6, 2, bright)
                 p(8, 7, 2, 1, accent); p(6, 8, 2, 1, accent)
                 p(5, 9, 6, 2, bright)
@@ -296,12 +303,17 @@ fun CanonicalResourceIcon(
                 p(6, 3, 4, 10, accent); p(3, 6, 10, 4, accent)
                 p(6, 6, 4, 4, bright)
             }
-            CanonicalResourceKind.RANGER_SHARD,
-            CanonicalResourceKind.ZORD_SHARD,
-            -> {
-                p(4, 2, 8, 12, outline); p(3, 5, 10, 6, outline)
-                p(5, 3, 6, 10, accent); p(4, 6, 8, 4, accent)
-                p(6, 4, 3, 4, bright)
+            CanonicalResourceKind.RANGER_SHARD -> {
+                p(4, 2, 8, 12, outline); p(3, 4, 10, 8, outline)
+                p(5, 3, 6, 10, accent); p(4, 5, 8, 6, accent)
+                p(5, 6, 6, 2, outline)
+                p(6, 6, 4, 1, bright)
+            }
+            CanonicalResourceKind.ZORD_SHARD -> {
+                p(2, 4, 12, 8, outline); p(4, 2, 8, 12, outline)
+                p(3, 5, 10, 6, Color(0xFF334155)); p(5, 3, 6, 10, accent)
+                p(6, 6, 4, 4, bright)
+                p(7, 7, 2, 2, outline)
             }
             CanonicalResourceKind.ERROR -> {
                 p(6, 2, 4, 12, outline); p(4, 4, 8, 8, outline); p(2, 6, 12, 4, outline)

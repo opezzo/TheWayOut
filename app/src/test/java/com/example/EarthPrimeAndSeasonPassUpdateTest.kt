@@ -100,7 +100,7 @@ class EarthPrimeAndSeasonPassUpdateTest {
         val seasonTracks = BattlePassCatalog.seasonPassTracks
         val towerTracks = BattlePassCatalog.towerBattlePassTracks
         assertEquals(7, seasonTracks.size) // SP1 + 6 color passes
-        assertEquals(3, towerTracks.size) // Standard Tower + Advanced Tower + Galaxy Tower
+        assertEquals(5, towerTracks.size) // Standard + Advanced + Galaxy + Aquitar Red + Aquitar Black Towers
         assertFalse(SeasonPassTrackId.STANDARD_TOWER in seasonTracks)
         assertFalse(SeasonPassTrackId.ADVANCED_TOWER in seasonTracks)
         assertFalse(SeasonPassTrackId.GALAXY_TOWER in seasonTracks)
@@ -297,21 +297,22 @@ class EarthPrimeAndSeasonPassUpdateTest {
             }
         }
 
-        // Standard Tower Blade active + embedded Standard Tower Battle Pass banner + Launch CTA visible without scrolling
+        // Standard Tower Blade active + single Battle Pass button (no duplicate banner) + Launch CTA visible without scrolling
         composeRule.onNodeWithTag("tower_blades_root").assertIsDisplayed()
         composeRule.onNodeWithTag("tower_active_blade_${BattleTowerId.STANDARD.key}").assertIsDisplayed()
-        composeRule.onNodeWithTag("tower_battle_pass_banner_${SeasonPassTrackId.STANDARD_TOWER.id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("tower_battle_pass_banner_${SeasonPassTrackId.STANDARD_TOWER.id}").assertDoesNotExist()
+        composeRule.onNodeWithTag("tower_battle_pass_button_${BattleTowerId.STANDARD.key}").assertIsDisplayed()
         composeRule.onNodeWithTag("launch_battle_tower_button").assertIsDisplayed()
 
-        // Tap embedded Battle Pass banner -> opens Tower Battle Pass Modal
-        composeRule.onNodeWithTag("tower_battle_pass_banner_${SeasonPassTrackId.STANDARD_TOWER.id}").performClick()
+        // Tap single Battle Pass button -> opens Tower Battle Pass Modal
+        composeRule.onNodeWithTag("tower_battle_pass_button_${BattleTowerId.STANDARD.key}").performClick()
         composeRule.onNodeWithTag("tower_battle_pass_modal_${SeasonPassTrackId.STANDARD_TOWER.id}").assertIsDisplayed()
         composeRule.onNodeWithTag("close_tower_battle_pass_modal").performClick()
 
-        // Horizontal Next Blade -> Advanced Tower + embedded Advanced Tower Battle Pass banner
+        // Horizontal Next Blade -> Advanced Tower + single Battle Pass button
         composeRule.onNodeWithTag("tower_blade_next").performClick()
         composeRule.onNodeWithTag("tower_active_blade_${BattleTowerId.ADVANCED.key}").assertIsDisplayed()
-        composeRule.onNodeWithTag("tower_battle_pass_banner_${SeasonPassTrackId.ADVANCED_TOWER.id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("tower_battle_pass_button_${BattleTowerId.ADVANCED.key}").assertIsDisplayed()
         composeRule.onNodeWithTag("launch_battle_tower_button").assertIsDisplayed()
 
         // Horizontal Next Blade -> Expert Lord Zedd Tower + Modifiers card

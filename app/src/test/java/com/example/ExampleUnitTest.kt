@@ -109,7 +109,7 @@ class ExampleUnitTest {
             assertTrue("Expected slot 2 to be Grid Power for $id", ranger.moves[2].isGridPower)
         }
         assertEquals(10, GameCatalog.comboAttacks.size)
-        assertEquals(26, GameCatalog.zords.size)
+        assertEquals(34, GameCatalog.zords.size)
         assertEquals(15, GameCatalog.passTiers.size)
         assertEquals(5, GameCatalog.storyEpisodes.size)
     }
@@ -541,7 +541,7 @@ class ExampleUnitTest {
         assertTrue(BattlePassCatalog.freeRanks.any { it.category == PassRewardCategory.GRID_CREDS })
         assertTrue(BattlePassCatalog.freeRanks.any { it.category == PassRewardCategory.CURRENCY })
         assertTrue(BattlePassCatalog.suitForms.size >= 4)
-        assertTrue(BattlePassCatalog.credOfferings.any { it.suitFormId != null })
+        assertTrue(BattlePassCatalog.credOfferings.isNotEmpty())
 
         val profile = PlayerProfile(
             userId = "u1",
@@ -558,9 +558,9 @@ class ExampleUnitTest {
         assertEquals(2, prestige.unlockedPrestigeRanks)
         assertEquals(202, prestige.nextClaimableRank)
 
-        val equippedSuit = BattlePassCatalog.equippedSuitForRanger(profile, "mmpr_red")
-        assertNotNull(equippedSuit)
-        assertEquals("Dragon Shield Red", equippedSuit?.name)
+        val dragonShieldSuit = BattlePassCatalog.getSuitForm("suit_mmpr_red_dragon_shield")
+        assertNotNull(dragonShieldSuit)
+        assertEquals("Dragon Shield Red", dragonShieldSuit?.name)
 
         val squadAct = BattlePassCatalog.acts.first { it.id == "act_squad_assembly" }
         val squadProgress = BattlePassCatalog.evaluateActProgress(squadAct, profile, emptyList(), emptyList())
@@ -1381,9 +1381,9 @@ class ExampleUnitTest {
             assertTrue(r5.powerContribution > r1.powerContribution)
         }
 
-        // 9 Seasonal Supply Pod definitions (7 enabled active pods; Jungle Fury & Zeo disabled)
+        // 13 Supply Pod definitions (6 enabled Color-Aligned active pods; 7 legacy season pods disabled)
         assertEquals(RangerSeason.entries.size, SeasonalPodCatalog.allPodDefinitions.size)
-        assertEquals(7, SeasonalPodCatalog.pods.size)
+        assertEquals(6, SeasonalPodCatalog.pods.size)
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)

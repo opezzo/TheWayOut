@@ -57,10 +57,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.BattlePassCatalog
+import com.example.model.BattleTowerCatalog
+import com.example.model.BattleTowerId
 import com.example.model.FreePassRankDef
 import com.example.model.GameCatalog
 import com.example.model.PlayerProfile
 import com.example.model.SeasonPassTrackId
+import com.example.ui.components.CanonicalResourceIcon
+import com.example.ui.components.CanonicalResourceKind
 import com.example.ui.components.RangerPortraitThumbnail
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
@@ -212,6 +216,8 @@ fun TowerBattlePassModal(
     onClaimAll: (SeasonPassTrackId) -> Unit,
     onEquipSuit: (String, String) -> Unit,
     onDismiss: () -> Unit,
+    towerId: BattleTowerId? = trackId.associatedTowerId,
+    onClaimTowerMilestone: (BattleTowerId, Int) -> Unit = { _, _ -> },
 ) {
     val snapshot = remember(profile, trackId) {
         BattlePassCatalog.computeProgressSnapshot(profile, trackId)
@@ -223,6 +229,21 @@ fun TowerBattlePassModal(
     val claimableCount = remember(profile, trackId) {
         BattlePassCatalog.countClaimableRewardsForTrackOnly(profile, trackId)
     }
+    val capstoneRanger = remember(trackId) {
+        trackId.capstoneRangerId?.let { GameCatalog.getRanger(it) }
+    }
+    val towerMilestones = remember(towerId) {
+        if (towerId != null) BattleTowerCatalog.milestones.filter { it.towerId == towerId } else emptyList()
+    }
+    val towerSnapshot = remember(profile.towerProgress, towerId) {
+        towerId?.let { BattleTowerCatalog.snapshotFor(profile, it) }
+    }
+    val claimableMilestonesCount = remember(towerMilestones, towerSnapshot, profile.claimedTowerMilestones) {
+        val highest = towerSnapshot?.highestFloor ?: 0
+        towerMilestones.count { highest >= it.floor && it.milestoneKey !in profile.claimedTowerMilestones }
+    }
+    // 0 = Reward Track, 1 = Tower Floor Milestones
+    var activeModalTab by remember(trackId) { mutableIntStateOf(0) }
     // 4 clean 50-rank pages (1-50, 51-100, 101-150, 151-200)
     var selectedRange by remember(trackId) {
         mutableIntStateOf(((snapshot.baseRank.coerceAtLeast(1) - 1) / 50).coerceIn(0, 3))
@@ -253,27 +274,50 @@ fun TowerBattlePassModal(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // Header
+                // Header with Pass Name + Capstone Artwork
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = trackId.title.uppercase(),
-                            fontFamily = PixelifySansFamily,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = accent,
-                        )
-                        Text(
-                            text = trackId.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MetallicSilver,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (capstoneRanger != null) {
+                            RangerPortraitThumbnail(
+                                rangerId = capstoneRanger.id,
+                                rangerName = capstoneRanger.name,
+                                accentColor = accent,
+                                size = 44.dp,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.MilitaryTech,
+                                contentDescription = trackId.title,
+                                tint = accent,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = trackId.title.uppercase(),
+                                fontFamily = PixelifySansFamily,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = trackId.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MetallicSilver,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onDismiss,
@@ -365,22 +409,20 @@ fun TowerBattlePassModal(
                     }
                 }
 
-                // 50-Rank Range Selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf("1–50", "51–100", "101–150", "151–200").forEachIndexed { idx, label ->
-                        val selected = selectedRange == idx
+                // Modal Section Switcher: Reward Track vs Tower Floor Milestones
+                if (towerId != null && towerMilestones.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         FilterChip(
-                            selected = selected,
-                            onClick = { selectedRange = idx },
+                            selected = activeModalTab == 0,
+                            onClick = { activeModalTab = 0 },
                             label = {
                                 Text(
-                                    text = label,
+                                    text = if (claimableCount > 0) "REWARD TRACK ($claimableCount)" else "REWARD TRACK",
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
+                                    fontWeight = FontWeight.ExtraBold,
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
@@ -389,74 +431,261 @@ fun TowerBattlePassModal(
                                 containerColor = SteelSurface,
                                 labelColor = TextPrimary,
                             ),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tower_pass_tab_track_${trackId.id}"),
+                        )
+                        FilterChip(
+                            selected = activeModalTab == 1,
+                            onClick = { activeModalTab = 1 },
+                            label = {
+                                Text(
+                                    text = if (claimableMilestonesCount > 0) "FLOOR MILESTONES ($claimableMilestonesCount)" else "FLOOR MILESTONES",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MorphinGold,
+                                selectedLabelColor = ObsidianVoid,
+                                containerColor = SteelSurface,
+                                labelColor = TextPrimary,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tower_pass_tab_milestones_${trackId.id}"),
                         )
                     }
                 }
 
-                // Prestige Card if Rank 200 reached
-                if (snapshot.isPrestigeActive) {
-                    Surface(
-                        color = CommandDeck,
-                        border = BorderStroke(1.2.dp, MorphinGold),
-                        shape = RoundedCornerShape(10.dp),
+                if (activeModalTab == 0 || towerId == null || towerMilestones.isEmpty()) {
+                    // 50-Rank Range Selector
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        listOf("1–50", "51–100", "101–150", "151–200").forEachIndexed { idx, label ->
+                            val selected = selectedRange == idx
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedRange = idx },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = accent,
+                                    selectedLabelColor = ObsidianVoid,
+                                    containerColor = SteelSurface,
+                                    labelColor = TextPrimary,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    // Prestige Card if Rank 200 reached
+                    if (snapshot.isPrestigeActive) {
+                        Surface(
+                            color = CommandDeck,
+                            border = BorderStroke(1.2.dp, MorphinGold),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "PRESTIGE GRID CREDS (+${prestigeStatus.credRewardPerRank}/RANK)",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MorphinGold,
-                                )
-                                Text(
-                                    text = "Unlocked Prestige Ranks: ${prestigeStatus.unlockedPrestigeRanks}",
-                                    fontSize = 10.sp,
-                                    color = MetallicSilver,
-                                )
-                            }
-                            if (prestigeStatus.nextClaimableRank != null) {
-                                Button(
-                                    onClick = { onClaimPrestige(trackId) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MorphinGold,
-                                        contentColor = ObsidianVoid,
-                                    ),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("tower_pass_claim_prestige_${trackId.id}"),
-                                ) {
-                                    Text("CLAIM +25", fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "PRESTIGE GRID CREDS (+${prestigeStatus.credRewardPerRank}/RANK)",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MorphinGold,
+                                    )
+                                    Text(
+                                        text = "Unlocked Prestige Ranks: ${prestigeStatus.unlockedPrestigeRanks}",
+                                        fontSize = 10.sp,
+                                        color = MetallicSilver,
+                                    )
+                                }
+                                if (prestigeStatus.nextClaimableRank != null) {
+                                    Button(
+                                        onClick = { onClaimPrestige(trackId) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MorphinGold,
+                                            contentColor = ObsidianVoid,
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("tower_pass_claim_prestige_${trackId.id}"),
+                                    ) {
+                                        Text("CLAIM +25", fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Rank List
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(visibleRanks, key = { it.rank }) { rankDef ->
-                        TowerPassRankRow(
-                            trackId = trackId,
-                            rankDef = rankDef,
-                            currentXp = snapshot.currentXp,
-                            profile = profile,
-                            accent = accent,
-                            onClaim = { onClaimRank(rankDef.rank, trackId) },
-                            onEquipSuit = onEquipSuit,
-                        )
+                    // Rank List
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(visibleRanks, key = { it.rank }) { rankDef ->
+                            TowerPassRankRow(
+                                trackId = trackId,
+                                rankDef = rankDef,
+                                currentXp = snapshot.currentXp,
+                                profile = profile,
+                                accent = accent,
+                                onClaim = { onClaimRank(rankDef.rank, trackId) },
+                                onEquipSuit = onEquipSuit,
+                            )
+                        }
+                    }
+                } else {
+                    // Tower Floor Milestones List — secure individual claiming (zero auto-grants)
+                    val highestFloor = towerSnapshot?.highestFloor ?: 0
+                    Text(
+                        text = "${towerId.title.uppercase()} • HIGHEST FLOOR CLEARED: $highestFloor / ${towerId.maxFloor}",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = CyberCyan,
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .testTag("tower_pass_milestones_list_${trackId.id}"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(towerMilestones, key = { it.milestoneKey }) { milestone ->
+                            val claimed = milestone.milestoneKey in profile.claimedTowerMilestones
+                            val unlocked = highestFloor >= milestone.floor
+                            val claimable = unlocked && !claimed
+                            val progressFraction = (highestFloor.toFloat() / milestone.floor.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                                border = BorderStroke(
+                                    width = if (claimable) 1.5.dp else 1.dp,
+                                    color = when {
+                                        claimed -> SuccessGreen.copy(alpha = 0.7f)
+                                        claimable -> MorphinGold
+                                        else -> BorderSteel
+                                    },
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("tower_pass_milestone_${towerId.key}_${milestone.floor}"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = milestone.title,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (claimed) SuccessGreen else TextPrimary,
+                                        )
+                                        Text(
+                                            text = "Floor ${highestFloor.coerceAtMost(milestone.floor)} / ${milestone.floor}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (unlocked) MorphinGold else TextSecondary,
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { progressFraction },
+                                        color = if (claimed) SuccessGreen else MorphinGold,
+                                        trackColor = ObsidianVoid,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        if (milestone.coins > 0) {
+                                            TowerPassMiniTag("+${milestone.coins} Power Coins", MorphinGold, CanonicalResourceKind.POWER_COINS)
+                                        }
+                                        if (milestone.morphinCrystals > 0) {
+                                            TowerPassMiniTag("+${milestone.morphinCrystals} Morphin Crystals", CyberCyan, CanonicalResourceKind.MORPHIN_CRYSTALS)
+                                        }
+                                        if (milestone.gridCreds > 0) {
+                                            TowerPassMiniTag("+${milestone.gridCreds} Grid Creds", MorphinGold, CanonicalResourceKind.GRID_CREDS)
+                                        }
+                                        if (milestone.xazordAlloys > 0) {
+                                            TowerPassMiniTag("+${milestone.xazordAlloys} X-A Alloy", MorphinGold, CanonicalResourceKind.ZORD_ALLOY_XA)
+                                        }
+                                        if (milestone.shardAmount > 0 && !milestone.shardRangerId.isNullOrBlank()) {
+                                            val rName = GameCatalog.getRanger(milestone.shardRangerId)?.name ?: "Ranger"
+                                            TowerPassMiniTag("+${milestone.shardAmount} $rName Shards", DragonEmerald, CanonicalResourceKind.RANGER_SHARD)
+                                        }
+                                    }
+                                    when {
+                                        claimed -> {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Icon(Icons.Filled.CheckCircle, contentDescription = "Claimed", tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                                                Text("MILESTONE CLAIMED", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SuccessGreen)
+                                            }
+                                        }
+                                        claimable -> {
+                                            Button(
+                                                onClick = { onClaimTowerMilestone(towerId, milestone.floor) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = MorphinGold, contentColor = ObsidianVoid),
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("claim_tower_pass_milestone_${towerId.key}_${milestone.floor}"),
+                                            ) {
+                                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("CLAIM FLOOR ${milestone.floor} MILESTONE", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                            }
+                                        }
+                                        else -> {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            ) {
+                                                Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = TextSecondary, modifier = Modifier.size(14.dp))
+                                                Text(
+                                                    text = "Clear Floor ${milestone.floor} to unlock",
+                                                    fontSize = 10.sp,
+                                                    color = TextSecondary,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -542,19 +771,19 @@ private fun TowerPassRankRow(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (rankDef.powerCoins > 0) TowerPassMiniTag("+${rankDef.powerCoins} Coins", MorphinGold)
-                if (rankDef.morphinCrystals > 0) TowerPassMiniTag("+${rankDef.morphinCrystals} Crystals", CyberCyan)
-                if (rankDef.gridCreds > 0) TowerPassMiniTag("+${rankDef.gridCreds} Creds", ShadowViolet)
+                if (rankDef.powerCoins > 0) TowerPassMiniTag("+${rankDef.powerCoins} Power Coins", MorphinGold, CanonicalResourceKind.POWER_COINS)
+                if (rankDef.morphinCrystals > 0) TowerPassMiniTag("+${rankDef.morphinCrystals} Morphin Crystals", CyberCyan, CanonicalResourceKind.MORPHIN_CRYSTALS)
+                if (rankDef.gridCreds > 0) TowerPassMiniTag("+${rankDef.gridCreds} Grid Creds", MorphinGold, CanonicalResourceKind.GRID_CREDS)
                 if (rankDef.gemColor != null && rankDef.gemTier != null && rankDef.gemAmount > 0) {
-                    TowerPassMiniTag("+${rankDef.gemAmount} ${rankDef.gemColor.label} ${rankDef.gemTier.shortLabel}", rankDef.gemColor.accent)
+                    TowerPassMiniTag("+${rankDef.gemAmount} ${rankDef.gemColor.label} ${rankDef.gemTier.shortLabel}", rankDef.gemColor.accent, CanonicalResourceKind.COLOR_CRYSTAL, rankDef.gemColor)
                 }
-                if (rankDef.shardAmount > 0) TowerPassMiniTag("+${rankDef.shardAmount} Shards", DragonEmerald)
-                if (!rankDef.unlockRangerId.isNullOrBlank()) TowerPassMiniTag("RANGER UNLOCK", MorphinGold)
-                if (!rankDef.unlockZordId.isNullOrBlank()) TowerPassMiniTag("ZORD UNLOCK", MorphinGold)
+                if (rankDef.shardAmount > 0) TowerPassMiniTag("+${rankDef.shardAmount} Ranger Shards", DragonEmerald, CanonicalResourceKind.RANGER_SHARD)
+                if (!rankDef.unlockRangerId.isNullOrBlank()) TowerPassMiniTag("RANGER UNLOCK", MorphinGold, CanonicalResourceKind.RANGER_SHARD)
+                if (!rankDef.unlockZordId.isNullOrBlank()) TowerPassMiniTag("ZORD UNLOCK", MorphinGold, CanonicalResourceKind.ZORD_SHARD)
                 if (!rankDef.suitFormId.isNullOrBlank()) {
                     val sForm = BattlePassCatalog.getSuitForm(rankDef.suitFormId)
                     if (sForm?.isModeChangeForm == true) {
-                        TowerPassMiniTag("MODE CHANGE", CyberCyan)
+                        TowerPassMiniTag("MODE CHANGE", CyberCyan, CanonicalResourceKind.COSMETIC)
                     }
                 }
             }
@@ -610,18 +839,31 @@ private fun TowerPassRankRow(
 }
 
 @Composable
-private fun TowerPassMiniTag(text: String, color: Color) {
+private fun TowerPassMiniTag(
+    text: String,
+    color: Color,
+    kind: CanonicalResourceKind? = null,
+    gemColor: com.example.model.GemColor? = null,
+) {
     Surface(
         color = ObsidianVoid,
         border = BorderStroke(1.dp, color.copy(alpha = 0.65f)),
         shape = RoundedCornerShape(6.dp),
     ) {
-        Text(
-            text = text,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-        )
+        ) {
+            if (kind != null) {
+                CanonicalResourceIcon(kind = kind, gemColor = gemColor, size = 12.dp)
+            }
+            Text(
+                text = text,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            )
+        }
     }
 }

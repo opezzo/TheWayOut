@@ -57,6 +57,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.model.EndlessArenaCatalog
+import com.example.model.EndlessArenaKind
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.PlayerProfile
@@ -65,10 +67,12 @@ import com.example.model.SpecialOpsDifficulty
 import com.example.model.SpecialOpsMissionDef
 import com.example.model.SpecialOpsShopItemKind
 import com.example.model.SpecialOpsShopListing
+import com.example.model.SpecialOpsWeaponCatalog
 import com.example.model.SpecialOpsWeeklyChallengeDef
 import com.example.model.StoryDifficulty
 import com.example.ui.components.CanonicalResourceIcon
 import com.example.ui.components.CanonicalResourceKind
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.state.CombatHubUiTempState
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
@@ -87,6 +91,7 @@ import com.example.viewmodel.GameDashboardData
 fun SpecialOpsTabContent(
     data: GameDashboardData,
     onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit,
+    onLaunchEndlessArena: (EndlessArenaKind) -> Unit = {},
     onClaimSpecialOpsChallenge: (String) -> Unit,
     onPurchaseSpecialOpsShopItem: (String) -> Unit,
     onLaunchLegacyMission: (MissionDef, StoryDifficulty) -> Unit,
@@ -219,7 +224,7 @@ fun SpecialOpsTabContent(
                                 Icon(Icons.Filled.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
                             label = {
-                                Text("STANDARD ARENA (3v3)", fontWeight = FontWeight.Bold)
+                                Text("ENDLESS 3-RANGER ARENA", fontWeight = FontWeight.Bold)
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MorphinGold,
@@ -239,7 +244,7 @@ fun SpecialOpsTabContent(
                                 Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             },
                             label = {
-                                Text("APEX ARENA (1v1 SOLO)", fontWeight = FontWeight.Bold)
+                                Text("ENDLESS SOLO ARENA", fontWeight = FontWeight.Bold)
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = RangerCrimson,
@@ -316,95 +321,50 @@ fun SpecialOpsTabContent(
             }
 
             3 -> {
-                item(key = "specops_standard_arena_header") {
-                    val stdMod = remember(weekKey) { SpecialOpsCatalog.activeStandardArenaModifier(weekKey) }
-                    val stdClears = if (isCurrentWeekSaved) (data.profile.specOpsChallengeProgress["standard_arena_clears"] ?: 0L) else 0L
-                    Surface(
-                        color = CommandDeck,
-                        border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.75f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Text(
-                                text = "STANDARD ARENA • 3-RANGER TRIAD ACTIVITY",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MorphinGold,
-                            )
-                            Text(
-                                text = "Deploys your top 3 Squad Rangers. Supports Standard Ranger combat, Zord encounters, and Multi-Zord battles with separate Arena progression ($stdClears wins this week).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
-                            )
-                            Text(
-                                text = "ACTIVE WEEKLY MODIFIER: ${stdMod.title} — ${stdMod.summary}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = stdMod.accentColor,
-                            )
-                        }
-                    }
-                }
-                items(SpecialOpsCatalog.standardArenaOperations, key = { it.id }) { op ->
-                    val difficulty = selectedDifficultyByOp[op.id] ?: SpecialOpsDifficulty.OPERATIVE
-                    SpecialOpsMissionCard(
-                        operation = op,
-                        difficulty = difficulty,
-                        profile = data.profile,
-                        weekKey = weekKey,
-                        onSelectDifficulty = { selectedDifficultyByOp[op.id] = it },
-                        onDeploy = { onLaunchSpecialOps(op, difficulty) },
+                item(key = "specops_endless_trio_arena") {
+                    val bestWave = data.profile.endlessArenaBestWave[EndlessArenaKind.THREE_RANGER.key] ?: 0L
+                    val squadNames = data.profile.squadIds.take(3).mapNotNull { GameCatalog.getRanger(it)?.name }
+                    EndlessArenaLaunchCard(
+                        kind = EndlessArenaKind.THREE_RANGER,
+                        bestWave = bestWave,
+                        squadSummary = if (squadNames.isEmpty()) "Active 3-Ranger Squad" else squadNames.joinToString(" • "),
+                        accent = MorphinGold,
+                        rulesBullets = listOf(
+                            "Continuous roguelite survival — new enemy waves teleport directly into the same battle without resetting HP, EP, or buffs.",
+                            "Escalating Enemy Power Rating with Elite Waves every 3rd wave and Boss Waves every 5th wave.",
+                            "Pause every 2 waves to pick 1 of 3 randomized Three-Ranger Synergy Perks that stack across the run.",
+                            "Depth-scaled Spec Ops Crystals, Power Coins & Upgrade Cores finalized once when the run ends.",
+                            "Qualifying milestones (Waves 4, 6, 8+) roll percentage drops from the 18-weapon Black-Ops Collection.",
+                        ),
+                        exclusiveNote = null,
+                        onLaunch = { onLaunchEndlessArena(EndlessArenaKind.THREE_RANGER) },
                     )
                 }
             }
 
             4 -> {
-                item(key = "specops_apex_arena_header") {
-                    val apexMod = remember(weekKey) { SpecialOpsCatalog.activeApexArenaModifier(weekKey) }
-                    val apexClears = if (isCurrentWeekSaved) (data.profile.specOpsChallengeProgress["apex_arena_clears"] ?: 0L) else 0L
-                    Surface(
-                        color = CommandDeck,
-                        border = BorderStroke(1.2.dp, RangerCrimson.copy(alpha = 0.8f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Text(
-                                text = "APEX ARENA • 1-RANGER SOLO CRUCIBLE (NO ZORDS)",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = RangerCrimson,
-                            )
-                            Text(
-                                text = "Deploys ONLY your lead Squad Ranger in 1-Ranger solo combat. Zord participation is strictly disabled. Separate solo progression ($apexClears wins this week).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
-                            )
-                            Text(
-                                text = "ACTIVE WEEKLY MODIFIER: ${apexMod.title} — ${apexMod.summary}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = apexMod.accentColor,
-                            )
-                        }
-                    }
-                }
-                items(SpecialOpsCatalog.apexArenaOperations, key = { it.id }) { op ->
-                    val difficulty = selectedDifficultyByOp[op.id] ?: SpecialOpsDifficulty.OPERATIVE
-                    SpecialOpsMissionCard(
-                        operation = op,
-                        difficulty = difficulty,
-                        profile = data.profile,
-                        weekKey = weekKey,
-                        onSelectDifficulty = { selectedDifficultyByOp[op.id] = it },
-                        onDeploy = { onLaunchSpecialOps(op, difficulty) },
+                item(key = "specops_endless_solo_arena") {
+                    val bestWave = data.profile.endlessArenaBestWave[EndlessArenaKind.SOLO.key] ?: 0L
+                    val leadRangerName = data.profile.squadIds.firstOrNull()?.let { GameCatalog.getRanger(it)?.name } ?: "Lead Ranger"
+                    val ownsBlackSaba = SpecialOpsWeaponCatalog.BLACK_SABA_ID in data.profile.unlockedMachineWeaponIds
+                    EndlessArenaLaunchCard(
+                        kind = EndlessArenaKind.SOLO,
+                        bestWave = bestWave,
+                        squadSummary = "Lead Ranger Solo: $leadRangerName (Zords Disabled)",
+                        accent = RangerCrimson,
+                        rulesBullets = listOf(
+                            "Continuous 1-Ranger Solo roguelite survival — seamless wave teleports preserve active HP, EP, and buffs.",
+                            "Escalating Enemy Power Rating with Elite Waves every 3rd wave and Solo Boss Milestones every 5th wave.",
+                            "Pause every 2 waves to pick 1 of 3 randomized Solo Survival Perks (sustain, evasion, counter-burst, crit surge).",
+                            "Depth-scaled rewards finalized once upon defeat or extraction.",
+                            "Qualifying milestones roll percentage drops from the general Special Ops Weapon Collection PLUS an independent Solo-Only Black Saba roll!",
+                        ),
+                        exclusiveNote = if (ownsBlackSaba) {
+                            "BLACK SABA OWNED! Equip on White Tiger MMPR Ranger to automatically transform White Tiger Megazord into Black Tiger Megazord."
+                        } else {
+                            "SOLO ARENA EXCLUSIVE DROP: Black Saba (extended black-metallic Saba) drops ONLY here on its own percentage chance — automatically unlocks Black Tiger Megazord transformation when equipped on White Tiger MMPR Ranger!"
+                        },
+                        onLaunch = { onLaunchEndlessArena(EndlessArenaKind.SOLO) },
                     )
                 }
             }
@@ -679,6 +639,101 @@ private fun SpecialOpsMissionCard(
                         ),
                         modifier = Modifier.testTag("specop_diff_${operation.id}_${tier.key}"),
                     )
+                }
+            }
+
+            // Master Difficulty Weekly Debuff Callout (Special Ops Rotating Missions ONLY)
+            val weeklyMasterDebuff = remember(operation.id, weekKey, difficulty) {
+                if (difficulty == SpecialOpsDifficulty.MASTER) {
+                    SpecialOpsCatalog.weeklyMasterDebuffFor(operation.id, weekKey)
+                } else null
+            }
+            val assignedSpecOpsWeapon = remember(operation.id, profile.specOpsMissionWeaponAssignments) {
+                SpecialOpsWeaponCatalog.assignedWeaponForMission(operation.id, profile.specOpsMissionWeaponAssignments)
+            }
+            if (weeklyMasterDebuff != null) {
+                Surface(
+                    color = RangerCrimson.copy(alpha = 0.14f),
+                    border = BorderStroke(1.2.dp, weeklyMasterDebuff.accentColor),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("specop_master_debuff_${operation.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = "Weekly Master Debuff",
+                            tint = weeklyMasterDebuff.accentColor,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "WEEKLY MASTER DEBUFF ($weekKey): ${weeklyMasterDebuff.name.uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = weeklyMasterDebuff.accentColor,
+                            )
+                            Text(
+                                text = weeklyMasterDebuff.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Permanently Assigned Exclusive Black-Ops Weapon Drop Info
+            if (assignedSpecOpsWeapon != null) {
+                val ownsAssigned = assignedSpecOpsWeapon.id in profile.unlockedMachineWeaponIds
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(
+                        1.dp,
+                        if (difficulty == SpecialOpsDifficulty.MASTER) MorphinGold else BorderSteel,
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("specop_assigned_weapon_${operation.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Hd2dSignatureWeaponSprite(
+                            rangerId = assignedSpecOpsWeapon.rangerId,
+                            size = 40.dp,
+                            showArcadeFrame = true,
+                            accentOverride = assignedSpecOpsWeapon.accentColor,
+                            alternateWeaponId = assignedSpecOpsWeapon.id,
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "ASSIGNED BLACK-OPS DROP: ${assignedSpecOpsWeapon.name}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (ownsAssigned) SuccessGreen else MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = if (ownsAssigned) {
+                                    "OWNED • Permanent Mission Assignment • Unique Skill & Ult"
+                                } else {
+                                    "${(SpecialOpsWeaponCatalog.MASTER_MISSION_DROP_CHANCE * 100).toInt()}% Master Difficulty Drop Chance (Non-Guaranteed) • Permanent Assignment"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -1037,3 +1092,162 @@ private fun LegacyMissionArchiveCard(
         }
     }
 }
+
+@Composable
+private fun EndlessArenaLaunchCard(
+    kind: EndlessArenaKind,
+    bestWave: Long,
+    squadSummary: String,
+    accent: Color,
+    rulesBullets: List<String>,
+    exclusiveNote: String?,
+    onLaunch: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+        border = BorderStroke(1.6.dp, accent.copy(alpha = 0.85f)),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("endless_arena_card_${kind.key}"),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (kind == EndlessArenaKind.SOLO) "SOLO ENDLESS ROGUELITE" else "THREE-RANGER ENDLESS ROGUELITE",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent,
+                    )
+                    Text(
+                        text = kind.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                    )
+                }
+                Surface(
+                    color = CommandDeck,
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.8f)),
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Text(
+                        text = if (bestWave > 0L) "BEST WAVE $bestWave" else "NEW RUN",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.dp, BorderSteel),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Shield,
+                        contentDescription = "Active Squad",
+                        tint = accent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = squadSummary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                rulesBullets.forEach { bullet ->
+                    Text(
+                        text = "• $bullet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+
+            if (exclusiveNote != null) {
+                Surface(
+                    color = ObsidianVoid,
+                    border = BorderStroke(1.3.dp, MorphinGold.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("endless_solo_black_saba_callout"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        com.example.ui.hd2d.Hd2dSignatureWeaponSprite(
+                            rangerId = "mmpr_white",
+                            alternateWeaponId = SpecialOpsWeaponCatalog.BLACK_SABA_ID,
+                            size = 44.dp,
+                            accentOverride = MorphinGold,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "BLACK SABA • SOLO ARENA EXCLUSIVE",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                            Text(
+                                text = exclusiveNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onLaunch,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = accent,
+                    contentColor = ObsidianVoid,
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("launch_endless_arena_${kind.key}"),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (kind == EndlessArenaKind.SOLO) "START SOLO ENDLESS RUN" else "START TRIO ENDLESS RUN",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+    }
+}
+

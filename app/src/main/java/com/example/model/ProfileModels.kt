@@ -157,6 +157,7 @@ data class ProfileStatsSnapshot(
     val hasTitaniumRanger: Boolean = false,
     val hasTurtleRanger: Boolean = false,
     val hasAuric: Boolean = false,
+    val gridDungeonChallengeClearsCount: Int = 0,
 )
 
 object ProfileCatalog {
@@ -440,6 +441,25 @@ object ProfileCatalog {
             unlockHint = "Assemble the Super Zeo Megazord",
             accentColor = RangerCrimson,
             isUnlocked = { it.hasSuperZeoMegazord },
+        ),
+        ProfileTitleDef(
+            id = GridDungeonChallengeCatalog.TITLE_LUNAR_BREAKER,
+            label = "Lunar Challenge Breaker",
+            unlockHint = "Complete a Grid Dungeon Challenge Mode encounter (15,000+ PR)",
+            accentColor = Color(0xFFFF6B35),
+            isUnlocked = {
+                GridDungeonChallengeCatalog.TITLE_LUNAR_BREAKER in it.unlockedCosmeticIds ||
+                    it.gridDungeonChallengeClearsCount >= 1
+            },
+        ),
+        ProfileTitleDef(
+            id = GridDungeonChallengeCatalog.TITLE_MACHINE_SOVEREIGN,
+            label = "Machine Moon Sovereign",
+            unlockHint = "Conquer Machine Moon Base Challenge Mode with 3 Active Modifiers",
+            accentColor = MorphinGold,
+            isUnlocked = {
+                GridDungeonChallengeCatalog.TITLE_MACHINE_SOVEREIGN in it.unlockedCosmeticIds
+            },
         ),
         ProfileTitleDef(
             id = "title_dragon_earth_prime",
@@ -755,6 +775,35 @@ object ProfileCatalog {
             accentColor = Color(0xFFF59E0B),
             pattern = PlatePatternStyle.MACHINE_MOON_FORGE,
             isUnlocked = { it.machineBossesCleared >= 2 || it.unlockedMachineWeaponsCount >= 1 },
+        ),
+        ProfilePlateDef(
+            id = GridDungeonChallengeCatalog.PLATE_LUNAR_OBSIDIAN,
+            name = "Lunar Obsidian Challenge Plate",
+            subtitle = "Burnished obsidian-brass nameplate earned in Grid Dungeon Challenge Mode",
+            unlockHint = "Complete Machine Moon Base Challenge Mode with 1+ Modifier",
+            gradientStart = Color(0xFF0E0B14),
+            gradientMid = Color(0xFF4C1D24),
+            gradientEnd = Color(0xFF1A120A),
+            borderColor = Color(0xFFFF6B35),
+            accentColor = MorphinGold,
+            pattern = PlatePatternStyle.MACHINE_MOON_FORGE,
+            isUnlocked = {
+                GridDungeonChallengeCatalog.PLATE_LUNAR_OBSIDIAN in it.unlockedCosmeticIds ||
+                    it.gridDungeonChallengeClearsCount >= 1
+            },
+        ),
+        ProfilePlateDef(
+            id = GridDungeonChallengeCatalog.PLATE_MONDO_BREAKER,
+            name = "Mondo Breaker Apex Plate",
+            subtitle = "Radiant lunar-forge sovereign banner for 3-Modifier Challenge conquerors",
+            unlockHint = "Clear Machine Moon Base Challenge Mode with 3 Active Modifiers",
+            gradientStart = Color(0xFF1A080C),
+            gradientMid = Color(0xFF7C2D12),
+            gradientEnd = Color(0xFF291D04),
+            borderColor = MorphinGold,
+            accentColor = Color(0xFFFF6B35),
+            pattern = PlatePatternStyle.MORPHIN_CROWN,
+            isUnlocked = { GridDungeonChallengeCatalog.PLATE_MONDO_BREAKER in it.unlockedCosmeticIds },
         ),
         ProfilePlateDef(
             id = "plate_super_zeo_prism",
@@ -1140,6 +1189,17 @@ object ProfileCatalog {
             unlockSourceCategory = "Morphin Master Milestone",
             isUnlockedByStats = { "vfx_master_dimitria_inquiris_aurora" in it.unlockedCosmeticIds },
         ),
+        CosmeticFinishDef(
+            id = GridDungeonChallengeCatalog.VFX_MMB_CHALLENGE_AURA,
+            name = "Machine Moon Challenge Overdrive Aura",
+            subtitle = "Crisp HD pixel-art solar-brass & crimson cog-ring discharge exclusive to Grid Dungeon Challenge Mode conquerors",
+            category = "ABILITY_VFX",
+            accentColor = Color(0xFFFF6B35),
+            secondaryColor = MorphinGold,
+            unlockHint = "Grid Dungeon Challenge: Clear Machine Moon Base Challenge Mode with 2+ Modifiers",
+            unlockSourceCategory = "Grid Dungeon Challenge",
+            isUnlockedByStats = { GridDungeonChallengeCatalog.VFX_MMB_CHALLENGE_AURA in it.unlockedCosmeticIds },
+        ),
     )
 
     val insignias: List<ProfileInsigniaDef> = listOf(
@@ -1337,6 +1397,33 @@ object ProfileCatalog {
             accentColor = MorphinGold,
             emblemStyle = InsigniaEmblemStyle.MACHINE_COG_CROWN,
             isUnlocked = { it.machineBossesCleared >= 2 || it.unlockedMachineWeaponsCount >= 1 },
+        ),
+        ProfileInsigniaDef(
+            id = GridDungeonChallengeCatalog.INSIGNIA_MMB_CHALLENGE_CREST,
+            name = "Moon Base Challenge Crest",
+            subtitle = "Superheated crimson-gold cog crest awarded for Grid Dungeon Challenge victories",
+            sourceLabel = "CHALLENGE MODE • MMB",
+            unlockHint = "Complete Machine Moon Base Challenge Mode (15,000+ PR)",
+            primaryColor = Color(0xFFFF6B35),
+            secondaryColor = MorphinGold,
+            accentColor = RangerCrimson,
+            emblemStyle = InsigniaEmblemStyle.MACHINE_COG_CROWN,
+            isUnlocked = {
+                GridDungeonChallengeCatalog.INSIGNIA_MMB_CHALLENGE_CREST in it.unlockedCosmeticIds ||
+                    it.gridDungeonChallengeClearsCount >= 1
+            },
+        ),
+        ProfileInsigniaDef(
+            id = GridDungeonChallengeCatalog.INSIGNIA_LUNAR_APEX_SIGIL,
+            name = "Lunar Apex 3-Modifier Sigil",
+            subtitle = "Triple-modifier obsidian-gold crown honoring supreme Machine Moon Base masters",
+            sourceLabel = "CHALLENGE MODE • APEX",
+            unlockHint = "Clear Machine Moon Base Challenge Mode with 3 Active Modifiers",
+            primaryColor = MorphinGold,
+            secondaryColor = Color(0xFFFF6B35),
+            accentColor = CyberCyan,
+            emblemStyle = InsigniaEmblemStyle.MACHINE_COG_CROWN,
+            isUnlocked = { GridDungeonChallengeCatalog.INSIGNIA_LUNAR_APEX_SIGIL in it.unlockedCosmeticIds },
         ),
         ProfileInsigniaDef(
             id = "insignia_super_zeo_gem",
@@ -1570,6 +1657,7 @@ object ProfileCatalog {
             hasTitaniumRanger = "ranger_titanium" in unlockedIds,
             hasTurtleRanger = "ranger_turtle" in unlockedIds,
             hasAuric = AuricConquerorRules.RANGER_ID in unlockedIds,
+            gridDungeonChallengeClearsCount = profile.gridDungeonChallengeClears.values.sum().toInt(),
         )
     }
 

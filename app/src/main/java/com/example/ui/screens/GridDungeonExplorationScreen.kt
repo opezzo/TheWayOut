@@ -140,6 +140,8 @@ fun GridDungeonExplorationScreen(
     data: GameDashboardData,
     initialFloorIndex: Int = 1,
     initialCoordId: String = "A1",
+    isChallengeMode: Boolean = false,
+    selectedModifierIds: List<String> = emptyList(),
     temporaryRunItemIds: List<String> = emptyList(),
     isInActiveBattleOverlay: Boolean = false,
     onCollectTemporaryItem: (String) -> Unit = {},
@@ -164,6 +166,7 @@ fun GridDungeonExplorationScreen(
     ) -> Unit,
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
+    onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
     onReturnToBattle: () -> Unit = {},
     onExitDungeon: () -> Unit,
     modifier: Modifier = Modifier,
@@ -365,16 +368,20 @@ fun GridDungeonExplorationScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "${dungeon.name.uppercase()} • SEC $currentFloorNumber/${dungeon.totalFloors}",
+                                text = (if (isChallengeMode) "CHALLENGE • " else "") +
+                                    "${dungeon.name.uppercase()} • SEC $currentFloorNumber/${dungeon.totalFloors}",
                                 fontFamily = PixelifySansFamily,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MorphinGold,
+                                color = if (isChallengeMode) RangerCrimson else MorphinGold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val modSummary = if (isChallengeMode) {
+                                "15,000+ PR • ${selectedModifierIds.size}/3 Mods • "
+                            } else ""
                             Text(
-                                text = "[${currentRoom.coordLabel}] ${currentRoom.name}",
+                                text = "$modSummary[${currentRoom.coordLabel}] ${currentRoom.name}",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = CyberCyan,
@@ -711,7 +718,17 @@ fun GridDungeonExplorationScreen(
                         navigateWithFade(nextFloorIdx, entryRoom.coordLabel, entryRoom, true)
                     },
                     onLaunchBattle = { room ->
-                        val mission = room.mission ?: return@PlayableRoomInstanceContent
+                        val baseMission = room.mission ?: return@PlayableRoomInstanceContent
+                        val mission = if (isChallengeMode) {
+                            com.example.model.GridDungeonChallengeCatalog.buildChallengeMission(
+                                baseMission = baseMission,
+                                floorNumber = currentFloorNumber,
+                                isBoss = room.bossDef != null,
+                                selectedModifierIds = selectedModifierIds,
+                            )
+                        } else {
+                            baseMission
+                        }
                         val isFirstClear = room.bossDef != null &&
                             (profile.gridDungeonBossClears[room.bossDef.id] ?: 0L) == 0L
                         onLaunchRoomBattle(currentFloorNumber, room, mission, isFirstClear)
@@ -832,6 +849,7 @@ fun GridDungeonExplorationScreen(
             temporaryRunItemIds = temporaryRunItemIds,
             onEquipWeapon = onEquipWeapon,
             onSelectPassive = onSelectPassive,
+            onSelectChallengeWeaponPerks = onSelectChallengeWeaponPerks,
             onDismiss = { showWeaponsItemsModal = false },
         )
     }

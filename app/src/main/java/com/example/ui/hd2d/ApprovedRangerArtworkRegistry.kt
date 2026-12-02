@@ -45,6 +45,22 @@ data class ApprovedRangerArtworkSpec(
 )
 
 /**
+ * Production artwork manifest entry binding an approved Enemy / Boss unit key to its
+ * exact user-approved transparent Option B PNG sprite facing 3/4 left toward the Ranger squad.
+ */
+data class ApprovedEnemyArtworkSpec(
+    val enemyKey: String,
+    val displayName: String,
+    val approvedOptionLabel: String,
+    @param:DrawableRes val spriteDrawableRes: Int,
+    val spriteWidthPx: Int = 1024,
+    val spriteHeightPx: Int = 1024,
+    val status: RangerArtworkApprovalStatus = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+    val sourceArtifactFile: String,
+    val sourceMd5: String,
+)
+
+/**
  * Authoritative registry of user-approved, locked production Ranger artwork.
  *
  * STRICT GOVERNANCE:
@@ -331,7 +347,7 @@ object ApprovedRangerArtworkRegistry {
             weaponId = "wpn_alien_red",
             approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (3D Helmet Ref + rc109.jpg, Aurico & Aquitian Saber)",
             spriteDrawableRes = R.drawable.img_ranger_alien_red_option_b,
-            weaponDrawableRes = R.drawable.img_weapon_alien_red_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_alien_white_option_b,
             helmetSrcOffset = IntOffset(302, 39),
             helmetSrcSize = IntSize(500, 500),
             spriteWidthPx = 1024,
@@ -719,7 +735,7 @@ object ApprovedRangerArtworkRegistry {
         "mystic_gold" to ApprovedRangerArtworkSpec(
             rangerId = "mystic_gold",
             weaponId = "wpn_mystic_gold",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Daggeron, Solaris Knight, Gold Sun-Crest Armor & Laser Lamp)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Daggeron, Solaris Knight Rework: Solid Metallic Gold Closed Knight Helmet, Black M-Visor, Crimson Brow Gem, Gold Chest Cuirass over Navy Undersuit, Gold/Crimson Cape & Laser Lamp)",
             spriteDrawableRes = R.drawable.img_ranger_mystic_gold_option_b,
             weaponDrawableRes = R.drawable.img_weapon_mystic_gold_option_b,
             helmetSrcOffset = IntOffset(310, 36),
@@ -727,8 +743,8 @@ object ApprovedRangerArtworkRegistry {
             spriteWidthPx = 1024,
             spriteHeightPx = 1024,
             status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
-            sourceArtifactFile = "gallery/mystic_gold/option_b.png",
-            sourceMd5 = "80832cb500d34600ba211a388481d885",
+            sourceArtifactFile = "gallery/mmb_solaris_batch/solaris_knight_ranger_candidate.png",
+            sourceMd5 = "30f17951daa3cddd8fde70822653980a",
             helmetBustDrawableRes = R.drawable.img_helmet_mystic_gold_option_b,
         ),
         "lost_galaxy_phoenix" to ApprovedRangerArtworkSpec(
@@ -2179,9 +2195,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_solaris_titan_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_solaris_titan_option_b,
-            signatureVfxProfile = "SOLAR STREAK MEGAZORD • Steam Locomotive Furnace Chest, Ruby-Crested Conductor Helm, Train-Car Limbs & Furnace Buster",
-            sourceArtifactFile = "gallery/zords/zord_solaris_titan/option_b.png",
-            sourceMd5 = "a08fd1c2da97dc3dbe5a235a0d6b2cbd",
+            signatureVfxProfile = "SOLAR STREAK MEGAZORD • Black/Gold Steam Locomotive Chest & Boiler Shoulders, Crimson-Plumed Conductor Helm, Silver/Gold/Crimson Train-Car Legs & Solar Furnace",
+            sourceArtifactFile = "gallery/mmb_solaris_batch/solar_streak_warrior_candidate.png",
+            sourceMd5 = "a19254c426e87ceb698267ab41b4af59",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -2197,9 +2213,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_solaris_titan_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_solaris_titan_option_b,
-            signatureVfxProfile = "SOLAR STREAK MEGAZORD • Steam Locomotive Furnace Chest, Ruby-Crested Conductor Helm, Train-Car Limbs & Furnace Buster",
-            sourceArtifactFile = "gallery/zords/zord_solaris_titan/option_b.png",
-            sourceMd5 = "a08fd1c2da97dc3dbe5a235a0d6b2cbd",
+            signatureVfxProfile = "SOLAR STREAK MEGAZORD • Black/Gold Steam Locomotive Chest & Boiler Shoulders, Crimson-Plumed Conductor Helm, Silver/Gold/Crimson Train-Car Legs & Solar Furnace",
+            sourceArtifactFile = "gallery/mmb_solaris_batch/solar_streak_warrior_candidate.png",
+            sourceMd5 = "a19254c426e87ceb698267ab41b4af59",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -2215,9 +2231,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_solaris_titan_vehicle_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_solaris_titan_vehicle_option_b,
-            signatureVfxProfile = "MYSTIC TRAIN EXPRESS • Brass-Trims Locomotive, Crimson-Stripe Coaches & Arcane Steam Tracks",
-            sourceArtifactFile = "gallery/zords/zord_solaris_titan_vehicle/option_b.png",
-            sourceMd5 = "e5e54d2aa0a3b44c1657ec6d09dff560",
+            signatureVfxProfile = "SOLAR STREAK EXPRESS • Black/Gold Mystic Steam Locomotive Engine with Crimson Cowcatcher & Trailing Silver/Gold/Crimson Linked Coaches",
+            sourceArtifactFile = "gallery/mmb_solaris_batch/solar_streak_train_candidate.png",
+            sourceMd5 = "199e3583d5d248e04f3e1a5926b4d2dd",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.06f,
@@ -2233,9 +2249,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_mega_winger_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_mega_winger_option_b,
-            signatureVfxProfile = "SILVER STARFIGHTER MECHA • White/Red/Gold V-Chevron M-Crest, Wing Pack & Winger Cannon",
-            sourceArtifactFile = "gallery/zords/zord_mega_winger/option_b.png",
-            sourceMd5 = "b8733b17326f932416a52d93f17b8209",
+            signatureVfxProfile = "SILVER STARFIGHTER MECHA • White/Cobalt/Red/Gold Armor, Red Chest Winger Crest, Swept Back Wings & Winger Cannon",
+            sourceArtifactFile = "gallery/megazord_rework_batch/mega_winger_warrior_candidate.png",
+            sourceMd5 = "ce675bf649795267077183831bba4298",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -2251,9 +2267,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_mega_winger_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_mega_winger_option_b,
-            signatureVfxProfile = "SILVER STARFIGHTER MECHA • White/Red/Gold V-Chevron M-Crest, Wing Pack & Winger Cannon",
-            sourceArtifactFile = "gallery/zords/zord_mega_winger/option_b.png",
-            sourceMd5 = "b8733b17326f932416a52d93f17b8209",
+            signatureVfxProfile = "SILVER STARFIGHTER MECHA • White/Cobalt/Red/Gold Armor, Red Chest Winger Crest, Swept Back Wings & Winger Cannon",
+            sourceArtifactFile = "gallery/megazord_rework_batch/mega_winger_warrior_candidate.png",
+            sourceMd5 = "ce675bf649795267077183831bba4298",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -2269,9 +2285,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_mega_winger_ship_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_mega_winger_ship_option_b,
-            signatureVfxProfile = "HYPERSPACE INTERCEPTOR • Swept Silver Delta Wings, Cobalt Nose & Twin Ion Thrusters",
-            sourceArtifactFile = "gallery/zords/zord_mega_winger_ship/option_b.png",
-            sourceMd5 = "b65f1fea8c1f737a9fca75130f210137",
+            signatureVfxProfile = "HYPERSPACE INTERCEPTOR • Swept White/Gold/Red Wings, Blue Fuselage & Nose Cone, Twin Blue Nacelles",
+            sourceArtifactFile = "gallery/megazord_rework_batch/mega_winger_vehicle_candidate.png",
+            sourceMd5 = "dca24f1561d696d89232427b337cbc9d",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.06f,
@@ -2287,9 +2303,9 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_delta_squad_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_delta_squad_option_b,
-            signatureVfxProfile = "S.P.D. PATROL TITAN • Red Siren Visor Chest, #1–5 Runner Limbs & Judgment Blaster",
-            sourceArtifactFile = "gallery/zords/zord_delta_squad/option_b.png",
-            sourceMd5 = "9691ef4309aa27f82e5fa592a0d68ff0",
+            signatureVfxProfile = "S.P.D. DELTA SQUAD MEGAZORD • PatStriker #1 Red Siren Chest & Badge, PatArmor #4 Yellow Blaster Arm, PatSigner #5 Pink Scanner Arm, PatTrailer #3 Green & PatGyror #2 Blue Legs",
+            sourceArtifactFile = "gallery/spd_rita_batch/spd_delta_squad_v2_candidate.png",
+            sourceMd5 = "974c5dafe79b4a5ad526633ee906d414",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
@@ -2305,13 +2321,13 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_1_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_1_option_b,
-            signatureVfxProfile = "SUPER ZEO I • Pink Oval-Ring Helm, White/Gold Triforian Armor & Plasma Ring",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_1/option_b.png",
-            sourceMd5 = "e47b8fd92665f31785d5282905c15420",
+            signatureVfxProfile = "SUPER ZEO I • Pink Oval-Visor Helm, Silver Disc & Bulging Pink Sphere Chest, Cylindrical Shoulder Turrets",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_1_exact.png",
+            sourceMd5 = "0f3c5d1cde1ff2839830b6d72fc8f792",
             scaleRule = ZordScaleRule(
-                baseReferenceSpanPx = 146f,
-                displayScaleMultiplier = 1.06f,
-                verticalAnchorOffsetFactor = -0.05f,
+                baseReferenceSpanPx = 138f,
+                displayScaleMultiplier = 1.00f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
         "zord_super_zeo_2" to ZordArtworkSpec(
@@ -2323,13 +2339,13 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_2_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_2_option_b,
-            signatureVfxProfile = "SUPER ZEO II • Yellow Double-Bar Helm, Gold Shoulder Blocks & Twin Beam",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_2/option_b.png",
-            sourceMd5 = "0e3695a7793f4dcf988d4314558c9b6a",
+            signatureVfxProfile = "SUPER ZEO II • Yellow Double-Bar Visor Helm, Twin Vertical Yellow Capsule Pods & Metallic Silver Chassis",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_2_exact.png",
+            sourceMd5 = "8517bc3f482930c681e5e1bec94a132b",
             scaleRule = ZordScaleRule(
-                baseReferenceSpanPx = 146f,
-                displayScaleMultiplier = 1.06f,
-                verticalAnchorOffsetFactor = -0.05f,
+                baseReferenceSpanPx = 138f,
+                displayScaleMultiplier = 1.00f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
         "zord_super_zeo_3" to ZordArtworkSpec(
@@ -2341,13 +2357,13 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_3_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_3_option_b,
-            signatureVfxProfile = "SUPER ZEO III • Cobalt Triangle Prism Helm, Gold Trim & Delta Refraction Beam",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_3/option_b.png",
-            sourceMd5 = "3456e9ba6ac622442f93a2f1890c859d",
+            signatureVfxProfile = "SUPER ZEO III • Royal Blue Finned Helm, Inverted Blue Triangle Chest Shield & Flared Silver Greaves",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_3_exact.png",
+            sourceMd5 = "f0cc545cc2943a0eec9f3909b78fe0db",
             scaleRule = ZordScaleRule(
-                baseReferenceSpanPx = 146f,
-                displayScaleMultiplier = 1.06f,
-                verticalAnchorOffsetFactor = -0.05f,
+                baseReferenceSpanPx = 138f,
+                displayScaleMultiplier = 1.00f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
         "zord_super_zeo_4" to ZordArtworkSpec(
@@ -2359,13 +2375,13 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_4_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_4_option_b,
-            signatureVfxProfile = "SUPER ZEO IV • Emerald Rectangle Bulkhead Helm, Heavy Shoulders & Gravity Slam",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_4/option_b.png",
-            sourceMd5 = "9a92e0b2146f8704ebb8c8589c0980fc",
+            signatureVfxProfile = "SUPER ZEO IV • Emerald Rectangular Visor Helm, Split Green Rectangle Bulkhead & Blocky Silver Legs",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_4_exact.png",
+            sourceMd5 = "209fda9e7b6ef17acb033f3f422bb036",
             scaleRule = ZordScaleRule(
-                baseReferenceSpanPx = 146f,
-                displayScaleMultiplier = 1.06f,
-                verticalAnchorOffsetFactor = -0.05f,
+                baseReferenceSpanPx = 138f,
+                displayScaleMultiplier = 1.00f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
         "zord_super_zeo_5" to ZordArtworkSpec(
@@ -2377,13 +2393,13 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_5_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_5_option_b,
-            signatureVfxProfile = "SUPER ZEO V • Crimson Five-Point Star Helm, Royal Gold Armor & Star Supernova",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_5/option_b.png",
-            sourceMd5 = "089770184def6dfce0c8faba69f60253",
+            signatureVfxProfile = "SUPER ZEO V • Pointed Star-Tip Cone Helm, 3D Faceted Crimson Five-Point Star Chest & Silver Chassis",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_5_exact.png",
+            sourceMd5 = "58cab5a73ac5ecce057bebc8df8115f5",
             scaleRule = ZordScaleRule(
-                baseReferenceSpanPx = 146f,
-                displayScaleMultiplier = 1.06f,
-                verticalAnchorOffsetFactor = -0.05f,
+                baseReferenceSpanPx = 138f,
+                displayScaleMultiplier = 1.00f,
+                verticalAnchorOffsetFactor = -0.02f,
             ),
         ),
         "zord_super_zeo_megazord" to ZordArtworkSpec(
@@ -2395,12 +2411,12 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_megazord_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_megazord_option_b,
-            signatureVfxProfile = "FIVE-GEM TRIFORIAN TITAN • Red Star Crown, Five-Color Component Hull & Twin Super Zeo Sabers",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_megazord/option_b.png",
-            sourceMd5 = "641ac780954e12d57f0eeba315ffbc43",
+            signatureVfxProfile = "FIVE-GEM TRIFORIAN TITAN • Gold V-Crown Helm, Horizontal Yellow Capsule Pauldrons, Crimson Star, Blue Triangle, Green Shins & Pink Dome Boots",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_megazord_exact.png",
+            sourceMd5 = "157542964c767d09a287f8fd722c1e7c",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
-                displayScaleMultiplier = 1.14f,
+                displayScaleMultiplier = 1.16f,
                 verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
@@ -2413,12 +2429,48 @@ object OverhaulPipelineCatalog {
             stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
             queuedAssetFile = "img_zord_zord_super_zeo_megazord_option_b.png",
             spriteDrawableRes = R.drawable.img_zord_zord_super_zeo_megazord_option_b,
-            signatureVfxProfile = "FIVE-GEM TRIFORIAN TITAN • Red Star Crown, Five-Color Component Hull & Twin Super Zeo Sabers",
-            sourceArtifactFile = "gallery/zords/zord_super_zeo_megazord/option_b.png",
-            sourceMd5 = "641ac780954e12d57f0eeba315ffbc43",
+            signatureVfxProfile = "FIVE-GEM TRIFORIAN TITAN • Gold V-Crown Helm, Horizontal Yellow Capsule Pauldrons, Crimson Star, Blue Triangle, Green Shins & Pink Dome Boots",
+            sourceArtifactFile = "gallery/super_zeo_exact/zord_super_zeo_megazord_exact.png",
+            sourceMd5 = "157542964c767d09a287f8fd722c1e7c",
             scaleRule = ZordScaleRule(
                 baseReferenceSpanPx = 148f,
-                displayScaleMultiplier = 1.14f,
+                displayScaleMultiplier = 1.16f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_shogun_megazord" to ZordArtworkSpec(
+            zordId = "zord_shogun_megazord",
+            formId = "",
+            title = "Shogun Megazord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_zord_shogun_megazord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_zord_shogun_megazord_option_b,
+            signatureVfxProfile = "FIVE-SHOGUNZORD FORTRESS TITAN • Origami Kabuto Helm, Blue Faceplate, Crimson Chest with Gold 忍 Crest, Blue/White Arms, Yellow/Black Fortress Legs & Fire Saber",
+            sourceArtifactFile = "gallery/shogun_batch/shogun_megazord_v2_candidate.png",
+            sourceMd5 = "a4bf750ac96add451288e00f45723464",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.16f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "combo_shogun_megafalconzord" to ZordArtworkSpec(
+            zordId = "combo_shogun_megafalconzord",
+            formId = "",
+            title = "Shogun MegaFalconzord",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_combo_shogun_megafalconzord_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_combo_shogun_megafalconzord_option_b,
+            signatureVfxProfile = "SUPER SHOGUN ARTILLERY TITAN • Shogun Megazord Core + Forward-Folded White Falconzord 5-Barrel Wing Cannons & Tail Fan",
+            sourceArtifactFile = "gallery/shogun_batch/shogun_megafalconzord_v2_candidate.png",
+            sourceMd5 = "7abf617594130c2093e4e09fc983fb2b",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.18f,
                 verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
@@ -2506,6 +2558,201 @@ object OverhaulPipelineCatalog {
     fun resolveForSuitForm(suitFormId: String): SuitFormArtworkSpec? {
         val spec = approvedSuitFormsById[suitFormId] ?: storyTemplateSuitFormsById[suitFormId] ?: return null
         return if (spec.stage == OverhaulAssetStage.APPROVED_LOCKED_PNG && spec.spriteDrawableRes != null) spec else null
+    }
+
+    private val approvedEnemiesByKey: Map<String, ApprovedEnemyArtworkSpec> = mapOf(
+        "machine_cog" to ApprovedEnemyArtworkSpec(
+            enemyKey = "machine_cog",
+            displayName = "Machine Empire Cog",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Machine Empire Cog Footsoldier, Silver/Pewter Gear-Headed Automaton, Red Optic & Laser Spear)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_cog_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_cog_candidate.png",
+            sourceMd5 = "f659844128e52ef0d6c033b23b8fc07e",
+        ),
+        "klank_orbus" to ApprovedEnemyArtworkSpec(
+            enemyKey = "klank_orbus",
+            displayName = "Klank & Orbus",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Klank the Silver Butler Robot with Crimson Cape & Hovering Green/Gold Orbus)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_klank_orbus_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_klank_orbus_candidate.png",
+            sourceMd5 = "5979188c1d5a9c6b755f680334d7ee32",
+        ),
+        "prince_sprocket" to ApprovedEnemyArtworkSpec(
+            enemyKey = "prince_sprocket",
+            displayName = "Prince Sprocket",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Prince Sprocket, Petite Brass/Gold Toy-Crown Automaton with Teal Trim & Gold Rod)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_sprocket_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_sprocket_candidate.png",
+            sourceMd5 = "556c9251e516baf45c4c89c0704a98b8",
+        ),
+        "princess_archerina" to ApprovedEnemyArtworkSpec(
+            enemyKey = "princess_archerina",
+            displayName = "Princess Archerina",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Princess Archerina, Magenta/Rose-Gold Royal Robotic Archer with Tall Crown & Bow)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_archerina_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_archerina_candidate.png",
+            sourceMd5 = "3320f6dae84867274c92fc4850303a81",
+        ),
+        "prince_gasket" to ApprovedEnemyArtworkSpec(
+            enemyKey = "prince_gasket",
+            displayName = "Prince Gasket",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Prince Gasket, Silver-Purple Armored Crown Prince with Gear-Horned Helm & Chrome Broadsword)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_gasket_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_gasket_candidate.png",
+            sourceMd5 = "09b659dc252471c6cf2bb66ecd8376e5",
+        ),
+        "queen_machina" to ApprovedEnemyArtworkSpec(
+            enemyKey = "queen_machina",
+            displayName = "Queen Machina",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Queen Machina, Gold/Teal/Crimson Empress with Flared Collar, Crown Headdress & Fan)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_machina_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_machina_candidate.png",
+            sourceMd5 = "9005adaa9d7efd85d09234feb4206282",
+        ),
+        "king_mondo" to ApprovedEnemyArtworkSpec(
+            enemyKey = "king_mondo",
+            displayName = "King Mondo",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (King Mondo, Gunmetal/Gold Machine Emperor with Tall Spiked Crown, Green Visor, Crimson Cape & Sword of Damocles)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_king_mondo_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_king_mondo_candidate.png",
+            sourceMd5 = "28fb4acfa03e6727724f3f36556580ca",
+        ),
+        // === RITA'S LUNAR ARMADA (MMPR / ZYURANGER CANON) ===
+        "putty_patroller" to ApprovedEnemyArtworkSpec(
+            enemyKey = "putty_patroller",
+            displayName = "Putty Patroller",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Putty Patroller, Lumpy Grey Clay Body, Faceless Hollow-Eye Mask, Stone Chest Harness & Clay Blade Fist)",
+            spriteDrawableRes = R.drawable.img_enemy_rita_putty_option_b,
+            sourceArtifactFile = "gallery/spd_rita_batch/rita_putty_patroller_candidate.png",
+            sourceMd5 = "52a9f831e90fa7f216143a1fbdabcde2",
+        ),
+        "tenga_warrior" to ApprovedEnemyArtworkSpec(
+            enemyKey = "tenga_warrior",
+            displayName = "Tenga Warrior",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Tenga Warrior, Jet-Black Feathered Crow Humanoid, Hooked Beak, Yellow Eyes, Purple-Charcoal Armor & Sweeping Wings)",
+            spriteDrawableRes = R.drawable.img_enemy_rita_tenga_option_b,
+            sourceArtifactFile = "gallery/spd_rita_batch/rita_tenga_warrior_candidate.png",
+            sourceMd5 = "2720adbf82b03a3c7d5b7549b054e185",
+        ),
+        "eye_guy" to ApprovedEnemyArtworkSpec(
+            enemyKey = "eye_guy",
+            displayName = "Eye Guy",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Eye Guy / Dora Argus, Eyeball-Encrusted Dark Monstrous Form with Giant Glowing Central Main Eye)",
+            spriteDrawableRes = R.drawable.img_enemy_rita_eye_guy_option_b,
+            sourceArtifactFile = "gallery/spd_rita_batch/rita_eye_guy_candidate.png",
+            sourceMd5 = "e7c30978a4f3fafea0ae868b1a4565d2",
+        ),
+        "snizzard" to ApprovedEnemyArtworkSpec(
+            enemyKey = "snizzard",
+            displayName = "Snizzard",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Snizzard / Dora Ladon, Emerald-Red Cobra-Lizard Marksman, Golden Zapper Apple Crown, Cobra Shoulders & Serpent Bow)",
+            spriteDrawableRes = R.drawable.img_enemy_rita_snizzard_option_b,
+            sourceArtifactFile = "gallery/spd_rita_batch/rita_snizzard_candidate.png",
+            sourceMd5 = "de78a4e7989d8d81300881818e7944d8",
+        ),
+        "goldar" to ApprovedEnemyArtworkSpec(
+            enemyKey = "goldar",
+            displayName = "Goldar",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Goldar / Grifforzer, Ornate Gold Titanian Armor, Sphinx Helmet w/ Crimson Gem, Blue Fanged Face, Griffin Wings & Broadsword)",
+            spriteDrawableRes = R.drawable.img_enemy_rita_goldar_option_b,
+            sourceArtifactFile = "gallery/spd_rita_batch/rita_goldar_candidate.png",
+            sourceMd5 = "4389bfc9be879c992560c3571dbb2c55",
+        ),
+        // === MESOGOG'S DINO LAB (POWER RANGERS DINO THUNDER CANON) ===
+        "tyrannodrone" to ApprovedEnemyArtworkSpec(
+            enemyKey = "tyrannodrone",
+            displayName = "Tyrannodrone",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Dino Thunder Tyrannodrone, Olive-Brown Reptilian Cyborg, Horned Dinosaur Head, Dark Ribbed Armor & Curved Scythe Blade)",
+            spriteDrawableRes = R.drawable.img_enemy_mesogog_tyrannodrone_option_b,
+            sourceArtifactFile = "gallery/mesogog_lab_batch/mesogog_tyrannodrone_candidate.png",
+            sourceMd5 = "1955d84e3e8cc76bf73fca173a7c2f01",
+        ),
+        "zeltrax" to ApprovedEnemyArtworkSpec(
+            enemyKey = "zeltrax",
+            displayName = "Zeltrax",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Dino Thunder Zeltrax / Armor of Darkness, Spiral Ammonite Helmet, Matte Black & Silver Cyber Armor, Emerald Visor & Turquoise Battle Axe)",
+            spriteDrawableRes = R.drawable.img_enemy_mesogog_zeltrax_option_b,
+            sourceArtifactFile = "gallery/mesogog_lab_batch/mesogog_zeltrax_candidate.png",
+            sourceMd5 = "84e398d0e5bb887906e99a7091edd4a1",
+        ),
+        "mesogog" to ApprovedEnemyArtworkSpec(
+            enemyKey = "mesogog",
+            displayName = "Mesogog",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Dino Thunder Mesogog, Pale Olive-Tan Dinosaur-Mutant Scientist Head, High-Collared Glossy Black Leather Trench Coat & Psionic Claws)",
+            spriteDrawableRes = R.drawable.img_enemy_mesogog_boss_option_b,
+            sourceArtifactFile = "gallery/mesogog_lab_batch/mesogog_boss_candidate.png",
+            sourceMd5 = "90d913857b1e3b4259e4a83409f99875",
+        ),
+        // === MYSTIC FORCE UNDERWORLD (SPECIAL OPS / ARENA EXTRA VILLAINS) ===
+        "koragg" to ApprovedEnemyArtworkSpec(
+            enemyKey = "koragg",
+            displayName = "Koragg the Knight Wolf",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Mystic Force Koragg / Wolzard, Royal-Purple & Black Wolf-Knight Armor, Knight Saber & Wolf Shield w/ Eye of the Master)",
+            spriteDrawableRes = R.drawable.img_enemy_extra_koragg_option_b,
+            sourceArtifactFile = "gallery/extra_villains_batch_1/extra_koragg_candidate.png",
+            sourceMd5 = "9102f7acf12cf1fefd081014ed2309dd",
+        ),
+        "necrolai" to ApprovedEnemyArtworkSpec(
+            enemyKey = "necrolai",
+            displayName = "Necrolai",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Mystic Force Necrolai / Vancuria, Gothic Vampire Queen, Horned Headpiece, Hip-Mounted Bat Wings & Dark Magic Sparks)",
+            spriteDrawableRes = R.drawable.img_enemy_extra_necrolai_option_b,
+            sourceArtifactFile = "gallery/extra_villains_batch_1/extra_necrolai_candidate.png",
+            sourceMd5 = "b284c2a839ddcaaf865239b4b7626695",
+        ),
+        "morticon" to ApprovedEnemyArtworkSpec(
+            enemyKey = "morticon",
+            displayName = "Morticon",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Mystic Force Morticon / Branken, Undead Cyborg Underworld General, Bolted Iron Armor & Master's Fang Sword)",
+            spriteDrawableRes = R.drawable.img_enemy_extra_morticon_option_b,
+            sourceArtifactFile = "gallery/extra_villains_batch_1/extra_morticon_candidate.png",
+            sourceMd5 = "fab0fb3cb6530a07ebe9755853aa7e97",
+        ),
+        "styxoid" to ApprovedEnemyArtworkSpec(
+            enemyKey = "styxoid",
+            displayName = "Styxoid",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Mystic Force Styxoid / High Zobil, Hooded Skeletal Underworld Captain w/ Tattered Leather & Crackling Laser Spear)",
+            spriteDrawableRes = R.drawable.img_enemy_extra_styxoid_option_b,
+            sourceArtifactFile = "gallery/extra_villains_batch_1/extra_styxoid_candidate.png",
+            sourceMd5 = "ad39b6e39e06b6c6e4cfb21f44831041",
+        ),
+    )
+
+    fun resolveForEnemy(enemyKey: String, enemyName: String): ApprovedEnemyArtworkSpec? {
+        val id = enemyKey.lowercase()
+        val name = enemyName.lowercase()
+        val isZPutty = id.contains("zputty") || name.contains("z-putty") || name.contains("z putty")
+        val canonicalKey = when {
+            id.contains("mondo") || name.contains("mondo") -> "king_mondo"
+            id.contains("machina") || name.contains("machina") -> "queen_machina"
+            id.contains("gasket") || name.contains("gasket") -> "prince_gasket"
+            id.contains("archerina") || name.contains("archerina") -> "princess_archerina"
+            id.contains("sprocket") || name.contains("sprocket") -> "prince_sprocket"
+            id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus") -> "klank_orbus"
+            id == "machine_cog" ||
+                id.contains("_cog") ||
+                id.contains("cog_") ||
+                id.contains("shock_overseer") ||
+                name.contains("cog ") ||
+                name.endsWith(" cog") ||
+                name.contains("shock overseer") -> "machine_cog"
+            id.contains("goldar") || name.contains("goldar") -> "goldar"
+            id.contains("snizzard") || name.contains("snizzard") -> "snizzard"
+            id.contains("eye_guy") || name.contains("eye guy") -> "eye_guy"
+            id.contains("tenga") || id.contains("tengu") || name.contains("tenga") || name.contains("tengu") -> "tenga_warrior"
+            !isZPutty && (id.contains("putty") || name.contains("putty")) -> "putty_patroller"
+            id.contains("tyrannodrone") || name.contains("tyrannodrone") -> "tyrannodrone"
+            id.contains("zeltrax") || name.contains("zeltrax") -> "zeltrax"
+            id.contains("mesogog") || name.contains("mesogog") -> "mesogog"
+            id.contains("koragg") || name.contains("koragg") -> "koragg"
+            id.contains("necrolai") || name.contains("necrolai") -> "necrolai"
+            id.contains("morticon") || name.contains("morticon") -> "morticon"
+            id.contains("styxoid") || id.contains("hidiac") || name.contains("styxoid") || name.contains("hidiac") -> "styxoid"
+            else -> null
+        } ?: return null
+        return approvedEnemiesByKey[canonicalKey]?.takeIf {
+            it.status == RangerArtworkApprovalStatus.APPROVED_LOCKED
+        }
     }
 
     fun resolveForZord(zordId: String, formId: String = ""): ZordArtworkSpec? {

@@ -101,6 +101,7 @@ fun BattleTowerScreen(
     onClaimTowerPassRank: (Int, SeasonPassTrackId) -> Unit = { _, _ -> },
     onClaimTowerPassPrestige: (SeasonPassTrackId) -> Unit = {},
     onClaimAllTowerPass: (SeasonPassTrackId) -> Unit = {},
+    onClaimTowerMilestone: (BattleTowerId, Int) -> Unit = { _, _ -> },
     onEquipSuit: (String, String) -> Unit = { _, _ -> },
 ) {
     val profile = data.profile
@@ -249,24 +250,27 @@ fun BattleTowerScreen(
         }
     }
 
-    // Tower Battle Pass Modal (accessed directly from its associated Tower Blade)
+    // Tower Battle Pass Modal (accessed directly from its associated Tower Blade's Battle Pass button)
     activeBattlePassModalTrack?.let { passTrack ->
         TowerBattlePassModal(
             trackId = passTrack,
+            towerId = passTrack.associatedTowerId,
             profile = profile,
             onClaimRank = onClaimTowerPassRank,
             onClaimPrestige = onClaimTowerPassPrestige,
             onClaimAll = onClaimAllTowerPass,
+            onClaimTowerMilestone = onClaimTowerMilestone,
             onEquipSuit = onEquipSuit,
             onDismiss = { activeBattlePassModalTrack = null },
         )
     }
 
-    // One-Time Floor Milestones Modal
+    // One-Time Floor Milestones Modal (used by Towers without an associated Battle Pass)
     showMilestonesDialogFor?.let { tower ->
         TowerMilestonesDialog(
             tower = tower,
             profile = profile,
+            onClaimTowerMilestone = onClaimTowerMilestone,
             onDismiss = { showMilestonesDialogFor = null },
         )
     }
@@ -416,8 +420,9 @@ private fun TowerSinglePageBladeContent(
     val showcaseSuitFormId = remember(showcaseRanger.id, profile.equippedSuits) {
         profile.equippedSuits[showcaseRanger.id]
     }
-    val activeCombo = remember(profile.activeCombinedZordId, data.zords) {
-        ZordCombinationCatalog.getCombination(profile.activeCombinedZordId)
+    val activeCombo = remember(profile.activeCombinedZordId, profile.activeZordId, data.zords) {
+        val candidateId = profile.activeCombinedZordId.ifBlank { profile.activeZordId }
+        ZordCombinationCatalog.getCombination(candidateId)
             ?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
     }
     val equippedZordDef = remember(profile.activeZordId, activeCombo) {
@@ -525,15 +530,10 @@ private fun TowerSinglePageBladeContent(
         }
 
         // 4. Tower-Specific Feature Card:
-        //    - Standard & Advanced Towers: Embedded Tower Battle Pass Banner (relocated from Season Pass!)
-        //    - Expert Tower: Compact Lord Zedd Modifiers & Hidden Serpentera Boss Control Card
-        if (associatedBattlePass != null) {
-            TowerEmbeddedBattlePassBanner(
-                trackId = associatedBattlePass,
-                profile = profile,
-                onOpenBattlePass = { onOpenTowerBattlePass(associatedBattlePass) },
-            )
-        } else {
+        //    - Towers with a Battle Pass access it cleanly via the single bottom Battle Pass button below
+        //      (no duplicate embedded banner).
+        //    - Expert Tower (no Battle Pass): Compact Lord Zedd Modifiers & Hidden Serpentera Boss Control Card.
+        if (associatedBattlePass == null) {
             val allThreeArmed = BattleTowerCatalog.hasAllThreeModifiers(selectedModifierIds)
             Surface(
                 onClick = onOpenModifiers,
@@ -617,33 +617,79 @@ private fun TowerSinglePageBladeContent(
         }
         }
 
-        // 5. Tower Reward Track & Launch Actions (Pinned at bottom of blade)
+        // 5. Tower Battle Pass (or Milestones on Towers without a Battle Pass) & Launch Actions
         val isTowerUnlocked = BattleTowerCatalog.isTowerUnlocked(tower, profile)
-        OutlinedButton(
-            onClick = onOpenMilestones,
-            border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.85f)),
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .testTag("tower_challenges_button_${tower.key}"),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.EmojiEvents,
-                contentDescription = "Challenges",
-                tint = MorphinGold,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "CHALLENGES & REWARD TRACK ($claimedMilestoneCount/${milestones.size})",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = MorphinGold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (associatedBattlePass != null) {
+            val passSnapshot = remember(profile, associatedBattlePass) {
+                BattlePassCatalog.computeProgressSnapshot(profile, associatedBattlePass)
+            }
+            val claimablePassCount = remember(profile, associatedBattlePass) {
+                BattlePassCatalog.countClaimableRewardsForTrackOnly(profile, associatedBattlePass)
+            }
+            val claimableMilestoneCount = remember(milestones, snapshot.highestFloor, profile.claimedTowerMilestones) {
+                milestones.count { snapshot.highestFloor >= it.floor && it.milestoneKey !in profile.claimedTowerMilestones }
+            }
+            val totalClaimable = claimablePassCount + claimableMilestoneCount
+            OutlinedButton(
+                onClick = { onOpenTowerBattlePass(associatedBattlePass) },
+                border = BorderStroke(
+                    width = if (totalClaimable > 0) 1.5.dp else 1.2.dp,
+                    color = if (totalClaimable > 0) SuccessGreen else associatedBattlePass.accentColor.copy(alpha = 0.9f),
+                ),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("tower_battle_pass_button_${tower.key}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.EmojiEvents,
+                    contentDescription = "Battle Pass",
+                    tint = if (totalClaimable > 0) SuccessGreen else associatedBattlePass.accentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = if (totalClaimable > 0) {
+                        "BATTLE PASS • RK ${passSnapshot.baseRank} ($totalClaimable READY)"
+                    } else {
+                        "BATTLE PASS • RANK ${passSnapshot.baseRank}/${BattlePassCatalog.MAX_BASE_RANK}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (totalClaimable > 0) SuccessGreen else associatedBattlePass.accentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            OutlinedButton(
+                onClick = onOpenMilestones,
+                border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("tower_challenges_button_${tower.key}"),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.EmojiEvents,
+                    contentDescription = "Tower Floor Milestones",
+                    tint = MorphinGold,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "FLOOR MILESTONES ($claimedMilestoneCount/${milestones.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MorphinGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         Button(
@@ -687,10 +733,14 @@ private fun TowerSinglePageBladeContent(
 private fun TowerMilestonesDialog(
     tower: BattleTowerId,
     profile: PlayerProfile,
+    onClaimTowerMilestone: (BattleTowerId, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val milestones = remember(tower) {
         BattleTowerCatalog.milestones.filter { it.towerId == tower }
+    }
+    val snapshot = remember(profile.towerProgress, tower) {
+        BattleTowerCatalog.snapshotFor(profile, tower)
     }
     val associatedPass = remember(tower) {
         BattlePassCatalog.battlePassForTower(tower)
@@ -705,7 +755,7 @@ private fun TowerMilestonesDialog(
         titleContentColor = tower.accentColor,
         title = {
             Text(
-                text = "${tower.title.uppercase()} • CHALLENGES & REWARD TRACK",
+                text = "${tower.title.uppercase()} • FLOOR MILESTONES",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = tower.accentColor,
@@ -721,7 +771,7 @@ private fun TowerMilestonesDialog(
                     .testTag("tower_milestones_dialog_${tower.key}"),
             ) {
                 Text(
-                    text = "ONE-TIME FLOOR MILESTONES",
+                    text = "ONE-TIME FLOOR MILESTONES (HIGHEST FLOOR: ${snapshot.highestFloor})",
                     fontFamily = PixelifySansFamily,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -736,9 +786,22 @@ private fun TowerMilestonesDialog(
                 } else {
                     milestones.forEach { m ->
                         val claimed = m.milestoneKey in profile.claimedTowerMilestones
+                        val unlocked = snapshot.highestFloor >= m.floor
+                        val claimable = unlocked && !claimed
                         Surface(
-                            color = if (claimed) SuccessGreen.copy(alpha = 0.14f) else CommandDeck,
-                            border = BorderStroke(1.dp, if (claimed) SuccessGreen else BorderSteel),
+                            color = when {
+                                claimed -> SuccessGreen.copy(alpha = 0.14f)
+                                claimable -> MorphinGold.copy(alpha = 0.14f)
+                                else -> CommandDeck
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                when {
+                                    claimed -> SuccessGreen
+                                    claimable -> MorphinGold
+                                    else -> BorderSteel
+                                },
+                            ),
                             shape = RoundedCornerShape(9.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -749,13 +812,13 @@ private fun TowerMilestonesDialog(
                             ) {
                                 Icon(
                                     imageVector = if (claimed) Icons.Filled.CheckCircle else Icons.Filled.Lock,
-                                    contentDescription = if (claimed) "Cleared" else "Locked",
-                                    tint = if (claimed) SuccessGreen else TextSecondary,
+                                    contentDescription = if (claimed) "Claimed" else if (claimable) "Unlocked" else "Locked",
+                                    tint = if (claimed) SuccessGreen else if (claimable) MorphinGold else TextSecondary,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = m.title,
+                                        text = "${m.title} (Floor ${m.floor})",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = if (claimed) SuccessGreen else TextPrimary,
@@ -765,6 +828,18 @@ private fun TowerMilestonesDialog(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary,
                                     )
+                                }
+                                if (claimable) {
+                                    Button(
+                                        onClick = { onClaimTowerMilestone(tower, m.floor) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MorphinGold, contentColor = ObsidianVoid),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("claim_tower_milestone_${tower.key}_${m.floor}"),
+                                    ) {
+                                        Text("CLAIM", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    }
                                 }
                             }
                         }

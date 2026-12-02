@@ -925,7 +925,7 @@ object HdSpriteAnimationRegistry {
         "mystic_red_battlizer" to mysticRedBattlizerPackage,
         "mystic_blue" to mysticBluePackage,
         "mystic_green" to mysticGreenPackage,
-        "mystic_gold" to mysticGoldPackage,
+        // Base Solaris Knight Ranger Form uses newly approved Option B rework sprite in ApprovedRangerArtworkRegistry.
         "mystic_gold_ancient" to mysticGoldAncientPackage,
         "spd_red" to spdRedPackage,
         "spd_blue" to spdBluePackage,
@@ -948,11 +948,7 @@ object HdSpriteAnimationRegistry {
         "zord_white_falcon" to whiteFalconZordPackage,
         "zord_astro_megaship" to astroMegashipZordPackage,
         "zord_astro_megazord" to astroMegazordPackage,
-        "zord_solar_streak_vehicle" to solarStreakVehiclePackage,
-        "zord_solar_streak_combat" to solarStreakCombatPackage,
-        "zord_mega_winger_ship" to megaWingerShipPackage,
-        "zord_mega_winger_warrior" to megaWingerWarriorPackage,
-        "zord_delta_squad" to deltaSquadMegazordPackage,
+        // Solar Streak Megazord (Warrior & Train), Mega Winger (Warrior & Ship), and S.P.D. Delta Squad Megazord use newly approved Option B static sprites in ApprovedRangerArtworkRegistry.
     )
 
     /**
@@ -1033,28 +1029,34 @@ object HdSpriteAnimationRegistry {
         if (zordId == "zord_astro_megaship") {
             return runtimeOverrides["zord_astro_megaship"] ?: astroMegashipZordPackage
         }
+        // Solar Streak Megazord (Warrior & Train) uses newly approved Option B sprites via ApprovedRangerArtworkRegistry
+        // (runtimeOverrides still honored if custom animation sheets are later supplied).
         if (zordId == "zord_solaris_titan" || zordId == "zord_solar_streak_combat") {
             return if (formId.equals("vehicle", ignoreCase = true) || formId.equals("train", ignoreCase = true)) {
-                runtimeOverrides["zord_solar_streak_vehicle"] ?: solarStreakVehiclePackage
+                runtimeOverrides["zord_solar_streak_vehicle"]
             } else {
-                runtimeOverrides["zord_solar_streak_combat"] ?: solarStreakCombatPackage
+                runtimeOverrides["zord_solar_streak_combat"]
             }
         }
         if (zordId == "zord_solar_streak_vehicle") {
-            return runtimeOverrides["zord_solar_streak_vehicle"] ?: solarStreakVehiclePackage
+            return runtimeOverrides["zord_solar_streak_vehicle"]
         }
+        // Mega Winger Warrior & Ship use newly approved Option B sprites via ApprovedRangerArtworkRegistry
+        // (runtimeOverrides still honored if custom animation sheets are later supplied).
         if (zordId == "zord_mega_winger" || zordId == "zord_mega_winger_warrior") {
             return if (formId.equals("ship", ignoreCase = true) || formId.equals("fighter", ignoreCase = true) || formId.equals("vehicle", ignoreCase = true)) {
-                runtimeOverrides["zord_mega_winger_ship"] ?: megaWingerShipPackage
+                runtimeOverrides["zord_mega_winger_ship"]
             } else {
-                runtimeOverrides["zord_mega_winger_warrior"] ?: megaWingerWarriorPackage
+                runtimeOverrides["zord_mega_winger_warrior"]
             }
         }
         if (zordId == "zord_mega_winger_ship") {
-            return runtimeOverrides["zord_mega_winger_ship"] ?: megaWingerShipPackage
+            return runtimeOverrides["zord_mega_winger_ship"]
         }
+        // Delta Squad Megazord uses newly approved Option B v2 sprite via ApprovedRangerArtworkRegistry
+        // (runtimeOverrides still honored if custom animation sheets are later supplied).
         if (zordId == "zord_delta_squad") {
-            return runtimeOverrides["zord_delta_squad"] ?: deltaSquadMegazordPackage
+            return runtimeOverrides["zord_delta_squad"]
         }
         val isBaseForm = formId.isBlank() ||
             formId.equals("standard", ignoreCase = true) ||

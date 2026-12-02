@@ -130,6 +130,13 @@ data class PlayerProfile(
     val settingsNotifications: Boolean = true,
     val settingsFontSizeScale: Float = 1.0f,
     val settingsTextFontFamily: String = "arcade",
+    // Global Update: Persistent Reward Claim Ledger, Challenge Mode, Permanent Spec Ops Weapons & Endless Arena
+    val claimedRewardLedger: List<String> = emptyList(),
+    val gridDungeonChallengeClears: Map<String, Long> = emptyMap(),
+    val selectedChallengeWeaponPerks: Map<String, List<String>> = emptyMap(),
+    val specOpsMissionWeaponAssignments: Map<String, String> = emptyMap(),
+    val endlessArenaBestWave: Map<String, Long> = emptyMap(),
+    val rewardIntegrityRepairedVersion: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

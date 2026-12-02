@@ -123,6 +123,17 @@ object ZordPartnershipCatalog {
             rewardYieldBonusPct = 0.16f,
             accentColor = MorphinGold,
         ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_white_tiger_megazord",
+            designatedRangerId = "mmpr_white",
+            passiveName = "White Tiger Saba Command",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Megazord Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = MorphinGold,
+        ),
         // Turbo Season Individual Zords + Turbo Megazord + Robo Racer
         ZordRangerPartnershipDef(
             zordId = "zord_turbo_red_lightning",
@@ -317,6 +328,83 @@ object ZordPartnershipCatalog {
             zordRatingBonusPct = 0.30f,
             rewardYieldBonusPct = 0.22f,
             accentColor = CyberCyan,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_mega_winger",
+            designatedRangerId = "in_space_silver",
+            passiveName = "KO-35 Mega Winger Flight Link",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Mega Winger Rating & +20% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.20f,
+            accentColor = CyberCyan,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_1",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Triforian Super Zeo Gem I Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Super Zeo I Rating & +18% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.18f,
+            accentColor = Color(0xFFEC4899),
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_2",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Triforian Super Zeo Gem II Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Super Zeo II Rating & +18% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.18f,
+            accentColor = MorphinGold,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_3",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Triforian Super Zeo Gem III Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Super Zeo III Rating & +18% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.18f,
+            accentColor = RangerBlue,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_4",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Triforian Super Zeo Gem IV Link",
+            rangerBonusSummary = "+25% Ranger Expedition Rating",
+            zordBonusSummary = "+27% Super Zeo IV Rating & +18% Yield",
+            rangerRatingBonusPct = 0.25f,
+            zordRatingBonusPct = 0.27f,
+            rewardYieldBonusPct = 0.18f,
+            accentColor = DragonEmerald,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_5",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Triforian Super Zeo Gem V Link",
+            rangerBonusSummary = "+26% Ranger Expedition Rating",
+            zordBonusSummary = "+28% Super Zeo V Rating & +19% Yield",
+            rangerRatingBonusPct = 0.26f,
+            zordRatingBonusPct = 0.28f,
+            rewardYieldBonusPct = 0.19f,
+            accentColor = RangerCrimson,
+        ),
+        ZordRangerPartnershipDef(
+            zordId = "zord_super_zeo_megazord",
+            designatedRangerId = "zeo_gold",
+            passiveName = "Trey of Triforia Five-Gem Command",
+            rangerBonusSummary = "+27% Ranger Expedition Rating",
+            zordBonusSummary = "+30% Super Zeo Megazord Rating & +22% Yield",
+            rangerRatingBonusPct = 0.27f,
+            zordRatingBonusPct = 0.30f,
+            rewardYieldBonusPct = 0.22f,
+            accentColor = MorphinGold,
         ),
     )
 
@@ -792,6 +880,27 @@ object ExpeditionCatalog {
 
 object ExpeditionEngine {
 
+    /** Master Difficulty baseline Power Rating (15,000 PR) + mission progression scaling. */
+    const val MASTER_DIFFICULTY_BASE_POWER_RATING: Int = 15_000
+
+    /** Expedition Master Difficulty reward pool increase (+25%), applied strictly ONCE. */
+    const val MASTER_REWARD_POOL_MULTIPLIER: Float = 1.25f
+
+    /**
+     * Computes Expedition target Power Rating.
+     * For [ExpeditionDifficulty.MASTER], starts at 15,000 PR and scales cleanly with
+     * each expedition's progression baseline (NO Special Ops weekly debuffs on Expeditions).
+     */
+    fun targetPowerFor(expedition: ExpeditionDef, difficulty: ExpeditionDifficulty): Int {
+        if (difficulty == ExpeditionDifficulty.MASTER) {
+            val baseOffset = (expedition.baseTargetPower - 860).coerceAtLeast(0)
+            val progressionDelta = (baseOffset * 2.25f).roundToInt()
+            val prestigeBonus = if (expedition.isHiddenPrestige) 2_500 else 0
+            return MASTER_DIFFICULTY_BASE_POWER_RATING + progressionDelta + prestigeBonus
+        }
+        return (expedition.baseTargetPower * difficulty.targetPowerMultiplier).roundToInt().coerceAtLeast(100)
+    }
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -861,7 +970,7 @@ object ExpeditionEngine {
         // Zord power contributes smoothly at 0.35x scale so high-rank Zords elevate grades without trivializing Overdrive
         val effectiveZordContribution = (baseZordPower * 0.35f * partnership.zordRatingMultiplier).roundToInt()
         val totalPower = effectiveRangerPower + effectiveZordContribution
-        val targetPower = (expedition.baseTargetPower * difficulty.targetPowerMultiplier).roundToInt().coerceAtLeast(100)
+        val targetPower = targetPowerFor(expedition, difficulty)
         val ratio = totalPower.toFloat() / targetPower.toFloat()
         val breakdown = PerformanceRatingEngine.evaluateExpedition(
             ExpeditionScoringInput(
@@ -878,7 +987,9 @@ object ExpeditionEngine {
 
         val starRewardScalar = PerformanceRatingConfig.expeditionRewardMultiplierForStars(stars)
         val starXpScalar = PerformanceRatingConfig.expeditionXpMultiplierForStars(stars)
-        val rewardMult = difficulty.rewardMultiplier * starRewardScalar * partnership.rewardYieldMultiplier
+        // Expedition Master Difficulty +25% reward pool bonus — applied ONCE here only.
+        val masterPoolBonus = if (difficulty == ExpeditionDifficulty.MASTER) MASTER_REWARD_POOL_MULTIPLIER else 1.0f
+        val rewardMult = difficulty.rewardMultiplier * starRewardScalar * partnership.rewardYieldMultiplier * masterPoolBonus
         val xpMult = difficulty.passXpMultiplier * starXpScalar * (if (partnership.isActive) 1.12f else 1.0f)
 
         val firstClearAvailable = expedition.guaranteedFirstClearRangerId != null &&
@@ -896,15 +1007,16 @@ object ExpeditionEngine {
             expeditionGems = (expedition.baseExpeditionGems * rewardMult).roundToInt().coerceAtLeast(12),
             powerCoins = (expedition.basePowerCoins * rewardMult).roundToInt().coerceAtLeast(80),
             morphinCrystals = (expedition.baseMorphinCrystals * rewardMult).roundToInt().coerceAtLeast(6),
-            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
+            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * starRewardScalar * masterPoolBonus).roundToInt().coerceAtLeast(1),
             colorCrystalColor = expedition.crystalColor,
-            colorCrystalAmount = (2f * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
-            materialX = if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || stars >= 5) {
+            colorCrystalAmount = (2f * difficulty.rewardMultiplier * starRewardScalar * masterPoolBonus).roundToInt().coerceAtLeast(1),
+            materialX = (if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || stars >= 5) {
                 (1 + difficulty.ordinal).coerceAtMost(5)
             } else {
                 1
-            },
-            passXp = (expedition.basePassXp * xpMult).roundToInt().coerceAtLeast(60),
+            } * masterPoolBonus).roundToInt().coerceAtLeast(1),
+            passXp = (expedition.basePassXp * xpMult).roundToInt().coerceAtLeast(60)
+                .coerceAtMost(SecureRewardClaimEngine.MAX_SINGLE_EXPEDITION_PASS_XP.toInt()),
             guaranteesRangerUnlockId = if (firstClearAvailable) expedition.guaranteedFirstClearRangerId else null,
         )
     }

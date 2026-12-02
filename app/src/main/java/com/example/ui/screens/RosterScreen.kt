@@ -1721,7 +1721,7 @@ private fun ZordCombinationCard(
     val isEligible = remember(combo.id, data.zords) {
         ZordCombinationCatalog.isCombinationEligible(combo, data.zords)
     }
-    val isEngaged = data.profile.activeCombinedZordId == combo.id
+    val isEngaged = data.profile.activeCombinedZordId == combo.id || data.profile.activeZordId == combo.id
     val (_, combinedStats) = remember(combo.id, data.zords, data.profile.squadIds) {
         ZordCombinationCatalog.buildCombinedStats(combo, data.zords, data.profile.squadIds)
     }

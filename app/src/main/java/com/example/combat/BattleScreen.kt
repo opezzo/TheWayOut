@@ -91,12 +91,14 @@ import com.example.model.AttackCategory
 import com.example.model.BattleComponentState
 import com.example.model.CodexEnemyRecord
 import com.example.model.CombatCodexCatalog
+import com.example.model.ComboAttackDef
 import com.example.model.ComponentCondition
 import com.example.model.GameCatalog
 import com.example.model.MegazordActionCategory
 import com.example.model.MoveProgressionCatalog
 import com.example.model.MoveRange
 import com.example.model.MoveStyle
+import com.example.model.MultiZordComboDef
 import com.example.model.RangerMoveDef
 import com.example.model.RangerSkill
 import com.example.model.RangerUltimateDef
@@ -106,6 +108,7 @@ import com.example.model.StatusEffectType
 import com.example.model.StoryDifficulty
 import com.example.model.SupportAffixEngine
 import com.example.model.SupportKind
+import com.example.model.TeamSynergyEngine
 import com.example.model.WeaponActiveAbilityDef
 import com.example.model.WeaponOverhaulCatalog
 import com.example.model.ZordAttackType
@@ -116,6 +119,8 @@ import com.example.model.ZordComponentCatalog
 import com.example.model.ZordMoveClassification
 import com.example.model.ZordMoveSlotRole
 import com.example.model.ZordSkill
+import com.example.model.ZordTeamBonusEngine
+import kotlin.math.roundToInt
 import com.example.ui.components.ArcadeSegmentedBar
 import com.example.ui.components.ArchetypeBadgeRow
 import com.example.ui.components.ArchetypeMatchupChip
@@ -162,6 +167,7 @@ fun BattleScreen(
         }
     },
     onUnleashCombo: () -> Unit,
+    onUnleashComboById: (String) -> Unit = { onUnleashCombo() },
     onWeaponAbility: () -> Unit = {},
     onRangerUltimate: () -> Unit = {},
     onCallZordStrike: () -> Unit,
@@ -179,6 +185,7 @@ fun BattleScreen(
     onTriggerZordFusion: () -> Unit = {},
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
+    onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
     onToggleAuto: () -> Unit,
     onExitBattle: () -> Unit,
 ) {
@@ -196,7 +203,9 @@ fun BattleScreen(
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
             delay(520L)
             if (state.inZordPhase) {
-                val zord = state.allies.firstOrNull()
+                val zord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
+                    ?: state.allies.firstOrNull { it.isAlive }
+                    ?: state.allies.firstOrNull()
                 val profile = zord?.let { ZordCombatReworkCatalog.profileFor(it.id, it.zordFormId) }
                 val zordEp = zord?.ep ?: 0
                 val hpRatio = if (zord != null && zord.maxHp > 0) zord.hp.toFloat() / zord.maxHp else 1f
@@ -422,6 +431,7 @@ fun BattleScreen(
                     onTriggerZordFusion = onTriggerZordFusion,
                     onSeparateFusedZord = onSeparateFusedZord,
                     onPerformMultiZordCombo = onPerformMultiZordCombo,
+                    onPerformMultiZordComboById = onPerformMultiZordComboById,
                 )
             } else {
                 RangerCommandDeck(
@@ -431,6 +441,7 @@ fun BattleScreen(
                     onWeaponAbility = onWeaponAbility,
                     onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
+                    onUnleashComboById = onUnleashComboById,
                     onCallZordStrike = onCallZordStrike,
                     onTriggerModeChange = onTriggerModeChange,
                 )
@@ -497,6 +508,7 @@ fun GaugeMeterCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RangerCommandDeck(
     state: BattleState,
@@ -511,10 +523,12 @@ fun RangerCommandDeck(
     onWeaponAbility: () -> Unit = {},
     onRangerUltimate: () -> Unit = {},
     onUnleashCombo: () -> Unit,
+    onUnleashComboById: (String) -> Unit = { onUnleashCombo() },
     onCallZordStrike: () -> Unit,
     onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
     onIntelMenuOpenChanged: (Boolean) -> Unit = {},
+    onComboMenuOpenChanged: (Boolean) -> Unit = {},
     isMoveTrayCollapsed: Boolean = false,
     onToggleMoveTrayCollapsed: (() -> Unit)? = null,
 ) {
@@ -542,24 +556,45 @@ fun RangerCommandDeck(
         label = "ultimateEnergyBar",
     )
 
+    val aliveRangerIds = remember(state.allies) {
+        state.allies.filter { it.isAlive && !it.isZord }.map { it.id }
+    }
+    val usableCombos = remember(state.availableCombos, state.activeCombo, aliveRangerIds) {
+        state.availableCombos.ifEmpty {
+            TeamSynergyEngine.evaluateSquad(aliveRangerIds).unlockedCombos.ifEmpty {
+                listOf(state.activeCombo)
+            }
+        }
+    }
+
     var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
     var inspectedStatus by remember { mutableStateOf<ActiveStatus?>(null) }
     var showEnemyIntelDialog by remember { mutableStateOf(false) }
+    var showComboMenu by remember { mutableStateOf(false) }
 
     val targetEnemy = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
         ?: state.enemies.firstOrNull { it.isAlive }
     val isIntelMenuOpen = showEnemyIntelDialog && targetEnemy != null && state.result == null
 
+    LaunchedEffect(canAct, state.comboGauge, usableCombos.size, state.turnNumber, state.activeAllyIndex) {
+        if (!canAct || state.comboGauge < 100 || usableCombos.size <= 1) {
+            showComboMenu = false
+        }
+    }
     LaunchedEffect(inspectedMove != null) {
         onMoveInfoOpenChanged(inspectedMove != null)
     }
     LaunchedEffect(isIntelMenuOpen) {
         onIntelMenuOpenChanged(isIntelMenuOpen)
     }
+    LaunchedEffect(showComboMenu) {
+        onComboMenuOpenChanged(showComboMenu)
+    }
     DisposableEffect(Unit) {
         onDispose {
             onMoveInfoOpenChanged(false)
             onIntelMenuOpenChanged(false)
+            onComboMenuOpenChanged(false)
         }
     }
     val hasCombatLockdown = activeUnit?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
@@ -735,47 +770,70 @@ fun RangerCommandDeck(
                     }
                 }
 
-                // Combo Resonance Pill -> Transforms into pulsing UNLEASH button at 100%
-                val comboTierTag = state.activeCombo.comboTier?.shortLabel ?: "PAIR"
+                // Universal Combo Button (strictly labeled "COMBO"; hold-to-inspect; >1 opens vertical move list)
+                val primaryCombo = usableCombos.firstOrNull() ?: state.activeCombo
                 if (state.comboGauge >= 100) {
                     val comboColor by animateColorAsState(
-                        targetValue = state.activeCombo.primaryColor,
+                        targetValue = primaryCombo.primaryColor,
                         label = "comboColor",
                     )
-                    Button(
-                        onClick = onUnleashCombo,
-                        enabled = canAct,
-                        colors = ButtonDefaults.buttonColors(containerColor = comboColor),
+                    Surface(
+                        color = if (canAct) comboColor else SteelSurface,
+                        border = BorderStroke(
+                            width = if (showComboMenu) 2.dp else 1.2.dp,
+                            color = if (showComboMenu) MorphinGold else Color.White.copy(alpha = 0.4f),
+                        ),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .graphicsLayer {
                                 scaleX = comboScale
                                 scaleY = comboScale
                             }
+                            .clip(RoundedCornerShape(12.dp))
+                            .semantics {
+                                role = Role.Button
+                                if (!canAct) disabled()
+                            }
+                            .combinedClickable(
+                                onClickLabel = "Execute Combo",
+                                onLongClickLabel = "Inspect Combo",
+                                onClick = {
+                                    if (canAct) {
+                                        if (usableCombos.size <= 1) {
+                                            showComboMenu = false
+                                            onUnleashComboById(primaryCombo.id)
+                                        } else {
+                                            showComboMenu = !showComboMenu
+                                        }
+                                    }
+                                },
+                                onLongClick = {
+                                    inspectedMove = InspectedMoveInfo.RangerCombo(
+                                        combo = primaryCombo,
+                                        comboUseCount = state.comboUseCount,
+                                        accentColor = primaryCombo.primaryColor,
+                                    )
+                                },
+                            )
                             .testTag("unleash_combo_button"),
                     ) {
-                        RetroAbilityIcon(
-                            abilityName = state.activeCombo.name,
-                            size = 18.dp,
-                            tintOverride = Color.White,
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Column {
-                            Text(
-                                text = "$comboTierTag!",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                lineHeight = 11.sp,
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            RetroAbilityIcon(
+                                abilityName = primaryCombo.name,
+                                size = 18.dp,
+                                tintOverride = Color.White,
                             )
                             Text(
                                 text = "COMBO",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MorphinGold,
-                                lineHeight = 9.sp,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -784,7 +842,22 @@ fun RangerCommandDeck(
                         color = SteelSurface,
                         border = BorderStroke(1.dp, BorderSteel),
                         shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.width(86.dp),
+                        modifier = Modifier
+                            .width(86.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .combinedClickable(
+                                onClickLabel = "Combo Charging",
+                                onLongClickLabel = "Inspect Combo",
+                                onClick = {},
+                                onLongClick = {
+                                    inspectedMove = InspectedMoveInfo.RangerCombo(
+                                        combo = primaryCombo,
+                                        comboUseCount = state.comboUseCount,
+                                        accentColor = primaryCombo.primaryColor,
+                                    )
+                                },
+                            )
+                            .testTag("combo_gauge_pill"),
                     ) {
                         Column(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
@@ -795,16 +868,18 @@ fun RangerCommandDeck(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = comboTierTag,
+                                    text = "COMBO",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = CyberCyan,
+                                    maxLines = 1,
                                 )
                                 Text(
                                     text = "${state.comboGauge}%",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MorphinGold,
+                                    maxLines = 1,
                                 )
                             }
                             LinearProgressIndicator(
@@ -819,6 +894,25 @@ fun RangerCommandDeck(
                         }
                     }
                 }
+            }
+
+            if (showComboMenu && usableCombos.size > 1 && canAct && state.comboGauge >= 100) {
+                BackHandler { showComboMenu = false }
+                RangerComboSelectionPanelList(
+                    combos = usableCombos,
+                    onExecuteCombo = { combo ->
+                        showComboMenu = false
+                        onUnleashComboById(combo.id)
+                    },
+                    onInspectCombo = { combo ->
+                        inspectedMove = InspectedMoveInfo.RangerCombo(
+                            combo = combo,
+                            comboUseCount = state.comboUseCount,
+                            accentColor = combo.primaryColor,
+                        )
+                    },
+                    onDismiss = { showComboMenu = false },
+                )
             }
 
             if (onToggleMoveTrayCollapsed != null) {
@@ -1199,6 +1293,7 @@ fun RangerCommandDeck(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ZordCommandDeck(
     state: BattleState,
@@ -1213,10 +1308,12 @@ fun ZordCommandDeck(
     onActivateZordArenaObject: () -> Unit = {},
     onTriggerModeChange: () -> Unit = {},
     onMoveInfoOpenChanged: (Boolean) -> Unit = {},
+    onComboMenuOpenChanged: (Boolean) -> Unit = {},
     onSelectActiveZordAlly: (Int) -> Unit = {},
     onTriggerZordFusion: () -> Unit = {},
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
+    onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
     isMoveTrayCollapsed: Boolean = false,
     onToggleMoveTrayCollapsed: (() -> Unit)? = null,
 ) {
@@ -1244,15 +1341,41 @@ fun ZordCommandDeck(
         label = "zordReactorBar",
     )
 
+    val aliveZordIds = remember(state.allies) {
+        state.allies.filter { it.isAlive }.map { it.id }
+    }
+    val usableZordCombos = remember(state.availableZordCombos, state.multiZordComboDef, aliveZordIds, state.fusedCombinationId) {
+        state.availableZordCombos.ifEmpty {
+            ZordTeamBonusEngine.availableCombosForTeam(aliveZordIds, state.fusedCombinationId)
+                .ifEmpty { listOfNotNull(state.multiZordComboDef) }
+        }
+    }
+    val canCombo = canAct &&
+        usableZordCombos.isNotEmpty() &&
+        (state.allies.count { it.isAlive } >= 2 || state.fusedCombinationId != null) &&
+        charge >= 25
+
     var inspectedMove by remember { mutableStateOf<InspectedMoveInfo?>(null) }
     var inspectedStatus by remember { mutableStateOf<ActiveStatus?>(null) }
     var showComponentDialog by remember { mutableStateOf(false) }
+    var showZordComboMenu by remember { mutableStateOf(false) }
 
+    LaunchedEffect(canCombo, usableZordCombos.size, state.turnNumber, state.activeAllyIndex) {
+        if (!canCombo || usableZordCombos.size <= 1) {
+            showZordComboMenu = false
+        }
+    }
     LaunchedEffect(inspectedMove != null) {
         onMoveInfoOpenChanged(inspectedMove != null)
     }
+    LaunchedEffect(showZordComboMenu) {
+        onComboMenuOpenChanged(showZordComboMenu)
+    }
     DisposableEffect(Unit) {
-        onDispose { onMoveInfoOpenChanged(false) }
+        onDispose {
+            onMoveInfoOpenChanged(false)
+            onComboMenuOpenChanged(false)
+        }
     }
 
     Surface(
@@ -1658,39 +1781,88 @@ fun ZordCommandDeck(
                             }
                         }
 
-                        // Multi-Zord Combination Attack Row (without team synergy/partnership display)
-                        if (state.multiZordComboDef != null) {
+                        // Multi-Zord Combination Attack Row (standardized strictly as "COMBO"; hold-to-inspect; >1 opens vertical panel list)
+                        if (usableZordCombos.isNotEmpty()) {
+                            val primaryZordCombo = usableZordCombos.first()
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                val canCombo = canAct &&
-                                    (state.allies.count { it.isAlive } >= 2 || state.fusedCombinationId != null) &&
-                                    charge >= 25
+                                Text(
+                                    text = "25 EN${if (usableZordCombos.size > 1) " • ${usableZordCombos.size} READY" else ""}",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canCombo) MorphinGold else TextSecondary,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
                                 Surface(
-                                    onClick = onPerformMultiZordCombo,
-                                    enabled = canCombo,
                                     color = if (canCombo) MorphinGold else SteelSurface,
-                                    border = BorderStroke(1.dp, if (canCombo) MorphinGold else BorderSteel),
+                                    border = BorderStroke(
+                                        width = if (showZordComboMenu) 2.dp else 1.dp,
+                                        color = if (canCombo) MorphinGold else BorderSteel,
+                                    ),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 34.dp)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .semantics {
+                                            role = Role.Button
+                                            if (!canCombo) disabled()
+                                        }
+                                        .combinedClickable(
+                                            onClickLabel = "Execute Zord Combo",
+                                            onLongClickLabel = "Inspect Zord Combo",
+                                            onClick = {
+                                                if (canCombo) {
+                                                    if (usableZordCombos.size <= 1) {
+                                                        showZordComboMenu = false
+                                                        onPerformMultiZordComboById(primaryZordCombo.id)
+                                                    } else {
+                                                        showZordComboMenu = !showZordComboMenu
+                                                    }
+                                                }
+                                            },
+                                            onLongClick = {
+                                                inspectedMove = InspectedMoveInfo.MultiZordCombo(
+                                                    combo = primaryZordCombo,
+                                                    accentColor = primaryZordCombo.primaryColor,
+                                                )
+                                            },
+                                        )
                                         .testTag("multi_zord_combo_button"),
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     ) {
                                         Text(
-                                            text = "COMBO (25 EN)",
-                                            fontSize = 8.5.sp,
+                                            text = "COMBO",
+                                            fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (canCombo) ObsidianVoid else TextMuted,
                                             maxLines = 1,
                                         )
                                     }
                                 }
+                            }
+
+                            if (showZordComboMenu && usableZordCombos.size > 1 && canCombo) {
+                                BackHandler { showZordComboMenu = false }
+                                ZordComboSelectionPanelList(
+                                    combos = usableZordCombos,
+                                    onExecuteCombo = { combo ->
+                                        showZordComboMenu = false
+                                        onPerformMultiZordComboById(combo.id)
+                                    },
+                                    onInspectCombo = { combo ->
+                                        inspectedMove = InspectedMoveInfo.MultiZordCombo(
+                                            combo = combo,
+                                            accentColor = combo.primaryColor,
+                                        )
+                                    },
+                                    onDismiss = { showZordComboMenu = false },
+                                )
                             }
                         }
 
@@ -1718,7 +1890,7 @@ fun ZordCommandDeck(
                                     )
                                     if (hasIneligible5Comp && state.fusedCombinationId == null) {
                                         Text(
-                                            text = "5-COMP MEGAZORD EXCLUDED (<=3 MAX)",
+                                            text = "DESIGNATED PAIRS ONLY",
                                             fontSize = 7.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextSecondary,
@@ -1748,7 +1920,7 @@ fun ZordCommandDeck(
                                     border = BorderStroke(1.dp, RangerCrimson),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 34.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("zord_fusion_separate_button"),
                                 ) {
                                     Box(
@@ -1772,7 +1944,7 @@ fun ZordCommandDeck(
                                     border = BorderStroke(1.dp, if (canFuse) DragonEmerald else BorderSteel),
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 34.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("zord_fusion_combine_button"),
                                 ) {
                                     Box(
@@ -2897,6 +3069,17 @@ private sealed interface InspectedMoveInfo {
         val accentColor: Color,
         val classification: ZordMoveClassification? = null,
     ) : InspectedMoveInfo
+
+    data class RangerCombo(
+        val combo: ComboAttackDef,
+        val comboUseCount: Int,
+        val accentColor: Color,
+    ) : InspectedMoveInfo
+
+    data class MultiZordCombo(
+        val combo: MultiZordComboDef,
+        val accentColor: Color,
+    ) : InspectedMoveInfo
 }
 
 @Composable
@@ -2911,6 +3094,8 @@ private fun CombatMoveInspectDialog(
         is InspectedMoveInfo.LegacySkill -> info.accentColor
         is InspectedMoveInfo.ZordMove -> info.accentColor
         is InspectedMoveInfo.ReworkedZordMove -> info.accentColor
+        is InspectedMoveInfo.RangerCombo -> info.accentColor
+        is InspectedMoveInfo.MultiZordCombo -> info.accentColor
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -3455,6 +3640,156 @@ private fun CombatMoveInspectDialog(
                             color = TextPrimary,
                         )
                     }
+
+                    is InspectedMoveInfo.RangerCombo -> {
+                        val combo = info.combo
+                        val decayPct = when (info.comboUseCount) {
+                            0 -> 100
+                            1 -> 90
+                            else -> 80
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RetroAbilityIconBadge(
+                                abilityName = combo.name,
+                                enabled = true,
+                                accentOverride = accent,
+                                badgeSize = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = combo.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                )
+                                Text(
+                                    text = "TEAM COMBO • ${combo.comboTier?.badgeLabel ?: "PARTNERSHIP"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("move_inspect_close_button"),
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close move info", tint = TextSecondary)
+                            }
+                        }
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        InspectStatRow(
+                            label = "Activation Cost",
+                            value = "100% Combo Gauge (+Ult Energy)",
+                            valueColor = MorphinGold,
+                        )
+                        InspectStatRow(
+                            label = "Power Scaling",
+                            value = "${(combo.multiplier * decayPct).roundToInt()}% ATK (${combo.hitCount}x Hits)",
+                            valueColor = CyberCyan,
+                        )
+                        InspectStatRow(
+                            label = "Target Range",
+                            value = combo.range.label,
+                        )
+                        if (combo.healTeamPercent > 0f || combo.grantShield) {
+                            val supportSummary = buildList {
+                                if (combo.healTeamPercent > 0f) add("Heal +${(combo.healTeamPercent * 100).roundToInt()}%")
+                                if (combo.grantShield) add("Squad Shield (2T)")
+                            }.joinToString(" • ")
+                            InspectStatRow(label = "Squad Support", value = supportSummary, valueColor = DragonEmerald)
+                        }
+                        combo.statusEffect?.let { status ->
+                            InspectStatRow(
+                                label = "Status Applied",
+                                value = "${status.label} (${combo.statusDuration}T)",
+                                valueColor = MorphinGold,
+                            )
+                        }
+                        Text(
+                            text = combo.effectSummary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CyberCyan,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = combo.visualDescription,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                        )
+                    }
+
+                    is InspectedMoveInfo.MultiZordCombo -> {
+                        val combo = info.combo
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            RetroAbilityIconBadge(
+                                abilityName = combo.name,
+                                enabled = true,
+                                accentOverride = accent,
+                                badgeSize = 36.dp,
+                                iconSize = 18.dp,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = combo.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MorphinGold,
+                                )
+                                Text(
+                                    text = combo.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("move_inspect_close_button"),
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = "Close move info", tint = TextSecondary)
+                            }
+                        }
+                        HorizontalDivider(color = BorderSteel.copy(alpha = 0.6f))
+                        InspectStatRow(
+                            label = "Reactor Cost",
+                            value = "25 EN (All Living Giant Foes)",
+                            valueColor = MorphinGold,
+                        )
+                        InspectStatRow(
+                            label = "Power Scaling",
+                            value = "${String.format(Locale.US, "%.2f", combo.multiplier)}x Zord Special (+Stagger)",
+                            valueColor = CyberCyan,
+                        )
+                        InspectStatRow(
+                            label = "Squad Support",
+                            value = "Heal +${(combo.healSquadPct * 100).roundToInt()}% • Shield +${(combo.shieldSquadPct * 100).roundToInt()}%",
+                            valueColor = DragonEmerald,
+                        )
+                        val effects = buildList {
+                            if (combo.breaksGuard) add("Armor Break (2T)")
+                            if (combo.inflictsBurn) add("Burn (2T)")
+                            add("+34 Stagger Meter")
+                        }.joinToString(" • ")
+                        InspectStatRow(label = "Tactical Effects", value = effects, valueColor = MorphinGold)
+                        Text(
+                            text = combo.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                        )
+                    }
                 }
 
                 Button(
@@ -3469,6 +3804,251 @@ private fun CombatMoveInspectDialog(
                     Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("CLOSE MOVE INFO", fontWeight = FontWeight.ExtraBold, color = ObsidianVoid)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RangerComboSelectionPanelList(
+    combos: List<ComboAttackDef>,
+    onExecuteCombo: (ComboAttackDef) -> Unit,
+    onInspectCombo: (ComboAttackDef) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.88f),
+        border = BorderStroke(1.5.dp, MorphinGold),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("combo_selection_panel_list"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "USABLE COMBOS (${combos.size}) • TAP TO ACTIVATE • HOLD FOR INFO",
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MorphinGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .testTag("combo_selection_close_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close combo selector",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            combos.forEach { combo ->
+                val tierLabel = combo.comboTier?.shortLabel ?: "PAIR"
+                Surface(
+                    color = SteelElevated,
+                    border = BorderStroke(1.2.dp, combo.primaryColor),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .semantics { role = Role.Button }
+                        .combinedClickable(
+                            onClickLabel = "Execute ${combo.name}",
+                            onLongClickLabel = "Inspect ${combo.name}",
+                            onClick = { onExecuteCombo(combo) },
+                            onLongClick = { onInspectCombo(combo) },
+                        )
+                        .testTag("combo_option_${combo.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RetroAbilityIconBadge(
+                            abilityName = combo.name,
+                            enabled = true,
+                            accentOverride = combo.primaryColor,
+                            badgeSize = 30.dp,
+                            iconSize = 16.dp,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = combo.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = combo.effectSummary,
+                                fontSize = 8.5.sp,
+                                color = CyberCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            color = combo.primaryColor.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, combo.primaryColor),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = "$tierLabel • ${(combo.multiplier * 100).roundToInt()}%",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ZordComboSelectionPanelList(
+    combos: List<MultiZordComboDef>,
+    onExecuteCombo: (MultiZordComboDef) -> Unit,
+    onInspectCombo: (MultiZordComboDef) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.90f),
+        border = BorderStroke(1.5.dp, MorphinGold),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("zord_combo_selection_panel_list"),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "USABLE ZORD COMBOS (${combos.size}) • TAP TO ACTIVATE • HOLD FOR INFO",
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MorphinGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .testTag("zord_combo_selection_close_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close Zord combo selector",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            combos.forEach { combo ->
+                Surface(
+                    color = SteelElevated,
+                    border = BorderStroke(1.2.dp, combo.primaryColor),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .semantics { role = Role.Button }
+                        .combinedClickable(
+                            onClickLabel = "Execute ${combo.name}",
+                            onLongClickLabel = "Inspect ${combo.name}",
+                            onClick = { onExecuteCombo(combo) },
+                            onLongClick = { onInspectCombo(combo) },
+                        )
+                        .testTag("zord_combo_option_${combo.id}"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RetroAbilityIconBadge(
+                            abilityName = combo.name,
+                            enabled = true,
+                            accentOverride = combo.primaryColor,
+                            badgeSize = 30.dp,
+                            iconSize = 16.dp,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = combo.name,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = combo.subtitle,
+                                fontSize = 8.5.sp,
+                                color = CyberCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Surface(
+                            color = combo.primaryColor.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, combo.primaryColor),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = "${String.format(Locale.US, "%.2f", combo.multiplier)}x • 25 EN",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

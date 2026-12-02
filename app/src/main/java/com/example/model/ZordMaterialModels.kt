@@ -168,18 +168,19 @@ object ZordMaterialCatalog {
         val finalSpd = computed.spd + infSpd
         val finalPower = (finalHp * 0.12f + finalAtk * 1.25f + finalDef * 1.0f + finalSpd * 0.8f).roundToInt()
 
-        val baseSpd = ZordSynergyCatalog.baseSpeed(def.id)
+        val baseNine = ZordNineStatCatalog.baseStatsFor(def.id)
+        val baseSpd = baseNine.speed
         val baseChargePerTurn = def.physicalStrike.chargeGain
         val zordPassives = ZordMasteryCatalog.evaluatePassives(def.id, owned)
         val rankChargeBonus = ((owned?.level ?: 1L).toInt() / 25) * 2
         val currentChargePerTurn = baseChargePerTurn + passive.bonusChargePerTurn + zordPassives.chargePerTurn + rankChargeBonus
-        val basePower = (def.baseHp * 0.12f + def.baseAtk * 1.25f + def.baseDef * 1.0f + baseSpd * 0.8f).roundToInt()
+        val basePower = (baseNine.hp * 0.12f + baseNine.attack * 1.25f + baseNine.defense * 1.0f + baseSpd * 0.8f).roundToInt()
 
         val metrics = listOf(
             ZordDetailedStatMetric(
                 key = "hp",
                 label = "Hull HP",
-                baseValue = def.baseHp,
+                baseValue = baseNine.hp,
                 currentValue = finalHp,
                 combatExplanation = "Absorbs Kaiju and Titan boss attacks during Zord Combat Phases.",
                 accentColor = DragonEmerald,
@@ -187,7 +188,7 @@ object ZordMaterialCatalog {
             ZordDetailedStatMetric(
                 key = "atk",
                 label = "Strike ATK",
-                baseValue = def.baseAtk,
+                baseValue = baseNine.attack,
                 currentValue = finalAtk,
                 combatExplanation = "Scales Physical Strike, Beam Cannon, and Megazord Finisher multipliers.",
                 accentColor = RangerCrimson,
@@ -195,7 +196,7 @@ object ZordMaterialCatalog {
             ZordDetailedStatMetric(
                 key = "def",
                 label = "Armor DEF",
-                baseValue = def.baseDef,
+                baseValue = baseNine.defense,
                 currentValue = finalDef,
                 combatExplanation = "Reduces incoming Kaiju damage after guard and elemental mitigation.",
                 accentColor = RangerBlue,

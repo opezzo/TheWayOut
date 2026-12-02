@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1273,7 +1274,7 @@ internal fun ZordCombinationsAndSquadronDialog(
         // 3-Slot Multi-Zord Squadron Loadout Card
         val activeSquadronIds = remember(data.profile.multiZordIds, data.profile.activeZordId) {
             data.profile.multiZordIds
-                .filter { GameCatalog.getZord(it) != null }
+                .filter { GameCatalog.getZord(it) != null || ZordCombinationCatalog.getCombination(it) != null }
                 .distinct()
                 .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
                 .ifEmpty { listOf(data.profile.activeZordId) }
@@ -1374,17 +1375,21 @@ internal fun ZordCombinationsAndSquadronDialog(
                     for (slotIdx in 0 until ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS) {
                         val slotZordId = activeSquadronIds.getOrNull(slotIdx)
                         val slotDef = slotZordId?.let { GameCatalog.getZord(it) }
+                        val slotCombo = slotZordId?.let { ZordCombinationCatalog.getCombination(it) }
+                        val slotName = slotDef?.name ?: slotCombo?.name ?: "Empty Slot"
+                        val slotColor = slotDef?.color ?: slotCombo?.primaryColor
                         val fusionEligible = slotZordId != null && ZordFusionCatalog.isEligibleForFusion(slotZordId)
                         Surface(
                             onClick = {
-                                if (slotDef != null) {
-                                    onSelectZordId(slotDef.id)
+                                when {
+                                    slotDef != null -> onSelectZordId(slotDef.id)
+                                    slotCombo != null -> slotCombo.requiredZordIds.firstOrNull()?.let(onSelectZordId)
                                 }
                             },
                             color = CommandDeck,
                             border = BorderStroke(
                                 1.dp,
-                                if (slotDef != null) slotDef.color.copy(alpha = 0.85f) else BorderSteel,
+                                slotColor?.copy(alpha = 0.85f) ?: BorderSteel,
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
@@ -1403,21 +1408,26 @@ internal fun ZordCombinationsAndSquadronDialog(
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                                 Text(
-                                    text = slotDef?.name ?: "Empty Slot",
+                                    text = slotName,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (slotDef != null) TextPrimary else TextSecondary,
+                                    color = if (slotColor != null) TextPrimary else TextSecondary,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = when {
-                                        slotDef == null -> "Tap Zord to assign"
+                                        slotColor == null -> "Tap Zord to assign"
+                                        slotCombo != null -> "Combined Form"
                                         fusionEligible -> "Fusion Ready"
                                         else -> "5-Comp Megazord"
                                     },
                                     fontSize = 7.5.sp,
-                                    color = if (fusionEligible) DragonEmerald else CyberCyan,
+                                    color = when {
+                                        slotCombo != null -> MorphinGold
+                                        fusionEligible -> DragonEmerald
+                                        else -> CyberCyan
+                                    },
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                 )
@@ -1464,7 +1474,8 @@ internal fun ZordCombinationsAndSquadronDialog(
 
         ZordCombinationCatalog.allCombinations.forEach { combo ->
             val eligible = ZordCombinationCatalog.isCombinationEligible(combo, data.zords)
-            val engaged = data.profile.activeCombinedZordId == combo.id
+            val engaged = data.profile.activeCombinedZordId == combo.id || data.profile.activeZordId == combo.id
+            val inSquadron = combo.id in activeSquadronIds
             val (_, combinedStats) = ZordCombinationCatalog.buildCombinedStats(combo, data.zords, data.profile.squadIds)
             Card(
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
@@ -1560,6 +1571,33 @@ internal fun ZordCombinationsAndSquadronDialog(
                             },
                             fontWeight = FontWeight.ExtraBold,
                         )
+                    }
+                    if (eligible || inSquadron) {
+                        OutlinedButton(
+                            onClick = {
+                                val nextLoadout = if (inSquadron) {
+                                    (activeSquadronIds - combo.id).ifEmpty {
+                                        listOf(data.zords.firstOrNull { it.unlocked }?.zordId ?: "zord_dino_megazord")
+                                    }
+                                } else if (activeSquadronIds.size < ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS) {
+                                    activeSquadronIds + combo.id
+                                } else {
+                                    activeSquadronIds.dropLast(1) + combo.id
+                                }
+                                onUpdateMultiZordLoadout(nextLoadout)
+                            },
+                            border = BorderStroke(1.2.dp, if (inSquadron) RangerCrimson else CyberCyan),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("toggle_multi_zord_combination_${combo.id}"),
+                        ) {
+                            Text(
+                                text = if (inSquadron) "REMOVE FROM MULTI-ZORD SQUADRON" else "ASSIGN DIRECTLY TO MULTI-ZORD SQUADRON",
+                                color = if (inSquadron) RangerCrimson else CyberCyan,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
                     }
                 }
             }

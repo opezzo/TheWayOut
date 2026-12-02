@@ -533,4 +533,32 @@ interface GameDataRepository {
     suspend fun recordGridDungeonBossClear(profile: PlayerProfile, bossId: String, isFirstWeeklyClear: Boolean, rewards: com.example.model.GridDungeonRewardBundle): Result<Unit>
     suspend fun equipMachineWeapon(profile: PlayerProfile, rangerId: String, weaponId: String): Result<String>
     suspend fun selectMachineWeaponPassive(profile: PlayerProfile, rangerId: String, weaponId: String, passiveId: String): Result<String>
+
+    // --- Global Update: Secure Tower Milestone Claim, Challenge Mode Perks/Clears & Endless Arena Finalization ---
+    suspend fun claimTowerMilestone(
+        profile: PlayerProfile,
+        towerId: BattleTowerId,
+        floor: Int,
+    ): Result<String>
+
+    suspend fun selectChallengeWeaponPerks(
+        profile: PlayerProfile,
+        weaponId: String,
+        perkIds: List<String>,
+    ): Result<String>
+
+    suspend fun recordGridDungeonChallengeClear(
+        profile: PlayerProfile,
+        dungeonId: String,
+        bossId: String,
+        selectedModifierIds: List<String>,
+        rewards: com.example.model.GridDungeonRewardBundle,
+        droppedChallengeWeaponId: String? = null,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+
+    suspend fun recordEndlessArenaRunFinalization(
+        profile: PlayerProfile,
+        rewards: com.example.model.EndlessArenaFinalRewards,
+    ): Result<String>
 }

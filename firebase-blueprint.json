@@ -95,6 +95,8 @@
         "weaponRank": { "type": "integer" },
         "moveRanks": { "type": "object" },
         "equippedWeaponEnhancements": { "type": "array" },
+        "equippedAlternateWeaponId": { "type": "string" },
+        "selectedMachinePassiveId": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.DungeonBoundItemCatalog
 import com.example.model.DungeonBoundItemDef
 import com.example.model.GridDungeonCatalog
+import com.example.model.GridDungeonChallengeCatalog
 import com.example.model.GridDungeonDef
 import com.example.model.GridDungeonRewardBundle
 import com.example.model.GridDungeonShopCatalog
@@ -66,6 +67,8 @@ import com.example.model.MachineWeaponCatalog
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
+import com.example.model.SpecialOpsWeaponCatalog
+import com.example.ui.hd2d.Hd2dSignatureWeaponSprite
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -142,6 +145,7 @@ fun GridDungeonWeaponsItemsDialog(
     temporaryRunItemIds: List<String>,
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
+    onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -167,6 +171,7 @@ fun GridDungeonWeaponsItemsDialog(
                     temporaryRunItemIds = temporaryRunItemIds,
                     onEquipWeapon = onEquipWeapon,
                     onSelectPassive = onSelectPassive,
+                    onSelectChallengeWeaponPerks = onSelectChallengeWeaponPerks,
                 )
             }
         },
@@ -468,6 +473,7 @@ fun DungeonInventoryPanel(
     temporaryRunItemIds: List<String>,
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
+    onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
 ) {
     val allCatalogItems = remember {
         listOf(
@@ -573,6 +579,8 @@ fun DungeonInventoryPanel(
         }
 
         MachineWeaponCatalog.allModifiedWeapons.forEach { weapon ->
+            val challengeDef = remember(weapon.id) { GridDungeonChallengeCatalog.challengeWeaponById(weapon.id) }
+            val specOpsDef = remember(weapon.id) { SpecialOpsWeaponCatalog.byId(weapon.id) }
             val isOwned = profile.unlockedMachineWeaponIds.contains(weapon.id)
             val ownedRanger = rangers.find { it.rangerId == weapon.rangerId && it.unlocked }
             val isEquipped = profile.equippedMachineWeapons[weapon.rangerId] == weapon.id ||
@@ -580,19 +588,30 @@ fun DungeonInventoryPanel(
             val selectedPassiveId = profile.selectedMachineWeaponPassives[weapon.id]
                 ?: ownedRanger?.selectedMachinePassiveId?.takeIf { it.isNotBlank() }
                 ?: weapon.passiveOption1.id
+            val activeChallengePerks = remember(profile.selectedChallengeWeaponPerks, weapon.id, challengeDef) {
+                if (challengeDef != null) {
+                    val saved = profile.selectedChallengeWeaponPerks[weapon.id].orEmpty()
+                    if (saved.isNotEmpty()) saved else challengeDef.selectablePerks.take(3).map { it.id }
+                } else emptyList()
+            }
+            val cardAccent = challengeDef?.auraPrimaryColor ?: specOpsDef?.accentColor ?: weapon.primaryColor
 
             Card(
                 shape = RoundedCornerShape(8.dp),
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
                 border = BorderStroke(
-                    1.dp,
-                    when {
+                    width = if (challengeDef != null || specOpsDef?.isSoloArenaExclusive == true) 1.6.dp else 1.dp,
+                    color = when {
                         isEquipped -> SuccessGreen
+                        challengeDef != null -> challengeDef.auraPrimaryColor
+                        specOpsDef?.isSoloArenaExclusive == true -> MorphinGold
                         isOwned -> MorphinGold
                         else -> BorderSteel
                     },
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("arsenal_weapon_card_${weapon.id}"),
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -600,16 +619,26 @@ fun DungeonInventoryPanel(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Image(
-                            painter = painterResource(id = weapon.spriteResId),
-                            contentDescription = weapon.name,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(ObsidianVoid, RoundedCornerShape(6.dp))
-                                .border(1.dp, weapon.primaryColor.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                                .padding(4.dp),
-                        )
+                        if (challengeDef != null || specOpsDef != null) {
+                            Hd2dSignatureWeaponSprite(
+                                rangerId = weapon.rangerId,
+                                size = 50.dp,
+                                showArcadeFrame = true,
+                                accentOverride = cardAccent,
+                                alternateWeaponId = weapon.id,
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(id = weapon.spriteResId),
+                                contentDescription = weapon.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(ObsidianVoid, RoundedCornerShape(6.dp))
+                                    .border(1.dp, weapon.primaryColor.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                                    .padding(4.dp),
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = weapon.name,
@@ -620,7 +649,7 @@ fun DungeonInventoryPanel(
                             Text(
                                 text = weapon.subtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = weapon.primaryColor,
+                                color = cardAccent,
                             )
                             Text(
                                 text = "ATK +${weapon.baseAtkBonus} • HP +${weapon.baseHpBonus} • DEF +${weapon.baseDefBonus} • SPD +${weapon.baseSpdBonus}",
@@ -677,6 +706,43 @@ fun DungeonInventoryPanel(
                         fontSize = 10.sp,
                     )
 
+                    if (challengeDef != null) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = challengeDef.auraPrimaryColor.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, challengeDef.auraPrimaryColor),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "MACHINE MOON BASE PASSIVE (ALWAYS ON IN MMB ONLY): ${challengeDef.machineMoonBasePassive.name}",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = challengeDef.auraPrimaryColor,
+                                )
+                                Text(
+                                    text = challengeDef.machineMoonBasePassive.description,
+                                    fontSize = 9.5.sp,
+                                    color = TextPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    if (specOpsDef != null) {
+                        val badgeText = if (specOpsDef.isSoloArenaExclusive) {
+                            "SOLO SPEC OPS ARENA EXCLUSIVE • AUTO-TRANSFORMS WHITE TIGER MEGAZORD INTO BLACK TIGER MEGAZORD • NO MMB PASSIVE"
+                        } else {
+                            "SPECIAL OPS BLACK-OPS EDITION • MASTER MISSION / ENDLESS ARENA DROP • NO MMB PASSIVE"
+                        }
+                        Text(
+                            text = badgeText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (specOpsDef.isSoloArenaExclusive) MorphinGold else CyberCyan,
+                        )
+                    }
+
                     if (isOwned) {
                         Button(
                             onClick = { onEquipWeapon(weapon.rangerId, weapon.id) },
@@ -692,58 +758,120 @@ fun DungeonInventoryPanel(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = if (isEquipped) "EQUIPPED ON RANGER" else "EQUIP MACHINE WEAPON",
+                                text = when {
+                                    isEquipped -> "EQUIPPED ON RANGER"
+                                    challengeDef != null -> "EQUIP CHALLENGE WEAPON"
+                                    specOpsDef != null -> "EQUIP BLACK-OPS WEAPON"
+                                    else -> "EQUIP MACHINE WEAPON"
+                                },
                                 color = if (isEquipped) SuccessGreen else ObsidianVoid,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
                             )
                         }
 
-                        weapon.passiveOptions.forEach { passive ->
-                            val isActivePassive = selectedPassiveId == passive.id
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (isActivePassive) CyberCyan.copy(alpha = 0.16f) else ObsidianVoid,
-                                border = BorderStroke(1.dp, if (isActivePassive) CyberCyan else BorderSteel),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSelectPassive(weapon.rangerId, weapon.id, passive.id) }
-                                    .testTag("btn_passive_${passive.id}"),
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = "P${passive.optionSlot}: ${passive.name}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isActivePassive) CyberCyan else TextPrimary,
-                                        )
-                                        if (isActivePassive) {
+                        if (challengeDef != null) {
+                            Text(
+                                text = "SELECTABLE CHALLENGE PERKS (${activeChallengePerks.size}/3 ACTIVE):",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = challengeDef.auraPrimaryColor,
+                            )
+                            challengeDef.selectablePerks.forEach { perk ->
+                                val active = perk.id in activeChallengePerks
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (active) challengeDef.auraPrimaryColor.copy(alpha = 0.16f) else ObsidianVoid,
+                                    border = BorderStroke(1.dp, if (active) challengeDef.auraPrimaryColor else BorderSteel),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val updated = if (active) {
+                                                (activeChallengePerks - perk.id).ifEmpty { listOf(perk.id) }
+                                            } else if (activeChallengePerks.size < 3) {
+                                                activeChallengePerks + perk.id
+                                            } else {
+                                                activeChallengePerks.drop(1) + perk.id
+                                            }
+                                            onSelectChallengeWeaponPerks(weapon.id, updated)
+                                        }
+                                        .testTag("btn_challenge_perk_${perk.id}"),
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
                                             Text(
-                                                text = "ACTIVE",
+                                                text = "SLOT ${perk.slotIndex}: ${perk.name}",
                                                 style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (active) challengeDef.auraPrimaryColor else TextPrimary,
+                                            )
+                                            Text(
+                                                text = if (active) "ACTIVE" else "TAP TO EQUIP",
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = SuccessGreen,
+                                                color = if (active) SuccessGreen else TextSecondary,
                                             )
                                         }
+                                        Text(
+                                            text = perk.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.sp,
+                                            color = TextSecondary,
+                                        )
                                     }
-                                    Text(
-                                        text = passive.baseDescription,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 10.sp,
-                                        color = TextSecondary,
-                                    )
-                                    Text(
-                                        text = passive.moonBaseBonusDescription,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 9.sp,
-                                        color = MorphinGold,
-                                    )
+                                }
+                            }
+                        } else if (specOpsDef == null) {
+                            weapon.passiveOptions.forEach { passive ->
+                                val isActivePassive = selectedPassiveId == passive.id
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isActivePassive) CyberCyan.copy(alpha = 0.16f) else ObsidianVoid,
+                                    border = BorderStroke(1.dp, if (isActivePassive) CyberCyan else BorderSteel),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelectPassive(weapon.rangerId, weapon.id, passive.id) }
+                                        .testTag("btn_passive_${passive.id}"),
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "P${passive.optionSlot}: ${passive.name}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isActivePassive) CyberCyan else TextPrimary,
+                                            )
+                                            if (isActivePassive) {
+                                                Text(
+                                                    text = "ACTIVE",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = SuccessGreen,
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = passive.baseDescription,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 10.sp,
+                                            color = TextSecondary,
+                                        )
+                                        Text(
+                                            text = passive.moonBaseBonusDescription,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            color = MorphinGold,
+                                        )
+                                    }
                                 }
                             }
                         }

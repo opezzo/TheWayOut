@@ -804,6 +804,12 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.SPEED,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
+        "zord_white_tiger_megazord" to ArchetypeProfile(
+            primary = CombatArchetype.VANGUARD,
+            secondary = CombatArchetype.INFILTRATOR,
+            primaryPositive = CombatStatType.ATTACK,
+            secondaryPositive = CombatStatType.SPEED,
+        ),
         "zord_turbo_red_lightning" to ArchetypeProfile(CombatArchetype.INFILTRATOR),
         "zord_turbo_mountain_blaster" to ArchetypeProfile(CombatArchetype.VANGUARD),
         "zord_turbo_desert_thunder" to ArchetypeProfile(

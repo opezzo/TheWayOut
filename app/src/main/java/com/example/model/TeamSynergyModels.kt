@@ -1823,6 +1823,7 @@ object ZordSynergyCatalog {
         "zord_solaris_titan" to listOf("mystic_gold", "mystic_red", "mystic_green", "mystic_blue"),
         "zord_shogun_megazord" to listOf("alien_white", "alien_red", "alien_blue", "alien_yellow", "alien_black", "mmpr_ninjor"),
         "zord_white_falcon" to listOf("mmpr_white", "mmpr_ninjor", "mmpr_pink"),
+        "zord_white_tiger_megazord" to listOf("mmpr_white", "mmpr_red"),
         "zord_turbo_red_lightning" to listOf("turbo_red"),
         "zord_turbo_mountain_blaster" to listOf("turbo_blue"),
         "zord_turbo_desert_thunder" to listOf("turbo_green"),
@@ -1855,6 +1856,7 @@ object ZordSynergyCatalog {
         "zord_condor_galactazord" -> 112
         "zord_stratoforce_megazord" -> 110
         "zord_white_falcon" -> 104
+        "zord_white_tiger_megazord" -> 98
         "zord_samurai_star" -> 104
         "zord_turbo_wind_chaser" -> 102
         "zord_turbo_red_lightning" -> 100

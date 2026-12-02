@@ -101,6 +101,7 @@ fun CombatScreen(
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
     onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
+    onLaunchEndlessArena: (com.example.model.EndlessArenaKind) -> Unit = {},
     onClaimSpecialOpsChallenge: (String) -> Unit = {},
     onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
     combatHubSession: CombatHubUiTempState? = null,
@@ -121,6 +122,7 @@ fun CombatScreen(
         onClaimDailyBonusCrate = onClaimDailyBonusCrate,
         onClaimAllDailyRewards = onClaimAllDailyRewards,
         onLaunchSpecialOps = onLaunchSpecialOps,
+        onLaunchEndlessArena = onLaunchEndlessArena,
         onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
         onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
         combatHubSession = combatHubSession,
@@ -152,6 +154,7 @@ fun ActiveCombatScreen(
         }
     },
     onUnleashCombo: () -> Unit,
+    onUnleashComboById: (String) -> Unit = { onUnleashCombo() },
     onWeaponAbility: () -> Unit = {},
     onRangerUltimate: () -> Unit = {},
     onCallZordStrike: () -> Unit,
@@ -169,10 +172,13 @@ fun ActiveCombatScreen(
     onTriggerZordFusion: () -> Unit = {},
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
+    onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
     onDismissWeaknessNotification: (Long) -> Unit = {},
     onToggleAuto: () -> Unit,
     onTurnTimeout: () -> Unit,
     onExitBattle: () -> Unit,
+    onSelectEndlessArenaPerk: (String) -> Unit = {},
+    onRetreatEndlessArena: () -> Unit = {},
     onOpenDungeonMap: (() -> Unit)? = null,
     onNextTowerFloor: (() -> Unit)? = null,
     isAdvancingTowerFloor: Boolean = false,
@@ -180,19 +186,28 @@ fun ActiveCombatScreen(
     turnDurationSeconds: Int = CombatViewModel.DEFAULT_TURN_TIMER_SECONDS,
     screenShakeEnabled: Boolean = true,
 ) {
-    BackHandler { onExitBattle() }
+    BackHandler {
+        if (state.endlessArenaKind != null && state.result == null) {
+            onRetreatEndlessArena()
+        } else {
+            onExitBattle()
+        }
+    }
 
     val isGridDungeon = state.mode == BattleMode.GRID_DUNGEON
+    val isAwaitingPerkChoice = state.endlessPendingPerkChoices.isNotEmpty()
     val totalTurnMs = remember(turnDurationSeconds) { turnDurationSeconds.coerceAtLeast(3) * 1000L }
     var remainingTurnMs by remember { mutableLongStateOf(totalTurnMs) }
     var isMoveInfoOpen by remember { mutableStateOf(false) }
     var isIntelMenuOpen by remember { mutableStateOf(false) }
+    var isComboMenuOpen by remember { mutableStateOf(false) }
     var isMoveTrayCollapsed by remember(state.mode) { mutableStateOf(false) }
-    val isInfoOrIntelOpen = isMoveInfoOpen || isIntelMenuOpen
+    val isInfoOrIntelOpen = isMoveInfoOpen || isIntelMenuOpen || isComboMenuOpen || isAwaitingPerkChoice
 
     LaunchedEffect(state.turnNumber, state.activeAllyIndex, state.inZordPhase, state.isPlayerTurn) {
         remainingTurnMs = totalTurnMs
         isMoveInfoOpen = false
+        isComboMenuOpen = false
     }
 
     val isTimerTicking = state.isPlayerTurn &&
@@ -348,14 +363,20 @@ fun ActiveCombatScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 IconButton(
-                    onClick = onExitBattle,
+                    onClick = {
+                        if (state.endlessArenaKind != null && state.result == null) {
+                            onRetreatEndlessArena()
+                        } else {
+                            onExitBattle()
+                        }
+                    },
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("battle_exit_button"),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Retreat from battle",
+                        contentDescription = if (state.endlessArenaKind != null) "Extract and finalize run" else "Retreat from battle",
                         tint = TextPrimary,
                     )
                 }
@@ -479,6 +500,92 @@ fun ActiveCombatScreen(
                 phaseColor = phaseColor,
                 turnQueue = turnQueue,
             )
+
+            // 2B. Active Mode Telemetry Strip (Endless Arena Wave/Perks, Master Debuff, Challenge Mods, Black Tiger Megazord)
+            val hasTelemetryStrip = state.endlessArenaKind != null ||
+                state.activeMasterDebuffName.isNotBlank() ||
+                state.isGridDungeonChallengeMode ||
+                state.isBlackTigerMegazordActive
+            if (hasTelemetryStrip) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("battle_mode_telemetry_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (state.endlessArenaKind != null) {
+                        Surface(
+                            color = RangerCrimson.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "WAVE ${state.endlessWaveNumber} • CLEARED ${state.endlessWavesCleared} • PERKS ${state.endlessActivePerkIds.size} • DROPS ${state.endlessEarnedWeaponIds.size}",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (state.activeMasterDebuffName.isNotBlank()) {
+                        Surface(
+                            color = RangerCrimson.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, RangerCrimson),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "MASTER DEBUFF: ${state.activeMasterDebuffName.uppercase()}",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = RangerCrimson,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (state.isGridDungeonChallengeMode) {
+                        Surface(
+                            color = RangerCrimson.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "CHALLENGE MODE (15,000+ PR) • ${state.challengeModifierIds.size}/3 MODS",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (state.isBlackTigerMegazordActive) {
+                        Surface(
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = "BLACK TIGER MEGAZORD",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
 
             // 3. Expansive Animated Battlefield Stage with Kinematic Screen Shake & Impact Zoom
             Box(
@@ -642,10 +749,12 @@ fun ActiveCombatScreen(
                     onActivateZordArenaObject = onActivateZordArenaObject,
                     onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
+                    onComboMenuOpenChanged = { isComboMenuOpen = it },
                     onSelectActiveZordAlly = onSelectActiveZordAlly,
                     onTriggerZordFusion = onTriggerZordFusion,
                     onSeparateFusedZord = onSeparateFusedZord,
                     onPerformMultiZordCombo = onPerformMultiZordCombo,
+                    onPerformMultiZordComboById = onPerformMultiZordComboById,
                     isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
                     onToggleMoveTrayCollapsed = if (isGridDungeon) {
                         { isMoveTrayCollapsed = !isMoveTrayCollapsed }
@@ -659,10 +768,12 @@ fun ActiveCombatScreen(
                     onWeaponAbility = onWeaponAbility,
                     onRangerUltimate = onRangerUltimate,
                     onUnleashCombo = onUnleashCombo,
+                    onUnleashComboById = onUnleashComboById,
                     onCallZordStrike = onCallZordStrike,
                     onTriggerModeChange = onTriggerModeChange,
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onIntelMenuOpenChanged = { isIntelMenuOpen = it },
+                    onComboMenuOpenChanged = { isComboMenuOpen = it },
                     isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
                     onToggleMoveTrayCollapsed = if (isGridDungeon) {
                         { isMoveTrayCollapsed = !isMoveTrayCollapsed }
@@ -676,6 +787,72 @@ fun ActiveCombatScreen(
                 cinematic = cinematic,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+
+        if (state.endlessPendingPerkChoices.isNotEmpty() && state.result == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ObsidianVoid.copy(alpha = 0.86f))
+                    .padding(18.dp)
+                    .testTag("endless_arena_perk_modal"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    color = SteelSurface,
+                    border = BorderStroke(2.dp, MorphinGold),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = "WAVE ${state.endlessWavesCleared} MILESTONE • CHOOSE 1 ROGUELITE PERK",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                        Text(
+                            text = "Select one permanent upgrade for this continuous ${state.endlessArenaKind?.title ?: "Arena"} run. Next wave teleports in immediately.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                        state.endlessPendingPerkChoices.forEach { perk ->
+                            Surface(
+                                onClick = { onSelectEndlessArenaPerk(perk.id) },
+                                color = ObsidianVoid,
+                                border = BorderStroke(1.4.dp, perk.accentColor),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 60.dp)
+                                    .testTag("endless_perk_choice_${perk.id}"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Text(
+                                        text = perk.name.uppercase(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = perk.accentColor,
+                                    )
+                                    Text(
+                                        text = perk.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         state.result?.let { summary ->

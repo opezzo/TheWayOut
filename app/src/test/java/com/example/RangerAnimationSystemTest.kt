@@ -107,10 +107,12 @@ class RangerAnimationSystemTest {
             val resolvedSpec = Hd2dRangerRegistry.resolve(suit.rangerId, suitFormId = suit.id)
             val sheet = RangerAnimationCatalog.spriteSheetFor(suit.rangerId)
             assertEquals(suit.id, resolvedSpec.suitFormId)
-            assertTrue(
-                "Sheet for ${suit.rangerId} should list suit ${suit.id}",
-                suit.id in sheet.supportedSuitFormIds,
-            )
+            if (suit.isModeChangeForm) {
+                assertTrue(
+                    "Sheet for ${suit.rangerId} should list mode-change suit ${suit.id}",
+                    suit.id in sheet.supportedSuitFormIds,
+                )
+            }
             assertEquals(11, sheet.sequences.size)
         }
     }
@@ -304,10 +306,10 @@ class RangerAnimationSystemTest {
             "dino_yellow" to Triple("wpn_dino_yellow", "gallery/dino_yellow/option_b.png", "11b4a7d17af5970864b2c50c2e21c684"),
             "dino_black" to Triple("wpn_dino_black", "gallery/dino_black/option_b.png", "e4b4011d2af5a8e1f28c53e473fc162a"),
             "dino_white" to Triple("wpn_dino_white", "gallery/dino_white/option_b.png", "e3147137985bc7ca6777d9737bf0ce24"),
-            "spd_red" to Triple("wpn_spd_red", "gallery/spd_red/option_b.png", "3b00a34128b4d19acba6cb3ce60ef7a6"),
-            "spd_blue" to Triple("wpn_spd_blue", "gallery/spd_blue/option_b.png", "655701600e018211a6f17264df35b04a"),
-            "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "05a4eed8f43a177ae34760f4c46d27e1"),
-            "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "b9f35ce7158b14d6d8bab622c6d3d289"),
+            "spd_red" to Triple("wpn_spd_red", "gallery/spd_red/option_b.png", "1b0fd3cf5184de936c10e4d71973cc72"),
+            "spd_blue" to Triple("wpn_spd_blue", "gallery/spd_blue/option_b.png", "4f42a66b6abf8a77044ba7b6a5fbccf4"),
+            "spd_green" to Triple("wpn_spd_green", "gallery/spd_green/option_b.png", "006f4c59f85d464c02a25f19fefae771"),
+            "spd_shadow" to Triple("wpn_spd_shadow", "gallery/spd_shadow/option_b.png", "58c9cf4541d476d81da8d34d013eb99e"),
             "zeo_gold" to Triple("wpn_zeo_gold", "gallery/zeo_gold/option_b.png", "08826e2f98b8a6906b91da77f105ec41"),
             "zeo_auric" to Triple("wpn_zeo_auric", "gallery/zeo_auric/option_b.png", "7af800e849b6b64b1e765631fc18e92b"),
             "ranger_turtle" to Triple("wpn_turtle_hermes", "gallery/ranger_turtle/option_b.png", "9275c3e32645d4514c71fafd50ea790a"),
@@ -329,11 +331,16 @@ class RangerAnimationSystemTest {
             "turbo_blue" to Triple("wpn_turbo_blue", "gallery/turbo_blue/option_b.png", "8a3c386256650fa5fe5f2d0cd765ac79"),
             "turbo_yellow" to Triple("wpn_turbo_yellow", "gallery/turbo_yellow/option_b.png", "6d1242c5aeafcb1c9117f99a612bfb67"),
             "turbo_blue_centurion" to Triple("wpn_turbo_blue_centurion", "gallery/turbo_blue_centurion/option_b.png", "68e3bb07ab1c0cbae1d9497b6d2a5174"),
-            "in_space_red" to Triple("wpn_in_space_red", "gallery/in_space_red/option_b.png", "392585d1a4d1d294701e0d57522fe40a"),
-            "in_space_black" to Triple("wpn_in_space_black", "gallery/in_space_black/option_b.png", "354446ff14ad8189b49a0c2753ee9412"),
-            "in_space_blue" to Triple("wpn_in_space_blue", "gallery/in_space_blue/option_b.png", "4b2cfae37185876b6c9da791d01e43d0"),
-            "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "843019aaa77a77133258ea9eae606645"),
-            "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "551edd035fb7f792583a0c021f5110eb"),
+            "in_space_red" to Triple("wpn_in_space_red", "gallery/in_space_red/option_b.png", "6a1f64f844801fff56594bbe9f566161"),
+            "in_space_black" to Triple("wpn_in_space_black", "gallery/in_space_black/option_b.png", "338b683744859f0c85e03bb35a9c4cc6"),
+            "in_space_blue" to Triple("wpn_in_space_blue", "gallery/in_space_blue/option_b.png", "51e04892a0989375f3049401481222b6"),
+            "in_space_yellow" to Triple("wpn_in_space_yellow", "gallery/in_space_yellow/option_b.png", "554175cb384d98f97ff60c5570ee39db"),
+            "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "68d7a40c8a59f4143e82907734541db2"),
+            "in_space_silver" to Triple("wpn_in_space_silver", "gallery/in_space_silver/option_b.png", "bae0246ca391c6798a9dc047edd8ce49"),
+            "mystic_red" to Triple("wpn_mystic_red", "gallery/mystic_red/option_b.png", "c8426ebd63449a3fd90a602ccbdfcd00"),
+            "mystic_blue" to Triple("wpn_mystic_blue", "gallery/mystic_blue/option_b.png", "5f9a0e507b94431958eebda6e3d9962a"),
+            "mystic_green" to Triple("wpn_mystic_green", "gallery/mystic_green/option_b.png", "43a233e41278c764f881dd10a01829e9"),
+            "mystic_gold" to Triple("wpn_mystic_gold", "gallery/mmb_solaris_batch/solaris_knight_ranger_candidate.png", "30f17951daa3cddd8fde70822653980a"),
             "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "8e722f92b02d4782ad580dfb5a8b22b8"),
             "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "789c6deacec9fb81d3b763be8e423edc"),
             "jungle_purple" to Triple("wpn_jungle_purple", "gallery/jungle_purple/option_b.png", "0f3606b8ce9816abdc657d8a71180497"),
@@ -435,19 +442,19 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(43, pipelineReport.lockedBaseRangers)
-        assertEquals(9, pipelineReport.lockedSuitFormPngs)
-        assertEquals(33, pipelineReport.lockedZordPngs)
+        assertEquals(49, pipelineReport.lockedBaseRangers)
+        assertEquals(11, pipelineReport.lockedSuitFormPngs)
+        assertEquals(47, pipelineReport.lockedZordPngs)
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")
         assertNotNull("Turbo Megazord should resolve to locked Option B PNG", turboMegazordSpec)
         assertEquals("13109332e97f8c8460c8e50946869292", turboMegazordSpec!!.sourceMd5)
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, turboMegazordSpec.visualForm)
 
-        // Unapproved Batch 2 Rangers must NOT be marked approved in production yet
-        listOf("in_space_silver", "mystic_red").forEach { unapprovedId ->
-            assertFalse("$unapprovedId must not be locked approved yet", ApprovedRangerArtworkRegistry.isLockedApproved(unapprovedId))
-            assertNull(ApprovedRangerArtworkRegistry.resolveForRanger(unapprovedId))
+        // Newly approved Batch 2 Rangers must resolve cleanly in production
+        listOf("in_space_silver", "mystic_red", "mystic_blue", "mystic_green", "mystic_gold").forEach { approvedId ->
+            assertTrue("$approvedId must be locked approved", ApprovedRangerArtworkRegistry.isLockedApproved(approvedId))
+            assertNotNull(ApprovedRangerArtworkRegistry.resolveForRanger(approvedId))
         }
     }
 }

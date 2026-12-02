@@ -3098,6 +3098,46 @@ object GameCatalog {
                 description = "Soars into the stratosphere and plummets as an incandescent White Light meteor.",
             ),
         ),
+        ZordDef(
+            id = "zord_white_tiger_megazord",
+            name = "White Tiger Megazord",
+            season = RangerSeason.MMPR,
+            color = Color(0xFFF4F6FA),
+            accentColor = MorphinGold,
+            role = "Saba-Linked Warrior Megazord",
+            baseHp = 3720,
+            baseAtk = 368,
+            baseDef = 186,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "White Tiger Saba Fang Slash",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.15f,
+                breaksGuard = true,
+                description = "Blazing feline melee strike that shatters Kaiju Guard (+28 Charge). Automatically shifts into Black Tiger Megazord when MMPR White equips Black Saba.",
+            ),
+            beamCannon = ZordSkill(
+                name = "White Tiger Thunderbolt Roar",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.92f,
+                inflictsBurn = true,
+                description = "Fires an incandescent golden-white chest roar beam scorching giant enemies.",
+            ),
+            finisher = ZordSkill(
+                name = "Phoenix-Tiger Saba Nova!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.45f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Channels White Light through the Tiger Chest Crest and cleaves foes with a colossal Saba Finisher!",
+            ),
+        ),
         // --- TURBO EXPEDITION ZORDS (5 Individual Turbo Zords + Turbo Megazord + Robo Racer) ---
         ZordDef(
             id = "zord_turbo_red_lightning",
@@ -4243,7 +4283,7 @@ object GameCatalog {
     fun computeRangerPower(def: RangerDef, owned: OwnedRanger?): Int {
         val stats = AdditiveStatPipeline.computeRangerStats(def.id, owned)
         val moveRanksTotal = owned?.moveRanks?.values?.sumOf { (it.toInt() - 1).coerceAtLeast(0) } ?: 0
-        return stats.combatPower + moveRanksTotal * 10
+        return stats.combatPower + StatRebalanceRules.floorAdditiveInt(moveRanksTotal * 10)
     }
 
     fun computeZordPower(def: ZordDef, owned: OwnedZord?): Int {
@@ -4368,7 +4408,7 @@ object GameCatalog {
 
     fun toFirestoreZord(def: ZordDef): Zord {
         val rarity = when (def.id) {
-            "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon",
+            "zord_dragonzord", "zord_dragonzord_battle_mode", "zord_solaris_titan", "zord_shogun_megazord", "zord_white_falcon", "zord_white_tiger_megazord",
             "zord_turbo_megazord", "zord_robo_racer", "zord_crimson_beetle", "zord_navy_beetle", "zord_astro_megazord", "zord_mega_winger",
             "zord_samurai_star", "zord_stratoforce_megazord", "zord_condor_galactazord",
             AuricConquerorRules.GIANT_ZORD_ID, AuricConquerorRules.NINJOR_BATTLE_MODE_ZORD_ID -> RangerRarity.LEGENDARY

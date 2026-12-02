@@ -154,6 +154,7 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     "zord_thundersaurus",
     "zord_delta_squad",
     "zord_shogun_megazord",
+    "zord_white_tiger_megazord",
     "zord_turbo_megazord",
     "zord_super_zeo_megazord",
     "zord_auric_giant",
@@ -353,6 +354,14 @@ fun DrawScope.drawHd2dZordSprite(
             "zord_delta_squad" -> drawDeltaSquadMegazordSprite(c, isHit, isAttacking, idleWave, s, isBracing)
             "zord_solaris_titan" -> drawSolarisTitanMegazordSprite(c, isHit, isAttacking, idleWave, s)
             "zord_shogun_megazord" -> drawShogunMegazordSprite(c, isHit, isAttacking, idleWave, s, withFalcon = false)
+            "zord_white_tiger_megazord" -> drawWhiteTigerMegazordSprite(
+                c = c,
+                isHit = isHit,
+                isAttacking = isAttacking,
+                idleWave = idleWave,
+                s = s,
+                isBlackForm = formId.equals("black_tiger_megazord", ignoreCase = true),
+            )
             "combo_shogun_megafalconzord" -> drawShogunMegazordSprite(c, isHit, isAttacking, idleWave, s, withFalcon = true)
             "combo_ninja_thunder_megazord" -> drawThunderNinjaMegazordSprite(c, isHit, isAttacking, idleWave, s)
             "zord_astro_megazord" -> if (formId.equals("megaship", ignoreCase = true) || formId.equals("ship", ignoreCase = true)) {
@@ -2747,6 +2756,42 @@ fun DrawScope.drawHd2dGiantBossSprite(
     val bob = sin(idleWave * PI).toFloat() * 3.5f * s
     val swipe = if (isAttacking) -22f * s else 0f
 
+    val approvedGiantEnemyBitmap = OverhaulPipelineCatalog
+        .resolveForEnemy(unit.id, unit.name)
+        ?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+    if (approvedGiantEnemyBitmap != null) {
+        val giantCenter = Offset(center.x + swipe * 0.55f, center.y - 12f * s + bob)
+        val auraColor = if (isHit) Color.White else MorphinGold
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    auraColor.copy(alpha = 0.42f * alpha),
+                    RangerCrimson.copy(alpha = 0.22f * alpha),
+                    Color.Transparent,
+                ),
+                center = giantCenter,
+                radius = 86f * s,
+            ),
+            radius = 86f * s,
+            center = giantCenter,
+        )
+        val drawSpanPx = 184f * s
+        drawApprovedPixelAsset(
+            bitmap = approvedGiantEnemyBitmap,
+            centerX = giantCenter.x,
+            centerY = giantCenter.y,
+            drawWidthPx = drawSpanPx,
+            drawHeightPx = drawSpanPx,
+            alpha = alpha,
+            colorFilter = if (isHit) {
+                ColorFilter.tint(Color.White.copy(alpha = 0.62f), BlendMode.SrcAtop)
+            } else {
+                null
+            },
+        )
+        return
+    }
+
     when {
         "serpentera" in key || "mecha_dragon" in key -> {
             // Colossal War-Dragon Serpentera Silhouette (Winged crimson/obsidian dragon titan)
@@ -3492,6 +3537,84 @@ private fun DrawScope.drawAstroMegashipSprite(
     }
     drawPath(canopy, copper)
     drawLine(CyberCyan, Offset(c.x - 52f * s + lunge, c.y + 6f * s + hover), Offset(c.x - 68f * s + lunge, c.y + 6f * s + hover), strokeWidth = 5f * s, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawWhiteTigerMegazordSprite(
+    c: Offset,
+    isHit: Boolean,
+    isAttacking: Boolean,
+    idleWave: Float,
+    s: Float,
+    isBlackForm: Boolean,
+) {
+    val lunge = if (isAttacking) 12f * s else 0f
+    val bob = sin(idleWave * PI).toFloat() * 2.5f * s
+    val cx = c.x + lunge
+    val cy = c.y - bob
+    val ink = Color(0xFF05070C)
+    val mainArmor = if (isHit) Color.White else if (isBlackForm) Color(0xFF161B26) else Color(0xFFF3F6FA)
+    val shadowArmor = if (isBlackForm) Color(0xFF0C1018) else Color(0xFFC2CBD9)
+    val goldTrim = if (isBlackForm) Color(0xFFFFC83D) else Color(0xFFF5B727)
+    val visorOptics = if (isBlackForm) Color(0xFFFF3B30) else Color(0xFF10B981)
+    val shoulderDark = if (isBlackForm) Color(0xFF2B3242) else Color(0xFF181C24)
+
+    drawRoundRect(mainArmor, Offset(cx - 28f * s, cy + 16f * s), Size(20f * s, 32f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(ink, Offset(cx - 28f * s, cy + 16f * s), Size(20f * s, 32f * s), CornerRadius(3f * s, 3f * s), style = Stroke(2.4f * s))
+    drawRoundRect(mainArmor, Offset(cx + 8f * s, cy + 16f * s), Size(20f * s, 32f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(ink, Offset(cx + 8f * s, cy + 16f * s), Size(20f * s, 32f * s), CornerRadius(3f * s, 3f * s), style = Stroke(2.4f * s))
+    drawRect(goldTrim, Offset(cx - 25f * s, cy + 20f * s), Size(14f * s, 5f * s))
+    drawRect(goldTrim, Offset(cx + 11f * s, cy + 20f * s), Size(14f * s, 5f * s))
+
+    drawRoundRect(mainArmor, Offset(cx - 24f * s, cy - 28f * s), Size(48f * s, 44f * s), CornerRadius(5f * s, 5f * s))
+    drawRoundRect(ink, Offset(cx - 24f * s, cy - 28f * s), Size(48f * s, 44f * s), CornerRadius(5f * s, 5f * s), style = Stroke(2.6f * s))
+    drawRect(shadowArmor, Offset(cx - 20f * s, cy - 22f * s), Size(40f * s, 10f * s))
+    drawRoundRect(goldTrim, Offset(cx - 14f * s, cy - 19f * s), Size(28f * s, 22f * s), CornerRadius(4f * s, 4f * s))
+    drawRoundRect(ink, Offset(cx - 14f * s, cy - 19f * s), Size(28f * s, 22f * s), CornerRadius(4f * s, 4f * s), style = Stroke(2.0f * s))
+    drawRect(visorOptics, Offset(cx - 9f * s, cy - 13f * s), Size(5f * s, 4f * s))
+    drawRect(visorOptics, Offset(cx + 4f * s, cy - 13f * s), Size(5f * s, 4f * s))
+    drawCircle(visorOptics, radius = 4f * s, center = Offset(cx, cy - 4f * s))
+
+    drawRoundRect(shoulderDark, Offset(cx - 42f * s, cy - 30f * s), Size(18f * s, 24f * s), CornerRadius(4f * s, 4f * s))
+    drawRoundRect(ink, Offset(cx - 42f * s, cy - 30f * s), Size(18f * s, 24f * s), CornerRadius(4f * s, 4f * s), style = Stroke(2.4f * s))
+    drawRoundRect(shoulderDark, Offset(cx + 24f * s, cy - 30f * s), Size(18f * s, 24f * s), CornerRadius(4f * s, 4f * s))
+    drawRoundRect(ink, Offset(cx + 24f * s, cy - 30f * s), Size(18f * s, 24f * s), CornerRadius(4f * s, 4f * s), style = Stroke(2.4f * s))
+    drawRect(goldTrim, Offset(cx - 40f * s, cy - 24f * s), Size(14f * s, 4f * s))
+    drawRect(goldTrim, Offset(cx + 26f * s, cy - 24f * s), Size(14f * s, 4f * s))
+
+    drawRoundRect(mainArmor, Offset(cx - 40f * s, cy - 6f * s), Size(14f * s, 24f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(ink, Offset(cx - 40f * s, cy - 6f * s), Size(14f * s, 24f * s), CornerRadius(3f * s, 3f * s), style = Stroke(2.0f * s))
+    drawRoundRect(mainArmor, Offset(cx + 26f * s, cy - 6f * s), Size(14f * s, 24f * s), CornerRadius(3f * s, 3f * s))
+    drawRoundRect(ink, Offset(cx + 26f * s, cy - 6f * s), Size(14f * s, 24f * s), CornerRadius(3f * s, 3f * s), style = Stroke(2.0f * s))
+
+    val swordStart = Offset(cx + 36f * s, cy + 4f * s)
+    val swordTip = Offset(
+        cx + (if (isBlackForm) 68f else 58f) * s,
+        cy - (if (isAttacking) 32f else if (isBlackForm) 48f else 40f) * s,
+    )
+    drawLine(ink, swordStart, swordTip, strokeWidth = (if (isBlackForm) 10f else 8f) * s, cap = StrokeCap.Square)
+    drawLine(
+        color = if (isBlackForm) Color(0xFF1F2735) else Color(0xFFFFE082),
+        start = swordStart,
+        end = swordTip,
+        strokeWidth = (if (isBlackForm) 6f else 4.5f) * s,
+        cap = StrokeCap.Square,
+    )
+    if (isBlackForm) {
+        drawLine(goldTrim, Offset(swordStart.x + 2f * s, swordStart.y - 2f * s), swordTip, strokeWidth = 2.0f * s)
+    }
+
+    drawRoundRect(mainArmor, Offset(cx - 14f * s, cy - 52f * s), Size(28f * s, 22f * s), CornerRadius(5f * s, 5f * s))
+    drawRoundRect(ink, Offset(cx - 14f * s, cy - 52f * s), Size(28f * s, 22f * s), CornerRadius(5f * s, 5f * s), style = Stroke(2.4f * s))
+    val crown = Path().apply {
+        moveTo(cx, cy - 66f * s)
+        lineTo(cx - 16f * s, cy - 48f * s)
+        lineTo(cx + 16f * s, cy - 48f * s)
+        close()
+    }
+    drawPath(crown, goldTrim)
+    drawPath(crown, ink, style = Stroke(2.0f * s))
+    drawRect(visorOptics, Offset(cx - 9f * s, cy - 43f * s), Size(18f * s, 5f * s))
+    drawRect(ink, Offset(cx - 9f * s, cy - 43f * s), Size(18f * s, 5f * s), style = Stroke(1.6f * s))
 }
 
 /**

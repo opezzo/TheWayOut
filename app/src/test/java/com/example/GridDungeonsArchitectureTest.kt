@@ -101,7 +101,7 @@ class GridDungeonsArchitectureTest {
             RangerSagaTheme {
                 GridDungeonsScreen(
                     data = data,
-                    onEnterDungeon = { _, startFloor, startCoord ->
+                    onEnterDungeon = { _, startFloor, startCoord, _, _ ->
                         enteredFloor = startFloor
                         enteredCoord = startCoord
                     },

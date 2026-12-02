@@ -914,3 +914,108 @@ object SignatureWeaponCatalog {
     private val weaponsByRangerId: Map<String, SignatureWeaponDef> = allWeapons.associateBy { it.rangerId }
     private val storyTemplateWeaponsByRangerId: Map<String, SignatureWeaponDef> = storyTemplateWeapons.associateBy { it.rangerId }
 }
+
+/**
+ * Single authoritative resolver for Ranger Signature & Alternate Weapon equipment state.
+ * Reconciles legacy [PlayerProfile.equippedMachineWeapons] with [OwnedRanger.equippedAlternateWeaponId]
+ * and validates ownership & Ranger eligibility consistently across UI, Combat, Cloud, and Offline saves.
+ */
+object WeaponEquipmentResolver {
+
+    fun resolveEquippedAlternateWeaponId(
+        rangerId: String,
+        owned: OwnedRanger?,
+        profile: PlayerProfile?,
+    ): String {
+        val unlockedSet = profile?.unlockedMachineWeaponIds?.toSet()
+        val candidates = listOfNotNull(
+            owned?.equippedAlternateWeaponId?.takeIf { it.isNotBlank() },
+            profile?.equippedMachineWeapons?.get(rangerId)?.takeIf { it.isNotBlank() },
+        ).distinct()
+        for (candidate in candidates) {
+            val isUnlocked = unlockedSet == null || candidate in unlockedSet
+            if (isUnlocked && MachineWeaponCatalog.isMachineWeaponEquipped(rangerId, candidate)) {
+                return candidate
+            }
+        }
+        return ""
+    }
+
+    fun resolveSelectedPassiveId(
+        alternateWeaponId: String,
+        owned: OwnedRanger?,
+        profile: PlayerProfile?,
+    ): String {
+        if (alternateWeaponId.isBlank()) return ""
+        val def = MachineWeaponCatalog.weaponById(alternateWeaponId) ?: return ""
+        val saved = profile?.selectedMachineWeaponPassives?.get(alternateWeaponId)?.takeIf { it.isNotBlank() }
+            ?: owned?.selectedMachinePassiveId?.takeIf {
+                it.isNotBlank() && (it == def.passiveOption1.id || it == def.passiveOption2.id)
+            }
+        return saved ?: def.passiveOption1.id
+    }
+
+    fun reconcileOwnedRanger(
+        owned: OwnedRanger,
+        profile: PlayerProfile?,
+    ): OwnedRanger {
+        if (profile == null) return owned
+        val altId = resolveEquippedAlternateWeaponId(owned.rangerId, owned, profile)
+        val passiveId = resolveSelectedPassiveId(altId, owned, profile)
+        return if (owned.equippedAlternateWeaponId == altId && owned.selectedMachinePassiveId == passiveId) {
+            owned
+        } else {
+            owned.copy(
+                equippedAlternateWeaponId = altId,
+                selectedMachinePassiveId = passiveId,
+            )
+        }
+    }
+
+    fun unlockedEligibleAlternateWeapons(
+        rangerId: String,
+        profile: PlayerProfile?,
+    ): List<MachineAlternateWeaponDef> {
+        val unlockedIds = profile?.unlockedMachineWeaponIds?.toSet().orEmpty()
+        if (unlockedIds.isEmpty()) return emptyList()
+        return MachineWeaponCatalog.allModifiedWeaponsForRanger(rangerId)
+            .filter { it.id in unlockedIds }
+    }
+
+    fun validateEquipWeapon(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+    ): Result<Map<String, String>> {
+        if (weaponId.isBlank()) {
+            return Result.success(profile.equippedMachineWeapons - rangerId)
+        }
+        if (weaponId !in profile.unlockedMachineWeaponIds) {
+            return Result.failure(IllegalStateException("Weapon not yet unlocked."))
+        }
+        val def = MachineWeaponCatalog.weaponById(weaponId)
+            ?: return Result.failure(IllegalArgumentException("Unknown weapon ID: $weaponId"))
+        if (def.rangerId != rangerId) {
+            return Result.failure(IllegalStateException("${def.name} cannot be equipped by this Ranger."))
+        }
+        return Result.success(profile.equippedMachineWeapons + (rangerId to weaponId))
+    }
+
+    fun validateSelectPassive(
+        profile: PlayerProfile,
+        rangerId: String,
+        weaponId: String,
+        passiveId: String,
+    ): Result<Map<String, String>> {
+        val def = MachineWeaponCatalog.weaponById(weaponId)
+            ?: return Result.failure(IllegalArgumentException("Unknown weapon ID: $weaponId"))
+        if (def.rangerId != rangerId) {
+            return Result.failure(IllegalStateException("Weapon does not belong to $rangerId."))
+        }
+        if (passiveId != def.passiveOption1.id && passiveId != def.passiveOption2.id) {
+            return Result.failure(IllegalArgumentException("Invalid passive option for ${def.name}."))
+        }
+        return Result.success(profile.selectedMachineWeaponPassives + (weaponId to passiveId))
+    }
+}
+

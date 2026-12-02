@@ -60,13 +60,13 @@ class SmallContentPatchUnitTest {
         assertFalse(SeasonalPodCatalog.isPodEnabled(RangerSeason.JUNGLE_FURY))
         assertFalse(SeasonalPodCatalog.isPodEnabled(RangerSeason.ZEO))
         assertTrue(SeasonalPodCatalog.isPodEnabled(RangerSeason.MMPR))
-        assertTrue(SeasonalPodCatalog.isPodEnabled(RangerSeason.ALIEN))
+        assertFalse(SeasonalPodCatalog.isPodEnabled(RangerSeason.ALIEN))
 
         // Disabled pods are omitted from active SeasonalPodCatalog.pods
         val activePodSeasons = SeasonalPodCatalog.pods.map { it.season }.toSet()
         assertFalse(RangerSeason.JUNGLE_FURY in activePodSeasons)
         assertFalse(RangerSeason.ZEO in activePodSeasons)
-        assertEquals(7, SeasonalPodCatalog.pods.size)
+        assertEquals(6, SeasonalPodCatalog.pods.size)
 
         // Event Rangers and Battle Tower Rangers are excluded from all Loot Pods
         listOf("mmpr_ninjor", "in_space_silver", "mmpr_pink", "jungle_purple", "zeo_gold").forEach { excludedId ->
@@ -76,15 +76,15 @@ class SmallContentPatchUnitTest {
             )
         }
         assertFalse(LootPodEligibilityPolicy.isZordShardEligibleForLootPods("zord_white_falcon"))
-        assertTrue(LootPodEligibilityPolicy.isZordShardEligibleForLootPods("zord_dragonzord"))
+        assertTrue(LootPodEligibilityPolicy.isZordShardEligibleForLootPods("zord_dragonzord_battle_mode"))
 
-        // Every active pod only contains Rangers from its exact RangerSeason
+        // Every active Color-Aligned pod contains 2 eligible Rangers matching its featuredRangerIds
         SeasonalPodCatalog.pods.forEach { pod ->
             val eligibleRangers = SeasonalPodCatalog.eligibleRangersFor(pod.season)
-            assertTrue("Pod ${pod.id} must have eligible rangers", eligibleRangers.isNotEmpty())
+            assertEquals("Pod ${pod.id} must have 2 featured rangers", 2, eligibleRangers.size)
             assertTrue(
-                "Pod ${pod.id} must only contain ${pod.season} Rangers",
-                eligibleRangers.all { it.season == pod.season && LootPodEligibilityPolicy.isRangerEligibleForLootPods(it.id) },
+                "Pod ${pod.id} must only contain eligible Rangers",
+                eligibleRangers.all { it.id in pod.featuredRangerIds && LootPodEligibilityPolicy.isRangerEligibleForLootPods(it.id) },
             )
         }
 
@@ -308,8 +308,8 @@ class SmallContentPatchUnitTest {
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("zord_tor_shuttle"))
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("zord_max_solarzord"))
         assertEquals(ZordCollectionCategory.MEGAZORD, ZordCollectionCatalog.categoryFor("combo_shogun_megafalconzord"))
-        assertEquals(13, ZordCollectionCatalog.individualZords().size)
-        assertEquals(13, ZordCollectionCatalog.megazords().size)
+        assertEquals(18, ZordCollectionCatalog.individualZords().size)
+        assertEquals(16, ZordCollectionCatalog.megazords().size)
 
         val repo = OfflineGameRepository(InMemoryOfflineStorage())
         assertTrue(repo.ensurePlayerInitialized().isSuccess)

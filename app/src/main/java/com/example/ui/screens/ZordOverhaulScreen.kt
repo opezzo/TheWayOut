@@ -238,7 +238,7 @@ fun ZordOverhaulScreen(
     }
     val activeSquadronIds = remember(data.profile.multiZordIds, data.profile.activeZordId) {
         data.profile.multiZordIds
-            .filter { GameCatalog.getZord(it) != null }
+            .filter { GameCatalog.getZord(it) != null || ZordCombinationCatalog.getCombination(it) != null }
             .distinct()
             .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
             .ifEmpty { listOf(data.profile.activeZordId) }

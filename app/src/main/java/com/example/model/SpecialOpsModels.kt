@@ -95,6 +95,22 @@ enum class SpecialOpsDifficulty(
         bonusAlloys = 9,
         bonusCores = 7,
         tacticalSummary = "Pinnacle Black-Ops strike: full elite vanguard, apex Boss & maximum Spec Ops Crystal payout.",
+    ),
+    MASTER(
+        key = "master",
+        label = "Master",
+        badgeColor = Color(0xFFFF6B35),
+        levelOffset = 34,
+        enemyHpDeltaPct = 1.85f,
+        enemyOffenseDeltaPct = 1.45f,
+        enemyDefenseDeltaPct = 1.25f,
+        enemySpeedDeltaPct = 0.28f,
+        firstClearCrystals = 210L,
+        repeatClearCrystals = 95L,
+        bonusCoins = 1350,
+        bonusAlloys = 14,
+        bonusCores = 11,
+        tacticalSummary = "15,000+ PR Master Difficulty with a rotating Weekly Master Debuff & percentage chance to drop this mission's permanent Black-Ops Exclusive Weapon.",
     );
 
     fun additiveEnemyModifiers(): AdditiveStatModifiers = AdditiveStatModifiers(
@@ -166,6 +182,29 @@ data class SpecialOpsWeeklyModifierDef(
     val crystalBonus: Long,
     val accentColor: Color,
 )
+
+/**
+ * Special Ops ONLY Master Difficulty weekly debuff.
+ * Each weekly rotating Special Ops mission receives one deterministically chosen debuff
+ * for the entire weekly rotation, refreshing when the week changes.
+ * STRICTLY NEVER applied to Expeditions.
+ */
+data class SpecOpsMasterDebuffDef(
+    val id: String,
+    val title: String,
+    val summary: String,
+    val allyAtkPenaltyPct: Float = 0f,
+    val allyDefPenaltyPct: Float = 0f,
+    val allyHealReductionPct: Float = 0f,
+    val allyEpGainReduction: Int = 0,
+    val startBattleEpDrain: Int = 0,
+    val enemyCritBonusPct: Int = 0,
+    val enemyDamageBonusPct: Float = 0f,
+    val accentColor: Color = Color(0xFFFF6B35),
+) {
+    val name: String get() = title
+    val description: String get() = summary
+}
 
 data class SpecialOpsMissionDef(
     val id: String,
@@ -259,6 +298,72 @@ object SpecialOpsCatalog {
     const val WEEKLY_ACTIVE_MISSION_COUNT: Int = 6
     const val STANDARD_ARENA_MAX_RANGERS: Int = 3
     const val APEX_ARENA_MAX_RANGERS: Int = 1
+    const val MASTER_DIFFICULTY_BASE_POWER_RATING: Int = 15_000
+
+    /** Dedicated Master Difficulty Weekly Debuff Pool — STRICTLY for Special Ops rotating missions. */
+    val masterDifficultyDebuffPool: List<SpecOpsMasterDebuffDef> = listOf(
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_grid_siphon",
+            title = "Grid Siphon Protocol",
+            summary = "Rangers start with -18 EP and generate -6 EP per action during this Master Special Op.",
+            allyEpGainReduction = 6,
+            startBattleEpDrain = 18,
+            accentColor = Color(0xFF8B5CF6),
+        ),
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_armor_corrosion",
+            title = "Corrosive Fallout",
+            summary = "Squad Defense reduced by 16% and enemy strikes deal +12% additional damage.",
+            allyDefPenaltyPct = 0.16f,
+            enemyDamageBonusPct = 0.12f,
+            accentColor = Color(0xFFEF4444),
+        ),
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_suppressor_field",
+            title = "Dampening Field",
+            summary = "Ranger Attack output dampened by 14% while enemy critical chance rises by +15%.",
+            allyAtkPenaltyPct = 0.14f,
+            enemyCritBonusPct = 15,
+            accentColor = Color(0xFFF59E0B),
+        ),
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_medbay_jam",
+            title = "Triage Jammer",
+            summary = "Incoming squad healing & shields reduced by 35% throughout the operation.",
+            allyHealReductionPct = 0.35f,
+            accentColor = Color(0xFF06B6D4),
+        ),
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_overclocked_hostiles",
+            title = "Hostile Overclock",
+            summary = "Enemies deal +18% amplified damage and gain +10% critical strike chance.",
+            enemyDamageBonusPct = 0.18f,
+            enemyCritBonusPct = 10,
+            accentColor = RangerCrimson,
+        ),
+        SpecOpsMasterDebuffDef(
+            id = "master_debuff_static_shear",
+            title = "Morphin Static Shear",
+            summary = "Rangers lose 10% Attack & 10% Defense and start with -12 EP under orbital jamming.",
+            allyAtkPenaltyPct = 0.10f,
+            allyDefPenaltyPct = 0.10f,
+            startBattleEpDrain = 12,
+            accentColor = Color(0xFFFF6B35),
+        ),
+    )
+
+    /**
+     * Deterministically selects one Master Difficulty debuff for a rotating Special Ops mission
+     * for the given ISO week. Consistent throughout the week, refreshes when [weekKey] changes.
+     */
+    fun weeklyMasterDebuffFor(
+        operationId: String,
+        weekKey: String = currentWeekKey(),
+    ): SpecOpsMasterDebuffDef {
+        val seed = (weekRotationIndex(weekKey) * 131) xor operationId.hashCode()
+        val idx = ((seed % masterDifficultyDebuffPool.size) + masterDifficultyDebuffPool.size) % masterDifficultyDebuffPool.size
+        return masterDifficultyDebuffPool[idx]
+    }
 
     /** Deterministic UTC ISO week key (e.g., "2026-W48"). */
     fun currentWeekKey(date: LocalDate = LocalDate.now(ZoneOffset.UTC)): String {
@@ -937,7 +1042,7 @@ object SpecialOpsCatalog {
                 if (difficulty.ordinal >= SpecialOpsDifficulty.VETERAN.ordinal && op.eliteReinforcement != null) {
                     add(applyAdditivePreview(op.eliteReinforcement))
                 }
-                if (difficulty == SpecialOpsDifficulty.NIGHTFALL && op.nightfallEscort != null) {
+                if (difficulty.ordinal >= SpecialOpsDifficulty.NIGHTFALL.ordinal && op.nightfallEscort != null) {
                     add(applyAdditivePreview(op.nightfallEscort))
                 }
             }
@@ -949,16 +1054,50 @@ object SpecialOpsCatalog {
             op.giantBoss?.let { applyAdditivePreview(it) }
         }
         val recPower = recommendedPowerFor(op, difficulty)
+        val masterScaleBoost = if (difficulty == SpecialOpsDifficulty.MASTER) {
+            val basePr = op.baseRecommendedPower.coerceAtLeast(1000).toFloat()
+            (recPower.toFloat() / (basePr * 2.15f)).coerceIn(1.25f, 3.80f)
+        } else {
+            1.0f
+        }
+        val finalEnemies = if (difficulty == SpecialOpsDifficulty.MASTER) {
+            enemies.map { e ->
+                e.copy(
+                    hp = (e.hp * masterScaleBoost).roundToInt(),
+                    atk = (e.atk * (1f + (masterScaleBoost - 1f) * 0.65f)).roundToInt(),
+                    def = (e.def * (1f + (masterScaleBoost - 1f) * 0.55f)).roundToInt(),
+                    spd = (e.spd * 1.12f).roundToInt(),
+                )
+            }
+        } else {
+            enemies
+        }
+        val finalBoss = if (difficulty == SpecialOpsDifficulty.MASTER && boss != null) {
+            boss.copy(
+                hp = (boss.hp * masterScaleBoost).roundToInt(),
+                atk = (boss.atk * (1f + (masterScaleBoost - 1f) * 0.65f)).roundToInt(),
+                def = (boss.def * (1f + (masterScaleBoost - 1f) * 0.55f)).roundToInt(),
+                spd = (boss.spd * 1.12f).roundToInt(),
+            )
+        } else {
+            boss
+        }
+        val masterDebuffSubtitle = if (difficulty == SpecialOpsDifficulty.MASTER && op.arenaMode == SpecialOpsArenaMode.ROTATING_OPERATION) {
+            val debuff = weeklyMasterDebuffFor(op.id, weekKey)
+            "${op.codeName} • MASTER DEBUFF: ${debuff.title}"
+        } else {
+            "${op.codeName} • ${op.hazardTitle}"
+        }
 
         return MissionDef(
             id = "specop_${weekKey}_${op.id}_${difficulty.key}",
             title = "${op.title} [${difficulty.label}]",
-            subtitle = "${op.codeName} • ${op.hazardTitle}",
+            subtitle = masterDebuffSubtitle,
             isEvent = false,
             isZordMission = op.isZordOperation && op.allowZords,
             recommendedPower = recPower,
-            enemies = enemies,
-            giantBoss = boss,
+            enemies = finalEnemies,
+            giantBoss = finalBoss,
             rewardCoins = difficulty.bonusCoins,
             rewardCrystals = 0, // Special Ops grants Spec Ops Crystals instead of inflating Morphin Crystals
             rewardKeys = if (difficulty.ordinal >= SpecialOpsDifficulty.HEROIC.ordinal) 1 else 0,
@@ -974,8 +1113,18 @@ object SpecialOpsCatalog {
     fun recommendedLevelFor(op: SpecialOpsMissionDef, difficulty: SpecialOpsDifficulty): Int =
         (op.baseRecommendedLevel + difficulty.levelOffset).coerceIn(1, 100)
 
-    fun recommendedPowerFor(op: SpecialOpsMissionDef, difficulty: SpecialOpsDifficulty): Int =
-        (op.baseRecommendedPower * (1f + difficulty.enemyHpDeltaPct * 0.65f)).roundToInt()
+    fun recommendedPowerFor(op: SpecialOpsMissionDef, difficulty: SpecialOpsDifficulty): Int {
+        if (difficulty == SpecialOpsDifficulty.MASTER) {
+            // Master Difficulty starts at 15,000 PR and scales cleanly with mission progression.
+            val progressionIndex = allRotatingOperations.indexOfFirst { it.id == op.id }
+                .takeIf { it >= 0 }
+                ?.rem(WEEKLY_ACTIVE_MISSION_COUNT)
+                ?: op.arenaTier.coerceAtLeast(0)
+            val powerOffset = ((op.baseRecommendedPower - 1180).coerceAtLeast(0) * 1.35f).roundToInt()
+            return MASTER_DIFFICULTY_BASE_POWER_RATING + (progressionIndex * 750) + powerOffset
+        }
+        return (op.baseRecommendedPower * (1f + difficulty.enemyHpDeltaPct * 0.65f)).roundToInt()
+    }
 
     fun difficultyClearKey(weekKey: String, opId: String, difficulty: SpecialOpsDifficulty): String =
         "${weekKey}_${opId}_${difficulty.key}"

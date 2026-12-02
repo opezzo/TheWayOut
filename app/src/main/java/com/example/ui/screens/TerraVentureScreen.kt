@@ -830,7 +830,8 @@ private fun MasterRewardShopSection(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .testTag("tv_reward_shop_list"),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(rewards, key = { it.id }) { rew ->

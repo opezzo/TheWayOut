@@ -1582,6 +1582,37 @@ object Hd2dRangerRegistry {
                 trimHighlight = Color(0xFFFFF59D),
             ),
         )
+        "suit_mystic_gold_ancient_mystic" -> base.copy(
+            suitFormId = suitFormId,
+            hasSovereignAura = true,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFD4AF37),
+                trimColor = RangerCrimson,
+                visorColor = Color(0xFF1A0F0A),
+                weaponGlow = Color(0xFFFFF59D),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFFF59D),
+                trimHighlight = Color.White,
+            ),
+        )
+        "suit_mystic_red_battlizer" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            hasDragonArmorCuffs = true,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFD50000),
+                trimColor = MorphinGold,
+                visorColor = Color(0xFF1F0808),
+                weaponGlow = Color(0xFFFF6D00),
+                bloomAccent = MorphinGold,
+            ).copy(
+                highlight = Color(0xFFFF8A80),
+                trimHighlight = Color(0xFFFFF59D),
+            ),
+        )
         else -> base
     }
 

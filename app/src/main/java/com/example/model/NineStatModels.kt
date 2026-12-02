@@ -357,47 +357,65 @@ object AdditiveStatPipeline {
         val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
         val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
 
-        // 1. Ranger level growth (additive, toned to keep combat challenging across progression)
+        // 1. Ranger level growth (additive, individually floored by 0.75 before combining)
         val levelCorePct = (lvl - 1) * 0.052f
         val levelTempoPct = (lvl - 1) * 0.012f
-        val levelMods = AdditiveStatModifiers.uniformPct(levelCorePct, levelTempoPct)
-
-        // 2. Star & Prestige growth (additive — never multiplies level)
-        val starPrestige = RangerStarAndPrestigeCatalog.evaluateBonuses(owned)
-        val starCorePct = (starPrestige.stars - 1) * 0.055f + starPrestige.prestigeLevel * 0.14f
-        val starMods = AdditiveStatModifiers.uniformPct(starCorePct, tempoPct = starPrestige.prestigeLevel * 0.03f) +
-            AdditiveStatModifiers(speedFlat = starPrestige.prestigeSpdBonus, accuracyFlat = starPrestige.prestigeLevel * 3)
-
-        // 3. Archetype stat alignment (additive: single +2/-1, dual individualized +2/-2)
-        val archetypeMods = ArchetypeCatalog.profileForRanger(rangerId).statAlignmentModifiers()
-
-        // 4. Ranger Mastery bonuses (additive)
-        val mastery = RangerMasteryCatalog.evaluate(rangerId, lvl)
-        val masteryMods = AdditiveStatModifiers(
-            hpPct = mastery.totalHpBonusPct,
-            attackPct = mastery.totalAtkBonusPct,
-            rangedAttackPct = mastery.totalAtkBonusPct,
-            specialAttackPct = mastery.totalAtkBonusPct,
-            defensePct = mastery.totalDefBonusPct,
-            rangedDefensePct = mastery.totalDefBonusPct,
-            specialDefensePct = mastery.totalDefBonusPct,
-            speedFlat = mastery.totalSpdBonus,
-            accuracyFlat = (mastery.totalCritBonusPct / 2),
+        val levelMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers.uniformPct(levelCorePct, levelTempoPct),
         )
 
-        // 5. Signature Weapon flat stats (additive flat contribution matched to Ranger combat style)
-        val weapon = SignatureWeaponCatalog.weaponFor(rangerId)
-        val weaponStats = SignatureWeaponCatalog.computeStats(weapon, weaponRank)
-        val weaponMods = mapWeaponStatsToNineStats(rangerId, weaponStats)
+        // 2. Star & Prestige growth (additive, individually floored before combining)
+        val starPrestige = RangerStarAndPrestigeCatalog.evaluateBonuses(owned)
+        val starCorePct = (starPrestige.stars - 1) * 0.055f + starPrestige.prestigeLevel * 0.14f
+        val starMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers.uniformPct(starCorePct, tempoPct = starPrestige.prestigeLevel * 0.03f) +
+                AdditiveStatModifiers(speedFlat = starPrestige.prestigeSpdBonus, accuracyFlat = starPrestige.prestigeLevel * 3),
+        )
 
-        // 6. Suit cosmetic bonus (additive)
+        // 3. Archetype stat alignment (additive, individually floored before combining)
+        val archetypeMods = StatRebalanceRules.floorAdditiveModifiers(
+            ArchetypeCatalog.profileForRanger(rangerId).statAlignmentModifiers(),
+        )
+
+        // 4. Ranger Mastery bonuses (additive, individually floored before combining)
+        val mastery = RangerMasteryCatalog.evaluate(rangerId, lvl)
+        val masteryMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpPct = mastery.totalHpBonusPct,
+                attackPct = mastery.totalAtkBonusPct,
+                rangedAttackPct = mastery.totalAtkBonusPct,
+                specialAttackPct = mastery.totalAtkBonusPct,
+                defensePct = mastery.totalDefBonusPct,
+                rangedDefensePct = mastery.totalDefBonusPct,
+                specialDefensePct = mastery.totalDefBonusPct,
+                speedFlat = mastery.totalSpdBonus,
+                accuracyFlat = (mastery.totalCritBonusPct / 2),
+            ),
+        )
+
+        // 5. Signature / Alternate Weapon flat stats (individually floored before combining)
+        val weapon = SignatureWeaponCatalog.weaponFor(
+            rangerId = rangerId,
+            equippedAlternateWeaponId = owned?.equippedAlternateWeaponId,
+            selectedMachinePassiveId = owned?.selectedMachinePassiveId,
+        )
+        val weaponStats = SignatureWeaponCatalog.computeStats(weapon, weaponRank)
+        val weaponMods = StatRebalanceRules.floorAdditiveModifiers(
+            mapWeaponStatsToNineStats(rangerId, weaponStats),
+        )
+
+        // 6. Suit cosmetic bonus (individually floored before combining)
         val suitMods = if (equippedSuitBonusPct != 0f) {
-            AdditiveStatModifiers.uniformPct(equippedSuitBonusPct)
+            StatRebalanceRules.floorAdditiveModifiers(AdditiveStatModifiers.uniformPct(equippedSuitBonusPct))
         } else {
             AdditiveStatModifiers.ZERO
         }
 
-        val totalMods = levelMods + starMods + archetypeMods + masteryMods + weaponMods + suitMods + teamSynergyModifiers + extraModifiers
+        // 7 & 8. Team Synergy & Extra Modifiers (Mentors, Research, Perks, Temp Buffs) — each floored individually
+        val rebalancedSynergy = StatRebalanceRules.floorAdditiveModifiers(teamSynergyModifiers)
+        val rebalancedExtra = StatRebalanceRules.floorAdditiveModifiers(extraModifiers)
+
+        val totalMods = levelMods + starMods + archetypeMods + masteryMods + weaponMods + suitMods + rebalancedSynergy + rebalancedExtra
         return apply(base, totalMods)
     }
 
@@ -476,71 +494,98 @@ object AdditiveStatPipeline {
         val reactor = (owned?.reactorTier ?: 1L).toInt().coerceAtLeast(1)
         val chassis = (owned?.chassisTier ?: 1L).toInt().coerceAtLeast(1)
 
-        // 1. Zord Rank (additive)
-        val rankMods = AdditiveStatModifiers.uniformPct(
-            allCorePct = (rank - 1) * 0.028f,
-            tempoPct = (rank - 1) * 0.006f,
+        // 1. Zord Rank (additive, individually floored via FLOOR(x * 0.75))
+        val rankMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers.uniformPct(
+                allCorePct = (rank - 1) * 0.028f,
+                tempoPct = (rank - 1) * 0.006f,
+            ),
         )
 
-        // 2. Reactor & Chassis tiers (additive)
-        val tierMods = AdditiveStatModifiers(
-            hpPct = (chassis - 1) * 0.035f,
-            defensePct = (chassis - 1) * 0.035f,
-            rangedDefensePct = (chassis - 1) * 0.035f,
-            specialDefensePct = (chassis - 1) * 0.035f,
-            attackPct = (reactor - 1) * 0.035f,
-            rangedAttackPct = (reactor - 1) * 0.035f,
-            specialAttackPct = (reactor - 1) * 0.035f,
+        // 2. Reactor & Chassis tiers (additive, individually floored)
+        val tierMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpPct = (chassis - 1) * 0.035f,
+                defensePct = (chassis - 1) * 0.035f,
+                rangedDefensePct = (chassis - 1) * 0.035f,
+                specialDefensePct = (chassis - 1) * 0.035f,
+                attackPct = (reactor - 1) * 0.035f,
+                rangedAttackPct = (reactor - 1) * 0.035f,
+                specialAttackPct = (reactor - 1) * 0.035f,
+            ),
         )
 
-        // 3. Stars & Prestige (additive)
+        // 3. Stars & Prestige (additive, individually floored)
         val starPrestige = ZordStarAndPrestigeCatalog.evaluateBonuses(zordId, owned)
-        val starMods = AdditiveStatModifiers(
-            hpPct = starPrestige.hpBonusPct * 0.82f,
-            attackPct = starPrestige.atkBonusPct * 0.82f,
-            rangedAttackPct = starPrestige.atkBonusPct * 0.82f,
-            specialAttackPct = starPrestige.atkBonusPct * 0.82f,
-            defensePct = starPrestige.defBonusPct * 0.82f,
-            rangedDefensePct = starPrestige.defBonusPct * 0.82f,
-            specialDefensePct = starPrestige.defBonusPct * 0.82f,
-            speedFlat = starPrestige.spdBonus,
-            accuracyFlat = starPrestige.stars + starPrestige.prestigeLevel * 2,
+        val starMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpPct = starPrestige.hpBonusPct * 0.82f,
+                attackPct = starPrestige.atkBonusPct * 0.82f,
+                rangedAttackPct = starPrestige.atkBonusPct * 0.82f,
+                specialAttackPct = starPrestige.atkBonusPct * 0.82f,
+                defensePct = starPrestige.defBonusPct * 0.82f,
+                rangedDefensePct = starPrestige.defBonusPct * 0.82f,
+                specialDefensePct = starPrestige.defBonusPct * 0.82f,
+                speedFlat = starPrestige.spdBonus,
+                accuracyFlat = starPrestige.stars + starPrestige.prestigeLevel * 2,
+            ),
         )
 
-        // 4. Archetype alignment (additive)
-        val archetypeMods = ArchetypeCatalog.profileForZord(zordId).statAlignmentModifiers()
+        // 4. Archetype alignment (additive, individually floored)
+        val archetypeMods = StatRebalanceRules.floorAdditiveModifiers(
+            ArchetypeCatalog.profileForZord(zordId).statAlignmentModifiers(),
+        )
 
-        // 5. Zord Passives (additive)
+        // 5. Zord Cockpit Synergy & Zord Passives (each individually floored before combining)
         val zordPassives = ZordMasteryCatalog.evaluatePassives(zordId, owned)
-        val passiveMods = AdditiveStatModifiers(
-            hpPct = (passiveBonus?.hpBonusPct ?: 0f) + zordPassives.hpBonusPct,
-            attackPct = (passiveBonus?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct,
-            rangedAttackPct = (passiveBonus?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct,
-            specialAttackPct = (passiveBonus?.atkBonusPct ?: 0f) + zordPassives.atkBonusPct,
-            defensePct = (passiveBonus?.defBonusPct ?: 0f) + zordPassives.defBonusPct,
-            rangedDefensePct = (passiveBonus?.defBonusPct ?: 0f) + zordPassives.defBonusPct,
-            specialDefensePct = (passiveBonus?.defBonusPct ?: 0f) + zordPassives.defBonusPct,
-            speedFlat = (passiveBonus?.spdBonus ?: 0) + zordPassives.spdBonus,
+        val cockpitMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpPct = passiveBonus?.hpBonusPct ?: 0f,
+                attackPct = passiveBonus?.atkBonusPct ?: 0f,
+                rangedAttackPct = passiveBonus?.atkBonusPct ?: 0f,
+                specialAttackPct = passiveBonus?.atkBonusPct ?: 0f,
+                defensePct = passiveBonus?.defBonusPct ?: 0f,
+                rangedDefensePct = passiveBonus?.defBonusPct ?: 0f,
+                specialDefensePct = passiveBonus?.defBonusPct ?: 0f,
+                speedFlat = passiveBonus?.spdBonus ?: 0,
+            ),
+        )
+        val masteryPassiveMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpPct = zordPassives.hpBonusPct,
+                attackPct = zordPassives.atkBonusPct,
+                rangedAttackPct = zordPassives.atkBonusPct,
+                specialAttackPct = zordPassives.atkBonusPct,
+                defensePct = zordPassives.defBonusPct,
+                rangedDefensePct = zordPassives.defBonusPct,
+                specialDefensePct = zordPassives.defBonusPct,
+                speedFlat = zordPassives.spdBonus,
+            ),
         )
 
-        // 6. Components (additive flat bonuses)
+        // 6. Components (additive flat bonuses, individually floored)
         val compBonus = ZordComponentCatalog.aggregateBonuses(zordId, owned)
-        val componentMods = AdditiveStatModifiers(
-            hpFlat = compBonus.hp,
-            attackFlat = compBonus.atk,
-            rangedAttackFlat = compBonus.atk,
-            specialAttackFlat = compBonus.atk,
-            defenseFlat = compBonus.def,
-            rangedDefenseFlat = compBonus.def,
-            specialDefenseFlat = compBonus.def,
-            speedFlat = compBonus.spd,
+        val componentMods = StatRebalanceRules.floorAdditiveModifiers(
+            AdditiveStatModifiers(
+                hpFlat = compBonus.hp,
+                attackFlat = compBonus.atk,
+                rangedAttackFlat = compBonus.atk,
+                specialAttackFlat = compBonus.atk,
+                defenseFlat = compBonus.def,
+                rangedDefenseFlat = compBonus.def,
+                specialDefenseFlat = compBonus.def,
+                speedFlat = compBonus.spd,
+            ),
         )
 
-        // 7. Transformation Form modifiers (additive; ZERO for non-transformable Zords)
+        // 7. Transformation Form modifiers (additive, individually floored; ZERO for non-transformable Zords)
         val resolvedFormId = formIdOverride ?: owned?.selectedFormId.orEmpty()
-        val formMods = ZordTransformationCatalog.formModifiersFor(zordId, resolvedFormId)
+        val formMods = StatRebalanceRules.floorAdditiveModifiers(
+            ZordTransformationCatalog.formModifiersFor(zordId, resolvedFormId),
+        )
+        val rebalancedExtra = StatRebalanceRules.floorAdditiveModifiers(extraModifiers)
 
-        val totalMods = rankMods + tierMods + starMods + archetypeMods + passiveMods + componentMods + formMods + extraModifiers
+        val totalMods = rankMods + tierMods + starMods + archetypeMods + cockpitMods + masteryPassiveMods + componentMods + formMods + rebalancedExtra
         return apply(base, totalMods)
     }
 
@@ -780,13 +825,18 @@ object ZordNineStatCatalog {
         // Stratoforce Megazord (Five-Jet GigaWing / Phoenix Galactabeast): Supersonic cobalt-gold titan — elite Speed, Attack, Ranged & Special output.
         "zord_stratoforce_megazord" to CombatStats(hp = 3680, speed = 112, accuracy = 114, attack = 362, defense = 192, rangedAttack = 354, rangedDefense = 188, specialAttack = 364, specialDefense = 190),
 
+        // White Tiger Megazord (MMPR White Ranger Tigerzord Warrior Mode; auto-transforms into Black Tiger Megazord when Black Saba is equipped!)
+        "zord_white_tiger_megazord" to CombatStats(hp = 3560, speed = 110, accuracy = 112, attack = 362, defense = 186, rangedAttack = 312, rangedDefense = 178, specialAttack = 352, specialDefense = 182),
+
         // Established Rank-100 Combinations (strictly preserved — NO new unapproved combos!)
         "combo_mega_dragonzord" to CombatStats(hp = 4350, speed = 102, accuracy = 114, attack = 425, defense = 228, rangedAttack = 435, rangedDefense = 222, specialAttack = 445, specialDefense = 226),
         "combo_shogun_megafalconzord" to CombatStats(hp = 4480, speed = 110, accuracy = 116, attack = 438, defense = 236, rangedAttack = 440, rangedDefense = 230, specialAttack = 452, specialDefense = 234),
         "combo_ninja_thunder_megazord" to CombatStats(hp = 4440, speed = 108, accuracy = 112, attack = 448, defense = 232, rangedAttack = 438, rangedDefense = 228, specialAttack = 442, specialDefense = 226),
+        "combo_super_zeo_megazord" to CombatStats(hp = 4680, speed = 112, accuracy = 116, attack = 460, defense = 244, rangedAttack = 456, rangedDefense = 240, specialAttack = 472, specialDefense = 244),
     )
 
-    fun baseStatsFor(zordId: String): CombatStats {
+    /** Raw pre-rebalance Zord/Megazord base stats (exposed for deterministic balance verification). */
+    fun rawUnscaledBaseStatsFor(zordId: String): CombatStats {
         profiles[zordId]?.let { return it }
         val def = GameCatalog.getZord(zordId)
         if (def != null) {
@@ -804,6 +854,13 @@ object ZordNineStatCatalog {
         }
         return CombatStats(3200, 96, 102, 320, 170, 300, 165, 310, 165)
     }
+
+    /**
+     * Authoritative Zord & Megazord base stats with the Global Rebalance -40% reduction
+     * (`* 0.60`) applied EXACTLY ONCE.
+     */
+    fun baseStatsFor(zordId: String): CombatStats =
+        StatRebalanceRules.scaleZordBaseStats(rawUnscaledBaseStatsFor(zordId))
 }
 
 /**
@@ -849,8 +906,7 @@ object EnemyNineStatResolver {
             OpponentTier.GIANT_BOSS -> 104
         }
 
-        // Distinct Melee / Ranged / Special biases based on enemy archetype & lore keywords
-        return when {
+        val rawResolved = when {
             "quantron" in key || "krybot" in key || "blaster" in key || "sniper" in key || "cannon" in key || "gruumm" in key -> CombatStats(
                 hp = baseHp,
                 speed = baseSpd + 4,
@@ -918,7 +974,11 @@ object EnemyNineStatResolver {
                 specialDefense = (baseDef * 0.96f).roundToInt(),
             )
         }
+        // Global Combat Rebalance: +15% independent enemy stat increase applied EXACTLY ONCE.
+        return StatRebalanceRules.scaleEnemyStats(rawResolved)
     }
+
+    fun resolve(enemy: EnemyTemplate): CombatStats = baseStatsFor(enemy)
 
     /** Picks the most appropriate damage category for an enemy basic strike or ability. */
     fun attackCategoryForEnemy(

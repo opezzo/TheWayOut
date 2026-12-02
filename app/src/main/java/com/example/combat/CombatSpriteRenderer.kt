@@ -29,8 +29,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -44,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.example.model.OpponentTier
 import com.example.model.StatusEffectRegistry
 import com.example.model.StatusEffectType
+import com.example.ui.hd2d.OverhaulPipelineCatalog
+import com.example.ui.hd2d.ApprovedRangerBitmapStore
 import com.example.ui.hd2d.Hd2dRangerAnimPose
 import com.example.ui.hd2d.OptionBEnemyRenderer
 import com.example.ui.hd2d.OptionBSpriteBitmapCache
@@ -51,6 +55,7 @@ import com.example.ui.hd2d.RangerAnimCategory
 import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
 import com.example.ui.hd2d.anim.HdZordAnimState
+import com.example.ui.hd2d.drawApprovedPixelAsset
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
 import com.example.ui.hd2d.drawHd2dRangerBattleSprite
 import com.example.ui.hd2d.drawHd2dZordSprite
@@ -442,17 +447,94 @@ fun DrawScope.drawArticulatedCombatUnit(
                 hdRangerAnimState = hdRangerAnimState,
                 alpha = alpha,
             )
+            val altWeaponId = unit.equippedAlternateWeaponId
+            if (altWeaponId.isNotBlank()) {
+                val challengeWeapon = com.example.model.GridDungeonChallengeCatalog.challengeWeaponById(altWeaponId)
+                val specOpsWeapon = com.example.model.SpecialOpsWeaponCatalog.byId(altWeaponId)
+                val px = (3f * scaleMultiplier).coerceAtLeast(2f)
+                val pulse = 0.5f + 0.5f * sin(idleWave * 2.0 * PI).toFloat()
+                if (challengeWeapon != null) {
+                    val aura1 = challengeWeapon.auraStyle.primaryColor
+                    val aura2 = challengeWeapon.auraStyle.secondaryColor
+                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * scaleMultiplier
+                    val weaponY = center.y - 10f * scaleMultiplier
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                aura1.copy(alpha = (if (isAttacking) 0.52f else 0.28f + 0.14f * pulse) * alpha),
+                                aura2.copy(alpha = 0.14f * alpha),
+                                Color.Transparent,
+                            ),
+                            center = Offset(weaponX, weaponY),
+                            radius = (if (isAttacking) 30f else 22f) * scaleMultiplier,
+                        ),
+                        radius = (if (isAttacking) 30f else 22f) * scaleMultiplier,
+                        center = Offset(weaponX, weaponY),
+                    )
+                    val offsetPx = (pulse * 5f * scaleMultiplier)
+                    drawRect(aura2.copy(alpha = 0.9f * alpha), Offset(weaponX - 6f * scaleMultiplier, weaponY - 12f * scaleMultiplier - offsetPx), Size(px, px))
+                    drawRect(aura1.copy(alpha = 0.9f * alpha), Offset(weaponX + 8f * scaleMultiplier, weaponY - 4f * scaleMultiplier + offsetPx), Size(px, px))
+                    drawRect(Color.White.copy(alpha = 0.9f * alpha), Offset(weaponX + 2f * scaleMultiplier, weaponY - 16f * scaleMultiplier), Size(px * 0.9f, px * 0.9f))
+                } else if (specOpsWeapon != null) {
+                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * scaleMultiplier
+                    val weaponY = center.y - 10f * scaleMultiplier
+                    val obsidianTint = Color(0xFF141821)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                specOpsWeapon.accentColor.copy(alpha = (if (isAttacking) 0.45f else 0.22f + 0.1f * pulse) * alpha),
+                                obsidianTint.copy(alpha = 0.26f * alpha),
+                                Color.Transparent,
+                            ),
+                            center = Offset(weaponX, weaponY),
+                            radius = (if (isAttacking) 28f else 20f) * scaleMultiplier,
+                        ),
+                        radius = (if (isAttacking) 28f else 20f) * scaleMultiplier,
+                        center = Offset(weaponX, weaponY),
+                    )
+                    drawRect(Color(0xFF0A0D14).copy(alpha = 0.85f * alpha), Offset(weaponX + 2f * scaleMultiplier, weaponY - 13f * scaleMultiplier), Size(px * 1.4f, px * 3.8f))
+                    drawRect(specOpsWeapon.accentColor.copy(alpha = 0.95f * alpha), Offset(weaponX + 2.4f * scaleMultiplier, weaponY - 13f * scaleMultiplier), Size(px * 0.7f, px * 3.2f))
+                    if (isAttacking || pulse > 0.55f) {
+                        drawRect(specOpsWeapon.secondaryAccentColor.copy(alpha = 0.9f * alpha), Offset(weaponX - 5f * scaleMultiplier, weaponY - 15f * scaleMultiplier), Size(px, px))
+                    }
+                }
+            }
         }
-        CombatSpriteArchetype.ALLY_MEGAZORD -> drawHeroicMegazord(
-            center = center,
-            unit = unit,
-            isHit = isHit,
-            isAttacking = isAttacking,
-            idleWave = idleWave,
-            scale = scaleMultiplier,
-            hdZordAnimState = hdZordAnimState,
-            alpha = alpha,
-        )
+        CombatSpriteArchetype.ALLY_MEGAZORD -> {
+            if (unit.isBlackTigerMegazord) {
+                val pulse = 0.5f + 0.5f * sin(idleWave * 2.0 * PI).toFloat()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF090B12).copy(alpha = 0.65f * alpha),
+                            MorphinGold.copy(alpha = (0.28f + 0.16f * pulse) * alpha),
+                            Color.Transparent,
+                        ),
+                        center = Offset(center.x, center.y - 12f * scaleMultiplier),
+                        radius = 78f * scaleMultiplier,
+                    ),
+                    radius = 78f * scaleMultiplier,
+                    center = Offset(center.x, center.y - 12f * scaleMultiplier),
+                )
+            }
+            drawHeroicMegazord(
+                center = center,
+                unit = unit,
+                isHit = isHit,
+                isAttacking = isAttacking,
+                idleWave = idleWave,
+                scale = scaleMultiplier,
+                hdZordAnimState = hdZordAnimState,
+                alpha = alpha,
+            )
+            if (unit.isBlackTigerMegazord) {
+                val px = (3.5f * scaleMultiplier).coerceAtLeast(2.2f)
+                val sparkLift = sin(idleWave * 2.0 * PI).toFloat() * 6f * scaleMultiplier
+                drawRect(MorphinGold.copy(alpha = 0.92f * alpha), Offset(center.x - 42f * scaleMultiplier, center.y - 46f * scaleMultiplier - sparkLift), Size(px, px))
+                drawRect(RangerCrimson.copy(alpha = 0.88f * alpha), Offset(center.x + 40f * scaleMultiplier, center.y - 34f * scaleMultiplier + sparkLift), Size(px, px))
+                drawRect(Color.White.copy(alpha = 0.9f * alpha), Offset(center.x + 44f * scaleMultiplier, center.y - 52f * scaleMultiplier), Size(px, px))
+            }
+        }
         CombatSpriteArchetype.ENEMY_MINION -> drawVillainMinion(
             center = center,
             unit = unit,
@@ -530,6 +612,29 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
         radius = (if (isBossVisual) 54f else 40f) * s,
         center = spriteCenter,
     )
+
+    val approvedEnemyBitmap = OverhaulPipelineCatalog
+        .resolveForEnemy(unit.id, unit.name)
+        ?.let { ApprovedRangerBitmapStore.loadDrawable(it.spriteDrawableRes) }
+
+    if (approvedEnemyBitmap != null) {
+        val approvedSpanPx = 112f * s
+        val stepBobPx = sin(idleWave * 2.0 * PI).toFloat() * 1.8f * s
+        drawApprovedPixelAsset(
+            bitmap = approvedEnemyBitmap,
+            centerX = spriteCenter.x,
+            centerY = spriteCenter.y - 2f * s - stepBobPx,
+            drawWidthPx = approvedSpanPx,
+            drawHeightPx = approvedSpanPx,
+            alpha = alpha,
+            colorFilter = if (isHit) {
+                ColorFilter.tint(Color.White.copy(alpha = 0.62f), BlendMode.SrcAtop)
+            } else {
+                null
+            },
+        )
+        return
+    }
 
     val cacheKey = buildString(64) {
         append("optB_e96:")

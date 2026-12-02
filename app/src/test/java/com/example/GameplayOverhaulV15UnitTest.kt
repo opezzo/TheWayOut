@@ -296,16 +296,16 @@ class GameplayOverhaulV15UnitTest {
 
     @Test
     fun specialOps_weeklyRotationDiffersAcrossWeeksAndExcludesBlueSenturionZordFromShop() {
-        assertEquals(12, SpecialOpsCatalog.allRotatingOperations.size)
+        assertEquals(18, SpecialOpsCatalog.allRotatingOperations.size)
         val weekA = SpecialOpsCatalog.activeOperationsForWeek("2026-W47")
         val weekB = SpecialOpsCatalog.activeOperationsForWeek("2026-W48")
         val weekC = SpecialOpsCatalog.activeOperationsForWeek("2026-W49")
 
-        assertEquals(4, weekA.size)
-        assertEquals(4, weekB.size)
-        assertEquals(4, weekC.size)
+        assertEquals(6, weekA.size)
+        assertEquals(6, weekB.size)
+        assertEquals(6, weekC.size)
         assertTrue("Consecutive weeks must rotate to different operations", weekA.map { it.id }.toSet() != weekB.map { it.id }.toSet())
-        assertTrue("Three rotation weeks must cover all 12 operations", (weekA + weekB + weekC).map { it.id }.toSet().size == 12)
+        assertTrue("Three rotation weeks must cover all 18 operations", (weekA + weekB + weekC).map { it.id }.toSet().size == 18)
 
         // Difficulty escalation & first-clear vs repeat Spec Ops Crystal payouts
         val op = weekA.first()
@@ -349,7 +349,7 @@ class GameplayOverhaulV15UnitTest {
     @Test
     fun zordCombinations_strictlyPreserveEstablishedThreeAndForbidUnapprovedSamuraiBeetleCombo() {
         val combos = ZordCombinationCatalog.allCombinations
-        assertEquals("Only the 3 established Rank-100 combinations must exist", 3, combos.size)
+        assertEquals("Only the 4 canonical Rank-100 combinations must exist", 4, combos.size)
         assertFalse(
             "Must NOT invent a Crimson Beetle + Navy Beetle + Samurai Star combination",
             combos.any { "zord_green_samurai_megazord" in it.requiredZordIds || "zord_samurai_star" in it.requiredZordIds },

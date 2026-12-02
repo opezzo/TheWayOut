@@ -51,7 +51,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import com.example.model.GridDungeonChallengeCatalog
 import com.example.model.GridDungeonDef
+import com.example.model.GridDungeonMode
 import com.example.model.GridDungeonRegistry
 import com.example.model.GridDungeonRewardBundle
 import com.example.model.GridDungeonShopCatalog
@@ -78,15 +89,29 @@ import com.example.viewmodel.GameDashboardData
 fun GridDungeonsScreen(
     data: GameDashboardData,
     temporaryRunItemIds: List<String> = emptyList(),
-    onEnterDungeon: (dungeon: GridDungeonDef, startFloor: Int, startCoord: String) -> Unit,
+    onEnterDungeon: (
+        dungeon: GridDungeonDef,
+        startFloor: Int,
+        startCoord: String,
+        isChallengeMode: Boolean,
+        selectedModifierIds: List<String>,
+    ) -> Unit,
     onResetCheckpoint: () -> Unit = {},
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
+    onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var selectedDungeonIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedModeKey by rememberSaveable { mutableStateOf(GridDungeonMode.NORMAL.key) }
+    var selectedChallengeModifierIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var showModeDropdown by remember { mutableStateOf(false) }
+    val selectedMode = remember(selectedModeKey) {
+        if (selectedModeKey == GridDungeonMode.CHALLENGE.key) GridDungeonMode.CHALLENGE else GridDungeonMode.NORMAL
+    }
+    val isChallengeSelected = selectedMode == GridDungeonMode.CHALLENGE
     val dungeons = remember { GridDungeonRegistry.allDungeons }
     val activeDungeon = dungeons.getOrElse(selectedDungeonIndex) { dungeons.first() }
 
@@ -282,8 +307,12 @@ fun GridDungeonsScreen(
                             accent = CyberCyan,
                         )
                         PosterInfoChip(
-                            text = "PWR ${dungeon.recommendedPower}+",
-                            accent = MorphinGold,
+                            text = if (dungeon.isPlayable && isChallengeSelected) {
+                                "CHALLENGE PWR ${GridDungeonChallengeCatalog.CHALLENGE_BASELINE_POWER}+"
+                            } else {
+                                "PWR ${dungeon.recommendedPower}+"
+                            },
+                            accent = if (dungeon.isPlayable && isChallengeSelected) RangerCrimson else MorphinGold,
                         )
                         if (!dungeon.isPlayable) {
                             PosterInfoChip(
@@ -458,14 +487,201 @@ fun GridDungeonsScreen(
                         }
                     }
 
-                    // Prominent ENTER DUNGEON CTA
+                    // Distinct Mode Dropdown (Normal vs Challenge Mode 15,000+ PR) + up to 3 Dungeon Modifiers
                     if (dungeon.isPlayable) {
+                        val dungeonModifiers = remember(dungeon.id.id) {
+                            GridDungeonChallengeCatalog.modifiersForDungeon(dungeon.id.id)
+                        }
+                        val validSelectedMods = remember(selectedChallengeModifierIds, dungeonModifiers) {
+                            val allowed = dungeonModifiers.map { it.id }.toSet()
+                            selectedChallengeModifierIds.filter { it in allowed }.take(GridDungeonChallengeCatalog.MAX_SELECTED_MODIFIERS)
+                        }
+                        val modBonusPct = remember(validSelectedMods) {
+                            ((GridDungeonChallengeCatalog.computeModifierRewardMultiplier(validSelectedMods) - 1f) * 100f).toInt()
+                        }
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.90f),
+                            border = BorderStroke(
+                                width = if (isChallengeSelected) 1.4.dp else 1.dp,
+                                color = if (isChallengeSelected) RangerCrimson else CyberCyan.copy(alpha = 0.65f),
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "DUNGEON DIFFICULTY MODE",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isChallengeSelected) RangerCrimson else CyberCyan,
+                                        )
+                                        Text(
+                                            text = if (isChallengeSelected) {
+                                                "15,000+ PR • +25% Challenge Pool${if (modBonusPct > 0) " • +$modBonusPct% Mods" else ""}"
+                                            } else {
+                                                "Standard Dungeon Progression • Original Drop Pool"
+                                            },
+                                            fontSize = 9.sp,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Box {
+                                        Surface(
+                                            onClick = { showModeDropdown = true },
+                                            color = if (isChallengeSelected) RangerCrimson.copy(alpha = 0.22f) else SteelSurface,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isChallengeSelected) RangerCrimson else CyberCyan,
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("grid_dungeon_mode_dropdown"),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = selectedMode.label.uppercase(),
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isChallengeSelected) RangerCrimson else CyberCyan,
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Filled.ArrowDropDown,
+                                                    contentDescription = "Select Dungeon Mode",
+                                                    tint = if (isChallengeSelected) RangerCrimson else CyberCyan,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                        DropdownMenu(
+                                            expanded = showModeDropdown,
+                                            onDismissRequest = { showModeDropdown = false },
+                                            containerColor = CommandDeck,
+                                        ) {
+                                            GridDungeonMode.entries.forEach { mode ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column {
+                                                            Text(
+                                                                text = mode.label,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = if (mode == GridDungeonMode.CHALLENGE) RangerCrimson else CyberCyan,
+                                                            )
+                                                            Text(
+                                                                text = if (mode == GridDungeonMode.CHALLENGE) {
+                                                                    "15,000+ PR • Up to 3 Modifiers • +25% Pool • 3 Rare Challenge Weapons"
+                                                                } else {
+                                                                    "Original Machine Moon Base progression & drop pool"
+                                                                },
+                                                                fontSize = 10.sp,
+                                                                color = TextSecondary,
+                                                            )
+                                                        }
+                                                    },
+                                                    onClick = {
+                                                        selectedModeKey = mode.key
+                                                        showModeDropdown = false
+                                                    },
+                                                    modifier = Modifier.testTag("grid_dungeon_mode_option_${mode.key}"),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (isChallengeSelected && dungeonModifiers.isNotEmpty()) {
+                                    Text(
+                                        text = "MACHINE MOON BASE MODIFIERS (${validSelectedMods.size}/3) • Exclusive Challenge Weapons & Cosmetics",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MorphinGold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        dungeonModifiers.forEach { mod ->
+                                            val active = mod.id in validSelectedMods
+                                            val canToggle = active || validSelectedMods.size < GridDungeonChallengeCatalog.MAX_SELECTED_MODIFIERS
+                                            FilterChip(
+                                                selected = active,
+                                                enabled = canToggle,
+                                                onClick = {
+                                                    selectedChallengeModifierIds = if (active) {
+                                                        validSelectedMods - mod.id
+                                                    } else if (validSelectedMods.size < GridDungeonChallengeCatalog.MAX_SELECTED_MODIFIERS) {
+                                                        validSelectedMods + mod.id
+                                                    } else {
+                                                        validSelectedMods
+                                                    }
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = "${mod.name} (+${(mod.rewardBonusFraction * 100).toInt()}%)",
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                    )
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = mod.accentColor,
+                                                    selectedLabelColor = ObsidianVoid,
+                                                    containerColor = SteelSurface,
+                                                    labelColor = mod.accentColor,
+                                                ),
+                                                modifier = Modifier
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("mmb_challenge_mod_${mod.id}"),
+                                            )
+                                        }
+                                    }
+                                    if (validSelectedMods.isNotEmpty()) {
+                                        val activeSummary = validSelectedMods.mapNotNull { id ->
+                                            GridDungeonChallengeCatalog.modifierById(id)?.let { "${it.name}: ${it.shortEffect}" }
+                                        }.joinToString(" • ")
+                                        Text(
+                                            text = activeSummary,
+                                            fontSize = 8.5.sp,
+                                            color = CyberCyan,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         val startFloor = savedCheckpoint?.first ?: 1
                         val startCoord = savedCheckpoint?.second
                             ?: MachineMoonBaseFloorCatalog.getFloor(startFloor).entryCoordId
+                        val effectiveMods = if (isChallengeSelected) {
+                            selectedChallengeModifierIds.take(GridDungeonChallengeCatalog.MAX_SELECTED_MODIFIERS)
+                        } else {
+                            emptyList()
+                        }
                         Button(
-                            onClick = { onEnterDungeon(dungeon, startFloor, startCoord) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
+                            onClick = { onEnterDungeon(dungeon, startFloor, startCoord, isChallengeSelected, effectiveMods) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isChallengeSelected) RangerCrimson else MorphinGold,
+                            ),
                             shape = RoundedCornerShape(10.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier
@@ -474,22 +690,22 @@ fun GridDungeonsScreen(
                                 .testTag("btn_enter_dungeon_${dungeon.id.name}"),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Explore,
+                                imageVector = if (isChallengeSelected) Icons.Filled.Warning else Icons.Filled.Explore,
                                 contentDescription = null,
-                                tint = ObsidianVoid,
+                                tint = if (isChallengeSelected) Color.White else ObsidianVoid,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (savedCheckpoint != null) {
-                                    "RESUME DUNGEON • SECTOR $startFloor [$startCoord]"
-                                } else {
-                                    "ENTER DUNGEON"
+                                text = when {
+                                    isChallengeSelected -> "ENTER CHALLENGE MODE • 15,000+ PR (${effectiveMods.size}/3 MODS)"
+                                    savedCheckpoint != null -> "RESUME DUNGEON • SECTOR $startFloor [$startCoord]"
+                                    else -> "ENTER DUNGEON"
                                 },
                                 fontFamily = PixelifySansFamily,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = ObsidianVoid,
+                                color = if (isChallengeSelected) Color.White else ObsidianVoid,
                             )
                         }
                     } else {
@@ -539,7 +755,10 @@ fun GridDungeonsScreen(
             onAction = if (activeDungeon.isPlayable) {
                 {
                     showWeeklyProgressModal = false
-                    onEnterDungeon(activeDungeon, startFloor, startCoord)
+                    val effectiveMods = if (isChallengeSelected) {
+                        selectedChallengeModifierIds.take(GridDungeonChallengeCatalog.MAX_SELECTED_MODIFIERS)
+                    } else emptyList()
+                    onEnterDungeon(activeDungeon, startFloor, startCoord, isChallengeSelected, effectiveMods)
                 }
             } else {
                 null
@@ -555,6 +774,7 @@ fun GridDungeonsScreen(
             temporaryRunItemIds = temporaryRunItemIds,
             onEquipWeapon = onEquipWeapon,
             onSelectPassive = onSelectPassive,
+            onSelectChallengeWeaponPerks = onSelectChallengeWeaponPerks,
             onDismiss = { showWeaponsItemsModal = false },
         )
     }

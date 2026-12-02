@@ -92,8 +92,8 @@ class ArcadeOverhaulUnitTest {
 
     @Test
     fun liveCodexZordCatalogPreservesEstablishedCombinationsAndTransformableForms() {
-        assertEquals(26, GameCatalog.zords.size)
-        assertEquals(3, ZordCombinationCatalog.allCombinations.size)
+        assertEquals(34, GameCatalog.zords.size)
+        assertEquals(4, ZordCombinationCatalog.allCombinations.size)
 
         // Strictly no invented Crimson Beetle + Navy Beetle + Green Samurai Megazord combination
         assertFalse(

@@ -51,12 +51,19 @@ sealed interface BattleLaunchConfig {
         val weekKey: String,
         val mission: MissionDef,
         val isFirstClear: Boolean,
+        val masterDebuff: com.example.model.SpecOpsMasterDebuffDef? = null,
     ) : BattleLaunchConfig {
         val operationId: String get() = operation.id
         val isFirstClearEligible: Boolean get() = isFirstClear
         val specOpsCrystalsReward: Long
             get() = if (isFirstClear) difficulty.firstClearCrystals else difficulty.repeatClearCrystals
     }
+    data class EndlessArena(
+        val runId: String,
+        val arenaKind: com.example.model.EndlessArenaKind,
+        val weekKey: String,
+        val deployedSquadIds: List<String>,
+    ) : BattleLaunchConfig
     data class Pvp(val opponent: PvpProfile) : BattleLaunchConfig
     data class ClanRaid(
         val clanId: String,
@@ -84,6 +91,8 @@ sealed interface BattleLaunchConfig {
         @param:DrawableRes val backdropResId: Int = com.example.R.drawable.img_dungeon_moon_foundry,
         val backdropTintHex: Long = 0x00000000L,
         val envObjects: List<com.example.model.DungeonRoomEnvObjectDef> = emptyList(),
+        val isChallengeMode: Boolean = false,
+        val selectedChallengeModifierIds: List<String> = emptyList(),
     ) : BattleLaunchConfig
 }
 
@@ -210,6 +219,8 @@ data class CombatUnit(
     val isModeChanged: Boolean = false,
     val modeChangeUnlocked: Boolean = true,
     val isTrialStoryUnit: Boolean = false,
+    val equippedAlternateWeaponId: String = "",
+    val isBlackTigerMegazord: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
 
@@ -383,6 +394,14 @@ data class BattleResultSummary(
     val newlyUnlockedRangerId: String? = null,
     val isEarthPrimeActMission: Boolean = false,
     val actFinaleCompleted: Boolean = false,
+    // === Grid Dungeon Challenge Mode & Endless Arena Result Fields ===
+    val isGridDungeonChallengeMode: Boolean = false,
+    val challengeModifierIds: List<String> = emptyList(),
+    val droppedWeaponIds: List<String> = emptyList(),
+    val endlessArenaKind: com.example.model.EndlessArenaKind? = null,
+    val endlessRunId: String = "",
+    val endlessWavesCleared: Int = 0,
+    val endlessPerksChosen: List<String> = emptyList(),
 )
 
 data class ProtectedAllyUnit(
@@ -471,6 +490,9 @@ data class BattleState(
     val multiZordTeamBonusSummary: String = "",
     val multiZordComboDef: com.example.model.MultiZordComboDef? = null,
     val campaignZordOptionEnabled: Boolean = false,
+    val actedAllyIndicesThisRound: Set<Int> = emptySet(),
+    val availableCombos: List<ComboAttackDef> = emptyList(),
+    val availableZordCombos: List<com.example.model.MultiZordComboDef> = emptyList(),
     // === Grid Dungeon Extended Battlefield State ===
     @param:DrawableRes val customBackdropResId: Int? = null,
     val customBackdropTintHex: Long = 0L,
@@ -478,4 +500,20 @@ data class BattleState(
     val selectedEnvObjectId: String? = null,
     val dungeonFloorNumber: Int = 0,
     val dungeonRoomCoord: String = "",
-)
+    // === Master Difficulty, Challenge Mode, Endless Arena & Black Tiger Megazord State ===
+    val activeMasterDebuff: com.example.model.SpecOpsMasterDebuffDef? = null,
+    val isGridDungeonChallengeMode: Boolean = false,
+    val challengeModifierIds: List<String> = emptyList(),
+    val endlessArenaKind: com.example.model.EndlessArenaKind? = null,
+    val endlessRunId: String = "",
+    val endlessWaveNumber: Int = 0,
+    val endlessWavesCleared: Int = 0,
+    val endlessWaveTitle: String = "",
+    val endlessActivePerkIds: List<String> = emptyList(),
+    val endlessPendingPerkChoices: List<com.example.model.ArenaRoguelitePerkDef> = emptyList(),
+    val endlessEarnedWeaponIds: List<String> = emptyList(),
+    val blackTigerTransformActive: Boolean = false,
+) {
+    val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
+    val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive
+}

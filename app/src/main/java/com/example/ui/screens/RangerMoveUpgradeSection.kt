@@ -94,6 +94,7 @@ fun RangerMoveUpgradeSection(
     weaponRank: Int = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK),
     showQuickFilterBar: Boolean = false,
     showUltimateCard: Boolean = false,
+    equippedAlternateWeaponId: String? = owned?.equippedAlternateWeaponId,
 ) {
     val gemColor = def.gemColor
     val unlocked = owned?.unlocked == true
@@ -105,7 +106,9 @@ fun RangerMoveUpgradeSection(
     }
     // 0 = All, 1 = Move 1, 2 = Move 2, 3 = Grid Power (Slot 2), 4 = Ultimate
     var selectedFilter by remember(def.id) { mutableIntStateOf(0) }
-    val ultimate = remember(def.id) { WeaponOverhaulCatalog.ultimateFor(def.id) }
+    val ultimate = remember(def.id, equippedAlternateWeaponId) {
+        WeaponOverhaulCatalog.ultimateFor(def.id, equippedAlternateWeaponId)
+    }
     val ultimateUnlocked = unlocked && WeaponOverhaulCatalog.isUltimateUnlocked(weaponRank)
 
     Column(

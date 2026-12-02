@@ -43,12 +43,55 @@ object ZordDeploymentPolicy {
             return listOf(fallbackActiveZordId)
         }
         val unlockedIds = ownedZords.filter { it.unlocked }.map { it.zordId }.toSet()
+        val unlockedComboIds = ZordCombinationCatalog.eligibleCombinations(ownedZords).map { it.id }.toSet()
         val chosen = profile.multiZordIds
-            .filter { it in unlockedIds || GameCatalog.getZord(it) != null }
+            .filter {
+                it in unlockedIds ||
+                    it in unlockedComboIds ||
+                    GameCatalog.getZord(it) != null
+            }
             .distinct()
             .take(MAX_MULTI_ZORD_SLOTS)
         if (chosen.isNotEmpty()) return chosen
         return listOf(fallbackActiveZordId)
+    }
+
+    /**
+     * Builds the opposing 3-unit Giant / Zord wave for genuine 3v3 Multi-Zord encounters
+     * while preserving 1v1 for single-Zord, Clan Raid, and Expert Tower F50 battles.
+     */
+    fun buildOpposingMultiZordWave(
+        primaryBoss: EnemyTemplate,
+        isMultiZord: Boolean,
+        maxUnits: Int = MAX_MULTI_ZORD_SLOTS,
+    ): List<EnemyTemplate> {
+        if (!isMultiZord) return listOf(primaryBoss)
+        val unitCount = maxUnits.coerceIn(1, MAX_MULTI_ZORD_SLOTS)
+        if (unitCount <= 1) return listOf(primaryBoss)
+        val escortHp = (primaryBoss.hp * 0.64f).roundToInt().coerceAtLeast(1000)
+        val escortAtk = (primaryBoss.atk * 0.78f).roundToInt().coerceAtLeast(80)
+        val escortDef = (primaryBoss.def * 0.85f).roundToInt().coerceAtLeast(50)
+        val vanguard = primaryBoss.copy(
+            id = "${primaryBoss.id}_vanguard",
+            name = "${primaryBoss.name} Vanguard",
+            isGiant = true,
+            hp = escortHp,
+            atk = escortAtk,
+            def = escortDef,
+            spd = (primaryBoss.spd + 4).coerceAtMost(135),
+            tier = OpponentTier.GIANT_BOSS,
+        )
+        val siege = primaryBoss.copy(
+            id = "${primaryBoss.id}_siege",
+            name = "${primaryBoss.name} Siege Unit",
+            isGiant = true,
+            hp = escortHp,
+            atk = escortAtk,
+            def = escortDef,
+            spd = (primaryBoss.spd - 3).coerceAtLeast(62),
+            tier = OpponentTier.GIANT_BOSS,
+        )
+        return listOf(primaryBoss, vanguard, siege).take(unitCount)
     }
 }
 
@@ -79,8 +122,44 @@ data class MultiZordTeamBonus(
 
 object ZordTeamBonusEngine {
 
+    private data class ResolvedZordTeamEntry(
+        val id: String,
+        val name: String,
+        val season: RangerSeason,
+        val primaryColor: Color,
+    )
+
+    private fun resolveTeamEntries(deployedZordIds: List<String>): List<ResolvedZordTeamEntry> {
+        return deployedZordIds.distinct().mapNotNull { id ->
+            val zord = GameCatalog.getZord(id)
+            if (zord != null) {
+                ResolvedZordTeamEntry(
+                    id = zord.id,
+                    name = zord.name,
+                    season = zord.season,
+                    primaryColor = zord.color,
+                )
+            } else {
+                val combo = ZordCombinationCatalog.getCombination(id)
+                if (combo != null) {
+                    val primarySeason = combo.requiredZordIds
+                        .firstNotNullOfOrNull { GameCatalog.getZord(it)?.season }
+                        ?: RangerSeason.MMPR
+                    ResolvedZordTeamEntry(
+                        id = combo.id,
+                        name = combo.name,
+                        season = primarySeason,
+                        primaryColor = combo.primaryColor,
+                    )
+                } else {
+                    null
+                }
+            }
+        }
+    }
+
     fun evaluateTeam(deployedZordIds: List<String>): MultiZordTeamBonus {
-        val defs = deployedZordIds.distinct().mapNotNull { GameCatalog.getZord(it) }
+        val defs = resolveTeamEntries(deployedZordIds)
         if (defs.size <= 1) {
             return MultiZordTeamBonus(
                 title = "",
@@ -199,6 +278,89 @@ object ZordTeamBonusEngine {
             ),
         )
     }
+
+    /**
+     * Returns all currently usable Multi-Zord combination attacks for the living/fused Zord team.
+     */
+    fun availableCombosForTeam(
+        deployedZordIds: List<String>,
+        fusedCombinationId: String? = null,
+    ): List<MultiZordComboDef> {
+        val defs = resolveTeamEntries(deployedZordIds)
+        val idSet = defs.map { it.id }.toSet()
+        if (defs.size < 2 && fusedCombinationId == null) return emptyList()
+
+        val combos = mutableListOf<MultiZordComboDef>()
+        evaluateTeam(deployedZordIds).combinationAttack?.let { combos.add(it) }
+
+        // Add any designated Combination Finisher usable by the active component pair or fused Megazord
+        ZordCombinationCatalog.allCombinations.forEach { combo ->
+            val matchedByComponents = combo.requiredZordIds.all { it in idSet }
+            val matchedByFusion = fusedCombinationId != null &&
+                (combo.id == fusedCombinationId || combo.requiredZordIds.any { it in idSet } && ZordCombinationCatalog.getCombination(fusedCombinationId)?.id == combo.id)
+            if (matchedByComponents || matchedByFusion) {
+                combos.add(
+                    MultiZordComboDef(
+                        id = "mz_combo_res_${combo.id}",
+                        name = combo.finisher.name,
+                        subtitle = "${combo.name} • Combination Resonance",
+                        multiplier = 3.65f,
+                        breaksGuard = true,
+                        inflictsBurn = true,
+                        healSquadPct = 0.16f,
+                        shieldSquadPct = 0.22f,
+                        primaryColor = combo.primaryColor,
+                        secondaryColor = combo.accentColor,
+                        description = combo.finisher.description,
+                    ),
+                )
+            }
+        }
+
+        // Earth Prime Trinity also retains Lost Galaxy 2+ Zord Cyclone when applicable
+        if ("zord_red_dragon_thunder" in idSet &&
+            "zord_condor_galactazord" in idSet &&
+            "zord_stratoforce_megazord" in idSet
+        ) {
+            combos.add(
+                MultiZordComboDef(
+                    id = "mz_combo_lost_galaxy",
+                    name = "Galactabeast Stratoforce Cyclone!",
+                    subtitle = "Lost Galaxy Synchronized Multi-Zord Strike",
+                    multiplier = 3.45f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    healSquadPct = 0.15f,
+                    shieldSquadPct = 0.20f,
+                    primaryColor = RangerSeason.LOST_GALAXY.accent,
+                    secondaryColor = MorphinGold,
+                    description = "Channels Galactic Beast and Stratoforce thrusters in a dual-sky tornado barrage.",
+                ),
+            )
+        }
+
+        // If fused alone and evaluateTeam returned null, ensure at least 1 coalition finisher exists
+        if (combos.isEmpty() && fusedCombinationId != null && defs.isNotEmpty()) {
+            val lead = defs.first()
+            combos.add(
+                MultiZordComboDef(
+                    id = "mz_combo_fused_${lead.id}",
+                    name = "${lead.name} Overdrive Barrage!",
+                    subtitle = "Fused Megazord Combination Strike",
+                    multiplier = 3.55f,
+                    breaksGuard = true,
+                    inflictsBurn = true,
+                    healSquadPct = 0.14f,
+                    shieldSquadPct = 0.20f,
+                    primaryColor = lead.primaryColor,
+                    secondaryColor = MorphinGold,
+                    description = "${lead.name} unleashes pooled reactor energy from its fused Zord cores.",
+                ),
+            )
+        }
+
+        return combos.distinctBy { it.id }
+    }
 }
 
 data class ZordFusionSpec(
@@ -249,8 +411,6 @@ object ZordFusionCatalog {
     const val METER_ON_DAMAGE_TAKEN: Int = 20
 
     val ineligible5ComponentIds: Set<String> = setOf(
-        "zord_dino_megazord",
-        "zord_shogun_megazord",
         "zord_turbo_megazord",
         "zord_delta_squad",
         "zord_stratoforce_megazord",
@@ -259,60 +419,57 @@ object ZordFusionCatalog {
         "combo_mega_dragonzord",
         "combo_shogun_megafalconzord",
         "combo_ninja_thunder_megazord",
+        "combo_super_zeo_megazord",
     )
 
+    /**
+     * Strictly designated in-combat fusion pairs matching canonical ZordCombinationCatalog entries
+     * that fit within the 3-slot Multi-Zord deployment cap. No invented or crossover fusions.
+     */
     val allFusionSpecs: List<ZordFusionSpec> = listOf(
         ZordFusionSpec(
-            fusionId = "fusion_thunder_beetle_megazord",
-            displayName = "Thunder Megazord (Fused)",
-            subtitle = "Crimson Beetle + Navy Beetle (2-Zord Fusion)",
-            componentZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle"),
-            primaryColor = RangerCrimson,
-            accentColor = Color(0xFF1D4ED8),
-            visualUnitId = "combo_ninja_thunder_megazord",
-        ),
-        ZordFusionSpec(
-            fusionId = "fusion_storm_thunder_triad",
-            displayName = "Hurricane Thunder Megazord",
-            subtitle = "Crimson Beetle + Navy Beetle + Samurai Star (3-Zord Fusion)",
-            componentZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle", "zord_samurai_star"),
+            fusionId = "combo_mega_dragonzord",
+            displayName = "Mega Dragonzord",
+            subtitle = "Dino Megazord + Dragonzord • Combined Mode",
+            componentZordIds = listOf("zord_dino_megazord", "zord_dragonzord"),
             primaryColor = DragonEmerald,
             accentColor = MorphinGold,
+            multiplierHp = 1.30f,
+            multiplierAtk = 1.32f,
+            multiplierDef = 1.28f,
+            speedBonus = 10,
+            visualUnitId = "combo_mega_dragonzord",
+        ),
+        ZordFusionSpec(
+            fusionId = "combo_shogun_megafalconzord",
+            displayName = "Shogun Mega Falconzord",
+            subtitle = "Shogun Megazord + White Falconzord • Combined Mode",
+            componentZordIds = listOf("zord_shogun_megazord", "zord_white_falcon"),
+            primaryColor = Color(0xFFF8FAFC),
+            accentColor = RangerCrimson,
             multiplierHp = 1.32f,
-            multiplierAtk = 1.34f,
-            multiplierDef = 1.26f,
+            multiplierAtk = 1.36f,
+            multiplierDef = 1.30f,
+            speedBonus = 12,
+            visualUnitId = "combo_shogun_megafalconzord",
+        ),
+        ZordFusionSpec(
+            fusionId = "combo_ninja_thunder_megazord",
+            displayName = "Thunder Megazord",
+            subtitle = "Crimson Beetle + Navy Beetle • Combined Mode",
+            componentZordIds = listOf("zord_crimson_beetle", "zord_navy_beetle"),
+            primaryColor = Color(0xFF991B1B),
+            accentColor = Color(0xFF1D4ED8),
+            multiplierHp = 1.34f,
+            multiplierAtk = 1.38f,
+            multiplierDef = 1.32f,
+            speedBonus = 14,
             visualUnitId = "combo_ninja_thunder_megazord",
-        ),
-        ZordFusionSpec(
-            fusionId = "fusion_sky_raptor_wing",
-            displayName = "Twin Sky Wing Formation",
-            subtitle = "Condor Galactabeast + White Falconzord (2-Zord Fusion)",
-            componentZordIds = listOf("zord_condor_galactazord", "zord_white_falcon"),
-            primaryColor = DragonEmerald,
-            accentColor = MorphinGold,
-            visualUnitId = "zord_condor_galactazord",
-        ),
-        ZordFusionSpec(
-            fusionId = "fusion_red_dragon_condor",
-            displayName = "Dragon-Condor Thunder Wing",
-            subtitle = "Red Dragon + Condor Galactabeast (2-Zord Fusion)",
-            componentZordIds = listOf("zord_red_dragon_thunder", "zord_condor_galactazord"),
-            primaryColor = RangerCrimson,
-            accentColor = DragonEmerald,
-            visualUnitId = "zord_red_dragon_thunder",
-        ),
-        ZordFusionSpec(
-            fusionId = "fusion_turbo_trio_interceptor",
-            displayName = "Turbo Interceptor Triad",
-            subtitle = "Red Lightning + Mountain Blaster + Dune Star (3-Zord Fusion)",
-            componentZordIds = listOf("zord_turbo_red_lightning", "zord_turbo_mountain_blaster", "zord_turbo_dune_star"),
-            primaryColor = RangerCrimson,
-            accentColor = MorphinGold,
-            visualUnitId = "zord_robo_racer",
         ),
     )
 
-    fun isEligibleForFusion(zordId: String): Boolean = zordId !in ineligible5ComponentIds
+    fun isEligibleForFusion(zordId: String): Boolean =
+        zordId !in ineligible5ComponentIds && allFusionSpecs.any { zordId in it.componentZordIds }
 
     fun findAvailableFusion(deployedUnits: List<CombatUnit>): ZordFusionSpec? {
         if (deployedUnits.size < 2) return null

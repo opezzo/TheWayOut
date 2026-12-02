@@ -66,6 +66,7 @@ fun BattleHubScreen(
     onClaimDailyBonusCrate: () -> Unit = {},
     onClaimAllDailyRewards: () -> Unit = {},
     onLaunchSpecialOps: (SpecialOpsMissionDef, SpecialOpsDifficulty) -> Unit = { _, _ -> },
+    onLaunchEndlessArena: (com.example.model.EndlessArenaKind) -> Unit = {},
     onClaimSpecialOpsChallenge: (String) -> Unit = {},
     onPurchaseSpecialOpsShopItem: (String) -> Unit = {},
     combatHubSession: CombatHubUiTempState? = null,
@@ -121,6 +122,7 @@ fun BattleHubScreen(
             else -> SpecialOpsTabContent(
                 data = data,
                 onLaunchSpecialOps = onLaunchSpecialOps,
+                onLaunchEndlessArena = onLaunchEndlessArena,
                 onClaimSpecialOpsChallenge = onClaimSpecialOpsChallenge,
                 onPurchaseSpecialOpsShopItem = onPurchaseSpecialOpsShopItem,
                 onLaunchLegacyMission = onLaunchMission,

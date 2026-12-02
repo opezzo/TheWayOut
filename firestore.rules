@@ -219,7 +219,7 @@ service cloud.firestore {
                            'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'createdAt', 'updatedAt'
+                           'userId', 'rangerId', 'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'equippedAlternateWeaponId', 'selectedMachinePassiveId', 'createdAt', 'updatedAt'
                          ]) &&
                          isValidOwnedRanger(incoming(), userId, rangerId);
 
@@ -229,7 +229,7 @@ service cloud.firestore {
                          incoming().rangerId == existing().rangerId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'updatedAt'
+                           'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'equippedAlternateWeaponId', 'selectedMachinePassiveId', 'updatedAt'
                          ]);
 
         allow delete: if isValidId(userId) && isValidId(rangerId) && isOwner(userId);

@@ -98,6 +98,19 @@ class GameViewModel(
     private val _isPurchasingCredExchange = MutableStateFlow(false)
     val isPurchasingCredExchange: StateFlow<Boolean> = _isPurchasingCredExchange.asStateFlow()
 
+    private val inFlightClaimKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private fun launchGuardedClaim(claimKey: String, block: suspend () -> Unit) {
+        if (!inFlightClaimKeys.add(claimKey)) return
+        viewModelScope.launch {
+            try {
+                block()
+            } finally {
+                inFlightClaimKeys.remove(claimKey)
+            }
+        }
+    }
+
     private val _lootOutcome = MutableStateFlow<GameRepository.LootBoxOutcome?>(null)
     val lootOutcome: StateFlow<GameRepository.LootBoxOutcome?> = _lootOutcome.asStateFlow()
 
@@ -461,10 +474,18 @@ class GameViewModel(
 
     fun setActiveZord(zordId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        val owned = data.zords.find { it.zordId == zordId }
-        if (owned?.unlocked != true) {
-            _statusBanner.value = "Collect Zord Shards first to deploy this Zord!"
-            return
+        val combo = ZordCombinationCatalog.getCombination(zordId)
+        if (combo != null) {
+            if (!ZordCombinationCatalog.isCombinationEligible(combo, data.zords)) {
+                _statusBanner.value = "All compatible Zords must reach Rank ${combo.requiredRank} to deploy ${combo.name}!"
+                return
+            }
+        } else {
+            val owned = data.zords.find { it.zordId == zordId }
+            if (owned?.unlocked != true) {
+                _statusBanner.value = "Collect Zord Shards first to deploy this Zord!"
+                return
+            }
         }
         val formationValidation = AuricConquerorRules.validateEquipAttempt(zordId, data.profile.squadIds)
         if (formationValidation.isFailure) {
@@ -477,7 +498,11 @@ class GameViewModel(
                 .onSuccess {
                     val updatedProfile = data.profile.copy(activeZordId = zordId)
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
-                    _statusBanner.value = "Active Megazord Bay synced!"
+                    _statusBanner.value = if (combo != null) {
+                        "${combo.name} set as Active Megazord!"
+                    } else {
+                        "Active Megazord Bay synced!"
+                    }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not switch Zord" }
         }
@@ -485,9 +510,14 @@ class GameViewModel(
 
     fun updateMultiZordLoadout(multiZordIds: List<String>) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        val unlockedBaseIds = data.zords.filter { it.unlocked }.map { it.zordId }.toSet()
+        val eligibleComboIds = ZordCombinationCatalog.eligibleCombinations(data.zords).map { it.id }.toSet()
+        val cleaned = multiZordIds
+            .filter { it.isNotBlank() && (it in unlockedBaseIds || it in eligibleComboIds) }
+            .distinct()
+            .take(3)
         if (cleaned.isEmpty()) {
-            _statusBanner.value = "Select at least 1 unlocked Zord for your Multi-Zord Squadron!"
+            _statusBanner.value = "Select at least 1 unlocked Zord or Combined Form for your Multi-Zord Squadron!"
             return
         }
         viewModelScope.launch {
@@ -1432,7 +1462,7 @@ class GameViewModel(
 
     fun claimExpeditionPassLevel(level: Int) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_pass_lvl_$level") {
             repository.claimExpeditionPassLevel(data.profile, level)
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Pass level" }
@@ -1441,7 +1471,7 @@ class GameViewModel(
 
     fun claimExpeditionPassPrestige() {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_pass_prestige") {
             repository.claimExpeditionPassPrestige(data.profile)
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Prestige cache" }
@@ -1450,7 +1480,7 @@ class GameViewModel(
 
     fun claimAllExpeditionPassRewards() {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_pass_claim_all") {
             repository.claimAllExpeditionPassRewards(data.profile)
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "No rewards ready to claim" }
@@ -1675,8 +1705,9 @@ class GameViewModel(
                 }
                 is BattleLaunchConfig.ClanRaid -> {
                     val dmg = raidDamageTotal.coerceAtLeast(100L)
-                    val combinedCombo = ZordCombinationCatalog.getCombination(data.profile.activeCombinedZordId)
-                        ?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
+                    val combinedCombo = ZordCombinationCatalog.getCombination(
+                        data.profile.activeCombinedZordId.ifBlank { data.profile.activeZordId },
+                    )?.takeIf { ZordCombinationCatalog.isCombinationEligible(it, data.zords) }
                     val zordName = combinedCombo?.name
                         ?: GameCatalog.getZord(data.profile.activeZordId)?.name
                         ?: "Megazord"
@@ -1691,7 +1722,47 @@ class GameViewModel(
                 }
                 is BattleLaunchConfig.GridDungeon -> {
                     if (summary.victory) {
-                        if (cfg.bossId != null) {
+                        if (cfg.isChallengeMode) {
+                            val bossDef = cfg.bossId?.let { com.example.model.GridDungeonCatalog.bossById(it) }
+                            val baseBundle = cfg.guaranteedRewardBundle ?: if (bossDef != null) {
+                                com.example.model.GridDungeonCatalog.rollBossRewards(
+                                    boss = bossDef,
+                                    isFirstClearOfWeek = cfg.isFirstWeeklyClear,
+                                    unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                                )
+                            } else {
+                                com.example.model.GridDungeonRewardBundle(
+                                    sourceTitle = "Challenge Sector ${cfg.floorNumber} (${cfg.roomId})",
+                                    gridDungeonCreditsEarned = 45L,
+                                    powerCoinsEarned = 900L,
+                                    zordCrystalsEarned = emptyMap(),
+                                )
+                            }
+                            val scaledBundle = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
+                                base = baseBundle,
+                                isChallengeMode = true,
+                                dungeonId = cfg.dungeonId,
+                                selectedModifierIds = cfg.selectedChallengeModifierIds,
+                            )
+                            val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
+                                dungeonId = cfg.dungeonId,
+                                unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                                selectedModifierIds = cfg.selectedChallengeModifierIds,
+                                isBoss = cfg.bossId != null,
+                            )
+                            repository.recordGridDungeonChallengeClear(
+                                profile = data.profile,
+                                dungeonId = cfg.dungeonId,
+                                bossId = cfg.bossId ?: cfg.roomId,
+                                selectedModifierIds = cfg.selectedChallengeModifierIds,
+                                rewards = scaledBundle,
+                                droppedChallengeWeaponId = droppedChallengeWeapon,
+                            ).onSuccess { msg ->
+                                _statusBanner.value = msg
+                            }.onFailure { err ->
+                                _statusBanner.value = err.localizedMessage ?: "Could not record Challenge Mode clear"
+                            }
+                        } else if (cfg.bossId != null) {
                             val bossDef = com.example.model.GridDungeonCatalog.bossById(cfg.bossId)
                             val rewards = cfg.guaranteedRewardBundle ?: (if (bossDef != null) {
                                 com.example.model.GridDungeonCatalog.rollBossRewards(
@@ -1734,12 +1805,14 @@ class GameViewModel(
                             unlockedWeeklyItemIds = unlockedWeeklyIds,
                             checkpointFloorCoord = checkpointString,
                         )
-                        _statusBanner.value = if (cfg.bossId == "boss_machine_king_mondo") {
-                            "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
-                        } else if (cfg.bossId != null) {
-                            "Sector Boss Neutralized!"
-                        } else {
-                            "Sector Room Secured!"
+                        if (!cfg.isChallengeMode) {
+                            _statusBanner.value = if (cfg.bossId == "boss_machine_king_mondo") {
+                                "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
+                            } else if (cfg.bossId != null) {
+                                "Sector Boss Neutralized!"
+                            } else {
+                                "Sector Room Secured!"
+                            }
                         }
                     }
                     repository.recordCombatTelemetry(
@@ -1753,6 +1826,37 @@ class GameViewModel(
                         bossesDefeated = if (summary.victory && cfg.bossId != null) 1 else 0,
                     )
                     if (summary.victory && data.profile.leaderboardOptIn) {
+                        repository.publishLeaderboardEntry(data.profile, data.rangers)
+                    }
+                }
+                is BattleLaunchConfig.EndlessArena -> {
+                    val runId = battleInstanceId?.takeIf { it.isNotBlank() }
+                        ?: cfg.runId.ifBlank { "${cfg.arenaKind.key}_${cfg.weekKey}_${summary.endlessWavesCleared}" }
+                    val arenaRewards = com.example.model.EndlessArenaCatalog.computeFinalRewards(
+                        runId = runId,
+                        kind = cfg.arenaKind,
+                        wavesCleared = summary.endlessWavesCleared,
+                        earnedWeaponIds = summary.droppedWeaponIds,
+                    )
+                    repository.recordEndlessArenaRunFinalization(
+                        profile = data.profile,
+                        rewards = arenaRewards,
+                    ).onSuccess { msg ->
+                        _statusBanner.value = msg
+                    }.onFailure { err ->
+                        _statusBanner.value = err.localizedMessage ?: "Could not finalize Endless Arena run"
+                    }
+                    repository.recordCombatTelemetry(
+                        profile = data.profile,
+                        unitedAttacks = summary.unitedAttacksUsed,
+                        specialAttacks = summary.specialAttacksUsed,
+                        statusApplied = summary.statusAppliedCount,
+                        supportMoves = summary.supportMovesUsed,
+                        hadSynergyWin = summary.endlessWavesCleared > 0 && summary.hadActiveSynergy,
+                        usedZordWin = summary.endlessWavesCleared > 0 && summary.usedZordPhase,
+                        bossesDefeated = summary.bossesDefeatedCount,
+                    )
+                    if (summary.endlessWavesCleared > 0 && data.profile.leaderboardOptIn) {
                         repository.publishLeaderboardEntry(data.profile, data.rangers)
                     }
                 }
@@ -1891,6 +1995,55 @@ class GameViewModel(
             repository.selectMachineWeaponPassive(data.profile, rangerId, weaponId, passiveId)
                 .onSuccess { msg -> _statusBanner.value = msg }
                 .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to select passive" }
+        }
+    }
+
+    fun claimTowerMilestone(towerId: BattleTowerId, floor: Int) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        launchGuardedClaim("tower_ms_${towerId.key}_$floor") {
+            repository.claimTowerMilestone(data.profile, towerId, floor)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Milestone not unlocked" }
+        }
+    }
+
+    fun selectChallengeWeaponPerks(weaponId: String, perkIds: List<String>) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.selectChallengeWeaponPerks(data.profile, weaponId, perkIds)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to update perks" }
+        }
+    }
+
+    fun recordGridDungeonChallengeClear(
+        dungeonId: String,
+        bossId: String,
+        selectedModifierIds: List<String>,
+        rewards: com.example.model.GridDungeonRewardBundle,
+        droppedChallengeWeaponId: String? = null,
+    ) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        launchGuardedClaim("gd_chal_${dungeonId}_${bossId}_${System.currentTimeMillis() / 1000L}") {
+            repository.recordGridDungeonChallengeClear(
+                profile = data.profile,
+                dungeonId = dungeonId,
+                bossId = bossId,
+                selectedModifierIds = selectedModifierIds,
+                rewards = rewards,
+                droppedChallengeWeaponId = droppedChallengeWeaponId,
+            )
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to save Challenge Mode clear" }
+        }
+    }
+
+    fun recordEndlessArenaRunFinalization(rewards: com.example.model.EndlessArenaFinalRewards) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        launchGuardedClaim("arena_run_${rewards.runId}") {
+            repository.recordEndlessArenaRunFinalization(data.profile, rewards)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Arena rewards already recorded" }
         }
     }
 
