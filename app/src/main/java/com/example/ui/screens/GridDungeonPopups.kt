@@ -558,21 +558,21 @@ fun DungeonInventoryPanel(
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
-                    text = "MACHINE EMPIRE WEAPON ARSENAL",
+                    text = "MODIFIED & MASTERED WEAPON ARSENAL",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = CyberCyan,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Equip Machine Empire alternate weapons onto eligible Rangers and select between two Moon Base passive configurations.",
+                    text = "Equip Machine Empire alternate weapons and Morphin Master Mastered Weapons onto eligible Rangers and select between two passive configurations.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
                 )
             }
         }
 
-        MachineWeaponCatalog.allWeapons.forEach { weapon ->
+        MachineWeaponCatalog.allModifiedWeapons.forEach { weapon ->
             val isOwned = profile.unlockedMachineWeaponIds.contains(weapon.id)
             val ownedRanger = rangers.find { it.rangerId == weapon.rangerId && it.unlocked }
             val isEquipped = profile.equippedMachineWeapons[weapon.rangerId] == weapon.id ||

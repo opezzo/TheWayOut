@@ -380,14 +380,14 @@ class MasterCampaignOverhaulTest {
         val redDragonTx = ZordTransformationCatalog.specFor(redDragon.id)!!
         assertEquals(listOf("dragon", "robot"), redDragonTx.forms.map { it.formId })
 
-        // 2. Exactly the 8 audited alternate-form Zords support in-combat Mode Change
+        // 2. Exactly the 10 audited alternate-form Zords support in-combat Mode Change
         assertEquals(
-            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord"),
+            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord", "zord_solaris_titan", "zord_mega_winger"),
             ZordModeChangeCatalog.specsByZordId.keys,
         )
 
-        // 3. Every one of the 18 single-form Zords remains strictly untransformable (no invented forms)
-        assertEquals(18, ZordModeChangeCatalog.auditedSingleFormZordIds.size)
+        // 3. Every one of the 17 single-form Zords remains strictly untransformable (no invented forms)
+        assertEquals(17, ZordModeChangeCatalog.auditedSingleFormZordIds.size)
         ZordModeChangeCatalog.auditedSingleFormZordIds.forEach { zordId ->
             assertFalse("$zordId must NOT have Mode Change", ZordModeChangeCatalog.hasModeChange(zordId))
             assertNull("$zordId specFor must be null", ZordModeChangeCatalog.specFor(zordId))
@@ -490,16 +490,16 @@ class MasterCampaignOverhaulTest {
         }
         profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         var safety = 0
-        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 60) {
+        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 450) {
             assertTrue(
                 repo.recordBattleTowerOutcome(
                     profile = profile,
                     towerId = com.example.model.BattleTowerId.EXPERT_LORD_ZEDD,
-                    floor = 10 + safety,
+                    floor = 10 + (safety % 40),
                     victory = true,
                     usedModifierIds = listOf("mod_1", "mod_2", "mod_3"),
-                    hiddenZordTriggered = safety == 0,
-                    hiddenZordDefeated = safety == 0,
+                    hiddenZordTriggered = true,
+                    hiddenZordDefeated = true,
                 ).isSuccess,
             )
             profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -507,13 +507,27 @@ class MasterCampaignOverhaulTest {
         }
         assertTrue((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() >= 100)
 
-        // Claim Lv.40 Titanium Laser Blueprint, Lv.80 Max Solarzord & Lv.100 Titanium Ranger rewards
+        // Claim Lv.25, Lv.55, Lv.85 Mastered Weapons, Lv.40 Titanium Laser Blueprint, Lv.80 Max Solarzord, Lv.90 Unique VFX & Lv.100 Titanium Ranger rewards
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv25_mastered_1").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv4").isSuccess)
         profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertTrue("wpn_titanium_laser" in profile.unlockedCosmeticIds)
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv55_mastered_2").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv8").isSuccess)
         profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv85_mastered_3").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv90_vfx").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv10").isSuccess)
+        profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        assertTrue("weapon_mastered_mitchell_spd_red" in profile.unlockedMachineWeaponIds)
+        assertTrue("weapon_mastered_mitchell_turbo_blue_centurion" in profile.unlockedMachineWeaponIds)
+        assertTrue("weapon_mastered_mitchell_ranger_titanium" in profile.unlockedMachineWeaponIds)
+        assertTrue("vfx_master_mitchell_lightspeed_siren" in profile.unlockedCosmeticIds)
 
         val ownedSolarzord = repo.observeOwnedZords(OfflineGameRepository.OFFLINE_USER_ID).first()
             .first { it.zordId == "zord_max_solarzord" }

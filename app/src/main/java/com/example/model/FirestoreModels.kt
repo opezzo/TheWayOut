@@ -89,6 +89,7 @@ data class PlayerProfile(
     val completedMasterChallengeIds: List<String> = emptyList(),
     val activeMasterFocusNodes: Map<String, String> = emptyMap(),
     val claimedMasterRewardIds: List<String> = emptyList(),
+    val masterProgressionResetVersion: Long = 0L,
     val claimedBattlizerSelections: Map<String, String> = emptyMap(),
     // Earth Prime Campaign Overhaul, Shared 5-Star Performance & Expedition 5-Star Persistence
     val activityBestStars: Map<String, Long> = emptyMap(),

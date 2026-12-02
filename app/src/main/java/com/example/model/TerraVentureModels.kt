@@ -162,10 +162,13 @@ enum class MasterId(
 enum class MasterRewardCategory(val label: String) {
     TITLE("Player Title"),
     WEAPON("Alternate Weapon"),
+    MASTERED_WEAPON("Mastered Weapon"),
     COSMETIC("Exclusive Finish"),
+    MASTER_VFX("Master Cosmetic VFX"),
     INSIGNIA("Master Insignia"),
     EXCLUSIVE_ZORD("Exclusive Zord"),
     EXCLUSIVE_RANGER("Exclusive Ranger"),
+    RESOURCE_CACHE("Milestone Resource Pack"),
     LEGACY("Master Legacy Capstone"),
 }
 
@@ -188,6 +191,10 @@ data class MasterChallengeDef(
     val xpAward: Long,
     val theme: String,
     val cadence: MasterChallengeCadence = MasterChallengeCadence.PERMANENT,
+    val rewardCoins: Long = 350L,
+    val rewardCrystals: Long = 20L,
+    val rewardUpgradeCores: Long = 2L,
+    val rewardColorCrystalAmount: Long = 6L,
     val evaluateProgress: (PlayerProfile) -> Int,
 )
 
@@ -238,8 +245,34 @@ data class MasterRewardItemDef(
     val isExclusiveZord: Boolean = false,
     val isLegacy: Boolean = false,
     val targetId: String = "",
+    val masteredWeaponId: String = "",
+    val vfxCosmeticId: String = "",
+    val powerCoins: Long = 0L,
+    val morphinCrystals: Long = 0L,
+    val gridCreds: Long = 0L,
+    val crystalPackColor: GemColor? = null,
+    val crystalPackTier: GemTier = GemTier.MEDIUM,
+    val crystalPackAmount: Long = 0L,
+    val upgradeCores: Long = 0L,
+    val zordAlloys: Long = 0L,
+    val supplyKeys: Long = 0L,
+    val zordMaterials: Map<String, Long> = emptyMap(),
 ) {
     val description: String get() = subtitle
+    val isMasteredWeapon: Boolean get() = category == MasterRewardCategory.MASTERED_WEAPON || masteredWeaponId.isNotBlank()
+    val isMasterVfx: Boolean get() = category == MasterRewardCategory.MASTER_VFX || vfxCosmeticId.isNotBlank()
+    val rewardCoins: Long get() = powerCoins
+    val rewardCrystals: Long get() = morphinCrystals
+    val rewardGridCreds: Long get() = gridCreds
+    val rewardUpgradeCores: Long get() = upgradeCores
+    val rewardZordAlloys: Long get() = zordAlloys
+    val rewardSupplyKeys: Long get() = supplyKeys
+    val rewardColorCrystalKey: String get() = crystalPackColor?.crystalKey(crystalPackTier).orEmpty()
+    val rewardColorCrystalAmount: Long get() = crystalPackAmount
+    val hasResourceBundle: Boolean
+        get() = powerCoins > 0L || morphinCrystals > 0L || gridCreds > 0L ||
+            crystalPackAmount > 0L || upgradeCores > 0L || zordAlloys > 0L ||
+            supplyKeys > 0L || zordMaterials.isNotEmpty()
 }
 
 data class MasterProgressSnapshot(
@@ -264,7 +297,7 @@ data class MasterProgressSnapshot(
     val is100PercentComplete: Boolean get() = isCompleted
     val isMaxLevel: Boolean get() = level >= TerraVentureCatalog.MAX_MASTER_LEVEL
     val currentLevelXp: Long get() = currentXp
-    val totalXp: Long get() = currentXp + (level - 1).coerceAtLeast(0) * TerraVentureCatalog.XP_PER_LEVEL
+    val totalXp: Long get() = currentXp + TerraVentureCatalog.cumulativeXpForLevel(level)
     val progressFractionToNextLevel: Float get() = progressFraction
     val passiveScaleMultiplier: Float get() = TerraVentureCatalog.passiveScaleMultiplier(level)
 }
@@ -298,7 +331,8 @@ data class MasterCombatPassiveBonuses(
 object TerraVentureCatalog {
 
     const val MAX_MASTER_LEVEL = 100
-    const val XP_PER_LEVEL = 100L
+    const val XP_PER_LEVEL = 600L
+    const val MASTER_OVERHAUL_RESET_VERSION = 2L
     const val FOCUS_TIER_1_LEVEL = 1
     const val FOCUS_TIER_2_LEVEL = 40
     const val FOCUS_TIER_3_LEVEL = 60
@@ -307,6 +341,78 @@ object TerraVentureCatalog {
     val masters: List<MasterId> get() = MasterId.entries
 
     fun getMaster(id: String): MasterId = MasterId.fromId(id)
+
+    /**
+     * Progressive XP curve per level:
+     * - Levels 1..20: 600 -> 980 XP (+20 XP per level)
+     * - Levels 21..50: 1,005 -> 1,730 XP (+25 XP per level)
+     * - Levels 51..80: 1,765 -> 2,780 XP (+35 XP per level)
+     * - Levels 81..100: 2,830 -> 3,780 XP (+50 XP per level)
+     */
+    fun xpRequiredForLevel(level: Int): Long {
+        val clamped = level.coerceIn(1, MAX_MASTER_LEVEL)
+        return when {
+            clamped <= 20 -> 600L + (clamped - 1).toLong() * 20L
+            clamped <= 50 -> 980L + (clamped - 20).toLong() * 25L
+            clamped <= 80 -> 1730L + (clamped - 50).toLong() * 35L
+            else -> 2780L + (clamped - 80).toLong() * 50L
+        }
+    }
+
+    fun cumulativeXpForLevel(level: Int): Long {
+        val clamped = level.coerceIn(1, MAX_MASTER_LEVEL)
+        var sum = 0L
+        for (l in 1 until clamped) {
+            sum += xpRequiredForLevel(l)
+        }
+        return sum
+    }
+
+    fun gemColorForMaster(master: MasterId): GemColor = when (master) {
+        MasterId.MASTER_KAKU -> GemColor.GREEN
+        MasterId.ZORDON -> GemColor.BLACK
+        MasterId.GOSEI -> GemColor.YELLOW
+        MasterId.PRINCESS_SHAYLA -> GemColor.GREEN
+        MasterId.CAPTAIN_MITCHELL -> GemColor.RED
+        MasterId.DIMITRIA -> GemColor.GOLD
+    }
+
+    fun uniqueVfxIdForMaster(master: MasterId): String = when (master) {
+        MasterId.ZORDON -> "vfx_master_zordon_eltar_resonance"
+        MasterId.GOSEI -> "vfx_master_gosei_tectonic_prism"
+        MasterId.PRINCESS_SHAYLA -> "vfx_master_shayla_animarium_bloom"
+        MasterId.MASTER_KAKU -> "vfx_master_kaku_heavenly_qi_lotus"
+        MasterId.CAPTAIN_MITCHELL -> "vfx_master_mitchell_lightspeed_siren"
+        MasterId.DIMITRIA -> "vfx_master_dimitria_inquiris_aurora"
+    }
+
+    val allMasterVfxIds: Set<String> by lazy {
+        MasterId.entries.map { uniqueVfxIdForMaster(it) }.toSet()
+    }
+
+    fun applyProgressionResetIfNeeded(profile: PlayerProfile): PlayerProfile {
+        if (profile.masterProgressionResetVersion >= MASTER_OVERHAUL_RESET_VERSION) return profile
+        val masteredIds = MasteredWeaponCatalog.allWeapons.map { it.id }.toSet()
+        val masterRewardCosmeticIds = rewardsByMaster.values.flatten()
+            .mapNotNull { it.targetId.takeIf { id -> id.isNotBlank() && !it.isExclusiveRanger && !it.isExclusiveZord } }
+            .toSet() + allMasterVfxIds
+        val activeMaster = MasterId.fromIdOrNull(profile.activeMasterId)
+        val preservedActiveId = activeMaster?.id ?: ""
+        return profile.copy(
+            activeMasterId = preservedActiveId,
+            committedMasterIds = if (preservedActiveId.isNotBlank()) listOf(preservedActiveId) else emptyList(),
+            completedMasterIds = emptyList(),
+            masterLevels = if (preservedActiveId.isNotBlank()) mapOf(preservedActiveId to 1L) else emptyMap(),
+            masterXp = if (preservedActiveId.isNotBlank()) mapOf(preservedActiveId to 0L) else emptyMap(),
+            completedMasterChallengeIds = emptyList(),
+            activeMasterFocusNodes = emptyMap(),
+            claimedMasterRewardIds = emptyList(),
+            unlockedMachineWeaponIds = profile.unlockedMachineWeaponIds.filterNot { it in masteredIds },
+            equippedMachineWeapons = profile.equippedMachineWeapons.filterValues { it !in masteredIds },
+            unlockedCosmeticIds = profile.unlockedCosmeticIds.filterNot { it in masteredIds || it in masterRewardCosmeticIds },
+            masterProgressionResetVersion = MASTER_OVERHAUL_RESET_VERSION,
+        )
+    }
 
     fun currentDailyKey(nowMs: Long = System.currentTimeMillis()): String {
         val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
@@ -414,10 +520,18 @@ object TerraVentureCatalog {
             ?.toInt()
             ?: 1
         val oldLvl = if (wasCompleted) MAX_MASTER_LEVEL else rawOldLvl.coerceIn(1, MAX_MASTER_LEVEL)
-        val totalXpPool = if (oldLvl >= MAX_MASTER_LEVEL) 0L else (profile.masterXp[activeId] ?: 0L) + xpDelta.coerceAtLeast(0L)
-        val levelsGained = (totalXpPool / XP_PER_LEVEL).toInt()
-        val newLvl = (oldLvl + levelsGained).coerceAtMost(MAX_MASTER_LEVEL)
-        val remXp = if (newLvl >= MAX_MASTER_LEVEL) 0L else totalXpPool % XP_PER_LEVEL
+        var currentLevel = oldLvl
+        var remXp = if (oldLvl >= MAX_MASTER_LEVEL) 0L else (profile.masterXp[activeId] ?: 0L) + xpDelta.coerceAtLeast(0L)
+        while (currentLevel < MAX_MASTER_LEVEL) {
+            val needed = xpRequiredForLevel(currentLevel)
+            if (remXp < needed) break
+            remXp -= needed
+            currentLevel += 1
+        }
+        val newLvl = currentLevel.coerceAtMost(MAX_MASTER_LEVEL)
+        if (newLvl >= MAX_MASTER_LEVEL) {
+            remXp = 0L
+        }
 
         val newXpMap = profile.masterXp.toMutableMap().apply { put(activeId, remXp) }
         val newLvlMap = profile.masterLevels.toMutableMap().apply { put(activeId, newLvl.toLong()) }
@@ -454,7 +568,7 @@ object TerraVentureCatalog {
         masterId: String,
     ): MasterProgressSnapshot = computeSnapshot(MasterId.fromId(masterId), profile)
 
-    // Master-specific challenge library: 2 Daily + 2 Weekly + 6 Permanent per master (60 total)
+    // Master-specific challenge library: 2 Daily + 2 Weekly + 50 Permanent per master (324 total)
     val challenges: List<MasterChallengeDef> = listOf(
         // ============================================================
         // MASTER KAKU — Daily, Weekly & Permanent Challenges
@@ -463,45 +577,61 @@ object TerraVentureCatalog {
             id = "kaku_d1_daily_guard",
             masterId = MasterId.MASTER_KAKU,
             title = "Daily Tortoise Guard Kata",
-            description = "Raise Grid Shields or brace against 3 incoming hits in combat today.",
-            targetCount = 3,
-            xpAward = 75L,
+            description = "Raise Grid Shields or brace against 5 incoming hits in combat today.",
+            targetCount = 5,
+            xpAward = 140L,
             theme = "Daily Qi Defense",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(3) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(5) },
         ),
         MasterChallengeDef(
             id = "kaku_d2_daily_sparring",
             masterId = MasterId.MASTER_KAKU,
             title = "Daily Lotus Dojo Sparring",
-            description = "Win 2 disciplined battles today while preserving your squad's Qi balance.",
-            targetCount = 2,
-            xpAward = 100L,
+            description = "Win 3 disciplined battles today while preserving your squad's Qi balance.",
+            targetCount = 3,
+            xpAward = 180L,
             theme = "Daily Martial Focus",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon.coerceAtMost(2L)).toInt().coerceAtMost(2) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon.coerceAtMost(3L)).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "kaku_w1_iron_fortress",
             masterId = MasterId.MASTER_KAKU,
             title = "Weekly Lotus Fortress",
-            description = "Achieve 6 flawless or high-defense victories under Master Kaku's Qi doctrine this week.",
-            targetCount = 6,
-            xpAward = 200L,
+            description = "Achieve 10 flawless or high-defense victories under Master Kaku's Qi doctrine this week.",
+            targetCount = 10,
+            xpAward = 550L,
             theme = "Weekly Defensive Mastery",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon).toInt().coerceAtMost(10) },
         ),
         MasterChallengeDef(
             id = "kaku_w2_carrier_doctrine",
             masterId = MasterId.MASTER_KAKU,
             title = "Weekly Tectonic Carrier Trial",
-            description = "Deploy Heavy/Carrier Zords or shatter enemy armor 6 times across weekly sorties.",
-            targetCount = 6,
-            xpAward = 250L,
+            description = "Deploy Heavy/Carrier Zords or shatter enemy armor 10 times across weekly sorties.",
+            targetCount = 10,
+            xpAward = 650L,
             theme = "Weekly Zord & Armor Break",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["armor_breaks_applied"] ?: 0L)).toInt().coerceAtMost(6) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["armor_breaks_applied"] ?: 0L)).toInt().coerceAtMost(10) },
         ),
         MasterChallengeDef(
             id = "kaku_c1_tortoise_guard",
@@ -571,45 +701,61 @@ object TerraVentureCatalog {
             id = "zordon_d1_grid_patrol",
             masterId = MasterId.ZORDON,
             title = "Daily Grid Relay Patrol",
-            description = "Complete 2 Campaign or Battle Tower engagements to stabilize Eltar's Grid relays.",
-            targetCount = 2,
-            xpAward = 75L,
+            description = "Complete 3 Campaign or Battle Tower engagements to stabilize Eltar's Grid relays.",
+            targetCount = 3,
+            xpAward = 140L,
             theme = "Daily Grid Stability",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.completedMissions.coerceAtMost(2L)).toInt().coerceAtMost(2) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.completedMissions.coerceAtMost(3L)).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "zordon_d2_combo_sync",
             masterId = MasterId.ZORDON,
             title = "Daily Squad Convergence",
-            description = "Unleash 2 Pair Combo Attacks in combat to strengthen team Morphin resonance.",
-            targetCount = 2,
-            xpAward = 100L,
+            description = "Unleash 3 Pair Combo Attacks in combat to strengthen team Morphin resonance.",
+            targetCount = 3,
+            xpAward = 180L,
             theme = "Daily Squad Synergy",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { (it.combatStats["combo_attacks_used"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { (it.combatStats["combo_attacks_used"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "zordon_w1_eltar_campaign",
             masterId = MasterId.ZORDON,
             title = "Weekly Eltarian Command",
-            description = "Win 8 Campaign missions or Battle Tower floors under Zordon's strategic oversight this week.",
-            targetCount = 8,
-            xpAward = 200L,
+            description = "Win 12 Campaign missions or Battle Tower floors under Zordon's strategic oversight this week.",
+            targetCount = 12,
+            xpAward = 550L,
             theme = "Weekly Command Duty",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
         MasterChallengeDef(
             id = "zordon_w2_megazord_alliance",
             masterId = MasterId.ZORDON,
             title = "Weekly Megazord Unity",
-            description = "Activate 4 Megazord Finishers or deploy combined Zord squads across weekly battles.",
-            targetCount = 4,
-            xpAward = 250L,
+            description = "Activate 6 Megazord Finishers or deploy combined Zord squads across weekly battles.",
+            targetCount = 6,
+            xpAward = 650L,
             theme = "Weekly Megazord Conduit",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(4) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
         ),
         MasterChallengeDef(
             id = "zordon_c1_relay",
@@ -679,45 +825,61 @@ object TerraVentureCatalog {
             id = "gosei_d1_earth_watch",
             masterId = MasterId.GOSEI,
             title = "Daily Earth Bastion Watch",
-            description = "Complete 1 Color Crystal Trial or Vanguard battle defending Earth's core today.",
-            targetCount = 1,
-            xpAward = 75L,
+            description = "Complete 2 Color Crystal Trials or Vanguard battles defending Earth's core today.",
+            targetCount = 2,
+            xpAward = 140L,
             theme = "Daily Earth Fortitude",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.dailyCrystalTrialRuns.values.sum()) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(1) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { ((it.dailyCrystalTrialRuns.values.sum()) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(2) },
         ),
         MasterChallengeDef(
             id = "gosei_d2_power_cards",
             masterId = MasterId.GOSEI,
             title = "Daily Power Card Surge",
-            description = "Build 60 Morphin EP through disciplined card channeling across today's battles.",
-            targetCount = 60,
-            xpAward = 100L,
+            description = "Build 90 Morphin EP through disciplined card channeling across today's battles.",
+            targetCount = 90,
+            xpAward = 180L,
             theme = "Daily Energy Channeling",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 30L).toInt().coerceAtMost(60) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 30L).toInt().coerceAtMost(90) },
         ),
         MasterChallengeDef(
             id = "gosei_w1_prismatic_trials",
             masterId = MasterId.GOSEI,
             title = "Weekly Guardian Crystal Trials",
-            description = "Complete 4 Color Crystal Trials or elemental combat victories this week.",
-            targetCount = 4,
-            xpAward = 200L,
+            description = "Complete 6 Color Crystal Trials or elemental combat victories this week.",
+            targetCount = 6,
+            xpAward = 550L,
             theme = "Weekly Elemental Conflux",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { (it.dailyCrystalTrialRuns.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(4) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { (it.dailyCrystalTrialRuns.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(6) },
         ),
         MasterChallengeDef(
             id = "gosei_w2_terra_endurance",
             masterId = MasterId.GOSEI,
             title = "Weekly Earth Sentinel",
-            description = "Achieve 8 victories protecting the Morphing Grid with elemental resilience this week.",
-            targetCount = 8,
-            xpAward = 250L,
+            description = "Achieve 12 victories protecting the Morphing Grid with elemental resilience this week.",
+            targetCount = 12,
+            xpAward = 650L,
             theme = "Weekly Tectonic Bastion",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
         MasterChallengeDef(
             id = "gosei_c1_earth",
@@ -787,45 +949,61 @@ object TerraVentureCatalog {
             id = "shayla_d1_wild_call",
             masterId = MasterId.PRINCESS_SHAYLA,
             title = "Daily Wild Zord Attunement",
-            description = "Deploy a Zord in 2 battles today to commune with the Animarium Wild Spirits.",
-            targetCount = 2,
-            xpAward = 75L,
+            description = "Deploy a Zord in 3 battles today to commune with the Animarium Wild Spirits.",
+            targetCount = 3,
+            xpAward = 140L,
             theme = "Daily Wild Symbiosis",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(2) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "shayla_d2_spring_blessing",
             masterId = MasterId.PRINCESS_SHAYLA,
             title = "Daily Sacred Spring Renewal",
-            description = "Win 2 battles today while sustaining squad health through healing or sanctuary synergy.",
-            targetCount = 2,
-            xpAward = 100L,
+            description = "Win 3 battles today while sustaining squad health through healing or sanctuary synergy.",
+            targetCount = 3,
+            xpAward = 180L,
             theme = "Daily Animarium Healing",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "shayla_w1_animarium_awakening",
             masterId = MasterId.PRINCESS_SHAYLA,
             title = "Weekly Wild Spirit Awakening",
-            description = "Deploy Animal or Wild Zords 6 times across Campaign, Tower, or Special Ops this week.",
-            targetCount = 6,
-            xpAward = 200L,
+            description = "Deploy Animal or Wild Zords 9 times across Campaign, Tower, or Special Ops this week.",
+            targetCount = 9,
+            xpAward = 550L,
             theme = "Weekly Animal Kinship",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(9) },
         ),
         MasterChallengeDef(
             id = "shayla_w2_sanctuary_harmony",
             masterId = MasterId.PRINCESS_SHAYLA,
             title = "Weekly Song of Harmony",
-            description = "Achieve 7 victories restoring balance and purifying debuffs across your Ranger squad.",
-            targetCount = 7,
-            xpAward = 250L,
+            description = "Achieve 11 victories restoring balance and purifying debuffs across your Ranger squad.",
+            targetCount = 11,
+            xpAward = 650L,
             theme = "Weekly Sanctuary Harmony",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(7) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(11) },
         ),
         MasterChallengeDef(
             id = "shayla_c1_wild",
@@ -895,45 +1073,61 @@ object TerraVentureCatalog {
             id = "mitchell_d1_rescue_sortie",
             masterId = MasterId.CAPTAIN_MITCHELL,
             title = "Daily Lightspeed Sortie",
-            description = "Complete 2 rescue battles or Expeditions today with Mariner Bay readiness.",
-            targetCount = 2,
-            xpAward = 75L,
+            description = "Complete 3 rescue battles or Expeditions today with Mariner Bay readiness.",
+            targetCount = 3,
+            xpAward = 140L,
             theme = "Daily Crisis Dispatch",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: 0L) + it.completedExpeditionCounts.values.sum()).toInt().coerceAtMost(2) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: 0L) + it.completedExpeditionCounts.values.sum()).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "mitchell_d2_precision_fire",
             masterId = MasterId.CAPTAIN_MITCHELL,
             title = "Daily Rescue Calibration",
-            description = "Execute 8 disciplined weapon or ranged strikes in live combat today.",
-            targetCount = 8,
-            xpAward = 100L,
+            description = "Execute 12 disciplined weapon or ranged strikes in live combat today.",
+            targetCount = 12,
+            xpAward = 180L,
             theme = "Daily Tactical Firepower",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L) * 4L).toInt().coerceAtMost(8) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L) * 4L).toInt().coerceAtMost(12) },
         ),
         MasterChallengeDef(
             id = "mitchell_w1_aquabase_ops",
             masterId = MasterId.CAPTAIN_MITCHELL,
             title = "Weekly Aquabase Operations",
-            description = "Clear 4 Special Ops, Expeditions, or Rescue missions this week.",
-            targetCount = 4,
-            xpAward = 200L,
+            description = "Clear 6 Special Ops, Expeditions, or Rescue missions this week.",
+            targetCount = 6,
+            xpAward = 550L,
             theme = "Weekly Rescue Logistics",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { (it.specOpsWeeklyClears.values.sum() + it.completedExpeditionCounts.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(4) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { (it.specOpsWeeklyClears.values.sum() + it.completedExpeditionCounts.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(6) },
         ),
         MasterChallengeDef(
             id = "mitchell_w2_solar_overdrive",
             masterId = MasterId.CAPTAIN_MITCHELL,
             title = "Weekly Max Solar Protocol",
-            description = "Win 6 battles charging Ultimate Energy and deploying heavy rescue firepower this week.",
-            targetCount = 6,
-            xpAward = 250L,
+            description = "Win 10 battles charging Ultimate Energy and deploying heavy rescue firepower this week.",
+            targetCount = 10,
+            xpAward = 650L,
             theme = "Weekly Solar Overdrive",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(6) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(10) },
         ),
         MasterChallengeDef(
             id = "mitchell_c1_lightspeed",
@@ -1003,45 +1197,61 @@ object TerraVentureCatalog {
             id = "dimitria_d1_morning_inquiry",
             masterId = MasterId.DIMITRIA,
             title = "Daily Question of Clarity",
-            description = "Win 2 battles today with disciplined Morphin EP conservation and tactical poise.",
-            targetCount = 2,
-            xpAward = 75L,
+            description = "Win 3 battles today with disciplined Morphin EP conservation and tactical poise.",
+            targetCount = 3,
+            xpAward = 140L,
             theme = "Daily EP Clarity",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(2) },
+            rewardCoins = 400L,
+            rewardCrystals = 20L,
+            rewardUpgradeCores = 1L,
+            rewardColorCrystalAmount = 4L,
+            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
         ),
         MasterChallengeDef(
             id = "dimitria_d2_weakness_insight",
             masterId = MasterId.DIMITRIA,
             title = "Daily Inquiris Insight",
-            description = "Trigger 4 precision strikes, critical hits, or weakness exploits in combat today.",
-            targetCount = 4,
-            xpAward = 100L,
+            description = "Trigger 6 precision strikes, critical hits, or weakness exploits in combat today.",
+            targetCount = 6,
+            xpAward = 180L,
             theme = "Daily Tactical Insight",
             cadence = MasterChallengeCadence.DAILY,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 2L).toInt().coerceAtMost(4) },
+            rewardCoins = 500L,
+            rewardCrystals = 25L,
+            rewardUpgradeCores = 2L,
+            rewardColorCrystalAmount = 5L,
+            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 2L).toInt().coerceAtMost(6) },
         ),
         MasterChallengeDef(
             id = "dimitria_w1_inquiris_trials",
             masterId = MasterId.DIMITRIA,
             title = "Weekly Trials of Inquiris",
-            description = "Achieve 6 victories applying measured, energy-efficient tactics across any mode this week.",
-            targetCount = 6,
-            xpAward = 200L,
+            description = "Achieve 10 victories applying measured, energy-efficient tactics across any mode this week.",
+            targetCount = 10,
+            xpAward = 550L,
             theme = "Weekly Efficiency Mastery",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(6) },
+            rewardCoins = 1400L,
+            rewardCrystals = 75L,
+            rewardUpgradeCores = 5L,
+            rewardColorCrystalAmount = 14L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(10) },
         ),
         MasterChallengeDef(
             id = "dimitria_w2_cosmic_horizon",
             masterId = MasterId.DIMITRIA,
             title = "Weekly Solaris Precision",
-            description = "Complete 8 battles exploiting high-speed openings and enemy vulnerabilities this week.",
-            targetCount = 8,
-            xpAward = 250L,
+            description = "Complete 12 battles exploiting high-speed openings and enemy vulnerabilities this week.",
+            targetCount = 12,
+            xpAward = 650L,
             theme = "Weekly Velocity & Insight",
             cadence = MasterChallengeCadence.WEEKLY,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(8) },
+            rewardCoins = 1600L,
+            rewardCrystals = 90L,
+            rewardUpgradeCores = 6L,
+            rewardColorCrystalAmount = 16L,
+            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
         MasterChallengeDef(
             id = "dimitria_c1_inquiry",
@@ -1103,7 +1313,7 @@ object TerraVentureCatalog {
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
         ),
-    )
+    ) + MorphinMasterOverhaulCatalog.extendedPermanentChallenges
 
     // Master Focus Trees: STRICTLY PASSIVE EFFECTS ONLY! (Tiers 1..4 across all 3 branches for every Master)
     // No active moves, attacks, combat skills, or ultimate abilities.
@@ -1358,106 +1568,140 @@ object TerraVentureCatalog {
 
     // Terra Venture Master Reward Shop offerings (NO SEPARATE CURRENCY - Master Levels are progression gates)
     val rewardsByMaster: Map<MasterId, List<MasterRewardItemDef>> = mapOf(
-        MasterId.MASTER_KAKU to listOf(
-            MasterRewardItemDef(
+        MasterId.MASTER_KAKU to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.MASTER_KAKU,
+            prefix = "kaku",
+            gemColor = GemColor.GREEN,
+            lv20Reward = MasterRewardItemDef(
                 id = "kaku_rew_lv2_title",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 20,
                 title = "Title: Disciple of Qi",
-                subtitle = "Earned at Master Kaku Level 20.",
+                subtitle = "Earned at Master Kaku Level 20. Includes +4,000 Coins, +30 Creds & +30 Green Crystals.",
                 category = MasterRewardCategory.TITLE,
                 targetId = "title_disciple_qi",
             ),
-            MasterRewardItemDef(
+            lv40Reward = MasterRewardItemDef(
                 id = "kaku_rew_lv4_weapon",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 40,
                 title = "Hermes Shield Weapon Blueprint",
-                subtitle = "Earned at Level 40. Sacred vanguard shield worn on the left forearm with Hermes Aegis Deflection.",
+                subtitle = "Earned at Level 40. Sacred vanguard shield worn on the left forearm with Hermes Aegis Deflection (+7,500 Coins, +16 Cores).",
                 category = MasterRewardCategory.WEAPON,
                 targetId = "wpn_turtle_hermes",
             ),
-            MasterRewardItemDef(
+            lv60Reward = MasterRewardItemDef(
                 id = "kaku_rew_lv6_insignia",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 60,
                 title = "Master Kaku Lotus Insignia & Archives",
-                subtitle = "Earned at Level 60. Exclusive Master profile emblem and unlocked dojo dialogue lore.",
+                subtitle = "Earned at Level 60. Exclusive Master profile emblem and unlocked dojo dialogue lore (+12,000 Coins, +65 Creds).",
                 category = MasterRewardCategory.INSIGNIA,
                 targetId = "insignia_kaku_lotus",
             ),
-            MasterRewardItemDef(
+            lv80Reward = MasterRewardItemDef(
                 id = "kaku_rew_lv8_zord",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 80,
                 title = "Exclusive Zord: Tor the Shuttle Zord",
-                subtitle = "Earned at Level 80. Heavy emerald-and-gold turtle carrier mecha with dual deck cannons and full Zord progression.",
+                subtitle = "Earned at Level 80. Heavy emerald-and-gold turtle carrier mecha with dual deck cannons and full Zord progression (+20,000 Coins, +35 Alloys).",
                 category = MasterRewardCategory.EXCLUSIVE_ZORD,
                 isExclusiveZord = true,
                 targetId = "zord_tor_shuttle",
             ),
-            MasterRewardItemDef(
+            lv100RangerReward = MasterRewardItemDef(
                 id = "kaku_rew_lv10_ranger",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 100,
                 title = "Exclusive Ranger: Original Turtle Ranger",
-                subtitle = "Earned at Level 100. Original Master-exclusive Ranger paired with Tor and Hermes. Features full 3-move combat kit.",
+                subtitle = "Earned at Level 100. Original Master-exclusive Ranger paired with Tor and Hermes. Features full 3-move combat kit (+35,000 Coins, +1,200 Crystals).",
                 category = MasterRewardCategory.EXCLUSIVE_RANGER,
                 isExclusiveRanger = true,
                 targetId = "ranger_turtle",
             ),
-            MasterRewardItemDef(
+            lv100LegacyReward = MasterRewardItemDef(
                 id = "kaku_rew_legacy_capstone",
                 masterId = MasterId.MASTER_KAKU,
                 requiredLevel = 100,
                 title = "Master Kaku 100% Qi Legacy Capstone",
-                subtitle = "Permanently retained legacy reward for Level 100 + all challenges: Account Title 'Grandmaster of the Morphin Turtle' + permanent +3% global squad armor.",
+                subtitle = "Permanently retained legacy reward for Level 100 + all 50 challenges: Account Title 'Grandmaster of the Morphin Turtle' + permanent +3% global squad armor.",
                 category = MasterRewardCategory.LEGACY,
                 isLegacy = true,
                 targetId = "legacy_master_kaku",
             ),
+            vfxId = "vfx_master_kaku_heavenly_qi_lotus",
+            vfxTitle = "Master Kaku's Heavenly Qi Lotus",
+            vfxSubtitle = "Transcendent Tor-emerald lotus mandalas and gilded Dairanger Qi shockrings on impact",
         ),
-
-        // Previewable rewards for other Masters (clearly showing proposed status where applicable)
-        MasterId.ZORDON to listOf(
-            MasterRewardItemDef("zordon_rew_lv2", MasterId.ZORDON, 20, "Title: Eltar Initiate", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_eltar_initiate"),
-            MasterRewardItemDef("zordon_rew_lv4", MasterId.ZORDON, 40, "Astro Blaster Alternate Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_astro_alt"),
-            MasterRewardItemDef("zordon_rew_lv6", MasterId.ZORDON, 60, "Zordon's Wisdom Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_zordon"),
-            MasterRewardItemDef("zordon_rew_lv8", MasterId.ZORDON, 80, "Exclusive Zord: Artillatron (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_artillatron"),
-            MasterRewardItemDef("zordon_rew_lv10", MasterId.ZORDON, 100, "Exclusive Ranger: Phantom Ranger (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_phantom"),
-            MasterRewardItemDef("zordon_rew_legacy", MasterId.ZORDON, 100, "Zordon 100% Morphin Legacy Capstone", "Permanent +3% Squad Combo DMG & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_zordon"),
+        MasterId.ZORDON to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.ZORDON,
+            prefix = "zordon",
+            gemColor = GemColor.BLACK,
+            lv20Reward = MasterRewardItemDef("zordon_rew_lv2", MasterId.ZORDON, 20, "Title: Eltar Initiate", "Level 20 Reward (+4,000 Coins, +30 Creds & +30 Black Crystals).", MasterRewardCategory.TITLE, targetId = "title_eltar_initiate"),
+            lv40Reward = MasterRewardItemDef("zordon_rew_lv4", MasterId.ZORDON, 40, "Astro Blaster Alternate Blueprint", "Level 40 Weapon Reward (+7,500 Coins, +16 Cores).", MasterRewardCategory.WEAPON, targetId = "wpn_astro_alt"),
+            lv60Reward = MasterRewardItemDef("zordon_rew_lv6", MasterId.ZORDON, 60, "Zordon's Wisdom Insignia", "Level 60 Insignia Reward (+12,000 Coins, +65 Creds).", MasterRewardCategory.INSIGNIA, targetId = "insignia_zordon"),
+            lv80Reward = MasterRewardItemDef("zordon_rew_lv8", MasterId.ZORDON, 80, "Exclusive Zord: Artillatron (Proposed)", "Level 80 Proposed Master-exclusive Zord reward (+20,000 Coins, +35 Alloys).", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_artillatron"),
+            lv100RangerReward = MasterRewardItemDef("zordon_rew_lv10", MasterId.ZORDON, 100, "Exclusive Ranger: Phantom Ranger (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward (+35,000 Coins, +1,200 Crystals).", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_phantom"),
+            lv100LegacyReward = MasterRewardItemDef("zordon_rew_legacy", MasterId.ZORDON, 100, "Zordon 100% Morphin Legacy Capstone", "Permanent +3% Squad Combo DMG & Legacy Title for Level 100 + all 50 challenges.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_zordon"),
+            vfxId = "vfx_master_zordon_eltar_resonance",
+            vfxTitle = "Zordon's Eltarian Plasma Halo",
+            vfxSubtitle = "Sacred Eltarian command-tube cyan plasma halos and golden warp vectors on every Ranger strike",
         ),
-        MasterId.GOSEI to listOf(
-            MasterRewardItemDef("gosei_rew_lv2", MasterId.GOSEI, 20, "Title: Earth Defender", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_earth_defender"),
-            MasterRewardItemDef("gosei_rew_lv4", MasterId.GOSEI, 40, "Gosei Great Saber Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_gosei_saber"),
-            MasterRewardItemDef("gosei_rew_lv6", MasterId.GOSEI, 60, "Guardian Head Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_gosei"),
-            MasterRewardItemDef("gosei_rew_lv8", MasterId.GOSEI, 80, "Exclusive Zord: Groundion (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_groundion"),
-            MasterRewardItemDef("gosei_rew_lv10", MasterId.GOSEI, 100, "Exclusive Ranger: Gosei Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_gosei_knight"),
-            MasterRewardItemDef("gosei_rew_legacy", MasterId.GOSEI, 100, "Gosei 100% Earth Legacy Capstone", "Permanent +3% Squad DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_gosei"),
+        MasterId.GOSEI to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.GOSEI,
+            prefix = "gosei",
+            gemColor = GemColor.YELLOW,
+            lv20Reward = MasterRewardItemDef("gosei_rew_lv2", MasterId.GOSEI, 20, "Title: Earth Defender", "Level 20 Reward (+4,000 Coins, +30 Creds & +30 Solar Crystals).", MasterRewardCategory.TITLE, targetId = "title_earth_defender"),
+            lv40Reward = MasterRewardItemDef("gosei_rew_lv4", MasterId.GOSEI, 40, "Gosei Great Saber Blueprint", "Level 40 Weapon Reward (+7,500 Coins, +16 Cores).", MasterRewardCategory.WEAPON, targetId = "wpn_gosei_saber"),
+            lv60Reward = MasterRewardItemDef("gosei_rew_lv6", MasterId.GOSEI, 60, "Guardian Head Insignia", "Level 60 Insignia Reward (+12,000 Coins, +65 Creds).", MasterRewardCategory.INSIGNIA, targetId = "insignia_gosei"),
+            lv80Reward = MasterRewardItemDef("gosei_rew_lv8", MasterId.GOSEI, 80, "Exclusive Zord: Groundion (Proposed)", "Level 80 Proposed Master-exclusive Zord reward (+20,000 Coins, +35 Alloys).", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_groundion"),
+            lv100RangerReward = MasterRewardItemDef("gosei_rew_lv10", MasterId.GOSEI, 100, "Exclusive Ranger: Gosei Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward (+35,000 Coins, +1,200 Crystals).", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_gosei_knight"),
+            lv100LegacyReward = MasterRewardItemDef("gosei_rew_legacy", MasterId.GOSEI, 100, "Gosei 100% Earth Legacy Capstone", "Permanent +3% Squad DEF & Legacy Title for Level 100 + all 50 challenges.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_gosei"),
+            vfxId = "vfx_master_gosei_tectonic_prism",
+            vfxTitle = "Gosei's Guardian Earth Prism",
+            vfxSubtitle = "Crystalline Gosei Tensouder cards, golden stone runes, and emerald elemental shockwaves",
         ),
-        MasterId.PRINCESS_SHAYLA to listOf(
-            MasterRewardItemDef("shayla_rew_lv2", MasterId.PRINCESS_SHAYLA, 20, "Title: Animarium Guardian", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_animarium_guardian"),
-            MasterRewardItemDef("shayla_rew_lv4", MasterId.PRINCESS_SHAYLA, 40, "Lunar Cue Weapon Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_lunar_cue"),
-            MasterRewardItemDef("shayla_rew_lv6", MasterId.PRINCESS_SHAYLA, 60, "Sacred Spring Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_shayla"),
-            MasterRewardItemDef("shayla_rew_lv8", MasterId.PRINCESS_SHAYLA, 80, "Exclusive Zord: Predazord (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_predazord"),
-            MasterRewardItemDef("shayla_rew_lv10", MasterId.PRINCESS_SHAYLA, 100, "Exclusive Ranger: Lunar Wolf (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_lunar_wolf"),
-            MasterRewardItemDef("shayla_rew_legacy", MasterId.PRINCESS_SHAYLA, 100, "Shayla 100% Wild Legacy Capstone", "Permanent +3% Squad HP & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_shayla"),
+        MasterId.PRINCESS_SHAYLA to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.PRINCESS_SHAYLA,
+            prefix = "shayla",
+            gemColor = GemColor.GREEN,
+            lv20Reward = MasterRewardItemDef("shayla_rew_lv2", MasterId.PRINCESS_SHAYLA, 20, "Title: Animarium Guardian", "Level 20 Reward (+4,000 Coins, +30 Creds & +30 Green Crystals).", MasterRewardCategory.TITLE, targetId = "title_animarium_guardian"),
+            lv40Reward = MasterRewardItemDef("shayla_rew_lv4", MasterId.PRINCESS_SHAYLA, 40, "Lunar Cue Weapon Blueprint", "Level 40 Weapon Reward (+7,500 Coins, +16 Cores).", MasterRewardCategory.WEAPON, targetId = "wpn_lunar_cue"),
+            lv60Reward = MasterRewardItemDef("shayla_rew_lv6", MasterId.PRINCESS_SHAYLA, 60, "Sacred Spring Insignia", "Level 60 Insignia Reward (+12,000 Coins, +65 Creds).", MasterRewardCategory.INSIGNIA, targetId = "insignia_shayla"),
+            lv80Reward = MasterRewardItemDef("shayla_rew_lv8", MasterId.PRINCESS_SHAYLA, 80, "Exclusive Zord: Predazord (Proposed)", "Level 80 Proposed Master-exclusive Zord reward (+20,000 Coins, +35 Alloys).", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_predazord"),
+            lv100RangerReward = MasterRewardItemDef("shayla_rew_lv10", MasterId.PRINCESS_SHAYLA, 100, "Exclusive Ranger: Lunar Wolf (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward (+35,000 Coins, +1,200 Crystals).", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_lunar_wolf"),
+            lv100LegacyReward = MasterRewardItemDef("shayla_rew_legacy", MasterId.PRINCESS_SHAYLA, 100, "Shayla 100% Wild Legacy Capstone", "Permanent +3% Squad HP & Legacy Title for Level 100 + all 50 challenges.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_shayla"),
+            vfxId = "vfx_master_shayla_animarium_bloom",
+            vfxTitle = "Princess Shayla's Animarium Wild Bloom",
+            vfxSubtitle = "Sacred Spring emerald aura petals, floating golden deer motes, and crescent waterfall trails",
         ),
-        MasterId.CAPTAIN_MITCHELL to listOf(
-            MasterRewardItemDef("mitchell_rew_lv2", MasterId.CAPTAIN_MITCHELL, 20, "Title: Lightspeed Specialist", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_lightspeed_specialist"),
-            MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 40, "Titanium Laser Blueprint", "Level 40 Signature Weapon Blueprint — empowers Titanium Ranger's Titanium Laser (+1 Weapon Rank).", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
-            MasterRewardItemDef("mitchell_rew_lv6", MasterId.CAPTAIN_MITCHELL, 60, "Aquabase Siren Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_mitchell"),
-            MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 80, "Exclusive Zord: Max Solarzord", "Level 80 Master-exclusive Zord reward — unlocks Max Solarzord (Space Shuttle & Warrior Mode) + 25 Shards.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
-            MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 100, "Exclusive Ranger: Titanium Ranger", "Level 100 Master-exclusive Lightspeed Rescue Vanguard reward — unlocks Titanium Ranger + 20 Shards.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
-            MasterRewardItemDef("mitchell_rew_legacy", MasterId.CAPTAIN_MITCHELL, 100, "Mitchell 100% Rescue Legacy Capstone", "Permanent +3% Squad Ranged DEF & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_mitchell"),
+        MasterId.CAPTAIN_MITCHELL to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.CAPTAIN_MITCHELL,
+            prefix = "mitchell",
+            gemColor = GemColor.RED,
+            lv20Reward = MasterRewardItemDef("mitchell_rew_lv2", MasterId.CAPTAIN_MITCHELL, 20, "Title: Lightspeed Specialist", "Level 20 Reward (+4,000 Coins, +30 Creds & +30 Red Crystals).", MasterRewardCategory.TITLE, targetId = "title_lightspeed_specialist"),
+            lv40Reward = MasterRewardItemDef("mitchell_rew_lv4", MasterId.CAPTAIN_MITCHELL, 40, "Titanium Laser Blueprint", "Level 40 Signature Weapon Blueprint — empowers Titanium Ranger's Titanium Laser (+1 Weapon Rank, +7,500 Coins, +16 Cores).", MasterRewardCategory.WEAPON, targetId = "wpn_titanium_laser"),
+            lv60Reward = MasterRewardItemDef("mitchell_rew_lv6", MasterId.CAPTAIN_MITCHELL, 60, "Aquabase Siren Insignia", "Level 60 Insignia Reward (+12,000 Coins, +65 Creds).", MasterRewardCategory.INSIGNIA, targetId = "insignia_mitchell"),
+            lv80Reward = MasterRewardItemDef("mitchell_rew_lv8", MasterId.CAPTAIN_MITCHELL, 80, "Exclusive Zord: Max Solarzord", "Level 80 Master-exclusive Zord reward — unlocks Max Solarzord (Space Shuttle & Warrior Mode) + 25 Shards (+20,000 Coins, +35 Alloys).", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_max_solarzord"),
+            lv100RangerReward = MasterRewardItemDef("mitchell_rew_lv10", MasterId.CAPTAIN_MITCHELL, 100, "Exclusive Ranger: Titanium Ranger", "Level 100 Master-exclusive Lightspeed Rescue Vanguard reward — unlocks Titanium Ranger + 20 Shards (+35,000 Coins, +1,200 Crystals).", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "ranger_titanium"),
+            lv100LegacyReward = MasterRewardItemDef("mitchell_rew_legacy", MasterId.CAPTAIN_MITCHELL, 100, "Mitchell 100% Rescue Legacy Capstone", "Permanent +3% Squad Ranged DEF & Legacy Title for Level 100 + all 50 challenges.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_mitchell"),
+            vfxId = "vfx_master_mitchell_lightspeed_siren",
+            vfxTitle = "Captain Mitchell's Lightspeed Solar Siren",
+            vfxSubtitle = "Aquabase crimson rescue strobes, titanium vector chevrons, and golden solar corona bursts",
         ),
-        MasterId.DIMITRIA to listOf(
-            MasterRewardItemDef("dimitria_rew_lv2", MasterId.DIMITRIA, 20, "Title: Inquiris Seeker", "Level 20 Reward.", MasterRewardCategory.TITLE, targetId = "title_inquiris_seeker"),
-            MasterRewardItemDef("dimitria_rew_lv4", MasterId.DIMITRIA, 40, "Solar Streak Conductor Blueprint", "Level 40 Weapon Reward.", MasterRewardCategory.WEAPON, targetId = "wpn_solar_conductor"),
-            MasterRewardItemDef("dimitria_rew_lv6", MasterId.DIMITRIA, 60, "Crystalline Oracle Insignia", "Level 60 Insignia Reward.", MasterRewardCategory.INSIGNIA, targetId = "insignia_dimitria"),
-            MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 80, "Exclusive Zord: Solar Streak (Proposed)", "Level 80 Proposed Master-exclusive Zord reward.", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solaris_titan"),
-            MasterRewardItemDef("dimitria_rew_lv10", MasterId.DIMITRIA, 100, "Exclusive Ranger: Solaris Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward.", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "mystic_gold"),
-            MasterRewardItemDef("dimitria_rew_legacy", MasterId.DIMITRIA, 100, "Dimitria 100% Oracle Legacy Capstone", "Permanent -2 Squad EP Cost & Legacy Title.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_dimitria"),
+        MasterId.DIMITRIA to MorphinMasterOverhaulCatalog.buildMilestoneRewardsForMaster(
+            master = MasterId.DIMITRIA,
+            prefix = "dimitria",
+            gemColor = GemColor.GOLD,
+            lv20Reward = MasterRewardItemDef("dimitria_rew_lv2", MasterId.DIMITRIA, 20, "Title: Inquiris Seeker", "Level 20 Reward (+4,000 Coins, +30 Creds & +30 Gold Crystals).", MasterRewardCategory.TITLE, targetId = "title_inquiris_seeker"),
+            lv40Reward = MasterRewardItemDef("dimitria_rew_lv4", MasterId.DIMITRIA, 40, "Solar Streak Conductor Blueprint", "Level 40 Weapon Reward (+7,500 Coins, +16 Cores).", MasterRewardCategory.WEAPON, targetId = "wpn_solar_conductor"),
+            lv60Reward = MasterRewardItemDef("dimitria_rew_lv6", MasterId.DIMITRIA, 60, "Crystalline Oracle Insignia", "Level 60 Insignia Reward (+12,000 Coins, +65 Creds).", MasterRewardCategory.INSIGNIA, targetId = "insignia_dimitria"),
+            lv80Reward = MasterRewardItemDef("dimitria_rew_lv8", MasterId.DIMITRIA, 80, "Exclusive Zord: Solar Streak (Proposed)", "Level 80 Proposed Master-exclusive Zord reward (+20,000 Coins, +35 Alloys).", MasterRewardCategory.EXCLUSIVE_ZORD, isExclusiveZord = true, targetId = "zord_solaris_titan"),
+            lv100RangerReward = MasterRewardItemDef("dimitria_rew_lv10", MasterId.DIMITRIA, 100, "Exclusive Ranger: Solaris Knight (Proposed)", "Level 100 Proposed Master-exclusive Ranger reward (+35,000 Coins, +1,200 Crystals).", MasterRewardCategory.EXCLUSIVE_RANGER, isExclusiveRanger = true, targetId = "mystic_gold"),
+            lv100LegacyReward = MasterRewardItemDef("dimitria_rew_legacy", MasterId.DIMITRIA, 100, "Dimitria 100% Oracle Legacy Capstone", "Permanent -2 Squad EP Cost & Legacy Title for Level 100 + all 50 challenges.", MasterRewardCategory.LEGACY, isLegacy = true, targetId = "legacy_dimitria"),
+            vfxId = "vfx_master_dimitria_inquiris_aurora",
+            vfxTitle = "Dimitria's Inquiris Oracle Aurora",
+            vfxSubtitle = "Iridescent Inquiris veil ripples, violet-cyan crystalline fractals, and solar harmonic arcs",
         ),
     )
 
@@ -1723,10 +1967,11 @@ object TerraVentureCatalog {
         }
         val isCompleted = isMasterCompleted(masterId, profile, dayKey, weekKey)
         val lvl = if (isCompleted) MAX_MASTER_LEVEL else rawMasterLevel(masterId, profile)
+        val levelXpReq = xpRequiredForLevel(lvl.coerceAtLeast(1))
         val xp = if (lvl >= MAX_MASTER_LEVEL) {
             0L
         } else {
-            (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, XP_PER_LEVEL - 1L)
+            (profile.masterXp[masterId.id] ?: 0L).coerceIn(0L, levelXpReq - 1L)
         }
         val completionPercent = when {
             isCompleted -> 100
@@ -1753,8 +1998,8 @@ object TerraVentureCatalog {
             master = masterId,
             level = lvl,
             currentXp = xp,
-            xpForNextLevel = XP_PER_LEVEL,
-            progressFraction = if (lvl >= MAX_MASTER_LEVEL) 1f else (xp.toFloat() / XP_PER_LEVEL.toFloat()).coerceIn(0f, 1f),
+            xpForNextLevel = levelXpReq,
+            progressFraction = if (lvl >= MAX_MASTER_LEVEL) 1f else (xp.toFloat() / levelXpReq.toFloat()).coerceIn(0f, 1f),
             completedChallengesCount = if (isCompleted && completedPermanent < permanentChallenges.size) permanentChallenges.size else completedPermanent,
             totalChallengesCount = permanentChallenges.size,
             completionPercent = completionPercent,

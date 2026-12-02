@@ -77,6 +77,7 @@ import com.example.model.MasterChallengeCadence
 import com.example.model.MasterId
 import com.example.model.MasterProgressSnapshot
 import com.example.model.MasterRewardCategory
+import com.example.model.MasteredWeaponCatalog
 import com.example.model.PairingStatus
 import com.example.model.PlayerProfile
 import com.example.model.TerraVentureCatalog
@@ -122,38 +123,65 @@ private data class MasterMilestoneEntry(
     val description: String,
 )
 
-private fun masterMilestonesFor(master: MasterId): List<MasterMilestoneEntry> = listOf(
-    MasterMilestoneEntry(
-        level = 10,
-        title = "Sanctuary Resonance (110% Passive)",
-        description = "Focus Tree passive potency increases by +10% every 10 Master levels, reaching 200% at Level 100.",
-    ),
-    MasterMilestoneEntry(
-        level = 20,
-        title = "Novice Mastery & Initiate Title",
-        description = "Unlocks ${master.masterName}'s initiate title reward in the Reward Shop (120% passive potency).",
-    ),
-    MasterMilestoneEntry(
-        level = 40,
-        title = "Adept Tier & Weapon Blueprint",
-        description = "Unlocks Tier 2 Adept Focus passives and signature weapon blueprint authorization (140% potency).",
-    ),
-    MasterMilestoneEntry(
-        level = 60,
-        title = "Master Insignia & Signature Passives",
-        description = "Awards ${master.masterName}'s insignia and unlocks Tier 3 Signature Focus Tree passives (160% potency).",
-    ),
-    MasterMilestoneEntry(
-        level = 80,
-        title = "Tier 4 Grandmaster Passives & Zord: ${master.pairingZordTitle}",
-        description = "Unlocks Tier 4 Grandmaster Focus Tree passives and ${master.pairingZordTitle} in the Reward Shop (180% potency).",
-    ),
-    MasterMilestoneEntry(
-        level = 100,
-        title = "Exclusive Ranger: ${master.pairingRangerTitle}",
-        description = "Unlocks ${master.pairingRangerTitle}, 200% Peak Focus potency, and completes ${master.masterName}'s Level 100 Legacy.",
-    ),
-)
+private fun masterMilestonesFor(master: MasterId): List<MasterMilestoneEntry> {
+    val masteredWeapons = MasteredWeaponCatalog.weaponsForMaster(master)
+    val w1 = masteredWeapons.getOrNull(0)?.weapon?.name ?: "Mastered Weapon I"
+    val w2 = masteredWeapons.getOrNull(1)?.weapon?.name ?: "Mastered Weapon II"
+    val w3 = masteredWeapons.getOrNull(2)?.weapon?.name ?: "Mastered Weapon III"
+    val vfxTitle = MasteredWeaponCatalog.uniqueVfxTitleForMaster(master)
+    return listOf(
+        MasterMilestoneEntry(
+            level = 10,
+            title = "Sanctuary Resonance (110% Passive)",
+            description = "Focus Tree passive potency increases by +10% every 10 Master levels, reaching 200% at Level 100.",
+        ),
+        MasterMilestoneEntry(
+            level = 20,
+            title = "Novice Mastery & Initiate Title",
+            description = "Unlocks ${master.masterName}'s initiate title and supply cache in the Reward Shop (120% passive potency).",
+        ),
+        MasterMilestoneEntry(
+            level = 25,
+            title = "Mastered Weapon I: $w1",
+            description = "Unlocks $w1 (Modified Weapon with 2 selectable Master passives) + Crystal & Credit reward pack.",
+        ),
+        MasterMilestoneEntry(
+            level = 40,
+            title = "Adept Tier & Weapon Blueprint",
+            description = "Unlocks Tier 2 Adept Focus passives and signature weapon blueprint authorization (140% potency).",
+        ),
+        MasterMilestoneEntry(
+            level = 55,
+            title = "Mastered Weapon II: $w2",
+            description = "Unlocks $w2 (Modified Weapon with 2 selectable Master passives) + Mid-Track Crystal & Alloy pack.",
+        ),
+        MasterMilestoneEntry(
+            level = 60,
+            title = "Master Insignia & Signature Passives",
+            description = "Awards ${master.masterName}'s insignia and unlocks Tier 3 Signature Focus Tree passives (160% potency).",
+        ),
+        MasterMilestoneEntry(
+            level = 80,
+            title = "Tier 4 Grandmaster Passives & Zord: ${master.pairingZordTitle}",
+            description = "Unlocks Tier 4 Grandmaster Focus Tree passives and ${master.pairingZordTitle} in the Reward Shop (180% potency).",
+        ),
+        MasterMilestoneEntry(
+            level = 85,
+            title = "Mastered Weapon III: $w3",
+            description = "Unlocks $w3 (Apex Modified Weapon with 2 selectable Master passives) + Apex Crystal & Core pack.",
+        ),
+        MasterMilestoneEntry(
+            level = 90,
+            title = "Unique Cosmetic VFX: $vfxTitle",
+            description = "Unlocks ${master.masterName}'s signature strictly cosmetic Ability VFX in the Terra Venture Visual Effects Bay.",
+        ),
+        MasterMilestoneEntry(
+            level = 100,
+            title = "Exclusive Ranger: ${master.pairingRangerTitle}",
+            description = "Unlocks ${master.pairingRangerTitle}, 200% Peak Focus potency, and completes ${master.masterName}'s Level 100 Legacy.",
+        ),
+    )
+}
 
 internal fun masterPlaceholderIcon(master: MasterId): ImageVector = when (master) {
     MasterId.ZORDON -> Icons.Filled.AutoAwesome
@@ -1032,7 +1060,7 @@ private fun MasterProgressionRoomSection(
                             text = if (snapshot.isMaxLevel) {
                                 "MAX LEVEL"
                             } else {
-                                "${snapshot.currentLevelXp}/${TerraVentureCatalog.XP_PER_LEVEL} XP"
+                                "${snapshot.currentLevelXp}/${snapshot.xpForNextLevel} XP"
                             },
                             fontSize = 10.sp,
                             color = if (snapshot.isMaxLevel) ArcadeNeonEmerald else ArcadeNeonCyan,
@@ -1229,6 +1257,8 @@ private fun MasterProgressionRoomSection(
                     .orEmpty()
                     .filter {
                         it.category == MasterRewardCategory.WEAPON ||
+                            it.isMasteredWeapon ||
+                            it.isMasterVfx ||
                             it.isExclusiveZord ||
                             it.isExclusiveRanger ||
                             it.isLegacy
@@ -1277,9 +1307,15 @@ private fun MasterProgressionRoomSection(
                         val canClaim = isUnlocked && !isClaimed
                         val rangerDef = if (rew.isExclusiveRanger) GameCatalog.getRanger(rew.targetId) else null
                         val zordDef = if (rew.isExclusiveZord) GameCatalog.getZord(rew.targetId) else null
-                        val showWeaponArt = rew.category == MasterRewardCategory.WEAPON &&
+                        val masteredWeaponDef = if (rew.isMasteredWeapon) {
+                            MasteredWeaponCatalog.weaponById(rew.masteredWeaponId.ifBlank { rew.targetId })
+                        } else {
+                            null
+                        }
+                        val showWeaponArt = (rew.category == MasterRewardCategory.WEAPON &&
                             master.pairingStatus == PairingStatus.CONFIRMED &&
-                            GameCatalog.getRanger(master.proposedRangerId) != null
+                            GameCatalog.getRanger(master.proposedRangerId) != null) ||
+                            masteredWeaponDef != null
 
                         Surface(
                             color = if (isClaimed) ArcadeNeonEmerald.copy(alpha = 0.10f) else SteelSurface,
@@ -1335,12 +1371,29 @@ private fun MasterProgressionRoomSection(
                                     }
                                     showWeaponArt -> {
                                         Hd2dSignatureWeaponSprite(
-                                            rangerId = master.proposedRangerId,
+                                            rangerId = masteredWeaponDef?.rangerId ?: master.proposedRangerId,
                                             size = 40.dp,
                                             showArcadeFrame = true,
-                                            accentOverride = master.secondaryAccent,
+                                            accentOverride = masteredWeaponDef?.primaryColor ?: master.secondaryAccent,
                                             animateGlow = canClaim,
                                         )
+                                    }
+                                    rew.isMasterVfx -> {
+                                        Surface(
+                                            color = ObsidianVoid,
+                                            border = BorderStroke(1.2.dp, master.accentColor),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.size(40.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.AutoAwesome,
+                                                    contentDescription = rew.title,
+                                                    tint = master.accentColor,
+                                                    modifier = Modifier.size(22.dp),
+                                                )
+                                            }
+                                        }
                                     }
                                 }
 
@@ -1940,6 +1993,20 @@ private fun MasterChallengesRoomSection(
                                     accent = master.accentColor,
                                     fontSize = 7.2.sp,
                                 )
+                                if (ch.rewardCoins > 0L) {
+                                    ArcadePixelBadge(
+                                        text = "+${ch.rewardCoins} COINS",
+                                        accent = ArcadeNeonGold,
+                                        fontSize = 6.8.sp,
+                                    )
+                                }
+                                if (ch.rewardCrystals > 0L) {
+                                    ArcadePixelBadge(
+                                        text = "+${ch.rewardCrystals} CRYSTALS",
+                                        accent = ArcadeNeonCyan,
+                                        fontSize = 6.8.sp,
+                                    )
+                                }
                             }
                             Text(
                                 text = ch.title,

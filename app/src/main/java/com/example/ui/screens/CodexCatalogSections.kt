@@ -615,13 +615,14 @@ private fun CodexRangerEntryCard(
                         }
                     }
                 }
-                val machineWeapon = remember(ranger.id) {
-                    MachineWeaponCatalog.allWeapons.firstOrNull { it.rangerId == ranger.id }
+                val modifiedWeapons = remember(ranger.id) {
+                    MachineWeaponCatalog.allModifiedWeaponsForRanger(ranger.id)
                 }
-                if (machineWeapon != null) {
+                modifiedWeapons.forEach { modWeapon ->
+                    val isMastered = modWeapon.id.startsWith("weapon_mastered_")
                     Surface(
                         color = ArcadeCabinetDark,
-                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.72f)),
+                        border = BorderStroke(1.dp, (if (isMastered) ArcadeNeonGold else MorphinGold).copy(alpha = 0.72f)),
                         shape = ArcadePixelShapeSmall,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -630,14 +631,18 @@ private fun CodexRangerEntryCard(
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             Text(
-                                text = "MACHINE ALTERNATE WEAPON: ${machineWeapon.name.uppercase()}",
+                                text = if (isMastered) {
+                                    "MASTERED WEAPON: ${modWeapon.name.uppercase()}"
+                                } else {
+                                    "MACHINE ALTERNATE WEAPON: ${modWeapon.name.uppercase()}"
+                                },
                                 fontFamily = PixelifySansFamily,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MorphinGold,
+                                color = if (isMastered) ArcadeNeonGold else MorphinGold,
                             )
                             Text(
-                                text = "Passives: ${machineWeapon.passiveOption1.name} / ${machineWeapon.passiveOption2.name} • Forged with Machine Moon Base bonus effects.",
+                                text = "Passives: ${modWeapon.passiveOption1.name} / ${modWeapon.passiveOption2.name} • ${modWeapon.subtitle}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )

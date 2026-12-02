@@ -641,10 +641,17 @@ object MachineWeaponCatalog {
     private val byWeaponId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.id }
     private val byRangerId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.rangerId }
 
-    fun weaponById(weaponId: String?): MachineAlternateWeaponDef? =
-        if (weaponId.isNullOrBlank()) null else byWeaponId[weaponId]
+    val allModifiedWeapons: List<MachineAlternateWeaponDef>
+        get() = allWeapons + MasteredWeaponCatalog.allWeapons
 
-    fun weaponForRanger(rangerId: String): MachineAlternateWeaponDef? = byRangerId[rangerId]
+    fun weaponById(weaponId: String?): MachineAlternateWeaponDef? =
+        if (weaponId.isNullOrBlank()) null else (byWeaponId[weaponId] ?: MasteredWeaponCatalog.weaponById(weaponId))
+
+    fun weaponForRanger(rangerId: String): MachineAlternateWeaponDef? =
+        byRangerId[rangerId] ?: MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId).firstOrNull()
+
+    fun allModifiedWeaponsForRanger(rangerId: String): List<MachineAlternateWeaponDef> =
+        listOfNotNull(byRangerId[rangerId]) + MasteredWeaponCatalog.masteredWeaponsForRanger(rangerId)
 
     fun isMachineWeaponEquipped(rangerId: String, equippedWeaponId: String?): Boolean {
         val def = weaponById(equippedWeaponId) ?: return false

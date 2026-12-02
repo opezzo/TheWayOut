@@ -859,9 +859,15 @@ private fun MasterRewardShopSection(
                     ) {
                         val rangerDef = if (rew.isExclusiveRanger) GameCatalog.getRanger(rew.targetId) else null
                         val zordDef = if (rew.isExclusiveZord) GameCatalog.getZord(rew.targetId) else null
-                        val showWeaponArt = rew.category == MasterRewardCategory.WEAPON &&
+                        val masteredWeaponDef = if (rew.isMasteredWeapon) {
+                            com.example.model.MasteredWeaponCatalog.weaponById(rew.masteredWeaponId.ifBlank { rew.targetId })
+                        } else {
+                            null
+                        }
+                        val showWeaponArt = (rew.category == MasterRewardCategory.WEAPON &&
                             selectedMaster.pairingStatus == PairingStatus.CONFIRMED &&
-                            GameCatalog.getRanger(selectedMaster.proposedRangerId) != null
+                            GameCatalog.getRanger(selectedMaster.proposedRangerId) != null) ||
+                            masteredWeaponDef != null
 
                         when {
                             rangerDef != null -> {
@@ -895,12 +901,29 @@ private fun MasterRewardShopSection(
                             }
                             showWeaponArt -> {
                                 Hd2dSignatureWeaponSprite(
-                                    rangerId = selectedMaster.proposedRangerId,
+                                    rangerId = masteredWeaponDef?.rangerId ?: selectedMaster.proposedRangerId,
                                     size = 46.dp,
                                     showArcadeFrame = true,
-                                    accentOverride = selectedMaster.secondaryAccent,
+                                    accentOverride = masteredWeaponDef?.primaryColor ?: selectedMaster.secondaryAccent,
                                     animateGlow = canClaim,
                                 )
+                            }
+                            rew.isMasterVfx -> {
+                                Surface(
+                                    color = ObsidianVoid,
+                                    border = BorderStroke(1.2.dp, selectedMaster.accentColor),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.size(46.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Stars,
+                                            contentDescription = rew.title,
+                                            tint = selectedMaster.accentColor,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -915,12 +938,41 @@ private fun MasterRewardShopSection(
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 ArcadePixelBadge(
-                                    text = if (rew.isLegacy) "100% CAPSTONE" else "LV.${rew.requiredLevel}",
-                                    accent = if (rew.isLegacy) MorphinGold else selectedMaster.accentColor,
+                                    text = when {
+                                        rew.isLegacy -> "100% CAPSTONE"
+                                        rew.isMasteredWeapon -> "MASTERED • LV.${rew.requiredLevel}"
+                                        rew.isMasterVfx -> "COSMETIC VFX • LV.${rew.requiredLevel}"
+                                        else -> "LV.${rew.requiredLevel}"
+                                    },
+                                    accent = when {
+                                        rew.isLegacy -> MorphinGold
+                                        rew.isMasteredWeapon -> ArcadeNeonGold
+                                        rew.isMasterVfx -> ArcadeNeonCyan
+                                        else -> selectedMaster.accentColor
+                                    },
                                     fontSize = 7.5.sp,
                                 )
                             }
                             Text(text = rew.description, fontSize = 9.sp, color = TextSecondary)
+                            if (rew.hasResourceBundle) {
+                                val summary = buildList {
+                                    if (rew.rewardCoins > 0L) add("+${rew.rewardCoins} Coins")
+                                    if (rew.rewardCrystals > 0L) add("+${rew.rewardCrystals} Morphin Crystals")
+                                    if (rew.rewardColorCrystalAmount > 0L) add("+${rew.rewardColorCrystalAmount} Grid Crystals")
+                                    if (rew.rewardGridCreds > 0L) add("+${rew.rewardGridCreds} Grid Creds")
+                                    if (rew.rewardUpgradeCores > 0L) add("+${rew.rewardUpgradeCores} Cores")
+                                    if (rew.rewardZordAlloys > 0L) add("+${rew.rewardZordAlloys} Alloys")
+                                    if (rew.rewardSupplyKeys > 0L) add("+${rew.rewardSupplyKeys} Keys")
+                                }.joinToString(" • ")
+                                if (summary.isNotBlank()) {
+                                    Text(
+                                        text = summary,
+                                        fontSize = 8.2.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ArcadeNeonGold,
+                                    )
+                                }
+                            }
                         }
 
                         if (isClaimed) {

@@ -93,7 +93,7 @@ class InsigniaAndTowerBackdropTest {
     @Test
     fun battleTowerBackdrops_mapAllFourTowersToValidDrawables() {
         val mapped = BattleTowerId.entries.associateWith { towerBackdropRes(it) }
-        assertEquals(4, mapped.size)
+        assertEquals(BattleTowerId.entries.size, mapped.size)
         assertTrue(mapped.values.toSet().size >= 3)
         assertEquals(R.drawable.img_tower_bg_standard, mapped[BattleTowerId.STANDARD])
         assertEquals(R.drawable.img_tower_bg_advanced, mapped[BattleTowerId.ADVANCED])

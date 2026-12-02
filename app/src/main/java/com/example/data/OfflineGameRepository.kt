@@ -202,6 +202,7 @@ private data class OfflineProfileDto(
     val completedMasterChallengeIds: List<String> = emptyList(),
     val activeMasterFocusNodes: Map<String, String> = emptyMap(),
     val claimedMasterRewardIds: List<String> = emptyList(),
+    val masterProgressionResetVersion: Long = 0L,
     val claimedBattlizerSelections: Map<String, String> = emptyMap(),
     val activityBestStars: Map<String, Long> = emptyMap(),
     val activityBestScores: Map<String, Long> = emptyMap(),
@@ -431,6 +432,7 @@ class OfflineGameRepository(
             dailyResetKey = DailyMissionCatalog.currentUtcDateKey(),
             favoriteRangerId = starterIds.firstOrNull() ?: "mmpr_red",
             towerProgress = BattleTowerCatalog.initialProgressMap(),
+            masterProgressionResetVersion = com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION,
         )
         val rangers = GameCatalog.rangers.map { ranger ->
             val unlocked = ranger.id in starterIds
@@ -475,8 +477,31 @@ class OfflineGameRepository(
                     shards = if (isEventZord) 0L else 5L,
                 )
             }
-        if (missingRangers.isEmpty() && missingZords.isEmpty()) return existing
+        val needsMasterOverhaulReset =
+            existing.profile.masterProgressionResetVersion < com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION
+        val updatedProfile = if (needsMasterOverhaulReset) {
+            val activeMaster = com.example.model.MasterId.fromIdOrNull(existing.profile.activeMasterId)
+            val preservedActiveId = activeMaster?.id ?: ""
+            val masteredIds = com.example.model.MasteredWeaponCatalog.allWeapons.map { it.id }.toSet()
+            existing.profile.copy(
+                activeMasterId = preservedActiveId,
+                committedMasterIds = if (preservedActiveId.isNotBlank()) listOf(preservedActiveId) else emptyList(),
+                completedMasterIds = emptyList(),
+                masterLevels = if (preservedActiveId.isNotBlank()) mapOf(preservedActiveId to 1L) else emptyMap(),
+                masterXp = if (preservedActiveId.isNotBlank()) mapOf(preservedActiveId to 0L) else emptyMap(),
+                completedMasterChallengeIds = emptyList(),
+                activeMasterFocusNodes = emptyMap(),
+                claimedMasterRewardIds = emptyList(),
+                unlockedMachineWeaponIds = existing.profile.unlockedMachineWeaponIds.filterNot { it in masteredIds },
+                equippedMachineWeapons = existing.profile.equippedMachineWeapons.filterValues { it !in masteredIds },
+                masterProgressionResetVersion = com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION,
+            )
+        } else {
+            existing.profile
+        }
+        if (missingRangers.isEmpty() && missingZords.isEmpty() && !needsMasterOverhaulReset) return existing
         return existing.copy(
+            profile = updatedProfile,
             rangers = existing.rangers + missingRangers,
             zords = existing.zords + missingZords,
         )
@@ -1906,14 +1931,24 @@ class OfflineGameRepository(
             xpDelta = challenge.xpAward,
             extraCompletedChallengeIds = completedChallenges,
         )
+        val gemColor = com.example.model.TerraVentureCatalog.gemColorForMaster(masterObj)
+        val nextGems = snap.profile.colorGems.toMutableMap()
+        if (challenge.rewardColorCrystalAmount > 0L) {
+            val gKey = gemColor.crystalKey(com.example.model.GemTier.SMALL)
+            nextGems[gKey] = (nextGems[gKey] ?: 0L) + challenge.rewardColorCrystalAmount
+        }
         snap.copy(
             profile = snap.profile.copy(
                 completedMasterChallengeIds = completedChallenges,
                 masterXp = outcome?.newXpMap ?: snap.profile.masterXp,
                 masterLevels = outcome?.newLevelsMap ?: snap.profile.masterLevels,
                 completedMasterIds = outcome?.newCompletedIds ?: snap.profile.completedMasterIds,
+                powerCoins = snap.profile.powerCoins + challenge.rewardCoins.coerceAtLeast(0L),
+                morphinCrystals = snap.profile.morphinCrystals + challenge.rewardCrystals.coerceAtLeast(0L),
+                upgradeCores = snap.profile.upgradeCores + challenge.rewardUpgradeCores.coerceAtLeast(0L),
+                colorGems = nextGems,
             ),
-        ) to "Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP"
+        ) to "Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP • +${challenge.rewardCoins} Coins"
     }
 
     override suspend fun selectMasterFocusNode(
@@ -1964,6 +1999,7 @@ class OfflineGameRepository(
         var updatedRangers = snap.rangers
         var updatedZords = snap.zords
         var updatedCosmetics = snap.profile.unlockedCosmeticIds
+        var updatedMachineWeapons = snap.profile.unlockedMachineWeaponIds
         val updatedLevels = snap.profile.masterLevels.toMutableMap()
         val updatedXp = snap.profile.masterXp.toMutableMap()
         var updatedCompletedIds = snap.profile.completedMasterIds
@@ -2024,20 +2060,61 @@ class OfflineGameRepository(
                 }
             }
         }
+        if (reward.isMasteredWeapon) {
+            val mwId = reward.masteredWeaponId.ifBlank { reward.targetId }
+            if (mwId.isNotBlank()) {
+                updatedMachineWeapons = (updatedMachineWeapons + mwId).distinct()
+                updatedCosmetics = (updatedCosmetics + mwId).distinct()
+            }
+        }
+        if (reward.isMasterVfx) {
+            val vfxId = reward.vfxCosmeticId.ifBlank { reward.targetId }
+            if (vfxId.isNotBlank()) {
+                updatedCosmetics = (updatedCosmetics + vfxId).distinct()
+            }
+        }
         if (reward.category == com.example.model.MasterRewardCategory.TITLE ||
             reward.category == com.example.model.MasterRewardCategory.INSIGNIA ||
-            reward.category == com.example.model.MasterRewardCategory.LEGACY
+            reward.category == com.example.model.MasterRewardCategory.LEGACY ||
+            reward.category == com.example.model.MasterRewardCategory.COSMETIC
         ) {
-            updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
+            if (reward.targetId.isNotBlank()) {
+                updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
+            }
+        }
+
+        val p = snap.profile
+        val nextGems = p.colorGems.toMutableMap()
+        val nextMaterials = p.zordMaterials.toMutableMap()
+        if (!alreadyClaimed) {
+            val cColor = reward.crystalPackColor
+            if (cColor != null && reward.crystalPackAmount > 0L) {
+                val gKey = cColor.crystalKey(reward.crystalPackTier)
+                nextGems[gKey] = (nextGems[gKey] ?: 0L) + reward.crystalPackAmount
+            }
+            reward.zordMaterials.forEach { (matKey, amt) ->
+                if (amt > 0L) {
+                    nextMaterials[matKey] = (nextMaterials[matKey] ?: 0L) + amt
+                }
+            }
         }
 
         snap.copy(
-            profile = snap.profile.copy(
+            profile = p.copy(
                 claimedMasterRewardIds = newClaimed,
                 unlockedCosmeticIds = updatedCosmetics,
+                unlockedMachineWeaponIds = updatedMachineWeapons,
                 completedMasterIds = updatedCompletedIds,
                 masterLevels = updatedLevels,
                 masterXp = updatedXp,
+                powerCoins = p.powerCoins + (if (alreadyClaimed) 0L else reward.powerCoins),
+                morphinCrystals = p.morphinCrystals + (if (alreadyClaimed) 0L else reward.morphinCrystals),
+                gridCreds = p.gridCreds + (if (alreadyClaimed) 0L else reward.gridCreds),
+                upgradeCores = p.upgradeCores + (if (alreadyClaimed) 0L else reward.upgradeCores),
+                zordAlloys = p.zordAlloys + (if (alreadyClaimed) 0L else reward.zordAlloys),
+                supplyKeys = p.supplyKeys + (if (alreadyClaimed) 0L else reward.supplyKeys),
+                colorGems = nextGems,
+                zordMaterials = nextMaterials,
             ),
             rangers = updatedRangers,
             zords = updatedZords,
@@ -3730,6 +3807,7 @@ class OfflineGameRepository(
         completedMasterChallengeIds = completedMasterChallengeIds,
         activeMasterFocusNodes = activeMasterFocusNodes,
         claimedMasterRewardIds = claimedMasterRewardIds,
+        masterProgressionResetVersion = masterProgressionResetVersion,
         claimedBattlizerSelections = claimedBattlizerSelections,
         activityBestStars = activityBestStars,
         activityBestScores = activityBestScores,

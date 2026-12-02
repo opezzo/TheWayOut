@@ -427,6 +427,23 @@ class GameRepository(
                     }
                     reconcileBatch.commit().await()
                 }
+                val existingVersion = existing.getLong("masterProgressionResetVersion") ?: 0L
+                if (existingVersion < com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION) {
+                    userRef.update(
+                        mapOf(
+                            "activeMasterId" to "",
+                            "committedMasterIds" to emptyList<String>(),
+                            "completedMasterIds" to emptyList<String>(),
+                            "masterLevels" to emptyMap<String, Long>(),
+                            "masterXp" to emptyMap<String, Long>(),
+                            "completedMasterChallengeIds" to emptyList<String>(),
+                            "activeMasterFocusNodes" to emptyMap<String, String>(),
+                            "claimedMasterRewardIds" to emptyList<String>(),
+                            "masterProgressionResetVersion" to com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION,
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    ).await()
+                }
                 return Result.success(Unit)
             }
 
@@ -510,6 +527,7 @@ class GameRepository(
                 "completedMasterChallengeIds" to emptyList<String>(),
                 "activeMasterFocusNodes" to emptyMap<String, String>(),
                 "claimedMasterRewardIds" to emptyList<String>(),
+                "masterProgressionResetVersion" to com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION,
                 "claimedBattlizerSelections" to emptyMap<String, String>(),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
@@ -5864,19 +5882,43 @@ class GameRepository(
             xpDelta = challenge.xpAward,
             extraCompletedChallengeIds = completedChallenges,
         )
+        val crystalKey = com.example.model.TerraVentureCatalog.gemColorForMaster(masterObj)
+            .crystalKey(com.example.model.GemTier.SMALL)
+        val newColorGems = profile.colorGems.toMutableMap().apply {
+            if (challenge.rewardColorCrystalAmount > 0L) {
+                put(crystalKey, (this[crystalKey] ?: 0L) + challenge.rewardColorCrystalAmount)
+            }
+        }
 
         val userRef = db.collection("users").document(uid)
         return try {
-            userRef.update(
-                mapOf(
-                    "completedMasterChallengeIds" to completedChallenges,
-                    "masterXp" to (outcome?.newXpMap ?: profile.masterXp),
-                    "masterLevels" to (outcome?.newLevelsMap ?: profile.masterLevels),
-                    "completedMasterIds" to (outcome?.newCompletedIds ?: profile.completedMasterIds),
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                ),
-            ).await()
-            Result.success("Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP")
+            val updates = mutableMapOf<String, Any>(
+                "completedMasterChallengeIds" to completedChallenges,
+                "masterXp" to (outcome?.newXpMap ?: profile.masterXp),
+                "masterLevels" to (outcome?.newLevelsMap ?: profile.masterLevels),
+                "completedMasterIds" to (outcome?.newCompletedIds ?: profile.completedMasterIds),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            if (challenge.rewardCoins > 0L) {
+                updates["powerCoins"] = profile.powerCoins + challenge.rewardCoins
+            }
+            if (challenge.rewardCrystals > 0L) {
+                updates["morphinCrystals"] = profile.morphinCrystals + challenge.rewardCrystals
+            }
+            if (challenge.rewardUpgradeCores > 0L) {
+                updates["upgradeCores"] = profile.upgradeCores + challenge.rewardUpgradeCores
+            }
+            if (challenge.rewardColorCrystalAmount > 0L) {
+                updates["colorGems"] = newColorGems
+            }
+            userRef.update(updates).await()
+            val bonusSummary = buildList {
+                add("+${challenge.xpAward} Master XP")
+                if (challenge.rewardCoins > 0L) add("+${challenge.rewardCoins} Coins")
+                if (challenge.rewardCrystals > 0L) add("+${challenge.rewardCrystals} Crystals")
+                if (challenge.rewardUpgradeCores > 0L) add("+${challenge.rewardUpgradeCores} Cores")
+            }.joinToString(", ")
+            Result.success("Completed ${challenge.title} (${challenge.cadence.badgeLabel})! $bonusSummary")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -5968,12 +6010,69 @@ class GameRepository(
                     profileUpdates["masterXp"] = healedXp
                 }
             }
+            var updatedCosmetics = profile.unlockedCosmeticIds
             if (reward.category == com.example.model.MasterRewardCategory.TITLE ||
                 reward.category == com.example.model.MasterRewardCategory.INSIGNIA ||
                 reward.category == com.example.model.MasterRewardCategory.LEGACY ||
                 reward.category == com.example.model.MasterRewardCategory.WEAPON
             ) {
-                profileUpdates["unlockedCosmeticIds"] = (profile.unlockedCosmeticIds + reward.targetId).distinct()
+                updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
+            }
+            if (reward.isMasterVfx) {
+                val vfxId = reward.vfxCosmeticId.ifBlank { reward.targetId }
+                if (vfxId.isNotBlank()) {
+                    updatedCosmetics = (updatedCosmetics + vfxId).distinct()
+                }
+            }
+            if (reward.isMasteredWeapon) {
+                val masteredWeaponId = reward.masteredWeaponId.ifBlank { reward.targetId }
+                if (masteredWeaponId.isNotBlank()) {
+                    profileUpdates["unlockedMachineWeaponIds"] =
+                        (profile.unlockedMachineWeaponIds + masteredWeaponId).distinct()
+                    updatedCosmetics = (updatedCosmetics + masteredWeaponId).distinct()
+                }
+            }
+            if (updatedCosmetics != profile.unlockedCosmeticIds) {
+                profileUpdates["unlockedCosmeticIds"] = updatedCosmetics
+            }
+            if (!alreadyClaimed) {
+                if (reward.rewardCoins > 0L) {
+                    profileUpdates["powerCoins"] = profile.powerCoins + reward.rewardCoins
+                }
+                if (reward.rewardCrystals > 0L) {
+                    profileUpdates["morphinCrystals"] = profile.morphinCrystals + reward.rewardCrystals
+                }
+                if (reward.rewardGridCreds > 0L) {
+                    profileUpdates["gridCreds"] = profile.gridCreds + reward.rewardGridCreds
+                }
+                if (reward.rewardUpgradeCores > 0L) {
+                    profileUpdates["upgradeCores"] = profile.upgradeCores + reward.rewardUpgradeCores
+                }
+                if (reward.rewardZordAlloys > 0L) {
+                    profileUpdates["zordAlloys"] = profile.zordAlloys + reward.rewardZordAlloys
+                }
+                if (reward.rewardSupplyKeys > 0L) {
+                    profileUpdates["supplyKeys"] = profile.supplyKeys + reward.rewardSupplyKeys
+                }
+                if (reward.rewardColorCrystalKey.isNotBlank() && reward.rewardColorCrystalAmount > 0L) {
+                    val updatedGems = profile.colorGems.toMutableMap().apply {
+                        put(
+                            reward.rewardColorCrystalKey,
+                            (this[reward.rewardColorCrystalKey] ?: 0L) + reward.rewardColorCrystalAmount,
+                        )
+                    }
+                    profileUpdates["colorGems"] = updatedGems
+                }
+                if (reward.zordMaterials.isNotEmpty()) {
+                    val updatedMats = profile.zordMaterials.toMutableMap().apply {
+                        reward.zordMaterials.forEach { (matKey, amt) ->
+                            if (amt > 0L) {
+                                put(matKey, (this[matKey] ?: 0L) + amt)
+                            }
+                        }
+                    }
+                    profileUpdates["zordMaterials"] = updatedMats
+                }
             }
             if (reward.category == com.example.model.MasterRewardCategory.WEAPON && !alreadyClaimed) {
                 val pairedRangerId = masterObj.proposedRangerId

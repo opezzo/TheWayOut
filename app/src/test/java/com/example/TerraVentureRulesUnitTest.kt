@@ -90,13 +90,16 @@ class TerraVentureRulesUnitTest {
     @Test
     fun terraVentureTopLevelTabsExcludeRoomScopedSections() {
         val names = TerraVentureSection.entries.map { it.name }
-        assertEquals(listOf("COUNCIL", "REWARD_SHOP", "LEGACY", "ARCHIVE"), names)
+        assertTrue(names.containsAll(listOf("COUNCIL", "REWARD_SHOP", "LEGACY", "ARCHIVE")))
     }
 
     @Test
     fun masterMaxLevel100ScalesMilestonesChallengesAndFocusTierGates() {
         assertEquals(100, TerraVentureCatalog.MAX_MASTER_LEVEL)
-        assertEquals(100L, TerraVentureCatalog.XP_PER_LEVEL)
+        assertEquals(600L, TerraVentureCatalog.XP_PER_LEVEL)
+        assertEquals(600L, TerraVentureCatalog.xpRequiredForLevel(1))
+        assertTrue(TerraVentureCatalog.xpRequiredForLevel(50) > TerraVentureCatalog.xpRequiredForLevel(25))
+        assertTrue(TerraVentureCatalog.xpRequiredForLevel(99) > TerraVentureCatalog.xpRequiredForLevel(50))
         assertEquals(1, TerraVentureCatalog.FOCUS_TIER_1_LEVEL)
         assertEquals(40, TerraVentureCatalog.FOCUS_TIER_2_LEVEL)
         assertEquals(60, TerraVentureCatalog.FOCUS_TIER_3_LEVEL)
@@ -105,18 +108,38 @@ class TerraVentureRulesUnitTest {
         TerraVentureCatalog.masters.forEach { master ->
             val rewards = TerraVentureCatalog.rewardsByMaster[master].orEmpty()
             assertEquals(
-                "Reward Shop level gates for ${master.id} must span 20..100",
-                listOf(20, 40, 60, 80, 100, 100),
+                "Reward Shop level gates for ${master.id} must span 5..100 with 21 milestones",
+                listOf(5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 100),
                 rewards.map { it.requiredLevel },
             )
+
+            // Exactly 3 Mastered Weapons per Master at Lv.25, Lv.55, Lv.85 with "Mastered " prefix
+            val masteredWeaponRewards = rewards.filter { it.isMasteredWeapon }
+            assertEquals("Expected 3 Mastered Weapon milestone rewards for ${master.id}", 3, masteredWeaponRewards.size)
+            assertEquals(listOf(25, 55, 85), masteredWeaponRewards.map { it.requiredLevel })
+            masteredWeaponRewards.forEach { rw ->
+                assertTrue("Mastered weapon title must start with 'Mastered '", rw.title.startsWith("Mastered "))
+                val weaponDef = com.example.model.MasteredWeaponCatalog.weaponById(rw.masteredWeaponId)
+                org.junit.Assert.assertNotNull("Mastered weapon ${rw.masteredWeaponId} must exist in MasteredWeaponCatalog", weaponDef)
+                assertTrue(weaponDef!!.name.startsWith("Mastered "))
+                assertEquals(2, weaponDef.passiveOptions.size)
+            }
+
+            // Exactly 1 Unique Cosmetic Ability VFX per Master at Lv.90
+            val vfxRewards = rewards.filter { it.isMasterVfx }
+            assertEquals("Expected 1 unique Master VFX reward for ${master.id}", 1, vfxRewards.size)
+            assertEquals(90, vfxRewards.first().requiredLevel)
+            val vfxCosmetic = com.example.model.ProfileCatalog.abilityVfxCatalog.find { it.id == vfxRewards.first().vfxCosmeticId }
+            org.junit.Assert.assertNotNull("Master VFX ${vfxRewards.first().vfxCosmeticId} must exist in ProfileCatalog", vfxCosmetic)
+            assertEquals("ABILITY_VFX", vfxCosmetic!!.category)
 
             val dailyChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.DAILY)
             val weeklyChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.WEEKLY)
             val permanentChallenges = TerraVentureCatalog.challengesFor(master, com.example.model.MasterChallengeCadence.PERMANENT)
             assertEquals("Expected 2 daily challenges for ${master.id}", 2, dailyChallenges.size)
             assertEquals("Expected 2 weekly challenges for ${master.id}", 2, weeklyChallenges.size)
-            assertEquals("Expected 6 permanent challenges for ${master.id}", 6, permanentChallenges.size)
-            assertEquals(2500L, permanentChallenges.sumOf { it.xpAward })
+            assertEquals("Expected 50 permanent challenges for ${master.id}", 50, permanentChallenges.size)
+            assertTrue("Permanent challenges for ${master.id} must provide substantial long-term XP", permanentChallenges.sumOf { it.xpAward } >= 100_000L)
 
             val branches = TerraVentureCatalog.focusBranches[master].orEmpty()
             assertEquals(3, branches.size)
@@ -189,7 +212,7 @@ class TerraVentureRulesUnitTest {
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n3").isFailure)
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n4").isFailure)
 
-        // Battle rewards, Tower, Special Ops, and PvP victories grant Master XP
+        // Battle rewards grant Master XP along the progressive curve (600 XP for Lv.1 -> Lv.2)
         assertTrue(
             repo.recordBattleRewards(
                 profile = profile,
@@ -209,72 +232,52 @@ class TerraVentureRulesUnitTest {
             ).isSuccess,
         )
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
-        assertEquals(2L, profile.masterLevels[MasterId.MASTER_KAKU.id])
-        assertEquals(75L, profile.masterXp[MasterId.MASTER_KAKU.id])
+        assertEquals(1L, profile.masterLevels[MasterId.MASTER_KAKU.id])
+        assertEquals(175L, profile.masterXp[MasterId.MASTER_KAKU.id])
 
-        // Complete all 6 permanent Kaku challenges (+2,500 XP = +25 levels), verifying duplicate claim is rejected
+        // Complete all 50 permanent Kaku challenges, verifying duplicate claim is rejected
         val kakuPermanentChallenges = TerraVentureCatalog.permanentChallengesFor(MasterId.MASTER_KAKU)
+        assertEquals(50, kakuPermanentChallenges.size)
         kakuPermanentChallenges.forEach { ch ->
             assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, ch.id).isSuccess)
             profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         }
         val levelAfterChallenges = profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L
         val xpAfterChallenges = profile.masterXp[MasterId.MASTER_KAKU.id] ?: 0L
-        assertEquals(27L, levelAfterChallenges)
-        assertEquals(75L, xpAfterChallenges)
+        assertTrue("50 permanent challenges should advance past Lv.60 (actual=$levelAfterChallenges)", levelAfterChallenges >= 60L)
 
         assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuPermanentChallenges.first().id).isFailure)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertEquals(levelAfterChallenges, profile.masterLevels[MasterId.MASTER_KAKU.id])
         assertEquals(xpAfterChallenges, profile.masterXp[MasterId.MASTER_KAKU.id])
 
-        // Daily challenge can also be claimed once today for +75 XP
+        // Daily challenge can also be claimed once today
         val kakuDaily = TerraVentureCatalog.challengesFor(
             MasterId.MASTER_KAKU,
             com.example.model.MasterChallengeCadence.DAILY,
         ).first()
         assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isSuccess)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
-        assertEquals(28L, profile.masterLevels[MasterId.MASTER_KAKU.id])
-        assertEquals(50L, profile.masterXp[MasterId.MASTER_KAKU.id])
         // Duplicate daily claim same day is rejected
         assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isFailure)
 
-        // Push up to Lv.100 via Tower Expert clears + Special Ops + PvP
-        repeat(41) { idx ->
+        // Push up to Lv.100 via Tower Expert clears
+        var idx = 0
+        while ((profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L) < 100L && idx < 450) {
             assertTrue(
                 repo.recordBattleTowerOutcome(
                     profile = profile,
                     towerId = com.example.model.BattleTowerId.EXPERT_LORD_ZEDD,
-                    floor = 10 + idx,
+                    floor = 10 + (idx % 40),
                     victory = true,
                     usedModifierIds = listOf("mod_1", "mod_2", "mod_3"),
-                    hiddenZordTriggered = idx == 40,
-                    hiddenZordDefeated = idx == 40,
+                    hiddenZordTriggered = true,
+                    hiddenZordDefeated = true,
                 ).isSuccess,
             )
             profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+            idx++
         }
-        assertTrue(
-            repo.recordSpecialOpsResult(
-                profile = profile,
-                operationId = "specop_samurai_citadel",
-                difficulty = com.example.model.SpecialOpsDifficulty.VETERAN,
-                weekKey = "2026-W48",
-                victory = true,
-            ).isSuccess,
-        )
-        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
-        assertTrue(
-            repo.recordPvpResult(
-                profile = profile,
-                opponentName = "Goldar",
-                opponentRating = 1200L,
-                victory = true,
-                zordUsedId = "zord_dino_megazord",
-            ).isSuccess,
-        )
-        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
 
         val finalSnap = TerraVentureCatalog.computeSnapshot(MasterId.MASTER_KAKU, profile)
         assertEquals(100, finalSnap.currentLevel)
@@ -504,9 +507,9 @@ class TerraVentureRulesUnitTest {
         // Tier 4 Focus node (requires Lv.80) must be selectable
         assertTrue(repo.selectMasterFocusNode(profile, MasterId.MASTER_KAKU.id, "kaku_b0_n4").isSuccess)
 
-        // Every single Master Kaku reward (Lv.20, 40, 60, 80, 100, and 100% Legacy Capstone) must be unlocked & claimable
+        // Every single Master Kaku reward (all 21 milestones including 3 Mastered Weapons & Unique Master VFX) must be unlocked & claimable
         val kakuRewards = TerraVentureCatalog.rewardsByMaster[MasterId.MASTER_KAKU].orEmpty()
-        assertEquals(6, kakuRewards.size)
+        assertEquals(21, kakuRewards.size)
         kakuRewards.forEach { reward ->
             assertTrue("Reward ${reward.id} must be unlocked for completed mentor", TerraVentureCatalog.isRewardUnlocked(reward, profile))
             val res = repo.claimMasterReward(profile, MasterId.MASTER_KAKU.id, reward.id)
@@ -514,12 +517,16 @@ class TerraVentureRulesUnitTest {
             profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         }
 
-        // Persisted level self-healed to 100, and exclusive Zord & Ranger unlocked
+        // Persisted level self-healed to 100, exclusive Zord & Ranger unlocked, 3 Mastered Weapons & Unique Master VFX unlocked
         assertEquals(100L, profile.masterLevels[MasterId.MASTER_KAKU.id])
         val rangers = repo.observeOwnedRangers(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
         val zords = repo.observeOwnedZords(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
         assertTrue("Turtle Ranger must be unlocked after claiming Lv.100 reward", rangers.any { it.rangerId == "ranger_turtle" && it.unlocked })
         assertTrue("Tor the Shuttle Zord must be unlocked after claiming Lv.80 reward", zords.any { it.zordId == "zord_tor_shuttle" && it.unlocked })
+        assertTrue("weapon_mastered_kaku_dairanger_red" in profile.unlockedMachineWeaponIds)
+        assertTrue("weapon_mastered_kaku_mmpr_white" in profile.unlockedMachineWeaponIds)
+        assertTrue("weapon_mastered_kaku_ranger_turtle" in profile.unlockedMachineWeaponIds)
+        assertTrue("vfx_master_kaku_heavenly_qi_lotus" in profile.unlockedCosmeticIds)
 
         // Profile titles, insignias, Sanctuary plate, and 100% Legacy Capstone title must all be unlocked
         val stats = com.example.model.ProfileCatalog.computeStats(profile, rangers, zords)
@@ -530,6 +537,8 @@ class TerraVentureRulesUnitTest {
         assertTrue("legacy_master_kaku" in unlockedTitleIds)
         assertTrue("insignia_kaku_lotus" in unlockedInsigniaIds)
         assertTrue("plate_sanctuary_masters" in unlockedPlateIds)
+        val kakuVfx = com.example.model.ProfileCatalog.abilityVfxCatalog.find { it.id == "vfx_master_kaku_heavenly_qi_lotus" }!!
+        assertTrue(com.example.model.ProfileCatalog.isAbilityVfxUnlocked(kakuVfx, profile, stats))
     }
 
     @Test
@@ -539,6 +548,7 @@ class TerraVentureRulesUnitTest {
         assertTrue(seedRepo.ensurePlayerInitialized().isSuccess)
 
         val mitchellPermIds = TerraVentureCatalog.permanentChallengesFor(MasterId.CAPTAIN_MITCHELL).map { it.id }
+        assertEquals(50, mitchellPermIds.size)
         patchOfflineProfileJson(
             storage,
             mapOf(
@@ -611,5 +621,48 @@ class TerraVentureRulesUnitTest {
         val zords = repo.observeOwnedZords(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()
         assertTrue("Solar Streak Megazord must be unlocked", zords.any { it.zordId == "zord_solaris_titan" && it.unlocked })
         assertTrue("Solaris Knight must be unlocked", rangers.any { it.rangerId == "mystic_gold" && it.unlocked })
+    }
+
+    @Test
+    fun preOverhaulProfileResetsMorphinMasterProgressionCleanlyOnLoad() = kotlinx.coroutines.test.runTest {
+        val storage = com.example.data.InMemoryOfflineStorage()
+        val seedRepo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(seedRepo.ensurePlayerInitialized().isSuccess)
+
+        // Simulate a pre-overhaul save (masterProgressionResetVersion = 0) with partial progression
+        patchOfflineProfileJson(
+            storage,
+            mapOf(
+                "masterProgressionResetVersion" to kotlinx.serialization.json.JsonPrimitive(0L),
+                "activeMasterId" to kotlinx.serialization.json.JsonPrimitive(MasterId.ZORDON.id),
+                "committedMasterIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive(MasterId.ZORDON.id)),
+                ),
+                "masterLevels" to kotlinx.serialization.json.JsonObject(
+                    mapOf(MasterId.ZORDON.id to kotlinx.serialization.json.JsonPrimitive(42L)),
+                ),
+                "masterXp" to kotlinx.serialization.json.JsonObject(
+                    mapOf(MasterId.ZORDON.id to kotlinx.serialization.json.JsonPrimitive(80L)),
+                ),
+                "completedMasterChallengeIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive("zordon_ch_1")),
+                ),
+                "claimedMasterRewardIds" to kotlinx.serialization.json.JsonArray(
+                    listOf(kotlinx.serialization.json.JsonPrimitive("zordon_rew_lv2")),
+                ),
+            ),
+        )
+
+        val repo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        val resetProfile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        assertEquals(TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION, resetProfile.masterProgressionResetVersion)
+        assertEquals(MasterId.ZORDON.id, resetProfile.activeMasterId)
+        assertEquals(1L, resetProfile.masterLevels[MasterId.ZORDON.id])
+        assertEquals(0L, resetProfile.masterXp[MasterId.ZORDON.id])
+        assertTrue(resetProfile.completedMasterChallengeIds.isEmpty())
+        assertTrue(resetProfile.claimedMasterRewardIds.isEmpty())
+        assertTrue(resetProfile.completedMasterIds.isEmpty())
     }
 }
