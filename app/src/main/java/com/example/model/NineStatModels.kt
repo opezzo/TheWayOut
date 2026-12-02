@@ -691,23 +691,43 @@ object RangerNineStatCatalog {
         "lost_galaxy_phoenix" to CombatStats(hp = 1015, speed = 122, accuracy = 116, attack = 152, defense = 92, rangedAttack = 148, rangedDefense = 98, specialAttack = 168, specialDefense = 108),
     )
 
+    /**
+     * Tunable ranger base stats multiplier.
+     * Set to 0.5f to reduce all rangers' base 9 stats by 50% as requested.
+     * REVERSAL PATH: Set RANGER_BASE_STATS_MULTIPLIER = 1.0f here to instantly revert this change.
+     */
+    const val RANGER_BASE_STATS_MULTIPLIER = 0.5f
+
     fun baseStatsFor(rangerId: String): CombatStats {
-        profiles[rangerId]?.let { return it }
-        val def = GameCatalog.getRangerOrStoryTemplate(rangerId)
-        if (def != null) {
-            return CombatStats(
-                hp = def.baseHp,
-                speed = def.baseSpd,
-                accuracy = 100,
-                attack = def.baseAtk,
-                defense = def.baseDef,
-                rangedAttack = (def.baseAtk * 0.85f).roundToInt(),
-                rangedDefense = def.baseDef,
-                specialAttack = (def.baseAtk * 0.90f).roundToInt(),
-                specialDefense = def.baseDef,
-            )
+        val raw = profiles[rangerId] ?: run {
+            val def = GameCatalog.getRangerOrStoryTemplate(rangerId)
+            if (def != null) {
+                CombatStats(
+                    hp = def.baseHp,
+                    speed = def.baseSpd,
+                    accuracy = 100,
+                    attack = def.baseAtk,
+                    defense = def.baseDef,
+                    rangedAttack = (def.baseAtk * 0.85f).roundToInt(),
+                    rangedDefense = def.baseDef,
+                    specialAttack = (def.baseAtk * 0.90f).roundToInt(),
+                    specialDefense = def.baseDef,
+                )
+            } else {
+                CombatStats(980, 100, 100, 145, 92, 130, 92, 135, 92)
+            }
         }
-        return CombatStats(980, 100, 100, 145, 92, 130, 92, 135, 92)
+        return CombatStats(
+            hp = (raw.hp * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            speed = (raw.speed * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            accuracy = (raw.accuracy * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            attack = (raw.attack * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            defense = (raw.defense * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            rangedAttack = (raw.rangedAttack * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            rangedDefense = (raw.rangedDefense * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            specialAttack = (raw.specialAttack * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+            specialDefense = (raw.specialDefense * RANGER_BASE_STATS_MULTIPLIER).roundToInt().coerceAtLeast(1),
+        )
     }
 
     val allConfiguredRangerIds: Set<String> get() = profiles.keys
