@@ -1830,7 +1830,7 @@ private fun CodexSuitRewardPreviewRow(suitFormId: String) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "ALT SUIT: ${suit.name}",
+                    text = if (suit.isModeChangeForm) "MODE CHANGE: ${suit.name}" else suit.name,
                     style = MaterialTheme.typography.labelMedium,
                     color = MorphinGold,
                     fontWeight = FontWeight.ExtraBold,
@@ -1847,8 +1847,10 @@ private fun CodexSuitRewardPreviewRow(suitFormId: String) {
 
 private fun formatCodexRewardText(reward: CodexRewardDef): String = buildList {
     reward.suitFormId?.let { suitId ->
-        val suitName = com.example.model.BattlePassCatalog.getSuitForm(suitId)?.name ?: suitId
-        add("Alt Suit: $suitName")
+        val suit = com.example.model.BattlePassCatalog.getSuitForm(suitId)
+        val suitName = suit?.name ?: suitId
+        val prefix = if (suit?.isModeChangeForm == true) "Mode Change: " else ""
+        add("$prefix$suitName")
     }
     if (reward.coins > 0) add("${reward.coins} Coins")
     if (reward.crystals > 0) add("${reward.crystals} Crystals")

@@ -336,6 +336,7 @@ class RangerAnimationSystemTest {
             "in_space_pink" to Triple("wpn_in_space_pink", "gallery/in_space_pink/option_b.png", "551edd035fb7f792583a0c021f5110eb"),
             "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "8e722f92b02d4782ad580dfb5a8b22b8"),
             "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "789c6deacec9fb81d3b763be8e423edc"),
+            "jungle_purple" to Triple("wpn_jungle_purple", "gallery/jungle_purple/option_b.png", "0f3606b8ce9816abdc657d8a71180497"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)

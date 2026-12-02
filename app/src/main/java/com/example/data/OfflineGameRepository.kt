@@ -239,6 +239,8 @@ private data class OfflineProfileDto(
     val settingsHaptics: Boolean = true,
     val settingsReducedFlashes: Boolean = false,
     val settingsNotifications: Boolean = true,
+    val settingsFontSizeScale: Float = 1.0f,
+    val settingsTextFontFamily: String = "arcade",
 )
 
 @Serializable
@@ -1989,6 +1991,8 @@ class OfflineGameRepository(
         haptics: Boolean,
         reducedFlashes: Boolean,
         notifications: Boolean,
+        fontSizeScale: Float,
+        textFontFamily: String,
     ): Result<Unit> = mutateSnapshot { snap ->
         snap.copy(
             profile = snap.profile.copy(
@@ -2001,6 +2005,8 @@ class OfflineGameRepository(
                 settingsHaptics = haptics,
                 settingsReducedFlashes = reducedFlashes,
                 settingsNotifications = notifications,
+                settingsFontSizeScale = fontSizeScale,
+                settingsTextFontFamily = textFontFamily,
             ),
         ) to Unit
     }
@@ -3898,6 +3904,8 @@ class OfflineGameRepository(
         settingsHaptics = settingsHaptics,
         settingsReducedFlashes = settingsReducedFlashes,
         settingsNotifications = settingsNotifications,
+        settingsFontSizeScale = settingsFontSizeScale,
+        settingsTextFontFamily = settingsTextFontFamily,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(

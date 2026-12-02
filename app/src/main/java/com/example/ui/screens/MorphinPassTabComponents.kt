@@ -343,26 +343,6 @@ fun FreePassRankCard(
                                 )
                             }
                         }
-
-                        if (suitDef != null && suitUnlocked) {
-                            OutlinedButton(
-                                onClick = { onEquipSuit(suitDef.rangerId, suitDef.id) },
-                                enabled = !suitEquipped,
-                                border = BorderStroke(1.dp, if (suitEquipped) SuccessGreen else MorphinGold),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("pass_equip_suit_${suitDef.id}"),
-                            ) {
-                                Text(
-                                    text = if (suitEquipped) "EQUIPPED" else "EQUIP SUIT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (suitEquipped) SuccessGreen else MorphinGold,
-                                )
-                            }
-                        }
                     }
 
                     reached -> {
@@ -726,22 +706,27 @@ fun CredOfferingCard(
             }
 
             if (suitOwned && suitDef != null) {
-                OutlinedButton(
-                    onClick = { onEquipSuit(suitDef.rangerId, suitDef.id) },
-                    enabled = !suitEquipped,
-                    border = BorderStroke(1.dp, if (suitEquipped) SuccessGreen else MorphinGold),
+                Surface(
+                    color = SteelElevated,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("cred_equip_suit_${suitDef.id}"),
+                        .heightIn(min = 48.dp),
                 ) {
-                    Text(
-                        text = if (suitEquipped) "SUIT FORM EQUIPPED" else "EQUIP SUIT FORM",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = if (suitEquipped) SuccessGreen else MorphinGold,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = "Owned", tint = SuccessGreen, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "OFFERING UNLOCKED",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = SuccessGreen,
+                        )
+                    }
                 }
             } else {
                 Button(

@@ -4,9 +4,13 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
 private val RangerColorScheme = darkColorScheme(
@@ -35,11 +39,6 @@ private val RangerColorScheme = darkColorScheme(
     onError = Color.White,
 )
 
-/**
- * Crisp 1990s Arcade Pixel-Bevel Geometry:
- * Replaces soft rounded mobile corners with tight chamfered/pixel-stepped edges across
- * all Material 3 Cards, Buttons, Chips, Dialogs, and Surfaces.
- */
 val ArcadePixelShapeSmall = RoundedCornerShape(2.dp)
 val ArcadePixelShapeMedium = CutCornerShape(4.dp)
 val ArcadePixelShapeLarge = CutCornerShape(6.dp)
@@ -52,13 +51,47 @@ private val RangerShapes = Shapes(
     extraLarge = ArcadePixelShapeLarge,
 )
 
+fun createScaledTypography(scale: Float, familyMode: String): Typography {
+    val displayFamily = if (familyMode == "clean") FontFamily.Default else PixelifySansFamily
+    val bodyFamily = if (familyMode == "clean") FontFamily.Default else ChakraPetchFamily
+    val monoFamily = if (familyMode == "clean") FontFamily.Default else JetBrainsMonoFamily
+
+    fun scaleStyle(style: TextStyle, fam: FontFamily): TextStyle {
+        return style.copy(
+            fontFamily = fam,
+            fontSize = style.fontSize * scale,
+            lineHeight = style.lineHeight * scale,
+        )
+    }
+
+    return Typography(
+        displaySmall = scaleStyle(RangerTypography.displaySmall, displayFamily),
+        headlineMedium = scaleStyle(RangerTypography.headlineMedium, displayFamily),
+        headlineSmall = scaleStyle(RangerTypography.headlineSmall, displayFamily),
+        titleLarge = scaleStyle(RangerTypography.titleLarge, displayFamily),
+        titleMedium = scaleStyle(RangerTypography.titleMedium, displayFamily),
+        titleSmall = scaleStyle(RangerTypography.titleSmall, displayFamily),
+        bodyLarge = scaleStyle(RangerTypography.bodyLarge, bodyFamily),
+        bodyMedium = scaleStyle(RangerTypography.bodyMedium, bodyFamily),
+        bodySmall = scaleStyle(RangerTypography.bodySmall, bodyFamily),
+        labelLarge = scaleStyle(RangerTypography.labelLarge, displayFamily),
+        labelMedium = scaleStyle(RangerTypography.labelMedium, monoFamily),
+        labelSmall = scaleStyle(RangerTypography.labelSmall, bodyFamily),
+    )
+}
+
 @Composable
 fun RangerSagaTheme(
+    fontSizeScale: Float = 1.0f,
+    textFontFamily: String = "arcade",
     content: @Composable () -> Unit,
 ) {
+    val typography = remember(fontSizeScale, textFontFamily) {
+        createScaledTypography(fontSizeScale, textFontFamily)
+    }
     MaterialTheme(
         colorScheme = RangerColorScheme,
-        typography = RangerTypography,
+        typography = typography,
         shapes = RangerShapes,
         content = content,
     )

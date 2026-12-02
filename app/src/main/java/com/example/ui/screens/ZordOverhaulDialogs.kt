@@ -640,20 +640,45 @@ internal fun ZordUpgradesDialog(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val currentZordLevel = (selectedOwned.level).toInt().coerceIn(1, ZordMasteryCatalog.MAX_ZORD_RANK)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = kind.label,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = TextPrimary,
+                                    )
+                                    if (kind == ZordUpgradeKind.RANK_UP) {
+                                        Surface(
+                                            color = MorphinGold.copy(alpha = 0.2f),
+                                            border = BorderStroke(1.dp, MorphinGold),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "CURRENT LEVEL: $currentZordLevel",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MorphinGold,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                }
                                 Text(
-                                    text = kind.label,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = TextPrimary,
-                                )
-                                Text(
-                                    text = kind.subtitle,
+                                    text = if (kind == ZordUpgradeKind.RANK_UP) {
+                                        "Current Level: $currentZordLevel / ${ZordMasteryCatalog.MAX_ZORD_RANK} • Advance Zord Rank using X-A Alloys & Power Coins"
+                                    } else {
+                                        kind.subtitle
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = TextSecondary,
                                 )
@@ -691,7 +716,7 @@ internal fun ZordUpgradesDialog(
                         }
 
                         val changedDiffs = preview.statDiffs.filter { it.gain != 0 }
-                        if (changedDiffs.isNotEmpty()) {
+                        if (kind == ZordUpgradeKind.RANK_UP || changedDiffs.isNotEmpty()) {
                             Surface(
                                 color = CommandDeck,
                                 border = BorderStroke(1.dp, BorderSteel),
@@ -702,6 +727,42 @@ internal fun ZordUpgradesDialog(
                                     modifier = Modifier.padding(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
+                                    if (kind == ZordUpgradeKind.RANK_UP) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = "Current Zord Level",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MorphinGold,
+                                                fontWeight = FontWeight.ExtraBold,
+                                            )
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text(
+                                                    text = "Lv.$currentZordLevel",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextPrimary,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                    contentDescription = null,
+                                                    tint = SuccessGreen,
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 4.dp)
+                                                        .size(12.dp),
+                                                )
+                                                Text(
+                                                    text = "Lv.${(currentZordLevel + 1).coerceAtMost(ZordMasteryCatalog.MAX_ZORD_RANK)} (+1)",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = SuccessGreen,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                )
+                                            }
+                                        }
+                                    }
                                     changedDiffs.forEach { diff ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -761,7 +822,12 @@ internal fun ZordUpgradesDialog(
                                     .testTag("apply_zord_upgrade_${kind.modeKey}"),
                             ) {
                                 Text(
-                                    text = if (preview.canAfford) "UPGRADE ${kind.label.uppercase()}" else "INSUFFICIENT MATERIALS",
+                                    text = when {
+                                        !preview.available -> preview.reasonIfUnavailable ?: "MAX RANK REACHED"
+                                        !preview.canAfford -> "INSUFFICIENT MATERIALS"
+                                        kind == ZordUpgradeKind.RANK_UP -> "ASCEND TO LEVEL ${currentZordLevel + 1}"
+                                        else -> "UPGRADE ${kind.label.uppercase()}"
+                                    },
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                             }

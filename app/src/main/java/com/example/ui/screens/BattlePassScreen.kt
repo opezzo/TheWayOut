@@ -1565,26 +1565,6 @@ private fun TierMilestoneCard(
                                 )
                             }
                         }
-
-                        if (suitDef != null && suitUnlocked) {
-                            OutlinedButton(
-                                onClick = { onEquipSuit(suitDef.rangerId, suitDef.id) },
-                                enabled = !suitEquipped,
-                                border = BorderStroke(1.dp, if (suitEquipped) SuccessGreen else MorphinGold),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("pass_equip_suit_${suitDef.id}"),
-                            ) {
-                                Text(
-                                    text = if (suitEquipped) "EQUIPPED" else "EQUIP SUIT",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (suitEquipped) SuccessGreen else MorphinGold,
-                                )
-                            }
-                        }
                     }
 
                     progress.isClaimable -> {
@@ -1676,7 +1656,9 @@ private fun buildRewardChips(rankDef: FreePassRankDef): List<Pair<String, Color>
         chips += "COSMETIC: $cName" to CyberCyan
     }
     BattlePassCatalog.getSuitForm(rankDef.suitFormId)?.let { suit ->
-        chips += "ALT SUIT: ${suit.statSummary()}" to MorphinGold
+        if (suit.isModeChangeForm) {
+            chips += "MODE CHANGE: ${suit.statSummary()}" to MorphinGold
+        }
     }
     return chips
 }

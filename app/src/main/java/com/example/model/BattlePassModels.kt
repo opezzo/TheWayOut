@@ -33,7 +33,7 @@ enum class SeasonPassTrackId(
         id = "general",
         title = "Morphin Wave Season Pass",
         shortLabel = "Season Pass 1",
-        subtitle = "200 Ranks + Prestige • Alt Suit Forms, Shards, Materials & Grid Creds",
+        subtitle = "200 Ranks + Prestige • Shards, Materials & Grid Creds",
         accentColor = MorphinGold,
         claimPrefix = "F_",
         capstoneRangerId = null,
@@ -216,7 +216,7 @@ enum class SeasonPassTrackId(
 }
 
 enum class PassRewardCategory(val label: String) {
-    SUIT_FORM("ALT SUIT FORM"),
+    SUIT_FORM("MODE CHANGE FORM"),
     RANGER_SHARDS("RANGER SHARDS"),
     ZORD_SHARDS("ZORD SHARDS"),
     GRID_CREDS("GRID CREDS"),
@@ -1153,11 +1153,13 @@ object BattlePassCatalog {
                 rank == 150 -> FreePassRankDef(
                     rank = rank,
                     requiredXp = xp,
-                    title = "Rank 150: Signature Alt Suit + 150 Creds",
-                    subtitle = "Unlocks alternate suit form for $featuredName",
-                    category = PassRewardCategory.SUIT_FORM,
-                    gridCreds = 150,
-                    suitFormId = featuredSuitId,
+                    title = "Rank 150: 30x $featuredName Shards + 250 Creds",
+                    subtitle = "Grid Mastery Reserve for $featuredName",
+                    category = PassRewardCategory.RANGER_SHARDS,
+                    shardTargetId = featuredRangerId,
+                    shardAmount = 30,
+                    gridCreds = 250,
+                    zordAlloys = 10,
                 )
                 rank == 100 -> FreePassRankDef(
                     rank = rank,
@@ -1434,30 +1436,6 @@ object BattlePassCatalog {
      */
     val credOfferings: List<CredOfferingDef> = listOf(
         CredOfferingDef(
-            id = "cred_suit_red_metallic",
-            title = "Metallic Crimson Armor",
-            subtitle = "Alternate Suit for Red Tyranno (+7% ATK, +5% HP)",
-            category = PassRewardCategory.SUIT_FORM,
-            credCost = 60,
-            suitFormId = "suit_mmpr_red_metallic",
-        ),
-        CredOfferingDef(
-            id = "cred_suit_spd_swat",
-            title = "SWAT Tactical Armor",
-            subtitle = "Alternate Suit for SPD Shadow (+8% ATK, +5% DEF)",
-            category = PassRewardCategory.SUIT_FORM,
-            credCost = 60,
-            suitFormId = "suit_spd_shadow_swat",
-        ),
-        CredOfferingDef(
-            id = "cred_suit_ninjor_classic_shinobi",
-            title = "Azure Temple Shinobi",
-            subtitle = "Legacy Alternate Suit for Ninjor (+7% ATK, +6 SPD)",
-            category = PassRewardCategory.SUIT_FORM,
-            credCost = 60,
-            suitFormId = "suit_mmpr_ninjor_classic_shinobi",
-        ),
-        CredOfferingDef(
             id = "cred_cosmetic_plate_neon",
             title = "Grid Hologram Profile Plate",
             subtitle = "Animated Cyan/Gold Command Profile Banner",
@@ -1546,14 +1524,6 @@ object BattlePassCatalog {
             shardTargetId = "zord_navy_beetle",
             shardAmount = 10,
             isZordShard = true,
-        ),
-        CredOfferingDef(
-            id = "cred_suit_thunder_crimson",
-            title = "Thunder Academy Horned Plate",
-            subtitle = "Alt Suit Form for Crimson Thunder Ranger (+6% HP • +8% ATK)",
-            category = PassRewardCategory.SUIT_FORM,
-            credCost = 60,
-            suitFormId = "suit_ninja_crimson_plate",
         ),
         CredOfferingDef(
             id = "cred_pack_zord_xyz",

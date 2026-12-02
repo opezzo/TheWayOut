@@ -364,16 +364,21 @@ private fun RangerSagaShell(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (!hasEnteredCommandHub) {
-            TitleScreen(
-                isInitializing = hasRequestedPlay && dashboardState is UiState.Loading,
-                errorMessage = (dashboardState as? UiState.Error)?.message?.takeIf { hasRequestedPlay },
-                onTapToPlay = { hasRequestedPlay = true },
-                onRetryInit = viewModel::retryInitialization,
-                onSwitchOffline = if (!isOfflineMode) onSwitchToOffline else null,
-            )
-        } else {
+    val profile = (dashboardState as? UiState.Success)?.data?.profile
+    RangerSagaTheme(
+        fontSizeScale = profile?.settingsFontSizeScale ?: 1.0f,
+        textFontFamily = profile?.settingsTextFontFamily ?: "arcade",
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (!hasEnteredCommandHub) {
+                TitleScreen(
+                    isInitializing = hasRequestedPlay && dashboardState is UiState.Loading,
+                    errorMessage = (dashboardState as? UiState.Error)?.message?.takeIf { hasRequestedPlay },
+                    onTapToPlay = { hasRequestedPlay = true },
+                    onRetryInit = viewModel::retryInitialization,
+                    onSwitchOffline = if (!isOfflineMode) onSwitchToOffline else null,
+                )
+            } else {
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = backStackEntry?.destination
@@ -980,6 +985,7 @@ private fun RangerSagaShell(
             ActiveCombatScreen(
                 state = activeBattle,
                 turnQueue = turnQueue,
+                screenShakeEnabled = profile?.settingsScreenShake ?: true,
                 onSelectEnemy = combatViewModel::selectEnemyTarget,
                 onSelectAlly = combatViewModel::selectAllyTarget,
                 onSelectEnvObject = combatViewModel::selectDungeonEnvObject,
@@ -1205,6 +1211,7 @@ private fun RangerSagaShell(
                 )
             }
         }
+      }
     }
 }
 

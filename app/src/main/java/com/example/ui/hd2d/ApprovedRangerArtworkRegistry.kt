@@ -761,6 +761,21 @@ object ApprovedRangerArtworkRegistry {
             sourceMd5 = "789c6deacec9fb81d3b763be8e423edc",
             helmetBustDrawableRes = R.drawable.img_helmet_ranger_titanium_option_b,
         ),
+        "jungle_purple" to ApprovedRangerArtworkSpec(
+            rangerId = "jungle_purple",
+            weaponId = "wpn_jungle_purple",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Robert 'RJ' James, Jungle Fury Wolf Ranger, Deep Violet Suit, White & Black Stripes, Muay Thai Stance & Wolf Morpher Claws)",
+            spriteDrawableRes = R.drawable.img_ranger_jungle_purple_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_jungle_purple_option_b,
+            helmetSrcOffset = IntOffset(270, 10),
+            helmetSrcSize = IntSize(480, 480),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "gallery/jungle_purple/option_b.png",
+            sourceMd5 = "0f3606b8ce9816abdc657d8a71180497",
+            helmetBustDrawableRes = R.drawable.img_helmet_jungle_purple_option_b,
+        ),
     )
 
     /**
@@ -860,6 +875,7 @@ object ApprovedRangerArtworkRegistry {
         R.drawable.img_ranger_in_space_red_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
         R.drawable.img_ranger_in_space_silver_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
         R.drawable.img_ranger_in_space_yellow_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
+        R.drawable.img_ranger_jungle_purple_option_b to OpaqueSpriteBounds(0.9902f, 1.0000f, 0.5625f),
         R.drawable.img_ranger_lost_galaxy_green_option_b to OpaqueSpriteBounds(0.9307f, 0.9756f, 0.4751f),
         R.drawable.img_ranger_lost_galaxy_phoenix_option_b to OpaqueSpriteBounds(0.9004f, 0.9502f, 0.5000f),
         R.drawable.img_ranger_mmpr_blue_option_b to OpaqueSpriteBounds(0.9258f, 0.9756f, 0.4624f),
@@ -923,6 +939,7 @@ object ApprovedRangerArtworkRegistry {
         R.drawable.img_helmet_in_space_red_option_b to OpaqueHelmetBounds(0.8047f, 0.8750f, 0.5000f, 0.5000f),
         R.drawable.img_helmet_in_space_silver_option_b to OpaqueHelmetBounds(0.8438f, 0.7344f, 0.5000f, 0.5000f),
         R.drawable.img_helmet_in_space_yellow_option_b to OpaqueHelmetBounds(0.8047f, 0.8750f, 0.5000f, 0.5000f),
+        R.drawable.img_helmet_jungle_purple_option_b to OpaqueHelmetBounds(0.8438f, 0.9063f, 0.5000f, 0.5000f),
         R.drawable.img_helmet_lost_galaxy_green_option_b to OpaqueHelmetBounds(0.8438f, 0.8047f, 0.5000f, 0.5000f),
         R.drawable.img_helmet_lost_galaxy_phoenix_option_b to OpaqueHelmetBounds(0.8672f, 0.8789f, 0.5000f, 0.4980f),
         R.drawable.img_helmet_mmpr_blue_option_b to OpaqueHelmetBounds(0.8359f, 0.8438f, 0.5000f, 0.5000f),
@@ -989,12 +1006,12 @@ enum class OverhaulPhase(
     PHASE_1_BASE_RANGERS(
         phaseNumber = 1,
         title = "Phase 1: Base Option B Rangers",
-        summary = "Batch 1, Turtle Ranger, Alien Rangers & Thunder Rangers complete! Lock remaining 19 Batch 2 1024×1024 Option B Ranger sprites & extracted signature weapons (24/43 locked).",
+        summary = "Batch 1, Turtle Ranger, Alien Rangers, Thunder Rangers & Purple Wolf Ranger complete! Lock remaining 18 Batch 2 1024×1024 Option B Ranger sprites & extracted signature weapons (25/43 locked).",
     ),
     PHASE_2_ALTERNATE_SUITS(
         phaseNumber = 2,
-        title = "Phase 2: Alternate Suit Form Assets",
-        summary = "32 Battle Pass, Tower, Expedition, Cred Shop & Combat Codex Suits upgraded in Option B HD rendering & VFX; 9/32 locked 1024×1024 custom suit PNGs (MMPR Green Metallic, White Tiger, Ninjor Legacy Shinobi & Battle Mode, Super Samurai Mode, and all 4 Dino Thunder Super Dino Mode forms).",
+        title = "Phase 2: Mode Change & Battlizer Assets",
+        summary = "In-battle combat Mode Changes & Battlizers (MMPR Green Metallic, Super Samurai Mode, Super Dino Modes, Red Dragon Fire Battlizer) active in Option B HD rendering & VFX. Non-transformation cosmetic suits retired.",
     ),
     PHASE_3_ZORDS_AND_MEGAZORDS(
         phaseNumber = 3,

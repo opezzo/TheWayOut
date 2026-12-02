@@ -216,7 +216,7 @@ class IdentityAndAssetAuditRobolectricTest {
     fun lockedBatch1PngAssetsMeetOptionBDimensionsAndTransparencyRules() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val locked = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(42, locked.size)
+        assertEquals(43, locked.size)
 
         locked.forEach { spec ->
             val spriteImg = context.resources.openRawResource(spec.spriteDrawableRes).use {
@@ -566,9 +566,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // 42 Locked Base Rangers + 42 Weapons
+        // 43 Locked Base Rangers + 43 Weapons
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(42, baseSpecs.size)
+        assertEquals(43, baseSpecs.size)
         baseSpecs.forEach { spec ->
             assertNotNull("Locked Ranger ${spec.rangerId} must exist in GameCatalog.rangers", GameCatalog.getRanger(spec.rangerId))
             val sprite = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(spec.spriteDrawableRes)
@@ -727,9 +727,9 @@ class IdentityAndAssetAuditRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         com.example.ui.hd2d.ApprovedRangerBitmapStore.init(context)
 
-        // All 42 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
+        // All 43 approved live base Rangers must expose a uniform 256x256 transparent floating helmet bust PNG
         val baseSpecs = ApprovedRangerArtworkRegistry.allApprovedSpecs
-        assertEquals(42, baseSpecs.size)
+        assertEquals(43, baseSpecs.size)
         baseSpecs.forEach { spec ->
             val bustRes = spec.helmetBustDrawableRes
             assertNotNull("Approved Ranger ${spec.rangerId} must have helmetBustDrawableRes", bustRes)
@@ -773,7 +773,7 @@ class IdentityAndAssetAuditRobolectricTest {
         }
 
         // Unapproved Rangers must NOT be wired to approved helmet busts
-        listOf("in_space_silver", "mystic_red", "jungle_purple").forEach { unapprovedId ->
+        listOf("in_space_silver", "mystic_red").forEach { unapprovedId ->
             assertEquals(
                 "Unapproved Ranger $unapprovedId must remain excluded from ApprovedRangerArtworkRegistry",
                 null,

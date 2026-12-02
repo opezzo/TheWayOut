@@ -146,6 +146,7 @@ fun rememberCombatImpactState(
     isCrit: Boolean,
     accentColor: Color,
     qualityPreset: VfxQualityPreset = VfxQualityPreset.HIGH,
+    screenShakeEnabled: Boolean = true,
 ): CombatImpactState {
     val density = LocalDensity.current
     val shakeProgress = remember { Animatable(1f) }
@@ -186,7 +187,10 @@ fun rememberCombatImpactState(
         flashAlpha = 0f
     }
 
-    val spec = activeSpec
+    val rawSpec = activeSpec
+    val spec = remember(rawSpec, screenShakeEnabled) {
+        if (rawSpec != null && !screenShakeEnabled) rawSpec.copy(shakeAmplitudeDp = 0f) else rawSpec
+    }
     val p = shakeProgress.value
     val maxPx = if (spec != null) with(density) { spec.shakeAmplitudeDp.dp.toPx() } else 0f
 

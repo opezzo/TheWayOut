@@ -240,6 +240,8 @@ interface GameDataRepository {
         haptics: Boolean,
         reducedFlashes: Boolean,
         notifications: Boolean,
+        fontSizeScale: Float,
+        textFontFamily: String,
     ): Result<Unit>
 
     suspend fun unlockOrUpgradeZord(

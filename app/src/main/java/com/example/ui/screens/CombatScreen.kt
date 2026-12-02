@@ -178,6 +178,7 @@ fun ActiveCombatScreen(
     isAdvancingTowerFloor: Boolean = false,
     towerAdvanceError: String? = null,
     turnDurationSeconds: Int = CombatViewModel.DEFAULT_TURN_TIMER_SECONDS,
+    screenShakeEnabled: Boolean = true,
 ) {
     BackHandler { onExitBattle() }
 
@@ -221,6 +222,7 @@ fun ActiveCombatScreen(
         kind = activeVfx?.kind,
         isCrit = activeVfx?.isCrit == true,
         accentColor = activeVfx?.primaryColor ?: MorphinGold,
+        screenShakeEnabled = screenShakeEnabled,
     )
 
     LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isInfoOrIntelOpen) {

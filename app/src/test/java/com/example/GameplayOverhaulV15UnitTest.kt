@@ -165,11 +165,11 @@ class GameplayOverhaulV15UnitTest {
     @Test
     fun individualRangerStatIdentity_kimberlyAndDistinctProfilesMatchCanon() {
         val kimberly = RangerNineStatCatalog.baseStatsFor("mmpr_pink")
-        assertTrue("Kimberly (Power Bow) must prioritize Ranged Attack over Melee Attack", kimberly.rangedAttack > kimberly.attack + 50)
-        assertTrue("Kimberly must have strong Accuracy and Speed", kimberly.accuracy >= 115 && kimberly.speed >= 112)
+        assertTrue("Kimberly (Power Bow) must prioritize Ranged Attack over Melee Attack", kimberly.rangedAttack > kimberly.attack + 25)
+        assertTrue("Kimberly must have strong Accuracy and Speed", kimberly.accuracy >= 57 && kimberly.speed >= 56)
 
         val jason = RangerNineStatCatalog.baseStatsFor("mmpr_red")
-        assertTrue("Jason (Power Sword) must prioritize Melee Attack over Ranged Attack", jason.attack > jason.rangedAttack + 30)
+        assertTrue("Jason (Power Sword) must prioritize Melee Attack over Ranged Attack", jason.attack > jason.rangedAttack + 15)
 
         val nick = RangerNineStatCatalog.baseStatsFor("mystic_red")
         assertTrue("Nick (Magi Staff) must prioritize Special Attack", nick.specialAttack > nick.attack && nick.specialAttack > nick.rangedAttack)

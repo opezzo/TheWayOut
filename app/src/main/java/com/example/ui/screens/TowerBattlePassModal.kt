@@ -551,7 +551,12 @@ private fun TowerPassRankRow(
                 if (rankDef.shardAmount > 0) TowerPassMiniTag("+${rankDef.shardAmount} Shards", DragonEmerald)
                 if (!rankDef.unlockRangerId.isNullOrBlank()) TowerPassMiniTag("RANGER UNLOCK", MorphinGold)
                 if (!rankDef.unlockZordId.isNullOrBlank()) TowerPassMiniTag("ZORD UNLOCK", MorphinGold)
-                if (!rankDef.suitFormId.isNullOrBlank()) TowerPassMiniTag("ALT SUIT", CyberCyan)
+                if (!rankDef.suitFormId.isNullOrBlank()) {
+                    val sForm = BattlePassCatalog.getSuitForm(rankDef.suitFormId)
+                    if (sForm?.isModeChangeForm == true) {
+                        TowerPassMiniTag("MODE CHANGE", CyberCyan)
+                    }
+                }
             }
 
             Row(
@@ -568,15 +573,6 @@ private fun TowerPassRankRow(
                         ) {
                             Icon(Icons.Filled.CheckCircle, contentDescription = "Claimed", tint = SuccessGreen, modifier = Modifier.size(16.dp))
                             Text("CLAIMED", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = SuccessGreen)
-                        }
-                        if (suitDef != null && suitUnlocked) {
-                            OutlinedButton(
-                                onClick = { onEquipSuit(suitDef.rangerId, suitDef.id) },
-                                enabled = !suitEquipped,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) {
-                                Text(if (suitEquipped) "EQUIPPED" else "EQUIP SUIT", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
                         }
                     }
                     claimable -> {

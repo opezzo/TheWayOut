@@ -48,6 +48,8 @@ fun SettingsModal(
         haptics: Boolean,
         reducedFlashes: Boolean,
         notifications: Boolean,
+        fontSizeScale: Float,
+        textFontFamily: String,
     ) -> Unit,
     onOpenTutorialHelp: () -> Unit,
     onSignOut: () -> Unit,
@@ -65,6 +67,8 @@ fun SettingsModal(
     var haptics by remember { mutableStateOf(profile.settingsHaptics) }
     var reducedFlashes by remember { mutableStateOf(profile.settingsReducedFlashes) }
     var notifications by remember { mutableStateOf(profile.settingsNotifications) }
+    var fontSizeScale by remember { mutableStateOf(profile.settingsFontSizeScale) }
+    var textFontFamily by remember { mutableStateOf(profile.settingsTextFontFamily) }
 
     fun persist() {
         onUpdateSettings(
@@ -77,6 +81,8 @@ fun SettingsModal(
             haptics,
             reducedFlashes,
             notifications,
+            fontSizeScale,
+            textFontFamily,
         )
     }
 
@@ -224,6 +230,52 @@ fun SettingsModal(
                                     checked = screenShake,
                                     onCheckedChange = { screenShake = it; persist() },
                                     colors = SwitchDefaults.colors(checkedThumbColor = ObsidianVoid, checkedTrackColor = MorphinGold),
+                                )
+                            }
+
+                            Divider(color = BorderSteel.copy(alpha = 0.5f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Global Font Size Scale", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                                Text("${(fontSizeScale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = CyberCyan)
+                            }
+                            Slider(
+                                value = fontSizeScale,
+                                onValueChange = { fontSizeScale = it; persist() },
+                                valueRange = 0.85f..1.35f,
+                                colors = SliderDefaults.colors(thumbColor = CyberCyan, activeTrackColor = CyberCyan),
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            Text("Text Font Style", style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = textFontFamily == "arcade",
+                                    onClick = { textFontFamily = "arcade"; persist() },
+                                    label = { Text("Arcade Pixel") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MorphinGold,
+                                        selectedLabelColor = ObsidianVoid,
+                                    ),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                )
+                                FilterChip(
+                                    selected = textFontFamily == "clean",
+                                    onClick = { textFontFamily = "clean"; persist() },
+                                    label = { Text("Clean Sans") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CyberCyan,
+                                        selectedLabelColor = ObsidianVoid,
+                                    ),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                                 )
                             }
                         }

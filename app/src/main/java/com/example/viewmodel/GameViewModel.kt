@@ -160,6 +160,8 @@ class GameViewModel(
         haptics: Boolean,
         reducedFlashes: Boolean,
         notifications: Boolean,
+        fontSizeScale: Float,
+        textFontFamily: String,
     ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
@@ -174,6 +176,8 @@ class GameViewModel(
                 haptics = haptics,
                 reducedFlashes = reducedFlashes,
                 notifications = notifications,
+                fontSizeScale = fontSizeScale,
+                textFontFamily = textFontFamily,
             ).onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update settings" }
         }
     }

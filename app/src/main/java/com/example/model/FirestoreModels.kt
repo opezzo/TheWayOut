@@ -128,6 +128,8 @@ data class PlayerProfile(
     val settingsHaptics: Boolean = true,
     val settingsReducedFlashes: Boolean = false,
     val settingsNotifications: Boolean = true,
+    val settingsFontSizeScale: Float = 1.0f,
+    val settingsTextFontFamily: String = "arcade",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

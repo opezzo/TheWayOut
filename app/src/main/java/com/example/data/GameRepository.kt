@@ -5984,6 +5984,8 @@ class GameRepository(
         haptics: Boolean,
         reducedFlashes: Boolean,
         notifications: Boolean,
+        fontSizeScale: Float,
+        textFontFamily: String,
     ): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val userRef = db.collection("users").document(uid)
@@ -5999,6 +6001,8 @@ class GameRepository(
                     "settingsHaptics" to haptics,
                     "settingsReducedFlashes" to reducedFlashes,
                     "settingsNotifications" to notifications,
+                    "settingsFontSizeScale" to fontSizeScale,
+                    "settingsTextFontFamily" to textFontFamily,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
             ).await()
