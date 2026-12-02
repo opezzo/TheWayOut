@@ -1294,279 +1294,168 @@ private fun TerraVentureVisualEffectsSection(
             .testTag("terra_venture_vfx_section"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // 1. Live HD Pixel-Art VFX Preview Stage + Equipped Status Header
+        // 1. Compact VFX Bay Header & Explanation Card
         Surface(
             color = SteelSurface,
-            border = BorderStroke(1.2.dp, previewVfx.accentColor),
-            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, ArcadeNeonCyan.copy(alpha = 0.7f)),
+            shape = RoundedCornerShape(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("vfx_preview_stage_card"),
         ) {
-            Column(
-                modifier = Modifier.padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "TERRA VENTURE VISUAL EFFECTS BAY",
-                            fontFamily = PixelifySansFamily,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = ArcadeNeonCyan,
-                        )
-                        Text(
-                            text = "Previewing: ${previewVfx.name} • Target: ${if (selectedRangerId == null) "All Rangers (Global)" else previewRanger.name}",
-                            fontSize = 9.sp,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    ArcadePixelBadge(
-                        text = "$unlockedCount/${allVfx.size} UNLOCKED",
-                        accent = ArcadeNeonGold,
-                        fontSize = 8.sp,
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "VISUAL EFFECTS (VFX) BAY",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = ArcadeNeonCyan,
+                    )
+                    Text(
+                        text = "Customize signature combat aura sparks & particle animations per Ranger or globally.",
+                        fontSize = 8.5.sp,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                ArcadePixelBadge(
+                    text = "$unlockedCount/${allVfx.size} UNLOCKED",
+                    accent = ArcadeNeonGold,
+                    fontSize = 8.sp,
+                )
+            }
+        }
 
-                // Animated 90s Arcade HD Pixel-Art Preview Canvas
+        // Target Ranger Selector Strip (Global + Unlocked Rangers)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val isGlobalSelected = selectedRangerId == null
+            Surface(
+                onClick = { selectedRangerId = null },
+                color = if (isGlobalSelected) ArcadeNeonCyan.copy(alpha = 0.22f) else CommandDeck,
+                border = BorderStroke(1.dp, if (isGlobalSelected) ArcadeNeonCyan else BorderSteel),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .heightIn(min = 36.dp)
+                    .testTag("vfx_target_ranger_global"),
+            ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(106.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF0A1020),
-                                    previewVfx.accentColor.copy(alpha = 0.16f),
-                                    ObsidianVoid,
-                                ),
-                            ),
-                        ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val center = Offset(size.width * 0.5f, size.height * 0.54f)
-                        val px = 3.5f
-                        val ringRadius = 22f + animPhase * 30f
-                        val fade = (1f - animPhase * 0.65f).coerceIn(0.2f, 1f)
-
-                        // Outer localized pixel aura ring (proportional to Ranger sprite)
-                        drawCircle(
-                            color = previewVfx.accentColor.copy(alpha = 0.24f * fade),
-                            radius = ringRadius * 1.15f,
-                            center = center,
-                        )
-                        drawCircle(
-                            color = previewVfx.accentColor.copy(alpha = 0.85f * fade),
-                            radius = ringRadius,
-                            center = center,
-                            style = Stroke(width = px),
-                        )
-                        drawCircle(
-                            color = previewVfx.secondaryColor.copy(alpha = 0.90f * fade),
-                            radius = ringRadius * 0.68f,
-                            center = center,
-                            style = Stroke(width = px * 0.75f),
-                        )
-
-                        // 8 deterministic pixel-snapped energy sparks orbiting the Ranger
-                        for (i in 0 until 8) {
-                            val angle = (i * (PI / 4.0)) + (animPhase * PI * 1.5)
-                            val dist = 26f + ((i % 2) * 10f) + sin(animPhase * PI).toFloat() * 10f
-                            val sx = center.x + kotlin.math.cos(angle).toFloat() * dist
-                            val sy = center.y + sin(angle).toFloat() * dist * 0.68f
-                            val sparkColor = if (i % 2 == 0) previewVfx.accentColor else previewVfx.secondaryColor
-                            drawRect(
-                                color = Color(0xFF05070C),
-                                topLeft = Offset(sx - px, sy - px),
-                                size = androidx.compose.ui.geometry.Size(px * 2.4f, px * 2.4f),
-                            )
-                            drawRect(
-                                color = sparkColor,
-                                topLeft = Offset(sx - px * 0.6f, sy - px * 0.6f),
-                                size = androidx.compose.ui.geometry.Size(px * 1.5f, px * 1.5f),
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RangerPortraitThumbnail(
-                            rangerId = previewRanger.id,
-                            rangerName = previewRanger.name,
-                            accentColor = previewRanger.color,
-                            fallbackDef = previewRanger,
-                            size = 64.dp,
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = previewVfx.name,
-                                fontFamily = PixelifySansFamily,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = previewVfx.accentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = previewVfx.subtitle,
-                                fontSize = 9.sp,
-                                color = TextPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "Source: ${previewVfx.unlockSourceCategory} • ${if (previewVfx.isUniversalRangerVfx) "Compatible: All Rangers" else "Compatible: ${previewVfx.compatibleRangerIds.size} Rangers"}",
-                                fontSize = 8.2.sp,
-                                color = ArcadeNeonGold,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+                    Text(
+                        text = "ALL RANGERS (GLOBAL)",
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isGlobalSelected) ArcadeNeonCyan else TextSecondary,
+                    )
                 }
+            }
 
-                // Target Ranger Selector Strip (Global + Unlocked Rangers)
-                Row(
+            unlockedRangerDefs.forEach { ranger ->
+                val isSelected = selectedRangerId == ranger.id
+                val hasCustomVfx = !profile.equippedRangerVfx[ranger.id].isNullOrBlank()
+                Surface(
+                    onClick = { selectedRangerId = ranger.id },
+                    color = if (isSelected) ranger.color.copy(alpha = 0.24f) else CommandDeck,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.4.dp else 1.dp,
+                        color = when {
+                            isSelected -> ArcadeNeonGold
+                            hasCustomVfx -> ArcadeNeonEmerald
+                            else -> BorderSteel
+                        },
+                    ),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .heightIn(min = 36.dp)
+                        .testTag("vfx_target_ranger_${ranger.id}"),
                 ) {
-                    val isGlobalSelected = selectedRangerId == null
-                    Surface(
-                        onClick = { selectedRangerId = null },
-                        color = if (isGlobalSelected) ArcadeNeonCyan.copy(alpha = 0.22f) else CommandDeck,
-                        border = BorderStroke(1.dp, if (isGlobalSelected) ArcadeNeonCyan else BorderSteel),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .testTag("vfx_target_ranger_global"),
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "ALL RANGERS (GLOBAL)",
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isGlobalSelected) ArcadeNeonCyan else TextSecondary,
+                        Text(
+                            text = ranger.name,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) TextPrimary else TextSecondary,
+                            maxLines = 1,
+                        )
+                        if (hasCustomVfx) {
+                            Icon(
+                                imageVector = Icons.Filled.Stars,
+                                contentDescription = "Custom VFX Equipped",
+                                tint = ArcadeNeonEmerald,
+                                modifier = Modifier.size(11.dp),
                             )
-                        }
-                    }
-
-                    unlockedRangerDefs.forEach { ranger ->
-                        val isSelected = selectedRangerId == ranger.id
-                        val hasCustomVfx = !profile.equippedRangerVfx[ranger.id].isNullOrBlank()
-                        Surface(
-                            onClick = { selectedRangerId = ranger.id },
-                            color = if (isSelected) ranger.color.copy(alpha = 0.24f) else CommandDeck,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.4.dp else 1.dp,
-                                color = when {
-                                    isSelected -> ArcadeNeonGold
-                                    hasCustomVfx -> ArcadeNeonEmerald
-                                    else -> BorderSteel
-                                },
-                            ),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .testTag("vfx_target_ranger_${ranger.id}"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Text(
-                                    text = ranger.name,
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) TextPrimary else TextSecondary,
-                                    maxLines = 1,
-                                )
-                                if (hasCustomVfx) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Stars,
-                                        contentDescription = "Custom VFX Equipped",
-                                        tint = ArcadeNeonEmerald,
-                                        modifier = Modifier.size(11.dp),
-                                    )
-                                }
-                            }
                         }
                     }
                 }
+            }
+        }
 
-                // Filter Strip + Unequip/Reset Button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+        // Filter Strip + Unequip/Reset Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf("ALL", "UNLOCKED", "LOCKED", "COMPATIBLE").forEach { mode ->
+                    val active = filterMode == mode
+                    Surface(
+                        onClick = { filterMode = mode },
+                        color = if (active) ArcadeNeonGold.copy(alpha = 0.22f) else CommandDeck,
+                        border = BorderStroke(1.dp, if (active) ArcadeNeonGold else BorderSteel),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("vfx_filter_${mode.lowercase()}"),
+                    ) {
+                        Text(
+                            text = mode,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (active) ArcadeNeonGold else TextSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            if (activeEffectiveVfxId != com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID) {
+                Surface(
+                    onClick = {
+                        onEquipRangerVfx(
+                            selectedRangerId,
+                            com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID,
+                        )
+                    },
+                    color = Color(0xFF3B1219),
+                    border = BorderStroke(1.dp, Color(0xFFF43F5E)),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.testTag("vfx_reset_default_button"),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf("ALL", "UNLOCKED", "LOCKED", "COMPATIBLE").forEach { mode ->
-                            val active = filterMode == mode
-                            Surface(
-                                onClick = { filterMode = mode },
-                                color = if (active) ArcadeNeonGold.copy(alpha = 0.22f) else CommandDeck,
-                                border = BorderStroke(1.dp, if (active) ArcadeNeonGold else BorderSteel),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.testTag("vfx_filter_${mode.lowercase()}"),
-                            ) {
-                                Text(
-                                    text = mode,
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (active) ArcadeNeonGold else TextSecondary,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    if (activeEffectiveVfxId != com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID) {
-                        Surface(
-                            onClick = {
-                                onEquipRangerVfx(
-                                    selectedRangerId,
-                                    com.example.model.ProfileCatalog.DEFAULT_ABILITY_VFX_ID,
-                                )
-                            },
-                            color = Color(0xFF3B1219),
-                            border = BorderStroke(1.dp, Color(0xFFF43F5E)),
-                            shape = RoundedCornerShape(6.dp),
-                            modifier = Modifier.testTag("vfx_reset_default_button"),
-                        ) {
-                            Text(
-                                text = "REMOVE / RESET VFX",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFDA4AF),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    }
+                    Text(
+                        text = "REMOVE / RESET VFX",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFFDA4AF),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
                 }
             }
         }

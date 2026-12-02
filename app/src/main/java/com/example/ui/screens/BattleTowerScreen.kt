@@ -617,8 +617,35 @@ private fun TowerSinglePageBladeContent(
         }
         }
 
-        // 5. Primary Tower Launch CTA (Pinned at bottom of blade so it is never clipped)
+        // 5. Tower Reward Track & Launch Actions (Pinned at bottom of blade)
         val isTowerUnlocked = BattleTowerCatalog.isTowerUnlocked(tower, profile)
+        OutlinedButton(
+            onClick = onOpenMilestones,
+            border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.85f)),
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .testTag("tower_view_reward_track_button_${tower.key}"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.EmojiEvents,
+                contentDescription = "View Reward Track",
+                tint = MorphinGold,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "VIEW REWARD TRACK & MILESTONES ($claimedMilestoneCount/${milestones.size})",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MorphinGold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
         Button(
             onClick = { if (isTowerUnlocked) onLaunchTower() },
             enabled = isTowerUnlocked,
@@ -671,7 +698,7 @@ private fun TowerMilestonesDialog(
         titleContentColor = tower.accentColor,
         title = {
             Text(
-                text = "${tower.title.uppercase()} MILESTONES",
+                text = "${tower.title.uppercase()} REWARD TRACK & MILESTONES",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
                 color = tower.accentColor,
@@ -680,7 +707,11 @@ private fun TowerMilestonesDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.testTag("tower_milestones_dialog_${tower.key}"),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState())
+                    .testTag("tower_milestones_dialog_${tower.key}"),
             ) {
                 if (milestones.isEmpty()) {
                     Text(
