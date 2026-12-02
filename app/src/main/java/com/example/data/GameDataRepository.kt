@@ -219,6 +219,16 @@ interface GameDataRepository {
         rewardId: String,
     ): Result<String>
 
+    suspend fun completeTutorial(
+        profile: PlayerProfile,
+        tutorialId: String,
+    ): Result<Unit>
+
+    suspend fun markTutorialSectionVisited(
+        profile: PlayerProfile,
+        sectionId: String,
+    ): Result<Unit>
+
     suspend fun unlockOrUpgradeZord(
         profile: PlayerProfile,
         owned: OwnedZord,

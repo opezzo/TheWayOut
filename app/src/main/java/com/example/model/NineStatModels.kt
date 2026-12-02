@@ -57,7 +57,7 @@ data class CombatStats(
             val offenseWeighted = (peakOffense * 0.65f + (attack + rangedAttack + specialAttack) / 3f * 0.35f) * 1.35f
             val defenseWeighted = ((defense + rangedDefense + specialDefense) / 3f) * 1.15f
             val utilityWeighted = (speed * 0.45f) + (accuracy * 0.40f)
-            return (hp * 0.20f + offenseWeighted + defenseWeighted + utilityWeighted).roundToInt().coerceAtLeast(1)
+            return ((hp * 0.20f + offenseWeighted + defenseWeighted + utilityWeighted) * 0.82f).roundToInt().coerceAtLeast(1)
         }
 }
 

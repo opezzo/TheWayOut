@@ -5927,6 +5927,52 @@ class GameRepository(
         }
     }
 
+    override suspend fun completeTutorial(
+        profile: PlayerProfile,
+        tutorialId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val updated = (profile.completedTutorialIds + tutorialId).distinct()
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "completedTutorialIds" to updated,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun markTutorialSectionVisited(
+        profile: PlayerProfile,
+        sectionId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val updated = (profile.visitedTutorialSections + sectionId).distinct()
+        val userRef = db.collection("users").document(uid)
+        return try {
+            userRef.update(
+                mapOf(
+                    "visitedTutorialSections" to updated,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun selectMasterFocusNode(
         profile: PlayerProfile,
         masterId: String,

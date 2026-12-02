@@ -1161,6 +1161,17 @@ private fun RangerSagaShell(
         com.example.ui.components.GlobalRewardNotificationOverlay(
             event = activeRewardToast,
         )
+
+        val activeTutorial by viewModel.activeTutorial.collectAsStateWithLifecycle()
+        activeTutorial?.let { tutorial ->
+            com.example.ui.components.Alpha5TutorialOverlay(
+                tutorial = tutorial,
+                onDismiss = viewModel::dismissTutorial,
+                onComplete = { tutId ->
+                    viewModel.completeTutorial(tutId)
+                },
+            )
+        }
     }
 }
 

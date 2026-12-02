@@ -38,6 +38,9 @@ import com.example.model.StoryDifficulty
 import com.example.model.TacticalGridEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordMasteryCatalog
+import com.example.model.TutorialMessageDef
+import com.example.model.TutorialSectionId
+import com.example.model.Alpha5TutorialCatalog
 import com.example.ui.state.ActivityDomain
 import com.example.ui.state.BattlePassUiTempState
 import com.example.ui.state.ColorCrystalTrialsUiTempState
@@ -112,6 +115,40 @@ class GameViewModel(
 
     private val _lastExpeditionReport = MutableStateFlow<ExpeditionCompletionReport?>(null)
     val lastExpeditionReport: StateFlow<ExpeditionCompletionReport?> = _lastExpeditionReport.asStateFlow()
+
+    private val _activeTutorial = MutableStateFlow<TutorialMessageDef?>(null)
+    val activeTutorial: StateFlow<TutorialMessageDef?> = _activeTutorial.asStateFlow()
+
+    fun showTutorial(tutorial: TutorialMessageDef) {
+        _activeTutorial.value = tutorial
+    }
+
+    fun dismissTutorial() {
+        _activeTutorial.value = null
+    }
+
+    fun completeTutorial(tutorialId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.completeTutorial(data.profile, tutorialId)
+        }
+    }
+
+    fun checkAndTriggerTutorialForSection(sectionId: TutorialSectionId) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val tutorial = Alpha5TutorialCatalog.tutorialForSection(sectionId) ?: return
+        val profile = data.profile
+        val unlocked = profile.level >= tutorial.requiredCommandRank
+        val alreadyCompleted = tutorial.id in profile.completedTutorialIds
+        val alreadyVisited = sectionId.id in profile.visitedTutorialSections
+
+        if (unlocked && !alreadyCompleted && !alreadyVisited) {
+            viewModelScope.launch {
+                repository.markTutorialSectionVisited(profile, sectionId.id)
+            }
+            _activeTutorial.value = tutorial
+        }
+    }
 
     private val tabSessionStore = TabSessionStateStore()
     private val _tabSessionState = MutableStateFlow(tabSessionStore.snapshot)

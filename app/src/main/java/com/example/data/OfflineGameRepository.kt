@@ -228,6 +228,8 @@ private data class OfflineProfileDto(
     val gridDungeonSolvedPuzzles: List<String> = emptyList(),
     val gridDungeonWeeklyItems: List<String> = emptyList(),
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
+    val completedTutorialIds: List<String> = emptyList(),
+    val visitedTutorialSections: List<String> = emptyList(),
 )
 
 @Serializable
@@ -1949,6 +1951,22 @@ class OfflineGameRepository(
                 colorGems = nextGems,
             ),
         ) to "Completed ${challenge.title} (${challenge.cadence.badgeLabel})! +${challenge.xpAward} Master XP • +${challenge.rewardCoins} Coins"
+    }
+
+    override suspend fun completeTutorial(
+        profile: PlayerProfile,
+        tutorialId: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val updated = (snap.profile.completedTutorialIds + tutorialId).distinct()
+        snap.copy(profile = snap.profile.copy(completedTutorialIds = updated)) to Unit
+    }
+
+    override suspend fun markTutorialSectionVisited(
+        profile: PlayerProfile,
+        sectionId: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val updated = (snap.profile.visitedTutorialSections + sectionId).distinct()
+        snap.copy(profile = snap.profile.copy(visitedTutorialSections = updated)) to Unit
     }
 
     override suspend fun selectMasterFocusNode(
@@ -3833,6 +3851,8 @@ class OfflineGameRepository(
         gridDungeonSolvedPuzzles = gridDungeonSolvedPuzzles,
         gridDungeonWeeklyItems = gridDungeonWeeklyItems,
         gridDungeonWeeklyClearedRooms = gridDungeonWeeklyClearedRooms,
+        completedTutorialIds = completedTutorialIds,
+        visitedTutorialSections = visitedTutorialSections,
     )
 
     private fun OfflineRangerDto.toDomain(): OwnedRanger = OwnedRanger(

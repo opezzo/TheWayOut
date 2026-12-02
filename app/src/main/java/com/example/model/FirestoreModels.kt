@@ -117,6 +117,8 @@ data class PlayerProfile(
     val gridDungeonSolvedPuzzles: List<String> = emptyList(),
     val gridDungeonWeeklyItems: List<String> = emptyList(),
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
+    val completedTutorialIds: List<String> = emptyList(),
+    val visitedTutorialSections: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
