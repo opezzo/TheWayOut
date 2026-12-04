@@ -180,7 +180,7 @@ object HdPixelVfxCanvasRenderer {
 
         beginBackgroundPixelVfxFrame(stageW, stageH, instances)
 
-        val baseUnitRatio = (metrics.baseUnitSpanPx / 136f).coerceIn(0.68f, 1.85f)
+        val baseUnitRatio = (metrics.baseUnitSpanPx / 116f).coerceIn(0.84f, 2.15f)
         instances.forEach { inst ->
             val p = inst.progress
             val fade = recoveryFade(p)
@@ -409,7 +409,7 @@ object HdPixelVfxCanvasRenderer {
 
         beginForegroundPixelVfxFrame(stageW, stageH, instances)
 
-        val baseUnitRatio = (metrics.baseUnitSpanPx / 136f).coerceIn(0.68f, 1.85f)
+        val baseUnitRatio = (metrics.baseUnitSpanPx / 116f).coerceIn(0.84f, 2.15f)
 
         instances.forEach { inst ->
             // Skip pure floor-only entries already drawn in background pass

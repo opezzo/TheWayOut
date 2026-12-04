@@ -93,7 +93,9 @@ object BattlefieldCameraAndProjection {
         // Restrained fighting-game camera punch during Ultimates, Combos, and Zord Finishers
         val vfx = state.activeVfx
         val heavyCinematic = vfx != null && when (vfx.kind) {
-            VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.BOSS_PHASE_SHIFT -> true
+            VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.BOSS_PHASE_SHIFT,
+            VfxKind.MODE_CHANGE, VfxKind.GRID_POWER, VfxKind.SPECIAL,
+            -> true
             else -> false
         }
         val impactPulse = if (heavyCinematic) {
@@ -101,8 +103,13 @@ object BattlefieldCameraAndProjection {
         } else {
             0f
         }
-        val cameraZoom = 1.0f + impactPulse * 0.038f
-        val horizonYFraction = (baseHorizon - impactPulse * 0.012f).coerceIn(0.45f, 0.62f)
+        val zoomBoost = when (vfx?.kind) {
+            VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER -> 0.044f
+            VfxKind.MODE_CHANGE, VfxKind.BOSS_PHASE_SHIFT -> 0.032f
+            else -> 0.020f
+        }
+        val cameraZoom = 1.0f + impactPulse * zoomBoost
+        val horizonYFraction = (baseHorizon - impactPulse * 0.010f).coerceIn(0.45f, 0.62f)
         val vanishingXFrac = (0.50f + turnLean + ambientSway).coerceIn(0.45f, 0.55f)
 
         val horizonPx = safeH * horizonYFraction
@@ -128,18 +135,19 @@ object BattlefieldCameraAndProjection {
 
     /**
      * Computes responsive base sprite scale for standard Ranger/Enemy battles on the straight-on plane.
+     * Sized heroically for a stage-centric viewport while preserving crisp 6v6 silhouette separation.
      */
     fun computeBaseSpriteScale(
         stageWidthPx: Float,
         stageHeightPx: Float,
         isCrowdedGrid: Boolean,
     ): Float {
-        val gridFitScale = min(stageWidthPx / 352f, stageHeightPx / 264f)
-            .coerceIn(1.18f, 2.58f)
+        val gridFitScale = min(stageWidthPx / 326f, stageHeightPx / 246f)
+            .coerceIn(1.26f, 2.74f)
         return if (isCrowdedGrid) {
             gridFitScale
         } else {
-            (gridFitScale * 1.15f).coerceAtMost((stageHeightPx / 232f).coerceAtLeast(1.38f))
+            (gridFitScale * 1.14f).coerceAtMost((stageHeightPx / 218f).coerceAtLeast(1.46f))
         }
     }
 
@@ -151,10 +159,10 @@ object BattlefieldCameraAndProjection {
         stageHeightPx: Float,
         isMultiZordGrid: Boolean,
     ): Float {
-        val baseColossal = min(stageWidthPx / 254f, stageHeightPx / 204f)
-            .coerceIn(1.62f, 3.18f)
+        val baseColossal = min(stageWidthPx / 238f, stageHeightPx / 192f)
+            .coerceIn(1.72f, 3.34f)
         return if (isMultiZordGrid) {
-            (baseColossal * 0.78f).coerceIn(1.26f, 2.46f)
+            (baseColossal * 0.80f).coerceIn(1.34f, 2.60f)
         } else {
             baseColossal
         }
@@ -163,13 +171,13 @@ object BattlefieldCameraAndProjection {
     /**
      * Maps a 3x2 tactical grid slot onto the shallow straight-on fighting plane.
      * Preserves all 6 distinct tactical slots per side (Front 0,1,2 / Back 3,4,5 across 3 lanes):
-     * - Lane 0 = back fighting depth sub-plane (yFrac 0.625, 0.92x scale)
-     * - Lane 1 = center fighting line (yFrac 0.725, 1.00x scale)
-     * - Lane 2 = front fighting depth sub-plane (yFrac 0.825, 1.07x scale)
+     * - Lane 0 = back fighting depth sub-plane (0.92x scale)
+     * - Lane 1 = center fighting line (1.00x scale)
+     * - Lane 2 = front fighting depth sub-plane (1.07x scale)
      *
-     * Horizontal stagger keeps every front/back and adjacent-lane silhouette clearly readable
-     * in straight-on fighting-game perspective without collapsing into a flat single line or
-     * stretching into an elevated top-down grid.
+     * Balanced horizontal staggering opens a clean central clash channel for bold weapon arcs,
+     * projectiles, and casting circles while keeping every front/back and adjacent-lane silhouette
+     * distinct on both Standard Battles and Grid Dungeons.
      */
     fun projectTacticalSlot(
         slot: Int,
@@ -195,29 +203,29 @@ object BattlefieldCameraAndProjection {
         // Anchor each lane cleanly on the shallow straight-on floor deck below the horizon seam
         val floorSpan = (camera.groundBottomY - camera.horizonYPx).coerceAtLeast(camera.stageHeightPx * 0.28f)
         val laneFloorFrac = when (lane) {
-            0 -> 0.16f
-            1 -> 0.40f
-            else -> 0.65f
+            0 -> 0.14f
+            1 -> 0.41f
+            else -> 0.68f
         }
         val anchorY = (camera.horizonYPx + floorSpan * laneFloorFrac)
             .coerceIn(camera.horizonYPx + camera.stageHeightPx * 0.045f, camera.stageHeightPx * 0.855f)
 
-        // Straight-on horizontal formation: distinct Front vs Back columns with gentle depth-plane stagger
+        // Straight-on horizontal formation: open center clash channel with clear Front vs Back depth separation
         val baseOffsetFromCenter = if (isFront) {
             when (lane) {
-                0 -> 0.165f
-                1 -> 0.145f
-                else -> 0.130f
+                0 -> 0.175f
+                1 -> 0.155f
+                else -> 0.140f
             }
         } else {
             when (lane) {
-                0 -> 0.345f
-                1 -> 0.365f
-                else -> 0.385f
+                0 -> 0.358f
+                1 -> 0.378f
+                else -> 0.398f
             }
         }
         val signedSide = if (isAllySide) -1f else 1f
-        val xFrac = (0.50f + signedSide * baseOffsetFromCenter).coerceIn(0.105f, 0.895f)
+        val xFrac = (0.50f + signedSide * baseOffsetFromCenter).coerceIn(0.098f, 0.902f)
 
         val anchor = Offset(camera.stageWidthPx * xFrac, anchorY)
         val footY = (anchor.y + 32f * baseSpriteScale * perspectiveScale)

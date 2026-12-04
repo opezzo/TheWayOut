@@ -236,10 +236,11 @@ fun CombatStageCanvas(
     LaunchedEffect(combatHdPackages.isNotEmpty(), isHitStopped, speedMult) {
         if (combatHdPackages.isEmpty() || isHitStopped) return@LaunchedEffect
         var lastFrameMs = 0L
+        val rate = CombatPacing.speedRate(speedMult)
         while (true) {
             withFrameMillis { nowMs ->
                 if (lastFrameMs != 0L) {
-                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L) * speedMult
+                    val deltaMs = ((nowMs - lastFrameMs).coerceIn(0L, 64L) * rate).roundToInt().toLong()
                     hdStageClockMs += deltaMs
                 }
                 lastFrameMs = nowMs
@@ -256,13 +257,13 @@ fun CombatStageCanvas(
         label = "reticleRotation",
     )
 
-    // Immediate Special Boss Archetype Phase Transition Alert Banner (auto-hides after 2.6s)
+    // Immediate Special Boss Archetype Phase Transition Alert Banner (auto-hides proportionally to speed)
     var visibleBossPhaseAlert by remember { mutableStateOf<BossPhaseAlertState?>(null) }
     LaunchedEffect(state.bossPhaseAlert?.id) {
         val alert = state.bossPhaseAlert
         visibleBossPhaseAlert = alert
         if (alert != null) {
-            delay(2600L / speedMult)
+            delay(CombatPacing.scaleDurationMs(2600L, speedMult, minMs = 700L))
             if (visibleBossPhaseAlert?.id == alert.id) {
                 visibleBossPhaseAlert = null
             }
@@ -275,13 +276,7 @@ fun CombatStageCanvas(
         vfxManager.dispatch(CombatVfxEventBridge.toPrimaryCombatEvent(vfx, state))
         vfxDispatchPulse++
         vfxProgress.snapTo(0f)
-        val baseDuration = when (vfx.kind) {
-            VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
-            VfxKind.ZORD_BEAM, VfxKind.ZORD_PHYSICAL, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.BOSS_PHASE_SHIFT -> 1080
-            VfxKind.ENEMY_ABILITY -> 840
-            else -> 760
-        }
-        val duration = (baseDuration / speedMult).coerceAtLeast(180)
+        val duration = CombatPacing.scaledVfxDurationMs(vfx.kind, speedMult).toInt()
         vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = duration, easing = LinearEasing))
         vfxManager.syncExternalProgress(vfx.id, 1f)
     }
@@ -307,10 +302,11 @@ fun CombatStageCanvas(
     LaunchedEffect(vfxDispatchPulse, isHitStopped, speedMult) {
         if (isHitStopped || vfxManager.activeInstances().isEmpty()) return@LaunchedEffect
         var lastFrameMs = 0L
+        val rate = CombatPacing.speedRate(speedMult) * 0.84f
         while (vfxManager.activeInstances().isNotEmpty()) {
             withFrameMillis { nowMs ->
                 if (lastFrameMs != 0L) {
-                    val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 64L) * speedMult
+                    val deltaMs = ((nowMs - lastFrameMs).coerceIn(0L, 64L) * rate).roundToInt().toLong()
                     vfxManager.advanceTime(deltaMs)
                 }
                 lastFrameMs = nowMs
@@ -324,14 +320,8 @@ fun CombatStageCanvas(
         if (isHitStopped) {
             vfxProgress.stop()
         } else if (vfxProgress.value < 0.99f) {
-            val baseDuration = when (vfx.kind) {
-                VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.ULTIMATE -> 1360
-                VfxKind.ZORD_BEAM, VfxKind.ZORD_PHYSICAL, VfxKind.SPECIAL, VfxKind.GRID_POWER, VfxKind.WEAPON_ABILITY, VfxKind.BOSS_PHASE_SHIFT -> 1080
-                VfxKind.ENEMY_ABILITY -> 840
-                else -> 760
-            }
-            val totalDuration = (baseDuration / speedMult).coerceAtLeast(180)
-            val remainingMs = ((1f - vfxProgress.value) * totalDuration).roundToInt().coerceAtLeast(100)
+            val totalDuration = CombatPacing.scaledVfxDurationMs(vfx.kind, speedMult).toInt()
+            val remainingMs = ((1f - vfxProgress.value) * totalDuration).roundToInt().coerceAtLeast(110)
             vfxProgress.animateTo(1f, animationSpec = tween(durationMillis = remainingMs, easing = LinearEasing))
         }
     }
@@ -584,24 +574,32 @@ fun CombatStageCanvas(
             }
 
             // Compute live animated sprite positions (heavy colossal windup/stride/braking for Zords & Megazords)
+            val hitStartP = if (vfx != null && CombatPacing.isRangedOrSpellKind(vfx.kind)) 0.36f else 0.25f
+            val hitEndP = 0.80f
             val liveAllyPositions = state.allies.mapIndexed { idx, unit ->
                 val base = allyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive
                 val heavyScale = if (unit.isMegazord) 0.72f else if (unit.isZord) 0.86f else 1.0f
                 val stepForward = if (isActing && state.isPlayerTurn) w * 0.045f * activeAllyStepFraction * heavyScale else 0f
-                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.82f
+                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.84f
+                val isRangedCast = vfx != null && CombatPacing.isRangedOrSpellKind(vfx.kind)
                 val lunge = if (isAttacking) {
-                    val windupEnd = if (unit.isMegazord) 0.20f else 0.12f
+                    val windupEnd = if (unit.isMegazord) 0.22f else if (isRangedCast) 0.24f else 0.14f
+                    val maxLungeFrac = when {
+                        isRangedCast -> 0.09f
+                        unit.isMegazord -> 0.18f
+                        else -> 0.24f
+                    }
                     if (p < windupEnd) {
-                        -(p / windupEnd) * (w * if (unit.isZord) 0.042f else 0.03f)
+                        -(p / windupEnd) * (w * if (unit.isZord) 0.042f else 0.032f)
                     } else {
-                        val dashP = ((p - windupEnd) / (0.82f - windupEnd)).coerceIn(0f, 1f)
+                        val dashP = ((p - windupEnd) / (0.84f - windupEnd)).coerceIn(0f, 1f)
                         val curve = sin(dashP * PI).toFloat()
                         val heavyEase = if (unit.isMegazord) curve * curve else curve
-                        heavyEase * (w * if (unit.isMegazord) 0.18f else 0.24f)
+                        heavyEase * (w * maxLungeFrac)
                     }
                 } else 0f
-                val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.72f)
+                val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in hitStartP..hitEndP)
                 val recoil = if (isHit) -w * (if (unit.isBracing) 0.012f else 0.025f) else 0f
                 val heavyDrop = if (unit.isZord && unit.isBracing) h * 0.016f else 0f
                 Offset(base.x + stepForward + lunge + recoil, base.y + heavyDrop)
@@ -611,17 +609,23 @@ fun CombatStageCanvas(
                 val base = enemyBasePositions[idx]
                 val isActing = unit.id == actingUnitId && unit.isAlive && !state.isPlayerTurn
                 val stepForward = if (isActing) -w * (if (unit.isGiant) 0.028f else 0.038f) else 0f
-                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.80f
+                val isAttacking = vfx != null && vfx.attackerId == unit.id && p < 0.82f
+                val isRangedCast = vfx != null && CombatPacing.isRangedOrSpellKind(vfx.kind)
                 val lunge = if (isAttacking) {
-                    val windupEnd = if (unit.isGiant) 0.18f else 0.12f
+                    val windupEnd = if (unit.isGiant) 0.20f else if (isRangedCast) 0.22f else 0.14f
+                    val maxLungeFrac = when {
+                        isRangedCast -> 0.09f
+                        unit.isGiant -> 0.18f
+                        else -> 0.22f
+                    }
                     if (p < windupEnd) {
                         (p / windupEnd) * (w * 0.035f)
                     } else {
-                        val dashP = ((p - windupEnd) / (0.80f - windupEnd)).coerceIn(0f, 1f)
-                        -sin(dashP * PI).toFloat() * (w * if (unit.isGiant) 0.18f else 0.22f)
+                        val dashP = ((p - windupEnd) / (0.82f - windupEnd)).coerceIn(0f, 1f)
+                        -sin(dashP * PI).toFloat() * (w * maxLungeFrac)
                     }
                 } else 0f
-                val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in 0.22f..0.72f)
+                val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in hitStartP..hitEndP)
                 val recoil = if (isHit) w * (if (unit.isStaggered) 0.042f else 0.028f) else 0f
                 val staggerJitter = if (unit.isStaggered) sin(idlePulse * PI * 4f).toFloat() * 4f else 0f
                 Offset(base.x + stepForward + lunge + recoil + staggerJitter, base.y)
@@ -740,7 +744,7 @@ fun CombatStageCanvas(
             }.coerceIn(14f, h * 0.18f)
             val sideHudClearancePx = with(density) { 10.dp.toPx() }.coerceIn(8f, w * 0.08f)
             val vfxStageMetrics = VfxStageMetrics(
-                baseUnitSpanPx = (94f * baseSpriteScale).coerceIn(72f, h * 0.52f),
+                baseUnitSpanPx = (106f * baseSpriteScale).coerceIn(84f, h * 0.56f),
                 resolveUnitScale = resolveUnitScaleRatio,
                 safeTopPx = topHudClearancePx,
                 safeBottomPx = bottomHudClearancePx,
@@ -1594,9 +1598,10 @@ fun CombatStageCanvas(
             )
         }
 
-        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers positioned high above struck units
-        if (vfx != null && p in 0.18f..0.95f) {
-            val liftPx = ((p - 0.18f) / 0.77f * -48f).roundToInt()
+        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers synchronized with actual impact arrival
+        val damagePopupStartP = if (vfx != null && CombatPacing.isRangedOrSpellKind(vfx.kind)) 0.34f else 0.22f
+        if (vfx != null && p in damagePopupStartP..0.96f) {
+            val liftPx = ((p - damagePopupStartP) / (0.96f - damagePopupStartP) * -48f).roundToInt()
             val headClearancePx = (52f * baseSpriteScale).roundToInt()
             vfx.damageNumbers.entries.forEach { (targetId, dmg) ->
                 val anchor = state.enemies.indexOfFirst { it.id == targetId }
@@ -1834,10 +1839,10 @@ private fun TacticalStageSkyTelemetryBar(
             val allyShieldFraction = (ally.barrierShieldHp.toFloat() / ally.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
             val allyHpColor = pokemonStyleHpColor(allyHpFraction)
             Surface(
-                color = ArcadeCabinetDark.copy(alpha = 0.94f),
+                color = ArcadeCabinetDark.copy(alpha = 0.84f),
                 border = BorderStroke(
-                    width = if (allyTier == HealthBarVisualTier.COLOSSAL) 1.8.dp else 1.5.dp,
-                    color = allyAccent.copy(alpha = 0.92f),
+                    width = if (allyTier == HealthBarVisualTier.COLOSSAL) 1.5.dp else 1.2.dp,
+                    color = allyAccent.copy(alpha = 0.88f),
                 ),
                 shape = ArcadePixelShapeSmall,
                 modifier = Modifier
@@ -1845,8 +1850,8 @@ private fun TacticalStageSkyTelemetryBar(
                     .testTag("battle_ally_info_bubble"),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.5.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1947,10 +1952,10 @@ private fun TacticalStageSkyTelemetryBar(
             } else null
 
             Surface(
-                color = ArcadeCabinetDark.copy(alpha = 0.94f),
+                color = ArcadeCabinetDark.copy(alpha = 0.84f),
                 border = BorderStroke(
-                    width = if (enemyTier == HealthBarVisualTier.BOSS) 1.8.dp else 1.5.dp,
-                    color = enemyAccent.copy(alpha = 0.92f),
+                    width = if (enemyTier == HealthBarVisualTier.BOSS) 1.5.dp else 1.2.dp,
+                    color = enemyAccent.copy(alpha = 0.88f),
                 ),
                 shape = ArcadePixelShapeSmall,
                 modifier = Modifier
@@ -1958,8 +1963,8 @@ private fun TacticalStageSkyTelemetryBar(
                     .testTag("battle_enemy_info_bubble"),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.5.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

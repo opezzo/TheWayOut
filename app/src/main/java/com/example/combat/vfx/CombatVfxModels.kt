@@ -282,11 +282,11 @@ enum class VfxLifecycleStage {
  * Configurable 5-stage normalized timing fractions summing to 1.0.
  */
 data class VfxStageTiming(
-    val totalDurationMs: Long = 760L,
-    val preparationEnd: Float = 0.16f,
-    val executionEnd: Float = 0.44f,
-    val impactEnd: Float = 0.68f,
-    val aftereffectEnd: Float = 0.88f,
+    val totalDurationMs: Long = 1040L,
+    val preparationEnd: Float = 0.18f,
+    val executionEnd: Float = 0.46f,
+    val impactEnd: Float = 0.72f,
+    val aftereffectEnd: Float = 0.90f,
 ) {
     fun stageAt(progress: Float): VfxLifecycleStage {
         val p = progress.coerceIn(0f, 1f)
@@ -311,43 +311,43 @@ data class VfxStageTiming(
     }
 
     companion object {
-        /** Fast, snappy cadence for basic attacks & enemy strikes so combat pacing never drags. */
+        /** Deliberate, punchy 1x cadence for basic strikes & enemy attacks without feeling rushed. */
         val FAST_BASIC = VfxStageTiming(
-            totalDurationMs = 680L,
-            preparationEnd = 0.12f,
-            executionEnd = 0.42f,
+            totalDurationMs = 860L,
+            preparationEnd = 0.14f,
+            executionEnd = 0.44f,
+            impactEnd = 0.72f,
+            aftereffectEnd = 0.88f,
+        )
+        /** Theatrical 1x choreography for weapon abilities, Grid Power, Mystic Force spells, healing, and elites. */
+        val SIGNATURE_SPECIAL = VfxStageTiming(
+            totalDurationMs = 1080L,
+            preparationEnd = 0.16f,
+            executionEnd = 0.48f,
+            impactEnd = 0.74f,
+            aftereffectEnd = 0.90f,
+        )
+        /** Monumental 1x cadence for Zord beams, Megazord finishers, Mode Changes, and Team Combos. */
+        val COLOSSAL_FINISHER = VfxStageTiming(
+            totalDurationMs = 1380L,
+            preparationEnd = 0.16f,
+            executionEnd = 0.50f,
+            impactEnd = 0.78f,
+            aftereffectEnd = 0.92f,
+        )
+        /** Crisp reactive burst for hit sparks, shield shatters, component breaks, and status ticks. */
+        val REACTIVE_BURST = VfxStageTiming(
+            totalDurationMs = 640L,
+            preparationEnd = 0.10f,
+            executionEnd = 0.32f,
             impactEnd = 0.66f,
             aftereffectEnd = 0.86f,
         )
-        /** Medium choreography for weapon abilities, Grid Power, healing, and elite abilities. */
-        val SIGNATURE_SPECIAL = VfxStageTiming(
-            totalDurationMs = 1040L,
-            preparationEnd = 0.18f,
-            executionEnd = 0.48f,
-            impactEnd = 0.72f,
-            aftereffectEnd = 0.90f,
-        )
-        /** Heavy, colossal cadence for Zord beams, Megazord finishers, and Team Combos. */
-        val COLOSSAL_FINISHER = VfxStageTiming(
-            totalDurationMs = 1360L,
-            preparationEnd = 0.20f,
-            executionEnd = 0.50f,
-            impactEnd = 0.76f,
-            aftereffectEnd = 0.92f,
-        )
-        /** Short reactive burst for hit sparks, shield shatters, component breaks, and status ticks. */
-        val REACTIVE_BURST = VfxStageTiming(
-            totalDurationMs = 560L,
-            preparationEnd = 0.08f,
-            executionEnd = 0.28f,
-            impactEnd = 0.62f,
-            aftereffectEnd = 0.85f,
-        )
         /** 8-stage full cinematic pacing for Lv.50 Ranger Ultimates. */
         val ULTIMATE_CINEMATIC = VfxStageTiming(
-            totalDurationMs = 1600L,
-            preparationEnd = 0.22f,
-            executionEnd = 0.54f,
+            totalDurationMs = 1640L,
+            preparationEnd = 0.18f,
+            executionEnd = 0.52f,
             impactEnd = 0.78f,
             aftereffectEnd = 0.92f,
         )

@@ -24,7 +24,62 @@ import com.example.ui.theme.MorphinGold
 import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
+
+/**
+ * Authoritative combat animation and turn pacing curve for Ranger Saga.
+ * - `1x` delivers deliberate, cinematic fighting-game beats (wind-up -> cast/travel -> hit-stop -> impact -> recovery).
+ * - `2x` (`1.85x` rate) and `3x` (`2.75x` rate) preserve the exact same choreography proportionally
+ *   without cutting off casting circles, beams, or impact frames.
+ */
+object CombatPacing {
+    fun speedRate(speedMultiplier: Int): Float = when (speedMultiplier.coerceIn(1, 3)) {
+        1 -> 1.00f
+        2 -> 1.85f
+        else -> 2.75f
+    }
+
+    fun baseVfxDurationMs(kind: VfxKind): Long = when (kind) {
+        VfxKind.ULTIMATE -> 1820L
+        VfxKind.COMBO, VfxKind.ZORD_FINISHER -> 1740L
+        VfxKind.MODE_CHANGE -> 1560L
+        VfxKind.GRID_POWER, VfxKind.SPECIAL, VfxKind.WEAPON_ABILITY,
+        VfxKind.ZORD_BEAM, VfxKind.BOSS_PHASE_SHIFT,
+        -> 1380L
+        VfxKind.ZORD_PHYSICAL, VfxKind.MELEE, VfxKind.ENEMY_ABILITY -> 1160L
+        VfxKind.PHYSICAL, VfxKind.ENEMY_STRIKE -> 1020L
+    }
+
+    fun scaledVfxDurationMs(kind: VfxKind, speedMultiplier: Int): Long =
+        scaleDurationMs(baseVfxDurationMs(kind), speedMultiplier, minMs = 260L)
+
+    fun scaleDurationMs(baseMs: Long, speedMultiplier: Int, minMs: Long = 180L): Long {
+        val rate = speedRate(speedMultiplier)
+        return (baseMs / rate).roundToLong().coerceAtLeast(minMs)
+    }
+
+    fun scaleDelayMs(baseMs: Long, speedMultiplier: Int, minMs: Long = 110L): Long {
+        val rate = speedRate(speedMultiplier)
+        return (baseMs / rate).roundToLong().coerceAtLeast(minMs)
+    }
+
+    fun autoBattlePauseMs(speedMultiplier: Int): Long =
+        scaleDelayMs(baseMs = 620L, speedMultiplier = speedMultiplier, minMs = 200L)
+
+    fun isRangedOrSpellKind(kind: VfxKind): Boolean = when (kind) {
+        VfxKind.SPECIAL,
+        VfxKind.GRID_POWER,
+        VfxKind.WEAPON_ABILITY,
+        VfxKind.ZORD_BEAM,
+        VfxKind.ZORD_FINISHER,
+        VfxKind.COMBO,
+        VfxKind.ULTIMATE,
+        VfxKind.ENEMY_ABILITY,
+        -> true
+        else -> false
+    }
+}
 
 data class CombatImpactSpec(
     val impactDelayMs: Long,
@@ -45,57 +100,58 @@ data class CombatImpactState(
 )
 
 /**
- * Maps an attack's [VfxKind] and critical-hit flag into tuned hit-stop freeze duration,
- * screen-shake amplitude, and impact flash intensity, respecting [VfxQualityPreset].
+ * Maps an attack's [VfxKind], critical-hit flag, and [speedMultiplier] into tuned hit-stop freeze
+ * duration, screen-shake amplitude, and impact flash intensity aligned with [CombatPacing].
  */
 fun resolveCombatImpactSpec(
     kind: VfxKind,
     isCrit: Boolean,
     qualityPreset: VfxQualityPreset = VfxQualityPreset.HIGH,
+    speedMultiplier: Int = 1,
 ): CombatImpactSpec {
     val base = when (kind) {
         VfxKind.ULTIMATE -> CombatImpactSpec(
-            impactDelayMs = 155L,
-            hitStopDurationMs = 240L,
-            shakeAmplitudeDp = 28f,
-            shakeDurationMs = 560,
-            impactFlashAlpha = 0.50f,
-            zoomScale = 1.048f,
+            impactDelayMs = 460L,
+            hitStopDurationMs = 220L,
+            shakeAmplitudeDp = 26f,
+            shakeDurationMs = 540,
+            impactFlashAlpha = 0.48f,
+            zoomScale = 1.046f,
         )
         VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.MODE_CHANGE -> CombatImpactSpec(
-            impactDelayMs = 150L,
-            hitStopDurationMs = 215L,
-            shakeAmplitudeDp = 24f,
-            shakeDurationMs = 520,
-            impactFlashAlpha = 0.44f,
-            zoomScale = 1.040f,
+            impactDelayMs = 420L,
+            hitStopDurationMs = 195L,
+            shakeAmplitudeDp = 22f,
+            shakeDurationMs = 500,
+            impactFlashAlpha = 0.42f,
+            zoomScale = 1.038f,
         )
         VfxKind.GRID_POWER -> CombatImpactSpec(
-            impactDelayMs = 140L,
-            hitStopDurationMs = 185L,
-            shakeAmplitudeDp = 20f,
-            shakeDurationMs = 460,
-            impactFlashAlpha = 0.38f,
-            zoomScale = 1.034f,
+            impactDelayMs = 370L,
+            hitStopDurationMs = 170L,
+            shakeAmplitudeDp = 18f,
+            shakeDurationMs = 440,
+            impactFlashAlpha = 0.36f,
+            zoomScale = 1.032f,
         )
         VfxKind.WEAPON_ABILITY, VfxKind.SPECIAL, VfxKind.ZORD_BEAM -> CombatImpactSpec(
-            impactDelayMs = 135L,
-            hitStopDurationMs = 165L,
-            shakeAmplitudeDp = 18f,
-            shakeDurationMs = 430,
-            impactFlashAlpha = 0.36f,
-            zoomScale = 1.030f,
+            impactDelayMs = 360L,
+            hitStopDurationMs = 155L,
+            shakeAmplitudeDp = 16f,
+            shakeDurationMs = 420,
+            impactFlashAlpha = 0.34f,
+            zoomScale = 1.028f,
         )
         VfxKind.MELEE, VfxKind.ZORD_PHYSICAL -> CombatImpactSpec(
-            impactDelayMs = 115L,
-            hitStopDurationMs = 120L,
+            impactDelayMs = 265L,
+            hitStopDurationMs = 125L,
             shakeAmplitudeDp = 12f,
             shakeDurationMs = 340,
             impactFlashAlpha = 0.26f,
             zoomScale = 1.020f,
         )
         VfxKind.ENEMY_ABILITY -> CombatImpactSpec(
-            impactDelayMs = 125L,
+            impactDelayMs = 310L,
             hitStopDurationMs = 135L,
             shakeAmplitudeDp = 14f,
             shakeDurationMs = 380,
@@ -103,15 +159,15 @@ fun resolveCombatImpactSpec(
             zoomScale = 1.024f,
         )
         VfxKind.PHYSICAL, VfxKind.ENEMY_STRIKE -> CombatImpactSpec(
-            impactDelayMs = 105L,
-            hitStopDurationMs = 85L,
+            impactDelayMs = 235L,
+            hitStopDurationMs = 95L,
             shakeAmplitudeDp = 8f,
-            shakeDurationMs = 280,
+            shakeDurationMs = 290,
             impactFlashAlpha = 0.18f,
             zoomScale = 1.014f,
         )
         VfxKind.BOSS_PHASE_SHIFT -> CombatImpactSpec(
-            impactDelayMs = 120L,
+            impactDelayMs = 320L,
             hitStopDurationMs = 150L,
             shakeAmplitudeDp = 16f,
             shakeDurationMs = 420,
@@ -120,27 +176,30 @@ fun resolveCombatImpactSpec(
         )
     }
 
-    val scaled = if (!isCrit) {
+    val critScaled = if (!isCrit) {
         base
     } else {
         base.copy(
-            hitStopDurationMs = (base.hitStopDurationMs * 1.3f).toLong(),
-            shakeAmplitudeDp = base.shakeAmplitudeDp * 1.35f,
-            shakeDurationMs = (base.shakeDurationMs * 1.15f).toInt(),
-            impactFlashAlpha = (base.impactFlashAlpha + 0.12f).coerceAtMost(0.55f),
-            zoomScale = (base.zoomScale + 0.012f).coerceAtMost(1.055f),
+            hitStopDurationMs = (base.hitStopDurationMs * 1.25f).toLong(),
+            shakeAmplitudeDp = base.shakeAmplitudeDp * 1.30f,
+            shakeDurationMs = (base.shakeDurationMs * 1.12f).toInt(),
+            impactFlashAlpha = (base.impactFlashAlpha + 0.10f).coerceAtMost(0.52f),
+            zoomScale = (base.zoomScale + 0.010f).coerceAtMost(1.052f),
         )
     }
 
-    return scaled.copy(
-        shakeAmplitudeDp = scaled.shakeAmplitudeDp * qualityPreset.shakeAmplitudeScale,
-        impactFlashAlpha = scaled.impactFlashAlpha * if (qualityPreset == VfxQualityPreset.LOW) 0.72f else 1.0f,
+    return critScaled.copy(
+        impactDelayMs = CombatPacing.scaleDurationMs(critScaled.impactDelayMs, speedMultiplier, minMs = 75L),
+        hitStopDurationMs = CombatPacing.scaleDurationMs(critScaled.hitStopDurationMs, speedMultiplier, minMs = 45L),
+        shakeDurationMs = CombatPacing.scaleDurationMs(critScaled.shakeDurationMs.toLong(), speedMultiplier, minMs = 110L).toInt(),
+        shakeAmplitudeDp = critScaled.shakeAmplitudeDp * qualityPreset.shakeAmplitudeScale,
+        impactFlashAlpha = critScaled.impactFlashAlpha * if (qualityPreset == VfxQualityPreset.LOW) 0.72f else 1.0f,
     )
 }
 
 /**
  * Orchestrates wind-up -> hit-stop freeze -> damped multi-axis screen shake whenever a new
- * combat ability or preview strike lands.
+ * combat ability or preview strike lands, cleanly synchronized with [speedMultiplier] (1x/2x/3x).
  */
 @Composable
 fun rememberCombatImpactState(
@@ -150,6 +209,7 @@ fun rememberCombatImpactState(
     accentColor: Color,
     qualityPreset: VfxQualityPreset = VfxQualityPreset.HIGH,
     screenShakeEnabled: Boolean = true,
+    speedMultiplier: Int = 1,
 ): CombatImpactState {
     val density = LocalDensity.current
     val shakeProgress = remember { Animatable(1f) }
@@ -157,7 +217,7 @@ fun rememberCombatImpactState(
     var activeSpec by remember { mutableStateOf<CombatImpactSpec?>(null) }
     var flashAlpha by remember { mutableStateOf(0f) }
 
-    LaunchedEffect(triggerId) {
+    LaunchedEffect(triggerId, speedMultiplier) {
         if (triggerId == null || kind == null) {
             isHitStopped = false
             activeSpec = null
@@ -166,23 +226,23 @@ fun rememberCombatImpactState(
             return@LaunchedEffect
         }
 
-        val spec = resolveCombatImpactSpec(kind, isCrit, qualityPreset)
+        val spec = resolveCombatImpactSpec(kind, isCrit, qualityPreset, speedMultiplier)
         activeSpec = spec
         isHitStopped = false
         flashAlpha = 0f
         shakeProgress.snapTo(0f)
 
-        // Short wind-up before the strike connects
+        // Deliberate wind-up / cast / travel before the strike connects
         delay(spec.impactDelayMs)
 
-        // Hit-stop freeze-frame with brief high-contrast impact flash
+        // Hit-stop freeze-frame with crisp high-contrast impact flash
         isHitStopped = true
         flashAlpha = spec.impactFlashAlpha
         delay(spec.hitStopDurationMs)
         isHitStopped = false
         flashAlpha = spec.impactFlashAlpha * 0.35f
 
-        // Violent damped screen shake release immediately after hit-stop
+        // Damped screen shake release immediately after hit-stop
         shakeProgress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = spec.shakeDurationMs, easing = LinearEasing),

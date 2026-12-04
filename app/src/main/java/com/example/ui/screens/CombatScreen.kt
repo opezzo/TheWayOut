@@ -239,11 +239,12 @@ fun ActiveCombatScreen(
         isCrit = activeVfx?.isCrit == true,
         accentColor = activeVfx?.primaryColor ?: MorphinGold,
         screenShakeEnabled = screenShakeEnabled,
+        speedMultiplier = state.combatSpeedMultiplier,
     )
 
-    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isInfoOrIntelOpen) {
+    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, isInfoOrIntelOpen, state.combatSpeedMultiplier) {
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null && !isInfoOrIntelOpen) {
-            delay(520L)
+            delay(com.example.combat.CombatPacing.autoBattlePauseMs(state.combatSpeedMultiplier))
             if (state.inZordPhase) {
                 val zord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
                     ?: state.allies.firstOrNull { it.isAlive }
@@ -348,20 +349,14 @@ fun ActiveCombatScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.Center)
-                .graphicsLayer {
-                    translationX = impactState.shakeX
-                    translationY = impactState.shakeY
-                    scaleX = impactState.impactScale
-                    scaleY = impactState.impactScale
-                }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            // 1. Clean Top Navigation & Controls Bar
+            // 1. Slim Top Navigation & Controls Bar (keeps stage visually central)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 IconButton(
                     onClick = {
@@ -385,7 +380,7 @@ fun ActiveCombatScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = state.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary,
                         maxLines = 1,
@@ -416,6 +411,7 @@ fun ActiveCombatScreen(
                     Text(
                         text = headerSubtitle,
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
                         color = if (state.isExpertHiddenZordPhase) RangerCrimson else MorphinGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -613,12 +609,12 @@ fun ActiveCombatScreen(
                 }
             }
 
-            // 3. Expansive Animated Battlefield Stage with Kinematic Screen Shake & Impact Zoom
+            // 3. Expansive Central Animated Battlefield Stage with Kinematic Screen Shake & Impact Zoom
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .heightIn(min = 240.dp)
+                    .heightIn(min = 276.dp)
                     .graphicsLayer {
                         translationX = impactState.shakeX
                         translationY = impactState.shakeY
@@ -758,27 +754,27 @@ fun ActiveCombatScreen(
                         Surface(
                             onClick = { if (obj.isTargetable) onSelectEnvObject(obj.id) },
                             enabled = obj.isTargetable,
-                            color = if (isSelected) MorphinGold.copy(alpha = 0.22f) else SteelSurface,
-                            border = BorderStroke(if (isSelected) 1.6.dp else 1.dp, chipColor.copy(alpha = 0.85f)),
-                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) MorphinGold.copy(alpha = 0.22f) else SteelSurface.copy(alpha = 0.90f),
+                            border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, chipColor.copy(alpha = 0.85f)),
+                            shape = RoundedCornerShape(9.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("dungeon_env_quick_chip_${obj.id}"),
                         ) {
                             Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Text(
                                     text = obj.name.uppercase(),
-                                    fontSize = 9.sp,
+                                    fontSize = 8.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isSelected) MorphinGold else TextPrimary,
                                     maxLines = 1,
                                 )
                                 Text(
                                     text = "${obj.kind.label} • $statusTag",
-                                    fontSize = 8.sp,
+                                    fontSize = 7.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = chipColor,
                                     maxLines = 1,
@@ -804,10 +800,8 @@ fun ActiveCombatScreen(
                     onSeparateFusedZord = onSeparateFusedZord,
                     onPerformMultiZordCombo = onPerformMultiZordCombo,
                     onPerformMultiZordComboById = onPerformMultiZordComboById,
-                    isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
-                    onToggleMoveTrayCollapsed = if (isGridDungeon) {
-                        { isMoveTrayCollapsed = !isMoveTrayCollapsed }
-                    } else null,
+                    isMoveTrayCollapsed = isMoveTrayCollapsed,
+                    onToggleMoveTrayCollapsed = { isMoveTrayCollapsed = !isMoveTrayCollapsed },
                 )
             } else {
                 RangerCommandDeck(
@@ -823,10 +817,8 @@ fun ActiveCombatScreen(
                     onMoveInfoOpenChanged = { isMoveInfoOpen = it },
                     onIntelMenuOpenChanged = { isIntelMenuOpen = it },
                     onComboMenuOpenChanged = { isComboMenuOpen = it },
-                    isMoveTrayCollapsed = if (isGridDungeon) isMoveTrayCollapsed else false,
-                    onToggleMoveTrayCollapsed = if (isGridDungeon) {
-                        { isMoveTrayCollapsed = !isMoveTrayCollapsed }
-                    } else null,
+                    isMoveTrayCollapsed = isMoveTrayCollapsed,
+                    onToggleMoveTrayCollapsed = { isMoveTrayCollapsed = !isMoveTrayCollapsed },
                 )
             }
         }

@@ -1881,7 +1881,7 @@ class CombatViewModel : ViewModel() {
 
     private suspend fun combatDelay(baseMs: Long) {
         val mult = (_battleState.value?.combatSpeedMultiplier ?: persistedCombatSpeedMultiplier).coerceIn(1, 3)
-        val scaledMs = (baseMs / mult.toLong()).coerceAtLeast(80L)
+        val scaledMs = com.example.combat.CombatPacing.scaleDelayMs(baseMs, mult, minMs = 110L)
         kotlinx.coroutines.delay(scaledMs)
     }
 
@@ -2488,7 +2488,13 @@ class CombatViewModel : ViewModel() {
                     equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
                 ),
             )
-            combatDelay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
+            combatDelay(
+                when {
+                    move.isGridPower -> 1440L
+                    move.hitCount > 1 -> 1240L
+                    else -> 1100L
+                },
+            )
             advanceAfterPlayerAction()
         }
     }
@@ -3014,7 +3020,7 @@ class CombatViewModel : ViewModel() {
                 archetype = attacker.archetypeProfile.primary,
             ),
         )
-        combatDelay(880L)
+        combatDelay(1060L)
         advanceAfterPlayerAction()
     }
 
@@ -4684,7 +4690,7 @@ class CombatViewModel : ViewModel() {
                 ),
             )
             _battleState.value = current
-            combatDelay(if (current.inZordPhase) 1180L else 960L)
+            combatDelay(if (current.inZordPhase) 1320L else 1100L)
         }
 
         // Active Grid Dungeon Room Environmental Hazards (Ceiling Turrets / Conduits fire until destroyed or disabled)
@@ -4727,7 +4733,7 @@ class CombatViewModel : ViewModel() {
                         damageNumbers = mapOf(targetAlly.id to hazardDmg),
                     ),
                 )
-                combatDelay(720L)
+                combatDelay(880L)
             }
         }
 

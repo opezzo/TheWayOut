@@ -198,11 +198,12 @@ fun BattleScreen(
         kind = activeVfx?.kind,
         isCrit = activeVfx?.isCrit == true,
         accentColor = activeVfx?.primaryColor ?: MorphinGold,
+        speedMultiplier = state.combatSpeedMultiplier,
     )
 
-    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result) {
+    LaunchedEffect(state.autoBattle, state.isPlayerTurn, state.isAnimating, state.result, state.combatSpeedMultiplier) {
         if (state.autoBattle && state.isPlayerTurn && !state.isAnimating && state.result == null) {
-            delay(520L)
+            delay(CombatPacing.autoBattlePauseMs(state.combatSpeedMultiplier))
             if (state.inZordPhase) {
                 val zord = state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }
                     ?: state.allies.firstOrNull { it.isAlive }
@@ -660,23 +661,23 @@ fun RangerCommandDeck(
     )
 
     Surface(
-        color = CommandDeck,
+        color = CommandDeck.copy(alpha = 0.94f),
         border = BorderStroke(
-            width = 1.5.dp,
-            color = if (state.isPlayerTurn) DragonEmerald.copy(alpha = 0.7f) else RangerCrimson.copy(alpha = 0.55f),
+            width = 1.2.dp,
+            color = if (state.isPlayerTurn) DragonEmerald.copy(alpha = 0.65f) else RangerCrimson.copy(alpha = 0.50f),
         ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.5.dp),
         ) {
             // Integrated Active Ranger Portrait + EP Meter + Enemy Intel + Combo Gauge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (activeUnit != null) {
                     if (activeUnit.isZord) {
@@ -686,14 +687,14 @@ fun RangerCommandDeck(
                             primaryColor = activeUnit.primaryColor,
                             accentColor = if (state.isPlayerTurn) activeUnit.accentColor else BorderSteel,
                             formId = activeUnit.zordFormId,
-                            size = 40.dp,
+                            size = 34.dp,
                         )
                     } else {
                         RangerPortraitThumbnail(
                             rangerId = activeUnit.id,
                             rangerName = activeUnit.name,
                             accentColor = if (state.isPlayerTurn) activeUnit.primaryColor else BorderSteel,
-                            size = 40.dp,
+                            size = 34.dp,
                             suitFormId = activeUnit.suitFormId,
                         )
                     }
@@ -924,6 +925,27 @@ fun RangerCommandDeck(
                         }
                     }
                 }
+
+                if (onToggleMoveTrayCollapsed != null) {
+                    Surface(
+                        onClick = onToggleMoveTrayCollapsed,
+                        color = if (isMoveTrayCollapsed) MorphinGold.copy(alpha = 0.22f) else SteelSurface.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.72f)),
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("toggle_move_tray_button"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (isMoveTrayCollapsed) "▲" else "▼",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
+                            )
+                        }
+                    }
+                }
             }
 
             if (showComboMenu && usableCombos.size > 1 && canAct && state.comboGauge >= 100) {
@@ -945,46 +967,10 @@ fun RangerCommandDeck(
                 )
             }
 
-            if (onToggleMoveTrayCollapsed != null) {
-                Surface(
-                    onClick = onToggleMoveTrayCollapsed,
-                    color = SteelSurface,
-                    border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("toggle_move_tray_button"),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (isMoveTrayCollapsed) "COMMAND TRAY COLLAPSED — INSPECT ROOM" else "COMMAND TRAY ACTIVE",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (isMoveTrayCollapsed) "EXPAND MOVES ▲" else "COLLAPSE ▼",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = TextPrimary,
-                        )
-                    }
-                }
-            }
-
             // 3 Core Moves (2 bespoke core moves + Slot 2 Unique Grid Power) + Independent Weapon Ability
             androidx.compose.animation.AnimatedVisibility(visible = !isMoveTrayCollapsed) {
             if (activeMoves.size >= 3) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.5.dp)) {
                     if (modeChangeSpec != null && activeUnit != null) {
                         ModeChangeCommandBar(
                             spec = modeChangeSpec,
@@ -1409,19 +1395,19 @@ fun ZordCommandDeck(
     }
 
     Surface(
-        color = CommandDeck,
+        color = CommandDeck.copy(alpha = 0.94f),
         border = BorderStroke(
-            width = 1.6.dp,
-            color = if (state.isPlayerTurn) MorphinGold.copy(alpha = 0.9f) else RangerCrimson.copy(alpha = 0.6f),
+            width = 1.4.dp,
+            color = if (state.isPlayerTurn) MorphinGold.copy(alpha = 0.85f) else RangerCrimson.copy(alpha = 0.55f),
         ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("zord_cockpit_hud"),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // 1. Mechanical Cockpit Frame Header + Separate Energy Bar + Last Clash Resolution
             Row(
@@ -1556,40 +1542,24 @@ fun ZordCommandDeck(
                         )
                     }
                 }
-            }
-
-            if (onToggleMoveTrayCollapsed != null) {
-                Surface(
-                    onClick = onToggleMoveTrayCollapsed,
-                    color = SteelSurface,
-                    border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("toggle_move_tray_button"),
-                ) {
-                    Row(
+                if (onToggleMoveTrayCollapsed != null) {
+                    Surface(
+                        onClick = onToggleMoveTrayCollapsed,
+                        color = if (isMoveTrayCollapsed) MorphinGold.copy(alpha = 0.22f) else SteelSurface.copy(alpha = 0.90f),
+                        border = BorderStroke(1.dp, if (isMoveTrayCollapsed) MorphinGold else CyberCyan.copy(alpha = 0.72f)),
+                        shape = RoundedCornerShape(9.dp),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .size(48.dp)
+                            .testTag("toggle_move_tray_button"),
                     ) {
-                        Text(
-                            text = if (isMoveTrayCollapsed) "ZORD TRAY COLLAPSED — INSPECT ROOM" else "ZORD COCKPIT ACTIVE",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = if (isMoveTrayCollapsed) "EXPAND MOVES ▲" else "COLLAPSE ▼",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = TextPrimary,
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (isMoveTrayCollapsed) "▲" else "▼",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (isMoveTrayCollapsed) MorphinGold else CyberCyan,
+                            )
+                        }
                     }
                 }
             }
@@ -2413,10 +2383,10 @@ private fun TacticalMoveActionButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(48.dp)
+            .clip(RoundedCornerShape(9.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2431,9 +2401,9 @@ private fun TacticalMoveActionButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             RetroAbilityIconBadge(
                 abilityName = move.name,
@@ -2612,10 +2582,10 @@ private fun WeaponAbilityActionButton(
             width = if (enabled) 1.5.dp else 1.dp,
             color = if (enabled) accentColor else BorderSteel.copy(alpha = 0.35f),
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         modifier = modifier
-            .height(50.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(48.dp)
+            .clip(RoundedCornerShape(9.dp))
             .semantics {
                 role = Role.Button
                 if (!enabled) disabled()
@@ -2630,7 +2600,7 @@ private fun WeaponAbilityActionButton(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2723,12 +2693,12 @@ fun ModeChangeCommandBar(
                 else -> BorderSteel
             },
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2981,14 +2951,14 @@ private fun UltimateCommandBar(
             width = if (ready) 1.8.dp else 1.dp,
             color = if (ready) accentColor else if (unlocked) accentColor.copy(alpha = 0.45f) else BorderSteel.copy(alpha = 0.4f),
         ),
-        shape = RoundedCornerShape(11.dp),
+        shape = RoundedCornerShape(10.dp),
         modifier = modifier
             .heightIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = pulseScale
                 scaleY = pulseScale
             }
-            .clip(RoundedCornerShape(11.dp))
+            .clip(RoundedCornerShape(10.dp))
             .semantics {
                 role = Role.Button
                 if (!ready) disabled()
@@ -3003,19 +2973,19 @@ private fun UltimateCommandBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
                 imageVector = if (!unlocked) Icons.Filled.Lock else Icons.Filled.AutoAwesome,
                 contentDescription = "Ranger Ultimate",
                 tint = if (ready) MorphinGold else if (unlocked) accentColor else TextMuted,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

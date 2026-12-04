@@ -183,7 +183,7 @@ object PixelVfxAssetCompositionResolver {
         var useShieldDome = false
         var useFlashCue = false
 
-        // 1. MYSTIC FORCE SIGNATURE: Arcane casting circle materializing at caster weapon tip
+        // 1. MYSTIC FORCE SIGNATURE: Bold arcane casting circle materializing behind & at caster weapon tip
         //    BEFORE projectile/spell launch (and elevated double-ring for Battlizer / Ancient Mystic!)
         if (isMysticForce && (isRangedOrSpellPattern || pattern == VfxRenderPattern.HEAL_SINGLE_BEACON ||
                 pattern == VfxRenderPattern.HEAL_TEAM_SANCTUARY || pattern == VfxRenderPattern.CLEANSE_PURIFICATION)
@@ -195,11 +195,11 @@ object PixelVfxAssetCompositionResolver {
                     pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                     anchorMode = CompositeAnchorMode.CASTER_FEET,
                     startProgress = 0.00f,
-                    endProgress = 0.56f,
-                    scaleX = 1.55f * formTier.scaleBoost,
-                    scaleY = 0.56f * formTier.scaleBoost,
-                    spinSpeedDeg = 110f,
-                    alpha = 0.88f,
+                    endProgress = 0.62f,
+                    scaleX = 1.94f * formTier.scaleBoost,
+                    scaleY = 0.72f * formTier.scaleBoost,
+                    spinSpeedDeg = 125f,
+                    alpha = 0.92f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     recolorStrength = 0.84f,
                     paletteRole = CompositePaletteRole.GOLD_ACCENT,
@@ -211,11 +211,11 @@ object PixelVfxAssetCompositionResolver {
                     pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                     anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                     startProgress = 0.00f,
-                    endProgress = 0.46f,
-                    scaleX = 0.88f * formTier.scaleBoost,
-                    scaleY = 1.18f * formTier.scaleBoost,
-                    spinSpeedDeg = 180f,
-                    alpha = 0.94f,
+                    endProgress = 0.50f,
+                    scaleX = 1.12f * formTier.scaleBoost,
+                    scaleY = 1.48f * formTier.scaleBoost,
+                    spinSpeedDeg = 190f,
+                    alpha = 0.96f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     recolorStrength = 0.85f,
                     paletteRole = CompositePaletteRole.PRIMARY,
@@ -227,10 +227,10 @@ object PixelVfxAssetCompositionResolver {
                     pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                     anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                     startProgress = 0.14f,
-                    endProgress = 0.42f,
-                    scaleX = 0.68f * formTier.scaleBoost,
-                    scaleY = 0.68f * formTier.scaleBoost,
-                    alpha = 0.90f,
+                    endProgress = 0.44f,
+                    scaleX = 0.88f * formTier.scaleBoost,
+                    scaleY = 0.88f * formTier.scaleBoost,
+                    alpha = 0.92f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     recolorStrength = 0.72f,
                     paletteRole = CompositePaletteRole.GOLD_ACCENT,
@@ -239,8 +239,9 @@ object PixelVfxAssetCompositionResolver {
         }
 
         // 2. BATTLIZER / LEGEND / ANCIENT MYSTIC FORM ESCALATION:
-        //    Adds a behind-unit radiant aura & secondary form crest (especially Mystic Force Red Battlizer!)
+        //    Adds a commanding behind-unit radiant aura & secondary form crest (especially Mystic Force Red Battlizer!)
         if (isMysticRedBattlizer) {
+            usePowerUp = true
             useFlashCue = true
             layers.add(
                 PixelVfxCompositeLayerSpec(
@@ -248,10 +249,10 @@ object PixelVfxAssetCompositionResolver {
                     pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                     anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
                     startProgress = 0.00f,
-                    endProgress = 0.78f,
-                    scaleX = 1.58f,
-                    scaleY = 1.65f,
-                    alpha = 0.88f,
+                    endProgress = 0.84f,
+                    scaleX = 1.96f,
+                    scaleY = 2.04f,
+                    alpha = 0.92f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     recolorStrength = 0.70f,
                     paletteRole = CompositePaletteRole.ELEMENT,
@@ -263,11 +264,11 @@ object PixelVfxAssetCompositionResolver {
                     assetKey = PixelVfxAssetLibrary.ZORD_EXPLOSION,
                     pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                     anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                    startProgress = 0.50f,
-                    endProgress = 0.96f,
-                    scaleX = 1.32f,
-                    scaleY = 1.32f,
-                    alpha = 0.86f,
+                    startProgress = 0.48f,
+                    endProgress = 0.98f,
+                    scaleX = 1.62f,
+                    scaleY = 1.62f,
+                    alpha = 0.90f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     recolorStrength = 0.78f,
                     paletteRole = CompositePaletteRole.PRIMARY,
@@ -302,7 +303,7 @@ object PixelVfxAssetCompositionResolver {
         val scale = formTier.scaleBoost
 
         when (pattern) {
-            // === PHYSICAL & WEAPON MELEE (Crisp, fast 1-2 layer hits; scaled up for Battlizers) ===
+            // === PHYSICAL & WEAPON MELEE (Bold, wide sweeping arcs & directional follow-through) ===
             VfxRenderPattern.SWORD_ARC_SLASH -> {
                 layers.add(
                     PixelVfxCompositeLayerSpec(
@@ -310,9 +311,9 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.14f,
-                        endProgress = 0.78f,
-                        scaleX = 1.32f * scale,
-                        scaleY = 1.32f * scale,
+                        endProgress = 0.82f,
+                        scaleX = 1.68f * scale,
+                        scaleY = 1.54f * scale,
                         alpha = 0.98f,
                         recolorStrength = 0.82f,
                         staggerPerTargetFraction = 0.05f,
@@ -324,10 +325,10 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.36f,
-                        endProgress = 0.88f,
-                        scaleX = (if (inst.isCrit) 1.18f else 0.84f) * scale,
-                        scaleY = (if (inst.isCrit) 1.18f else 0.84f) * scale,
-                        alpha = 0.92f,
+                        endProgress = 0.90f,
+                        scaleX = (if (inst.isCrit) 1.48f else 1.16f) * scale,
+                        scaleY = (if (inst.isCrit) 1.48f else 1.16f) * scale,
+                        alpha = 0.94f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.75f,
                         paletteRole = CompositePaletteRole.SECONDARY,
@@ -344,11 +345,11 @@ object PixelVfxAssetCompositionResolver {
                         assetKey = PixelVfxAssetLibrary.EARTH_SEISMIC,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.TARGET_FEET,
-                        startProgress = 0.32f,
-                        endProgress = 0.90f,
-                        scaleX = 1.35f * scale,
-                        scaleY = 0.62f * scale,
-                        alpha = 0.84f,
+                        startProgress = 0.30f,
+                        endProgress = 0.92f,
+                        scaleX = 1.72f * scale,
+                        scaleY = 0.76f * scale,
+                        alpha = 0.88f,
                         recolorStrength = 0.74f,
                     ),
                 )
@@ -358,9 +359,9 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.16f,
-                        endProgress = 0.84f,
-                        scaleX = 1.42f * scale,
-                        scaleY = 1.42f * scale,
+                        endProgress = 0.86f,
+                        scaleX = 1.78f * scale,
+                        scaleY = 1.66f * scale,
                         alpha = 0.98f,
                         recolorStrength = 0.82f,
                         staggerPerTargetFraction = 0.05f,
@@ -484,18 +485,18 @@ object PixelVfxAssetCompositionResolver {
             VfxRenderPattern.BOW_ENERGY_VOLLEY,
             VfxRenderPattern.ENERGY_BLAST_BOLT,
             -> {
-                val launchStart = if (hasMysticCircle) 0.24f else 0.08f
+                val launchStart = if (hasMysticCircle) 0.28f else 0.10f
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.MUZZLE_FLASH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = launchStart,
-                        endProgress = (launchStart + 0.30f).coerceAtMost(0.70f),
-                        scaleX = 1.05f * scale,
-                        scaleY = 1.05f * scale,
+                        endProgress = (launchStart + 0.30f).coerceAtMost(0.72f),
+                        scaleX = 1.34f * scale,
+                        scaleY = 1.34f * scale,
                         autoAimToTarget = true,
-                        alpha = 0.96f,
+                        alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.84f,
                     ),
@@ -506,9 +507,9 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.PROJECTILE_TRAVEL,
                         startProgress = launchStart + 0.06f,
-                        endProgress = 0.72f,
-                        scaleX = 1.24f * scale,
-                        scaleY = 1.04f * scale,
+                        endProgress = 0.74f,
+                        scaleX = 1.66f * scale,
+                        scaleY = 1.24f * scale,
                         autoAimToTarget = true,
                         alpha = 0.98f,
                         recolorStrength = 0.86f,
@@ -521,9 +522,9 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.56f,
-                        endProgress = 0.96f,
-                        scaleX = 1.15f * scale,
-                        scaleY = 1.15f * scale,
+                        endProgress = 0.98f,
+                        scaleX = 1.48f * scale,
+                        scaleY = 1.48f * scale,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.80f,
                         staggerPerTargetFraction = 0.04f,
@@ -534,16 +535,16 @@ object PixelVfxAssetCompositionResolver {
             VfxRenderPattern.ENERGY_BEAM_CANNON,
             VfxRenderPattern.COMBINED_WEAPON_CONVERGENCE,
             -> {
-                val launchStart = if (hasMysticCircle) 0.24f else 0.14f
+                val launchStart = if (hasMysticCircle) 0.28f else 0.14f
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.MUZZLE_FLASH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = launchStart * 0.7f,
-                        endProgress = 0.76f,
-                        scaleX = 1.26f * scale,
-                        scaleY = 1.26f * scale,
+                        endProgress = 0.78f,
+                        scaleX = 1.54f * scale,
+                        scaleY = 1.54f * scale,
                         autoAimToTarget = true,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.86f,
@@ -555,11 +556,11 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.BEAM_SPAN,
                         startProgress = launchStart,
-                        endProgress = 0.84f,
-                        scaleX = 1.0f,
-                        scaleY = 1.15f * scale,
+                        endProgress = 0.86f,
+                        scaleX = 1.04f,
+                        scaleY = 1.52f * scale,
                         autoAimToTarget = true,
-                        alpha = 0.96f,
+                        alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.88f,
                     ),
@@ -570,9 +571,9 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.42f,
-                        endProgress = 0.96f,
-                        scaleX = 1.28f * scale,
-                        scaleY = 1.28f * scale,
+                        endProgress = 0.98f,
+                        scaleX = 1.58f * scale,
+                        scaleY = 1.58f * scale,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.82f,
                     ),
@@ -1305,7 +1306,7 @@ class PixelVfxCompositeEffectInstance(
                     centerX = target.x,
                     footY = target.y + footOffsetY * 0.65f,
                     progress = progress,
-                    radiusPx = (34f * scale).coerceIn(22f, 72f),
+                    radiusPx = (48f * scale).coerceIn(32f, 108f),
                     primaryArgb = primaryArgb,
                     secondaryArgb = secondaryArgb,
                     glowArgb = glowArgb,
@@ -1319,7 +1320,7 @@ class PixelVfxCompositeEffectInstance(
         if (passLayers.isEmpty()) return
 
         val effectiveTargets = targets.ifEmpty { listOf(stageCenter) }
-        val baseSpritePxScale = (scale * 1.15f).coerceIn(0.65f, 3.4f)
+        val baseSpritePxScale = (scale * 1.82f).coerceIn(1.15f, 5.2f)
 
         passLayers.forEach { layerSpec ->
             val sheet = PixelVfxAssetLibrary.getSheet(layerSpec.assetKey) ?: return@forEach
@@ -1572,8 +1573,8 @@ object SpriteFusionAdaptedModules {
         val auraAlpha = sin(p * PI.toFloat()).coerceIn(0f, 1f)
         if (auraAlpha <= 0.02f) return 0
         var written = 0
-        val rx = (28f * scale).coerceIn(16f, 64f)
-        val h = (56f * scale).coerceIn(28f, 128f)
+        val rx = (42f * scale).coerceIn(26f, 96f)
+        val h = (84f * scale).coerceIn(48f, 180f)
 
         if (isBackPass) {
             // Bayer-dithered rising transformation aura column behind the Ranger
@@ -1659,7 +1660,7 @@ object SpriteFusionAdaptedModules {
         val env = sin(p * PI.toFloat()).coerceIn(0f, 1f)
         if (env <= 0.02f) return 0
         var written = 0
-        val colHalfW = (18f * scale * (0.65f + 0.55f * env)).coerceIn(8f, 44f)
+        val colHalfW = (28f * scale * (0.65f + 0.55f * env)).coerceIn(14f, 68f)
         val topY = max(0, (footY - buffer.height * 0.68f).toInt())
         val botY = min(buffer.height - 1, footY.toInt())
 
@@ -1723,7 +1724,7 @@ object SpriteFusionAdaptedModules {
         val p = progress.coerceIn(0f, 1f)
         val env = sin(p * PI.toFloat()).coerceIn(0f, 1f)
         if (env <= 0.02f) return 0
-        val rad = radiusPx.coerceIn(18f, 84f)
+        val rad = radiusPx.coerceIn(28f, 112f)
         val minX = max(0, (centerX - rad - 1).toInt())
         val maxX = min(buffer.width - 1, (centerX + rad + 1).toInt())
         val minY = max(0, (footY - rad - 1).toInt())
