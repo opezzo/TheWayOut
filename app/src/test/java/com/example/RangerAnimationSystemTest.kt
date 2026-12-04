@@ -344,6 +344,7 @@ class RangerAnimationSystemTest {
             "lost_galaxy_phoenix" to Triple("wpn_lost_galaxy_phoenix", "gallery/lost_galaxy_phoenix/option_b.png", "8e722f92b02d4782ad580dfb5a8b22b8"),
             "ranger_titanium" to Triple("wpn_titanium_laser", "gallery/ranger_titanium/option_b.png", "789c6deacec9fb81d3b763be8e423edc"),
             "jungle_purple" to Triple("wpn_jungle_purple", "gallery/jungle_purple/option_b.png", "0f3606b8ce9816abdc657d8a71180497"),
+            "overdrive_blue" to Triple("wpn_overdrive_blue", "src/assets/images/overdrive_blue_option_b_chibi_ranger_1796262686442.jpg", "fc83e449a4b0dbc7c94f6bff5b8e8b02"),
         )
 
         assertEquals(expectedLocked.size, ApprovedRangerArtworkRegistry.allApprovedSpecs.size)
@@ -442,8 +443,8 @@ class RangerAnimationSystemTest {
         assertEquals(com.example.ui.hd2d.ZordVisualForm.COMBINED_MEGAZORD, thunderMegazordSpec.visualForm)
 
         val pipelineReport = com.example.ui.hd2d.OverhaulPipelineCatalog.buildReport()
-        assertEquals(49, pipelineReport.lockedBaseRangers)
-        assertEquals(11, pipelineReport.lockedSuitFormPngs)
+        assertEquals(50, pipelineReport.lockedBaseRangers)
+        assertEquals(12, pipelineReport.lockedSuitFormPngs)
         assertEquals(47, pipelineReport.lockedZordPngs)
 
         val turboMegazordSpec = com.example.ui.hd2d.OverhaulPipelineCatalog.resolveForZord("zord_turbo_megazord")

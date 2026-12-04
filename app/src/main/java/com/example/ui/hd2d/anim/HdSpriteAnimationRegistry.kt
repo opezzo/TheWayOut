@@ -1103,7 +1103,9 @@ object HdSpriteAnimationRegistry {
         if (vfxKind == VfxKind.MODE_CHANGE) {
             return HdRangerAnimState.MODE_TRANSFORM
         }
-        if (category == RangerAnimCategory.DEFENSIVE_REACTION) {
+        if (category == RangerAnimCategory.DEFENSIVE_REACTION ||
+            abilityName?.lowercase()?.contains("mystic seal") == true
+        ) {
             return HdRangerAnimState.BLOCK_REACTION
         }
         if (isHit || category == RangerAnimCategory.DAMAGE_REACTION || pose == Hd2dRangerAnimPose.HIT) {
@@ -1121,6 +1123,9 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("resonance") ||
                     lowerName.contains("academy") ||
                     lowerName.contains("overdrive") ||
+                    lowerName.contains("supernova") ||
+                    lowerName.contains("final strike") ||
+                    lowerName.contains("phoenix inferno") ||
                     lowerName.contains("decree") -> HdRangerAnimState.ULTIMATE_ABILITY
                 lowerName.contains("melody") ||
                     lowerName.contains("flute") ||
@@ -1130,6 +1135,9 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("drift") ||
                     lowerName.contains("siege") ||
                     lowerName.contains("slipstream") ||
+                    lowerName.contains("firestorm") ||
+                    lowerName.contains("wing inferno") ||
+                    lowerName.contains("flame surge") ||
                     vfxKind == VfxKind.SPECIAL ||
                     vfxKind == VfxKind.GRID_POWER ||
                     category == RangerAnimCategory.SIGNATURE_ATTACK -> HdRangerAnimState.UNIQUE_ABILITY
@@ -1137,6 +1145,9 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("dagger") ||
                     lowerName.contains("blaster") ||
                     lowerName.contains("staff spark") ||
+                    lowerName.contains("magi staff") ||
+                    lowerName.contains("phoenix fire slash") ||
+                    lowerName.contains("twin slash") ||
                     lowerName.contains("lightning slash") ||
                     lowerName.contains("cannon") ||
                     lowerName.contains("charger") ||

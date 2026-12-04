@@ -198,12 +198,15 @@ object HdPixelVfxCanvasRenderer {
 
             val primaryTargetX = targets.firstOrNull()?.x ?: stageCenter.x
             val facingSign = if (primaryTargetX >= origin.x) 1f else -1f
-            val tipOffset = metrics.baseUnitSpanPx * 0.18f * casterScale
-            val weaponTip = Offset(
-                x = (origin.x + facingSign * tipOffset)
-                    .coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
-                y = (origin.y - metrics.baseUnitSpanPx * 0.06f * casterScale)
-                    .coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+            val weaponTip = resolveDynamicAnimationWeaponTip(
+                inst = inst,
+                origin = origin,
+                facingSign = facingSign,
+                casterScale = casterScale,
+                progress = p,
+                metrics = metrics,
+                stageWidth = size.width,
+                stageHeight = size.height,
             )
             val footOffsetY = metrics.baseUnitSpanPx * 0.24f * casterScale
             val casterFeet = Offset(
@@ -451,12 +454,15 @@ object HdPixelVfxCanvasRenderer {
 
             val primaryTargetX = targets.firstOrNull()?.x ?: stageCenter.x
             val facingSign = if (primaryTargetX >= origin.x) 1f else -1f
-            val tipOffset = metrics.baseUnitSpanPx * 0.18f * casterScale
-            val weaponTip = Offset(
-                x = (origin.x + facingSign * tipOffset)
-                    .coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
-                y = (origin.y - metrics.baseUnitSpanPx * 0.06f * casterScale)
-                    .coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+            val weaponTip = resolveDynamicAnimationWeaponTip(
+                inst = inst,
+                origin = origin,
+                facingSign = facingSign,
+                casterScale = casterScale,
+                progress = p,
+                metrics = metrics,
+                stageWidth = size.width,
+                stageHeight = size.height,
             )
 
             // 1. Preserve optional sprite-sheet lookup contract without duplicate legacy PNG draws
@@ -3119,5 +3125,95 @@ object HdPixelVfxCanvasRenderer {
         val img = buf.updateBitmap()
         drawImage(img, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
     }
+
+    /**
+     * Resolves the live battlefield VFX emission point (weapon tip, casting hand, or shield guard)
+     * directly from the caster's active HD sprite-sheet animation frame ([com.example.ui.hd2d.anim.HdAnimFrameMeta]),
+     * eliminating hardcoded static offsets when character poses move dynamically across windup,
+     * contact, follow-through, and recovery frames.
+     *
+     * Gracefully falls back to the default directional weapon-tip offset for units without an HD package.
+     */
+    internal fun resolveDynamicAnimationWeaponTip(
+        inst: ActiveVfxInstance,
+        origin: Offset,
+        facingSign: Float,
+        casterScale: Float,
+        progress: Float,
+        metrics: VfxStageMetrics,
+        stageWidth: Float,
+        stageHeight: Float,
+    ): Offset {
+        val pkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
+            rangerId = inst.identity.unitId,
+            suitFormId = inst.identity.suitFormId,
+        )
+        if (pkg != null) {
+            val animState = when {
+                inst.identity.vfxKind == com.example.combat.VfxKind.MODE_CHANGE ||
+                    inst.spec.pattern == VfxRenderPattern.POWER_ACTIVATION_PILLAR ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.MODE_TRANSFORM
+                inst.spec.pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
+                    inst.spec.pattern == VfxRenderPattern.SHIELD_IMPACT_RIPPLE ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.BLOCK_REACTION
+                inst.spec.pattern == VfxRenderPattern.VICTORY_CELEBRATION_BURST ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.VICTORY
+                inst.identity.vfxKind == com.example.combat.VfxKind.COMBO ||
+                    inst.identity.comboStyle != null ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.COMBO_SEQUENCE
+                inst.identity.vfxKind == com.example.combat.VfxKind.ULTIMATE ||
+                    inst.spec.pattern == VfxRenderPattern.ULTIMATE_FINISHER_NOVA ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.ULTIMATE_ABILITY
+                inst.identity.vfxKind == com.example.combat.VfxKind.SPECIAL ||
+                    inst.identity.vfxKind == com.example.combat.VfxKind.GRID_POWER ||
+                    inst.spec.pattern == VfxRenderPattern.ELEMENTAL_SIGNATURE_BURST ||
+                    inst.spec.pattern == VfxRenderPattern.ENERGY_BLAST_BOLT ||
+                    inst.spec.pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
+                    inst.spec.pattern == VfxRenderPattern.ENERGY_SPHERE_DETONATION ||
+                    inst.spec.pattern == VfxRenderPattern.ENERGY_WAVE_SWEEP ||
+                    inst.spec.pattern == VfxRenderPattern.GRID_POWER_SURGE ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.UNIQUE_ABILITY
+                inst.identity.vfxKind == com.example.combat.VfxKind.WEAPON_ABILITY ||
+                    inst.spec.pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
+                    inst.spec.pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
+                    inst.spec.pattern == VfxRenderPattern.STAFF_SHOCK_SWING ||
+                    inst.spec.pattern == VfxRenderPattern.WEAPON_ATTACHED_TRAIL ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.WEAPON_ATTACK
+                else ->
+                    com.example.ui.hd2d.anim.HdRangerAnimState.BASIC_GRID_ATTACK
+            }
+
+            val seq = pkg.sequences[animState.stateKey]
+            if (seq != null && seq.frames.isNotEmpty()) {
+                val spritePhase = when (animState) {
+                    com.example.ui.hd2d.anim.HdRangerAnimState.MODE_TRANSFORM,
+                    com.example.ui.hd2d.anim.HdRangerAnimState.BLOCK_REACTION,
+                    com.example.ui.hd2d.anim.HdRangerAnimState.VICTORY,
+                    -> progress.coerceIn(0f, 0.9999f)
+                    else -> (progress / 0.78f).coerceIn(0f, 0.9999f)
+                }
+                val frameIdx = (spritePhase * seq.frames.size)
+                    .toInt()
+                    .coerceIn(0, seq.frames.lastIndex)
+                val frameMeta = seq.frames[frameIdx]
+                val cellSpanPx = metrics.baseUnitSpanPx * 0.72f * casterScale
+                val dx = facingSign * (frameMeta.vfxAnchorX - pkg.pivot.normalizedX) * cellSpanPx
+                val dy = (frameMeta.vfxAnchorY - 0.56f) * cellSpanPx
+                return Offset(
+                    x = (origin.x + dx).coerceIn(metrics.safeHorizontalPx, (stageWidth - metrics.safeHorizontalPx).coerceAtLeast(metrics.safeHorizontalPx)),
+                    y = (origin.y + dy).coerceIn(metrics.safeTopPx, (stageHeight - metrics.safeBottomPx).coerceAtLeast(metrics.safeTopPx)),
+                )
+            }
+        }
+
+        val tipOffset = metrics.baseUnitSpanPx * 0.18f * casterScale
+        return Offset(
+            x = (origin.x + facingSign * tipOffset)
+                .coerceIn(metrics.safeHorizontalPx, (stageWidth - metrics.safeHorizontalPx).coerceAtLeast(metrics.safeHorizontalPx)),
+            y = (origin.y - metrics.baseUnitSpanPx * 0.06f * casterScale)
+                .coerceIn(metrics.safeTopPx, (stageHeight - metrics.safeBottomPx).coerceAtLeast(metrics.safeTopPx)),
+        )
+    }
 }
+
 

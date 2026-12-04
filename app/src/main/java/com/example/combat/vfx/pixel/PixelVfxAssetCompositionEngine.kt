@@ -1320,7 +1320,9 @@ object PixelVfxAssetCompositionResolver {
                 )
             }
 
-            // 2. 24-FRAME 3-HIT COMBO SEQUENCE (Hits land precisely on f3-f4, f10-f11, f17-f18)
+            // 2. 36-FRAME FULL-BODY 3-HIT COMBO SEQUENCE
+            //    Hit 1 Forehand Slash (f7-f9 -> p=0.14..0.38), Hit 2 High Kick + Cross Slash (f16-f18 -> p=0.36..0.64),
+            //    Hit 3 Airborne Plunge Slam (f27-f30 -> p=0.60..0.98).
             kind == VfxKind.COMBO || id.comboStyle != null -> {
                 moveTag = "combo_3hit"
                 useFlashCue = true
@@ -1343,13 +1345,13 @@ object PixelVfxAssetCompositionResolver {
                         ),
                     )
                 }
-                // Hit 1 (frames 3-4 -> progress 0.12..0.38): swift rising ember strike
+                // Hit 1 (frames 7-9 -> progress 0.14..0.38): swift rising ember slash tracked from moving blade
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.FIRE_BURST,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.12f,
+                        startProgress = 0.14f,
                         endProgress = 0.38f,
                         scaleX = 1.32f * scale,
                         scaleY = 1.32f * scale,
@@ -1360,14 +1362,14 @@ object PixelVfxAssetCompositionResolver {
                         staggerPerTargetFraction = 0.03f,
                     ),
                 )
-                // Hit 2 (frames 10-11 -> progress 0.38..0.66): wide fiery greatsword/staff cross-sweep
+                // Hit 2 (frames 16-18 -> progress 0.36..0.64): high kick + fiery greatsword/staff cross-sweep
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.38f,
-                        endProgress = 0.66f,
+                        startProgress = 0.36f,
+                        endProgress = 0.64f,
                         scaleX = 1.66f * scale,
                         scaleY = 1.56f * scale,
                         alpha = 0.98f,
@@ -1377,13 +1379,13 @@ object PixelVfxAssetCompositionResolver {
                         staggerPerTargetFraction = 0.03f,
                     ),
                 )
-                // Hit 3 (frames 17-18 -> progress 0.64..0.98): blazing dragon finisher burst + anime impact
+                // Hit 3 (frames 27-30 -> progress 0.60..0.98): blazing airborne plunge finisher burst + anime impact
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.GA_BLAZING_COMBO,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.64f,
+                        startProgress = 0.60f,
                         endProgress = 0.98f,
                         scaleX = 1.72f * scale,
                         scaleY = 1.72f * scale,
@@ -1659,8 +1661,8 @@ object PixelVfxAssetCompositionResolver {
                 }
             }
 
-            // 5. 16-FRAME WEAPON ATTACK (Magi Staff Fiery Arc / Battlizer Dragon-Fire Cleave)
-            //    f0-f4: Weapon tip rune ignition; f5-f10: Wide fiery sweep; f7-f9: Contact explosion.
+            // 5. 28-FRAME FULL-BODY WEAPON ATTACK (Magi Staff Overhead Cleave / Battlizer Dragon-Fire Cleave)
+            //    f0-f10: Coiled overhead windup & blade ignition; f11-f16: Full-body cleave sweep; f13-f17: Contact explosion.
             kind == VfxKind.WEAPON_ABILITY ||
                 pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
                 pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
@@ -1691,7 +1693,7 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.04f,
-                        endProgress = 0.34f,
+                        endProgress = 0.36f,
                         scaleX = 0.96f * scale,
                         scaleY = 0.96f * scale,
                         spinSpeedDeg = 180f,
@@ -1706,7 +1708,7 @@ object PixelVfxAssetCompositionResolver {
                         assetKey = PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.26f,
+                        startProgress = 0.28f,
                         endProgress = 0.78f,
                         scaleX = 1.72f * scale,
                         scaleY = 1.58f * scale,
@@ -1722,7 +1724,7 @@ object PixelVfxAssetCompositionResolver {
                         assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.FIRE_BURST,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.40f,
+                        startProgress = 0.38f,
                         endProgress = 0.90f,
                         scaleX = 1.48f * scale,
                         scaleY = 1.48f * scale,
@@ -1822,7 +1824,8 @@ object PixelVfxAssetCompositionResolver {
                 )
             }
 
-            // 7. 12-FRAME BLOCK / ARCANE GUARD REACTION
+            // 7. 16-FRAME FULL-BODY BLOCK / ARCANE GUARD REACTION
+            //    Shield dome locks onto Mystic Red's live braced guard/forearm anchor (`CASTER_WEAPON_TIP`).
             pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
                 pattern == VfxRenderPattern.SHIELD_IMPACT_RIPPLE -> {
                 moveTag = "arcane_block"
@@ -1848,8 +1851,8 @@ object PixelVfxAssetCompositionResolver {
                     PixelVfxCompositeLayerSpec(
                         assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_FIRE_SHIELD else PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
-                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.06f,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.04f,
                         endProgress = 0.92f,
                         scaleX = 1.44f * scale,
                         scaleY = 1.44f * scale,

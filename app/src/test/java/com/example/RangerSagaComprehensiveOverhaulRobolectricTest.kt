@@ -317,18 +317,18 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
         )
 
         val expectedMinFrames = mapOf(
-            HdRangerAnimState.STANDARD_IDLE to 16,
-            HdRangerAnimState.BATTLE_IDLE to 16,
-            HdRangerAnimState.BASIC_GRID_ATTACK to 16,
-            HdRangerAnimState.WEAPON_ATTACK to 16,
-            HdRangerAnimState.UNIQUE_ABILITY to 20,
-            HdRangerAnimState.ULTIMATE_ABILITY to 24,
-            HdRangerAnimState.HIT_REACTION to 12,
-            HdRangerAnimState.BLOCK_REACTION to 12,
-            HdRangerAnimState.COMBO_SEQUENCE to 24,
-            HdRangerAnimState.VICTORY to 16,
-            HdRangerAnimState.DEFEAT to 16,
-            HdRangerAnimState.MODE_TRANSFORM to 24,
+            HdRangerAnimState.STANDARD_IDLE to 20,
+            HdRangerAnimState.BATTLE_IDLE to 20,
+            HdRangerAnimState.BASIC_GRID_ATTACK to 24,
+            HdRangerAnimState.WEAPON_ATTACK to 28,
+            HdRangerAnimState.UNIQUE_ABILITY to 32,
+            HdRangerAnimState.ULTIMATE_ABILITY to 40,
+            HdRangerAnimState.HIT_REACTION to 16,
+            HdRangerAnimState.BLOCK_REACTION to 16,
+            HdRangerAnimState.COMBO_SEQUENCE to 36,
+            HdRangerAnimState.VICTORY to 24,
+            HdRangerAnimState.DEFEAT to 18,
+            HdRangerAnimState.MODE_TRANSFORM to 48,
         )
 
         val opts = BitmapFactory.Options().apply { inScaled = false }
@@ -369,7 +369,74 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
                     .joinToString("") { "%02x".format(it) }
                 assertEquals("MD5 mismatch for ${seq.atlas.resourceName}", seq.atlas.md5Hash, actualMd5)
             }
+
+            // Verify genuine full-body weapon trajectory tracking (non-static per-frame anchors!)
+            listOf(
+                HdRangerAnimState.WEAPON_ATTACK,
+                HdRangerAnimState.COMBO_SEQUENCE,
+                HdRangerAnimState.ULTIMATE_ABILITY,
+                HdRangerAnimState.UNIQUE_ABILITY,
+            ).forEach { dynamicState ->
+                val seq = pkg.sequences.getValue(dynamicState.stateKey)
+                val minX = seq.frames.minOf { it.vfxAnchorX }
+                val maxX = seq.frames.maxOf { it.vfxAnchorX }
+                val minY = seq.frames.minOf { it.vfxAnchorY }
+                val maxY = seq.frames.maxOf { it.vfxAnchorY }
+                assertTrue(
+                    "${pkg.entityId} $dynamicState must track moving weapon/hand X trajectory (span=${maxX - minX})",
+                    (maxX - minX) >= 0.25f,
+                )
+                assertTrue(
+                    "${pkg.entityId} $dynamicState must track moving weapon/hand Y trajectory (span=${maxY - minY})",
+                    (maxY - minY) >= 0.20f,
+                )
+            }
         }
+
+        // Verify live HdPixelVfxCanvasRenderer dynamic weaponTip tracks windup -> contact -> follow-through
+        val weaponSpec = CombatVfxRegistry.builtInSpecs.first { it.pattern == VfxRenderPattern.SWORD_ARC_SLASH }
+        val mysticWeaponInst = ActiveVfxInstance(
+            instanceId = 9901L,
+            spec = weaponSpec,
+            identity = VfxIdentityContext(
+                unitId = "mystic_red",
+                season = RangerSeason.MYSTIC_FORCE,
+                element = VfxElementType.FIRE,
+                primaryColor = Color(0xFFE52521),
+                secondaryColor = Color(0xFFFFD700),
+                vfxKind = VfxKind.WEAPON_ABILITY,
+            ),
+            eventType = CombatVfxEventType.ATTACK_STARTED,
+            attackerId = "mystic_red",
+            targetIds = listOf("enemy_1"),
+            elapsedMs = 300L,
+            durationMs = 900L,
+        )
+        val stageMetrics = com.example.combat.vfx.VfxStageMetrics(baseUnitSpanPx = 140f)
+        val tipWindup = com.example.combat.vfx.HdPixelVfxCanvasRenderer.resolveDynamicAnimationWeaponTip(
+            inst = mysticWeaponInst,
+            origin = Offset(200f, 300f),
+            facingSign = 1f,
+            casterScale = 1.0f,
+            progress = 0.22f,
+            metrics = stageMetrics,
+            stageWidth = 800f,
+            stageHeight = 500f,
+        )
+        val tipCleave = com.example.combat.vfx.HdPixelVfxCanvasRenderer.resolveDynamicAnimationWeaponTip(
+            inst = mysticWeaponInst,
+            origin = Offset(200f, 300f),
+            facingSign = 1f,
+            casterScale = 1.0f,
+            progress = 0.45f,
+            metrics = stageMetrics,
+            stageWidth = 800f,
+            stageHeight = 500f,
+        )
+        assertTrue(
+            "Dynamic VFX weaponTip must physically travel from windup ($tipWindup) to cleave ($tipCleave)",
+            kotlin.math.hypot((tipCleave.x - tipWindup.x).toDouble(), (tipCleave.y - tipWindup.y).toDouble()) > 15.0,
+        )
 
         // Verify new state routing in HdSpriteAnimationRegistry
         assertEquals(
