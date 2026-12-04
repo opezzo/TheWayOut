@@ -107,40 +107,34 @@ class PixelMegazordEffectInstance(
                     (startPt.x + endPt.x) * 0.5f + 16f * s * cleaveP,
                     (startPt.y + endPt.y) * 0.5f - 12f * s * cleaveP,
                 )
-                val outerW = (13f * s).roundToInt().coerceIn(7, 24)
-                val midW = (9f * s).roundToInt().coerceIn(5, 16)
-                val innerW = (4f * s).roundToInt().coerceIn(2, 8)
+                val outerW = (11f * s).roundToInt().coerceIn(6, 20)
+                val midW = (7f * s).roundToInt().coerceIn(4, 14)
+                val innerW = (3f * s).roundToInt().coerceIn(2, 6)
 
-                // Segmented curved cleave ribbon
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, outerW + 3, ink, fade * 0.82f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, outerW + 3, ink, fade * 0.82f)
-
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, outerW, primaryColor, fade * 0.94f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, outerW, primaryColor, fade * 0.94f)
-
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, midW, secondaryColor, fade * 0.96f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, midW, secondaryColor, fade * 0.96f)
-
+                // Crisp ink-framed curved cleave ribbon (single clean pass per band)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, outerW + 2, ink, fade * 0.78f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, outerW + 2, ink, fade * 0.78f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, outerW, primaryColor, fade * 0.92f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, outerW, primaryColor, fade * 0.92f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, midW, secondaryColor, fade * 0.94f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, midW, secondaryColor, fade * 0.94f)
                 PixelVfxDrawingPrimitives.blendThickLine(buffer, startPt.x, startPt.y, midCtrl.x, midCtrl.y, innerW, white, fade)
                 PixelVfxDrawingPrimitives.blendThickLine(buffer, midCtrl.x, midCtrl.y, endPt.x, endPt.y, innerW, white, fade)
 
-                // Fusion Megazord or twin-sword counter-slash accent
                 if (isComboFusion || motifStyle.contains("shogun") || motifStyle.contains("zeo")) {
                     val cStart = Offset(target.x + 42f * s, target.y - 44f * s)
                     val cEnd = Offset(cStart.x - 84f * s * cleaveP, cStart.y + 88f * s * cleaveP)
-                    PixelVfxDrawingPrimitives.blendThickLine(buffer, cStart.x, cStart.y, cEnd.x, cEnd.y, midW + 2, ink, fade * 0.72f)
-                    PixelVfxDrawingPrimitives.blendThickLine(buffer, cStart.x, cStart.y, cEnd.x, cEnd.y, midW, secondaryColor, fade * 0.90f)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, cStart.x, cStart.y, cEnd.x, cEnd.y, midW, secondaryColor, fade * 0.88f)
                     PixelVfxDrawingPrimitives.blendThickLine(buffer, cStart.x, cStart.y, cEnd.x, cEnd.y, 2, white, fade)
                 }
             }
 
-            // Dual colossal concentric shockwave rings + impact diamond flare
+            // Colossal shockwave ring + impact diamond flare (reduced step count without shrinking radius)
             if (p >= 0.36f) {
                 val waveP = ((p - 0.36f) / 0.64f).coerceIn(0f, 1f)
                 val ringAlpha = fade * (1f - waveP * 0.68f)
-                PixelVfxDrawingPrimitives.drawRing(buffer, target, (18f + waveP * 54f) * s, primaryColor, ringAlpha, steps = 36, thicknessPx = 3, outline = true)
-                PixelVfxDrawingPrimitives.drawRing(buffer, target, (11f + waveP * 38f) * s, white, ringAlpha * 0.92f, steps = 28, thicknessPx = 2, outline = false)
-                PixelVfxDrawingPrimitives.drawStarburst(buffer, target, (20f + waveP * 24f) * s, primaryColor, secondaryColor, fade * 0.92f, rays = 8, rotationRad = waveP * 0.9f)
+                PixelVfxDrawingPrimitives.drawRing(buffer, target, (18f + waveP * 54f) * s, primaryColor, ringAlpha, steps = 24, thicknessPx = 2, outline = true)
+                PixelVfxDrawingPrimitives.drawStarburst(buffer, target, (20f + waveP * 24f) * s, primaryColor, secondaryColor, fade * 0.92f, rays = 6, rotationRad = waveP * 0.9f)
             }
         }
     }
@@ -154,7 +148,6 @@ class PixelMegazordEffectInstance(
         ink: Int,
         white: Int,
     ) {
-        // Multi-node cockpit Zord assembly converging into the Megazord crest emitter
         val nodeCount = if (motifStyle.startsWith("fusion_")) 3 else 5
         val assembleP = (p / 0.28f).coerceIn(0f, 1f)
         val nodeRadius = (28f * (1f - assembleP * 0.80f) + 4f) * s
@@ -169,7 +162,6 @@ class PixelMegazordEffectInstance(
             PixelVfxDrawingPrimitives.blendThickLine(buffer, nx, ny, crestCenter.x, crestCenter.y, 1, white, fade * 0.72f)
         }
 
-        // Colossal Finisher Beam(s) firing from crestCenter to each target
         val fireP = ((p - 0.16f) / 0.42f).coerceIn(0f, 1f)
         if (fireP <= 0f) return
 
@@ -182,47 +174,31 @@ class PixelMegazordEffectInstance(
             val endPt = Offset(crestCenter.x + dx * fireP, crestCenter.y + dy * fireP)
 
             val pulse = 1f + sin((p * 22f).toDouble()).toFloat() * 0.16f
-            val outerW = (15f * s * pulse).roundToInt().coerceIn(8, 30)
-            val midW = (10f * s * pulse).roundToInt().coerceIn(5, 20)
-            val coreW = (4f * s).roundToInt().coerceIn(2, 10)
+            val outerW = (13f * s * pulse).roundToInt().coerceIn(7, 24)
+            val midW = (8f * s * pulse).roundToInt().coerceIn(4, 16)
+            val coreW = (3f * s).roundToInt().coerceIn(2, 8)
 
-            PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, outerW + 3, ink, fade * 0.82f)
+            PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, outerW + 2, ink, fade * 0.80f)
             PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, outerW, primaryColor, fade * 0.92f)
-            PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, midW, secondaryColor, fade * 0.96f)
+            PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, midW, secondaryColor, fade * 0.94f)
             PixelVfxDrawingPrimitives.blendThickLine(buffer, crestCenter.x, crestCenter.y, endPt.x, endPt.y, coreW, white, fade)
 
-            // Twin flanking finisher plasma rails
-            for (rail in -1..1 step 2) {
-                val rOff = (9f * s) * rail
-                PixelVfxDrawingPrimitives.blendThickLine(
-                    buffer,
-                    crestCenter.x + nx * rOff,
-                    crestCenter.y + ny * rOff,
-                    endPt.x + nx * rOff,
-                    endPt.y + ny * rOff,
-                    2,
-                    secondaryColor,
-                    fade * 0.78f,
-                )
-            }
-
             // Sliding colossal energy compression collars along beam
-            for (collar in 0 until 5) {
-                val frac = ((p * 2.4f + collar * 0.2f) % 1f) * fireP
+            for (collar in 0 until 3) {
+                val frac = ((p * 2.4f + collar * 0.33f) % 1f) * fireP
                 val cx = crestCenter.x + dx * frac
                 val cy = crestCenter.y + dy * frac
                 val span = 12f * s
                 PixelVfxDrawingPrimitives.blendThickLine(buffer, cx - nx * span, cy - ny * span, cx + nx * span, cy + ny * span, 2, white, fade * 0.88f)
             }
 
-            // Climactic triple concentric shockwaves + starburst crown on target impact
+            // Climactic shockwaves + starburst crown on target impact (full colossal radius preserved)
             if (p >= 0.44f) {
                 val impP = ((p - 0.44f) / 0.56f).coerceIn(0f, 1f)
                 val ringAlpha = fade * (1f - impP * 0.65f)
-                PixelVfxDrawingPrimitives.drawStarburst(buffer, target, (24f + impP * 28f) * s, primaryColor, secondaryColor, fade * 0.95f, rays = 10, rotationRad = p * 1.4f)
-                PixelVfxDrawingPrimitives.drawRing(buffer, target, (22f + impP * 58f) * s, primaryColor, ringAlpha, steps = 40, thicknessPx = 3, outline = true)
-                PixelVfxDrawingPrimitives.drawRing(buffer, target, (14f + impP * 42f) * s, secondaryColor, ringAlpha * 0.92f, steps = 32, thicknessPx = 2, outline = false)
-                PixelVfxDrawingPrimitives.drawRing(buffer, target, (8f + impP * 26f) * s, white, ringAlpha, steps = 24, thicknessPx = 2, outline = false)
+                PixelVfxDrawingPrimitives.drawStarburst(buffer, target, (24f + impP * 28f) * s, primaryColor, secondaryColor, fade * 0.95f, rays = 8, rotationRad = p * 1.4f)
+                PixelVfxDrawingPrimitives.drawRing(buffer, target, (22f + impP * 58f) * s, primaryColor, ringAlpha, steps = 28, thicknessPx = 2, outline = true)
+                PixelVfxDrawingPrimitives.drawRing(buffer, target, (10f + impP * 32f) * s, white, ringAlpha, steps = 20, thicknessPx = 2, outline = false)
             }
         }
     }

@@ -318,6 +318,14 @@ data class GridRoomDef(
     val coordLabel: String get() = coordinate.id
 }
 
+enum class DungeonMapShape(val label: String) {
+    RECTANGULAR("Standard Grid"),
+    L_SHAPED("L-Shaped Wing"),
+    DIAMOND("Diamond Citadel"),
+    BRANCHING("Branching Sector"),
+    IRREGULAR("Irregular Citadel"),
+}
+
 data class GridFloorDef(
     val floorIndex: Int,
     val dungeonId: GridDungeonId,
@@ -330,6 +338,7 @@ data class GridFloorDef(
     val entryCoordId: String,
     val exitCoordId: String,
     val primaryBossDef: GridDungeonBossDef? = null,
+    val mapShape: DungeonMapShape = DungeonMapShape.RECTANGULAR,
 ) {
     fun roomAt(coordId: String): GridRoomDef? = rooms[coordId]
 

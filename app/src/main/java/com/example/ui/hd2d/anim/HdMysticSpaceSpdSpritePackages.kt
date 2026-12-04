@@ -57,13 +57,451 @@ object HdMysticSpaceSpdSpritePackages {
     )
 
     val mysticRedBattlizerTransformSequence: HdAnimSequenceMeta by lazy {
-        buildModeTransformSequence(
+        HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.MODE_TRANSFORM.stateKey,
             displayName = "Red Dragon Fire Battlizer Ignition",
-            drawableRes = R.drawable.hd_anim_mystic_red_mode_transform,
-            resourceName = "hd_anim_mystic_red_mode_transform",
-            md5Hash = "7164167ea5b00844856bfb0c50a3e731",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = R.drawable.hd_anim_mystic_red_mode_transform,
+                resourceName = "hd_anim_mystic_red_mode_transform",
+                md5Hash = "82c44919d4e168976aad24342e6c9392",
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1536,
+                columns = 4,
+                rows = 6,
+                frameCount = 24,
+            ),
+            nominalFps = 18f,
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+            frames = List(24) { idx ->
+                val dur = when (idx) {
+                    in 0..5 -> 62
+                    in 6..10 -> 54
+                    in 11..13 -> 52
+                    in 14..18 -> 56
+                    else -> 64
+                }
+                val cue = when (idx) {
+                    in 2..5 -> HdVfxCueType.RANGER_GRID_SPARK
+                    in 6..10 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                    in 11..13 -> HdVfxCueType.RANGER_MODE_TRANSFORM_FLASH
+                    in 14..18 -> HdVfxCueType.RANGER_VICTORY_SHINE
+                    else -> HdVfxCueType.NONE
+                }
+                val intensity = when (idx) {
+                    12 -> 1.0f
+                    11, 13 -> 0.94f
+                    in 6..10 -> 0.78f
+                    in 14..18 -> 0.72f
+                    in 2..5 -> 0.50f
+                    else -> 0f
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = dur,
+                    vfxCue = cue,
+                    vfxAnchorX = 0.50f,
+                    vfxAnchorY = if (idx in 11..13) 0.46f else 0.50f,
+                    vfxIntensity = intensity,
+                    isImpactFrame = idx == 11 || idx == 12 || idx == 13,
+                )
+            },
         )
     }
+
+    private fun buildExpandedMysticRedSequences(
+        prefix: String,
+        basicAttackName: String,
+        weaponAttackName: String,
+        uniqueAbilityName: String,
+        ultimateAbilityName: String,
+        comboName: String,
+        victoryName: String,
+        @DrawableRes standardIdleRes: Int,
+        standardIdleMd5: String,
+        @DrawableRes battleIdleRes: Int,
+        battleIdleMd5: String,
+        @DrawableRes basicAttackRes: Int,
+        basicAttackMd5: String,
+        @DrawableRes weaponAttackRes: Int,
+        weaponAttackMd5: String,
+        @DrawableRes uniqueAbilityRes: Int,
+        uniqueAbilityMd5: String,
+        @DrawableRes ultimateAbilityRes: Int,
+        ultimateAbilityMd5: String,
+        @DrawableRes hitReactionRes: Int,
+        hitReactionMd5: String,
+        @DrawableRes blockReactionRes: Int,
+        blockReactionMd5: String,
+        @DrawableRes comboSequenceRes: Int,
+        comboSequenceMd5: String,
+        @DrawableRes victoryRes: Int,
+        victoryMd5: String,
+        @DrawableRes defeatRes: Int,
+        defeatMd5: String,
+        modeTransformSequence: HdAnimSequenceMeta,
+    ): Map<String, HdAnimSequenceMeta> = linkedMapOf(
+        // 1. Standard Idle — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.STANDARD_IDLE.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
+            displayName = "Standard Idle",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = standardIdleRes,
+                resourceName = "hd_anim_${prefix}_standard_idle",
+                md5Hash = standardIdleMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 16f,
+            frames = List(16) { idx -> HdAnimFrameMeta(frameIndex = idx, durationMs = 64) },
+            looping = true,
+        ),
+        // 2. Combat Idle — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.BATTLE_IDLE.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+            displayName = "Battle-Ready Idle",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = battleIdleRes,
+                resourceName = "hd_anim_${prefix}_battle_idle",
+                md5Hash = battleIdleMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 18f,
+            frames = List(16) { idx ->
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (idx == 0 || idx == 8) 60 else 54,
+                    vfxCue = if (idx == 4 || idx == 12) HdVfxCueType.RANGER_GRID_SPARK else HdVfxCueType.NONE,
+                    vfxAnchorX = 0.28f,
+                    vfxAnchorY = 0.44f,
+                    vfxIntensity = if (idx == 4 || idx == 12) 0.44f else 0f,
+                )
+            },
+            looping = true,
+        ),
+        // 3. Basic Grid Attack — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.BASIC_GRID_ATTACK.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
+            displayName = basicAttackName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = basicAttackRes,
+                resourceName = "hd_anim_${prefix}_basic_grid_attack",
+                md5Hash = basicAttackMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 20f,
+            frames = List(16) { idx ->
+                val dur = when (idx) {
+                    in 0..3 -> 52
+                    in 4..9 -> 44
+                    else -> 50
+                }
+                val cue = when (idx) {
+                    5, 6, 9, 10 -> HdVfxCueType.RANGER_GRID_SPARK
+                    7, 8 -> HdVfxCueType.RANGER_IMPACT_FLASH
+                    else -> HdVfxCueType.NONE
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = dur,
+                    vfxCue = cue,
+                    vfxAnchorX = 0.84f,
+                    vfxAnchorY = 0.48f,
+                    vfxIntensity = if (idx == 7 || idx == 8) 1.0f else if (cue != HdVfxCueType.NONE) 0.65f else 0f,
+                    isImpactFrame = idx == 7 || idx == 8,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 4. Weapon Attack — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.WEAPON_ATTACK.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.WEAPON_ATTACK.stateKey,
+            displayName = weaponAttackName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = weaponAttackRes,
+                resourceName = "hd_anim_${prefix}_weapon_attack",
+                md5Hash = weaponAttackMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 21f,
+            frames = List(16) { idx ->
+                val dur = when (idx) {
+                    in 0..4 -> 50
+                    in 5..10 -> 42
+                    else -> 48
+                }
+                val cue = when (idx) {
+                    in 5..11 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                    else -> HdVfxCueType.NONE
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = dur,
+                    vfxCue = cue,
+                    vfxAnchorX = 0.80f,
+                    vfxAnchorY = 0.50f,
+                    vfxIntensity = when (idx) {
+                        7, 8, 9 -> 1.0f
+                        5, 6, 10, 11 -> 0.68f
+                        else -> 0f
+                    },
+                    isImpactFrame = idx == 7 || idx == 8 || idx == 9,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 5. Unique Ability — 20 frames (4x5 = 1024x1280)
+        HdRangerAnimState.UNIQUE_ABILITY.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.UNIQUE_ABILITY.stateKey,
+            displayName = uniqueAbilityName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = uniqueAbilityRes,
+                resourceName = "hd_anim_${prefix}_unique_ability",
+                md5Hash = uniqueAbilityMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1280,
+                columns = 4,
+                rows = 5,
+                frameCount = 20,
+            ),
+            nominalFps = 20f,
+            frames = List(20) { idx ->
+                val dur = when (idx) {
+                    in 0..5 -> 52
+                    in 6..15 -> 46
+                    else -> 50
+                }
+                val cue = when (idx) {
+                    in 2..6 -> HdVfxCueType.RANGER_GRID_SPARK
+                    in 7..15 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                    else -> HdVfxCueType.NONE
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = dur,
+                    vfxCue = cue,
+                    vfxAnchorX = 0.78f,
+                    vfxAnchorY = 0.48f,
+                    vfxIntensity = if (idx in 9..13) 0.96f else if (cue != HdVfxCueType.NONE) 0.64f else 0f,
+                    isImpactFrame = idx == 10 || idx == 12,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 6. Ultimate Ability — 24 frames (4x6 = 1024x1536)
+        HdRangerAnimState.ULTIMATE_ABILITY.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.ULTIMATE_ABILITY.stateKey,
+            displayName = ultimateAbilityName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = ultimateAbilityRes,
+                resourceName = "hd_anim_${prefix}_ultimate_ability",
+                md5Hash = ultimateAbilityMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1536,
+                columns = 4,
+                rows = 6,
+                frameCount = 24,
+            ),
+            nominalFps = 22f,
+            frames = List(24) { idx ->
+                val dur = when (idx) {
+                    in 0..5 -> 50
+                    in 6..11 -> 46
+                    in 12..19 -> 42
+                    else -> 50
+                }
+                val cue = when (idx) {
+                    in 3..11 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                    in 12..19 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                    else -> HdVfxCueType.NONE
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = dur,
+                    vfxCue = cue,
+                    vfxAnchorX = if (idx < 12) 0.56f else 0.84f,
+                    vfxAnchorY = if (idx < 12) 0.44f else 0.52f,
+                    vfxIntensity = if (idx in 14..17) 1.0f else if (cue != HdVfxCueType.NONE) 0.78f else 0f,
+                    isImpactFrame = idx == 14 || idx == 16 || idx == 17,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 7. Hit Reaction — 12 frames (4x3 = 1024x768)
+        HdRangerAnimState.HIT_REACTION.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.HIT_REACTION.stateKey,
+            displayName = "Hit Reaction",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = hitReactionRes,
+                resourceName = "hd_anim_${prefix}_hit_reaction",
+                md5Hash = hitReactionMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 768,
+                columns = 4,
+                rows = 3,
+                frameCount = 12,
+            ),
+            nominalFps = 20f,
+            frames = List(12) { idx ->
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (idx <= 3) 46 else 52,
+                    vfxCue = if (idx <= 3) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                    vfxAnchorX = 0.56f,
+                    vfxAnchorY = 0.48f,
+                    vfxIntensity = if (idx <= 1) 0.96f else if (idx <= 3) 0.60f else 0f,
+                    isImpactFrame = idx == 0 || idx == 1,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 8. Block Reaction — 12 frames (4x3 = 1024x768)
+        HdRangerAnimState.BLOCK_REACTION.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.BLOCK_REACTION.stateKey,
+            displayName = "Mystic Seal Block",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = blockReactionRes,
+                resourceName = "hd_anim_${prefix}_block_reaction",
+                md5Hash = blockReactionMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 768,
+                columns = 4,
+                rows = 3,
+                frameCount = 12,
+            ),
+            nominalFps = 20f,
+            frames = List(12) { idx ->
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (idx in 2..7) 52 else 46,
+                    vfxCue = if (idx in 1..9) HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK else HdVfxCueType.NONE,
+                    vfxAnchorX = 0.72f,
+                    vfxAnchorY = 0.52f,
+                    vfxIntensity = if (idx in 3..6) 0.95f else if (idx in 1..9) 0.62f else 0f,
+                    isImpactFrame = idx == 3 || idx == 4,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 9. Combo Sequence — 24 frames (4x6 = 1024x1536)
+        HdRangerAnimState.COMBO_SEQUENCE.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.COMBO_SEQUENCE.stateKey,
+            displayName = comboName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = comboSequenceRes,
+                resourceName = "hd_anim_${prefix}_combo_sequence",
+                md5Hash = comboSequenceMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1536,
+                columns = 4,
+                rows = 6,
+                frameCount = 24,
+            ),
+            nominalFps = 22f,
+            frames = List(24) { idx ->
+                val isHit1 = idx == 3 || idx == 4
+                val isHit2 = idx == 10 || idx == 11
+                val isHit3 = idx == 17 || idx == 18
+                val cue = when {
+                    idx in 2..5 -> HdVfxCueType.RANGER_GRID_SPARK
+                    idx in 9..12 -> HdVfxCueType.RANGER_WEAPON_SLASH
+                    idx in 15..19 -> HdVfxCueType.RANGER_RESONANCE_SURGE
+                    else -> HdVfxCueType.NONE
+                }
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (isHit1 || isHit2 || isHit3) 42 else 46,
+                    vfxCue = cue,
+                    vfxAnchorX = 0.84f,
+                    vfxAnchorY = if (idx in 9..12) 0.36f else 0.50f,
+                    vfxIntensity = if (isHit3) 1.0f else if (isHit1 || isHit2) 0.88f else if (cue != HdVfxCueType.NONE) 0.58f else 0f,
+                    isImpactFrame = isHit1 || isHit2 || isHit3,
+                )
+            },
+            looping = false,
+            nextStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
+        ),
+        // 10. Victory — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.VICTORY.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.VICTORY.stateKey,
+            displayName = victoryName,
+            atlas = HdAtlasSheetMeta(
+                drawableRes = victoryRes,
+                resourceName = "hd_anim_${prefix}_victory",
+                md5Hash = victoryMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 16f,
+            frames = List(16) { idx ->
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (idx >= 7) 68 else 58,
+                    vfxCue = if (idx in 6..14) HdVfxCueType.RANGER_VICTORY_SHINE else HdVfxCueType.NONE,
+                    vfxAnchorX = 0.32f,
+                    vfxAnchorY = 0.22f,
+                    vfxIntensity = if (idx in 8..13) 0.88f else if (idx in 6..14) 0.55f else 0f,
+                )
+            },
+            looping = true,
+        ),
+        // 11. Defeat — 16 frames (4x4 = 1024x1024)
+        HdRangerAnimState.DEFEAT.stateKey to HdAnimSequenceMeta(
+            stateKey = HdRangerAnimState.DEFEAT.stateKey,
+            displayName = "Defeat",
+            atlas = HdAtlasSheetMeta(
+                drawableRes = defeatRes,
+                resourceName = "hd_anim_${prefix}_defeat",
+                md5Hash = defeatMd5,
+                atlasWidthPx = 1024,
+                atlasHeightPx = 1024,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+            ),
+            nominalFps = 16f,
+            frames = List(16) { idx ->
+                HdAnimFrameMeta(
+                    frameIndex = idx,
+                    durationMs = if (idx <= 4) 56 else 68,
+                    vfxCue = if (idx <= 2) HdVfxCueType.RANGER_IMPACT_FLASH else HdVfxCueType.NONE,
+                    vfxAnchorX = 0.52f,
+                    vfxAnchorY = 0.52f,
+                    vfxIntensity = if (idx == 0) 0.85f else if (idx <= 2) 0.52f else 0f,
+                    isImpactFrame = idx == 0,
+                )
+            },
+            looping = false,
+            holdLastFrame = true,
+            nextStateKey = null,
+        ),
+        // 12. Mode Transformation — 24 frames (4x6 = 1024x1536)
+        HdRangerAnimState.MODE_TRANSFORM.stateKey to modeTransformSequence,
+    )
 
     val mysticGoldAncientTransformSequence: HdAnimSequenceMeta by lazy {
         buildModeTransformSequence(
@@ -123,32 +561,37 @@ object HdMysticSpaceSpdSpritePackages {
             defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
             defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
             sourceMastersDirectory = "hd_anim_sources/mystic_red",
-            sequences = HdInSpaceAndGalaxySpritePackages.buildRangerSequences(
+            sequences = buildExpandedMysticRedSequences(
                 prefix = "mystic_red",
                 basicAttackName = "Phoenix Ember Strike",
                 weaponAttackName = "Magi Staff Sword Mode Slash",
                 uniqueAbilityName = "Galwit Mysto Firestorm",
                 ultimateAbilityName = "Phoenix Inferno Seal",
+                comboName = "Mystic Phoenix 3-Hit Combo",
                 victoryName = "Mystic Force Red Victory",
                 standardIdleRes = R.drawable.hd_anim_mystic_red_standard_idle,
-                standardIdleMd5 = "1e55515652402fb5281fdd32874da562",
+                standardIdleMd5 = "5e4578272e462527f867bebea89ca82d",
                 battleIdleRes = R.drawable.hd_anim_mystic_red_battle_idle,
-                battleIdleMd5 = "2261cdd7b0ee1ace50a9cfc54711216f",
+                battleIdleMd5 = "126db0b74d70a081bf4a839e8c23ba57",
                 basicAttackRes = R.drawable.hd_anim_mystic_red_basic_grid_attack,
-                basicAttackMd5 = "d76b5be04a413a91730a860036444950",
+                basicAttackMd5 = "78a0e43a574d70bd260d257dd6d3db97",
                 weaponAttackRes = R.drawable.hd_anim_mystic_red_weapon_attack,
-                weaponAttackMd5 = "b7a93cc3d231cdbe4e56ca30cc4923ab",
+                weaponAttackMd5 = "adb96f8246f9934e4545ad13701aefc9",
                 uniqueAbilityRes = R.drawable.hd_anim_mystic_red_unique_ability,
-                uniqueAbilityMd5 = "424208d829e349a50db6b93829f47df9",
+                uniqueAbilityMd5 = "357659644cc51eabffa2ddbee7955b0d",
                 ultimateAbilityRes = R.drawable.hd_anim_mystic_red_ultimate_ability,
-                ultimateAbilityMd5 = "d8cd49febb28db983f0165487a5af0e6",
+                ultimateAbilityMd5 = "08e49271176efb60702f08ea57565f13",
                 hitReactionRes = R.drawable.hd_anim_mystic_red_hit_reaction,
-                hitReactionMd5 = "ea458937228da949a0c62dd78eeca430",
+                hitReactionMd5 = "3a4e3f6603c75bcf5d7f4c9af51bb04c",
+                blockReactionRes = R.drawable.hd_anim_mystic_red_block_reaction,
+                blockReactionMd5 = "8970a8890c4d23f8d5b9b480666b2c85",
+                comboSequenceRes = R.drawable.hd_anim_mystic_red_combo_sequence,
+                comboSequenceMd5 = "492ca990181b24a92cf2d49ff711a2f2",
                 victoryRes = R.drawable.hd_anim_mystic_red_victory,
-                victoryMd5 = "0610107ea86fc7bd445443683f23f49b",
+                victoryMd5 = "406430cc6f87388a12ae411fa8088691",
                 defeatRes = R.drawable.hd_anim_mystic_red_defeat,
-                defeatMd5 = "f2435490c8b11f67fa8bdaebdc56f550",
-                modeTransformEntry = HdRangerAnimState.MODE_TRANSFORM.stateKey to mysticRedBattlizerTransformSequence,
+                defeatMd5 = "49ea8cf17553503b28ef4f67f0a20b5d",
+                modeTransformSequence = mysticRedBattlizerTransformSequence,
             ),
         )
     }
@@ -163,32 +606,37 @@ object HdMysticSpaceSpdSpritePackages {
             defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
             defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
             sourceMastersDirectory = "hd_anim_sources/mystic_red_battlizer",
-            sequences = HdInSpaceAndGalaxySpritePackages.buildRangerSequences(
+            sequences = buildExpandedMysticRedSequences(
                 prefix = "mystic_red_battlizer",
                 basicAttackName = "Dragon Claw Inferno",
                 weaponAttackName = "Twin Fire Heart Staffs",
                 uniqueAbilityName = "Dragon Wing Flame Surge",
                 ultimateAbilityName = "Red Dragon Fire Final Strike",
+                comboName = "Red Dragon Fire 3-Hit Combo",
                 victoryName = "Red Dragon Fire Victory",
                 standardIdleRes = R.drawable.hd_anim_mystic_red_battlizer_standard_idle,
-                standardIdleMd5 = "f9e1c86677fe0c173de99632061da01d",
+                standardIdleMd5 = "d94ac3d324636ff75e0b97d850f1c46f",
                 battleIdleRes = R.drawable.hd_anim_mystic_red_battlizer_battle_idle,
-                battleIdleMd5 = "d522302233fb30baf328576a21b3106b",
+                battleIdleMd5 = "9a7db80c055a2c6ae778642251af5bcc",
                 basicAttackRes = R.drawable.hd_anim_mystic_red_battlizer_basic_grid_attack,
-                basicAttackMd5 = "39dd9526aab8023f34487e22523b10fa",
+                basicAttackMd5 = "fee7c064cdb94198b03613cacef0e356",
                 weaponAttackRes = R.drawable.hd_anim_mystic_red_battlizer_weapon_attack,
-                weaponAttackMd5 = "a5e9f5ee36a41eb9569685a7d25dfaf7",
+                weaponAttackMd5 = "3caa529f6210841459346baf41699979",
                 uniqueAbilityRes = R.drawable.hd_anim_mystic_red_battlizer_unique_ability,
-                uniqueAbilityMd5 = "2c53b42412b92ef443fcf60fadabd5e7",
+                uniqueAbilityMd5 = "2aaa6429d75a012300f3bde7ddb3b037",
                 ultimateAbilityRes = R.drawable.hd_anim_mystic_red_battlizer_ultimate_ability,
-                ultimateAbilityMd5 = "efa2abc4ab4a7003648affe59b980737",
+                ultimateAbilityMd5 = "c971651646ae7ae1f5c984acd699c82c",
                 hitReactionRes = R.drawable.hd_anim_mystic_red_battlizer_hit_reaction,
-                hitReactionMd5 = "d7acb15059cb24ee942c69b6bb3e0790",
+                hitReactionMd5 = "3e1f683307d9b0be100589e1937d6ceb",
+                blockReactionRes = R.drawable.hd_anim_mystic_red_battlizer_block_reaction,
+                blockReactionMd5 = "ec59c1b91ce0918b7fc994ae2b85afb6",
+                comboSequenceRes = R.drawable.hd_anim_mystic_red_battlizer_combo_sequence,
+                comboSequenceMd5 = "ba2de5efb435b5e578d5f9b16284c99f",
                 victoryRes = R.drawable.hd_anim_mystic_red_battlizer_victory,
-                victoryMd5 = "875e2e4eaf33d170f1d6977817a975ee",
+                victoryMd5 = "f3c3c08c9a1c3f1f33d070d7909c04ef",
                 defeatRes = R.drawable.hd_anim_mystic_red_battlizer_defeat,
-                defeatMd5 = "dab2abb8da3b8a0fa55e2946394f4915",
-                modeTransformEntry = HdRangerAnimState.MODE_TRANSFORM.stateKey to mysticRedBattlizerTransformSequence,
+                defeatMd5 = "71e3743294dea722a9d255ad473c3c26",
+                modeTransformSequence = mysticRedBattlizerTransformSequence,
             ),
         )
     }

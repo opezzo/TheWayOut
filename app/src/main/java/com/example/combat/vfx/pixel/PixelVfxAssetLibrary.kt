@@ -66,7 +66,21 @@ object PixelVfxAssetLibrary {
     const val MEGAZORD_FINISHER = "vfx_sheet_megazord_finisher_8f"
     const val DEFEAT_DISSOLVE = "vfx_sheet_defeat_dissolve_8f"
 
+    // Group A approved multi-frame RGBA8888 VFX sheets packed from public/assets/aistudio/ (8x2 = 16 frames @ 96x96)
+    const val GA_ANIME_IMPACT = "vfx_ga_anime_impact_16f"
+    const val GA_FORCE_FIELD_DOME = "vfx_ga_force_field_dome_16f"
+    const val GA_ATTACK_DOWN = "vfx_ga_attack_down_16f"
+    const val GA_BEAST_CLAW = "vfx_ga_beast_claw_16f"
+    const val GA_BLAZING_COMBO = "vfx_ga_blazing_combo_16f"
+    const val GA_DEFENSE_DOWN = "vfx_ga_defense_down_16f"
+    const val GA_EARTH_SPIKES = "vfx_ga_earth_spikes_16f"
+    const val GA_FIRE_SHIELD = "vfx_ga_fire_shield_16f"
+    const val GA_GREATSWORD_SWEEP = "vfx_ga_greatsword_sweep_16f"
+    const val GA_GREEN_HEAL_BURST = "vfx_ga_green_heal_burst_16f"
+    const val GA_STUN_CONFUSION = "vfx_ga_stun_confusion_16f"
+
     val entries: List<PixelVfxAssetEntry> = listOf(
+        // Group B — 32 approved 8-frame strips (64x64)
         PixelVfxAssetEntry(SWORD_SLASH, R.drawable.vfx_sheet_sword_slash_8f, visualArchetype = "Diagonal flaming crescent sword slash"),
         PixelVfxAssetEntry(HEAVY_CLEAVE, R.drawable.vfx_sheet_heavy_cleave_8f, visualArchetype = "Heavy crescent axe/cleave wave with spark droplets"),
         PixelVfxAssetEntry(SPEAR_THRUST, R.drawable.vfx_sheet_spear_thrust_8f, visualArchetype = "Piercing lance/spear directional energy thrust"),
@@ -82,27 +96,52 @@ object PixelVfxAssetLibrary {
         PixelVfxAssetEntry(WIND_CYCLONE, R.drawable.vfx_sheet_wind_cyclone_8f, visualArchetype = "Swirling teal emerald wind cyclone vortex"),
         PixelVfxAssetEntry(EARTH_SEISMIC, R.drawable.vfx_sheet_earth_seismic_8f, visualArchetype = "Seismic crescent ground shockwave and debris"),
         PixelVfxAssetEntry(DARK_VOID, R.drawable.vfx_sheet_dark_void_8f, visualArchetype = "Swirling dark violet void vortex"),
-        PixelVfxAssetEntry(DEBUFF_HEX, R.drawable.vfx_sheet_debuff_hex_8f, visualArchetype = "Swirling hex curse vortex (shares visual strip with dark_void)"),
+        PixelVfxAssetEntry(DEBUFF_HEX, R.drawable.vfx_sheet_debuff_hex_8f, visualArchetype = "Swirling hex curse vortex"),
         PixelVfxAssetEntry(POISON_MIASMA, R.drawable.vfx_sheet_poison_miasma_8f, visualArchetype = "Toxic miasma poison burst"),
         PixelVfxAssetEntry(CORROSIVE_ACID, R.drawable.vfx_sheet_corrosive_acid_8f, visualArchetype = "Corrosive acid splash burst"),
         PixelVfxAssetEntry(HEAL_FOUNTAIN, R.drawable.vfx_sheet_heal_fountain_8f, visualArchetype = "Swirling emerald restorative healing vortex"),
         PixelVfxAssetEntry(SHIELD_DOME, R.drawable.vfx_sheet_shield_dome_8f, visualArchetype = "Crystalline 6-point defensive barrier prism"),
         PixelVfxAssetEntry(MORPH_GRID, R.drawable.vfx_sheet_morph_grid_8f, visualArchetype = "Golden crackling Morphin Grid / mystic rune surge"),
         PixelVfxAssetEntry(BUFF_CHEVRON, R.drawable.vfx_sheet_buff_chevron_8f, visualArchetype = "8-point golden radiant starburst flare"),
-        PixelVfxAssetEntry(GRID_SURGE, R.drawable.vfx_sheet_grid_surge_8f, visualArchetype = "8-point golden grid surge flare (shares strip with buff_chevron)"),
-        PixelVfxAssetEntry(HIT_SPARKS, R.drawable.vfx_sheet_hit_sparks_8f, visualArchetype = "8-point impact hit spark starburst (shares strip with buff_chevron)"),
-        PixelVfxAssetEntry(LIGHT_PRISM, R.drawable.vfx_sheet_light_prism_8f, visualArchetype = "8-point solar light prism burst (shares strip with buff_chevron)"),
-        PixelVfxAssetEntry(VICTORY_BURST, R.drawable.vfx_sheet_victory_burst_8f, visualArchetype = "8-point victory celebration burst (shares strip with buff_chevron)"),
+        PixelVfxAssetEntry(GRID_SURGE, R.drawable.vfx_sheet_grid_surge_8f, visualArchetype = "8-point golden grid surge flare"),
+        PixelVfxAssetEntry(HIT_SPARKS, R.drawable.vfx_sheet_hit_sparks_8f, visualArchetype = "8-point impact hit spark starburst"),
+        PixelVfxAssetEntry(LIGHT_PRISM, R.drawable.vfx_sheet_light_prism_8f, visualArchetype = "8-point solar light prism burst"),
+        PixelVfxAssetEntry(VICTORY_BURST, R.drawable.vfx_sheet_victory_burst_8f, visualArchetype = "8-point victory celebration burst"),
         PixelVfxAssetEntry(CRIT_BURST, R.drawable.vfx_sheet_crit_burst_8f, visualArchetype = "Explosive high-impact critical flash star"),
         PixelVfxAssetEntry(ZORD_CANNON, R.drawable.vfx_sheet_zord_cannon_8f, visualArchetype = "Heavy mecha Zord cannon beam/shell burst"),
         PixelVfxAssetEntry(MISSILE_BARRAGE, R.drawable.vfx_sheet_missile_barrage_8f, visualArchetype = "Mecha missile salvo directional trail/flare"),
         PixelVfxAssetEntry(ZORD_EXPLOSION, R.drawable.vfx_sheet_zord_explosion_8f, visualArchetype = "Expanding crimson-gold ringed explosion shockwave"),
         PixelVfxAssetEntry(MEGAZORD_FINISHER, R.drawable.vfx_sheet_megazord_finisher_8f, visualArchetype = "Colossal ringed solar-gold Megazord finisher blast"),
         PixelVfxAssetEntry(DEFEAT_DISSOLVE, R.drawable.vfx_sheet_defeat_dissolve_8f, visualArchetype = "Dissolving particle shatter dissipation strip"),
+        // Group A — 10 approved newly integrated PNG VFX sheets + Stun Confusion dizzy-stars halo (96x96, 8x2 = 16 frames)
+        PixelVfxAssetEntry(GA_ANIME_IMPACT, R.drawable.vfx_ga_anime_impact_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-contrast anime impact flash frame"),
+        PixelVfxAssetEntry(GA_FORCE_FIELD_DOME, R.drawable.vfx_ga_force_field_dome_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Spherical translucent pixel-art force field dome"),
+        PixelVfxAssetEntry(GA_ATTACK_DOWN, R.drawable.vfx_ga_attack_down_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Shattering sword with crimson downward Attack Down chevrons"),
+        PixelVfxAssetEntry(GA_BEAST_CLAW, R.drawable.vfx_ga_beast_claw_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Blazing triple beast claw rend slash"),
+        PixelVfxAssetEntry(GA_BLAZING_COMBO, R.drawable.vfx_ga_blazing_combo_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Multi-hit blazing combo slash arcs"),
+        PixelVfxAssetEntry(GA_DEFENSE_DOWN, R.drawable.vfx_ga_defense_down_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Shattering shield with crimson downward Defense Down chevrons"),
+        PixelVfxAssetEntry(GA_EARTH_SPIKES, R.drawable.vfx_ga_earth_spikes_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Erupting jagged seismic rock spikes and ground fissure"),
+        PixelVfxAssetEntry(GA_FIRE_SHIELD, R.drawable.vfx_ga_fire_shield_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Orbiting flame ring fire-shield / burn aura"),
+        PixelVfxAssetEntry(GA_GREATSWORD_SWEEP, R.drawable.vfx_ga_greatsword_sweep_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Wide sweeping greatsword shockwave arc with sparks"),
+        PixelVfxAssetEntry(GA_GREEN_HEAL_BURST, R.drawable.vfx_ga_green_heal_burst_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Emerald restorative healing pillar burst and ground rings"),
+        PixelVfxAssetEntry(GA_STUN_CONFUSION, R.drawable.vfx_ga_stun_confusion_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Orbiting golden dizzy stars confusion halo for Stun status"),
     )
 
     val byKey: Map<String, PixelVfxAssetEntry> = entries.associateBy { it.assetKey }
     val ALL_ASSET_KEYS: List<String> = entries.map { it.assetKey }
+    val GROUP_A_ASSET_KEYS: List<String> = listOf(
+        GA_ANIME_IMPACT,
+        GA_FORCE_FIELD_DOME,
+        GA_ATTACK_DOWN,
+        GA_BEAST_CLAW,
+        GA_BLAZING_COMBO,
+        GA_DEFENSE_DOWN,
+        GA_EARTH_SPIKES,
+        GA_FIRE_SHIELD,
+        GA_GREATSWORD_SWEEP,
+        GA_GREEN_HEAL_BURST,
+        GA_STUN_CONFUSION,
+    )
 
     @Volatile
     private var appContext: Context? = null

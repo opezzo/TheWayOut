@@ -117,6 +117,9 @@ class PixelVfxSpriteSheet(
 ) {
     val totalFrames: Int = (columns * rows).coerceAtLeast(1)
     private val framePixelsCache = mutableMapOf<Int, IntArray>()
+    private val gradedFrameCache = object : LinkedHashMap<Long, IntArray>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, IntArray>?): Boolean = size > 36
+    }
 
     fun getFramePixels(frameIndex: Int): IntArray {
         val safeIdx = ((frameIndex % totalFrames) + totalFrames) % totalFrames
@@ -141,6 +144,33 @@ class PixelVfxSpriteSheet(
             }
             pixels
         }
+    }
+
+    /**
+     * Returns a cached color-graded copy of [frameIndex] so large scaled Megazord/AoE blits
+     * never re-run per-pixel luminance floating-point grading on every output pixel.
+     */
+    private fun getGradedFramePixels(frameIndex: Int, colorGrade: PixelVfxColorGrade?): IntArray {
+        val base = getFramePixels(frameIndex)
+        if (colorGrade == null || colorGrade.strength <= 0.005f) return base
+        val safeIdx = ((frameIndex % totalFrames) + totalFrames) % totalFrames
+        val strengthBucket = (colorGrade.strength * 20f).toInt().coerceIn(0, 20)
+        val key = (safeIdx.toLong() shl 52) xor
+            ((strengthBucket.toLong() and 0x3FL) shl 46) xor
+            ((colorGrade.primaryArgb.toLong() and 0xFFFFFFL) shl 22) xor
+            (colorGrade.secondaryArgb.toLong() and 0x3FFFFFL)
+        synchronized(gradedFrameCache) {
+            gradedFrameCache[key]?.let { return it }
+        }
+        val out = IntArray(base.size)
+        for (i in base.indices) {
+            val px = base[i]
+            out[i] = if (((px ushr 24) and 0xFF) == 0) 0 else colorGrade.gradePixel(px)
+        }
+        synchronized(gradedFrameCache) {
+            gradedFrameCache[key] = out
+        }
+        return out
     }
 
     /**
@@ -190,9 +220,8 @@ class PixelVfxSpriteSheet(
 
     /**
      * Transformed nearest-neighbor pixel-art blit centered at ([centerX], [centerY]) with
-     * non-destructive color grading, floating-point scale, rotation, mirroring, alpha modulation,
-     * and selectable [PixelVfxSpriteBlend]. Uses inverse nearest-neighbor mapping so rotated
-     * pixel art stays solid with zero gaps and zero per-frame array allocations.
+     * cached non-destructive color grading, axis-aligned fast path (for unrotated sprites),
+     * floating-point scale, rotation, mirroring, alpha modulation, and selectable [PixelVfxSpriteBlend].
      */
     fun blitTransformedCentered(
         buffer: PixelVfxBuffer,
@@ -209,11 +238,65 @@ class PixelVfxSpriteSheet(
         blend: PixelVfxSpriteBlend = PixelVfxSpriteBlend.ALPHA,
     ): Int {
         if (scaleX <= 0.05f || scaleY <= 0.05f || alpha <= 0.01f) return 0
-        val pixels = getFramePixels(frameIndex)
+        val pixels = getGradedFramePixels(frameIndex, colorGrade)
         val fw = frameWidth
         val fh = frameHeight
         val halfW = fw * 0.5f * scaleX
         val halfH = fh * 0.5f * scaleY
+        val clampedAlpha = alpha.coerceIn(0f, 1f)
+        val fullAlpha = clampedAlpha >= 0.995f
+        val bufPixels = buffer.pixels
+        val bufW = buffer.width
+        val invScaleX = 1f / scaleX
+        val invScaleY = 1f / scaleY
+        val halfSrcW = fw * 0.5f
+        val halfSrcH = fh * 0.5f
+        var written = 0
+
+        // Fast path: axis-aligned unrotated blit avoids per-pixel trigonometry and float multiplies
+        val normalizedRot = rotationRad % (2f * kotlin.math.PI.toFloat())
+        if (kotlin.math.abs(normalizedRot) < 0.005f) {
+            val minX = max(0, floor(centerX - halfW).toInt())
+            val maxX = min(bufW - 1, ceil(centerX + halfW).toInt())
+            val minY = max(0, floor(centerY - halfH).toInt())
+            val maxY = min(buffer.height - 1, ceil(centerY + halfH).toInt())
+            if (minX > maxX || minY > maxY) return 0
+
+            for (py in minY..maxY) {
+                val iy = floor((py + 0.5f - centerY) * invScaleY + halfSrcH).toInt()
+                if (iy < 0 || iy >= fh) continue
+                val sy = if (flipV) fh - 1 - iy else iy
+                val srcRowOffset = sy * fw
+                val dstRowOffset = py * bufW
+                var srcXFloat = (minX + 0.5f - centerX) * invScaleX + halfSrcW
+                for (px in minX..maxX) {
+                    val ix = floor(srcXFloat).toInt()
+                    srcXFloat += invScaleX
+                    if (ix < 0 || ix >= fw) continue
+                    val sx = if (flipH) fw - 1 - ix else ix
+                    val graded = pixels[srcRowOffset + sx]
+                    val rawAlpha = (graded ushr 24) and 0xFF
+                    if (rawAlpha == 0) continue
+
+                    val finalSrc = if (fullAlpha) {
+                        graded
+                    } else {
+                        val effAlpha = (rawAlpha * clampedAlpha).toInt()
+                        if (effAlpha <= 0) continue
+                        (effAlpha shl 24) or (graded and 0x00FFFFFF)
+                    }
+                    val dstIdx = dstRowOffset + px
+                    val dst = bufPixels[dstIdx]
+                    bufPixels[dstIdx] = when (blend) {
+                        PixelVfxSpriteBlend.ALPHA -> PixelVfxBlend.blendAlpha(dst, finalSrc)
+                        PixelVfxSpriteBlend.ADDITIVE -> PixelVfxBlend.blendAdditive(dst, finalSrc)
+                        PixelVfxSpriteBlend.SCREEN -> PixelVfxBlend.blendScreen(dst, finalSrc)
+                    }
+                    written++
+                }
+            }
+            return written
+        }
 
         val cosR = cos(rotationRad)
         val sinR = sin(rotationRad)
@@ -224,44 +307,40 @@ class PixelVfxSpriteSheet(
         val boundHalfH = halfW * absSin + halfH * absCos
 
         val minX = max(0, floor(centerX - boundHalfW).toInt())
-        val maxX = min(buffer.width - 1, ceil(centerX + boundHalfW).toInt())
+        val maxX = min(bufW - 1, ceil(centerX + boundHalfW).toInt())
         val minY = max(0, floor(centerY - boundHalfH).toInt())
         val maxY = min(buffer.height - 1, ceil(centerY + boundHalfH).toInt())
         if (minX > maxX || minY > maxY) return 0
 
-        val invScaleX = 1f / scaleX
-        val invScaleY = 1f / scaleY
-        val halfSrcW = fw * 0.5f
-        val halfSrcH = fh * 0.5f
-        val clampedAlpha = alpha.coerceIn(0f, 1f)
-        val bufPixels = buffer.pixels
-        val bufW = buffer.width
-        var written = 0
+        val stepXx = cosR * invScaleX
+        val stepYx = -sinR * invScaleY
 
         for (py in minY..maxY) {
             val dy = py + 0.5f - centerY
             val rowOffset = py * bufW
+            val dx0 = minX + 0.5f - centerX
+            var localX = (dx0 * cosR + dy * sinR) * invScaleX + halfSrcW
+            var localY = (-dx0 * sinR + dy * cosR) * invScaleY + halfSrcH
             for (px in minX..maxX) {
-                val dx = px + 0.5f - centerX
-                // Inverse rotate & scale back into source frame pixel coordinates
-                val localX = (dx * cosR + dy * sinR) * invScaleX + halfSrcW
-                val localY = (-dx * sinR + dy * cosR) * invScaleY + halfSrcH
-
                 val ix = floor(localX).toInt()
                 val iy = floor(localY).toInt()
+                localX += stepXx
+                localY += stepYx
                 if (ix < 0 || ix >= fw || iy < 0 || iy >= fh) continue
 
                 val sx = if (flipH) fw - 1 - ix else ix
                 val sy = if (flipV) fh - 1 - iy else iy
-                val rawSrc = pixels[sy * fw + sx]
-                val rawAlpha = (rawSrc ushr 24) and 0xFF
+                val graded = pixels[sy * fw + sx]
+                val rawAlpha = (graded ushr 24) and 0xFF
                 if (rawAlpha == 0) continue
 
-                val graded = colorGrade?.gradePixel(rawSrc) ?: rawSrc
-                val effAlpha = ((rawAlpha * clampedAlpha).toInt()).coerceIn(0, 255)
-                if (effAlpha == 0) continue
-
-                val finalSrc = (effAlpha shl 24) or (graded and 0x00FFFFFF)
+                val finalSrc = if (fullAlpha) {
+                    graded
+                } else {
+                    val effAlpha = (rawAlpha * clampedAlpha).toInt()
+                    if (effAlpha <= 0) continue
+                    (effAlpha shl 24) or (graded and 0x00FFFFFF)
+                }
                 val dstIdx = rowOffset + px
                 val dst = bufPixels[dstIdx]
                 bufPixels[dstIdx] = when (blend) {

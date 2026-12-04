@@ -824,6 +824,20 @@ object BattlePassCatalog {
             unlockSourceLabel = "Native In-Battle Mode Change (Galaxy Green)",
             isModeChangeForm = true,
         ),
+        SuitFormDef(
+            id = "suit_overdrive_blue_battlizer",
+            rangerId = "overdrive_blue",
+            name = "Hovertek Sonic Rotor Battlizer",
+            subtitle = "Hovertek VTOL Turbine Mode",
+            description = "Dax fuses with his Hovertek Cycle to deploy twin VTOL sonic-rotor wing pauldrons, sternum searchlight cannons, forearm fairing rotor-shield, and thruster greaves.",
+            primaryAccent = RangerBlue,
+            trimAccent = CyberCyan,
+            atkBonusPercent = 10,
+            defBonusPercent = 8,
+            spdBonus = 10,
+            unlockSourceLabel = "Blue Season Pass • Rank 200 Battlizer Selection Vault",
+            isModeChangeForm = true,
+        ),
     )
 
     private val curatedGeneralRanks1To15: List<FreePassRankDef> = listOf(

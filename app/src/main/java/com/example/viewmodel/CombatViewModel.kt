@@ -5097,10 +5097,27 @@ class CombatViewModel : ViewModel() {
         val state = _battleState.value ?: return
         val cfg = activeBattleConfig ?: return
         val victoryPresentation = if (victory) {
+            val survivingRangerIds = if (!state.inZordPhase) {
+                state.allies
+                    .filter { !it.isZord && !it.isMegazord && it.isAlive }
+                    .map { it.id }
+                    .ifEmpty { state.participatingSquadIds.ifEmpty { activeSquadIds } }
+            } else {
+                state.participatingSquadIds.ifEmpty { activeSquadIds }
+            }
+            val liveEquippedSuits = buildMap {
+                putAll(activeEquippedSuits)
+                state.allies.forEach { ally ->
+                    val liveForm = ally.suitFormId?.takeIf { it.isNotBlank() }
+                    if (liveForm != null) {
+                        put(ally.id, liveForm)
+                    }
+                }
+            }
             buildVictoryPresentationSpec(
-                participatingIds = state.participatingSquadIds.ifEmpty { activeSquadIds },
+                participatingIds = survivingRangerIds,
                 cfg = cfg,
-                equippedSuits = activeEquippedSuits,
+                equippedSuits = liveEquippedSuits,
             )
         } else null
 

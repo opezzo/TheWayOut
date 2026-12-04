@@ -40,6 +40,8 @@ enum class HdRangerAnimState(
     UNIQUE_ABILITY("ranger_unique_ability", "Unique Ability"),
     ULTIMATE_ABILITY("ranger_ultimate_ability", "Ultimate Ability"),
     HIT_REACTION("ranger_hit_reaction", "Hit Reaction"),
+    BLOCK_REACTION("ranger_block_reaction", "Block Reaction"),
+    COMBO_SEQUENCE("ranger_combo_sequence", "Combo Sequence"),
     VICTORY("ranger_victory", "Victory"),
     DEFEAT("ranger_defeat", "Defeat"),
     MODE_TRANSFORM("ranger_mode_transform", "Mode Change Transformation");
@@ -122,6 +124,7 @@ enum class HdVfxCueType {
     RANGER_IMPACT_FLASH,
     RANGER_VICTORY_SHINE,
     RANGER_MODE_TRANSFORM_FLASH,
+    RANGER_MYSTIC_SHIELD_BLOCK,
 
     // Zord / Dragonzord reusable VFX cues (6 required categories)
     ZORD_DRILL_IMPACT,
@@ -241,8 +244,12 @@ data class HdCharacterAnimPackage(
     val sourceMastersDirectory: String,
 ) {
     fun sequenceFor(stateKey: String): HdAnimSequenceMeta {
-        return sequences[stateKey]
-            ?: sequences[defaultCombatIdleStateKey]
+        sequences[stateKey]?.let { return it }
+        if (stateKey == HdRangerAnimState.COMBO_SEQUENCE.stateKey) {
+            sequences[HdRangerAnimState.ULTIMATE_ABILITY.stateKey]?.let { return it }
+            sequences[HdRangerAnimState.UNIQUE_ABILITY.stateKey]?.let { return it }
+        }
+        return sequences[defaultCombatIdleStateKey]
             ?: sequences[defaultIdleStateKey]
             ?: sequences.values.first()
     }

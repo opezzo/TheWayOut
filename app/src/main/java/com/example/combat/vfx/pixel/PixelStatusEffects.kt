@@ -233,6 +233,55 @@ internal object PixelStatusRendererHelper {
         }
     }
 
+    /**
+     * Resolves the authoritative approved sprite-sheet asset key for a sustained [StatusEffectType].
+     * Uses Group A sheets (`vfx_ga_*_16f`) and Group B sheets (`vfx_sheet_*_8f`) exclusively.
+     */
+    fun statusAssetKeyFor(statusType: StatusEffectType): String = when (statusType) {
+        StatusEffectType.STUN -> PixelVfxAssetLibrary.GA_STUN_CONFUSION
+        StatusEffectType.BURN -> PixelVfxAssetLibrary.GA_FIRE_SHIELD
+        StatusEffectType.POISON -> PixelVfxAssetLibrary.POISON_MIASMA
+        StatusEffectType.WEAKEN, StatusEffectType.ACCURACY_DOWN -> PixelVfxAssetLibrary.GA_ATTACK_DOWN
+        StatusEffectType.ARMOR_BREAK -> PixelVfxAssetLibrary.GA_DEFENSE_DOWN
+        StatusEffectType.SHIELD, StatusEffectType.DEF_UP -> PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME
+        StatusEffectType.ATK_UP, StatusEffectType.EVASION_UP -> PixelVfxAssetLibrary.BUFF_CHEVRON
+        StatusEffectType.COMBAT_LOCKDOWN, StatusEffectType.GRID_SUPPRESSION -> PixelVfxAssetLibrary.SHIELD_DOME
+        StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.MORPH_DISRUPTION, StatusEffectType.ENERGY_DRAIN ->
+            PixelVfxAssetLibrary.LIGHTNING_ARC
+        StatusEffectType.CORRUPTION -> PixelVfxAssetLibrary.DARK_VOID
+        StatusEffectType.SLEEP -> PixelVfxAssetLibrary.LIGHT_PRISM
+    }
+
+    private fun blitStatusSheet(
+        buffer: PixelVfxBuffer,
+        assetKey: String,
+        centerX: Float,
+        centerY: Float,
+        targetSpanPx: Float,
+        pulsePhase: Float,
+        alpha: Float = 0.96f,
+        blend: PixelVfxSpriteBlend = PixelVfxSpriteBlend.ALPHA,
+        colorGrade: PixelVfxColorGrade? = null,
+    ): Boolean {
+        val sheet = PixelVfxAssetLibrary.getSheet(assetKey) ?: return false
+        val frameIdx = ((pulsePhase.coerceIn(0f, 0.9999f)) * sheet.totalFrames).toInt()
+            .coerceIn(0, (sheet.totalFrames - 1).coerceAtLeast(0))
+        val scale = (targetSpanPx / sheet.frameWidth.toFloat()).coerceIn(0.45f, 3.2f)
+        val written = sheet.blitTransformedCentered(
+            buffer = buffer,
+            frameIndex = frameIdx,
+            centerX = centerX,
+            centerY = centerY,
+            scaleX = scale,
+            scaleY = scale,
+            rotationRad = 0f,
+            alpha = alpha,
+            colorGrade = colorGrade,
+            blend = blend,
+        )
+        return written > 0
+    }
+
     fun renderCharacterAttachedStatus(
         buffer: PixelVfxBuffer,
         statusType: StatusEffectType,
@@ -244,39 +293,77 @@ internal object PixelStatusRendererHelper {
     ) {
         val bodyRadius = spriteSpanPx * 0.30f
         val torsoY = unitCenter.y.coerceAtLeast(safeTopPx + px * 6f)
-        val headY = (unitCenter.y - spriteSpanPx * 0.36f).coerceAtLeast(safeTopPx + px * 3f)
-        val feetY = (unitCenter.y + spriteSpanPx * 0.32f).coerceAtMost(buffer.height - px * 4f)
-        val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
+        val headY = (unitCenter.y - spriteSpanPx * 0.40f).coerceAtLeast(safeTopPx + px * 4f)
+        val feetY = (unitCenter.y + spriteSpanPx * 0.24f).coerceAtMost(buffer.height - px * 4f)
         val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
 
         when (statusType) {
+            // STUN — Approved animated Confusion VFX (orbiting dizzy stars halo) attached above the entity,
+            // following its position & scale for the full duration of Stun and vanishing upon expiry/cleanse.
+            StatusEffectType.STUN -> {
+                val rendered = blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.GA_STUN_CONFUSION,
+                    centerX = unitCenter.x,
+                    centerY = headY,
+                    targetSpanPx = spriteSpanPx * 0.86f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.98f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+                if (!rendered) {
+                    drawCompactGlyph(
+                        buffer = buffer,
+                        center = Offset(unitCenter.x, headY),
+                        glyph = VfxStatusGlyph.ORBIT_STARS,
+                        px = px * 1.15f,
+                        primaryColor = PixelVfxBuffer.argb(255, 250, 204, 21),
+                        secondaryColor = white,
+                        phase = pulsePhase,
+                        alpha = 0.95f,
+                    )
+                }
+            }
+
             StatusEffectType.BURN -> {
-                val red = PixelVfxBuffer.argb(255, 229, 37, 33)
-                val orange = PixelVfxBuffer.argb(255, 255, 109, 0)
-                val yellow = PixelVfxBuffer.argb(255, 255, 245, 157)
-                for (i in 0 until 4) {
-                    val cycle = (pulsePhase + i * 0.25f) % 1f
-                    val laneX = unitCenter.x + (i - 1.5f) * (bodyRadius * 0.55f) + sin((cycle + i) * 6.283f) * px * 1.4f
-                    val flameY = feetY - cycle * (spriteSpanPx * 0.52f)
-                    val fade = (1f - abs(cycle - 0.45f) * 1.6f).coerceIn(0.25f, 0.95f)
-                    PixelVfxDrawingPrimitives.outlineBlock(buffer, laneX, flameY, (px * 0.55f).roundToInt().coerceAtLeast(1), red, ink, fade)
-                    PixelVfxDrawingPrimitives.blendBlock(buffer, laneX, flameY - 1f, (px * 0.35f).roundToInt(), orange, fade)
-                    PixelVfxDrawingPrimitives.blendDot(buffer, laneX, flameY - 1f, yellow, fade)
+                val rendered = blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.GA_FIRE_SHIELD,
+                    centerX = unitCenter.x,
+                    centerY = torsoY + spriteSpanPx * 0.06f,
+                    targetSpanPx = spriteSpanPx * 1.05f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.92f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+                if (!rendered) {
+                    blitStatusSheet(
+                        buffer = buffer,
+                        assetKey = PixelVfxAssetLibrary.FIRE_BURST,
+                        centerX = unitCenter.x,
+                        centerY = torsoY,
+                        targetSpanPx = spriteSpanPx * 0.88f,
+                        pulsePhase = pulsePhase,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                    )
                 }
             }
 
             StatusEffectType.POISON -> {
-                val violet = PixelVfxBuffer.argb(255, 168, 85, 247)
-                val toxicGreen = PixelVfxBuffer.argb(255, 74, 222, 128)
-                for (i in 0 until 4) {
-                    val cycle = (pulsePhase + i * 0.27f) % 1f
-                    val bx = unitCenter.x + cos((i * 1.7f + cycle * 4f).toDouble()).toFloat() * (bodyRadius * 0.72f)
-                    val by = feetY - cycle * (spriteSpanPx * 0.56f)
-                    val r = px * (1.0f + (i % 2) * 0.4f)
-                    val alpha = (1f - cycle * 0.85f).coerceIn(0.25f, 0.92f)
-                    PixelVfxDrawingPrimitives.drawRing(buffer, Offset(bx, by), r, violet, alpha, steps = 12, thicknessPx = 1, outline = true)
-                    PixelVfxDrawingPrimitives.blendDot(buffer, bx - px * 0.3f, by - px * 0.3f, toxicGreen, alpha)
-                }
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.POISON_MIASMA,
+                    centerX = unitCenter.x,
+                    centerY = torsoY,
+                    targetSpanPx = spriteSpanPx * 0.92f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.84f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
             }
 
             StatusEffectType.SLEEP -> {
@@ -285,74 +372,141 @@ internal object PixelStatusRendererHelper {
                     val cycle = (pulsePhase + i * 0.5f) % 1f
                     val zx = unitCenter.x + bodyRadius * 0.45f + cycle * px * 5f
                     val zy = (headY - cycle * px * 7f).coerceAtLeast(safeTopPx + px * 2f)
-                    val alpha = (1f - abs(cycle - 0.5f) * 1.7f).coerceIn(0.3f, 0.95f)
-                    drawCompactGlyph(buffer, Offset(zx, zy), VfxStatusGlyph.SLEEP_Z_MOTES, px * 0.9f, sleepBlue, white, pulsePhase, alpha)
-                }
-            }
-
-            StatusEffectType.STUN -> {
-                val dizzyYellow = PixelVfxBuffer.argb(255, 250, 204, 21)
-                val dizzyPink = PixelVfxBuffer.argb(255, 244, 63, 94)
-                for (i in 0..3) {
-                    val angle = pulsePhase * 6.283f + i * 1.57f
-                    val rx = bodyRadius * 0.75f
-                    val ry = px * 1.6f
-                    val sx = unitCenter.x + cos(angle.toDouble()).toFloat() * rx
-                    val sy = headY - px * 1.5f + sin(angle.toDouble()).toFloat() * ry * 0.5f
-                    val col = if (i % 2 == 0) dizzyYellow else dizzyPink
-                    PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 2, col, ink, 0.95f)
-                    PixelVfxDrawingPrimitives.drawRing(buffer, Offset(sx, sy), px * 1.2f, col, 0.65f, steps = 8, outline = true)
+                    val alpha = (1f - abs(cycle - 0.5f) * 1.7f).coerceIn(0.35f, 0.96f)
+                    drawCompactGlyph(buffer, Offset(zx, zy), VfxStatusGlyph.SLEEP_Z_MOTES, px * 0.95f, sleepBlue, white, pulsePhase, alpha)
                 }
             }
 
             StatusEffectType.COMBAT_LOCKDOWN, StatusEffectType.GRID_SUPPRESSION -> {
-                val w = bodyRadius * 0.85f
-                val h = spriteSpanPx * 0.22f
-                val c = if (statusType == StatusEffectType.COMBAT_LOCKDOWN) {
-                    PixelVfxBuffer.argb(255, 165, 243, 252)
+                val tint = if (statusType == StatusEffectType.COMBAT_LOCKDOWN) {
+                    PixelVfxColorGrade(
+                        primaryArgb = PixelVfxBuffer.argb(255, 125, 211, 252),
+                        secondaryArgb = PixelVfxBuffer.argb(255, 30, 64, 175),
+                        strength = 0.72f,
+                    )
                 } else {
-                    PixelVfxBuffer.argb(255, 192, 132, 252)
+                    PixelVfxColorGrade(
+                        primaryArgb = PixelVfxBuffer.argb(255, 192, 132, 252),
+                        secondaryArgb = PixelVfxBuffer.argb(255, 88, 28, 135),
+                        strength = 0.78f,
+                    )
                 }
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, unitCenter.x - w, torsoY - h * 0.4f, unitCenter.x + w, torsoY + h * 0.4f, 3, ink, 0.75f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, unitCenter.x - w, torsoY - h * 0.4f, unitCenter.x + w, torsoY + h * 0.4f, 2, c, 0.9f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, unitCenter.x - w, torsoY + h * 0.4f, unitCenter.x + w, torsoY - h * 0.4f, 1, white, 0.84f)
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.SHIELD_DOME,
+                    centerX = unitCenter.x,
+                    centerY = torsoY,
+                    targetSpanPx = spriteSpanPx * 0.95f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.84f,
+                    blend = PixelVfxSpriteBlend.ADDITIVE,
+                    colorGrade = tint,
+                )
             }
 
             StatusEffectType.ENERGY_DISRUPTION, StatusEffectType.MORPH_DISRUPTION, StatusEffectType.ENERGY_DRAIN -> {
-                val arcX1 = unitCenter.x - bodyRadius * 0.65f
-                val arcX2 = unitCenter.x + bodyRadius * 0.65f
-                val midY = torsoY + sin(pulsePhase * 12.56f) * px * 2.5f
-                val cyan = PixelVfxBuffer.argb(255, 56, 246, 255)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, arcX1, torsoY - px * 2f, unitCenter.x, midY, 3, ink, 0.75f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, arcX1, torsoY - px * 2f, unitCenter.x, midY, 2, cyan, 0.94f)
-                PixelVfxDrawingPrimitives.blendThickLine(buffer, unitCenter.x, midY, arcX2, torsoY + px * 2f, 1, white, 0.92f)
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.LIGHTNING_ARC,
+                    centerX = unitCenter.x,
+                    centerY = torsoY,
+                    targetSpanPx = spriteSpanPx * 0.90f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.88f,
+                    blend = PixelVfxSpriteBlend.ADDITIVE,
+                    colorGrade = null,
+                )
             }
 
-            StatusEffectType.CORRUPTION, StatusEffectType.ARMOR_BREAK, StatusEffectType.WEAKEN, StatusEffectType.ACCURACY_DOWN -> {
-                val shardCol = if (statusType == StatusEffectType.CORRUPTION) {
-                    PixelVfxBuffer.argb(255, 217, 70, 239)
+            StatusEffectType.ARMOR_BREAK -> {
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.GA_DEFENSE_DOWN,
+                    centerX = unitCenter.x,
+                    centerY = torsoY - spriteSpanPx * 0.04f,
+                    targetSpanPx = spriteSpanPx * 0.90f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.90f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+            }
+
+            StatusEffectType.WEAKEN, StatusEffectType.ACCURACY_DOWN -> {
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.GA_ATTACK_DOWN,
+                    centerX = unitCenter.x,
+                    centerY = torsoY - spriteSpanPx * 0.04f,
+                    targetSpanPx = spriteSpanPx * 0.88f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.90f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+            }
+
+            StatusEffectType.CORRUPTION -> {
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.DARK_VOID,
+                    centerX = unitCenter.x,
+                    centerY = torsoY,
+                    targetSpanPx = spriteSpanPx * 0.94f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.82f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+            }
+
+            StatusEffectType.SHIELD, StatusEffectType.DEF_UP -> {
+                val rendered = blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME,
+                    centerX = unitCenter.x,
+                    centerY = torsoY,
+                    targetSpanPx = spriteSpanPx * 1.08f,
+                    pulsePhase = pulsePhase,
+                    alpha = if (statusType == StatusEffectType.SHIELD) 0.78f else 0.56f,
+                    blend = PixelVfxSpriteBlend.ALPHA,
+                    colorGrade = null,
+                )
+                if (!rendered) {
+                    blitStatusSheet(
+                        buffer = buffer,
+                        assetKey = PixelVfxAssetLibrary.SHIELD_DOME,
+                        centerX = unitCenter.x,
+                        centerY = torsoY,
+                        targetSpanPx = spriteSpanPx * 0.98f,
+                        pulsePhase = pulsePhase,
+                        alpha = 0.72f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                    )
+                }
+            }
+
+            StatusEffectType.ATK_UP, StatusEffectType.EVASION_UP -> {
+                val tint = if (statusType == StatusEffectType.ATK_UP) {
+                    null
                 } else {
-                    PixelVfxBuffer.argb(255, 244, 63, 94)
+                    PixelVfxColorGrade(
+                        primaryArgb = PixelVfxBuffer.argb(255, 74, 222, 128),
+                        secondaryArgb = PixelVfxBuffer.argb(255, 16, 185, 129),
+                        strength = 0.75f,
+                    )
                 }
-                for (i in -1..1 step 2) {
-                    val sx = unitCenter.x + i * bodyRadius * 0.68f
-                    val sy = torsoY + sin(pulsePhase * 6.283f + i) * px * 1.8f
-                    PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 1, shardCol, ink, 0.9f)
-                }
-            }
-
-            StatusEffectType.SHIELD, StatusEffectType.DEF_UP, StatusEffectType.ATK_UP, StatusEffectType.EVASION_UP -> {
-                val buffCol = when (statusType) {
-                    StatusEffectType.ATK_UP -> PixelVfxBuffer.argb(255, 255, 213, 79)
-                    StatusEffectType.DEF_UP, StatusEffectType.SHIELD -> PixelVfxBuffer.argb(255, 56, 246, 255)
-                    else -> PixelVfxBuffer.argb(255, 74, 222, 128)
-                }
-                for (i in -1..1 step 2) {
-                    val cycle = (pulsePhase + if (i < 0) 0f else 0.5f) % 1f
-                    val mx = unitCenter.x + i * bodyRadius * 0.76f
-                    val my = feetY - cycle * (spriteSpanPx * 0.48f)
-                    PixelVfxDrawingPrimitives.outlineBlock(buffer, mx, my, 1, buffCol, ink, 0.85f)
-                }
+                blitStatusSheet(
+                    buffer = buffer,
+                    assetKey = PixelVfxAssetLibrary.BUFF_CHEVRON,
+                    centerX = unitCenter.x,
+                    centerY = feetY - spriteSpanPx * 0.16f,
+                    targetSpanPx = spriteSpanPx * 0.78f,
+                    pulsePhase = pulsePhase,
+                    alpha = 0.78f,
+                    blend = PixelVfxSpriteBlend.ADDITIVE,
+                    colorGrade = tint,
+                )
             }
         }
     }

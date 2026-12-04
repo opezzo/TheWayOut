@@ -94,6 +94,60 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal const val VICTORY_BURST_VFX_ID = "vfx_finish_victory_burst"
+internal const val ROLL_CALL_SLOT_DURATION_MS = 1150L
+internal const val ROLL_CALL_TRANSITION_MS = 380L
+
+enum class VictoryRollCallPhase {
+    ROLL_CALL_SPOTLIGHT,
+    TEAM_FORMATION,
+}
+
+data class VictoryRollCallState(
+    val phase: VictoryRollCallPhase,
+    val activeSurvivorIndex: Int,
+    val slotNormalizedProgress: Float,
+    val formationBlendProgress: Float,
+)
+
+/**
+ * Pure reusable timeline solver for Sequential Surviving-Ranger Roll-Call Victory:
+ * - When 2+ Rangers survive, spotlights each surviving Ranger sequentially in center stage
+ *   playing their expanded [HdRangerAnimState.VICTORY] animation (skipping defeated Rangers),
+ *   then smoothly blends into the coordinated full-team victory formation.
+ * - When 1 Ranger survives, highlights that solo hero directly in formation spotlight.
+ */
+object VictoryRollCallTimeline {
+    fun resolve(survivorCount: Int, elapsedMs: Long): VictoryRollCallState {
+        val count = survivorCount.coerceAtLeast(1)
+        if (count == 1) {
+            return VictoryRollCallState(
+                phase = VictoryRollCallPhase.TEAM_FORMATION,
+                activeSurvivorIndex = 0,
+                slotNormalizedProgress = 1f,
+                formationBlendProgress = 1f,
+            )
+        }
+        val totalRollCallMs = count * ROLL_CALL_SLOT_DURATION_MS
+        if (elapsedMs < totalRollCallMs) {
+            val idx = (elapsedMs / ROLL_CALL_SLOT_DURATION_MS).toInt().coerceIn(0, count - 1)
+            val localMs = elapsedMs - idx * ROLL_CALL_SLOT_DURATION_MS
+            val slotP = (localMs.toFloat() / ROLL_CALL_SLOT_DURATION_MS.toFloat()).coerceIn(0f, 1f)
+            return VictoryRollCallState(
+                phase = VictoryRollCallPhase.ROLL_CALL_SPOTLIGHT,
+                activeSurvivorIndex = idx,
+                slotNormalizedProgress = slotP,
+                formationBlendProgress = 0f,
+            )
+        }
+        val blend = ((elapsedMs - totalRollCallMs).toFloat() / ROLL_CALL_TRANSITION_MS.toFloat()).coerceIn(0f, 1f)
+        return VictoryRollCallState(
+            phase = VictoryRollCallPhase.TEAM_FORMATION,
+            activeSurvivorIndex = count - 1,
+            slotNormalizedProgress = 1f,
+            formationBlendProgress = blend,
+        )
+    }
+}
 
 internal data class VictorySlotTransform(
     val normalizedX: Float,
@@ -604,6 +658,9 @@ fun VictoryPresentationCard(
                     )
                 }
 
+                val rollCallState = VictoryRollCallTimeline.resolve(rangerDefs.size, elapsedMs)
+                val isRollCallSpotlight = rollCallState.phase == VictoryRollCallPhase.ROLL_CALL_SPOTLIGHT
+
                 // E. Multi-Color Sentai Energy Burst Plumes Behind Each Ranger Slot
                 val squadCount = rangerDefs.size.coerceAtLeast(1)
                 val heightFitScale = (h / 138f).coerceIn(0.70f, 2.5f)
@@ -614,20 +671,21 @@ fun VictoryPresentationCard(
                     .map { idx -> Triple(idx, rangerDefs[idx], slotTransforms[idx]) }
                     .sortedBy { it.third.zOrder }
 
-                drawList.forEach { (idx, pair, slot) ->
-                    val def = pair.second
-                    val rangerColor = def?.color ?: frameAccent
-                    val stagger = ((progress * 1.45f) - idx * 0.08f).coerceIn(0f, 1f)
-                    val cx = w * slot.normalizedX
+                if (isRollCallSpotlight) {
+                    val activeIdx = rollCallState.activeSurvivorIndex.coerceIn(0, rangerDefs.lastIndex)
+                    val activePair = rangerDefs[activeIdx]
+                    val rangerColor = activePair.second?.color ?: frameAccent
+                    val slotIn = (rollCallState.slotNormalizedProgress * 3.4f).coerceIn(0f, 1f)
+                    val cx = w * 0.50f
                     val plumeBaseY = horizonY + px * 0.5f
-                    val plumeW = (24f + 10f * sin(pulseRad + idx)) * responsiveBaseScale * slot.depthScale
-                    val plumeH = h * (0.44f + 0.05f * pulse) * stagger
+                    val plumeW = (44f + 12f * sin(pulseRad)) * heightFitScale
+                    val plumeH = h * (0.58f + 0.05f * pulse) * slotIn
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                rangerColor.copy(alpha = 0.22f * stagger),
-                                rangerColor.copy(alpha = 0.42f * stagger * pulse),
+                                rangerColor.copy(alpha = 0.28f * slotIn),
+                                rangerColor.copy(alpha = 0.52f * slotIn * pulse),
                             ),
                             startY = plumeBaseY - plumeH,
                             endY = plumeBaseY,
@@ -635,6 +693,30 @@ fun VictoryPresentationCard(
                         topLeft = Offset(cx - plumeW * 0.5f, plumeBaseY - plumeH),
                         size = Size(plumeW, plumeH),
                     )
+                } else {
+                    val formBlend = rollCallState.formationBlendProgress.coerceAtLeast(0.25f)
+                    drawList.forEach { (idx, pair, slot) ->
+                        val def = pair.second
+                        val rangerColor = def?.color ?: frameAccent
+                        val stagger = ((progress * 1.45f) - idx * 0.08f).coerceIn(0f, 1f) * formBlend
+                        val cx = w * slot.normalizedX
+                        val plumeBaseY = horizonY + px * 0.5f
+                        val plumeW = (24f + 10f * sin(pulseRad + idx)) * responsiveBaseScale * slot.depthScale
+                        val plumeH = h * (0.44f + 0.05f * pulse) * stagger
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    rangerColor.copy(alpha = 0.22f * stagger),
+                                    rangerColor.copy(alpha = 0.42f * stagger * pulse),
+                                ),
+                                startY = plumeBaseY - plumeH,
+                                endY = plumeBaseY,
+                            ),
+                            topLeft = Offset(cx - plumeW * 0.5f, plumeBaseY - plumeH),
+                            size = Size(plumeW, plumeH),
+                        )
+                    }
                 }
 
                 // F. Bundled `vfx_sheet_victory_burst` HD Pixel-Art Sprite Sheet (resolved via VICTORY_BURST_VFX_ID)
@@ -668,61 +750,115 @@ fun VictoryPresentationCard(
                     )
                 }
 
-                // G. Ground Shadow Halos + Sequence-Paced Victory Pose Rangers
-                drawList.forEach { (idx, pair, slot) ->
-                    val (rangerId, def) = pair
-                    val stagger = ((progress * 1.45f) - idx * 0.08f).coerceIn(0f, 1f)
-                    val cx = w * slot.normalizedX
-                    val cy = h * slot.normalizedY + (1f - stagger) * (h * 0.14f)
+                // G. Ground Shadow Halos + Sequential Roll-Call Spotlight -> Coordinated Team Formation
+                if (isRollCallSpotlight) {
+                    val activeIdx = rollCallState.activeSurvivorIndex.coerceIn(0, rangerDefs.lastIndex)
+                    val (rangerId, def) = rangerDefs[activeIdx]
+                    val slotIn = (rollCallState.slotNormalizedProgress * 4.0f).coerceIn(0f, 1f)
+                    val cx = w * 0.50f
+                    val cy = h * 0.56f + (1f - slotIn) * (h * 0.10f)
                     val accentColor = def?.color ?: frameAccent
-                    val unitScale = responsiveBaseScale * slot.depthScale * (0.92f + 0.08f * stagger)
+                    val unitScale = heightFitScale * 1.12f * (0.94f + 0.06f * slotIn)
                     val suitFormId = spec.equippedSuits[rangerId]
                     val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
                     val hdVictorySeq = hdPkg?.sequenceFor(HdRangerAnimState.VICTORY)
 
-                    val shadowW = 48f * unitScale
-                    val shadowH = 9f * unitScale
+                    val shadowW = 56f * unitScale
+                    val shadowH = 10f * unitScale
                     drawOval(
-                        color = Color.Black.copy(alpha = 0.56f * stagger),
+                        color = Color.Black.copy(alpha = 0.60f * slotIn),
                         topLeft = Offset(cx - shadowW * 0.5f, cy + 31f * unitScale),
                         size = Size(shadowW, shadowH),
                     )
                     drawOval(
-                        color = accentColor.copy(alpha = (0.30f + 0.10f * pulse) * stagger),
+                        color = accentColor.copy(alpha = (0.36f + 0.12f * pulse) * slotIn),
                         topLeft = Offset(cx - shadowW * 0.44f, cy + 32f * unitScale),
                         size = Size(shadowW * 0.88f, shadowH * 0.74f),
                     )
 
+                    val localSlotMs = elapsedMs - activeIdx * ROLL_CALL_SLOT_DURATION_MS
                     val spritePhase = if (hdVictorySeq != null) {
                         HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(
                             sequence = hdVictorySeq,
-                            elapsedMs = elapsedMs,
-                            staggerFraction = idx * 0.08f,
+                            elapsedMs = localSlotMs.coerceAtLeast(0L),
+                            staggerFraction = 0f,
                         )
                     } else {
-                        val animP = (elapsedMs / 950f).coerceIn(0f, 1f)
-                        if (animP < 0.99f) {
-                            animP
-                        } else {
-                            (0.68f + 0.32f * (0.5f + 0.5f * sin(pulseRad + idx * 0.8f)))
-                        }
+                        rollCallState.slotNormalizedProgress.coerceIn(0f, 1f)
                     }
 
                     drawHd2dRangerBattleSprite(
                         center = Offset(cx, cy),
                         rangerId = rangerId,
                         fallbackDef = def,
-                        isActing = idx == 0,
+                        isActing = true,
                         isHit = false,
                         isAttacking = false,
                         idleWave = spritePhase,
                         scale = unitScale,
                         pose = Hd2dRangerAnimPose.VICTORY,
                         suitFormId = suitFormId,
-                        victoryPoseVariant = if (rangerDefs.size == 1) null else slot.poseVariant,
+                        victoryPoseVariant = null,
                         animCategory = RangerAnimCategory.VICTORY,
                         hdRangerAnimState = HdRangerAnimState.VICTORY,
                     )
+                } else {
+                    val formBlend = rollCallState.formationBlendProgress.coerceIn(0f, 1f)
+                    drawList.forEach { (idx, pair, slot) ->
+                        val (rangerId, def) = pair
+                        val stagger = ((progress * 1.45f) - idx * 0.08f).coerceIn(0f, 1f) * formBlend
+                        val cx = w * (0.50f + (slot.normalizedX - 0.50f) * formBlend)
+                        val cy = h * slot.normalizedY + (1f - stagger) * (h * 0.10f)
+                        val accentColor = def?.color ?: frameAccent
+                        val unitScale = responsiveBaseScale * slot.depthScale * (0.92f + 0.08f * stagger)
+                        val suitFormId = spec.equippedSuits[rangerId]
+                        val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+                        val hdVictorySeq = hdPkg?.sequenceFor(HdRangerAnimState.VICTORY)
+
+                        val shadowW = 48f * unitScale
+                        val shadowH = 9f * unitScale
+                        drawOval(
+                            color = Color.Black.copy(alpha = 0.56f * stagger),
+                            topLeft = Offset(cx - shadowW * 0.5f, cy + 31f * unitScale),
+                            size = Size(shadowW, shadowH),
+                        )
+                        drawOval(
+                            color = accentColor.copy(alpha = (0.30f + 0.10f * pulse) * stagger),
+                            topLeft = Offset(cx - shadowW * 0.44f, cy + 32f * unitScale),
+                            size = Size(shadowW * 0.88f, shadowH * 0.74f),
+                        )
+
+                        val spritePhase = if (hdVictorySeq != null) {
+                            HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(
+                                sequence = hdVictorySeq,
+                                elapsedMs = elapsedMs,
+                                staggerFraction = idx * 0.08f,
+                            )
+                        } else {
+                            val animP = (elapsedMs / 950f).coerceIn(0f, 1f)
+                            if (animP < 0.99f) {
+                                animP
+                            } else {
+                                (0.68f + 0.32f * (0.5f + 0.5f * sin(pulseRad + idx * 0.8f)))
+                            }
+                        }
+
+                        drawHd2dRangerBattleSprite(
+                            center = Offset(cx, cy),
+                            rangerId = rangerId,
+                            fallbackDef = def,
+                            isActing = idx == 0,
+                            isHit = false,
+                            isAttacking = false,
+                            idleWave = spritePhase,
+                            scale = unitScale,
+                            pose = Hd2dRangerAnimPose.VICTORY,
+                            suitFormId = suitFormId,
+                            victoryPoseVariant = if (rangerDefs.size == 1) null else slot.poseVariant,
+                            animCategory = RangerAnimCategory.VICTORY,
+                            hdRangerAnimState = HdRangerAnimState.VICTORY,
+                        )
+                    }
                 }
 
                 // H. Diagonal Metallic Sheen Sweep
@@ -794,17 +930,31 @@ fun VictoryPresentationCard(
                     }
                 }
 
+                val currentRollCall = VictoryRollCallTimeline.resolve(rangerDefs.size, elapsedMs)
+                val topBadgeText = if (currentRollCall.phase == VictoryRollCallPhase.ROLL_CALL_SPOTLIGHT) {
+                    val idx = currentRollCall.activeSurvivorIndex.coerceIn(0, rangerDefs.lastIndex)
+                    val activeName = spec.participatingNames.getOrNull(idx)
+                        ?: rangerDefs[idx].second?.name
+                        ?: "RANGER"
+                    "ROLL CALL ${idx + 1}/${rangerDefs.size} • ${activeName.uppercase()}"
+                } else {
+                    spec.specialTeamTitle ?: spec.formationPattern.displayTag
+                }
                 Surface(
                     color = ObsidianVoid.copy(alpha = 0.82f),
                     border = BorderStroke(1.dp, secondaryAccent.copy(alpha = 0.65f)),
                     shape = RoundedCornerShape(9.dp),
                 ) {
                     Text(
-                        text = spec.specialTeamTitle ?: spec.formationPattern.displayTag,
+                        text = topBadgeText,
                         fontFamily = PixelifySansFamily,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (spec.specialTeamTitle != null) ArcadeNeonGold else TextPrimary,
+                        color = if (currentRollCall.phase == VictoryRollCallPhase.ROLL_CALL_SPOTLIGHT || spec.specialTeamTitle != null) {
+                            ArcadeNeonGold
+                        } else {
+                            TextPrimary
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),

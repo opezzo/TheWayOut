@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -620,14 +621,15 @@ fun GridDungeonExplorationScreen(
                     showLegendOverlay = showLegendOverlay,
                     mapNoticeText = mapNoticeText,
                     onTransform = { zoomDelta, panDeltaX, panDeltaY ->
-                        mapZoomScale = (mapZoomScale * zoomDelta).coerceIn(0.75f, 2.3f)
-                        mapPanX = (mapPanX + panDeltaX).coerceIn(-360f, 360f)
-                        mapPanY = (mapPanY + panDeltaY).coerceIn(-360f, 360f)
+                        val maxPan = (maxOf(floor.gridWidth, floor.gridHeight) * 84f).coerceAtLeast(360f)
+                        mapZoomScale = (mapZoomScale * zoomDelta).coerceIn(0.55f, 2.3f)
+                        mapPanX = (mapPanX + panDeltaX).coerceIn(-maxPan, maxPan)
+                        mapPanY = (mapPanY + panDeltaY).coerceIn(-maxPan, maxPan)
                     },
                     onZoomIn = { mapZoomScale = (mapZoomScale + 0.25f).coerceAtMost(2.3f) },
-                    onZoomOut = { mapZoomScale = (mapZoomScale - 0.25f).coerceAtLeast(0.75f) },
+                    onZoomOut = { mapZoomScale = (mapZoomScale - 0.25f).coerceAtLeast(0.55f) },
                     onRecenter = {
-                        mapZoomScale = 1f
+                        mapZoomScale = if (floor.gridWidth > 5 || floor.gridHeight > 5) 0.85f else 1f
                         mapPanX = 0f
                         mapPanY = 0f
                         mapNoticeText = null
@@ -967,7 +969,7 @@ private fun InteractiveDungeonMapView(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Zoom ${(zoomScale * 100).roundToInt()}% • Tap discovered or adjacent room",
+                        text = "${floor.gridWidth}×${floor.gridHeight} ${floor.mapShape.label} • Zoom ${(zoomScale * 100).roundToInt()}% • Drag/Pinch to explore",
                         fontSize = 9.5.sp,
                         color = TextSecondary,
                         maxLines = 1,
@@ -1039,20 +1041,29 @@ private fun InteractiveDungeonMapView(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            // Transformable Coordinate Matrix
+            // Transformable Coordinate Matrix (supports both 4x4 compact grids and expanded 6x6–10x10 varied maps)
+            val isExpandedGrid = floor.gridWidth > 4 || floor.gridHeight > 4
+            val tileSizeDp = if (isExpandedGrid) 54.dp else 0.dp
+            val matrixWidthDp = if (isExpandedGrid) (24.dp + (tileSizeDp + 6.dp) * floor.gridWidth) else 0.dp
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .fillMaxWidth()
+                    .then(
+                        if (isExpandedGrid) {
+                            Modifier.requiredWidth(matrixWidthDp + 24.dp)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
+                    )
                     .padding(12.dp)
                     .offset { IntOffset(panX.roundToInt(), panY.roundToInt()) }
                     .graphicsLayer(scaleX = zoomScale, scaleY = zoomScale),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Column Coordinate Headers (A, B, C, D)
+                // Column Coordinate Headers (A, B, C, ...)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = if (isExpandedGrid) Modifier.width(matrixWidthDp) else Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Spacer(modifier = Modifier.width(18.dp))
@@ -1063,14 +1074,14 @@ private fun InteractiveDungeonMapView(
                             fontWeight = FontWeight.ExtraBold,
                             color = MorphinGold,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
+                            modifier = if (isExpandedGrid) Modifier.width(tileSizeDp) else Modifier.weight(1f),
                         )
                     }
                 }
 
                 for (row in 0 until floor.gridHeight) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (isExpandedGrid) Modifier.width(matrixWidthDp) else Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1123,7 +1134,7 @@ private fun InteractiveDungeonMapView(
                                 isCurrent = isCurrent,
                                 isLocked = cellRoom?.lock != null && cellRoom.lock.keyItemId !in heldItemIds,
                                 onClick = { onCellSelected(coordId, cellRoom, cellState) },
-                                modifier = Modifier.weight(1f),
+                                modifier = if (isExpandedGrid) Modifier.width(tileSizeDp) else Modifier.weight(1f),
                             )
                         }
                     }

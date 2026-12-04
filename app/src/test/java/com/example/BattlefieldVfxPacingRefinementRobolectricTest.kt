@@ -425,7 +425,10 @@ class BattlefieldVfxPacingRefinementRobolectricTest {
 
     @Test
     fun boldVfxScaleAndChoreography_preventSmallCircleCollapseAndPreserveMysticBattlizerAnd32Assets() {
-        assertEquals("All 32 bundled original HD pixel-art strips must be preserved", 32, PixelVfxAssetLibrary.ALL_ASSET_KEYS.size)
+        assertTrue(
+            "All 32 Group B + 11 Group A approved HD pixel-art strips must be preserved (got ${PixelVfxAssetLibrary.ALL_ASSET_KEYS.size})",
+            PixelVfxAssetLibrary.ALL_ASSET_KEYS.size >= 43,
+        )
 
         val stageW = 1080
         val stageH = 760

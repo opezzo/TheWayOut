@@ -1103,6 +1103,9 @@ object HdSpriteAnimationRegistry {
         if (vfxKind == VfxKind.MODE_CHANGE) {
             return HdRangerAnimState.MODE_TRANSFORM
         }
+        if (category == RangerAnimCategory.DEFENSIVE_REACTION) {
+            return HdRangerAnimState.BLOCK_REACTION
+        }
         if (isHit || category == RangerAnimCategory.DAMAGE_REACTION || pose == Hd2dRangerAnimPose.HIT) {
             return HdRangerAnimState.HIT_REACTION
         }
@@ -1113,8 +1116,8 @@ object HdSpriteAnimationRegistry {
         ) {
             val lowerName = abilityName?.lowercase().orEmpty()
             return when {
+                vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
                 vfxKind == VfxKind.ULTIMATE ||
-                    vfxKind == VfxKind.COMBO ||
                     lowerName.contains("resonance") ||
                     lowerName.contains("academy") ||
                     lowerName.contains("overdrive") ||
@@ -1147,7 +1150,6 @@ object HdSpriteAnimationRegistry {
         }
         if (category == RangerAnimCategory.MOVEMENT ||
             category == RangerAnimCategory.SELECTION ||
-            category == RangerAnimCategory.DEFENSIVE_REACTION ||
             isActing ||
             inCombat
         ) {

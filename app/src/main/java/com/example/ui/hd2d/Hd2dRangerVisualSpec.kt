@@ -1621,6 +1621,22 @@ object Hd2dRangerRegistry {
                 trimHighlight = Color(0xFFFFF59D),
             ),
         )
+        "suit_overdrive_blue_battlizer" -> base.copy(
+            suitFormId = suitFormId,
+            hasShoulderSpikes = true,
+            hasSovereignAura = true,
+            isMetallic = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1546A0),
+                trimColor = Color(0xFF38BDF8),
+                visorColor = Color(0xFF0A1424),
+                weaponGlow = Color(0xFF38BDF8),
+                bloomAccent = Color(0xFF38BDF8),
+            ).copy(
+                highlight = Color(0xFF7DD3FC),
+                trimHighlight = Color.White,
+            ),
+        )
         else -> base
     }
 

@@ -201,6 +201,18 @@ fun DrawScope.drawHdSpriteVfxCue(
             }
         }
 
+        HdVfxCueType.RANGER_MYSTIC_SHIELD_BLOCK -> {
+            drawControlledCueBloom(anchor, px * 8.2f, CyberCyan, 0.36f * intensity)
+            drawPixelSteppedRing(anchor, px * 5.6f, px * 7.2f, 6, px * 0.95f, MorphinGold.copy(alpha = 0.92f * intensity))
+            drawPixelSteppedRing(anchor, px * 4.2f, px * 5.6f, 6, px * 0.70f, CyberCyan.copy(alpha = 0.85f * intensity))
+            drawOutlinedPixelStar(
+                Offset(anchor.x + px * 1.8f, anchor.y - px * 2.2f),
+                px * 1.15f,
+                Color.White.copy(alpha = intensity),
+                CyberCyan.copy(alpha = intensity),
+            )
+        }
+
         // --- DRAGONZORD 6 REUSABLE MECHANICAL HD PIXEL VFX CATEGORIES ---
         HdVfxCueType.ZORD_DRILL_IMPACT -> {
             drawControlledCueBloom(anchor, px * 8.5f, CyberCyan, 0.38f * intensity)
