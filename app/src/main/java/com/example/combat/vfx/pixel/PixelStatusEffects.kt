@@ -291,12 +291,17 @@ internal object PixelStatusRendererHelper {
             }
 
             StatusEffectType.STUN -> {
-                val starYellow = PixelVfxBuffer.argb(255, 255, 234, 0)
-                for (i in 0..2) {
-                    val angle = pulsePhase * 6.283f + i * 2.094f
-                    val sx = unitCenter.x + cos(angle) * (bodyRadius * 0.82f)
-                    val sy = headY + sin(angle) * (px * 2.2f)
-                    PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 1, if (i == 0) white else starYellow, ink, 0.94f)
+                val dizzyYellow = PixelVfxBuffer.argb(255, 250, 204, 21)
+                val dizzyPink = PixelVfxBuffer.argb(255, 244, 63, 94)
+                for (i in 0..3) {
+                    val angle = pulsePhase * 6.283f + i * 1.57f
+                    val rx = bodyRadius * 0.75f
+                    val ry = px * 1.6f
+                    val sx = unitCenter.x + cos(angle.toDouble()).toFloat() * rx
+                    val sy = headY - px * 1.5f + sin(angle.toDouble()).toFloat() * ry * 0.5f
+                    val col = if (i % 2 == 0) dizzyYellow else dizzyPink
+                    PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 2, col, ink, 0.95f)
+                    PixelVfxDrawingPrimitives.drawRing(buffer, Offset(sx, sy), px * 1.2f, col, 0.65f, steps = 8, outline = true)
                 }
             }
 
