@@ -158,7 +158,7 @@ fun CombatStageCanvas(
     // Centralized Combat VFX Manager (presentation-only, auto-cleaned on dispose)
     val vfxManager = remember { CombatVfxManager(VfxQualityPreset.HIGH) }
     var vfxDispatchPulse by remember { mutableLongStateOf(0L) }
-    var vfxFrameTick by remember { mutableLongStateOf(0L) }
+    val vfxFrameTickState = remember { mutableLongStateOf(0L) }
     var prevInZordPhase by remember { mutableStateOf(state.inZordPhase) }
     var prevVictory by remember { mutableStateOf(state.result?.victory == true) }
     var prevUnitSnapshots by remember {
@@ -209,7 +209,7 @@ fun CombatStageCanvas(
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "stageAnimations")
-    val idlePulse by infiniteTransition.animateFloat(
+    val idlePulseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -218,7 +218,7 @@ fun CombatStageCanvas(
         ),
         label = "idlePulse",
     )
-    val hdIdlePhase by infiniteTransition.animateFloat(
+    val hdIdlePhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -227,7 +227,7 @@ fun CombatStageCanvas(
         ),
         label = "hdIdlePhase",
     )
-    val envCyclePhase by infiniteTransition.animateFloat(
+    val envCyclePhaseState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -236,7 +236,7 @@ fun CombatStageCanvas(
         ),
         label = "envCyclePhase",
     )
-    var hdStageClockMs by remember { mutableLongStateOf(0L) }
+    val hdStageClockMsState = remember { mutableLongStateOf(0L) }
     val speedMult = state.combatSpeedMultiplier.coerceIn(1, 3)
     LaunchedEffect(combatHdPackages.isNotEmpty(), isHitStopped, speedMult) {
         if (combatHdPackages.isEmpty() || isHitStopped) return@LaunchedEffect
@@ -246,13 +246,13 @@ fun CombatStageCanvas(
             withFrameMillis { nowMs ->
                 if (lastFrameMs != 0L) {
                     val deltaMs = ((nowMs - lastFrameMs).coerceIn(0L, 64L) * rate).roundToInt().toLong()
-                    hdStageClockMs += deltaMs
+                    hdStageClockMsState.longValue += deltaMs
                 }
                 lastFrameMs = nowMs
             }
         }
     }
-    val reticleRotation by infiniteTransition.animateFloat(
+    val reticleRotationState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
@@ -323,7 +323,7 @@ fun CombatStageCanvas(
                     vfxManager.advanceTime(deltaMs)
                 }
                 lastFrameMs = nowMs
-                vfxFrameTick = nowMs
+                vfxFrameTickState.longValue = nowMs
             }
         }
     }
@@ -340,7 +340,6 @@ fun CombatStageCanvas(
     }
 
     val vfx = state.activeVfx
-    val p = vfxProgress.value
     val density = LocalDensity.current
 
     // Determine exact currently acting unit ID & active player attacker profile for matchup indicators
@@ -389,17 +388,11 @@ fun CombatStageCanvas(
             BattlefieldCameraAndProjection.computeColossalSpriteScale(stageWidthPx, stageHeightPx, isMultiZordGrid)
         }
 
-        val stageClockSec = envCyclePhase * 12f
-
         // Real-time Living Battlefield Environment Controller (ambient timing independent of 1x/2x/3x speed)
         val livingController = remember(activeEnvironment.id, state.mode, state.title) {
             LivingEnvironmentController(activeEnvironment.id)
         }
         val lastLivingStageClockRef = remember(livingController) { floatArrayOf(-1f) }
-        val isIntenseCombat = vfx != null && when (vfx.kind) {
-            VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.BOSS_PHASE_SHIFT -> true
-            else -> vfxManager.activeInstances().size >= 5
-        }
         DisposableEffect(livingController) {
             onDispose { livingController.clear() }
         }
@@ -443,21 +436,58 @@ fun CombatStageCanvas(
             eligibleLivingObjects.map { it.defId }.toSet()
         }
 
-        val cameraState = BattlefieldCameraAndProjection.computeCamera(
-            stageWidthPx = stageWidthPx,
-            stageHeightPx = stageHeightPx,
-            environment = activeEnvironment,
-            state = state,
-            animPhase = idlePulse,
-            vfxProgress = p,
-        )
+        val baseCameraState = remember(
+            stageWidthPx,
+            stageHeightPx,
+            activeEnvironment,
+            state.inZordPhase,
+            state.isPlayerTurn,
+            state.result != null,
+            state.allies.size,
+            state.enemies.size,
+        ) {
+            BattlefieldCameraAndProjection.computeCamera(
+                stageWidthPx = stageWidthPx,
+                stageHeightPx = stageHeightPx,
+                environment = activeEnvironment,
+                state = state,
+                animPhase = 0.5f,
+                vfxProgress = 0f,
+            )
+        }
 
-        // Smooth step-forward animation value for active ally
-        val activeAllyStepFraction by animateFloatAsState(
+        // Smooth step-forward animation value for active ally (read in Canvas DrawScope only)
+        val activeAllyStepState = animateFloatAsState(
             targetValue = if (state.isPlayerTurn && !state.isAnimating) 1f else 0f,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
             label = "allyStepForward",
         )
+
+        // Pre-resolved per-unit HD packages & aura scales to eliminate per-frame allocations in Canvas
+        val allyHdPackages = remember(state.allies) {
+            state.allies.map { unit ->
+                if (unit.isZord) {
+                    com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+                } else {
+                    com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(unit.id, unit.suitFormId)
+                }
+            }
+        }
+        val enemyHdPackages = remember(state.enemies) {
+            state.enemies.map { unit ->
+                com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+            }
+        }
+        val allyAuraScales = remember(state.allies, baseSpriteScale, colossalSpriteScale) {
+            state.allies.map { unit ->
+                if (unit.isMegazord || unit.isZord || unit.isGiant) colossalSpriteScale else baseSpriteScale
+            }
+        }
+        val enemyAuraScales = remember(state.enemies, baseSpriteScale, colossalSpriteScale) {
+            state.enemies.map { unit ->
+                if (unit.isMegazord || unit.isGiant || unit.isZord) colossalSpriteScale else baseSpriteScale
+            }
+        }
 
         // Independent press-and-hold inspection state (strictly read-only, never mutates combat state)
         var heldInspectionTarget by remember { mutableStateOf<CombatantInspectionTarget?>(null) }
@@ -480,12 +510,13 @@ fun CombatStageCanvas(
             stageHeightPx,
             baseSpriteScale,
             colossalSpriteScale,
+            baseCameraState,
         ) {
             BattlefieldCameraAndProjection.projectUnits(
                 units = state.allies,
                 isAllySide = true,
                 state = state,
-                camera = cameraState,
+                camera = baseCameraState,
                 baseSpriteScale = baseSpriteScale,
                 colossalSpriteScale = colossalSpriteScale,
             )
@@ -497,12 +528,13 @@ fun CombatStageCanvas(
             stageHeightPx,
             baseSpriteScale,
             colossalSpriteScale,
+            baseCameraState,
         ) {
             BattlefieldCameraAndProjection.projectUnits(
                 units = state.enemies,
                 isAllySide = false,
                 state = state,
-                camera = cameraState,
+                camera = baseCameraState,
                 baseSpriteScale = baseSpriteScale,
                 colossalSpriteScale = colossalSpriteScale,
             )
@@ -510,9 +542,9 @@ fun CombatStageCanvas(
         val allyBasePositions = remember(allyPlacements) { allyPlacements.map { it.anchor } }
         val enemyBasePositions = remember(enemyPlacements) { enemyPlacements.map { it.anchor } }
 
-        val envObjAnchors = remember(state.dungeonEnvObjects.map { it.id to it.slotPosition }, stageWidthPx, stageHeightPx) {
+        val envObjAnchors = remember(state.dungeonEnvObjects.map { it.id to it.slotPosition }, stageWidthPx, stageHeightPx, baseCameraState) {
             state.dungeonEnvObjects.associate { obj ->
-                obj.id to BattlefieldCameraAndProjection.projectEnvObjectAnchor(obj.slotPosition, cameraState)
+                obj.id to BattlefieldCameraAndProjection.projectEnvObjectAnchor(obj.slotPosition, baseCameraState)
             }
         }
 
@@ -524,11 +556,19 @@ fun CombatStageCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val backdropScale = 1.07f * cameraState.cameraZoom
+                    val liveCamera = BattlefieldCameraAndProjection.computeCamera(
+                        stageWidthPx = stageWidthPx,
+                        stageHeightPx = stageHeightPx,
+                        environment = activeEnvironment,
+                        state = state,
+                        animPhase = idlePulseState.value,
+                        vfxProgress = vfxProgress.value,
+                    )
+                    val backdropScale = 1.07f * liveCamera.cameraZoom
                     scaleX = backdropScale
                     scaleY = backdropScale
-                    translationX = cameraState.parallaxOffsetXPx * 0.45f
-                    translationY = cameraState.parallaxOffsetYPx * 0.45f
+                    translationX = liveCamera.parallaxOffsetXPx * 0.45f
+                    translationY = liveCamera.parallaxOffsetYPx * 0.45f
                 }
                 .testTag("battlefield_backdrop_${activeEnvironment.id}"),
         )
@@ -540,7 +580,7 @@ fun CombatStageCanvas(
             )
         }
 
-        // Cinematic background vignette dimming during heavy/special/ultimate attacks
+        // Cinematic background vignette dimming flag (drawn inside Canvas DrawScope to avoid 60fps recomposition)
         val isCinematicAttack = vfx != null && when (vfx.kind) {
             VfxKind.ULTIMATE,
             VfxKind.COMBO,
@@ -549,24 +589,6 @@ fun CombatStageCanvas(
             VfxKind.SPECIAL,
             VfxKind.BOSS_PHASE_SHIFT -> true
             else -> false
-        }
-        if (isCinematicAttack) {
-            val cinematicDim = (sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 0.48f).coerceIn(0f, 0.48f)
-            if (cinematicDim > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = cinematicDim * 0.56f),
-                                    Color.Black.copy(alpha = cinematicDim),
-                                ),
-                            ),
-                        ),
-                )
-            }
         }
 
         val activeHasSingleAllySupport = !state.inZordPhase &&
@@ -578,6 +600,37 @@ fun CombatStageCanvas(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
+            val idlePulse = idlePulseState.value
+            val hdIdlePhase = hdIdlePhaseState.value
+            val envCyclePhase = envCyclePhaseState.value
+            val stageClockSec = envCyclePhase * 12f
+            val reticleRotation = reticleRotationState.value
+            val hdStageClockMs = hdStageClockMsState.longValue
+            val p = vfxProgress.value
+            val activeAllyStepFraction = activeAllyStepState.value
+            val cameraState = BattlefieldCameraAndProjection.computeCamera(
+                stageWidthPx = stageWidthPx,
+                stageHeightPx = stageHeightPx,
+                environment = activeEnvironment,
+                state = state,
+                animPhase = idlePulse,
+                vfxProgress = p,
+            )
+
+            if (isCinematicAttack) {
+                val cinematicDim = (sin(p.coerceIn(0f, 1f) * PI.toFloat()) * 0.48f).coerceIn(0f, 0.48f)
+                if (cinematicDim > 0.01f) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Black.copy(alpha = cinematicDim * 0.56f),
+                                Color.Black.copy(alpha = cinematicDim),
+                            ),
+                        ),
+                    )
+                }
+            }
 
             // Advance real-time Living Environment ambient clock cleanly from 1.0x envCyclePhase (12s real-time loop)
             val prevClock = lastLivingStageClockRef[0]
@@ -585,6 +638,10 @@ fun CombatStageCanvas(
                 var realDeltaSec = stageClockSec - prevClock
                 if (realDeltaSec < 0f) realDeltaSec += 12f
                 if (realDeltaSec in 0.0001f..0.25f) {
+                    val isIntenseCombat = vfx != null && when (vfx.kind) {
+                        VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.BOSS_PHASE_SHIFT -> true
+                        else -> vfxManager.activeInstances().size >= 5
+                    }
                     livingController.advanceFrame(
                         realDeltaSec = realDeltaSec,
                         combatSpeedMultiplier = state.combatSpeedMultiplier,
@@ -785,7 +842,7 @@ fun CombatStageCanvas(
 
             // Observe frame tick for smooth centralized VFX redraws
             @Suppress("UNUSED_VARIABLE")
-            val frameObserver = vfxFrameTick
+            val frameObserver = vfxFrameTickState.longValue
             val activeManagedVfx = vfxManager.activeInstances()
             val protectedAllyAnchor = if (!state.inZordPhase && state.protectedAlly != null) {
                 Offset(w * 0.22f, h * 0.78f)
@@ -860,9 +917,7 @@ fun CombatStageCanvas(
                 drawPersistentUnitAurasPass(
                     units = state.allies,
                     unitPositions = liveAllyPositions,
-                    unitScales = state.allies.map { unit ->
-                        if (unit.isMegazord || unit.isZord || unit.isGiant) colossalSpriteScale else baseSpriteScale
-                    },
+                    unitScales = allyAuraScales,
                     speedMultiplier = state.combatSpeedMultiplier,
                     isPaused = isHitStopped,
                 )
@@ -977,11 +1032,7 @@ fun CombatStageCanvas(
                     val depthScale = allyPlacements.getOrNull(idx)?.perspectiveScale ?: 1f
                     val unitScale = (if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
                     val isMoving = kotlin.math.abs(pos.x - entry.basePos.x) > 10f && p < 0.25f
-                    val allyHdPkg = if (unit.isZord) {
-                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
-                    } else {
-                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(unit.id, unit.suitFormId)
-                    }
+                    val allyHdPkg = allyHdPackages.getOrNull(idx)
                     val hasHdPkg = allyHdPkg != null
                     val rangerPose = when {
                         isHit -> Hd2dRangerAnimPose.HIT
@@ -1153,7 +1204,7 @@ fun CombatStageCanvas(
                         }
                     }
 
-                    val enemyHdPkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+                    val enemyHdPkg = enemyHdPackages.getOrNull(idx)
                     val enemyHasHdZord = enemyHdPkg != null
                     val enemyHdZordState = if (enemyHasHdZord) {
                         com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordState(
@@ -1381,14 +1432,10 @@ fun CombatStageCanvas(
                 drawSustainedStatusIndicatorsPass(
                     allies = state.allies,
                     allyPositions = liveAllyPositions,
-                    allyScales = state.allies.map { unit ->
-                        if (unit.isMegazord || unit.isZord || unit.isGiant) colossalSpriteScale else baseSpriteScale
-                    },
+                    allyScales = allyAuraScales,
                     enemies = state.enemies,
                     enemyPositions = liveEnemyPositions,
-                    enemyScales = state.enemies.map { unit ->
-                        if (unit.isMegazord || unit.isGiant || unit.isZord) colossalSpriteScale else baseSpriteScale
-                    },
+                    enemyScales = enemyAuraScales,
                     pulsePhase = idlePulse,
                     safeTopPx = vfxStageMetrics.safeTopPx,
                 )
@@ -1558,7 +1605,7 @@ fun CombatStageCanvas(
         val livingTapSizeDp = 48.dp
         val livingTapBoxPx = with(density) { livingTapSizeDp.toPx() }
         eligibleLivingObjects.forEach { obj ->
-            val anchor = LivingEnvironmentRenderer.resolveObjectAnchor(obj.placement, stageWidthPx, stageHeightPx, cameraState)
+            val anchor = LivingEnvironmentRenderer.resolveObjectAnchor(obj.placement, stageWidthPx, stageHeightPx, baseCameraState)
             Box(
                 modifier = Modifier
                     .size(livingTapSizeDp)
@@ -1715,86 +1762,19 @@ fun CombatStageCanvas(
             )
         }
 
-        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers synchronized with actual impact arrival
-        val damagePopupStartP = if (vfx != null && CombatPacing.isRangedOrSpellKind(vfx.kind)) 0.34f else 0.22f
-        if (vfx != null && p in damagePopupStartP..0.96f) {
-            val liftPx = ((p - damagePopupStartP) / (0.96f - damagePopupStartP) * -48f).roundToInt()
-            val headClearancePx = (52f * baseSpriteScale).roundToInt()
-            vfx.damageNumbers.entries.forEach { (targetId, dmg) ->
-                val anchor = state.enemies.indexOfFirst { it.id == targetId }
-                    .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
-                    ?: state.allies.indexOfFirst { it.id == targetId }
-                        .takeIf { it >= 0 }?.let { allyBasePositions[it] }
-                    ?: state.protectedAlly?.takeIf { it.id == targetId }
-                        ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
-                    ?: envObjAnchors[targetId]
-                    ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
-                val hits = vfx.perHitDamages[targetId].orEmpty()
-                val isMultiHit = hits.size > 1
-
-                Surface(
-                    color = ObsidianVoid.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, if (vfx.isCrit || isMultiHit) MorphinGold else RangerCrimson),
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            x = (anchor.x - 46f).roundToInt().coerceIn(8, (stageWidthPx - 124f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
-                        )
-                    },
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    ) {
-                        if (isMultiHit) {
-                            Text(
-                                text = "${hits.size}x HIT",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = CyberCyan,
-                                maxLines = 1,
-                            )
-                        }
-                        Text(
-                            text = if (vfx.isCrit) "CRIT -$dmg!" else "-$dmg",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (vfx.isCrit) MorphinGold else Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
-            }
-            // Floating EVADED! callouts when accuracy rolls miss (archetype accuracy/evasion)
-            vfx.evadedTargetIds.forEach { targetId ->
-                val anchor = state.enemies.indexOfFirst { it.id == targetId }
-                    .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
-                    ?: state.allies.indexOfFirst { it.id == targetId }
-                        .takeIf { it >= 0 }?.let { allyBasePositions[it] }
-                    ?: state.protectedAlly?.takeIf { it.id == targetId }
-                        ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
-                    ?: envObjAnchors[targetId]
-                    ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
-                Surface(
-                    color = ObsidianVoid.copy(alpha = 0.75f),
-                    border = BorderStroke(1.dp, CyberCyan),
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            x = (anchor.x - 38f).roundToInt().coerceIn(8, (stageWidthPx - 100f).roundToInt().coerceAtLeast(8)),
-                            y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
-                        )
-                    },
-                ) {
-                    Text(
-                        text = "EVADED!",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyberCyan,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                    )
-                }
-            }
+        // Spatial Floating Damage, Multi-Hit Breakdown, & CRIT Numbers (isolated scope so stage never recomposes at 60fps)
+        if (vfx != null) {
+            CombatFloatingDamageOverlay(
+                vfx = vfx,
+                vfxProgress = vfxProgress,
+                state = state,
+                allyBasePositions = allyBasePositions,
+                enemyBasePositions = enemyBasePositions,
+                envObjAnchors = envObjAnchors,
+                stageWidthPx = stageWidthPx,
+                stageHeightPx = stageHeightPx,
+                baseSpriteScale = baseSpriteScale,
+            )
         }
 
         // Immediate Special Boss Archetype Phase Transition Alert Banner (docked at top sky edge)
@@ -1847,25 +1827,15 @@ fun CombatStageCanvas(
         )
 
         // Slim Combo / Finisher Callout Ribbon docked at the bottom frame border below all sprites
-        if (vfx?.bannerTitle != null && p < 0.85f && liveInspectedUnit == null) {
-            val equippedVfxDef = com.example.model.ProfileCatalog.getCosmetic(state.equippedAbilityVfxId)
-            val vfxBorderColor = equippedVfxDef?.accentColor ?: vfx.primaryColor
-            Surface(
-                color = ObsidianVoid.copy(alpha = 0.84f),
-                border = BorderStroke(1.5.dp, vfxBorderColor),
-                shape = RoundedCornerShape(999.dp),
+        if (vfx?.bannerTitle != null && liveInspectedUnit == null) {
+            CombatAbilityBannerRibbon(
+                vfx = vfx,
+                vfxProgress = vfxProgress,
+                equippedAbilityVfxId = state.equippedAbilityVfxId,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 3.dp),
-            ) {
-                Text(
-                    text = vfx.bannerTitle.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MorphinGold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
-                )
-            }
+            )
         }
 
         // Cinematic Finishing Sequence for Hidden 2nd-Stage Zord Boss & Endgame Finishers
@@ -1920,6 +1890,126 @@ fun CombatStageCanvas(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CombatFloatingDamageOverlay(
+    vfx: CombatVfxState,
+    vfxProgress: Animatable<Float, *>,
+    state: BattleState,
+    allyBasePositions: List<Offset>,
+    enemyBasePositions: List<Offset>,
+    envObjAnchors: Map<String, Offset>,
+    stageWidthPx: Float,
+    stageHeightPx: Float,
+    baseSpriteScale: Float,
+) {
+    val p = vfxProgress.value
+    val damagePopupStartP = if (CombatPacing.isRangedOrSpellKind(vfx.kind)) 0.34f else 0.22f
+    if (p !in damagePopupStartP..0.96f) return
+    val liftPx = ((p - damagePopupStartP) / (0.96f - damagePopupStartP) * -48f).roundToInt()
+    val headClearancePx = (52f * baseSpriteScale).roundToInt()
+    vfx.damageNumbers.entries.forEach { (targetId, dmg) ->
+        val anchor = state.enemies.indexOfFirst { it.id == targetId }
+            .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
+            ?: state.allies.indexOfFirst { it.id == targetId }
+                .takeIf { it >= 0 }?.let { allyBasePositions[it] }
+            ?: state.protectedAlly?.takeIf { it.id == targetId }
+                ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
+            ?: envObjAnchors[targetId]
+            ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
+        val hits = vfx.perHitDamages[targetId].orEmpty()
+        val isMultiHit = hits.size > 1
+
+        Surface(
+            color = ObsidianVoid.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, if (vfx.isCrit || isMultiHit) MorphinGold else RangerCrimson),
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier.offset {
+                IntOffset(
+                    x = (anchor.x - 46f).roundToInt().coerceIn(8, (stageWidthPx - 124f).roundToInt().coerceAtLeast(8)),
+                    y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
+                )
+            },
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            ) {
+                if (isMultiHit) {
+                    Text(
+                        text = "${hits.size}x HIT",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = CyberCyan,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = if (vfx.isCrit) "CRIT -$dmg!" else "-$dmg",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (vfx.isCrit) MorphinGold else Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+    }
+    vfx.evadedTargetIds.forEach { targetId ->
+        val anchor = state.enemies.indexOfFirst { it.id == targetId }
+            .takeIf { it >= 0 }?.let { enemyBasePositions[it] }
+            ?: state.allies.indexOfFirst { it.id == targetId }
+                .takeIf { it >= 0 }?.let { allyBasePositions[it] }
+            ?: state.protectedAlly?.takeIf { it.id == targetId }
+                ?.let { Offset(stageWidthPx * 0.22f, stageHeightPx * 0.78f) }
+            ?: envObjAnchors[targetId]
+            ?: Offset(stageWidthPx * 0.5f, stageHeightPx * 0.45f)
+        Surface(
+            color = ObsidianVoid.copy(alpha = 0.75f),
+            border = BorderStroke(1.dp, CyberCyan),
+            shape = RoundedCornerShape(999.dp),
+            modifier = Modifier.offset {
+                IntOffset(
+                    x = (anchor.x - 38f).roundToInt().coerceIn(8, (stageWidthPx - 100f).roundToInt().coerceAtLeast(8)),
+                    y = (anchor.y - headClearancePx + liftPx).roundToInt().coerceAtLeast(40),
+                )
+            },
+        ) {
+            Text(
+                text = "EVADED!",
+                style = MaterialTheme.typography.labelSmall,
+                color = CyberCyan,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CombatAbilityBannerRibbon(
+    vfx: CombatVfxState,
+    vfxProgress: Animatable<Float, *>,
+    equippedAbilityVfxId: String,
+    modifier: Modifier = Modifier,
+) {
+    val bannerTitle = vfx.bannerTitle ?: return
+    if (vfxProgress.value >= 0.85f) return
+    val equippedVfxDef = com.example.model.ProfileCatalog.getCosmetic(equippedAbilityVfxId)
+    val vfxBorderColor = equippedVfxDef?.accentColor ?: vfx.primaryColor
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.84f),
+        border = BorderStroke(1.5.dp, vfxBorderColor),
+        shape = RoundedCornerShape(999.dp),
+        modifier = modifier,
+    ) {
+        Text(
+            text = bannerTitle.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MorphinGold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+        )
     }
 }
 

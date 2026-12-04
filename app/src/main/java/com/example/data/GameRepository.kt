@@ -6754,16 +6754,38 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         val rRef = userRef.collection("rangers").document(rangerId)
         return try {
+            val rSnap = rRef.get().await()
             val batch = db.batch()
             batch.update(userRef, mapOf("equippedMachineWeapons" to nextEquipped, "updatedAt" to FieldValue.serverTimestamp()))
-            batch.update(
-                rRef,
-                mapOf(
-                    "equippedAlternateWeaponId" to weaponId,
-                    "selectedMachinePassiveId" to passiveId,
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                ),
-            )
+            if (rSnap.exists()) {
+                batch.update(
+                    rRef,
+                    mapOf(
+                        "equippedAlternateWeaponId" to weaponId,
+                        "selectedMachinePassiveId" to passiveId,
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            } else {
+                batch.set(
+                    rRef,
+                    mapOf(
+                        "userId" to uid,
+                        "rangerId" to rangerId,
+                        "unlocked" to false,
+                        "shards" to 0L,
+                        "level" to 1L,
+                        "stars" to 1L,
+                        "prestigeLevel" to 0L,
+                        "weaponRank" to 1L,
+                        "moveRanks" to emptyMap<String, Long>(),
+                        "equippedAlternateWeaponId" to weaponId,
+                        "selectedMachinePassiveId" to passiveId,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
             batch.commit().await()
             val weaponName = if (weaponId.isBlank()) {
                 com.example.model.SignatureWeaponCatalog.weaponFor(rangerId).name
@@ -6774,7 +6796,7 @@ class GameRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            handleFirestoreError(e, OperationType.UPDATE, rRef.path)
             Result.failure(e)
         }
     }
@@ -6792,15 +6814,38 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         val rRef = userRef.collection("rangers").document(rangerId)
         return try {
+            val rSnap = rRef.get().await()
             val batch = db.batch()
             batch.update(userRef, mapOf("selectedMachineWeaponPassives" to nextPassives, "updatedAt" to FieldValue.serverTimestamp()))
-            batch.update(rRef, mapOf("selectedMachinePassiveId" to passiveId, "updatedAt" to FieldValue.serverTimestamp()))
+            if (rSnap.exists()) {
+                batch.update(rRef, mapOf("selectedMachinePassiveId" to passiveId, "updatedAt" to FieldValue.serverTimestamp()))
+            } else {
+                val equippedAlt = profile.equippedMachineWeapons[rangerId].orEmpty()
+                batch.set(
+                    rRef,
+                    mapOf(
+                        "userId" to uid,
+                        "rangerId" to rangerId,
+                        "unlocked" to false,
+                        "shards" to 0L,
+                        "level" to 1L,
+                        "stars" to 1L,
+                        "prestigeLevel" to 0L,
+                        "weaponRank" to 1L,
+                        "moveRanks" to emptyMap<String, Long>(),
+                        "equippedAlternateWeaponId" to equippedAlt,
+                        "selectedMachinePassiveId" to passiveId,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
             batch.commit().await()
             Result.success("Updated weapon passive configuration")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            handleFirestoreError(e, OperationType.UPDATE, rRef.path)
             Result.failure(e)
         }
     }

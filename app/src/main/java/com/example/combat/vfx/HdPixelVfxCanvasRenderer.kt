@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.IntSize
 import com.example.combat.CombatUnit
 import kotlin.math.roundToInt
 
@@ -172,31 +173,58 @@ object HdPixelVfxCanvasRenderer {
                 persistentAssetBackgroundInstances.values.forEach { it.cancel() }
                 persistentAssetBackgroundInstances.clear()
                 backgroundOrchestrator?.clearAll()
+            }
+            if (!bgBufferCleared) {
                 backgroundBuffer?.clear(0)
+                bgBufferCleared = true
             }
             backgroundFrameUpdatedKeys.clear()
             return
         }
 
-        beginBackgroundPixelVfxFrame(stageW, stageH, instances)
+        val ds = resolveVfxPixelDownsample(stageW, stageH)
+        val invDs = 1f / ds
+        val vStageW = (stageW / ds).coerceAtLeast(64)
+        val vStageH = (stageH / ds).coerceAtLeast(64)
+        val vSizeW = size.width * invDs
+        val vSizeH = size.height * invDs
+        activeVfxDownsample = ds
+        val scaledStageCenter = if (ds == 1) stageCenter else stageCenter * invDs
+        val scaledMetrics = if (ds == 1) {
+            metrics
+        } else {
+            metrics.copy(
+                baseUnitSpanPx = metrics.baseUnitSpanPx * invDs,
+                safeTopPx = metrics.safeTopPx * invDs,
+                safeBottomPx = metrics.safeBottomPx * invDs,
+                safeHorizontalPx = metrics.safeHorizontalPx * invDs,
+            )
+        }
+        val scaledResolveAnchor: (String) -> Offset? = if (ds == 1) {
+            resolveAnchor
+        } else {
+            { id -> resolveAnchor(id)?.let { it * invDs } }
+        }
 
-        val baseUnitRatio = (metrics.baseUnitSpanPx / 116f).coerceIn(0.84f, 2.15f)
+        beginBackgroundPixelVfxFrame(vStageW, vStageH, instances)
+
+        val baseUnitRatio = (scaledMetrics.baseUnitSpanPx / 116f).coerceIn(0.84f * invDs, 2.15f)
         instances.forEach { inst ->
             val p = inst.progress
             val fade = recoveryFade(p)
-            val targets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
-            val origin = resolveAnchor(inst.attackerId) ?: stageCenter
+            val targets = resolveTargetOffsets(inst, scaledResolveAnchor, scaledStageCenter)
+            val origin = scaledResolveAnchor(inst.attackerId) ?: scaledStageCenter
             val resolvedIdentity = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
             val useFormPalette = !inst.identity.suitFormId.isNullOrBlank() &&
                 (resolvedIdentity.motifStyle.startsWith("battlizer_") || resolvedIdentity.motifStyle.startsWith("ancient_mystic_"))
             val primary = if (useFormPalette) resolvedIdentity.primaryColor else inst.identity.primaryColor
             val secondary = if (useFormPalette) resolvedIdentity.secondaryColor else inst.identity.secondaryColor
-            val casterScale = metrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
-            val targetUnitScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }
+            val casterScale = scaledMetrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
+            val targetUnitScale = inst.targetIds.firstOrNull()?.let { scaledMetrics.resolveUnitScale(it) }
                 ?: casterScale
             val s = inst.scaleMultiplier * baseUnitRatio * targetUnitScale.coerceIn(0.75f, 1.8f)
 
-            val primaryTargetX = targets.firstOrNull()?.x ?: stageCenter.x
+            val primaryTargetX = targets.firstOrNull()?.x ?: scaledStageCenter.x
             val facingSign = if (primaryTargetX >= origin.x) 1f else -1f
             val weaponTip = resolveDynamicAnimationWeaponTip(
                 inst = inst,
@@ -204,14 +232,14 @@ object HdPixelVfxCanvasRenderer {
                 facingSign = facingSign,
                 casterScale = casterScale,
                 progress = p,
-                metrics = metrics,
-                stageWidth = size.width,
-                stageHeight = size.height,
+                metrics = scaledMetrics,
+                stageWidth = vSizeW,
+                stageHeight = vSizeH,
             )
-            val footOffsetY = metrics.baseUnitSpanPx * 0.24f * casterScale
+            val footOffsetY = scaledMetrics.baseUnitSpanPx * 0.24f * casterScale
             val casterFeet = Offset(
                 x = origin.x,
-                y = (origin.y + footOffsetY).coerceAtMost(size.height - metrics.safeBottomPx),
+                y = (origin.y + footOffsetY).coerceAtMost(vSizeH - scaledMetrics.safeBottomPx),
             )
 
             // Dual-pass original HD pixel-art asset composition (behind-unit casting circles,
@@ -230,7 +258,7 @@ object HdPixelVfxCanvasRenderer {
                     casterWeaponTip = weaponTip,
                     casterFeet = casterFeet,
                     targets = targets,
-                    stageCenter = stageCenter,
+                    stageCenter = scaledStageCenter,
                     primary = primary,
                     secondary = secondary,
                     progress = p,
@@ -263,9 +291,9 @@ object HdPixelVfxCanvasRenderer {
                         progress = p,
                         compositeKey = compositeKey,
                         scale = s,
-                        footOffsetY = metrics.baseUnitSpanPx * 0.24f * targetUnitScale,
-                        safeBottomY = size.height - metrics.safeBottomPx,
-                        topClampY = metrics.safeTopPx * 0.5f,
+                        footOffsetY = scaledMetrics.baseUnitSpanPx * 0.24f * targetUnitScale,
+                        safeBottomY = vSizeH - scaledMetrics.safeBottomPx,
+                        topClampY = scaledMetrics.safeTopPx * 0.5f,
                     ) {}
                 }
                 VfxRenderPattern.GROUND_DUST_SLAM -> {
@@ -283,16 +311,16 @@ object HdPixelVfxCanvasRenderer {
                         progress = p,
                         compositeKey = compositeKey,
                         scale = s,
-                        footOffsetY = metrics.baseUnitSpanPx * 0.24f * targetUnitScale,
-                        safeBottomY = size.height - metrics.safeBottomPx,
-                        topClampY = metrics.safeTopPx * 0.5f,
+                        footOffsetY = scaledMetrics.baseUnitSpanPx * 0.24f * targetUnitScale,
+                        safeBottomY = vSizeH - scaledMetrics.safeBottomPx,
+                        topClampY = scaledMetrics.safeTopPx * 0.5f,
                     ) {}
                 }
                 VfxRenderPattern.POWER_ACTIVATION_PILLAR -> {
-                    val anchor = resolveAnchor(inst.attackerId) ?: stageCenter
-                    val footY = (anchor.y + metrics.baseUnitSpanPx * 0.26f)
-                        .coerceAtMost(size.height - metrics.safeBottomPx)
-                    val topClampY = metrics.safeTopPx * 0.5f
+                    val anchor = scaledResolveAnchor(inst.attackerId) ?: scaledStageCenter
+                    val footY = (anchor.y + scaledMetrics.baseUnitSpanPx * 0.26f)
+                        .coerceAtMost(vSizeH - scaledMetrics.safeBottomPx)
+                    val topClampY = scaledMetrics.safeTopPx * 0.5f
                     val compositeKey = buildPilotInstanceKey(
                         instanceId = inst.instanceId,
                         role = "BG_${VfxRenderPattern.POWER_ACTIVATION_PILLAR.name}",
@@ -310,16 +338,16 @@ object HdPixelVfxCanvasRenderer {
                         progress = p,
                         compositeKey = compositeKey,
                         scale = s,
-                        footOffsetY = metrics.baseUnitSpanPx * 0.26f,
-                        safeBottomY = size.height - metrics.safeBottomPx,
+                        footOffsetY = scaledMetrics.baseUnitSpanPx * 0.26f,
+                        safeBottomY = vSizeH - scaledMetrics.safeBottomPx,
                         topClampY = topClampY,
                     ) {}
                 }
                 VfxRenderPattern.ZORD_SUMMON_BEACON -> {
-                    val anchor = resolveAnchor(inst.attackerId) ?: stageCenter
-                    val footY = (anchor.y + metrics.baseUnitSpanPx * 0.26f)
-                        .coerceAtMost(size.height - metrics.safeBottomPx)
-                    val topClampY = metrics.safeTopPx * 0.5f
+                    val anchor = scaledResolveAnchor(inst.attackerId) ?: scaledStageCenter
+                    val footY = (anchor.y + scaledMetrics.baseUnitSpanPx * 0.26f)
+                        .coerceAtMost(vSizeH - scaledMetrics.safeBottomPx)
+                    val topClampY = scaledMetrics.safeTopPx * 0.5f
                     val compositeKey = buildPilotInstanceKey(
                         instanceId = inst.instanceId,
                         role = "BG_${VfxRenderPattern.ZORD_SUMMON_BEACON.name}",
@@ -337,8 +365,8 @@ object HdPixelVfxCanvasRenderer {
                         progress = p,
                         compositeKey = compositeKey,
                         scale = s,
-                        footOffsetY = metrics.baseUnitSpanPx * 0.26f,
-                        safeBottomY = size.height - metrics.safeBottomPx,
+                        footOffsetY = scaledMetrics.baseUnitSpanPx * 0.26f,
+                        safeBottomY = vSizeH - scaledMetrics.safeBottomPx,
                         topClampY = topClampY,
                     ) {}
                 }
@@ -360,16 +388,17 @@ object HdPixelVfxCanvasRenderer {
                         progress = p,
                         compositeKey = compositeKey,
                         scale = s,
-                        footOffsetY = metrics.baseUnitSpanPx * 0.24f * targetUnitScale,
-                        safeBottomY = size.height - metrics.safeBottomPx,
-                        topClampY = metrics.safeTopPx * 0.5f,
+                        footOffsetY = scaledMetrics.baseUnitSpanPx * 0.24f * targetUnitScale,
+                        safeBottomY = vSizeH - scaledMetrics.safeBottomPx,
+                        topClampY = scaledMetrics.safeTopPx * 0.5f,
                     ) {}
                 }
                 else -> Unit
             }
         }
 
-        flushBackgroundPixelVfxPass(stageW, stageH)
+        flushBackgroundPixelVfxPass(vStageW, vStageH, stageW, stageH)
+        activeVfxDownsample = 1
     }
 
     /**
@@ -404,15 +433,42 @@ object HdPixelVfxCanvasRenderer {
                 persistentAssetForegroundInstances.values.forEach { it.cancel() }
                 persistentAssetForegroundInstances.clear()
                 pilotOrchestrator?.clearAll()
+            }
+            if (!fgBufferCleared) {
                 foregroundBuffer?.clear(0)
+                fgBufferCleared = true
             }
             frameUpdatedKeys.clear()
             return
         }
 
-        beginForegroundPixelVfxFrame(stageW, stageH, instances)
+        val ds = resolveVfxPixelDownsample(stageW, stageH)
+        val invDs = 1f / ds
+        val vStageW = (stageW / ds).coerceAtLeast(64)
+        val vStageH = (stageH / ds).coerceAtLeast(64)
+        val vSizeW = size.width * invDs
+        val vSizeH = size.height * invDs
+        activeVfxDownsample = ds
+        val scaledStageCenter = if (ds == 1) stageCenter else stageCenter * invDs
+        val scaledMetrics = if (ds == 1) {
+            metrics
+        } else {
+            metrics.copy(
+                baseUnitSpanPx = metrics.baseUnitSpanPx * invDs,
+                safeTopPx = metrics.safeTopPx * invDs,
+                safeBottomPx = metrics.safeBottomPx * invDs,
+                safeHorizontalPx = metrics.safeHorizontalPx * invDs,
+            )
+        }
+        val scaledResolveAnchor: (String) -> Offset? = if (ds == 1) {
+            resolveAnchor
+        } else {
+            { id -> resolveAnchor(id)?.let { it * invDs } }
+        }
 
-        val baseUnitRatio = (metrics.baseUnitSpanPx / 116f).coerceIn(0.84f, 2.15f)
+        beginForegroundPixelVfxFrame(vStageW, vStageH, instances)
+
+        val baseUnitRatio = (scaledMetrics.baseUnitSpanPx / 116f).coerceIn(0.84f * invDs, 2.15f)
 
         instances.forEach { inst ->
             // Skip pure floor-only entries already drawn in background pass
@@ -422,8 +478,8 @@ object HdPixelVfxCanvasRenderer {
                 return@forEach
             }
 
-            val origin = resolveAnchor(inst.attackerId) ?: Offset(size.width * 0.28f, size.height * 0.56f)
-            val targets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
+            val origin = scaledResolveAnchor(inst.attackerId) ?: Offset(vSizeW * 0.28f, vSizeH * 0.56f)
+            val targets = resolveTargetOffsets(inst, scaledResolveAnchor, scaledStageCenter)
             val resolvedIdentity = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
             val useAltWeaponPalette = !inst.identity.equippedAlternateWeaponId.isNullOrBlank() &&
                 inst.identity.preferResolvedWeaponPalette
@@ -447,12 +503,12 @@ object HdPixelVfxCanvasRenderer {
             val fade = recoveryFade(p) * inst.spec.alpha
             val particleCount = (inst.spec.particleConfig.count * quality.particleBudgetScale).roundToInt().coerceIn(3, 28)
 
-            val casterScale = metrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
-            val targetScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }?.coerceIn(0.75f, 2.0f)
+            val casterScale = scaledMetrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
+            val targetScale = inst.targetIds.firstOrNull()?.let { scaledMetrics.resolveUnitScale(it) }?.coerceIn(0.75f, 2.0f)
                 ?: casterScale
             val dynamicScale = inst.scaleMultiplier * baseUnitRatio * targetScale
 
-            val primaryTargetX = targets.firstOrNull()?.x ?: stageCenter.x
+            val primaryTargetX = targets.firstOrNull()?.x ?: scaledStageCenter.x
             val facingSign = if (primaryTargetX >= origin.x) 1f else -1f
             val weaponTip = resolveDynamicAnimationWeaponTip(
                 inst = inst,
@@ -460,9 +516,9 @@ object HdPixelVfxCanvasRenderer {
                 facingSign = facingSign,
                 casterScale = casterScale,
                 progress = p,
-                metrics = metrics,
-                stageWidth = size.width,
-                stageHeight = size.height,
+                metrics = scaledMetrics,
+                stageWidth = vSizeW,
+                stageHeight = vSizeH,
             )
 
             // 1. Preserve optional sprite-sheet lookup contract without duplicate legacy PNG draws
@@ -579,8 +635,8 @@ object HdPixelVfxCanvasRenderer {
                     val effectiveScale = dynamicScale * resolvedIdentity.scaleMultiplier
                     val muzzleAimTarget = when {
                         targets.isEmpty() -> Offset(
-                            x = (weaponTip.x + facingSign * 48f)
-                                .coerceIn(metrics.safeHorizontalPx, (size.width - metrics.safeHorizontalPx).coerceAtLeast(metrics.safeHorizontalPx)),
+                            x = (weaponTip.x + facingSign * 48f * invDs)
+                                .coerceIn(scaledMetrics.safeHorizontalPx, (vSizeW - scaledMetrics.safeHorizontalPx).coerceAtLeast(scaledMetrics.safeHorizontalPx)),
                             y = weaponTip.y,
                         )
                         targets.size == 1 -> targets.first()
@@ -667,7 +723,7 @@ object HdPixelVfxCanvasRenderer {
 
                 VfxRenderPattern.COMBINED_WEAPON_CONVERGENCE -> {
                     val effectiveScale = dynamicScale * resolvedIdentity.scaleMultiplier
-                    val primaryTarget = targets.firstOrNull() ?: stageCenter
+                    val primaryTarget = targets.firstOrNull() ?: scaledStageCenter
                     val emitterSpecs = resolveConvergenceEmitterSpecs(
                         inst = inst,
                         defaultOrigin = weaponTip,
@@ -677,9 +733,9 @@ object HdPixelVfxCanvasRenderer {
                         resolvedIdentity = resolvedIdentity,
                         baseUnitRatio = baseUnitRatio,
                         casterScale = casterScale,
-                        stageSize = size,
-                        metrics = metrics,
-                        resolveAnchor = resolveAnchor,
+                        stageSize = Size(vSizeW, vSizeH),
+                        metrics = scaledMetrics,
+                        resolveAnchor = scaledResolveAnchor,
                     )
                     val convergenceMode = com.example.combat.vfx.pixel.PixelCombatLiveIntegration.resolveBeamConvergenceMode(
                         comboStyle = inst.identity.comboStyle,
@@ -1026,8 +1082,8 @@ object HdPixelVfxCanvasRenderer {
                 VfxRenderPattern.WEAPON_SUMMON_FLASH -> {
                     val aimTarget = when {
                         targets.isEmpty() -> Offset(
-                            x = (weaponTip.x + facingSign * 48f)
-                                .coerceIn(metrics.safeHorizontalPx, (size.width - metrics.safeHorizontalPx).coerceAtLeast(metrics.safeHorizontalPx)),
+                            x = (weaponTip.x + facingSign * 48f * invDs)
+                                .coerceIn(scaledMetrics.safeHorizontalPx, (vSizeW - scaledMetrics.safeHorizontalPx).coerceAtLeast(scaledMetrics.safeHorizontalPx)),
                             y = weaponTip.y,
                         )
                         else -> targets.first()
@@ -1056,9 +1112,9 @@ object HdPixelVfxCanvasRenderer {
                 }
 
                 VfxRenderPattern.POWER_ACTIVATION_PILLAR -> {
-                    val footY = (origin.y + metrics.baseUnitSpanPx * 0.26f)
-                        .coerceAtMost(size.height - metrics.safeBottomPx)
-                    val topClampY = metrics.safeTopPx * 0.5f
+                    val footY = (origin.y + scaledMetrics.baseUnitSpanPx * 0.26f)
+                        .coerceAtMost(vSizeH - scaledMetrics.safeBottomPx)
+                    val topClampY = scaledMetrics.safeTopPx * 0.5f
                     val compositeKey = buildPilotInstanceKey(
                         instanceId = inst.instanceId,
                         role = "FG_${VfxRenderPattern.POWER_ACTIVATION_PILLAR.name}",
@@ -1090,7 +1146,7 @@ object HdPixelVfxCanvasRenderer {
                     renderPersistentPilotEffectOrFallback(
                         inst = inst,
                         origin = origin,
-                        target = targets.firstOrNull() ?: stageCenter,
+                        target = targets.firstOrNull() ?: scaledStageCenter,
                         primary = primary,
                         secondary = secondary,
                         progress = p,
@@ -1110,7 +1166,7 @@ object HdPixelVfxCanvasRenderer {
                     renderPersistentPilotEffectOrFallback(
                         inst = inst,
                         origin = origin,
-                        target = targets.firstOrNull() ?: stageCenter,
+                        target = targets.firstOrNull() ?: scaledStageCenter,
                         primary = primary,
                         secondary = secondary,
                         progress = p,
@@ -1122,10 +1178,10 @@ object HdPixelVfxCanvasRenderer {
                 }
 
                 VfxRenderPattern.ZORD_SUMMON_BEACON -> {
-                    val anchor = resolveAnchor(inst.attackerId) ?: stageCenter
-                    val footY = (anchor.y + metrics.baseUnitSpanPx * 0.26f)
-                        .coerceAtMost(size.height - metrics.safeBottomPx)
-                    val topClampY = metrics.safeTopPx * 0.5f
+                    val anchor = scaledResolveAnchor(inst.attackerId) ?: scaledStageCenter
+                    val footY = (anchor.y + scaledMetrics.baseUnitSpanPx * 0.26f)
+                        .coerceAtMost(vSizeH - scaledMetrics.safeBottomPx)
+                    val topClampY = scaledMetrics.safeTopPx * 0.5f
                     val compositeKey = buildPilotInstanceKey(
                         instanceId = inst.instanceId,
                         role = "FG_${VfxRenderPattern.ZORD_SUMMON_BEACON.name}",
@@ -1152,10 +1208,10 @@ object HdPixelVfxCanvasRenderer {
                 resolvedIdentity = resolvedIdentity,
             )
             if (fgAssetRecipe.hasForegroundLayers) {
-                val fgFootOffsetY = metrics.baseUnitSpanPx * 0.24f * casterScale
+                val fgFootOffsetY = scaledMetrics.baseUnitSpanPx * 0.24f * casterScale
                 val fgCasterFeet = Offset(
                     x = origin.x,
-                    y = (origin.y + fgFootOffsetY).coerceAtMost(size.height - metrics.safeBottomPx),
+                    y = (origin.y + fgFootOffsetY).coerceAtMost(vSizeH - scaledMetrics.safeBottomPx),
                 )
                 renderPersistentAssetCompositePass(
                     inst = inst,
@@ -1166,7 +1222,7 @@ object HdPixelVfxCanvasRenderer {
                     casterWeaponTip = weaponTip,
                     casterFeet = fgCasterFeet,
                     targets = targets,
-                    stageCenter = stageCenter,
+                    stageCenter = scaledStageCenter,
                     primary = primary,
                     secondary = secondary,
                     progress = p,
@@ -1183,11 +1239,11 @@ object HdPixelVfxCanvasRenderer {
             if (p >= inst.spec.timing.executionEnd * 0.7f) {
                 val rawBurst = targets.firstOrNull() ?: origin
                 val burstAnchor = Offset(
-                    x = rawBurst.x.coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
-                    y = rawBurst.y.coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+                    x = rawBurst.x.coerceIn(scaledMetrics.safeHorizontalPx, vSizeW - scaledMetrics.safeHorizontalPx),
+                    y = rawBurst.y.coerceIn(scaledMetrics.safeTopPx, vSizeH - scaledMetrics.safeBottomPx),
                 )
                 val safeSpread = (inst.spec.particleConfig.spreadRadiusDp * baseUnitRatio * 0.72f * dynamicScale)
-                    .coerceIn(18f, kotlin.math.min(size.width, size.height) * 0.24f)
+                    .coerceIn(18f * invDs, kotlin.math.min(vSizeW, vSizeH) * 0.24f)
                 renderPersistentParticleBurstOrFallback(
                     inst = inst,
                     anchor = burstAnchor,
@@ -1202,7 +1258,8 @@ object HdPixelVfxCanvasRenderer {
         }
 
         // Single composited foreground PixelVfxEngine pass per frame using cached reusable foregroundBuffer
-        flushForegroundPixelVfxPass(stageW, stageH)
+        flushForegroundPixelVfxPass(vStageW, vStageH, stageW, stageH)
+        activeVfxDownsample = 1
     }
 
     fun DrawScope.drawSustainedStatusIndicatorsPass(
@@ -1219,13 +1276,21 @@ object HdPixelVfxCanvasRenderer {
         val hasAllyStatus = allies.any { it.isAlive && it.statuses.isNotEmpty() }
         val hasEnemyStatus = enemies.any { it.isAlive && it.statuses.isNotEmpty() }
         if (!hasAllyStatus && !hasEnemyStatus) {
-            statusBuffer?.clear(0)
+            if (!statusBufferCleared) {
+                statusBuffer?.clear(0)
+                statusBufferCleared = true
+            }
             return
         }
         try {
             val stageW = size.width.toInt().coerceAtLeast(64)
             val stageH = size.height.toInt().coerceAtLeast(64)
-            val buf = getStatusBuffer(stageW, stageH)
+            val ds = resolveVfxPixelDownsample(stageW, stageH)
+            val invDs = 1f / ds
+            val vStageW = (stageW / ds).coerceAtLeast(64)
+            val vStageH = (stageH / ds).coerceAtLeast(64)
+            val scaledSafeTop = safeTopPx * invDs
+            val buf = getStatusBuffer(vStageW, vStageH)
             buf.clear(0)
             allies.forEachIndexed { idx, unit ->
                 if (unit.isAlive && unit.statuses.isNotEmpty()) {
@@ -1234,10 +1299,10 @@ object HdPixelVfxCanvasRenderer {
                     com.example.combat.vfx.pixel.PixelStatusRendererHelper.renderUnitSustainedStatusIntoBuffer(
                         buffer = buf,
                         unit = unit,
-                        unitCenter = pos,
-                        unitScale = scale,
+                        unitCenter = if (ds == 1) pos else pos * invDs,
+                        unitScale = scale * invDs,
                         pulsePhase = pulsePhase,
-                        safeTopPx = safeTopPx,
+                        safeTopPx = scaledSafeTop,
                     )
                 }
             }
@@ -1248,15 +1313,20 @@ object HdPixelVfxCanvasRenderer {
                     com.example.combat.vfx.pixel.PixelStatusRendererHelper.renderUnitSustainedStatusIntoBuffer(
                         buffer = buf,
                         unit = unit,
-                        unitCenter = pos,
-                        unitScale = scale,
+                        unitCenter = if (ds == 1) pos else pos * invDs,
+                        unitScale = scale * invDs,
                         pulsePhase = pulsePhase,
-                        safeTopPx = safeTopPx,
+                        safeTopPx = scaledSafeTop,
                     )
                 }
             }
             val img = buf.updateBitmap()
-            drawImage(img, filterQuality = FilterQuality.None)
+            statusBufferCleared = false
+            drawImage(
+                image = img,
+                dstSize = IntSize(stageW, stageH),
+                filterQuality = FilterQuality.None,
+            )
             statusPixelPassDrawsLastFrame = 1
         } catch (e: Exception) {
             runCatching {
@@ -1287,18 +1357,27 @@ object HdPixelVfxCanvasRenderer {
         try {
             val stageW = size.width.toInt().coerceAtLeast(64)
             val stageH = size.height.toInt().coerceAtLeast(64)
-            val buf = getStatusBuffer(stageW, stageH)
+            val ds = resolveVfxPixelDownsample(stageW, stageH)
+            val invDs = 1f / ds
+            val vStageW = (stageW / ds).coerceAtLeast(64)
+            val vStageH = (stageH / ds).coerceAtLeast(64)
+            val buf = getStatusBuffer(vStageW, vStageH)
             buf.clear(0)
             com.example.combat.vfx.pixel.PixelStatusRendererHelper.renderUnitSustainedStatusIntoBuffer(
                 buffer = buf,
                 unit = unit,
-                unitCenter = unitCenter,
-                unitScale = unitScale,
+                unitCenter = if (ds == 1) unitCenter else unitCenter * invDs,
+                unitScale = unitScale * invDs,
                 pulsePhase = pulsePhase,
-                safeTopPx = safeTopPx,
+                safeTopPx = safeTopPx * invDs,
             )
             val img = buf.updateBitmap()
-            drawImage(img, filterQuality = FilterQuality.None)
+            statusBufferCleared = false
+            drawImage(
+                image = img,
+                dstSize = IntSize(stageW, stageH),
+                filterQuality = FilterQuality.None,
+            )
             statusPixelPassDrawsLastFrame += 1
         } catch (e: Exception) {
             runCatching {
@@ -1316,15 +1395,18 @@ object HdPixelVfxCanvasRenderer {
     // =========================================================================
 
     private fun DrawScope.drawLocalizedBloom(center: Offset, radius: Float, color: Color, alpha: Float) {
-        if (alpha <= 0.01f || radius <= 2f) return
+        val dsScale = activeVfxDownsample.toFloat()
+        val scaledRadius = radius * dsScale
+        if (alpha <= 0.01f || scaledRadius <= 2f) return
+        val scaledCenter = if (activeVfxDownsample == 1) center else center * dsScale
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.30f), Color.Transparent),
-                center = center,
-                radius = radius,
+                center = scaledCenter,
+                radius = scaledRadius,
             ),
-            radius = radius,
-            center = center,
+            radius = scaledRadius,
+            center = scaledCenter,
             blendMode = BlendMode.Screen,
         )
         localizedBloomDrawsLastFrame += 1
@@ -1430,6 +1512,28 @@ object HdPixelVfxCanvasRenderer {
 
     private var statusBuffer: com.example.combat.vfx.pixel.PixelVfxBuffer? = null
     private val retainIdsScratch = HashSet<String>(32)
+    private var activeVfxDownsample: Int = 1
+    private var bgBufferCleared: Boolean = true
+    private var fgBufferCleared: Boolean = true
+    private var statusBufferCleared: Boolean = true
+    private var auraBufferCleared: Boolean = true
+    private val auraIdentityCache = HashMap<String, com.example.combat.vfx.pixel.ResolvedVfxVisualIdentity>(16)
+
+    /**
+     * Density-aware virtual pixel scale for software PixelVfxEngine buffers.
+     * High-DPI phones/emulators (density >= 1.75) render crisp 2x/3x pixel-art blocks
+     * blitted with FilterQuality.None (4x–9x fewer software pixels per frame), while
+     * Density(1f) headless test canvases preserve 1:1 native buffer coordinates.
+     */
+    private fun DrawScope.resolveVfxPixelDownsample(stageW: Int, stageH: Int): Int {
+        if (density < 1.75f) return 1
+        val maxDim = maxOf(stageW, stageH)
+        return when {
+            maxDim >= 960 && density >= 2.75f -> 3
+            maxDim >= 600 -> 2
+            else -> 1
+        }
+    }
 
     var foregroundPixelPassDrawsLastFrame: Int = 0
         private set
@@ -1515,6 +1619,12 @@ object HdPixelVfxCanvasRenderer {
         auraBuffer?.clear(0)
         auraBuffer = null
         retainIdsScratch.clear()
+        auraIdentityCache.clear()
+        activeVfxDownsample = 1
+        bgBufferCleared = true
+        fgBufferCleared = true
+        statusBufferCleared = true
+        auraBufferCleared = true
         foregroundPixelPassDrawsLastFrame = 0
         backgroundPixelPassDrawsLastFrame = 0
         statusPixelPassDrawsLastFrame = 0
@@ -1619,12 +1729,17 @@ object HdPixelVfxCanvasRenderer {
     }
 
     private fun DrawScope.flushBackgroundPixelVfxPass(
-        stageW: Int,
-        stageH: Int,
+        vStageW: Int,
+        vStageH: Int,
+        dstStageW: Int,
+        dstStageH: Int,
     ) {
         val orch = backgroundOrchestrator ?: return
         if (backgroundFrameUpdatedKeys.isEmpty() || orch.activeCount == 0) {
-            backgroundBuffer?.clear(0)
+            if (!bgBufferCleared) {
+                backgroundBuffer?.clear(0)
+                bgBufferCleared = true
+            }
             return
         }
         orch.renderAll()
@@ -1634,10 +1749,15 @@ object HdPixelVfxCanvasRenderer {
                 else if (fx.lastFramePixelsWritten > 0) 1
                 else 0
             }
-        val targetBuf = getBackgroundBuffer(stageW, stageH)
+        val targetBuf = getBackgroundBuffer(vStageW, vStageH)
         orch.compositor.compositeTo(targetBuf)
         val img = targetBuf.updateBitmap()
-        drawImage(img, filterQuality = FilterQuality.None)
+        bgBufferCleared = false
+        drawImage(
+            image = img,
+            dstSize = IntSize(dstStageW, dstStageH),
+            filterQuality = FilterQuality.None,
+        )
         backgroundPixelPassDrawsLastFrame += 1
     }
 
@@ -1665,8 +1785,8 @@ object HdPixelVfxCanvasRenderer {
         footOffsetY: Float,
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val isBg = pass == com.example.combat.vfx.pixel.CompositeLayerPass.BACKGROUND_BEHIND_UNIT
             val orch = if (isBg) getBackgroundOrchestrator(w, h) else getPilotOrchestrator(w, h)
             val store = if (isBg) persistentAssetBackgroundInstances else persistentAssetForegroundInstances
@@ -1745,8 +1865,8 @@ object HdPixelVfxCanvasRenderer {
         fallback: () -> Unit,
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getBackgroundOrchestrator(w, h)
             val primArg = android.graphics.Color.argb((primary.alpha * 255).toInt(), (primary.red * 255).toInt(), (primary.green * 255).toInt(), (primary.blue * 255).toInt())
             val secArg = android.graphics.Color.argb((secondary.alpha * 255).toInt(), (secondary.red * 255).toInt(), (secondary.green * 255).toInt(), (secondary.blue * 255).toInt())
@@ -1969,12 +2089,17 @@ object HdPixelVfxCanvasRenderer {
     }
 
     private fun DrawScope.flushForegroundPixelVfxPass(
-        stageW: Int,
-        stageH: Int,
+        vStageW: Int,
+        vStageH: Int,
+        dstStageW: Int,
+        dstStageH: Int,
     ) {
         val orch = pilotOrchestrator ?: return
         if (frameUpdatedKeys.isEmpty() || orch.activeCount == 0) {
-            foregroundBuffer?.clear(0)
+            if (!fgBufferCleared) {
+                foregroundBuffer?.clear(0)
+                fgBufferCleared = true
+            }
             return
         }
         orch.renderAll()
@@ -1984,10 +2109,15 @@ object HdPixelVfxCanvasRenderer {
                 else if (fx.lastFramePixelsWritten > 0) 1
                 else 0
             }
-        val targetBuf = getForegroundBuffer(stageW, stageH)
+        val targetBuf = getForegroundBuffer(vStageW, vStageH)
         orch.compositor.compositeTo(targetBuf)
         val img = targetBuf.updateBitmap()
-        drawImage(img, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+        fgBufferCleared = false
+        drawImage(
+            image = img,
+            dstSize = IntSize(dstStageW, dstStageH),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
         foregroundPixelPassDrawsLastFrame += 1
     }
 
@@ -2280,8 +2410,8 @@ object HdPixelVfxCanvasRenderer {
             require(scale.isFinite() && scale > 0f && progress.isFinite()) {
                 "Invalid muzzle transform parameters: scale=$scale, progress=$progress"
             }
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getPilotOrchestrator(w, h)
             val compositeKey = buildPilotInstanceKey(
                 instanceId = inst.instanceId,
@@ -2350,8 +2480,8 @@ object HdPixelVfxCanvasRenderer {
         fallback: () -> Unit,
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getPilotOrchestrator(w, h)
             val primArg = android.graphics.Color.argb((primary.alpha * 255).toInt(), (primary.red * 255).toInt(), (primary.green * 255).toInt(), (primary.blue * 255).toInt())
             val secArg = android.graphics.Color.argb((secondary.alpha * 255).toInt(), (secondary.red * 255).toInt(), (secondary.green * 255).toInt(), (secondary.blue * 255).toInt())
@@ -2405,8 +2535,8 @@ object HdPixelVfxCanvasRenderer {
         fallback: () -> Unit
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getPilotOrchestrator(w, h)
             val identity = resolvedIdentity ?: com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
 
@@ -2820,8 +2950,8 @@ object HdPixelVfxCanvasRenderer {
         fallback: () -> Unit,
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getPilotOrchestrator(w, h)
             val compositeKey = buildPilotInstanceKey(
                 instanceId = inst.instanceId,
@@ -2887,8 +3017,8 @@ object HdPixelVfxCanvasRenderer {
         fallback: () -> Unit,
     ) {
         try {
-            val w = size.width.toInt().coerceAtLeast(64)
-            val h = size.height.toInt().coerceAtLeast(64)
+            val w = (size.width.toInt() / activeVfxDownsample).coerceAtLeast(64)
+            val h = (size.height.toInt() / activeVfxDownsample).coerceAtLeast(64)
             val orch = getPilotOrchestrator(w, h)
             val resolved = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
             val effectiveScale = scale * resolved.scaleMultiplier
@@ -3028,13 +3158,20 @@ object HdPixelVfxCanvasRenderer {
                 persistentUnitAuras.values.forEach { it.cancel() }
                 persistentUnitAuras.clear()
             }
-            auraBuffer?.clear(0)
+            if (!auraBufferCleared) {
+                auraBuffer?.clear(0)
+                auraBufferCleared = true
+            }
             return
         }
 
-        val w = size.width.toInt().coerceAtLeast(64)
-        val h = size.height.toInt().coerceAtLeast(64)
-        val buf = getAuraBuffer(w, h)
+        val stageW = size.width.toInt().coerceAtLeast(64)
+        val stageH = size.height.toInt().coerceAtLeast(64)
+        val ds = resolveVfxPixelDownsample(stageW, stageH)
+        val invDs = 1f / ds
+        val vStageW = (stageW / ds).coerceAtLeast(64)
+        val vStageH = (stageH / ds).coerceAtLeast(64)
+        val buf = getAuraBuffer(vStageW, vStageH)
 
         val activeEntityIds = livingUnitsWithAuras.map { it.first.id }.toSet()
         persistentUnitAuras.keys.retainAll { it in activeEntityIds }
@@ -3043,10 +3180,14 @@ object HdPixelVfxCanvasRenderer {
 
         livingUnitsWithAuras.forEach { (unit, pos, scale) ->
             val auraId = unit.equippedAuraId
-            val resolvedIdentity = resolvePersistentUnitAuraIdentity(unit, auraId)
+            val cacheKey = "${unit.id}|${unit.suitFormId}|$auraId"
+            val resolvedIdentity = auraIdentityCache.getOrPut(cacheKey) {
+                resolvePersistentUnitAuraIdentity(unit, auraId)
+            }
             val primColor = resolvedIdentity.primaryColor
             val secColor = resolvedIdentity.secondaryColor
-            val effectiveScale = scale * resolvedIdentity.scaleMultiplier
+            val effectiveScale = scale * invDs * resolvedIdentity.scaleMultiplier
+            val scaledPos = if (ds == 1) pos else pos * invDs
             val primArgb = android.graphics.Color.argb(
                 (primColor.alpha * 255).toInt(),
                 (primColor.red * 255).toInt(),
@@ -3066,7 +3207,7 @@ object HdPixelVfxCanvasRenderer {
             val fx = if (isZordLike) {
                 if (existing is com.example.combat.vfx.pixel.PixelPersistentZordAuraEffectInstance && existing.auraId == auraId) {
                     existing.updateTransform(
-                        newCenter = pos,
+                        newCenter = scaledPos,
                         newScale = effectiveScale,
                         newPrimary = primArgb,
                         newSecondary = secArgb,
@@ -3078,7 +3219,7 @@ object HdPixelVfxCanvasRenderer {
                     val created = com.example.combat.vfx.pixel.PixelPersistentZordAuraEffectInstance(
                         id = "aura_${unit.id}",
                         entityId = unit.id,
-                        center = pos,
+                        center = scaledPos,
                         primaryColor = primArgb,
                         secondaryColor = secArgb,
                         scale = effectiveScale,
@@ -3093,7 +3234,7 @@ object HdPixelVfxCanvasRenderer {
             } else {
                 if (existing is com.example.combat.vfx.pixel.PixelPersistentRangerAuraEffectInstance && existing.auraId == auraId) {
                     existing.updateTransform(
-                        newCenter = pos,
+                        newCenter = scaledPos,
                         newScale = effectiveScale,
                         newPrimary = primArgb,
                         newSecondary = secArgb,
@@ -3105,7 +3246,7 @@ object HdPixelVfxCanvasRenderer {
                     val created = com.example.combat.vfx.pixel.PixelPersistentRangerAuraEffectInstance(
                         id = "aura_${unit.id}",
                         entityId = unit.id,
-                        center = pos,
+                        center = scaledPos,
                         primaryColor = primArgb,
                         secondaryColor = secArgb,
                         scale = effectiveScale,
@@ -3123,7 +3264,12 @@ object HdPixelVfxCanvasRenderer {
         }
 
         val img = buf.updateBitmap()
-        drawImage(img, filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+        auraBufferCleared = false
+        drawImage(
+            image = img,
+            dstSize = IntSize(stageW, stageH),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+        )
     }
 
     /**

@@ -825,3 +825,96 @@ test("Leaderboard entries enforce owner write, bounds, opt-in visibility, and fi
   await assertFails(bob.collection("leaderboard_entries").doc(ALICE_UID).get());
   await assertSucceeds(alice.collection("leaderboard_entries").doc(ALICE_UID).get());
 });
+
+test("Alternate Machine/Special Ops weapon equip & passive selection succeed on existing and missing ranger docs and enforce bounds & ownership", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID, ts)));
+
+  // 1. Equip Auric's Machine Moon Base weapon when users/{uid}/rangers/zeo_auric does NOT yet exist (batch update profile + set ranger)
+  const missingDocBatch = alice.batch();
+  missingDocBatch.update(alice.collection("users").doc(ALICE_UID), {
+    equippedMachineWeapons: { zeo_auric: "weapon_machine_zeo_auric" },
+    updatedAt: new Date(Date.now() - 2000),
+  });
+  missingDocBatch.set(alice.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric"), {
+    userId: ALICE_UID,
+    rangerId: "zeo_auric",
+    unlocked: false,
+    shards: 0,
+    level: 1,
+    stars: 1,
+    prestigeLevel: 0,
+    weaponRank: 1,
+    moveRanks: {},
+    equippedAlternateWeaponId: "weapon_machine_zeo_auric",
+    selectedMachinePassiveId: "mpassive_zeo_auric_1",
+    createdAt: new Date(Date.now() - 2000),
+    updatedAt: new Date(Date.now() - 2000),
+  });
+  await assertSucceeds(missingDocBatch.commit());
+
+  // 2. Select alternate weapon passive on existing ranger doc (atomic batch mirroring GameRepository.selectMachineWeaponPassive)
+  const passiveBatch = alice.batch();
+  passiveBatch.update(alice.collection("users").doc(ALICE_UID), {
+    selectedMachineWeaponPassives: { weapon_machine_zeo_auric: "mpassive_zeo_auric_2" },
+    updatedAt: new Date(Date.now() - 1500),
+  });
+  passiveBatch.update(alice.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric"), {
+    selectedMachinePassiveId: "mpassive_zeo_auric_2",
+    updatedAt: new Date(Date.now() - 1500),
+  });
+  await assertSucceeds(passiveBatch.commit());
+
+  // 3. Unequip back to Signature Weapon (empty strings) on existing ranger doc
+  const unequipBatch = alice.batch();
+  unequipBatch.update(alice.collection("users").doc(ALICE_UID), {
+    equippedMachineWeapons: {},
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  unequipBatch.update(alice.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric"), {
+    equippedAlternateWeaponId: "",
+    selectedMachinePassiveId: "",
+    updatedAt: new Date(Date.now() - 1000),
+  });
+  await assertSucceeds(unequipBatch.commit());
+
+  // 4. Select Challenge Weapon Perks on profile
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      selectedChallengeWeaponPerks: { weapon_machine_zeo_auric: ["perk_1", "perk_2", "perk_3"] },
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
+  // 5. Bounds & type enforcement: non-string or oversized (>96 chars) weaponId/passiveId denied
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric").update({
+      equippedAlternateWeaponId: 12345,
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric").update({
+      equippedAlternateWeaponId: "weapon_" + "x".repeat(100),
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      equippedMachineWeapons: "not_a_map",
+      updatedAt: new Date(Date.now() - 600),
+    })
+  );
+
+  // 6. Cross-user denial: Bob cannot equip weapons on Alice's ranger
+  await assertFails(
+    bob.collection("users").doc(ALICE_UID).collection("rangers").doc("zeo_auric").update({
+      equippedAlternateWeaponId: "weapon_machine_zeo_auric",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+});
+

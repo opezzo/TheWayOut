@@ -47,19 +47,36 @@ class PixelVfxCompositor(var width: Int, var height: Int) {
     }
 
     fun compositeTo(target: PixelVfxBuffer) {
-        target.clear(0)
         val tgtPixels = target.pixels
+        var copiedFirstLayer = false
         for (layer in ORDERED_LAYERS) {
             if (layer !in enabledLayers || !touchedSinceClear[layer.ordinal]) continue
             val srcBuf = buffers[layer] ?: continue
             val srcPixels = srcBuf.pixels
             val len = minOf(srcPixels.size, tgtPixels.size)
-            for (i in 0 until len) {
-                val src = srcPixels[i]
-                if (((src ushr 24) and 0xFF) > 0) {
-                    tgtPixels[i] = PixelVfxBlend.blendAlpha(tgtPixels[i], src)
+            if (!copiedFirstLayer) {
+                System.arraycopy(srcPixels, 0, tgtPixels, 0, len)
+                if (len < tgtPixels.size) {
+                    tgtPixels.fill(0, len, tgtPixels.size)
+                }
+                copiedFirstLayer = true
+            } else {
+                for (i in 0 until len) {
+                    val src = srcPixels[i]
+                    if (src == 0) continue
+                    val sa = (src ushr 24) and 0xFF
+                    if (sa == 0) continue
+                    val dst = tgtPixels[i]
+                    tgtPixels[i] = if (sa == 255 || dst == 0) {
+                        src
+                    } else {
+                        PixelVfxBlend.blendAlpha(dst, src)
+                    }
                 }
             }
+        }
+        if (!copiedFirstLayer) {
+            target.clear(0)
         }
     }
 

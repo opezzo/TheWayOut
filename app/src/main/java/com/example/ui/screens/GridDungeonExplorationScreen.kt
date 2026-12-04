@@ -1901,7 +1901,12 @@ private fun PlayableRoomInstanceContent(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Tactical Information Panel directly above directional controls
+                // Scrollable Tactical Information Panel directly above directional controls
+                val intelScrollState = rememberScrollState()
+                LaunchedEffect(room.id) {
+                    intelScrollState.scrollTo(0)
+                }
+                val canScrollIntel = intelScrollState.maxValue > 0
                 Surface(
                     color = SteelSurface,
                     border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.5f)),
@@ -1912,7 +1917,7 @@ private fun PlayableRoomInstanceContent(
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1924,29 +1929,77 @@ private fun PlayableRoomInstanceContent(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MorphinGold,
-                            )
-                            Text(
-                                text = room.category.title.uppercase(),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CyberCyan,
-                            )
-                        }
-                        Text(
-                            text = room.description,
-                            fontSize = 10.5.sp,
-                            color = TextPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (!room.loreSnippet.isNullOrBlank()) {
-                            Text(
-                                text = room.loreSnippet,
-                                fontSize = 9.5.sp,
-                                color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (canScrollIntel) {
+                                    Text(
+                                        text = "SCROLL",
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                Text(
+                                    text = room.category.title.uppercase(),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = CyberCyan,
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 42.dp, max = 92.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(intelScrollState)
+                                    .padding(end = if (canScrollIntel) 8.dp else 0.dp)
+                                    .testTag("room_tactical_info_scroll"),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = room.description,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 14.sp,
+                                    color = TextPrimary,
+                                )
+                                if (!room.loreSnippet.isNullOrBlank()) {
+                                    Text(
+                                        text = room.loreSnippet,
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 13.sp,
+                                        color = TextSecondary,
+                                    )
+                                }
+                            }
+                            if (canScrollIntel) {
+                                val scrollFraction = (intelScrollState.value.toFloat() / intelScrollState.maxValue.coerceAtLeast(1).toFloat())
+                                    .coerceIn(0f, 1f)
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .width(3.dp)
+                                        .height(64.dp)
+                                        .background(BorderSteel.copy(alpha = 0.45f), RoundedCornerShape(999.dp)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(22.dp)
+                                            .offset(y = (42f * scrollFraction).dp)
+                                            .background(CyberCyan.copy(alpha = 0.85f), RoundedCornerShape(999.dp)),
+                                    )
+                                }
+                            }
                         }
                     }
                 }

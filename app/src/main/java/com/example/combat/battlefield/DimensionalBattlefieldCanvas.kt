@@ -36,6 +36,8 @@ import kotlin.math.sin
  */
 object DimensionalBattlefieldCanvas {
 
+    private val scratchBeamPath = Path()
+
     /**
      * Draws Layers 1–4 underneath combatant sprites and behind PixelVfxEngine background passes.
      */
@@ -225,15 +227,14 @@ object DimensionalBattlefieldCanvas {
             val topX = w * (0.18f + i * 0.58f) + shaftDrift * (if (i == 0) 1f else -0.8f)
             val beamW = w * 0.13f
             val skew = if (i == 0) w * 0.08f else -w * 0.08f
-            val beamPath = Path().apply {
-                moveTo(topX, 0f)
-                lineTo(topX + beamW, 0f)
-                lineTo(topX + beamW + skew, h * 0.78f)
-                lineTo(topX + skew, h * 0.78f)
-                close()
-            }
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(topX, 0f)
+            scratchBeamPath.lineTo(topX + beamW, 0f)
+            scratchBeamPath.lineTo(topX + beamW + skew, h * 0.78f)
+            scratchBeamPath.lineTo(topX + skew, h * 0.78f)
+            scratchBeamPath.close()
             drawPath(
-                path = beamPath,
+                path = scratchBeamPath,
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         environment.lightShaftColor.copy(alpha = shaftAlpha),

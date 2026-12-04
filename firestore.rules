@@ -60,7 +60,10 @@ service cloud.firestore {
              (!('claimedStarMilestones' in d) || d.claimedStarMilestones is list) &&
              (!('expeditionBestStars' in d) || d.expeditionBestStars is map) &&
              (!('expeditionBestScores' in d) || d.expeditionBestScores is map) &&
-             (!('expeditionLegacyGrades' in d) || d.expeditionLegacyGrades is map);
+             (!('expeditionLegacyGrades' in d) || d.expeditionLegacyGrades is map) &&
+             (!('equippedMachineWeapons' in d) || d.equippedMachineWeapons is map) &&
+             (!('selectedMachineWeaponPassives' in d) || d.selectedMachineWeaponPassives is map) &&
+             (!('selectedChallengeWeaponPerks' in d) || d.selectedChallengeWeaponPerks is map);
     }
 
     function isValidCoreProfile(d) {
@@ -108,7 +111,7 @@ service cloud.firestore {
              isValidPlayerProfileOptionals(d);
     }
 
-    function isValidOwnedRanger(data, userId, rangerId) {
+    function isValidOwnedRangerFields(data, userId, rangerId) {
       return data.userId == userId &&
              data.rangerId == rangerId &&
              data.rangerId is string && data.rangerId.size() >= 1 && data.rangerId.size() <= 64 &&
@@ -118,11 +121,17 @@ service cloud.firestore {
              data.stars is int && data.stars >= 1 && data.stars <= 5 &&
              (!('prestigeLevel' in data) || (data.prestigeLevel is int && data.prestigeLevel >= 0)) &&
              (!('gearTier' in data) || (data.gearTier is int && data.gearTier >= 1 && data.gearTier <= 10)) &&
-             (!('moveRanks' in data) || (data.moveRanks is map && data.moveRanks.size() <= 8)) &&
+             (!('moveRanks' in data) || (data.moveRanks is map && data.moveRanks.size() <= 16)) &&
              (!('weaponRank' in data) || (data.weaponRank is int && data.weaponRank >= 1 && data.weaponRank <= 50)) &&
              (!('equippedWeaponEnhancements' in data) || isValidStringList(data.equippedWeaponEnhancements, 4)) &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
+             (!('equippedAlternateWeaponId' in data) || (data.equippedAlternateWeaponId is string && data.equippedAlternateWeaponId.size() <= 96)) &&
+             (!('selectedMachinePassiveId' in data) || (data.selectedMachinePassiveId is string && data.selectedMachinePassiveId.size() <= 96)) &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedRanger(data, userId, rangerId) {
+      return isValidOwnedRangerFields(data, userId, rangerId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
     function isValidOwnedZord(data, userId, zordId) {
@@ -224,10 +233,10 @@ service cloud.firestore {
                          isValidOwnedRanger(incoming(), userId, rangerId);
 
         allow update: if isValidId(userId) && isValidId(rangerId) && isOwner(userId) &&
-                         isValidOwnedRanger(incoming(), userId, rangerId) &&
+                         isValidOwnedRangerFields(incoming(), userId, rangerId) &&
                          incoming().userId == existing().userId &&
                          incoming().rangerId == existing().rangerId &&
-                         incoming().createdAt == existing().createdAt &&
+                         incoming().get('createdAt', null) == existing().get('createdAt', null) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'weaponRank', 'moveRanks', 'equippedWeaponEnhancements', 'equippedAlternateWeaponId', 'selectedMachinePassiveId', 'updatedAt'
                          ]);
