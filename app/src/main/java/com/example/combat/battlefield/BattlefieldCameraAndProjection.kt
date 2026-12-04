@@ -143,11 +143,11 @@ object BattlefieldCameraAndProjection {
         isCrowdedGrid: Boolean,
     ): Float {
         val gridFitScale = min(stageWidthPx / 326f, stageHeightPx / 246f)
-            .coerceIn(1.26f, 2.74f)
+            .coerceIn(1.16f, 2.52f)
         return if (isCrowdedGrid) {
-            gridFitScale
+            gridFitScale * 0.93f
         } else {
-            (gridFitScale * 1.14f).coerceAtMost((stageHeightPx / 218f).coerceAtLeast(1.46f))
+            (gridFitScale * 1.05f).coerceAtMost((stageHeightPx / 218f).coerceAtLeast(1.35f))
         }
     }
 
@@ -160,11 +160,11 @@ object BattlefieldCameraAndProjection {
         isMultiZordGrid: Boolean,
     ): Float {
         val baseColossal = min(stageWidthPx / 238f, stageHeightPx / 192f)
-            .coerceIn(1.72f, 3.34f)
+            .coerceIn(1.58f, 3.10f)
         return if (isMultiZordGrid) {
-            (baseColossal * 0.80f).coerceIn(1.34f, 2.60f)
+            (baseColossal * 0.76f).coerceIn(1.24f, 2.40f)
         } else {
-            baseColossal
+            baseColossal * 0.92f
         }
     }
 

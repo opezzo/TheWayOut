@@ -110,8 +110,10 @@ class CombatVfxManager(
         )
         if (primary != null) spawned.add(primary)
 
-        // Weapon Summon Flash (VFX 08) accompanies signature/alternate weapon ability activation at caster tip
-        if (event.eventType == CombatVfxEventType.WEAPON_ABILITY_ACTIVATED &&
+        // Weapon Summon Flash (VFX 08) reserved for signature or Ultimate abilities (single-effect default for ordinary attacks)
+        val isSignatureOrHeavy = event.eventType == CombatVfxEventType.WEAPON_ABILITY_ACTIVATED &&
+            (spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS || spec.category == VfxCategory.VFX_04_WEAPON_EFFECTS)
+        if (isSignatureOrHeavy &&
             !event.isZord &&
             !event.isMegazord &&
             spec.pattern != VfxRenderPattern.WEAPON_SUMMON_FLASH &&
@@ -133,8 +135,9 @@ class CombatVfxManager(
             )?.let { spawned.add(it) }
         }
 
-        // Optional crisp critical-hit secondary flare on critical offensive hits
-        if (event.isCrit && event.eventType != CombatVfxEventType.CRITICAL_HIT && event.targetIds.isNotEmpty()) {
+        // Optional crisp critical-hit secondary flare reserved for Ultimates or heavy crits
+        val isHeavyCrit = event.isCrit && spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS
+        if (isHeavyCrit && event.targetIds.isNotEmpty() && instances.size < qualityPreset.maxConcurrentEffects) {
             val (critSpec, critFallback) = CombatVfxRegistry.resolveOrFallback("vfx_core_crit_impact")
             createAndEnqueue(
                 spec = critSpec,
@@ -151,12 +154,11 @@ class CombatVfxManager(
             )?.let { spawned.add(it) }
         }
 
-        // Controlled battlefield environmental residue (VFX 13) for heavy/Zord/Megazord/elemental impacts
+        // Controlled battlefield environmental residue (VFX 13) reserved for Zord, Megazord, or Ultimates
         val shouldSpawnResidue = qualityPreset.enableBattlefieldResidue &&
             event.targetIds.isNotEmpty() &&
-            (event.isZord || event.isMegazord || event.isCrit || spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS ||
-                spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT || spec.particleConfig.includeDustGroundPuff)
-        if (shouldSpawnResidue && spec.category != VfxCategory.VFX_13_BATTLEFIELD_EFFECTS) {
+            (event.isZord || event.isMegazord || spec.category == VfxCategory.VFX_09_ULTIMATE_ATTACKS || spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT)
+        if (shouldSpawnResidue && spec.category != VfxCategory.VFX_13_BATTLEFIELD_EFFECTS && instances.size < qualityPreset.maxConcurrentEffects) {
             val residueId = if (event.isZord || event.isMegazord || spec.particleConfig.includeDustGroundPuff) {
                 "vfx_env_ground_fracture"
             } else {
