@@ -145,6 +145,7 @@ fun ActiveCombatScreen(
     onSelectEnemy: (Int) -> Unit,
     onSelectAlly: (Int) -> Unit = {},
     onSelectEnvObject: (String) -> Unit = {},
+    onInteractLivingEnvObject: (String) -> Unit = {},
     onRangerAttack: (AttackCategory) -> Unit,
     onRangerMove: (Int) -> Unit = { idx ->
         when (idx) {
@@ -633,6 +634,7 @@ fun ActiveCombatScreen(
                         }
                     },
                     onSelectEnvObject = onSelectEnvObject,
+                    onInteractLivingEnvObject = onInteractLivingEnvObject,
                     isHitStopped = impactState.isHitStopped,
                     modifier = Modifier.fillMaxSize(),
                 )

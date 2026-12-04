@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.combat.BattleState
 import com.example.combat.VfxKind
+import com.example.combat.battlefield.living.LivingEnvironmentController
+import com.example.combat.battlefield.living.LivingEnvironmentRenderer
+import com.example.combat.battlefield.living.LivingEnvironmentRuntimeState
 import com.example.model.TacticalGridEngine
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
@@ -46,6 +49,9 @@ object DimensionalBattlefieldCanvas {
         animPhase: Float,
         stageClockSec: Float,
         vfxProgress: Float,
+        livingController: LivingEnvironmentController? = null,
+        livingRuntimeState: LivingEnvironmentRuntimeState? = null,
+        eligibleRangerObjectIds: Set<String> = emptySet(),
     ) {
         val w = size.width
         val h = size.height
@@ -104,6 +110,14 @@ object DimensionalBattlefieldCanvas {
             animPhase = animPhase,
             combatFlash = combatFlash,
         )
+        if (livingController != null) {
+            with(LivingEnvironmentRenderer) {
+                drawLivingMidgroundLayer(
+                    controller = livingController,
+                    camera = camera,
+                )
+            }
+        }
 
         // === LAYER 4 (BASE): STRAIGHT-ON FIGHTING-PLANE FLOOR DECK & ARCHITECTURAL CURB ===
         drawStraightOnFightingFloor(
@@ -142,6 +156,17 @@ object DimensionalBattlefieldCanvas {
             )
         }
 
+        if (livingController != null && livingRuntimeState != null) {
+            with(LivingEnvironmentRenderer) {
+                drawLivingObjectsAndHazardsLayer(
+                    controller = livingController,
+                    runtimeState = livingRuntimeState,
+                    camera = camera,
+                    eligibleRangerObjectIds = eligibleRangerObjectIds,
+                )
+            }
+        }
+
         // Grounded multi-layered contact shadows & rim reflections anchoring every fighter onto the floor
         state.allies.forEachIndexed { idx, unit ->
             if (unit.isAlive && idx in allyPlacements.indices) {
@@ -177,6 +202,7 @@ object DimensionalBattlefieldCanvas {
         stageClockSec: Float,
         animPhase: Float,
         vfxProgress: Float,
+        livingController: LivingEnvironmentController? = null,
     ) {
         val w = size.width
         val h = size.height
@@ -192,8 +218,9 @@ object DimensionalBattlefieldCanvas {
         }
 
         // Subtle volumetric diagonal light shafts from upper stage lighting rig/sky
+        val ambientThrottle = livingController?.effectiveAmbientThrottle ?: 1.0f
         val shaftDrift = sin(stageClockSec * 0.45f) * w * 0.03f
-        val shaftAlpha = (environment.lightShaftAlpha + impactAlpha * 0.4f).coerceAtMost(0.20f)
+        val shaftAlpha = ((environment.lightShaftAlpha + impactAlpha * 0.4f) * ambientThrottle).coerceAtMost(0.20f)
         for (i in 0..1) {
             val topX = w * (0.18f + i * 0.58f) + shaftDrift * (if (i == 0) 1f else -0.8f)
             val beamW = w * 0.13f
@@ -227,6 +254,16 @@ object DimensionalBattlefieldCanvas {
             stageClockSec = stageClockSec,
             parallaxX = camera.parallaxOffsetXPx * 1.45f,
         )
+
+        // Pooled combat-reactive environmental lighting echoes (throttled during intense combat)
+        if (livingController != null) {
+            with(LivingEnvironmentRenderer) {
+                drawLivingForegroundReactionsLayer(
+                    controller = livingController,
+                    camera = camera,
+                )
+            }
+        }
 
         // Subtle foreground stage apron silhouette at bottom edge for MK-style foreground depth framing
         val apronTop = (camera.groundBottomY - h * 0.015f).coerceAtLeast(h * 0.90f)

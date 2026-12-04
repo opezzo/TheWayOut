@@ -518,6 +518,7 @@ data class BattleState(
     val endlessEarnedWeaponIds: List<String> = emptyList(),
     val blackTigerTransformActive: Boolean = false,
     val combatSpeedMultiplier: Int = 1,
+    val livingEnvState: com.example.combat.battlefield.living.LivingEnvironmentRuntimeState? = null,
 ) {
     val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
     val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive

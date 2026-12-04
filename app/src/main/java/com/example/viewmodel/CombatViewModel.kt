@@ -887,6 +887,7 @@ class CombatViewModel : ViewModel() {
                 combatLog = listOf("IT'S MORPHIN TIME!$diffTag$trialNote ${squadRangers.size}v${enemyUnits.size} Tactical Grid engaged$passiveNote$protectNote$zordNote"),
             )
         }
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     /**
@@ -1054,6 +1055,7 @@ class CombatViewModel : ViewModel() {
                     "SPECIAL OPS TITAN ALERT! ${operation.codeName} (${difficulty.label})$debuffBanner • $deployedNames intercepts ${if (enemyUnits.size > 1) "${enemyUnits.size} Giant Foes" else boss.name}!",
                 ),
             )
+            initializeLivingEnvironmentForCurrentBattle()
             return
         }
 
@@ -1106,6 +1108,7 @@ class CombatViewModel : ViewModel() {
                 "SPECIAL OPS DEPLOYED! ${operation.codeName} (${difficulty.label}) • Hazard: ${operation.hazardTitle}",
             ),
         )
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     fun startBattleTowerFloor(
@@ -1204,6 +1207,7 @@ class CombatViewModel : ViewModel() {
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("BATTLE TOWER FLOOR ${cfg.floor}!${modNote}$hiddenWarning"),
         )
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     fun startPvpBattle(
@@ -1303,6 +1307,7 @@ class CombatViewModel : ViewModel() {
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("ARENA DUEL! ${opponent.callsign} (${opponent.pvpRating} MMR) challenges your squad!"),
         )
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     fun startClanRaidBattle(
@@ -1401,6 +1406,7 @@ class CombatViewModel : ViewModel() {
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("CLAN ZORD RAID! Pilot ${activeZord.name} for 8 tactical turns!"),
         )
+        initializeLivingEnvironmentForCurrentBattle()
         return true
     }
 
@@ -1505,6 +1511,7 @@ class CombatViewModel : ViewModel() {
                 "ENDLESS SURVIVAL INITIATED: ${arenaKind.title} • ${wave1.title} (PR ${wave1.targetPowerRating}) teleported in!",
             ),
         )
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     /**
@@ -1799,6 +1806,7 @@ class CombatViewModel : ViewModel() {
             challengeModifierIds = cleanChallengeMods,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
         )
+        initializeLivingEnvironmentForCurrentBattle()
     }
 
     fun dismissBossPhaseAlert() {
@@ -1883,6 +1891,88 @@ class CombatViewModel : ViewModel() {
         val mult = (_battleState.value?.combatSpeedMultiplier ?: persistedCombatSpeedMultiplier).coerceIn(1, 3)
         val scaledMs = com.example.combat.CombatPacing.scaleDelayMs(baseMs, mult, minMs = 110L)
         kotlinx.coroutines.delay(scaledMs)
+    }
+
+    private fun initializeLivingEnvironmentForCurrentBattle() {
+        val current = _battleState.value ?: return
+        val env = com.example.combat.battlefield.BattlefieldEnvironmentRegistry.resolveForBattleState(current)
+        val runtime = com.example.combat.battlefield.living.LivingEnvironmentProfileRegistry.createInitialRuntimeState(env.id)
+        _battleState.value = current.copy(livingEnvState = runtime)
+    }
+
+    /**
+     * Executes a contextual Ranger interaction with an eligible Living Environment Object.
+     * Strictly honors actor rules, EP cost, cooldowns, max uses, turn order, and PixelVfxEngine cues.
+     */
+    fun interactWithLivingEnvObject(objectId: String) {
+        val state = _battleState.value ?: return
+        if (!state.isPlayerTurn || state.isAnimating || state.result != null || state.inZordPhase) return
+        val living = state.livingEnvState ?: return
+        val activeIdx = state.activeAllyIndex.takeIf { it in state.allies.indices && state.allies[it].isAlive }
+            ?: state.allies.indexOfFirst { it.isAlive }.takeIf { it >= 0 }
+            ?: return
+        val activeRanger = state.allies[activeIdx]
+
+        val resolved = com.example.combat.battlefield.living.EnvInteractionResolver.resolveInteraction(
+            runtimeState = living,
+            objectId = objectId,
+            actorSide = com.example.combat.battlefield.living.EnvActorSide.RANGER,
+            actorName = activeRanger.name,
+            actorEp = activeRanger.ep,
+            trigger = com.example.combat.battlefield.living.EnvInteractionTrigger.COMBAT_ACTION,
+            isEnemyAiRequest = false,
+            allies = state.allies,
+            enemies = state.enemies,
+        )
+        if (!resolved.executed) return
+
+        val finalAllies = resolved.updatedAllies.mapIndexed { idx, unit ->
+            if (idx == activeIdx) {
+                unit.copy(ep = (unit.ep + resolved.actorEpDelta).coerceIn(0, unit.maxEp))
+            } else {
+                unit
+            }
+        }
+        val updatedState = state.copy(
+            allies = finalAllies,
+            enemies = resolved.updatedEnemies,
+            livingEnvState = resolved.updatedRuntime,
+            isAnimating = resolved.consumesTurn,
+            combatLog = listOf(resolved.logMessage) + state.combatLog,
+        )
+        _battleState.value = updatedState
+        if (resolved.consumesTurn) {
+            viewModelScope.launch {
+                combatDelay(520L)
+                val latest = _battleState.value ?: return@launch
+                if (latest.result == null) {
+                    _battleState.value = latest.copy(isAnimating = false)
+                    advanceAfterPlayerAction()
+                }
+            }
+        }
+    }
+
+    /**
+     * Scripted encounter hook for advancing authorized environmental destruction states
+     * (never invoked automatically by ordinary attacks).
+     */
+    fun triggerScriptedEnvironmentEvent(objectId: String, scriptedEventId: String, steps: Int = 1): Boolean {
+        val state = _battleState.value ?: return false
+        val living = state.livingEnvState ?: return false
+        val res = com.example.combat.battlefield.living.ScriptedDestructionResolver.attemptDestruction(
+            runtimeState = living,
+            objectId = objectId,
+            source = com.example.combat.battlefield.living.DestructionTriggerSource.SCRIPTED_ENCOUNTER_EVENT,
+            attackOrEventId = scriptedEventId,
+            stepsToAdvance = steps,
+        )
+        if (res !is com.example.combat.battlefield.living.DestructionAttemptResult.Transitioned) return false
+        _battleState.value = state.copy(
+            livingEnvState = res.updatedState,
+            combatLog = listOf(res.logMessage) + state.combatLog,
+        )
+        return true
     }
 
     fun exitBattle() {
@@ -4777,6 +4867,34 @@ class CombatViewModel : ViewModel() {
                 combatLog = hazardLogs + hazardAfterEnemy.combatLog,
             )
             delay(520L)
+        }
+
+        // Living Battlefield Environment end-of-round cooldown tick & tactical hazard resolution
+        val preLivingEnv = _battleState.value ?: return
+        val livingRuntime = preLivingEnv.livingEnvState
+        if (livingRuntime != null &&
+            !preLivingEnv.inZordPhase &&
+            preLivingEnv.allies.any { it.isAlive } &&
+            preLivingEnv.enemies.any { it.isAlive }
+        ) {
+            val hazardStep = com.example.combat.battlefield.living.EnvHazardResolver.advanceTurnAndResolveHazards(
+                runtimeState = livingRuntime,
+                turnNumber = preLivingEnv.turnNumber + 1,
+                allies = preLivingEnv.allies,
+                enemies = preLivingEnv.enemies,
+                storyDifficulty = preLivingEnv.storyDifficulty,
+                isGridDungeonChallengeMode = preLivingEnv.isGridDungeonChallengeMode,
+                inZordPhase = preLivingEnv.inZordPhase,
+            )
+            _battleState.value = preLivingEnv.copy(
+                allies = hazardStep.updatedAllies,
+                enemies = hazardStep.updatedEnemies,
+                livingEnvState = hazardStep.updatedRuntime,
+                combatLog = if (hazardStep.logs.isNotEmpty()) hazardStep.logs + preLivingEnv.combatLog else preLivingEnv.combatLog,
+            )
+            if (hazardStep.triggeredHazardIds.isNotEmpty()) {
+                combatDelay(480L)
+            }
         }
 
         val postEnemy = _battleState.value ?: return

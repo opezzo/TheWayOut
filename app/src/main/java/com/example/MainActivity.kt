@@ -1021,6 +1021,7 @@ private fun RangerSagaShell(
                 onSelectEnemy = combatViewModel::selectEnemyTarget,
                 onSelectAlly = combatViewModel::selectAllyTarget,
                 onSelectEnvObject = combatViewModel::selectDungeonEnvObject,
+                onInteractLivingEnvObject = combatViewModel::interactWithLivingEnvObject,
                 onRangerMove = combatViewModel::performRangerMove,
                 onRangerAttack = combatViewModel::performRangerAttack,
                 onWeaponAbility = combatViewModel::performWeaponAbility,

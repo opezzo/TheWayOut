@@ -125,6 +125,10 @@ import androidx.compose.ui.semantics.onClick
 import com.example.combat.battlefield.BattlefieldCameraAndProjection
 import com.example.combat.battlefield.BattlefieldEnvironmentRegistry
 import com.example.combat.battlefield.DimensionalBattlefieldCanvas
+import com.example.combat.battlefield.living.EnvInteractionResolver
+import com.example.combat.battlefield.living.LivingEnvironmentController
+import com.example.combat.battlefield.living.LivingEnvironmentRenderer
+import com.example.combat.battlefield.living.LivingEnvironmentVfxBridge
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -141,6 +145,7 @@ fun CombatStageCanvas(
     isHitStopped: Boolean = false,
     onSelectAlly: (Int) -> Unit = {},
     onSelectEnvObject: (String) -> Unit = {},
+    onInteractLivingEnvObject: (String) -> Unit = {},
     inspectedTargetOverride: CombatantInspectionTarget? = null,
 ) {
     val context = LocalContext.current
@@ -281,6 +286,14 @@ fun CombatStageCanvas(
         vfxManager.syncExternalProgress(vfx.id, 1f)
     }
 
+    // Dispatch gameplay-triggered environmental VFX cues strictly through PixelVfxEngine
+    LaunchedEffect(state.livingEnvState?.pendingEnvironmentalVfxCue?.cueId) {
+        val cue = state.livingEnvState?.pendingEnvironmentalVfxCue ?: return@LaunchedEffect
+        if (LivingEnvironmentVfxBridge.dispatchCue(vfxManager, cue) != null) {
+            vfxDispatchPulse++
+        }
+    }
+
     // Bridge reactive read-only state transitions (defeat dissolve, shield shatter, component break, status, Zord summon, victory)
     LaunchedEffect(state.allies, state.enemies, state.inZordPhase, state.result?.victory) {
         val reactiveEvents = CombatVfxEventBridge.diffReactiveEvents(
@@ -377,6 +390,59 @@ fun CombatStageCanvas(
         }
 
         val stageClockSec = envCyclePhase * 12f
+
+        // Real-time Living Battlefield Environment Controller (ambient timing independent of 1x/2x/3x speed)
+        val livingController = remember(activeEnvironment.id, state.mode, state.title) {
+            LivingEnvironmentController(activeEnvironment.id)
+        }
+        val lastLivingStageClockRef = remember(livingController) { floatArrayOf(-1f) }
+        val isIntenseCombat = vfx != null && when (vfx.kind) {
+            VfxKind.ULTIMATE, VfxKind.COMBO, VfxKind.ZORD_FINISHER, VfxKind.BOSS_PHASE_SHIFT -> true
+            else -> vfxManager.activeInstances().size >= 5
+        }
+        DisposableEffect(livingController) {
+            onDispose { livingController.clear() }
+        }
+        LaunchedEffect(livingController, isHitStopped, state.result != null) {
+            if (isHitStopped || state.result != null) {
+                livingController.pause()
+            } else {
+                livingController.resume()
+            }
+        }
+        LaunchedEffect(livingController, state.activeVfx?.id) {
+            val active = state.activeVfx ?: return@LaunchedEffect
+            val cue = livingController.onCombatEvent(
+                kind = active.kind,
+                isCrit = active.isCrit,
+                primaryColor = active.primaryColor,
+                targetIds = active.targetIds,
+            )
+            if (cue != null && LivingEnvironmentVfxBridge.dispatchCue(vfxManager, cue) != null) {
+                vfxDispatchPulse++
+            }
+        }
+
+        val activeRangerEp = state.allies.getOrNull(state.activeAllyIndex)?.ep ?: 0
+        val eligibleLivingObjects = remember(
+            state.livingEnvState,
+            state.isPlayerTurn,
+            state.isAnimating,
+            state.result,
+            state.inZordPhase,
+            activeRangerEp,
+        ) {
+            val runtime = state.livingEnvState
+            if (runtime != null && state.isPlayerTurn && !state.isAnimating && state.result == null && !state.inZordPhase) {
+                EnvInteractionResolver.eligibleRangerObjects(runtime, activeRangerEp)
+            } else {
+                emptyList()
+            }
+        }
+        val eligibleLivingObjectIds = remember(eligibleLivingObjects) {
+            eligibleLivingObjects.map { it.defId }.toSet()
+        }
+
         val cameraState = BattlefieldCameraAndProjection.computeCamera(
             stageWidthPx = stageWidthPx,
             stageHeightPx = stageHeightPx,
@@ -513,8 +579,23 @@ fun CombatStageCanvas(
             val w = size.width
             val h = size.height
 
-            // Layers 1–4: Dimensional Far Sky Glow, Midground Landmarks, Near Framing,
-            // Receding Perspective Ground Plane, Tactical Pads, & Grounded Unit Contact Shadows
+            // Advance real-time Living Environment ambient clock cleanly from 1.0x envCyclePhase (12s real-time loop)
+            val prevClock = lastLivingStageClockRef[0]
+            if (prevClock >= 0f) {
+                var realDeltaSec = stageClockSec - prevClock
+                if (realDeltaSec < 0f) realDeltaSec += 12f
+                if (realDeltaSec in 0.0001f..0.25f) {
+                    livingController.advanceFrame(
+                        realDeltaSec = realDeltaSec,
+                        combatSpeedMultiplier = state.combatSpeedMultiplier,
+                        isIntenseCombat = isIntenseCombat,
+                    )
+                }
+            }
+            lastLivingStageClockRef[0] = stageClockSec
+
+            // Layers 1–4: Dimensional Far Sky Glow, Midground Landmarks, Living Environment Cycles,
+            // Near Framing, Straight-On Floor Deck, Tactical Pads, Hazard Warnings, Objects & Contact Shadows
             with(DimensionalBattlefieldCanvas) {
                 drawBackdropMidgroundAndGroundLayers(
                     environment = activeEnvironment,
@@ -526,6 +607,9 @@ fun CombatStageCanvas(
                     animPhase = idlePulse,
                     stageClockSec = stageClockSec,
                     vfxProgress = p,
+                    livingController = livingController,
+                    livingRuntimeState = state.livingEnvState,
+                    eligibleRangerObjectIds = eligibleLivingObjectIds,
                 )
             }
 
@@ -718,6 +802,14 @@ fun CombatStageCanvas(
                         liveEnemyPositions[eIdx]
                     } else if (state.protectedAlly?.id == unitId) {
                         protectedAllyAnchor
+                    } else if (unitId.startsWith("env_")) {
+                        val objId = unitId.removePrefix("env_")
+                        val livingObj = state.livingEnvState?.objectById(objId)
+                        if (livingObj != null) {
+                            LivingEnvironmentRenderer.resolveObjectAnchor(livingObj.placement, w, h, cameraState)
+                        } else {
+                            envObjAnchors[unitId]
+                        }
                     } else {
                         envObjAnchors[unitId]
                     }
@@ -1314,7 +1406,7 @@ fun CombatStageCanvas(
                 )
             }
 
-            // 4. LAYER 5 (FOREGROUND ATMOSPHERE): Restrained depth particles, volumetric light shafts & peripheral rim
+            // 4. LAYER 5 (FOREGROUND ATMOSPHERE): Restrained depth particles, volumetric light shafts & living reactions
             with(DimensionalBattlefieldCanvas) {
                 drawForegroundAtmosphereLayer(
                     environment = activeEnvironment,
@@ -1323,6 +1415,7 @@ fun CombatStageCanvas(
                     stageClockSec = stageClockSec,
                     animPhase = idlePulse,
                     vfxProgress = p,
+                    livingController = livingController,
                 )
             }
         }
@@ -1458,6 +1551,30 @@ fun CombatStageCanvas(
                         .testTag("stage_env_target_${obj.id}"),
                 )
             }
+        }
+
+        // Contextual direct tap hitboxes ONLY for currently eligible Living Environment Objects (>=48.dp)
+        // (No universal interaction button is ever shown — interaction is strictly contextual per object)
+        val livingTapSizeDp = 48.dp
+        val livingTapBoxPx = with(density) { livingTapSizeDp.toPx() }
+        eligibleLivingObjects.forEach { obj ->
+            val anchor = LivingEnvironmentRenderer.resolveObjectAnchor(obj.placement, stageWidthPx, stageHeightPx, cameraState)
+            Box(
+                modifier = Modifier
+                    .size(livingTapSizeDp)
+                    .offset {
+                        IntOffset(
+                            x = (anchor.x - livingTapBoxPx / 2f).roundToInt().coerceIn(0, (stageWidthPx - livingTapBoxPx).roundToInt().coerceAtLeast(0)),
+                            y = (anchor.y - livingTapBoxPx / 2f).roundToInt().coerceIn(0, (stageHeightPx - livingTapBoxPx).roundToInt().coerceAtLeast(0)),
+                        )
+                    }
+                    .semantics { contentDescription = "Interact with ${obj.displayName}" }
+                    .clickable(
+                        role = Role.Button,
+                        onClick = { onInteractLivingEnvObject(obj.defId) },
+                    )
+                    .testTag("stage_living_env_object_${obj.defId}"),
+            )
         }
 
         if (!state.inZordPhase && state.protectedAlly != null) {
