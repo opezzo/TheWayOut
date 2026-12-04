@@ -43,9 +43,9 @@ class RangerAnimationSystemTest {
     fun auditAllRangers_verifiesAll41RangersAcrossAll11Categories() {
         val report = RangerAnimationCatalog.auditAllRangers()
 
-        assertEquals(49, report.totalRangersAudited)
+        assertEquals(50, report.totalRangersAudited)
         assertEquals(11, report.categoriesPerRanger)
-        assertEquals(49 * 11, report.totalSequencesBuilt)
+        assertEquals(50 * 11, report.totalSequencesBuilt)
         assertTrue(
             "Missing animation categories found: ${report.missingCategoryByRanger}",
             report.missingCategoryByRanger.isEmpty(),
@@ -63,7 +63,7 @@ class RangerAnimationSystemTest {
         // Every single one of the 49 Rangers has a unique named victory choreography!
         assertEquals(
             "Every Ranger should have a unique victory choreography name",
-            49,
+            50,
             report.uniqueVictoryChoreographies,
         )
         // High diversity of combined personality profiles (not clones)

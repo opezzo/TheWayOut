@@ -147,6 +147,7 @@ fun RosterScreen(
     onSetActiveCombinedZord: (String) -> Unit = {},
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
     onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
+    onEquipZordAura: (String, String) -> Unit = { _, _ -> },
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     isPurchasingCredExchange: Boolean = false,
@@ -262,6 +263,7 @@ fun RosterScreen(
                     onSetActiveCombinedZord = onSetActiveCombinedZord,
                     onSetZordForm = onSetZordForm,
                     onUpdateMultiZordLoadout = onUpdateMultiZordLoadout,
+                    onEquipZordAura = onEquipZordAura,
                     sessionState = zordsSession,
                     onUpdateSession = onUpdateZordsSession,
                 )
@@ -1698,6 +1700,7 @@ private fun ZordsHangarList(
     onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
+    onEquipZordAura: (String, String) -> Unit = { _, _ -> },
 ) {
     ZordOverhaulScreen(
         data = data,
@@ -1709,6 +1712,7 @@ private fun ZordsHangarList(
         onUpdateMultiZordLoadout = onUpdateMultiZordLoadout,
         sessionState = sessionState,
         onUpdateSession = onUpdateSession,
+        onEquipZordAura = onEquipZordAura,
     )
 }
 

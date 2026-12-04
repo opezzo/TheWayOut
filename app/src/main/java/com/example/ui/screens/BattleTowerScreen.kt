@@ -73,6 +73,7 @@ import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MetallicGunmetal
 import com.example.ui.theme.MetallicSilver
 import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerBlue
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PixelifySansFamily
 import com.example.ui.theme.RangerCrimson
@@ -366,6 +367,18 @@ private fun towerBladeStyle(
             bodyTopColor = Color(0xFF1A1638),
             bodyMidColor = Color(0xFF100E24),
             bodyBottomColor = Color(0xFF080712),
+            hasAlertDot = hasClaimablePass,
+        )
+        BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> EarthPrimeBladeStyle(
+            tagSuffix = tower.key,
+            verticalTabLabel = "OVERDRIVE T7",
+            headerTitle = tower.title,
+            headerBadge = "100 FL • CP EVERY 10",
+            accentColor = RangerBlue,
+            secondaryAccent = MorphinGold,
+            bodyTopColor = Color(0xFF0D2344),
+            bodyMidColor = Color(0xFF081428),
+            bodyBottomColor = Color(0xFF040A14),
             hasAlertDot = hasClaimablePass,
         )
     }

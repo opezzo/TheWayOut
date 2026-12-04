@@ -90,6 +90,7 @@ fun towerBackdropRes(tower: BattleTowerId): Int = when (tower) {
     BattleTowerId.GALAXY_STRATOFORCE -> R.drawable.img_expedition_bg_starlight_dunes
     BattleTowerId.AQUITAR_RED_SPIRE -> R.drawable.img_tower_bg_standard
     BattleTowerId.AQUITAR_BLACK_ABYSS -> R.drawable.img_tower_bg_advanced
+    BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> R.drawable.img_expedition_bg_starlight_dunes
 }
 
 /**
@@ -296,6 +297,7 @@ fun TowerBladeAnimatedWindow(
                 BattleTowerId.GALAXY_STRATOFORCE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
                 BattleTowerId.AQUITAR_RED_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
                 BattleTowerId.AQUITAR_BLACK_ABYSS -> drawWolfPagodaVfx(fxPhase, pulse)
+                BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
             }
         }
 
@@ -360,6 +362,8 @@ fun TowerBladeAnimatedWindow(
                                 "100-FL Aquitar Waterfall climb • CP every 10 • Red Alien Pass."
                             BattleTowerId.AQUITAR_BLACK_ABYSS ->
                                 "100-FL Aquitar Trench climb • CP every 10 • Black Alien Pass."
+                            BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE ->
+                                "100-FL Hartford Overdrive climb • CP every 10 • Blue Overdrive Battlizer Pass."
                         },
                         fontSize = 8.5.sp,
                         lineHeight = 11.sp,
@@ -483,6 +487,7 @@ fun TowerBladeAnimatedWindow(
                             BattleTowerId.GALAXY_STRATOFORCE -> "GALAXY STRATOFORCE SPIRE"
                             BattleTowerId.AQUITAR_RED_SPIRE -> "AQUITAR CRIMSON WATERFALL"
                             BattleTowerId.AQUITAR_BLACK_ABYSS -> "AQUITAR OBSIDIAN TRENCH"
+                            BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "HARTFORD OVERDRIVE GYRO-SPIRE"
                         },
                         fontFamily = PixelifySansFamily,
                         fontSize = 9.5.sp,

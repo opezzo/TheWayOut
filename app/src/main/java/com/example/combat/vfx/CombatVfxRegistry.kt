@@ -242,6 +242,22 @@ object CombatVfxRegistry {
         )
         add(
             VfxEffectSpec(
+                id = "vfx_phys_blunt_crush",
+                displayName = "Blunt Crush Shockwave",
+                category = VfxCategory.VFX_01_PHYSICAL_COMBAT,
+                associatedEventOrAbility = "blunt_crush_impact_wave",
+                pattern = VfxRenderPattern.BLUNT_CRUSH_WAVE,
+                isReusableFoundation = true,
+                spriteSheet = VfxSheetRefs.GROUND_SLAM,
+                timing = VfxStageTiming.FAST_BASIC,
+                attachment = VfxAttachmentPoint.TARGET_CENTER,
+                scale = 1.08f,
+                particleConfig = VfxParticleConfig(count = 12, shape = VfxParticleShape.ROCK_CHUNK, includeDustGroundPuff = true),
+                sfxReference = "sfx_ground_slam",
+            ),
+        )
+        add(
+            VfxEffectSpec(
                 id = "vfx_phys_ground_impact",
                 displayName = "Ground Slam & Dust Cloud",
                 category = VfxCategory.VFX_01_PHYSICAL_COMBAT,
@@ -252,6 +268,12 @@ object CombatVfxRegistry {
                 timing = VfxStageTiming.FAST_BASIC,
                 attachment = VfxAttachmentPoint.TARGET_FEET,
                 primaryLayer = VfxRenderLayer.BATTLEFIELD_FLOOR,
+                activeLayers = listOf(
+                    VfxRenderLayer.BATTLEFIELD_FLOOR,
+                    VfxRenderLayer.BASE_EFFECT,
+                    VfxRenderLayer.OUTER_GLOW,
+                    VfxRenderLayer.PARTICLES,
+                ),
                 particleConfig = VfxParticleConfig(count = 14, shape = VfxParticleShape.DUST_PUFF, includeDustGroundPuff = true),
                 sfxReference = "sfx_ground_slam",
             ),
@@ -639,6 +661,15 @@ object CombatVfxRegistry {
                 spriteSheet = VfxSheetRefs.ELEM_LIGHT,
                 timing = VfxStageTiming.SIGNATURE_SPECIAL,
                 attachment = VfxAttachmentPoint.CASTER_FEET,
+                activeLayers = listOf(
+                    VfxRenderLayer.BATTLEFIELD_FLOOR,
+                    VfxRenderLayer.BEHIND_UNIT,
+                    VfxRenderLayer.BASE_EFFECT,
+                    VfxRenderLayer.ENERGY_CORE,
+                    VfxRenderLayer.OUTER_GLOW,
+                    VfxRenderLayer.PARTICLES,
+                    VfxRenderLayer.IMPACT_FLASH,
+                ),
                 defaultPrimaryColor = MorphinGold,
                 defaultSecondaryColor = Color.White,
                 particleConfig = VfxParticleConfig(count = 16, shape = VfxParticleShape.STAR_CROSS, riseBias = 0.8f),
@@ -673,6 +704,16 @@ object CombatVfxRegistry {
                 spriteSheet = VfxSheetRefs.ZORD_SUMMON,
                 timing = VfxStageTiming.COLOSSAL_FINISHER,
                 attachment = VfxAttachmentPoint.BATTLEFIELD_CENTER,
+                primaryLayer = VfxRenderLayer.BEHIND_UNIT,
+                activeLayers = listOf(
+                    VfxRenderLayer.BATTLEFIELD_FLOOR,
+                    VfxRenderLayer.BEHIND_UNIT,
+                    VfxRenderLayer.BASE_EFFECT,
+                    VfxRenderLayer.ENERGY_CORE,
+                    VfxRenderLayer.OUTER_GLOW,
+                    VfxRenderLayer.PARTICLES,
+                    VfxRenderLayer.IMPACT_FLASH,
+                ),
                 defaultPrimaryColor = MorphinGold,
                 defaultSecondaryColor = RangerCrimson,
                 scale = 1.35f,
@@ -778,6 +819,15 @@ object CombatVfxRegistry {
                 spriteSheet = VfxSheetRefs.ELEM_DARKNESS,
                 timing = VfxStageTiming.SIGNATURE_SPECIAL,
                 attachment = VfxAttachmentPoint.CASTER_ORIGIN,
+                primaryLayer = VfxRenderLayer.BASE_EFFECT,
+                activeLayers = listOf(
+                    VfxRenderLayer.BEHIND_UNIT,
+                    VfxRenderLayer.BASE_EFFECT,
+                    VfxRenderLayer.ENERGY_CORE,
+                    VfxRenderLayer.OUTER_GLOW,
+                    VfxRenderLayer.PARTICLES,
+                    VfxRenderLayer.IMPACT_FLASH,
+                ),
                 defaultPrimaryColor = RangerCrimson,
                 defaultSecondaryColor = ShadowViolet,
                 scale = 1.35f,
@@ -802,6 +852,14 @@ object CombatVfxRegistry {
                 spriteSheet = VfxSheetRefs.GROUND_SLAM,
                 timing = VfxStageTiming.SIGNATURE_SPECIAL,
                 attachment = VfxAttachmentPoint.TARGET_CENTER,
+                primaryLayer = VfxRenderLayer.BASE_EFFECT,
+                activeLayers = listOf(
+                    VfxRenderLayer.BATTLEFIELD_FLOOR,
+                    VfxRenderLayer.BASE_EFFECT,
+                    VfxRenderLayer.OUTER_GLOW,
+                    VfxRenderLayer.PARTICLES,
+                    VfxRenderLayer.IMPACT_FLASH,
+                ),
                 defaultPrimaryColor = MorphinGold,
                 defaultSecondaryColor = RangerCrimson,
                 scale = 1.30f,
@@ -1064,9 +1122,16 @@ object CombatVfxRegistry {
 
     fun allSpecs(): List<VfxEffectSpec> = builtInSpecs + customEntries.values
 
+    private val effectIdAliases: Map<String, String> = mapOf(
+        "vfx_weapon_blaster_fire" to "vfx_weapon_blaster",
+        "vfx_weapon_combined_fire" to "vfx_weapon_combined_weapon",
+        "vfx_weapon_bow_volley" to "vfx_weapon_bow",
+    )
+
     fun getById(id: String?): VfxEffectSpec? {
         if (id.isNullOrBlank()) return null
-        return builtInMap[id] ?: customEntries[id]
+        val canonicalId = effectIdAliases[id] ?: id
+        return builtInMap[canonicalId] ?: customEntries[canonicalId] ?: customEntries[id]
     }
 
     fun entriesByCategory(category: VfxCategory): List<VfxEffectSpec> =
@@ -1117,6 +1182,19 @@ object CombatVfxRegistry {
         val faction = event.enemyFaction ?: resolveFactionFromUnitId(event.attackerId)
         val resolvedElement = resolveElementFromAbilityContext(event, motif, faction)
 
+        val requestedAltId = event.equippedAlternateWeaponId?.trim()?.takeIf { it.isNotBlank() }
+        val validAltWeaponDef = if (!event.isZord && !event.isMegazord && requestedAltId != null) {
+            com.example.model.MachineWeaponCatalog.weaponById(requestedAltId)?.takeIf { def ->
+                event.attackerId.isBlank() || def.rangerId.equals(event.attackerId, ignoreCase = true)
+            }
+        } else {
+            null
+        }
+        val validAltWeaponId = validAltWeaponDef?.id
+
+        val resolvedZordId = event.zordOrMegazordId?.takeIf { it.isNotBlank() }
+            ?: if (event.isZord || event.isMegazord) event.attackerId.takeIf { it.isNotBlank() } else null
+
         return VfxIdentityContext(
             unitId = event.attackerId,
             season = event.season ?: rangerDef?.season,
@@ -1128,11 +1206,14 @@ object CombatVfxRegistry {
             secondaryColor = event.secondaryColor,
             isZord = event.isZord,
             isMegazord = event.isMegazord,
+            zordOrMegazordId = resolvedZordId,
             enemyFaction = faction,
             enemyTier = event.enemyTier,
             gridPowerStyle = event.gridPowerStyle,
             comboStyle = event.comboStyle,
             ultimateStyle = event.ultimateStyle,
+            equippedAlternateWeaponId = validAltWeaponId,
+            preferResolvedWeaponPalette = event.preferResolvedWeaponPalette && validAltWeaponId != null,
         )
     }
 

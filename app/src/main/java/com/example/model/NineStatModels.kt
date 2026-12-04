@@ -734,6 +734,8 @@ object RangerNineStatCatalog {
         "lost_galaxy_green" to CombatStats(hp = 1055, speed = 116, accuracy = 112, attack = 162, defense = 98, rangedAttack = 126, rangedDefense = 94, specialAttack = 154, specialDefense = 100),
         // Kendrix Morgan (Lost Galaxy Phoenix): Phoenix Quasar Saber & Stratoforce conduit — soaring Speed, Special ATK & aerial agility.
         "lost_galaxy_phoenix" to CombatStats(hp = 1015, speed = 122, accuracy = 116, attack = 152, defense = 92, rangedAttack = 148, rangedDefense = 98, specialAttack = 168, specialDefense = 108),
+        // Dax Lo (Blue Overdrive): Drive Defender + Hovertek Sonic Rotor tactician — high Speed, Ranged ATK & balanced tactical stats.
+        "overdrive_blue" to CombatStats(hp = 1010, speed = 114, accuracy = 112, attack = 145, defense = 85, rangedAttack = 158, rangedDefense = 92, specialAttack = 150, specialDefense = 98),
     )
 
     /**

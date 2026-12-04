@@ -317,6 +317,17 @@ object SeasonalPodCatalog {
             enabled = false,
             gemColor = GemColor.GOLD,
         ),
+        SeasonalPodDef(
+            season = RangerSeason.OPERATION_OVERDRIVE,
+            id = "pod_operation_overdrive",
+            name = "Hartford Corona Pod",
+            subtitle = "Disabled — Blue Overdrive Ranger is exclusively earned via the Color Blue Season Pass Track",
+            signatureZordId = "zord_max_solarzord",
+            crystalColors = listOf(GemColor.BLUE),
+            accentColor = RangerBlue,
+            enabled = false,
+            gemColor = GemColor.BLUE,
+        ),
     )
 
     /** Only active, player-openable Color-Aligned Loot Pods (6 enabled, one per GemColor). */

@@ -23,6 +23,7 @@ enum class RangerSeason(val label: String, val badgeCode: String, val accent: Co
     DAIRANGER("Dairanger", "DAI", RangerCrimson),
     LOST_GALAXY("Lost Galaxy", "LG", DragonEmerald),
     LIGHTSPEED_RESCUE("Lightspeed Rescue", "LR", Color(0xFF94A3B8)),
+    OPERATION_OVERDRIVE("Operation Overdrive", "PROO", RangerBlue),
 }
 
 enum class StatusEffectType(
@@ -401,6 +402,50 @@ object GameCatalog {
     val selectableRangers: List<RangerDef> get() = rangers.filter { it.isEnabled }
 
     val rangers: List<RangerDef> = listOf(
+        // 0. Operation Overdrive (Blue Ranger - Dax Lo)
+        RangerDef(
+            id = "overdrive_blue",
+            name = "Blue Overdrive",
+            title = "Blue Operation Overdrive (Dax Lo)",
+            season = RangerSeason.OPERATION_OVERDRIVE,
+            color = RangerBlue,
+            visorColor = Color(0xFF0A162D),
+            role = "Gyro Tactician",
+            baseHp = 1010,
+            baseAtk = 145,
+            baseDef = 85,
+            baseSpd = 114,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Drive Defender Shot",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 18,
+                multiplier = 1.05f,
+                description = "Rapid laser burst from the Drive Defender Blaster.",
+            ),
+            melee = RangerSkill(
+                name = "Drive Defender Sword Slash",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.6f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "Extended sword cleave with the Drive Defender, shattering enemy Armor.",
+            ),
+            special = RangerSkill(
+                name = "Hovertek Sonic Rotor Vortex",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.45f,
+                isAoe = true,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                description = "Unleashes high-velocity Sonic Rotor vortex winds, stunning all enemies.",
+            ),
+        ),
         // 1. Mighty Morphin (2 Rangers)
         RangerDef(
             id = "mmpr_red",

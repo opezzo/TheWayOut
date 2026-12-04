@@ -51,8 +51,8 @@ class IdentityAndAssetAuditRobolectricTest {
 
     @Test
     fun all41RangerIdsArePreservedAndUnique() {
-        assertEquals(49, GameCatalog.rangers.size)
-        assertEquals(49, GameCatalog.rangers.map { it.id }.toSet().size)
+        assertEquals(50, GameCatalog.rangers.size)
+        assertEquals(50, GameCatalog.rangers.map { it.id }.toSet().size)
     }
 
     @Test

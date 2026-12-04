@@ -102,6 +102,7 @@ data class CosmeticFinishDef(
     val unlockHint: String,
     val unlockSourceCategory: String = "Season Pass & Shop",
     val compatibleRangerIds: Set<String> = emptySet(),
+    val compatibleZordIds: Set<String> = emptySet(),
     val isUnlockedByStats: ((ProfileStatsSnapshot) -> Boolean)? = null,
 ) {
     val isUniversalRangerVfx: Boolean
@@ -109,6 +110,12 @@ data class CosmeticFinishDef(
 
     fun isCompatibleWithRanger(rangerId: String): Boolean =
         compatibleRangerIds.isEmpty() || rangerId in compatibleRangerIds
+
+    val isUniversalZordAura: Boolean
+        get() = compatibleZordIds.isEmpty()
+
+    fun isCompatibleWithZord(zordId: String): Boolean =
+        compatibleZordIds.isEmpty() || zordId in compatibleZordIds
 }
 
 data class ProfileStatsSnapshot(
@@ -899,27 +906,86 @@ object ProfileCatalog {
     )
 
     const val DEFAULT_ABILITY_VFX_ID: String = "vfx_standard_grid"
+    const val DEFAULT_ZORD_AURA_ID: String = "vfx_zord_standard_grid"
 
     val cosmeticFinishes: List<CosmeticFinishDef> = listOf(
         CosmeticFinishDef(
+            id = DEFAULT_ZORD_AURA_ID,
+            name = "Standard Issue Morphin Grid Resonance",
+            subtitle = "Classic 90s arcade Morphin Grid colossal energy pulse and balanced cyan-gold aura rings",
+            category = "ZORD_AURA",
+            accentColor = MorphinGold,
+            secondaryColor = CyberCyan,
+            unlockHint = "Standard Issue for all assembled Zords & Megazords",
+            unlockSourceCategory = "Standard Issue",
+            isUnlockedByStats = { true },
+        ),
+        CosmeticFinishDef(
             id = "zord_skin_obsidian_gold",
-            name = "Obsidian-Gold Zord Finish",
-            subtitle = "Matte obsidian hull plating with brushed gold filigree",
-            category = "ZORD_COSMETIC",
+            name = "Obsidian-Gold Colossal Pulse",
+            subtitle = "Deep matte obsidian core with radiant Morphin gold crown coronas and heavy mecha shockrings",
+            category = "ZORD_AURA",
             accentColor = MorphinGold,
             secondaryColor = Color(0xFF1E293B),
-            unlockHint = "Cred Shop (70 Creds)",
-            unlockSourceCategory = "Cred Shop",
+            unlockHint = "Cred Shop (70 Creds) or Zord Loadout Requisition",
+            unlockSourceCategory = "Cred Shop & Challenges",
+            isUnlockedByStats = { "zord_skin_obsidian_gold" in it.unlockedCosmeticIds },
         ),
         CosmeticFinishDef(
             id = "zord_skin_prism_overdrive",
-            name = "Prismatic Overdrive Coating",
-            subtitle = "Refractive emerald-cyan Morphin chassis trim",
-            category = "ZORD_COSMETIC",
+            name = "Prismatic Overdrive Mecha Aura",
+            subtitle = "Refractive emerald-cyan Morphin Grid lattice and high-voltage prismatic energy discharge",
+            category = "ZORD_AURA",
             accentColor = CyberCyan,
             secondaryColor = DragonEmerald,
             unlockHint = "Morphin Wave Pass Rank 150",
             unlockSourceCategory = "Season Pass",
+            isUnlockedByStats = { it.maxColorPassRank >= 150 || "zord_skin_prism_overdrive" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zord_serpentera_eclipse",
+            name = "Serpentera Eclipse Dragon Aura",
+            subtitle = "Dark crimson-gold sovereign dragon aura forged atop Lord Zedd's Citadel",
+            category = "ZORD_AURA",
+            accentColor = RangerCrimson,
+            secondaryColor = MorphinGold,
+            unlockHint = "Battle Tower: Defeat Expert Tower Floor 50 Hidden Boss",
+            unlockSourceCategory = "Battle Tower Milestone",
+            compatibleZordIds = setOf("zord_serpentera"),
+            isUnlockedByStats = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds || "plate_serpentera_eclipse" in it.unlockedCosmeticIds || "vfx_zord_serpentera_eclipse" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zord_moon_forge_overdrive",
+            name = "Lunar Forge Overdrive Zord Aura",
+            subtitle = "Clockwork solar-brass cog discharge and radiant molten alloy ground shockrings",
+            category = "ZORD_AURA",
+            accentColor = Color(0xFFFF6B35),
+            secondaryColor = MorphinGold,
+            unlockHint = "Grid Dungeon: Clear Machine Moon Base Challenge Mode with 2+ Modifiers",
+            unlockSourceCategory = "Grid Dungeon Challenge",
+            isUnlockedByStats = { GridDungeonChallengeCatalog.VFX_MMB_CHALLENGE_AURA in it.unlockedCosmeticIds || "vfx_zord_moon_forge_overdrive" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zord_solar_supernova",
+            name = "Solaris Titan Nova Wings",
+            subtitle = "Ancient mystic sun-rune corona and incandescent golden solar flare wings",
+            category = "ZORD_AURA",
+            accentColor = MorphinGold,
+            secondaryColor = RangerYellow,
+            unlockHint = "Zord Bay: Assemble 3+ Zords or Megazords",
+            unlockSourceCategory = "Zord Bay Milestones",
+            isUnlockedByStats = { it.unlockedZordsCount >= 3 || "vfx_zord_solar_supernova" in it.unlockedCosmeticIds },
+        ),
+        CosmeticFinishDef(
+            id = "vfx_zord_delta_patrol_siren",
+            name = "Delta Command High-Voltage Siren",
+            subtitle = "Aquabase cyan-crimson tactical patrol beacon waves and sonic vector shockwaves",
+            category = "ZORD_AURA",
+            accentColor = CyberCyan,
+            secondaryColor = RangerCrimson,
+            unlockHint = "Zord Bay: Assemble 4+ Zords or Megazords",
+            unlockSourceCategory = "Zord Bay Milestones",
+            isUnlockedByStats = { it.unlockedZordsCount >= 4 || "vfx_zord_delta_patrol_siren" in it.unlockedCosmeticIds },
         ),
         // ── ABILITY & RANGER VISUAL EFFECTS (VFX) ──
         CosmeticFinishDef(
@@ -1535,6 +1601,47 @@ object ProfileCatalog {
         if (perRanger != null) return perRanger
         val global = profile.equippedAbilityVfxId.takeIf { it.isNotBlank() }
         return global ?: DEFAULT_ABILITY_VFX_ID
+    }
+
+    val zordAuraCatalog: List<CosmeticFinishDef>
+        get() = cosmeticFinishes.filter { it.category == "ZORD_AURA" }
+
+    fun isZordAuraUnlocked(
+        aura: CosmeticFinishDef,
+        profile: PlayerProfile,
+        stats: ProfileStatsSnapshot,
+    ): Boolean {
+        if (aura.id.isBlank() || aura.id == DEFAULT_ZORD_AURA_ID) return true
+        if (aura.id in profile.unlockedCosmeticIds) return true
+        return aura.isUnlockedByStats?.invoke(stats) == true
+    }
+
+    fun isDefaultOrEmptyAuraId(auraId: String?): Boolean {
+        val cleaned = auraId?.trim() ?: return true
+        if (cleaned.isEmpty()) return true
+        return cleaned.equals("none", ignoreCase = true) ||
+            cleaned.equals(DEFAULT_ABILITY_VFX_ID, ignoreCase = true) ||
+            cleaned.equals(DEFAULT_ZORD_AURA_ID, ignoreCase = true)
+    }
+
+    fun effectiveAuraForZord(profile: PlayerProfile, zordId: String): String {
+        val perZord = profile.equippedZordAuras[zordId]?.trim()?.takeIf { it.isNotBlank() }
+        val candidateId = when {
+            perZord != null -> {
+                if (isDefaultOrEmptyAuraId(perZord)) return ""
+                perZord
+            }
+            profile.equippedZordAuras.isEmpty() && zordId == profile.activeZordId -> {
+                val legacy = profile.equippedZordCosmeticId.trim()
+                if (isDefaultOrEmptyAuraId(legacy)) return ""
+                legacy
+            }
+            else -> return ""
+        }
+        val def = zordAuraCatalog.find { it.id == candidateId } ?: return ""
+        if (def.id == DEFAULT_ZORD_AURA_ID) return ""
+        if (!def.isCompatibleWithZord(zordId)) return ""
+        return def.id
     }
 
     fun computeStats(

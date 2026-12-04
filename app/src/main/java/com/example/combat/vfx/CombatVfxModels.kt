@@ -148,6 +148,7 @@ enum class VfxWeaponFamily(val displayName: String) {
             Hd2dWeaponStyle.CENTURION_SYNERGIZER,
             Hd2dWeaponStyle.STAR_SLINGER,
             Hd2dWeaponStyle.SATELLITE_STUNNER,
+            Hd2dWeaponStyle.DRIVE_DEFENDER,
             -> BLASTER
 
             Hd2dWeaponStyle.TYRANNO_STAFF,
@@ -567,11 +568,14 @@ data class VfxIdentityContext(
     val secondaryColor: Color = CyberCyan,
     val isZord: Boolean = false,
     val isMegazord: Boolean = false,
+    val zordOrMegazordId: String? = null,
     val enemyFaction: EnemyFaction? = null,
     val enemyTier: EnemyVisualTier? = null,
     val gridPowerStyle: GridPowerVfxStyle? = null,
     val comboStyle: ComboVfxStyle? = null,
     val ultimateStyle: UltimateCinematicStyle? = null,
+    val equippedAlternateWeaponId: String? = null,
+    val preferResolvedWeaponPalette: Boolean = false,
 )
 
 /**
@@ -633,7 +637,11 @@ data class CombatVfxEvent(
     val season: RangerSeason? = null,
     val energyMotif: RangerEnergyMotif? = null,
     val originAnchor: Offset? = null,
+    val originAnchors: List<Offset> = emptyList(),
     val targetAnchors: List<Offset> = emptyList(),
+    val participatingUnitIds: List<String> = emptyList(),
+    val equippedAlternateWeaponId: String? = null,
+    val preferResolvedWeaponPalette: Boolean = false,
 )
 
 /**
@@ -654,6 +662,8 @@ data class ActiveVfxInstance(
     val isTeamScope: Boolean = false,
     val usedFallback: Boolean = false,
     val syncedExternalEventId: Long? = null,
+    val participatingUnitIds: List<String> = emptyList(),
+    val originAnchors: List<Offset> = emptyList(),
 ) {
     val progress: Float
         get() = (elapsedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)

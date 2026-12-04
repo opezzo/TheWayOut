@@ -1,0 +1,577 @@
+package com.example.combat.vfx.pixel
+
+import androidx.compose.ui.graphics.Color
+import com.example.combat.vfx.VfxCategory
+import com.example.combat.vfx.VfxElementType
+import com.example.combat.vfx.VfxParticleShape
+import com.example.combat.vfx.VfxWeaponFamily
+import com.example.model.ChallengeWeaponAuraStyle
+import com.example.model.GridDungeonChallengeCatalog
+import com.example.model.MachineWeaponCatalog
+import com.example.model.MasterId
+import com.example.model.MasteredWeaponCatalog
+import com.example.model.RangerSeason
+import com.example.model.SpecOpsTacticalProfile
+import com.example.model.SpecialOpsWeaponCatalog
+import com.example.ui.hd2d.Hd2dWeaponStyle
+import com.example.ui.hd2d.RangerEnergyMotif
+import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DragonEmerald
+import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerBlue
+import com.example.ui.theme.RangerCrimson
+import com.example.ui.theme.RangerYellow
+import com.example.ui.theme.ShadowViolet
+
+/**
+ * Unified VFX Visual Identity Architecture (Phase 3C.3D-B).
+ *
+ * Provides a robust, data-driven identity resolution and layering system for PixelVfxEngine
+ * across 6 distinct conceptual tiers:
+ * - Layer A: Global Art Direction (90s Arcade HD Pixel Art, crisp pixels, #05070C ink outlines)
+ * - Layer B: Era and Season Identity (Mystic Force arcane, S.P.D. digital grid, Zeo geometric crystal, Ninja Storm wind/thunder)
+ * - Layer C: Team and Subgroup Identity (Subgroups within seasons, e.g. Wind vs. Thunder)
+ * - Layer D: Individual Ranger Identity (Ranger energy motifs, colors, custom particle shapes)
+ * - Layer E: Weapon and Equipment Identity (Signature weapons, rare-drop weapons, unique charging profiles)
+ * - Layer F: Special Character Overrides (Auric the Conqueror, Sixth Rangers, legendary entities)
+ */
+
+data class VfxVisualIdentityProfile(
+    val profileId: String,
+    val primaryColor: Color = MorphinGold,
+    val secondaryColor: Color = CyberCyan,
+    val glowColor: Color = Color(0xFFFFFFFF),
+    val particleShape: VfxParticleShape = VfxParticleShape.PIXEL_SPARK,
+    val seasonMotif: RangerSeason? = null,
+    val weaponFamily: VfxWeaponFamily? = null,
+    val energyMotif: RangerEnergyMotif? = null,
+    val customScaleMultiplier: Float = 1.0f,
+    val enableLocalizedBloom: Boolean = true,
+)
+
+data class ResolvedVfxVisualIdentity(
+    val primaryColor: Color,
+    val secondaryColor: Color,
+    val glowColor: Color,
+    val particleShape: VfxParticleShape,
+    val scaleMultiplier: Float,
+    val enableBloom: Boolean,
+    val motifStyle: String
+)
+
+object VfxVisualIdentityResolver {
+
+    private val globalDefault = VfxVisualIdentityProfile(
+        profileId = "global_default",
+        primaryColor = MorphinGold,
+        secondaryColor = CyberCyan,
+        glowColor = Color.White,
+        particleShape = VfxParticleShape.PIXEL_SPARK
+    )
+
+    // Season / Era Motifs (Layer B)
+    private val seasonProfiles: Map<RangerSeason, VfxVisualIdentityProfile> = mapOf(
+        RangerSeason.MMPR to VfxVisualIdentityProfile("season_mmpr", MorphinGold, DangerRed, Color.White, VfxParticleShape.PIXEL_SPARK),
+        RangerSeason.ZEO to VfxVisualIdentityProfile("season_zeo", MorphinGold, RangerCrimson, CyberCyan, VfxParticleShape.HEX_SHARD),
+        RangerSeason.TURBO to VfxVisualIdentityProfile("season_turbo", RangerBlue, MorphinGold, Color.White, VfxParticleShape.MECHANICAL_SPARK),
+        RangerSeason.IN_SPACE to VfxVisualIdentityProfile("season_in_space", CyberCyan, ShadowViolet, Color.White, VfxParticleShape.STAR_CROSS),
+        RangerSeason.LOST_GALAXY to VfxVisualIdentityProfile("season_lost_galaxy", RangerBlue, DragonEmerald, MorphinGold, VfxParticleShape.FLAME_TONGUE),
+        RangerSeason.LIGHTSPEED_RESCUE to VfxVisualIdentityProfile("season_rescue", RangerCrimson, RangerYellow, Color.White, VfxParticleShape.PIXEL_SPARK),
+        RangerSeason.DINO_THUNDER to VfxVisualIdentityProfile("season_dino_thunder", DangerRed, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE),
+        RangerSeason.NINJA_STORM to VfxVisualIdentityProfile("season_ninja_storm", Color(0xFF10B981), Color(0xFF6EE7B7), Color.White, VfxParticleShape.CYCLONE_RIBBON),
+        RangerSeason.SPD to VfxVisualIdentityProfile("season_spd", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD),
+        RangerSeason.MYSTIC_FORCE to VfxVisualIdentityProfile("season_mystic", ShadowViolet, MorphinGold, Color.White, VfxParticleShape.STAR_CROSS),
+        RangerSeason.JUNGLE_FURY to VfxVisualIdentityProfile("season_jungle_fury", ShadowViolet, DragonEmerald, Color.White, VfxParticleShape.DUST_PUFF),
+        RangerSeason.OPERATION_OVERDRIVE to VfxVisualIdentityProfile("season_overdrive", RangerBlue, MorphinGold, Color.White, VfxParticleShape.MECHANICAL_SPARK),
+        RangerSeason.ALIEN to VfxVisualIdentityProfile("season_alien", CyberCyan, Color.White, MorphinGold, VfxParticleShape.HEX_SHARD),
+        RangerSeason.DAIRANGER to VfxVisualIdentityProfile("season_dairanger", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.STAR_CROSS),
+    )
+
+    // Special Character & Subgroup Overrides (Layer C / Layer D / Layer F)
+    private val specialCharacterProfiles: Map<String, VfxVisualIdentityProfile> = mapOf(
+        "auric_the_conqueror" to VfxVisualIdentityProfile("char_auric", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
+        "zeo_auric" to VfxVisualIdentityProfile("char_auric", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
+        "lunar_wolf_ranger" to VfxVisualIdentityProfile("char_lunar_wolf", ShadowViolet, CyberCyan, Color.White, VfxParticleShape.JAGGED_BOLT),
+        "quantum_ranger" to VfxVisualIdentityProfile("char_quantum", RangerCrimson, CyberCyan, Color.White, VfxParticleShape.MECHANICAL_SPARK),
+        "ninja_crimson" to VfxVisualIdentityProfile("char_thunder_crimson", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT),
+        "ninja_navy" to VfxVisualIdentityProfile("char_thunder_navy", RangerBlue, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT),
+        "ninja_green_samurai" to VfxVisualIdentityProfile("char_green_samurai", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.STAR_CROSS),
+        "mmpr_green" to VfxVisualIdentityProfile("char_mmpr_green", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE),
+        "mmpr_white" to VfxVisualIdentityProfile("char_mmpr_white", MorphinGold, Color.White, CyberCyan, VfxParticleShape.STAR_CROSS),
+        "spd_shadow" to VfxVisualIdentityProfile("char_spd_shadow", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD),
+    )
+
+    private fun shapeForEnergyMotif(motif: RangerEnergyMotif): VfxParticleShape = when (motif) {
+        RangerEnergyMotif.TYRANNO_FLAME -> VfxParticleShape.FLAME_TONGUE
+        RangerEnergyMotif.DRAGON_EMERALD -> VfxParticleShape.FLAME_TONGUE
+        RangerEnergyMotif.LIGHTNING_ARC -> VfxParticleShape.JAGGED_BOLT
+        RangerEnergyMotif.CYBER_GRID -> VfxParticleShape.HEX_SHARD
+        RangerEnergyMotif.CYCLONE_WIND -> VfxParticleShape.CYCLONE_RIBBON
+        RangerEnergyMotif.HYDRO_WAVE -> VfxParticleShape.HYDRO_DROP
+        RangerEnergyMotif.EARTH_QUAKE -> VfxParticleShape.ROCK_CHUNK
+        RangerEnergyMotif.ARCANE_RUNES -> VfxParticleShape.STAR_CROSS
+        RangerEnergyMotif.SOLAR_FLARE -> VfxParticleShape.STAR_CROSS
+        RangerEnergyMotif.STARLIGHT_STREAK -> VfxParticleShape.STAR_CROSS
+        RangerEnergyMotif.WOLF_SPIRIT -> VfxParticleShape.JAGGED_BOLT
+        RangerEnergyMotif.TURBO_EXHAUST -> VfxParticleShape.MECHANICAL_SPARK
+        RangerEnergyMotif.SONIC_PULSE -> VfxParticleShape.HEX_SHARD
+    }
+
+    private fun shapeForAuraId(auraId: String): VfxParticleShape? {
+        val lower = auraId.lowercase()
+        return when {
+            lower.contains("flame") || lower.contains("dragon") || lower.contains("blaze") || lower.contains("supernova") || lower.contains("solar") -> VfxParticleShape.FLAME_TONGUE
+            lower.contains("lightning") || lower.contains("thunder") || lower.contains("storm") || lower.contains("siren") || lower.contains("volt") -> VfxParticleShape.JAGGED_BOLT
+            lower.contains("prism") || lower.contains("grid") || lower.contains("cyber") || lower.contains("obsidian") || lower.contains("delta") -> VfxParticleShape.HEX_SHARD
+            lower.contains("wind") || lower.contains("cyclone") || lower.contains("ninja") -> VfxParticleShape.CYCLONE_RIBBON
+            lower.contains("mystic") || lower.contains("star") || lower.contains("cosmic") || lower.contains("astro") || lower.contains("eclipse") -> VfxParticleShape.STAR_CROSS
+            lower.contains("forge") || lower.contains("mecha") || lower.contains("turbo") || lower.contains("machine") -> VfxParticleShape.MECHANICAL_SPARK
+            lower.contains("shadow") || lower.contains("void") -> VfxParticleShape.SHADOW_WISP
+            else -> null
+        }
+    }
+
+    private fun shapeForWeaponStyle(style: Hd2dWeaponStyle): VfxParticleShape = when (style) {
+        Hd2dWeaponStyle.TURBO_THUNDER_CANNON,
+        Hd2dWeaponStyle.TURBO_HAND_BLASTERS,
+        Hd2dWeaponStyle.TURBO_STAR_CHARGERS,
+        Hd2dWeaponStyle.TURBO_LIGHTNING_SWORD,
+        Hd2dWeaponStyle.TURBO_WIND_FIRE,
+        Hd2dWeaponStyle.CENTURION_SYNERGIZER,
+        Hd2dWeaponStyle.DRIVE_DEFENDER,
+        Hd2dWeaponStyle.TITANIUM_LASER,
+        -> VfxParticleShape.MECHANICAL_SPARK
+        Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
+        Hd2dWeaponStyle.SWORD_OF_AURIC,
+        Hd2dWeaponStyle.DELTA_BLASTER,
+        Hd2dWeaponStyle.DELTA_SCANNER_BLASTER,
+        Hd2dWeaponStyle.DELTA_BATON,
+        Hd2dWeaponStyle.SHADOW_SABER,
+        Hd2dWeaponStyle.SONIC_FIN,
+        -> VfxParticleShape.HEX_SHARD
+        Hd2dWeaponStyle.NINJA_KATANA,
+        Hd2dWeaponStyle.TEMPLE_NINJA_SWORD,
+        Hd2dWeaponStyle.AQUITIAN_APE_KATANA,
+        Hd2dWeaponStyle.AQUITIAN_FROG_KUNAI,
+        Hd2dWeaponStyle.HAWK_BLASTER,
+        -> VfxParticleShape.CYCLONE_RIBBON
+        Hd2dWeaponStyle.THUNDER_STAFF,
+        Hd2dWeaponStyle.CRIMSON_BLASTER,
+        Hd2dWeaponStyle.WOLF_MORPHER_CLAW,
+        Hd2dWeaponStyle.POWER_LANCE,
+        Hd2dWeaponStyle.LUNAR_LANCE,
+        -> VfxParticleShape.JAGGED_BOLT
+        Hd2dWeaponStyle.MERMAID_HYDRO_STAFF,
+        Hd2dWeaponStyle.AQUITIAN_SABER,
+        Hd2dWeaponStyle.AQUITIAN_LASER,
+        -> VfxParticleShape.HYDRO_DROP
+        Hd2dWeaponStyle.LION_HAMMER,
+        Hd2dWeaponStyle.AQUITIAN_BEAR_GAUNTLET,
+        Hd2dWeaponStyle.BRACHIO_STAFF,
+        -> VfxParticleShape.ROCK_CHUNK
+        Hd2dWeaponStyle.MAGI_STAFF,
+        Hd2dWeaponStyle.MAGI_AXE,
+        Hd2dWeaponStyle.SOLARIS_LASER,
+        Hd2dWeaponStyle.SAMURAI_SABER,
+        Hd2dWeaponStyle.SPIRAL_SABER,
+        Hd2dWeaponStyle.ASTRO_AXE,
+        Hd2dWeaponStyle.SATELLITE_STUNNER,
+        Hd2dWeaponStyle.SILVERIZER,
+        Hd2dWeaponStyle.SABA_SABER,
+        Hd2dWeaponStyle.HERMES_SHIELD,
+        Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
+        Hd2dWeaponStyle.STAR_SLINGER,
+        -> VfxParticleShape.STAR_CROSS
+        Hd2dWeaponStyle.POWER_SWORD,
+        Hd2dWeaponStyle.DRAGON_DAGGER,
+        Hd2dWeaponStyle.PTERA_GRIPS,
+        Hd2dWeaponStyle.POWER_BOW,
+        Hd2dWeaponStyle.QUASAR_SABER,
+        Hd2dWeaponStyle.PHOENIX_QUASAR_SABER,
+        Hd2dWeaponStyle.TYRANNO_STAFF,
+        Hd2dWeaponStyle.DRAGO_SWORD,
+        -> VfxParticleShape.FLAME_TONGUE
+    }
+
+    /**
+     * Resolves Layer E weapon identity from an equipped alternate weapon ID (Machine Moon Base,
+     * Grid Dungeon Challenge, Special Ops Black-Ops, or Terra Venture Mastered).
+     * Safely validates existence and Ranger ownership when [characterKey] is supplied.
+     */
+    fun resolveAlternateWeaponProfile(
+        equippedAlternateWeaponId: String?,
+        characterKey: String? = null,
+    ): VfxVisualIdentityProfile? {
+        val cleanId = equippedAlternateWeaponId?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val unifiedDef = MachineWeaponCatalog.weaponById(cleanId) ?: return null
+        val cleanChar = characterKey?.trim()?.takeIf { it.isNotBlank() }
+        if (cleanChar != null && !unifiedDef.rangerId.equals(cleanChar, ignoreCase = true)) {
+            return null
+        }
+
+        GridDungeonChallengeCatalog.challengeWeaponById(cleanId)?.let { challenge ->
+            val shape = when (challenge.auraStyle) {
+                ChallengeWeaponAuraStyle.SOLAR_PLASMA -> VfxParticleShape.FLAME_TONGUE
+                ChallengeWeaponAuraStyle.ZEO_CONDUIT -> VfxParticleShape.HEX_SHARD
+                ChallengeWeaponAuraStyle.ECLIPSE_VOID -> VfxParticleShape.SHADOW_WISP
+            }
+            return VfxVisualIdentityProfile(
+                profileId = "alt_challenge_${challenge.auraStyle.name.lowercase()}",
+                primaryColor = challenge.auraStyle.primaryColor,
+                secondaryColor = challenge.auraStyle.secondaryColor,
+                glowColor = Color.White,
+                particleShape = shape,
+                customScaleMultiplier = 1.08f,
+            )
+        }
+
+        SpecialOpsWeaponCatalog.weaponById(cleanId)?.let { specOps ->
+            val shape = when (specOps.tacticalProfile) {
+                SpecOpsTacticalProfile.STEALTH_DAGGER_CLAW -> VfxParticleShape.SHADOW_WISP
+                SpecOpsTacticalProfile.TACTICAL_CARBINE_RIFLE -> VfxParticleShape.MECHANICAL_SPARK
+                SpecOpsTacticalProfile.HEAVY_TACTICAL_SWORD,
+                SpecOpsTacticalProfile.TACTICAL_SABER_LONG,
+                SpecOpsTacticalProfile.REINFORCED_POLEARM,
+                -> VfxParticleShape.HEX_SHARD
+            }
+            return VfxVisualIdentityProfile(
+                profileId = "alt_specops_${specOps.tacticalProfile.name.lowercase()}",
+                primaryColor = specOps.accentColor,
+                secondaryColor = specOps.secondaryAccentColor,
+                glowColor = CyberCyan,
+                particleShape = shape,
+                customScaleMultiplier = if (specOps.isSoloArenaExclusive) 1.08f else 1.04f,
+            )
+        }
+
+        MasteredWeaponCatalog.metaByWeaponId(cleanId)?.let { meta ->
+            val shape = when (meta.masterId) {
+                MasterId.MASTER_KAKU -> VfxParticleShape.FLAME_TONGUE
+                MasterId.ZORDON -> VfxParticleShape.STAR_CROSS
+                MasterId.GOSEI -> VfxParticleShape.HEX_SHARD
+                MasterId.PRINCESS_SHAYLA -> VfxParticleShape.CYCLONE_RIBBON
+                MasterId.CAPTAIN_MITCHELL -> VfxParticleShape.MECHANICAL_SPARK
+                MasterId.DIMITRIA -> VfxParticleShape.STAR_CROSS
+            }
+            return VfxVisualIdentityProfile(
+                profileId = "alt_mastered_${meta.masterId.name.lowercase()}_t${meta.tierIndex}",
+                primaryColor = meta.weapon.primaryColor,
+                secondaryColor = meta.weapon.accentColor,
+                glowColor = Color.White,
+                particleShape = shape,
+                customScaleMultiplier = if (meta.tierIndex >= 3) 1.08f else 1.04f,
+            )
+        }
+
+        return VfxVisualIdentityProfile(
+            profileId = "alt_machine_${unifiedDef.id}",
+            primaryColor = unifiedDef.primaryColor,
+            secondaryColor = unifiedDef.accentColor,
+            glowColor = CyberCyan,
+            particleShape = VfxParticleShape.MECHANICAL_SPARK,
+            customScaleMultiplier = 1.05f,
+        )
+    }
+
+    // Enemy Faction Motifs (Phase 3E — Layer B Enemy Combat Identity)
+    private val enemyFactionProfiles: Map<com.example.model.EnemyFaction, VfxVisualIdentityProfile> = mapOf(
+        com.example.model.EnemyFaction.RITAS_ARMADA to VfxVisualIdentityProfile(
+            profileId = "faction_ritas_armada",
+            primaryColor = RangerCrimson,
+            secondaryColor = ShadowViolet,
+            glowColor = Color(0xFFFCA5A5),
+            particleShape = VfxParticleShape.SHADOW_WISP,
+            customScaleMultiplier = 1.0f,
+        ),
+        com.example.model.EnemyFaction.ZEDDS_EMPIRE to VfxVisualIdentityProfile(
+            profileId = "faction_zedds_empire",
+            primaryColor = MorphinGold,
+            secondaryColor = RangerCrimson,
+            glowColor = Color.White,
+            particleShape = VfxParticleShape.JAGGED_BOLT,
+            customScaleMultiplier = 1.04f,
+        ),
+        com.example.model.EnemyFaction.MESOGOG_LAB to VfxVisualIdentityProfile(
+            profileId = "faction_mesogog_lab",
+            primaryColor = Color(0xFF7209B7),
+            secondaryColor = DragonEmerald,
+            glowColor = Color(0xFF4ADE80),
+            particleShape = VfxParticleShape.ACID_SPLAT,
+            customScaleMultiplier = 1.02f,
+        ),
+        com.example.model.EnemyFaction.TROOBIAN_ARMADA to VfxVisualIdentityProfile(
+            profileId = "faction_troobian_armada",
+            primaryColor = RangerBlue,
+            secondaryColor = CyberCyan,
+            glowColor = Color.White,
+            particleShape = VfxParticleShape.HEX_SHARD,
+            customScaleMultiplier = 1.02f,
+        ),
+        com.example.model.EnemyFaction.DRAKKON_REGIME to VfxVisualIdentityProfile(
+            profileId = "faction_drakkon_regime",
+            primaryColor = DragonEmerald,
+            secondaryColor = ShadowViolet,
+            glowColor = MorphinGold,
+            particleShape = VfxParticleShape.JAGGED_BOLT,
+            customScaleMultiplier = 1.06f,
+        ),
+        com.example.model.EnemyFaction.MACHINE_EMPIRE to VfxVisualIdentityProfile(
+            profileId = "faction_machine_empire",
+            primaryColor = MorphinGold,
+            secondaryColor = CyberCyan,
+            glowColor = Color.White,
+            particleShape = VfxParticleShape.MECHANICAL_SPARK,
+            customScaleMultiplier = 1.03f,
+        ),
+        com.example.model.EnemyFaction.GRID_ANOMALIES to VfxVisualIdentityProfile(
+            profileId = "faction_grid_anomalies",
+            primaryColor = ShadowViolet,
+            secondaryColor = Color(0xFFEC4899),
+            glowColor = CyberCyan,
+            particleShape = VfxParticleShape.SHADOW_WISP,
+            customScaleMultiplier = 1.05f,
+        ),
+    )
+
+    // Individual Zord & Megazord Profiles (Phase 3E — Layer C/D Mecha Visual Identity)
+    private val zordProfiles: Map<String, VfxVisualIdentityProfile> = mapOf(
+        "zord_dragonzord" to VfxVisualIdentityProfile("zord_dragonzord", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.12f),
+        "zord_white_falcon" to VfxVisualIdentityProfile("zord_white_falcon", Color(0xFFF8FAFC), MorphinGold, CyberCyan, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.08f),
+        "zord_crimson_beetle" to VfxVisualIdentityProfile("zord_crimson_beetle", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.08f),
+        "zord_navy_beetle" to VfxVisualIdentityProfile("zord_navy_beetle", RangerBlue, CyberCyan, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.08f),
+        "zord_red_dragon_thunder" to VfxVisualIdentityProfile("zord_red_dragon_thunder", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.10f),
+        "zord_samurai_star" to VfxVisualIdentityProfile("zord_samurai_star", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.08f),
+        "zord_tor_shuttle" to VfxVisualIdentityProfile("zord_tor_shuttle", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.ROCK_CHUNK, customScaleMultiplier = 1.14f),
+        "zord_max_solarzord" to VfxVisualIdentityProfile("zord_max_solarzord", MorphinGold, CyberCyan, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.10f),
+        "zord_robo_racer" to VfxVisualIdentityProfile("zord_robo_racer", RangerBlue, CyberCyan, Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.08f),
+        "zord_condor_galactazord" to VfxVisualIdentityProfile("zord_condor_galactazord", Color(0xFF10B981), MorphinGold, Color.White, VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.08f),
+        // Megazords & Combined Fusions
+        "zord_dino_megazord" to VfxVisualIdentityProfile("megazord_dino", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
+        "zord_dragonzord_battle_mode" to VfxVisualIdentityProfile("megazord_dragonzord_battle", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.24f),
+        "zord_white_tiger_megazord" to VfxVisualIdentityProfile("megazord_white_tiger", Color(0xFFF8FAFC), MorphinGold, CyberCyan, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
+        "zord_shogun_megazord" to VfxVisualIdentityProfile("megazord_shogun", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.26f),
+        "zord_astro_megazord" to VfxVisualIdentityProfile("megazord_astro", RangerBlue, CyberCyan, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
+        "zord_thundersaurus" to VfxVisualIdentityProfile("megazord_thundersaurus", DangerRed, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.25f),
+        "zord_delta_squad" to VfxVisualIdentityProfile("megazord_delta_squad", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
+        "zord_solaris_titan" to VfxVisualIdentityProfile("megazord_solaris_titan", MorphinGold, ShadowViolet, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.26f),
+        "zord_super_zeo_megazord" to VfxVisualIdentityProfile("megazord_super_zeo", MorphinGold, RangerCrimson, CyberCyan, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.26f),
+        "zord_turbo_megazord" to VfxVisualIdentityProfile("megazord_turbo", RangerBlue, RangerCrimson, Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.22f),
+        "zord_stratoforce_megazord" to VfxVisualIdentityProfile("megazord_stratoforce", RangerBlue, MorphinGold, Color.White, VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.24f),
+        "zord_auric_giant" to VfxVisualIdentityProfile("megazord_auric_giant", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.26f),
+        "zord_ninjor_battle_mode" to VfxVisualIdentityProfile("megazord_ninjor", RangerBlue, MorphinGold, Color.White, VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.20f),
+        "combo_mega_dragonzord" to VfxVisualIdentityProfile("fusion_mega_dragonzord", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.32f),
+        "combo_shogun_megafalconzord" to VfxVisualIdentityProfile("fusion_shogun_megafalcon", Color(0xFFF8FAFC), RangerCrimson, MorphinGold, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.32f),
+        "combo_ninja_thunder_megazord" to VfxVisualIdentityProfile("fusion_ninja_thunder", Color(0xFF991B1B), Color(0xFF1D4ED8), MorphinGold, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.30f),
+        "combo_super_zeo_megazord" to VfxVisualIdentityProfile("fusion_super_zeo", MorphinGold, CyberCyan, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.32f),
+    )
+
+    private fun resolveZordProfile(zordKey: String?, isMegazord: Boolean): VfxVisualIdentityProfile? {
+        val cleanKey = zordKey?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+        zordProfiles[cleanKey]?.let { return it }
+        val catalogZord = com.example.model.GameCatalog.getZord(cleanKey)
+        if (catalogZord != null) {
+            val resolvedIsMegazord = isMegazord ||
+                catalogZord.id.contains("megazord") ||
+                catalogZord.id.startsWith("combo_") ||
+                catalogZord.name.contains("megazord", ignoreCase = true)
+            return VfxVisualIdentityProfile(
+                profileId = "${if (resolvedIsMegazord) "megazord" else "zord"}_${catalogZord.id}",
+                primaryColor = catalogZord.color,
+                secondaryColor = catalogZord.accentColor,
+                glowColor = Color.White,
+                particleShape = if (resolvedIsMegazord) VfxParticleShape.STAR_CROSS else VfxParticleShape.MECHANICAL_SPARK,
+                customScaleMultiplier = if (resolvedIsMegazord) 1.22f else 1.08f,
+            )
+        }
+        return when {
+            isMegazord || cleanKey.contains("megazord") || cleanKey.startsWith("combo_") -> VfxVisualIdentityProfile(
+                profileId = "megazord_generic",
+                primaryColor = MorphinGold,
+                secondaryColor = RangerCrimson,
+                glowColor = Color.White,
+                particleShape = VfxParticleShape.STAR_CROSS,
+                customScaleMultiplier = 1.22f,
+            )
+            cleanKey.startsWith("zord_") -> VfxVisualIdentityProfile(
+                profileId = "zord_generic",
+                primaryColor = CyberCyan,
+                secondaryColor = MorphinGold,
+                glowColor = Color.White,
+                particleShape = VfxParticleShape.MECHANICAL_SPARK,
+                customScaleMultiplier = 1.06f,
+            )
+            else -> null
+        }
+    }
+
+    private fun scaleMultiplierForEnemyTier(tier: com.example.model.EnemyVisualTier?): Float = when (tier) {
+        com.example.model.EnemyVisualTier.BOSS -> 1.18f
+        com.example.model.EnemyVisualTier.MAJOR_ELITE -> 1.09f
+        com.example.model.EnemyVisualTier.LESSER_ELITE -> 1.04f
+        com.example.model.EnemyVisualTier.STANDARD, null -> 1.0f
+    }
+
+    /**
+     * Resolves the visual identity configuration for a combat effect by composing:
+     * Ability Override -> Layer E Alternate Weapon Profile -> Special Character -> Zord/Megazord or Enemy Faction -> Season/Era -> Global Default.
+     */
+    fun resolve(
+        season: RangerSeason? = null,
+        characterKey: String? = null,
+        weaponStyle: Hd2dWeaponStyle? = null,
+        energyMotif: RangerEnergyMotif? = null,
+        element: VfxElementType = VfxElementType.NONE,
+        abilityOverride: VfxVisualIdentityProfile? = null,
+        equippedAlternateWeaponId: String? = null,
+        isZord: Boolean = false,
+        isMegazord: Boolean = false,
+        zordOrMegazordId: String? = null,
+        enemyFaction: com.example.model.EnemyFaction? = null,
+        enemyTier: com.example.model.EnemyVisualTier? = null,
+    ): ResolvedVfxVisualIdentity {
+        val base = season?.let { seasonProfiles[it] } ?: globalDefault
+        val charProfile = characterKey?.lowercase()?.let { specialCharacterProfiles[it] }
+        val altWeaponProfile = resolveAlternateWeaponProfile(equippedAlternateWeaponId, characterKey)
+        val mechaProfile = if (isZord || isMegazord) {
+            resolveZordProfile(zordOrMegazordId ?: characterKey, isMegazord)
+        } else {
+            null
+        }
+        val factionProfile = if (!isZord && !isMegazord) {
+            enemyFaction?.let { enemyFactionProfiles[it] }
+        } else {
+            null
+        }
+
+        val elemPrimary = if (element != VfxElementType.NONE) element.coreColor else null
+        val elemSecondary = if (element != VfxElementType.NONE) element.rimColor else null
+        val motifShape = energyMotif?.let { shapeForEnergyMotif(it) }
+        val weaponShape = weaponStyle?.let { shapeForWeaponStyle(it) }
+
+        val primary = abilityOverride?.primaryColor
+            ?: altWeaponProfile?.primaryColor
+            ?: charProfile?.primaryColor
+            ?: mechaProfile?.primaryColor
+            ?: factionProfile?.primaryColor
+            ?: elemPrimary
+            ?: base.primaryColor
+        val secondary = abilityOverride?.secondaryColor
+            ?: altWeaponProfile?.secondaryColor
+            ?: charProfile?.secondaryColor
+            ?: mechaProfile?.secondaryColor
+            ?: factionProfile?.secondaryColor
+            ?: elemSecondary
+            ?: base.secondaryColor
+        val glow = abilityOverride?.glowColor
+            ?: altWeaponProfile?.glowColor
+            ?: charProfile?.glowColor
+            ?: mechaProfile?.glowColor
+            ?: factionProfile?.glowColor
+            ?: base.glowColor
+        val baseShape = when {
+            base.particleShape != VfxParticleShape.PIXEL_SPARK -> base.particleShape
+            motifShape != null -> motifShape
+            weaponShape != null -> weaponShape
+            else -> base.particleShape
+        }
+        val shape = abilityOverride?.particleShape
+            ?: altWeaponProfile?.particleShape
+            ?: charProfile?.particleShape
+            ?: mechaProfile?.particleShape
+            ?: factionProfile?.particleShape
+            ?: baseShape
+        val tierScale = if (factionProfile != null || enemyTier != null) scaleMultiplierForEnemyTier(enemyTier) else 1.0f
+        val scale = abilityOverride?.customScaleMultiplier
+            ?: charProfile?.customScaleMultiplier
+            ?: mechaProfile?.customScaleMultiplier
+            ?: altWeaponProfile?.customScaleMultiplier
+            ?: ((factionProfile?.customScaleMultiplier ?: base.customScaleMultiplier) * tierScale)
+        val bloom = abilityOverride?.enableLocalizedBloom ?: base.enableLocalizedBloom
+
+        val motifStyleName = when {
+            abilityOverride != null -> "ability_override"
+            altWeaponProfile != null -> altWeaponProfile.profileId
+            charProfile != null -> "special_character_${charProfile.profileId}"
+            mechaProfile != null -> mechaProfile.profileId
+            factionProfile != null -> {
+                val tierTag = enemyTier?.name?.lowercase()?.takeIf { it != "standard" }
+                if (tierTag != null) "${factionProfile.profileId}_$tierTag" else factionProfile.profileId
+            }
+            season != null -> "season_${season.name.lowercase()}"
+            energyMotif != null -> "motif_${energyMotif.name.lowercase()}"
+            weaponStyle != null -> "weapon_${weaponStyle.name.lowercase()}"
+            else -> "global_default"
+        }
+
+        return ResolvedVfxVisualIdentity(
+            primaryColor = primary,
+            secondaryColor = secondary,
+            glowColor = glow,
+            particleShape = shape,
+            scaleMultiplier = scale,
+            enableBloom = bloom,
+            motifStyle = motifStyleName
+        )
+    }
+
+    /**
+     * Convenience resolver directly from runtime [com.example.combat.vfx.VfxIdentityContext].
+     */
+    fun resolve(
+        identity: com.example.combat.vfx.VfxIdentityContext,
+        abilityOverride: VfxVisualIdentityProfile? = null,
+    ): ResolvedVfxVisualIdentity = resolve(
+        season = identity.season,
+        characterKey = identity.unitId,
+        weaponStyle = identity.weaponStyle,
+        energyMotif = identity.energyMotif,
+        element = identity.element,
+        abilityOverride = abilityOverride,
+        equippedAlternateWeaponId = if (identity.isZord || identity.isMegazord) null else identity.equippedAlternateWeaponId,
+        isZord = identity.isZord,
+        isMegazord = identity.isMegazord,
+        zordOrMegazordId = identity.zordOrMegazordId,
+        enemyFaction = identity.enemyFaction,
+        enemyTier = identity.enemyTier,
+    )
+
+    /**
+     * Resolves persistent aura visual identity for Rangers, Zords, and Megazords by layering
+     * canonical entity identity (season, character/mecha key, energy motif, scale) with
+     * the equipped aura cosmetic's explicit palette and motif overrides.
+     */
+    fun resolveForPersistentAura(
+        identity: com.example.combat.vfx.VfxIdentityContext,
+        auraId: String,
+        cosmeticPrimary: Color? = null,
+        cosmeticSecondary: Color? = null,
+    ): ResolvedVfxVisualIdentity {
+        val baseResolved = resolve(identity)
+        val auraSpecificShape = shapeForAuraId(auraId)
+        val hasEntitySpecificShape = baseResolved.particleShape != VfxParticleShape.PIXEL_SPARK
+        val resolvedShape = when {
+            hasEntitySpecificShape -> baseResolved.particleShape
+            auraSpecificShape != null -> auraSpecificShape
+            identity.isZord || identity.isMegazord -> VfxParticleShape.MECHANICAL_SPARK
+            else -> baseResolved.particleShape
+        }
+        val finalPrimary = cosmeticPrimary ?: identity.primaryColor
+        val finalSecondary = cosmeticSecondary ?: identity.secondaryColor
+        val entityPrefix = when {
+            identity.isMegazord -> "megazord"
+            identity.isZord -> "zord"
+            else -> "ranger"
+        }
+        val cleanAuraKey = auraId.trim().lowercase().ifBlank { "default" }
+        val composedMotif = "${entityPrefix}_${baseResolved.motifStyle}_aura_${cleanAuraKey}"
+
+        return baseResolved.copy(
+            primaryColor = finalPrimary,
+            secondaryColor = finalSecondary,
+            particleShape = resolvedShape,
+            motifStyle = composedMotif,
+        )
+    }
+}
+

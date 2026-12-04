@@ -109,6 +109,8 @@ object Hd2dSignatureWeaponRegistry {
         "ranger_titanium" to Hd2dWeaponStyle.TITANIUM_LASER,
         // Earth Prime Campaign Act I — Dairanger Red
         "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
+        // Operation Overdrive
+        "overdrive_blue" to Hd2dWeaponStyle.DRIVE_DEFENDER,
     )
 
     fun hasExplicitSprite(rangerId: String): Boolean = rangerToStyle.containsKey(rangerId)
@@ -1170,6 +1172,19 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(3, 15, 3, 3, outline)
             p(4, 15, 2, 2, cobalt)
             p(2, 17, 2, 2, crimson)
+        }
+
+        Hd2dWeaponStyle.DRIVE_DEFENDER -> {
+            // Operation Overdrive Drive Defender: royal blue and white hydro-blaster body with silver barrel and gold/red energy gauge
+            p(3, 11, 10, 5, outline)
+            p(4, 12, 8, 3, cobalt)
+            p(9, 6, 7, 7, outline)
+            p(10, 7, 5, 5, steelMid)
+            p(11, 4, 5, 4, outline)
+            p(12, 5, 3, 2, goldBright)
+            p(15, 8, 2, 2, cyan)
+            p(3, 13, 3, 4, outline)
+            p(4, 14, 2, 2, ivory)
         }
 
         Hd2dWeaponStyle.TITANIUM_LASER -> {

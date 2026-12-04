@@ -67,6 +67,7 @@ enum class Hd2dHelmetStyle {
     LOST_GALAXY_GREEN,
     LOST_GALAXY_PHOENIX,
     TITANIUM_VISOR,
+    OVERDRIVE_BLUE_HELMET,
 }
 
 enum class Hd2dChestStyle {
@@ -149,6 +150,7 @@ enum class Hd2dWeaponStyle {
     QUASAR_SABER,
     PHOENIX_QUASAR_SABER,
     TITANIUM_LASER,
+    DRIVE_DEFENDER,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -1098,6 +1100,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.SOLARIS_PLATE,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.TITANIUM_LASER,
+                )
+                RangerSeason.OPERATION_OVERDRIVE -> Quad(
+                    Hd2dHelmetStyle.OVERDRIVE_BLUE_HELMET,
+                    Hd2dChestStyle.SOLARIS_PLATE,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.DRIVE_DEFENDER,
                 )
             }
 

@@ -586,6 +586,7 @@ private fun RangerSagaShell(
                                             onSetActiveCombinedZord = viewModel::setActiveCombinedZord,
                                             onSetZordForm = viewModel::setZordForm,
                                             onUpdateMultiZordLoadout = viewModel::updateMultiZordLoadout,
+                                            onEquipZordAura = viewModel::equipZordAura,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
                                             isPurchasingCredExchange = isPurchasingCredExchange,

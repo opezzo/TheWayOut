@@ -53,6 +53,8 @@ import com.example.combat.vfx.UltimateCinematicStage
 import com.example.combat.vfx.VfxPaletteTokens
 import com.example.combat.vfx.VfxSpriteSheetRef
 import com.example.combat.vfx.VfxSpriteSheetStore
+import com.example.combat.vfx.pixel.PixelUltimateCinematicBackdropRenderer
+import com.example.combat.vfx.pixel.PixelVfxBuffer
 import com.example.model.UltimateCinematicStyle
 import com.example.ui.hd2d.Hd2dRangerSpritePreview
 import com.example.ui.hd2d.RangerAnimCategory
@@ -90,6 +92,7 @@ fun UltimateCinematicOverlay(
         val resName = registeredUltSpec?.spriteSheet?.drawableResName
         if (!resName.isNullOrBlank()) VfxSpriteSheetStore.resolve(context, resName) else null
     }
+    val backdropBuffer = remember(cinematic.id) { PixelVfxBuffer(160, 90) }
     val totalDurationMs = registeredUltSpec?.timing?.totalDurationMs?.toInt() ?: 1600
 
     LaunchedEffect(cinematic.id) {
@@ -143,6 +146,7 @@ fun UltimateCinematicOverlay(
                 stage = activeStage,
                 sheetBitmap = ultSheetBitmap,
                 sheetRef = registeredUltSpec?.spriteSheet,
+                pixelBuffer = backdropBuffer,
             )
         }
 
@@ -310,6 +314,7 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
     stage: UltimateCinematicStage,
     sheetBitmap: ImageBitmap?,
     sheetRef: VfxSpriteSheetRef?,
+    pixelBuffer: PixelVfxBuffer? = null,
 ) {
     val cx = size.width * 0.5f
     val cy = size.height * 0.48f
@@ -338,35 +343,78 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
         center = Offset(cx, cy),
     )
 
-    // 2. Pixel-snapped stepped radial speed rays with dark ink backing
-    val rayCount = when (style) {
-        UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE, UltimateCinematicStyle.SOLAR_BEAM_ASCENSION -> 20
-        UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION, UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL -> 14
-        else -> 16
+    // 2. PixelVfxEngine stepped radial rays & style-specific crisp clusters (with Canvas fallback)
+    var renderedViaPixelBuffer = false
+    if (pixelBuffer != null) {
+        try {
+            val targetBufW = (size.width / 3f).roundToInt().coerceIn(96, 320)
+            val targetBufH = (size.height / 3f).roundToInt().coerceIn(64, 320)
+            if (pixelBuffer.width != targetBufW || pixelBuffer.height != targetBufH) {
+                pixelBuffer.resize(targetBufW, targetBufH)
+            }
+            val primArgb = android.graphics.Color.argb(
+                (primary.alpha * 255).toInt(),
+                (primary.red * 255).toInt(),
+                (primary.green * 255).toInt(),
+                (primary.blue * 255).toInt(),
+            )
+            val accArgb = android.graphics.Color.argb(
+                (accent.alpha * 255).toInt(),
+                (accent.red * 255).toInt(),
+                (accent.green * 255).toInt(),
+                (accent.blue * 255).toInt(),
+            )
+            PixelUltimateCinematicBackdropRenderer.renderBackdrop(
+                buffer = pixelBuffer,
+                style = style,
+                primaryColor = primArgb,
+                accentColor = accArgb,
+                progress = progress,
+                stage = stage,
+            )
+            val img = pixelBuffer.updateBitmap()
+            drawImage(
+                image = img,
+                dstOffset = IntOffset.Zero,
+                dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), size.height.roundToInt().coerceAtLeast(1)),
+                filterQuality = FilterQuality.None,
+            )
+            renderedViaPixelBuffer = true
+        } catch (_: Exception) {
+            renderedViaPixelBuffer = false
+        }
     }
-    for (i in 0 until rayCount) {
-        val angle = (i.toFloat() / rayCount) * 2f * PI.toFloat() + progress * 1.15f
-        val innerR = maxR * (0.24f + 0.06f * sin(progress * 8f + i))
-        val outerR = maxR * (0.72f + 0.28f * ((progress * 2f + i * 0.11f) % 1f))
-        val sx = floor((cx + cos(angle) * innerR) / px) * px
-        val sy = floor((cy + sin(angle) * innerR) / px) * px
-        val ex = floor((cx + cos(angle) * outerR) / px) * px
-        val ey = floor((cy + sin(angle) * outerR) / px) * px
-        val col = if (i % 2 == 0) primary.copy(alpha = 0.42f) else MorphinGold.copy(alpha = 0.34f)
-        drawLine(
-            color = VfxPaletteTokens.InkOutline.copy(alpha = 0.55f),
-            start = Offset(sx, sy),
-            end = Offset(ex, ey),
-            strokeWidth = px * (if (i % 3 == 0) 2.4f else 1.5f),
-            cap = StrokeCap.Square,
-        )
-        drawLine(
-            color = col,
-            start = Offset(sx, sy),
-            end = Offset(ex, ey),
-            strokeWidth = px * (if (i % 3 == 0) 1.4f else 0.85f),
-            cap = StrokeCap.Square,
-        )
+
+    if (!renderedViaPixelBuffer) {
+        val rayCount = when (style) {
+            UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE, UltimateCinematicStyle.SOLAR_BEAM_ASCENSION -> 20
+            UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION, UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL -> 14
+            else -> 16
+        }
+        for (i in 0 until rayCount) {
+            val angle = (i.toFloat() / rayCount) * 2f * PI.toFloat() + progress * 1.15f
+            val innerR = maxR * (0.24f + 0.06f * sin(progress * 8f + i))
+            val outerR = maxR * (0.72f + 0.28f * ((progress * 2f + i * 0.11f) % 1f))
+            val sx = floor((cx + cos(angle) * innerR) / px) * px
+            val sy = floor((cy + sin(angle) * innerR) / px) * px
+            val ex = floor((cx + cos(angle) * outerR) / px) * px
+            val ey = floor((cy + sin(angle) * outerR) / px) * px
+            val col = if (i % 2 == 0) primary.copy(alpha = 0.42f) else MorphinGold.copy(alpha = 0.34f)
+            drawLine(
+                color = VfxPaletteTokens.InkOutline.copy(alpha = 0.55f),
+                start = Offset(sx, sy),
+                end = Offset(ex, ey),
+                strokeWidth = px * (if (i % 3 == 0) 2.4f else 1.5f),
+                cap = StrokeCap.Square,
+            )
+            drawLine(
+                color = col,
+                start = Offset(sx, sy),
+                end = Offset(ex, ey),
+                strokeWidth = px * (if (i % 3 == 0) 1.4f else 0.85f),
+                cap = StrokeCap.Square,
+            )
+        }
     }
 
     // 3. Bundled HD Pixel-Art Ultimate Sprite Sheet (nearest-neighbor crispness, dynamically fit)
@@ -400,43 +448,44 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
         )
     }
 
-    // 4. Style-Distinct Pixel-Snapped Stepped Foreground Accent Clusters (respecting top/bottom HUD banners)
-    val safeBandTop = size.height * 0.22f
-    val safeBandBottom = size.height * 0.76f
-    when (style) {
-        UltimateCinematicStyle.CYBER_JUDGMENT_LOCK, UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE -> {
-            val beamH = (safeSpan * (0.045f + 0.085f * progress)).coerceAtMost(safeSpan * 0.14f)
-            val snapY = floor((cy - beamH * 0.5f) / px) * px
-            drawRect(VfxPaletteTokens.InkOutline.copy(alpha = 0.72f), Offset(0f, snapY - px), Size(size.width, beamH + px * 2f))
-            drawRect(primary.copy(alpha = 0.55f), Offset(0f, snapY), Size(size.width, beamH))
-            drawRect(Color.White.copy(alpha = 0.78f), Offset(0f, floor((cy - px) / px) * px), Size(size.width, px * 2f))
-        }
+    // 4. Fallback Style-Distinct Foreground Accent Clusters when PixelVfxBuffer was unavailable
+    if (!renderedViaPixelBuffer) {
+        val safeBandTop = size.height * 0.22f
+        val safeBandBottom = size.height * 0.76f
+        when (style) {
+            UltimateCinematicStyle.CYBER_JUDGMENT_LOCK, UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE -> {
+                val beamH = (safeSpan * (0.045f + 0.085f * progress)).coerceAtMost(safeSpan * 0.14f)
+                val snapY = floor((cy - beamH * 0.5f) / px) * px
+                drawRect(VfxPaletteTokens.InkOutline.copy(alpha = 0.72f), Offset(0f, snapY - px), Size(size.width, beamH + px * 2f))
+                drawRect(primary.copy(alpha = 0.55f), Offset(0f, snapY), Size(size.width, beamH))
+                drawRect(Color.White.copy(alpha = 0.78f), Offset(0f, floor((cy - px) / px) * px), Size(size.width, px * 2f))
+            }
 
-        UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION, UltimateCinematicStyle.TEMPEST_CYCLONE_CLEAVE -> {
-            for (s in 0 until 5) {
-                val t = ((progress * 2.0f) - s * 0.14f).coerceIn(0f, 1f)
-                if (t in 0.05f..0.95f) {
-                    val yStart = (safeBandTop + (safeBandBottom - safeBandTop) * ((s * 0.23f) % 1f))
-                    val yEnd = safeBandBottom - (yStart - safeBandTop)
-                    val xStart = size.width * 0.12f
-                    val xEnd = xStart + (size.width * 0.76f) * t
-                    val alpha = (1f - t) * 0.88f
-                    drawLine(VfxPaletteTokens.InkOutline.copy(alpha = alpha * 0.8f), Offset(xStart, yStart), Offset(xEnd, yStart + (yEnd - yStart) * t), strokeWidth = px * 2.4f, cap = StrokeCap.Square)
-                    drawLine((if (s % 2 == 0) Color.White else primary).copy(alpha = alpha), Offset(xStart, yStart), Offset(xEnd, yStart + (yEnd - yStart) * t), strokeWidth = px * 1.1f, cap = StrokeCap.Square)
+            UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION, UltimateCinematicStyle.TEMPEST_CYCLONE_CLEAVE -> {
+                for (s in 0 until 5) {
+                    val t = ((progress * 2.0f) - s * 0.14f).coerceIn(0f, 1f)
+                    if (t in 0.05f..0.95f) {
+                        val yStart = (safeBandTop + (safeBandBottom - safeBandTop) * ((s * 0.23f) % 1f))
+                        val yEnd = safeBandBottom - (yStart - safeBandTop)
+                        val xStart = size.width * 0.12f
+                        val xEnd = xStart + (size.width * 0.76f) * t
+                        val alpha = (1f - t) * 0.88f
+                        drawLine(VfxPaletteTokens.InkOutline.copy(alpha = alpha * 0.8f), Offset(xStart, yStart), Offset(xEnd, yStart + (yEnd - yStart) * t), strokeWidth = px * 2.4f, cap = StrokeCap.Square)
+                        drawLine((if (s % 2 == 0) Color.White else primary).copy(alpha = alpha), Offset(xStart, yStart), Offset(xEnd, yStart + (yEnd - yStart) * t), strokeWidth = px * 1.1f, cap = StrokeCap.Square)
+                    }
                 }
             }
-        }
 
-        else -> {
-            // Crisp stepped pixel spark nodes orbiting the central focus frame
-            for (i in 0 until 12) {
-                val a = (i * 30.0 + progress * 165.0) * PI / 180.0
-                val dist = maxR * (0.44f + (i % 3) * 0.13f + progress * 0.14f)
-                val sx = floor((cx + cos(a).toFloat() * dist) / px) * px
-                val sy = floor((cy + sin(a).toFloat() * dist).coerceIn(safeBandTop, safeBandBottom) / px) * px
-                val col = if (i % 3 == 0) Color.White else if (i % 2 == 0) MorphinGold else primary
-                drawRect(VfxPaletteTokens.InkOutline.copy(alpha = 0.80f), Offset(sx - px * 0.4f, sy - px * 0.4f), Size(px * 2.1f, px * 2.1f))
-                drawRect(col.copy(alpha = 0.90f), Offset(sx, sy), Size(px * 1.25f, px * 1.25f))
+            else -> {
+                for (i in 0 until 12) {
+                    val a = (i * 30.0 + progress * 165.0) * PI / 180.0
+                    val dist = maxR * (0.44f + (i % 3) * 0.13f + progress * 0.14f)
+                    val sx = floor((cx + cos(a).toFloat() * dist) / px) * px
+                    val sy = floor((cy + sin(a).toFloat() * dist).coerceIn(safeBandTop, safeBandBottom) / px) * px
+                    val col = if (i % 3 == 0) Color.White else if (i % 2 == 0) MorphinGold else primary
+                    drawRect(VfxPaletteTokens.InkOutline.copy(alpha = 0.80f), Offset(sx - px * 0.4f, sy - px * 0.4f), Size(px * 2.1f, px * 2.1f))
+                    drawRect(col.copy(alpha = 0.90f), Offset(sx, sy), Size(px * 1.25f, px * 1.25f))
+                }
             }
         }
     }

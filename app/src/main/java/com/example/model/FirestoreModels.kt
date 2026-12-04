@@ -59,6 +59,7 @@ data class PlayerProfile(
     val equippedZordCosmeticId: String = "",
     val equippedAbilityVfxId: String = "",
     val equippedRangerVfx: Map<String, String> = emptyMap(),
+    val equippedZordAuras: Map<String, String> = emptyMap(),
     val friendUids: List<String> = emptyList(),
     val leaderboardOptIn: Boolean = true,
     val activeFormationSlot: Long = 0L,

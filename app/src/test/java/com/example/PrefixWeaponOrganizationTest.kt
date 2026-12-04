@@ -209,4 +209,28 @@ class PrefixWeaponOrganizationTest {
         composeRule.onAllNodesWithText("Black Saba", substring = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("Black-Ops Ninja Katana", substring = true).assertCountEquals(0)
     }
+
+    @Test
+    fun artBibleStandardRegistry_includesAllV25StandardsAndBlueOverdriveReferencePackage() {
+        assertEquals("v2.6", com.example.ui.hd2d.ArtBibleStandardRegistry.ART_BIBLE_VERSION)
+        assertEquals(2, com.example.ui.hd2d.ArtBibleStandardRegistry.supremeLaws.size)
+        assertEquals(
+            com.example.ui.hd2d.ArtBibleSupremeLaw.LAW_1_NO_INTERPRETATION,
+            com.example.ui.hd2d.ArtBibleStandardRegistry.supremeLaws[0],
+        )
+        assertEquals(
+            com.example.ui.hd2d.ArtBibleSupremeLaw.LAW_2_RANGER_SAGA_SPECIFICATION_SUPREMACY,
+            com.example.ui.hd2d.ArtBibleStandardRegistry.supremeLaws[1],
+        )
+        assertEquals(7, com.example.ui.hd2d.ArtBibleStandardRegistry.allStandards.size)
+
+        val overdrivePkg = com.example.ui.hd2d.ArtBibleStandardRegistry.referencePackageForRanger("overdrive_blue")
+        assertNotNull(overdrivePkg)
+        assertEquals("suit_overdrive_blue_battlizer", overdrivePkg!!.battlizerSuitFormId)
+        assertEquals(com.example.model.SeasonPassTrackId.COLOR_BLUE, overdrivePkg.seasonPassTrackId)
+        assertEquals(1, overdrivePkg.seasonPassVaultSlotIndex)
+        assertEquals("overdrive_blue_gyro_spire", overdrivePkg.dedicatedTowerKey)
+        assertEquals(4, overdrivePkg.uploadedReferencePaths.size)
+        assertEquals(3, overdrivePkg.candidatePrototypePaths.size)
+    }
 }

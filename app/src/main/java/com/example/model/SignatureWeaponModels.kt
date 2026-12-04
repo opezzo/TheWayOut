@@ -907,6 +907,21 @@ object SignatureWeaponCatalog {
             startEpBonus = 14,
             accentColor = Color(0xFF1D4ED8),
         ),
+        SignatureWeaponDef(
+            id = "wpn_overdrive_blue",
+            rangerId = "overdrive_blue",
+            name = "Drive Defender & Hovertek Sonic Rotor",
+            archetype = "Operation Overdrive Hydro-Blaster & Aerial Rotor",
+            passiveTitle = "Corona Aurora Resonance",
+            passiveDescription = "Channels high-velocity Hartford tactical energy and hovering aerial turbulence into devastating precision strikes.",
+            baseAtkBonus = 34,
+            baseHpBonus = 98,
+            baseDefBonus = 15,
+            baseSpdBonus = 11,
+            critRateBonusPercent = 14,
+            startEpBonus = 15,
+            accentColor = RangerBlue,
+        ),
     )
 
     val storyTemplateWeapons: List<SignatureWeaponDef> = emptyList()

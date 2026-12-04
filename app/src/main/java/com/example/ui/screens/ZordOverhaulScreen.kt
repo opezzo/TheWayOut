@@ -34,6 +34,15 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Divider
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.window.Dialog
+import com.example.model.ProfileCatalog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -141,6 +150,7 @@ fun ZordOverhaulScreen(
     onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
+    onEquipZordAura: (String, String) -> Unit = { _, _ -> },
 ) {
     val defaultZordId = data.profile.activeZordId.takeIf { GameCatalog.getZord(it) != null }
         ?: GameCatalog.zords.first().id
@@ -154,6 +164,7 @@ fun ZordOverhaulScreen(
     var activeModalSection by rememberSaveable { mutableStateOf<ZordOverhaulSection?>(null) }
     var showPartnershipDialog by rememberSaveable { mutableStateOf(false) }
     var showQuickJumpDialog by rememberSaveable { mutableStateOf(false) }
+    var showAuraSelectorDialog by rememberSaveable { mutableStateOf(false) }
     var animatingCombinationId by remember { mutableStateOf<String?>(null) }
 
     fun setSelectedZordId(newId: String) {
@@ -229,11 +240,17 @@ fun ZordOverhaulScreen(
     val selectedStarPrestige = remember(selectedDef.id, selectedOwned) {
         ZordStarAndPrestigeCatalog.evaluateBonuses(selectedDef.id, selectedOwned)
     }
-    val activeCosmeticLabel = remember(data.profile.equippedZordCosmeticId) {
-        when (data.profile.equippedZordCosmeticId) {
-            "zord_skin_obsidian_gold" -> "Obsidian-Gold Coating"
-            "zord_skin_prism_overdrive" -> "Prismatic Overdrive Trim"
-            else -> "Factory Morphin Alloy"
+    val activeAuraId = remember(selectedDef.id, data.profile.equippedZordAuras, data.profile.equippedZordCosmeticId) {
+        ProfileCatalog.effectiveAuraForZord(data.profile, selectedDef.id)
+    }
+    val activeAuraDef = remember(activeAuraId) {
+        if (!ProfileCatalog.isDefaultOrEmptyAuraId(activeAuraId)) ProfileCatalog.getCosmetic(activeAuraId) else null
+    }
+    val activeAuraLabel = remember(activeAuraDef, activeAuraId) {
+        when {
+            ProfileCatalog.isDefaultOrEmptyAuraId(activeAuraId) -> "Standard (None)"
+            activeAuraDef != null -> activeAuraDef.name
+            else -> "Standard (None)"
         }
     }
     val activeSquadronIds = remember(data.profile.multiZordIds, data.profile.activeZordId) {
@@ -663,13 +680,34 @@ fun ZordOverhaulScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
 
-                                Text(
-                                    text = "Coating: $activeCosmeticLabel",
-                                    fontSize = 10.sp,
-                                    color = MorphinGold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                OutlinedButton(
+                                    onClick = { showAuraSelectorDialog = true },
+                                    border = BorderStroke(1.dp, activeAuraDef?.accentColor ?: MorphinGold),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = (activeAuraDef?.accentColor ?: MorphinGold).copy(alpha = 0.12f),
+                                    ),
+                                    shape = RoundedCornerShape(6.dp),
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
+                                    modifier = Modifier
+                                        .padding(top = 1.dp)
+                                        .testTag("zord_aura_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = activeAuraDef?.accentColor ?: MorphinGold,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "AURA: ${activeAuraDef?.name?.uppercase() ?: "STANDARD (NONE)"}",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = activeAuraDef?.accentColor ?: MorphinGold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
 
                                 if (zUnlocked) {
                                     Row(
@@ -1108,6 +1146,18 @@ fun ZordOverhaulScreen(
         )
     }
 
+    if (showAuraSelectorDialog) {
+        ZordAuraSelectorDialog(
+            selectedDef = selectedDef,
+            activeAuraId = activeAuraId,
+            data = data,
+            onEquipAura = { auraId ->
+                onEquipZordAura(selectedDef.id, auraId)
+            },
+            onDismiss = { showAuraSelectorDialog = false },
+        )
+    }
+
     val activeComboAnim = animatingCombinationId?.let { ZordCombinationCatalog.getCombination(it) }
     if (activeComboAnim != null) {
         val infinite = rememberInfiniteTransition(label = "megazordComboAnim")
@@ -1285,4 +1335,325 @@ private fun shortZordTabLabel(name: String): String {
         .replace(" Galactazord", " GZ", ignoreCase = true)
         .replace(" Battle Mode", " BM", ignoreCase = true)
     return if (compact.length <= 13) compact else compact.take(12).trimEnd() + "…"
+}
+
+@Composable
+fun ZordAuraSelectorDialog(
+    selectedDef: ZordDef,
+    activeAuraId: String,
+    data: GameDashboardData,
+    onEquipAura: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val stats = remember(data.profile, data.rangers, data.zords) {
+        ProfileCatalog.computeStats(data.profile, data.rangers, data.zords)
+    }
+    val allZordAuras = remember(selectedDef.id) {
+        ProfileCatalog.zordAuraCatalog.filter {
+            it.id != ProfileCatalog.DEFAULT_ZORD_AURA_ID && it.isCompatibleWithZord(selectedDef.id)
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = ObsidianVoid,
+            border = BorderStroke(1.5.dp, MorphinGold),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+                .testTag("zord_aura_selector_dialog"),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MorphinGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, MorphinGold),
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MorphinGold,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        Column {
+                            Text(
+                                text = "${selectedDef.name.uppercase()} • AURA",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Persistent Mecha Energy Aura (Visual Only)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .testTag("close_zord_aura_dialog"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Divider(color = BorderSteel.copy(alpha = 0.5f), thickness = 1.dp)
+
+                // Scrollable list of auras
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Item 0: Default / Unequip option
+                    item {
+                        val isDefaultEquipped = ProfileCatalog.isDefaultOrEmptyAuraId(activeAuraId)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDefaultEquipped) MorphinGold.copy(alpha = 0.08f) else SteelSurface.copy(alpha = 0.4f),
+                            border = BorderStroke(
+                                width = if (isDefaultEquipped) 1.5.dp else 1.dp,
+                                color = if (isDefaultEquipped) MorphinGold else BorderSteel.copy(alpha = 0.5f),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Standard (None)",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                    )
+                                    Text(
+                                        text = "Restore default factory chassis appearance with zero external aura effects.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary,
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                if (isDefaultEquipped) {
+                                    Surface(
+                                        color = SuccessGreen.copy(alpha = 0.2f),
+                                        border = BorderStroke(1.dp, SuccessGreen),
+                                        shape = RoundedCornerShape(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "ACTIVE",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = SuccessGreen,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            onEquipAura("none")
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = CommandDeck),
+                                        border = BorderStroke(1.dp, BorderSteel),
+                                        shape = RoundedCornerShape(6.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("unequip_zord_aura_button"),
+                                    ) {
+                                        Text(
+                                            text = "RESTORE DEFAULT AURA",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextPrimary,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Available specific auras
+                    items(allZordAuras) { aura ->
+                        val isUnlocked = ProfileCatalog.isZordAuraUnlocked(aura, data.profile, stats)
+                        val isEquipped = !ProfileCatalog.isDefaultOrEmptyAuraId(activeAuraId) && activeAuraId == aura.id
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = when {
+                                isEquipped -> aura.accentColor.copy(alpha = 0.12f)
+                                isUnlocked -> SteelSurface.copy(alpha = 0.5f)
+                                else -> ObsidianVoid.copy(alpha = 0.6f)
+                            },
+                            border = BorderStroke(
+                                width = if (isEquipped) 1.5.dp else 1.dp,
+                                color = when {
+                                    isEquipped -> aura.accentColor
+                                    isUnlocked -> aura.accentColor.copy(alpha = 0.6f)
+                                    else -> BorderSteel.copy(alpha = 0.35f)
+                                },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("zord_aura_item_${aura.id}"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // Visual color swatch discs
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.radialGradient(
+                                                    listOf(aura.accentColor, aura.secondaryColor, Color.Transparent),
+                                                ),
+                                            ),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = aura.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isUnlocked) TextPrimary else TextSecondary,
+                                        )
+                                        Text(
+                                            text = aura.subtitle,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = TextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (!isUnlocked) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.padding(top = 2.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Lock,
+                                                    contentDescription = null,
+                                                    tint = MorphinGold,
+                                                    modifier = Modifier.size(11.dp),
+                                                )
+                                                Text(
+                                                    text = aura.unlockHint,
+                                                    fontSize = 8.5.sp,
+                                                    color = MorphinGold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                when {
+                                    isEquipped -> {
+                                        Surface(
+                                            color = SuccessGreen.copy(alpha = 0.2f),
+                                            border = BorderStroke(1.dp, SuccessGreen),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "EQUIPPED",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = SuccessGreen,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                    }
+                                    isUnlocked -> {
+                                        Button(
+                                            onClick = { onEquipAura(aura.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = aura.accentColor),
+                                            shape = RoundedCornerShape(6.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag("equip_aura_${aura.id}"),
+                                        ) {
+                                            Text(
+                                                text = "EQUIP",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = ObsidianVoid,
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        Surface(
+                                            color = SteelElevated.copy(alpha = 0.5f),
+                                            border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.5f)),
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = "LOCKED",
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextSecondary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = SteelElevated),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("DONE", fontWeight = FontWeight.Bold, color = TextPrimary)
+                }
+            }
+        }
+    }
 }

@@ -960,6 +960,24 @@ class GameViewModel(
         }
     }
 
+    fun equipZordAura(targetZordId: String, auraId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val auraDef = com.example.model.ProfileCatalog.getCosmetic(auraId)
+        val auraName = auraDef?.name ?: "Standard (None)"
+        val zordName = GameCatalog.getZord(targetZordId)?.name ?: "Zord"
+        viewModelScope.launch {
+            repository.updateZordAuraLoadout(data.profile, targetZordId, auraId)
+                .onSuccess {
+                    _statusBanner.value = if (com.example.model.ProfileCatalog.isDefaultOrEmptyAuraId(auraId)) {
+                        "Restored Default Aura (Standard / None) for $zordName!"
+                    } else {
+                        "Equipped $auraName on $zordName!"
+                    }
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Zord Aura" }
+        }
+    }
+
     fun upgradeOrUnlockZord(zordId: String, mode: String) {
         if (mode == "star") {
             upgradeZordStar(zordId)

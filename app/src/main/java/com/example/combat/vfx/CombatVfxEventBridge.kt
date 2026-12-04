@@ -63,11 +63,25 @@ object CombatVfxEventBridge {
         val allUnits = state.allies + state.enemies
         val attacker = allUnits.firstOrNull { it.id == vfx.attackerId }
         val isMegazord = vfx.isMegazordAttack || (attacker?.isMegazord == true)
-        val isZord = attacker?.isZord == true || state.inZordPhase ||
+        val isEnemyKind = vfx.kind == VfxKind.ENEMY_STRIKE ||
+            vfx.kind == VfxKind.ENEMY_ABILITY ||
+            vfx.kind == VfxKind.BOSS_PHASE_SHIFT
+        val isZord = attacker?.isZord == true ||
+            (attacker?.isAlly != false && state.inZordPhase && !isEnemyKind) ||
             vfx.kind == VfxKind.ZORD_PHYSICAL || vfx.kind == VfxKind.ZORD_BEAM || vfx.kind == VfxKind.ZORD_FINISHER
         val codexKey = vfx.enemyCodexKey?.takeIf { it.isNotBlank() } ?: attacker?.codexKey.orEmpty()
         val enemyFaction: EnemyFaction? = if (attacker?.isAlly == false) {
             CombatCodexCatalog.profiles.firstOrNull { it.enemyKey == codexKey }?.faction
+                ?: CombatVfxRegistry.resolveIdentityContext(
+                    CombatVfxEvent(
+                        eventId = vfx.id,
+                        eventType = CombatVfxEventType.ATTACK_CONNECTED,
+                        attackerId = vfx.attackerId,
+                        targetIds = vfx.targetIds,
+                        primaryColor = vfx.primaryColor,
+                        secondaryColor = vfx.secondaryColor,
+                    ),
+                ).enemyFaction
         } else {
             null
         }
@@ -90,6 +104,79 @@ object CombatVfxEventBridge {
 
         val primaryStatus = vfx.statusEffectsApplied.firstOrNull()
             ?: vfx.abilityEffectType?.toStatusEffectType()
+
+        val comboParticipants: List<String> = if (vfx.kind == VfxKind.COMBO) {
+            val livingAllies = state.allies.filter { it.isAlive && !it.isZord }
+            val livingAllyIds = livingAllies.map { it.id }
+            val livingAllyIdSet = livingAllyIds.toSet()
+            val activeCombo = state.activeCombo
+            val namedCandidates = if (activeCombo != null) {
+                listOfNotNull(
+                    activeCombo.rangerAId.takeIf { it.isNotBlank() && it != "season" && it in livingAllyIdSet },
+                    activeCombo.rangerBId.takeIf { it.isNotBlank() && it != "combo" && it in livingAllyIdSet },
+                ).distinct()
+            } else {
+                emptyList()
+            }
+            val requiredCount = (activeCombo?.comboTier?.minMembers ?: 2).coerceAtLeast(2)
+            val supportsSeasonDiscovery = activeCombo?.comboTier != null && activeCombo.season != null
+            val resolved = when {
+                !supportsSeasonDiscovery -> namedCandidates
+                else -> {
+                    val targetSeason = activeCombo!!.season!!
+                    val seasonAllies = livingAllies.filter { unit ->
+                        val rangerDef = com.example.model.GameCatalog.getRanger(unit.id)
+                        val unitSeason = unit.season ?: rangerDef?.season
+                        unitSeason == targetSeason || (rangerDef?.allSeasons?.contains(targetSeason) == true)
+                    }.map { it.id }
+                    val combined = (namedCandidates + seasonAllies).distinct()
+                    val maxToTake = if (activeCombo.comboTier == com.example.model.ComboTier.FULL_TEAM) {
+                        seasonAllies.size.coerceAtLeast(requiredCount)
+                    } else {
+                        requiredCount
+                    }
+                    combined.take(maxToTake)
+                }
+            }
+            when {
+                resolved.isNotEmpty() -> resolved
+                activeCombo?.id == com.example.model.GameCatalog.fallbackCombo.id && livingAllyIds.isNotEmpty() -> livingAllyIds
+                else -> listOfNotNull(
+                    vfx.attackerId.takeIf { it.isNotBlank() && (livingAllyIdSet.isEmpty() || it in livingAllyIdSet) }
+                        ?: vfx.attackerId.takeIf { it.isNotBlank() },
+                )
+            }
+        } else {
+            emptyList()
+        }
+
+        val rawAltWeaponId = vfx.equippedAlternateWeaponId?.takeIf { it.isNotBlank() }
+            ?: attacker?.equippedAlternateWeaponId?.takeIf { it.isNotBlank() }
+        val resolvedAltWeaponId = if (!isZord && !isMegazord) rawAltWeaponId else null
+        val attackerRangerDef = if (!isZord && !isMegazord && attacker != null) {
+            com.example.model.GameCatalog.getRanger(attacker.id)
+        } else {
+            null
+        }
+        val usesDefaultOrSuitColors = (vfx.primaryColor == MorphinGold ||
+            vfx.primaryColor == attacker?.primaryColor ||
+            vfx.primaryColor == attackerRangerDef?.color) &&
+            (vfx.secondaryColor == CyberCyan ||
+                vfx.secondaryColor == attacker?.primaryColor ||
+                vfx.secondaryColor == attacker?.accentColor ||
+                vfx.secondaryColor == attackerRangerDef?.visorColor)
+        val preferResolvedWeaponPalette = resolvedAltWeaponId != null &&
+            usesDefaultOrSuitColors &&
+            vfx.kind != VfxKind.ULTIMATE &&
+            vfx.kind != VfxKind.COMBO &&
+            vfx.kind != VfxKind.GRID_POWER
+
+        val resolvedZordOrMegazordId = when {
+            attacker != null && (attacker.isZord || attacker.isMegazord) -> attacker.id
+            attacker?.isAlly != false && (isZord || isMegazord) ->
+                state.activeZordId.takeIf { it.isNotBlank() } ?: vfx.attackerId.takeIf { it.isNotBlank() }
+            else -> null
+        }
 
         return CombatVfxEvent(
             eventId = vfx.id,
@@ -116,8 +203,11 @@ object CombatVfxEventBridge {
                 (vfx.abilityName?.contains("sanctuary", ignoreCase = true) == true),
             isZord = isZord,
             isMegazord = isMegazord,
-            zordOrMegazordId = if (isZord) state.activeZordId else null,
+            zordOrMegazordId = resolvedZordOrMegazordId,
             season = attacker?.season,
+            participatingUnitIds = comboParticipants,
+            equippedAlternateWeaponId = resolvedAltWeaponId,
+            preferResolvedWeaponPalette = preferResolvedWeaponPalette,
         )
     }
 

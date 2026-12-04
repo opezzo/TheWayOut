@@ -657,50 +657,73 @@ fun ActiveCombatScreen(
 
                 CombatHitStopFlashOverlay(impact = impactState)
 
-                val activeWeaknessNotif = state.weaknessNotifications.firstOrNull()
+                val activeWeaknessNotif = com.example.combat.WeaknessNotificationQueue.activeHead(state.weaknessNotifications)
+                val queuedWeaknessCount = state.weaknessNotifications.size
                 LaunchedEffect(activeWeaknessNotif?.id) {
-                    if (activeWeaknessNotif != null) {
-                        delay(2400L)
-                        onDismissWeaknessNotification(activeWeaknessNotif.id)
-                    }
+                    val currentNotif = activeWeaknessNotif ?: return@LaunchedEffect
+                    delay(com.example.combat.WeaknessNotificationQueue.AUTO_DISMISS_DURATION_MS)
+                    onDismissWeaknessNotification(currentNotif.id)
                 }
-                activeWeaknessNotif?.let { notif ->
-                    Surface(
-                        color = ObsidianVoid.copy(alpha = 0.90f),
-                        border = BorderStroke(1.2.dp, CyberCyan),
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 34.dp, start = 12.dp, end = 12.dp)
-                            .testTag("weakness_discovery_banner"),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+                androidx.compose.animation.AnimatedContent(
+                    targetState = activeWeaknessNotif,
+                    contentKey = { it?.id },
+                    label = "weaknessDiscoveryToast",
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 56.dp, start = 12.dp, end = 12.dp),
+                ) { notif ->
+                    if (notif != null) {
+                        Surface(
+                            color = ObsidianVoid.copy(alpha = 0.94f),
+                            border = BorderStroke(1.4.dp, CyberCyan),
+                            shape = RoundedCornerShape(999.dp),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.testTag("weakness_discovery_banner"),
                         ) {
-                            StatusEffectIconBadge(type = notif.weakness, compact = true)
-                            Text(
-                                text = notif.message,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = CyberCyan,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            IconButton(
-                                onClick = { onDismissWeaknessNotification(notif.id) },
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .testTag("weakness_banner_dismiss_button"),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(start = 8.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Dismiss weakness discovery notification",
-                                    tint = CyberCyan,
-                                    modifier = Modifier.size(14.dp),
+                                StatusEffectIconBadge(type = notif.weakness, compact = true)
+                                Text(
+                                    text = notif.message,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = CyberCyan,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
+                                if (queuedWeaknessCount > 1) {
+                                    Surface(
+                                        color = CyberCyan.copy(alpha = 0.20f),
+                                        border = BorderStroke(0.8.dp, CyberCyan.copy(alpha = 0.85f)),
+                                        shape = RoundedCornerShape(999.dp),
+                                        modifier = Modifier.testTag("weakness_queue_count_badge"),
+                                    ) {
+                                        Text(
+                                            text = "+${queuedWeaknessCount - 1}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = MorphinGold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { onDismissWeaknessNotification(notif.id) },
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .testTag("weakness_banner_dismiss_button"),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Dismiss weakness discovery notification",
+                                        tint = CyberCyan,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                }
                             }
                         }
                     }

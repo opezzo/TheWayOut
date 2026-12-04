@@ -734,7 +734,7 @@ fun RangerCommandDeck(
                             }
                         }
                         Text(
-                            text = "$currentEp EP",
+                            text = "$currentEp/${activeUnit?.maxEp ?: 100} EP",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = RangerYellow,
@@ -743,10 +743,10 @@ fun RangerCommandDeck(
                     LinearProgressIndicator(
                         progress = { epProgress },
                         color = RangerYellow,
-                        trackColor = ObsidianVoid,
+                        trackColor = Color(0xFF141B2D),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(5.dp)
+                            .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
                     )
                     Row(

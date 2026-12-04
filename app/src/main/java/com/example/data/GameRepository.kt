@@ -3884,6 +3884,43 @@ class GameRepository(
         }
     }
 
+    override suspend fun updateZordAuraLoadout(
+        profile: PlayerProfile,
+        targetZordId: String,
+        auraId: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val cleanAura = auraId.trim().take(64)
+        return try {
+            val nextMap = profile.equippedZordAuras.toMutableMap()
+            // Migrate any pre-existing legacy activeZordId aura into the per-Zord map on first write
+            if (nextMap.isEmpty() &&
+                profile.equippedZordCosmeticId.isNotBlank() &&
+                profile.equippedZordCosmeticId != "none" &&
+                profile.equippedZordCosmeticId != com.example.model.ProfileCatalog.DEFAULT_ZORD_AURA_ID
+            ) {
+                nextMap[profile.activeZordId] = profile.equippedZordCosmeticId
+            }
+            if (com.example.model.ProfileCatalog.isDefaultOrEmptyAuraId(cleanAura)) {
+                nextMap[targetZordId] = "none"
+            } else {
+                nextMap[targetZordId] = cleanAura
+            }
+            val updates = mapOf<String, Any>(
+                "equippedZordAuras" to nextMap,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            userRef.update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
     override suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val cleanName = name.trim()

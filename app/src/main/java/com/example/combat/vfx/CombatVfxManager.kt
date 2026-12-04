@@ -1,7 +1,14 @@
 package com.example.combat.vfx
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import com.example.model.ComboVfxStyle
+import com.example.model.EnemyFaction
+import com.example.model.EnemyVisualTier
+import com.example.model.GridPowerVfxStyle
 import com.example.model.StatusEffectType
+import com.example.ui.hd2d.Hd2dWeaponStyle
+import com.example.ui.hd2d.RangerEnergyMotif
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
 
@@ -80,6 +87,12 @@ class CombatVfxManager(
             else -> 1.0f
         }
 
+        val resolvedOriginAnchors = when {
+            event.originAnchors.isNotEmpty() -> event.originAnchors
+            event.originAnchor != null -> listOf(event.originAnchor)
+            else -> emptyList()
+        }
+
         val primary = createAndEnqueue(
             spec = spec,
             identity = identity,
@@ -92,8 +105,33 @@ class CombatVfxManager(
             isTeamScope = event.isTeamScope || event.targetIds.size > 1,
             usedFallback = usedFallback,
             syncedExternalEventId = event.eventId,
+            participatingUnitIds = event.participatingUnitIds,
+            originAnchors = resolvedOriginAnchors,
         )
         if (primary != null) spawned.add(primary)
+
+        // Weapon Summon Flash (VFX 08) accompanies signature/alternate weapon ability activation at caster tip
+        if (event.eventType == CombatVfxEventType.WEAPON_ABILITY_ACTIVATED &&
+            !event.isZord &&
+            !event.isMegazord &&
+            spec.pattern != VfxRenderPattern.WEAPON_SUMMON_FLASH &&
+            instances.size < qualityPreset.maxConcurrentEffects
+        ) {
+            val (summonSpec, summonFallback) = CombatVfxRegistry.resolveOrFallback("vfx_summon_weapon_flash")
+            createAndEnqueue(
+                spec = summonSpec,
+                identity = identity,
+                eventType = CombatVfxEventType.WEAPON_ABILITY_ACTIVATED,
+                attackerId = event.attackerId,
+                targetIds = event.targetIds,
+                scaleMultiplier = summonSpec.scale * scaleBoost,
+                isCrit = false,
+                hitCount = 1,
+                isTeamScope = false,
+                usedFallback = summonFallback,
+                syncedExternalEventId = event.eventId,
+            )?.let { spawned.add(it) }
+        }
 
         // Optional crisp critical-hit secondary flare on critical offensive hits
         if (event.isCrit && event.eventType != CombatVfxEventType.CRITICAL_HIT && event.targetIds.isNotEmpty()) {
@@ -155,8 +193,25 @@ class CombatVfxManager(
         eventType: CombatVfxEventType = CombatVfxEventType.ATTACK_CONNECTED,
         isCrit: Boolean = false,
         statusEffect: StatusEffectType? = null,
+        hitCount: Int = 1,
+        weaponStyle: Hd2dWeaponStyle? = null,
+        comboStyle: ComboVfxStyle? = null,
+        energyMotif: RangerEnergyMotif? = null,
+        gridPowerStyle: GridPowerVfxStyle? = null,
+        participatingUnitIds: List<String> = emptyList(),
+        originAnchors: List<Offset> = emptyList(),
+        equippedAlternateWeaponId: String? = null,
+        isZord: Boolean? = null,
+        isMegazord: Boolean? = null,
+        zordOrMegazordId: String? = null,
+        enemyFaction: EnemyFaction? = null,
+        enemyTier: EnemyVisualTier? = null,
     ): ActiveVfxInstance? {
         val (spec, usedFallback) = CombatVfxRegistry.resolveOrFallback(effectId)
+        val inferredMegazord = isMegazord ?: (spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT)
+        val inferredZord = isZord ?: (inferredMegazord || spec.category == VfxCategory.VFX_11_ZORD_COMBAT || spec.pattern == VfxRenderPattern.ZORD_SUMMON_BEACON)
+        val inferredZordId = zordOrMegazordId ?: spec.zordOrMegazordId ?: if (inferredZord || inferredMegazord) attackerId else null
+        val inferredFaction = enemyFaction ?: spec.enemyFaction
         val syntheticEvent = CombatVfxEvent(
             eventId = nextInstanceId.get(),
             eventType = eventType,
@@ -166,10 +221,31 @@ class CombatVfxManager(
             secondaryColor = secondaryColor ?: spec.defaultSecondaryColor,
             explicitEffectId = spec.id,
             statusEffect = statusEffect,
+            weaponStyle = weaponStyle,
+            comboStyle = comboStyle,
+            energyMotif = energyMotif,
+            gridPowerStyle = gridPowerStyle,
+            enemyFaction = inferredFaction,
+            enemyTier = enemyTier,
             isCrit = isCrit,
+            hitCount = hitCount,
+            isZord = inferredZord,
+            isMegazord = inferredMegazord,
+            zordOrMegazordId = inferredZordId,
+            participatingUnitIds = participatingUnitIds,
+            originAnchors = originAnchors,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
+            preferResolvedWeaponPalette = (primaryColor == null && secondaryColor == null && !equippedAlternateWeaponId.isNullOrBlank()),
         )
-        val identity = CombatVfxRegistry.resolveIdentityContext(syntheticEvent).copy(
-            element = if (spec.element != VfxElementType.NONE) spec.element else CombatVfxRegistry.resolveIdentityContext(syntheticEvent).element,
+        val baseIdentity = CombatVfxRegistry.resolveIdentityContext(syntheticEvent)
+        val identity = baseIdentity.copy(
+            element = if (spec.element != VfxElementType.NONE) spec.element else baseIdentity.element,
+            weaponFamily = spec.weaponFamily ?: baseIdentity.weaponFamily,
+            enemyFaction = inferredFaction ?: baseIdentity.enemyFaction,
+            enemyTier = enemyTier ?: baseIdentity.enemyTier,
+            isZord = inferredZord || baseIdentity.isZord,
+            isMegazord = inferredMegazord || baseIdentity.isMegazord,
+            zordOrMegazordId = inferredZordId ?: baseIdentity.zordOrMegazordId,
         )
         return createAndEnqueue(
             spec = spec,
@@ -179,10 +255,12 @@ class CombatVfxManager(
             targetIds = targetIds,
             scaleMultiplier = spec.scale,
             isCrit = isCrit,
-            hitCount = 1,
+            hitCount = hitCount,
             isTeamScope = targetIds.size > 1,
             usedFallback = usedFallback,
             syncedExternalEventId = null,
+            participatingUnitIds = participatingUnitIds,
+            originAnchors = originAnchors,
         )
     }
 
@@ -256,6 +334,8 @@ class CombatVfxManager(
         isTeamScope: Boolean,
         usedFallback: Boolean,
         syncedExternalEventId: Long?,
+        participatingUnitIds: List<String> = emptyList(),
+        originAnchors: List<Offset> = emptyList(),
     ): ActiveVfxInstance? {
         if (instances.size >= qualityPreset.maxConcurrentEffects) {
             val evicted = evictLowestPriorityIfPossible(incomingPriority = spec.performancePriority)
@@ -277,6 +357,8 @@ class CombatVfxManager(
             isTeamScope = isTeamScope,
             usedFallback = usedFallback,
             syncedExternalEventId = syncedExternalEventId,
+            participatingUnitIds = participatingUnitIds,
+            originAnchors = originAnchors,
         )
         instances.add(instance)
         totalTriggered++

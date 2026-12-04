@@ -275,10 +275,35 @@ object ColorSeasonPassCatalog {
                 ),
             ),
         ),
-        SeasonPassTrackId.COLOR_BLUE to buildBattlizerSelectionDef(
+        SeasonPassTrackId.COLOR_BLUE to BattlizerSelectionRewardDef(
             trackId = SeasonPassTrackId.COLOR_BLUE,
             gemColor = GemColor.BLUE,
+            requiredRank = BattlePassCatalog.MAX_BASE_RANK,
+            title = "Blue Battlizer Selection Vault",
+            subtitle = "Rank 200 Final Reward • Choose 1 of 3 Blue-aligned Battlizers exclusively from the Blue Season Pass.",
             accentColor = CyberCyan,
+            slots = listOf(
+                BattlizerChoiceSlot.Implemented(
+                    slotIndex = 1,
+                    gemColor = GemColor.BLUE,
+                    battlizerId = "suit_overdrive_blue_battlizer",
+                    rangerId = "overdrive_blue",
+                    title = "Hovertek Sonic Rotor Battlizer",
+                    subtitle = "Blue Overdrive Battlizer • Unlocks Dax Lo's in-battle Hovertek VTOL Turbine Mode Change.",
+                ),
+                BattlizerChoiceSlot.ReservedFuture(
+                    slotIndex = 2,
+                    gemColor = GemColor.BLUE,
+                    title = "Blue Battlizer Choice II",
+                    subtitle = "Reserved for upcoming Blue Battlizer release — exclusive to this Season Pass.",
+                ),
+                BattlizerChoiceSlot.ReservedFuture(
+                    slotIndex = 3,
+                    gemColor = GemColor.BLUE,
+                    title = "Blue Battlizer Choice III",
+                    subtitle = "Reserved for upcoming Blue Battlizer release — exclusive to this Season Pass.",
+                ),
+            ),
         ),
         SeasonPassTrackId.COLOR_GREEN to buildBattlizerSelectionDef(
             trackId = SeasonPassTrackId.COLOR_GREEN,

@@ -210,6 +210,18 @@ object RangerAnimationCatalog {
     const val OPTION_B_FRAME_HEIGHT_PX = 30
 
     private val profiles: Map<String, RangerPersonalityAnimProfile> = mapOf(
+        "overdrive_blue" to RangerPersonalityAnimProfile(
+            rangerId = "overdrive_blue",
+            idleStance = RangerIdleStance.TACTICAL_AIM,
+            idleFlourish = RangerIdleFlourish.VISOR_SCAN,
+            selectionFlourish = RangerSelectionFlourish.TACTICAL_LOCK,
+            movementStyle = RangerMovementStyle.TACTICAL_GLIDE,
+            attackPosture = RangerAttackPosture.PIERCING_LUNGE,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.POLEARM_PLANT,
+            victoryChoreographyName = "Hartford Gyro-Spire Sonic Rotor Salute",
+            energyMotif = RangerEnergyMotif.LIGHTNING_ARC,
+            rhythmScale = 1.00f,
+        ),
         // --- MIGHTY MORPHIN POWER RANGERS ---
         "mmpr_red" to RangerPersonalityAnimProfile(
             rangerId = "mmpr_red",

@@ -227,11 +227,22 @@ fun DrawScope.drawUnitFloorPedestalBars(
     scale: Float = 1f,
 ) {
     val s = scale.coerceIn(0.85f, 2.6f)
-    val isGiant = unit.isGiant || unit.isZord
+    val isGiant = unit.isGiant || unit.isZord || unit.isMegazord
+    val isBossTier = !unit.isAlly && (unit.isGiant || unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS)
+    val isEliteTier = !unit.isAlly && (
+        unit.enemyVisualTier == com.example.model.EnemyVisualTier.MAJOR_ELITE ||
+            unit.enemyVisualTier == com.example.model.EnemyVisualTier.LESSER_ELITE
+        )
     val footY = center.y + (if (isGiant) 56f else 39f) * s
-    val barWidth = (if (isGiant) 88f else 58f) * s.coerceIn(0.95f, 1.55f)
-    val hpBarHeight = (if (isGiant) 6.5f else 5f) * s.coerceIn(0.95f, 1.35f)
-    val epBarHeight = (if (isGiant) 4f else 3f) * s.coerceIn(0.95f, 1.35f)
+    val baseW = when {
+        isGiant -> 92f
+        isBossTier -> 74f
+        isEliteTier -> 65f
+        else -> 58f
+    }
+    val barWidth = baseW * s.coerceIn(0.95f, 1.55f)
+    val hpBarHeight = (if (isGiant || isBossTier) 7.2f else if (isEliteTier) 6.0f else 5.2f) * s.coerceIn(0.95f, 1.35f)
+    val epBarHeight = (if (isGiant) 4.2f else 3.2f) * s.coerceIn(0.95f, 1.35f)
     val barLeft = center.x - barWidth / 2f
     val barTop = footY + 4f * s.coerceIn(0.9f, 1.3f)
 
@@ -255,22 +266,23 @@ fun DrawScope.drawUnitFloorPedestalBars(
     )
     // Inner dark slate cabinet plate (#0A0E17)
     drawRect(
-        color = Color(0xFF0A0E17).copy(alpha = 0.94f),
+        color = Color(0xFF0A0E17).copy(alpha = 0.96f),
         topLeft = Offset(barLeft - 1.5f, barTop - 1f),
         size = Size(barWidth + 3f, totalHeight + 2f),
     )
-    val rimColor = if (isHighlighted) {
-        highlightColor.copy(alpha = 0.95f)
-    } else if (unit.isAlly) {
-        CyberCyan.copy(alpha = 0.45f)
-    } else {
-        MorphinGold.copy(alpha = 0.45f)
+    val rimColor = when {
+        isHighlighted -> highlightColor.copy(alpha = 0.98f)
+        isBossTier -> RangerCrimson.copy(alpha = 0.85f)
+        unit.isMegazord || unit.isZord -> MorphinGold.copy(alpha = 0.82f)
+        isEliteTier -> MorphinGold.copy(alpha = 0.65f)
+        unit.isAlly -> CyberCyan.copy(alpha = 0.52f)
+        else -> MorphinGold.copy(alpha = 0.45f)
     }
     drawRect(
         color = rimColor,
         topLeft = Offset(barLeft - 1.5f, barTop - 1f),
         size = Size(barWidth + 3f, totalHeight + 2f),
-        style = Stroke(width = if (isHighlighted) 1.6f else 1f),
+        style = Stroke(width = if (isHighlighted || isBossTier || isGiant) 1.7f else 1.1f),
     )
 
     // Pokémon-style color-shifting HP bar for ALL entities (Green >50%, Amber 21%..50%, Red <=20%)
@@ -284,10 +296,16 @@ fun DrawScope.drawUnitFloorPedestalBars(
         hpFraction > 0.20f -> Color(0xFFFEF08A)
         else -> Color(0xFFFCA5A5)
     }
+    // High-contrast recessed missing-HP trough
     drawRect(
-        color = Color(0xFF141B2D),
+        color = Color(0xFF1A1E2E),
         topLeft = Offset(barLeft, barTop),
         size = Size(barWidth, hpBarHeight),
+    )
+    drawRect(
+        color = Color(0xFF0B0E18),
+        topLeft = Offset(barLeft, barTop),
+        size = Size(barWidth, (hpBarHeight * 0.28f).coerceAtLeast(1f)),
     )
     if (hpFraction > 0f) {
         val fillWidth = (barWidth * hpFraction).coerceAtLeast(2f)
@@ -298,16 +316,18 @@ fun DrawScope.drawUnitFloorPedestalBars(
         )
         // Top 1px arcade specular highlight strip
         drawRect(
-            color = hpHighlightColor.copy(alpha = 0.85f),
+            color = hpHighlightColor.copy(alpha = 0.88f),
             topLeft = Offset(barLeft, barTop),
-            size = Size(fillWidth, (hpBarHeight * 0.30f).coerceAtLeast(1.2f)),
+            size = Size(fillWidth, (hpBarHeight * 0.34f).coerceAtLeast(1.2f)),
         )
     }
-    // Crisp 25% / 50% / 75% arcade pixel gauge notches
-    for (notch in 1..3) {
-        val nx = barLeft + barWidth * (notch * 0.25f)
+    // Crisp pixel gauge notches (more granular on Boss / Colossal units)
+    val notches = if (isBossTier || isGiant) 7 else 3
+    val segments = notches + 1
+    for (notch in 1..notches) {
+        val nx = barLeft + barWidth * (notch.toFloat() / segments.toFloat())
         drawRect(
-            color = Color(0xFF05070C).copy(alpha = 0.55f),
+            color = Color(0xFF05070C).copy(alpha = 0.62f),
             topLeft = Offset(nx - 0.5f, barTop),
             size = Size(1f, hpBarHeight),
         )

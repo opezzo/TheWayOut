@@ -18,9 +18,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.combat.vfx.VfxQualityPreset
+import com.example.combat.vfx.pixel.PixelHitStopFlashRenderer
+import com.example.combat.vfx.pixel.PixelVfxBuffer
 import com.example.ui.theme.MorphinGold
 import kotlinx.coroutines.delay
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 data class CombatImpactSpec(
@@ -238,6 +241,7 @@ fun CombatHitStopFlashOverlay(
     val critSheet = remember(context) {
         com.example.combat.vfx.VfxSpriteSheetStore.resolve(context, "vfx_sheet_crit_impact")
     }
+    val glintBuffer = remember { PixelVfxBuffer(160, 90) }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val cx = size.width * 0.66f
@@ -283,24 +287,63 @@ fun CombatHitStopFlashOverlay(
                 )
             }
 
-            // 3. Crisp #05070C ink-accented pixel-snapped cross-glint
-            val armHalf = (safeSpan * 0.16f).coerceIn(28f, 110f)
-            val steps = 10
-            for (s in -steps..steps) {
-                val frac = s.toFloat() / steps
-                val taper = (1f - kotlin.math.abs(frac) * 0.72f).coerceIn(0.35f, 1.15f)
-                val hx = kotlin.math.floor((cx + frac * armHalf) / px) * px
-                val hy = kotlin.math.floor((cy + frac * armHalf * 0.34f) / px) * px
-                drawRect(
-                    color = com.example.combat.vfx.VfxPaletteTokens.InkOutline.copy(alpha = 0.80f),
-                    topLeft = Offset(hx - px * 0.5f, hy - px * 0.5f),
-                    size = androidx.compose.ui.geometry.Size(px * (2.2f * taper), px * (2.2f * taper)),
+            // 3. Crisp #05070C ink-accented pixel-snapped cross-glint via PixelVfxEngine buffer
+            var renderedGlintViaBuffer = false
+            try {
+                val targetW = (size.width / 2f).roundToInt().coerceIn(80, 320)
+                val targetH = (size.height / 2f).roundToInt().coerceIn(64, 240)
+                if (glintBuffer.width != targetW || glintBuffer.height != targetH) {
+                    glintBuffer.resize(targetW, targetH)
+                }
+                val flashArgb = android.graphics.Color.argb(
+                    (impact.flashColor.alpha * 255).toInt(),
+                    (impact.flashColor.red * 255).toInt(),
+                    (impact.flashColor.green * 255).toInt(),
+                    (impact.flashColor.blue * 255).toInt(),
                 )
-                drawRect(
-                    color = if (kotlin.math.abs(s) <= 3) Color.White.copy(alpha = 0.94f) else MorphinGold.copy(alpha = 0.88f),
-                    topLeft = Offset(hx, hy),
-                    size = androidx.compose.ui.geometry.Size(px * (1.3f * taper), px * (1.3f * taper)),
+                val scaleX = targetW.toFloat() / size.width.coerceAtLeast(1f)
+                val scaleY = targetH.toFloat() / size.height.coerceAtLeast(1f)
+                PixelHitStopFlashRenderer.renderCrossGlint(
+                    buffer = glintBuffer,
+                    cx = cx * scaleX,
+                    cy = cy * scaleY,
+                    safeSpan = kotlin.math.min(targetW, targetH).toFloat(),
+                    flashColorArgb = flashArgb,
                 )
+                val glintBitmap = glintBuffer.updateBitmap()
+                drawImage(
+                    image = glintBitmap,
+                    dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                    dstSize = androidx.compose.ui.unit.IntSize(
+                        size.width.roundToInt().coerceAtLeast(1),
+                        size.height.roundToInt().coerceAtLeast(1),
+                    ),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                )
+                renderedGlintViaBuffer = true
+            } catch (_: Exception) {
+                renderedGlintViaBuffer = false
+            }
+
+            if (!renderedGlintViaBuffer) {
+                val armHalf = (safeSpan * 0.16f).coerceIn(28f, 110f)
+                val steps = 10
+                for (s in -steps..steps) {
+                    val frac = s.toFloat() / steps
+                    val taper = (1f - kotlin.math.abs(frac) * 0.72f).coerceIn(0.35f, 1.15f)
+                    val hx = kotlin.math.floor((cx + frac * armHalf) / px) * px
+                    val hy = kotlin.math.floor((cy + frac * armHalf * 0.34f) / px) * px
+                    drawRect(
+                        color = com.example.combat.vfx.VfxPaletteTokens.InkOutline.copy(alpha = 0.80f),
+                        topLeft = Offset(hx - px * 0.5f, hy - px * 0.5f),
+                        size = androidx.compose.ui.geometry.Size(px * (2.2f * taper), px * (2.2f * taper)),
+                    )
+                    drawRect(
+                        color = if (kotlin.math.abs(s) <= 3) Color.White.copy(alpha = 0.94f) else MorphinGold.copy(alpha = 0.88f),
+                        topLeft = Offset(hx, hy),
+                        size = androidx.compose.ui.geometry.Size(px * (1.3f * taper), px * (1.3f * taper)),
+                    )
+                }
             }
         }
     }

@@ -169,6 +169,7 @@ private data class OfflineProfileDto(
     val equippedZordCosmeticId: String = "",
     val equippedAbilityVfxId: String = "",
     val equippedRangerVfx: Map<String, String> = emptyMap(),
+    val equippedZordAuras: Map<String, String> = emptyMap(),
     val towerProgress: Map<String, String> = emptyMap(),
     val claimedTowerMilestones: List<String> = emptyList(),
     val combatStats: Map<String, Long> = emptyMap(),
@@ -3092,6 +3093,32 @@ class OfflineGameRepository(
         snap.copy(profile = nextProfile) to Unit
     }
 
+    override suspend fun updateZordAuraLoadout(
+        profile: PlayerProfile,
+        targetZordId: String,
+        auraId: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val cleanAura = auraId.trim().take(64)
+        val p = snap.profile
+        val nextMap = p.equippedZordAuras.toMutableMap()
+        if (nextMap.isEmpty() &&
+            p.equippedZordCosmeticId.isNotBlank() &&
+            p.equippedZordCosmeticId != "none" &&
+            p.equippedZordCosmeticId != com.example.model.ProfileCatalog.DEFAULT_ZORD_AURA_ID
+        ) {
+            nextMap[p.activeZordId] = p.equippedZordCosmeticId
+        }
+        if (com.example.model.ProfileCatalog.isDefaultOrEmptyAuraId(cleanAura)) {
+            nextMap[targetZordId] = "none"
+        } else {
+            nextMap[targetZordId] = cleanAura
+        }
+        val nextProfile = p.copy(
+            equippedZordAuras = nextMap,
+        )
+        snap.copy(profile = nextProfile) to Unit
+    }
+
     // Multiplayer Clan features require Google Sign-In + cloud connectivity
     override suspend fun createClan(profile: PlayerProfile, name: String, tag: String): Result<String> =
         Result.failure(IllegalStateException(CLAN_REQUIRES_SIGN_IN))
@@ -3873,6 +3900,7 @@ class OfflineGameRepository(
         equippedZordCosmeticId = equippedZordCosmeticId,
         equippedAbilityVfxId = equippedAbilityVfxId,
         equippedRangerVfx = equippedRangerVfx,
+        equippedZordAuras = equippedZordAuras,
         towerProgress = towerProgress,
         claimedTowerMilestones = claimedTowerMilestones,
         combatStats = combatStats,

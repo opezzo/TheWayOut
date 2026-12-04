@@ -220,10 +220,13 @@ class CombatViewModel : ViewModel() {
         existingCodexSnapshot = existingCodex
         loadedBossAdaptationMemory = bossMemory
         newlyDiscoveredWeaknesses = mutableListOf()
+        dismissedWeaknessNotificationIds = mutableSetOf()
         pendingEnemyZordMove = null
         lastEnemyZordMoveId = null
         currentBattleInstanceId = "battle_${System.currentTimeMillis()}_${++battleInstanceCounter}"
     }
+
+    private var dismissedWeaknessNotificationIds: MutableSet<Long> = mutableSetOf()
 
     private fun buildWeaknessNotification(
         enemyKey: String,
@@ -241,13 +244,26 @@ class CombatViewModel : ViewModel() {
         existing: List<WeaknessDiscoveryNotification>,
         additions: List<WeaknessDiscoveryNotification>,
     ): List<WeaknessDiscoveryNotification> {
-        if (additions.isEmpty()) return existing
-        val result = existing.toMutableList()
-        additions.forEach { item ->
-            val duplicate = result.any { it.enemyKey == item.enemyKey && it.weakness == item.weakness }
-            if (!duplicate) result.add(item)
-        }
-        return result
+        val latestQueue = _battleState.value?.weaknessNotifications ?: existing
+        return com.example.combat.WeaknessNotificationQueue.enqueue(
+            existing = latestQueue,
+            additions = additions,
+            dismissedIds = dismissedWeaknessNotificationIds,
+        )
+    }
+
+    private fun syncTransientUiFieldsFromLatest(candidate: BattleState): BattleState {
+        val latest = _battleState.value ?: return candidate
+        val liveQueue = com.example.combat.WeaknessNotificationQueue.enqueue(
+            existing = latest.weaknessNotifications,
+            additions = emptyList(),
+            dismissedIds = dismissedWeaknessNotificationIds,
+        )
+        return candidate.copy(
+            weaknessNotifications = liveQueue,
+            autoBattle = latest.autoBattle,
+            combatSpeedMultiplier = latest.combatSpeedMultiplier,
+        )
     }
 
     private fun recordEnemyCodexEvent(
@@ -799,6 +815,10 @@ class CombatViewModel : ViewModel() {
                 activeZordId = deployedZordDef.id,
                 enemyZordId = boss.id,
                 participatingSquadIds = cleanSquadIds,
+                equippedZordCosmeticId = profile.equippedZordCosmeticId,
+                equippedAbilityVfxId = profile.equippedAbilityVfxId,
+                equippedRangerVfx = profile.equippedRangerVfx,
+                equippedZordAuras = profile.equippedZordAuras,
                 storyDifficulty = difficulty,
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 activeArenaHazard = initialHazard,
@@ -853,6 +873,8 @@ class CombatViewModel : ViewModel() {
                 participatingSquadIds = cleanSquadIds,
                 equippedZordCosmeticId = profile.equippedZordCosmeticId,
                 equippedAbilityVfxId = profile.equippedAbilityVfxId,
+                equippedRangerVfx = profile.equippedRangerVfx,
+                equippedZordAuras = profile.equippedZordAuras,
                 storyDifficulty = difficulty,
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 protectedAlly = protectedAllyUnit,
@@ -1015,6 +1037,8 @@ class CombatViewModel : ViewModel() {
                 participatingSquadIds = cleanSquadIds,
                 equippedZordCosmeticId = profile.equippedZordCosmeticId,
                 equippedAbilityVfxId = profile.equippedAbilityVfxId,
+                equippedRangerVfx = profile.equippedRangerVfx,
+                equippedZordAuras = profile.equippedZordAuras,
                 storyDifficulty = mappedStoryDiff,
                 knownCodexDiscoveries = profile.codexDiscoveries,
                 activeArenaHazard = initialHazard,
@@ -1073,6 +1097,8 @@ class CombatViewModel : ViewModel() {
             participatingSquadIds = cleanSquadIds,
             equippedZordCosmeticId = profile.equippedZordCosmeticId,
             equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             storyDifficulty = mappedStoryDiff,
             knownCodexDiscoveries = profile.codexDiscoveries,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
@@ -1173,6 +1199,8 @@ class CombatViewModel : ViewModel() {
             towerFloor = cfg.floor,
             equippedZordCosmeticId = profile.equippedZordCosmeticId,
             equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("BATTLE TOWER FLOOR ${cfg.floor}!${modNote}$hiddenWarning"),
         )
@@ -1268,6 +1296,10 @@ class CombatViewModel : ViewModel() {
             activeZordId = safePvpZordId,
             enemyZordId = opponent.activeZordId,
             participatingSquadIds = cleanSquadIds,
+            equippedZordCosmeticId = profile.equippedZordCosmeticId,
+            equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("ARENA DUEL! ${opponent.callsign} (${opponent.pvpRating} MMR) challenges your squad!"),
         )
@@ -1361,6 +1393,10 @@ class CombatViewModel : ViewModel() {
             enemyZordId = "clan_raid_boss",
             zordTurnsRemaining = 8,
             participatingSquadIds = activeSquadIds,
+            equippedZordCosmeticId = profile.equippedZordCosmeticId,
+            equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             activeArenaHazard = null,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
             combatLog = listOf("CLAN ZORD RAID! Pilot ${activeZord.name} for 8 tactical turns!"),
@@ -1452,6 +1488,8 @@ class CombatViewModel : ViewModel() {
             participatingSquadIds = cleanSquadIds,
             equippedZordCosmeticId = profile.equippedZordCosmeticId,
             equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             storyDifficulty = StoryDifficulty.HARD,
             knownCodexDiscoveries = profile.codexDiscoveries,
             endlessArenaKind = arenaKind,
@@ -1745,6 +1783,10 @@ class CombatViewModel : ViewModel() {
             enemyZordId = effectiveMission.giantBoss?.id ?: "",
             zordTurnsRemaining = 0,
             participatingSquadIds = cleanSquadIds,
+            equippedZordCosmeticId = profile.equippedZordCosmeticId,
+            equippedAbilityVfxId = profile.equippedAbilityVfxId,
+            equippedRangerVfx = profile.equippedRangerVfx,
+            equippedZordAuras = profile.equippedZordAuras,
             activeArenaHazard = null,
             combatLog = listOf("${coordTag}INFILTRATION ENGAGED: ${effectiveMission.title}$challengeHint$envHint"),
             customBackdropResId = resolvedBackdropResId,
@@ -1767,8 +1809,12 @@ class CombatViewModel : ViewModel() {
     }
 
     fun dismissWeaknessNotification(notificationId: Long) {
+        dismissedWeaknessNotificationIds.add(notificationId)
         val current = _battleState.value ?: return
-        val filtered = current.weaknessNotifications.filterNot { it.id == notificationId }
+        val filtered = com.example.combat.WeaknessNotificationQueue.dismiss(
+            existing = current.weaknessNotifications,
+            notificationId = notificationId,
+        )
         if (filtered.size != current.weaknessNotifications.size) {
             _battleState.value = current.copy(weaknessNotifications = filtered)
         }
@@ -2439,6 +2485,7 @@ class CombatViewModel : ViewModel() {
                     archetype = attacker.archetypeProfile.primary,
                     evadedTargetIds = evadedIds,
                     statusEffectsApplied = listOfNotNull(move.statusEffect, move.teamBuffStatus).distinct(),
+                    equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
                 ),
             )
             combatDelay(if (move.isGridPower) 1380L else if (move.hitCount > 1) 1120L else 940L)
@@ -2641,6 +2688,7 @@ class CombatViewModel : ViewModel() {
                     isCrit = totalDmg > 0,
                     archetype = attacker.archetypeProfile.primary,
                     statusEffectsApplied = listOfNotNull(ability.statusEffect, ability.teamBuffStatus).distinct(),
+                    equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
                 ),
             )
             combatDelay(1280L)
@@ -3476,6 +3524,9 @@ class CombatViewModel : ViewModel() {
                 allowedClassifications = combinedProfile.availableClassifications,
                 battleComponents = ZordComponentCatalog.freshBattleComponents(spec.visualUnitId),
                 barrierShieldHp = componentsToFuse.sumOf { it.barrierShieldHp } + bonusShield,
+                equippedAuraId = activeProfileSnapshot?.let {
+                    com.example.model.ProfileCatalog.effectiveAuraForZord(it, spec.visualUnitId)
+                }.orEmpty(),
                 gridSlot = 0,
             )
 
@@ -4373,9 +4424,11 @@ class CombatViewModel : ViewModel() {
                     val statusWord = turnStart.skipReason ?: "STUNNED"
                     statusLogs += "${enemy.name} is $statusWord and skips its turn!"
                 }
-                current = current.copy(
-                    enemies = enemies.toList(),
-                    combatLog = if (statusLogs.isNotEmpty()) statusLogs.reversed() + current.combatLog else current.combatLog,
+                current = syncTransientUiFieldsFromLatest(
+                    current.copy(
+                        enemies = enemies.toList(),
+                        combatLog = if (statusLogs.isNotEmpty()) statusLogs.reversed() + current.combatLog else current.combatLog,
+                    ),
                 )
                 _battleState.value = current
             }
@@ -4395,20 +4448,22 @@ class CombatViewModel : ViewModel() {
                 val nextHp = (protectedTarget.hp - pDmg).coerceAtLeast(0)
                 val updatedProtected = protectedTarget.copy(hp = nextHp, isHit = true)
                 val protectLog = "${enemy.name} strikes injured ${protectedTarget.name} for $pDmg DMG! (HP: $nextHp/${protectedTarget.maxHp})"
-                current = current.copy(
-                    enemies = enemies.toList(),
-                    protectedAlly = updatedProtected,
-                    isAnimating = true,
-                    combatLog = listOf(protectLog) + current.combatLog,
-                    activeVfx = CombatVfxState(
-                        id = ++vfxCounter,
-                        kind = VfxKind.ENEMY_STRIKE,
-                        attackerId = enemy.id,
-                        targetIds = listOf(protectedTarget.id),
-                        primaryColor = enemy.primaryColor,
-                        secondaryColor = protectedTarget.accentColor,
-                        damageNumbers = mapOf(protectedTarget.id to pDmg),
-                        enemyCodexKey = enemy.codexKey,
+                current = syncTransientUiFieldsFromLatest(
+                    current.copy(
+                        enemies = enemies.toList(),
+                        protectedAlly = updatedProtected,
+                        isAnimating = true,
+                        combatLog = listOf(protectLog) + current.combatLog,
+                        activeVfx = CombatVfxState(
+                            id = ++vfxCounter,
+                            kind = VfxKind.ENEMY_STRIKE,
+                            attackerId = enemy.id,
+                            targetIds = listOf(protectedTarget.id),
+                            primaryColor = enemy.primaryColor,
+                            secondaryColor = protectedTarget.accentColor,
+                            damageNumbers = mapOf(protectedTarget.id to pDmg),
+                            enemyCodexKey = enemy.codexKey,
+                        ),
                     ),
                 )
                 _battleState.value = current
@@ -4435,9 +4490,11 @@ class CombatViewModel : ViewModel() {
             }
             if (current.inZordPhase && enemyAttacker.isStaggered) {
                 enemies[eIdx] = enemyAttacker.copy(staggerMeter = 0, isStaggered = false)
-                current = current.copy(
-                    enemies = enemies.toList(),
-                    combatLog = listOf("${enemy.name} is STAGGERED and loses its Colossus attack!") + current.combatLog,
+                current = syncTransientUiFieldsFromLatest(
+                    current.copy(
+                        enemies = enemies.toList(),
+                        combatLog = listOf("${enemy.name} is STAGGERED and loses its Colossus attack!") + current.combatLog,
+                    ),
                 )
                 _battleState.value = current
                 combatDelay(620L)
@@ -4598,30 +4655,32 @@ class CombatViewModel : ViewModel() {
             } else {
                 current.availableZordCombos
             }
-            current = current.copy(
-                allies = allies.toList(),
-                enemies = enemies.toList(),
-                zordFusionMeter = nextFusionMeter,
-                fusedComponentZords = nextFusionComps,
-                fusedCombinationId = nextFusionId,
-                availableZordCombos = refreshedZordCombos,
-                multiZordComboDef = if (current.inZordPhase) refreshedZordCombos.firstOrNull() else current.multiZordComboDef,
-                isAnimating = true,
-                lastMatchup = matchup,
-                arenaDestructionLevel = if (current.inZordPhase) (current.arenaDestructionLevel + 1).coerceAtMost(3) else current.arenaDestructionLevel,
-                combatLog = addedLogs + current.combatLog,
-                activeVfx = CombatVfxState(
-                    id = ++vfxCounter,
-                    kind = VfxKind.ENEMY_STRIKE,
-                    attackerId = enemy.id,
-                    targetIds = listOf(target.id),
-                    primaryColor = enemy.primaryColor,
-                    secondaryColor = Color.White,
-                    damageNumbers = mapOf(target.id to finalDmg),
-                    isCrit = isEnemyCrit,
-                    archetype = enemyAttacker.archetypeProfile.primary,
-                    evadedTargetIds = if (!enemyHit) setOf(target.id) else emptySet(),
-                    enemyCodexKey = enemy.codexKey,
+            current = syncTransientUiFieldsFromLatest(
+                current.copy(
+                    allies = allies.toList(),
+                    enemies = enemies.toList(),
+                    zordFusionMeter = nextFusionMeter,
+                    fusedComponentZords = nextFusionComps,
+                    fusedCombinationId = nextFusionId,
+                    availableZordCombos = refreshedZordCombos,
+                    multiZordComboDef = if (current.inZordPhase) refreshedZordCombos.firstOrNull() else current.multiZordComboDef,
+                    isAnimating = true,
+                    lastMatchup = matchup,
+                    arenaDestructionLevel = if (current.inZordPhase) (current.arenaDestructionLevel + 1).coerceAtMost(3) else current.arenaDestructionLevel,
+                    combatLog = addedLogs + current.combatLog,
+                    activeVfx = CombatVfxState(
+                        id = ++vfxCounter,
+                        kind = VfxKind.ENEMY_STRIKE,
+                        attackerId = enemy.id,
+                        targetIds = listOf(target.id),
+                        primaryColor = enemy.primaryColor,
+                        secondaryColor = Color.White,
+                        damageNumbers = mapOf(target.id to finalDmg),
+                        isCrit = isEnemyCrit,
+                        archetype = enemyAttacker.archetypeProfile.primary,
+                        evadedTargetIds = if (!enemyHit) setOf(target.id) else emptySet(),
+                        enemyCodexKey = enemy.codexKey,
+                    ),
                 ),
             )
             _battleState.value = current
@@ -5605,6 +5664,7 @@ class CombatViewModel : ViewModel() {
                 false
             },
             equippedAlternateWeaponId = equippedAltWeaponId,
+            equippedAuraId = if (isAlly && profile != null) com.example.model.ProfileCatalog.effectiveVfxForRanger(profile, def.id) else "",
         )
     }
 
@@ -5803,6 +5863,9 @@ class CombatViewModel : ViewModel() {
             battleComponents = ZordComponentCatalog.freshBattleComponents(syntheticDef.id),
             gridSlot = gridSlot.coerceIn(0, 2),
             isTrialStoryUnit = isTrialStoryUnit,
+            equippedAuraId = activeProfileSnapshot?.let {
+                com.example.model.ProfileCatalog.effectiveAuraForZord(it, syntheticDef.id)
+            }.orEmpty(),
         )
         return Triple(unit, syntheticDef, passive)
     }
@@ -5897,6 +5960,11 @@ class CombatViewModel : ViewModel() {
             zordFormId = resolvedFormId,
             isModeChanged = startsInAlternate || isBlackTiger,
             isBlackTigerMegazord = isBlackTiger,
+            equippedAuraId = if (isAlly) {
+                activeProfileSnapshot?.let {
+                    com.example.model.ProfileCatalog.effectiveAuraForZord(it, def.id)
+                }.orEmpty()
+            } else "",
         )
     }
 }

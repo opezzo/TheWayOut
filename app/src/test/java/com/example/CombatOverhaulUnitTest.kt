@@ -52,7 +52,7 @@ class CombatOverhaulUnitTest {
 
     @Test
     fun allThirtyNineRangersHaveThreeCoreMovesWithUniqueGridPowerAttacks() {
-        assertEquals(49, GameCatalog.rangers.size)
+        assertEquals(50, GameCatalog.rangers.size)
         val uniqueGridVfx = mutableSetOf<Any>()
         val uniqueGridNames = mutableSetOf<String>()
         val styleSignatures = mutableSetOf<List<MoveStyle>>()
@@ -71,7 +71,7 @@ class CombatOverhaulUnitTest {
         }
 
         assertEquals("Every Ranger must have an individualized GridPowerVfxStyle", 48, uniqueGridVfx.size)
-        assertEquals("Every Ranger must have a uniquely named Grid Power attack", 49, uniqueGridNames.size)
+        assertEquals("Every Ranger must have a uniquely named Grid Power attack", 50, uniqueGridNames.size)
         assertTrue("Rangers must retain meaningful kit style variety", styleSignatures.size >= 5)
     }
 
@@ -170,7 +170,7 @@ class CombatOverhaulUnitTest {
             ultimateNames += ult.name
         }
 
-        assertEquals("Every Ranger must have a uniquely named Level 50 Ultimate", 49, ultimateNames.size)
+        assertEquals("Every Ranger must have a uniquely named Level 50 Ultimate", 50, ultimateNames.size)
         assertEquals("All 5 Ultimate roles must be represented across the roster", UltimateRole.entries.size, rolesSeen.size)
     }
 

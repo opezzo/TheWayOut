@@ -221,6 +221,7 @@ data class CombatUnit(
     val isTrialStoryUnit: Boolean = false,
     val equippedAlternateWeaponId: String = "",
     val isBlackTigerMegazord: Boolean = false,
+    val equippedAuraId: String = "",
 ) {
     val isAlive: Boolean get() = hp > 0
 
@@ -280,6 +281,7 @@ data class CombatVfxState(
     val isMegazordAttack: Boolean = false,
     val isZordSummon: Boolean = false,
     val enemyCodexKey: String? = null,
+    val equippedAlternateWeaponId: String? = null,
 )
 
 data class UltimateCinematicState(
@@ -469,6 +471,8 @@ data class BattleState(
     val towerFloor: Int = 0,
     val equippedZordCosmeticId: String = "",
     val equippedAbilityVfxId: String = "",
+    val equippedRangerVfx: Map<String, String> = emptyMap(),
+    val equippedZordAuras: Map<String, String> = emptyMap(),
     // === Combat Overhaul Additions ===
     val storyDifficulty: StoryDifficulty = StoryDifficulty.NORMAL,
     val activeUltimateCinematic: UltimateCinematicState? = null,
