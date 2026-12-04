@@ -79,6 +79,32 @@ object PixelVfxAssetLibrary {
     const val GA_GREEN_HEAL_BURST = "vfx_ga_green_heal_burst_16f"
     const val GA_STUN_CONFUSION = "vfx_ga_stun_confusion_16f"
 
+    // Group C — 24 Sprite Fusion MIT-licensed pixel-art VFX converted from public/assets/aistudio/*.txt (8x2 = 16 frames @ 96x96)
+    const val SF_BLACK_HOLE = "vfx_sf_black_hole_16f"
+    const val SF_BUBBLES = "vfx_sf_bubbles_16f"
+    const val SF_EMBERS = "vfx_sf_embers_16f"
+    const val SF_ENERGY = "vfx_sf_energy_16f"
+    const val SF_EXPLOSION = "vfx_sf_explosion_16f"
+    const val SF_FALLING_LEAVES = "vfx_sf_falling_leaves_16f"
+    const val SF_FIRE = "vfx_sf_fire_16f"
+    const val SF_FIREFLIES = "vfx_sf_fireflies_16f"
+    const val SF_FOG = "vfx_sf_fog_16f"
+    const val SF_HEAL = "vfx_sf_heal_16f"
+    const val SF_HOLY_LIGHT = "vfx_sf_holy_light_16f"
+    const val SF_ICE = "vfx_sf_ice_16f"
+    const val SF_IMPACT = "vfx_sf_impact_16f"
+    const val SF_LIGHTNING = "vfx_sf_lightning_16f"
+    const val SF_MOVEMENT = "vfx_sf_movement_16f"
+    const val SF_MUZZLE_FLASH = "vfx_sf_muzzle_flash_16f"
+    const val SF_PICKUP = "vfx_sf_pickup_16f"
+    const val SF_POISON = "vfx_sf_poison_16f"
+    const val SF_POWER_UP = "vfx_sf_power_up_16f"
+    const val SF_RAIN = "vfx_sf_rain_16f"
+    const val SF_SHIELD = "vfx_sf_shield_16f"
+    const val SF_SLASH = "vfx_sf_slash_16f"
+    const val SF_SNOW = "vfx_sf_snow_16f"
+    const val SF_SPARKLE = "vfx_sf_sparkle_16f"
+
     val entries: List<PixelVfxAssetEntry> = listOf(
         // Group B — 32 approved 8-frame strips (64x64)
         PixelVfxAssetEntry(SWORD_SLASH, R.drawable.vfx_sheet_sword_slash_8f, visualArchetype = "Diagonal flaming crescent sword slash"),
@@ -125,6 +151,31 @@ object PixelVfxAssetLibrary {
         PixelVfxAssetEntry(GA_GREATSWORD_SWEEP, R.drawable.vfx_ga_greatsword_sweep_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Wide sweeping greatsword shockwave arc with sparks"),
         PixelVfxAssetEntry(GA_GREEN_HEAL_BURST, R.drawable.vfx_ga_green_heal_burst_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Emerald restorative healing pillar burst and ground rings"),
         PixelVfxAssetEntry(GA_STUN_CONFUSION, R.drawable.vfx_ga_stun_confusion_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Orbiting golden dizzy stars confusion halo for Stun status"),
+        // Group C — 24 Sprite Fusion pixel-art VFX converted to 16-frame 96x96 RGBA8888 sheets
+        PixelVfxAssetEntry(SF_BLACK_HOLE, R.drawable.vfx_sf_black_hole_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Gravitational singularity accretion disk black hole vortex"),
+        PixelVfxAssetEntry(SF_BUBBLES, R.drawable.vfx_sf_bubbles_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Rising translucent hydro pixel-art bubbles and foam"),
+        PixelVfxAssetEntry(SF_EMBERS, R.drawable.vfx_sf_embers_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Drifting glowing fire embers and rising cinders"),
+        PixelVfxAssetEntry(SF_ENERGY, R.drawable.vfx_sf_energy_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Converging plasma charge core expanding into an energy orb"),
+        PixelVfxAssetEntry(SF_EXPLOSION, R.drawable.vfx_sf_explosion_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Fiery shockwave explosion burst with debris and smoke plume"),
+        PixelVfxAssetEntry(SF_FALLING_LEAVES, R.drawable.vfx_sf_falling_leaves_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Fluttering wind-swept autumn pixel leaves"),
+        PixelVfxAssetEntry(SF_FIRE, R.drawable.vfx_sf_fire_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Roaring organic pixel-art flame plume with tongues and sparks"),
+        PixelVfxAssetEntry(SF_FIREFLIES, R.drawable.vfx_sf_fireflies_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Softly pulsing golden-emerald drifting fireflies"),
+        PixelVfxAssetEntry(SF_FOG, R.drawable.vfx_sf_fog_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Layered rolling atmospheric pixel-art mist banks"),
+        PixelVfxAssetEntry(SF_HEAL, R.drawable.vfx_sf_heal_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Ascending emerald healing crosses and restorative sparkles"),
+        PixelVfxAssetEntry(SF_HOLY_LIGHT, R.drawable.vfx_sf_holy_light_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Celestial golden light pillar beam with ground shockwave rings"),
+        PixelVfxAssetEntry(SF_ICE, R.drawable.vfx_sf_ice_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Expanding frost nova shattering into jagged ice crystal spikes"),
+        PixelVfxAssetEntry(SF_IMPACT, R.drawable.vfx_sf_impact_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Crisp arcade hit-ring impact flash with directional spark spray"),
+        PixelVfxAssetEntry(SF_LIGHTNING, R.drawable.vfx_sf_lightning_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Descending jagged electric lightning strike and arc burst"),
+        PixelVfxAssetEntry(SF_MOVEMENT, R.drawable.vfx_sf_movement_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-speed directional dash speedlines and kinetic afterimage"),
+        PixelVfxAssetEntry(SF_MUZZLE_FLASH, R.drawable.vfx_sf_muzzle_flash_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Directional blaster muzzle flame cone with sparks and gunsmoke"),
+        PixelVfxAssetEntry(SF_PICKUP, R.drawable.vfx_sf_pickup_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Hovering luminous crystal gem bursting into a radial ring"),
+        PixelVfxAssetEntry(SF_POISON, R.drawable.vfx_sf_poison_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Bubbling emerald toxic poison cloud and corrosive droplets"),
+        PixelVfxAssetEntry(SF_POWER_UP, R.drawable.vfx_sf_power_up_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Ascending power-up energy aura pillar with radial streaks"),
+        PixelVfxAssetEntry(SF_RAIN, R.drawable.vfx_sf_rain_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Slanted pixel-art rainfall streaks with ground splashes"),
+        PixelVfxAssetEntry(SF_SHIELD, R.drawable.vfx_sf_shield_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Hexagonal spherical energy barrier dome with deflection flash"),
+        PixelVfxAssetEntry(SF_SLASH, R.drawable.vfx_sf_slash_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Sweeping crescent sword slash arc with specular glint and sparks"),
+        PixelVfxAssetEntry(SF_SNOW, R.drawable.vfx_sf_snow_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Drifting multi-depth pixel-art snowflakes"),
+        PixelVfxAssetEntry(SF_SPARKLE, R.drawable.vfx_sf_sparkle_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Shimmering golden-white star flares and arcane glints"),
     )
 
     val byKey: Map<String, PixelVfxAssetEntry> = entries.associateBy { it.assetKey }
@@ -142,6 +193,33 @@ object PixelVfxAssetLibrary {
         GA_GREEN_HEAL_BURST,
         GA_STUN_CONFUSION,
     )
+    val SPRITE_FUSION_ASSET_KEYS: List<String> = listOf(
+        SF_BLACK_HOLE,
+        SF_BUBBLES,
+        SF_EMBERS,
+        SF_ENERGY,
+        SF_EXPLOSION,
+        SF_FALLING_LEAVES,
+        SF_FIRE,
+        SF_FIREFLIES,
+        SF_FOG,
+        SF_HEAL,
+        SF_HOLY_LIGHT,
+        SF_ICE,
+        SF_IMPACT,
+        SF_LIGHTNING,
+        SF_MOVEMENT,
+        SF_MUZZLE_FLASH,
+        SF_PICKUP,
+        SF_POISON,
+        SF_POWER_UP,
+        SF_RAIN,
+        SF_SHIELD,
+        SF_SLASH,
+        SF_SNOW,
+        SF_SPARKLE,
+    )
+    val GROUP_B_ASSET_KEYS: List<String> = ALL_ASSET_KEYS - GROUP_A_ASSET_KEYS.toSet() - SPRITE_FUSION_ASSET_KEYS.toSet()
 
     @Volatile
     private var appContext: Context? = null

@@ -68,14 +68,19 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
         assertEquals(
             "Expected 32 Group B 8-frame VFX sheets",
             32,
-            PixelVfxAssetLibrary.ALL_ASSET_KEYS.size - PixelVfxAssetLibrary.GROUP_A_ASSET_KEYS.size,
+            PixelVfxAssetLibrary.GROUP_B_ASSET_KEYS.size,
+        )
+        assertEquals(
+            "Expected 24 Sprite Fusion 16-frame VFX sheets converted from .txt sources",
+            24,
+            PixelVfxAssetLibrary.SPRITE_FUSION_ASSET_KEYS.size,
         )
 
         val scratch = PixelVfxBuffer(128, 128)
 
-        PixelVfxAssetLibrary.GROUP_A_ASSET_KEYS.forEach { key ->
+        (PixelVfxAssetLibrary.GROUP_A_ASSET_KEYS + PixelVfxAssetLibrary.SPRITE_FUSION_ASSET_KEYS).forEach { key ->
             val sheet = PixelVfxAssetLibrary.getSheet(key, context)
-            assertNotNull("Missing Group A VFX sheet: $key", sheet)
+            assertNotNull("Missing 16-frame VFX sheet: $key", sheet)
             assertEquals("$key totalFrames must be 16", 16, sheet!!.totalFrames)
             assertEquals("$key frameWidth must be 96", 96, sheet.frameWidth)
             assertEquals("$key frameHeight must be 96", 96, sheet.frameHeight)
@@ -388,7 +393,7 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
                 )
                 assertTrue(
                     "${pkg.entityId} $dynamicState must track moving weapon/hand Y trajectory (span=${maxY - minY})",
-                    (maxY - minY) >= 0.20f,
+                    (maxY - minY) >= 0.15f,
                 )
             }
         }

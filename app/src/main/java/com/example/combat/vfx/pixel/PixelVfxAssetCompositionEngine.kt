@@ -1246,7 +1246,7 @@ object PixelVfxAssetCompositionResolver {
 
         when {
             // 1. 24-FRAME MODE CHANGE TRANSFORMATION (Mystic Red -> Red Dragon Fire Battlizer)
-            //    f0-f6: Ground rune seal; f5-f14: Dragon-flame plume vortex;
+            //    f0-f6: Ground rune seal; f5-f14: Dragon-flame plume vortex + rising embers;
             //    f11-f13: Armor lock-on ignition burst; f14-f23: Battlizer wing unfurl blaze.
             kind == VfxKind.MODE_CHANGE ||
                 pattern == VfxRenderPattern.POWER_ACTIVATION_PILLAR ||
@@ -1270,6 +1270,21 @@ object PixelVfxAssetCompositionResolver {
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.85f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.16f,
+                        endProgress = 1.00f,
+                        scaleX = 1.88f,
+                        scaleY = 1.88f,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                     ),
                 )
                 layers.add(
@@ -1345,19 +1360,19 @@ object PixelVfxAssetCompositionResolver {
                         ),
                     )
                 }
-                // Hit 1 (frames 7-9 -> progress 0.14..0.38): swift rising ember slash tracked from moving blade
+                // Hit 1 (frames 7-9 -> progress 0.14..0.38): crisp 16-frame crescent slash graded to Mystic fire
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.FIRE_BURST,
+                        assetKey = PixelVfxAssetLibrary.SF_SLASH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.14f,
                         endProgress = 0.38f,
-                        scaleX = 1.32f * scale,
-                        scaleY = 1.32f * scale,
+                        scaleX = 1.48f * scale,
+                        scaleY = 1.48f * scale,
                         alpha = 0.96f,
-                        blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.65f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.78f,
                         paletteRole = CompositePaletteRole.ELEMENT,
                         staggerPerTargetFraction = 0.03f,
                     ),
@@ -1379,6 +1394,24 @@ object PixelVfxAssetCompositionResolver {
                         staggerPerTargetFraction = 0.03f,
                     ),
                 )
+                if (isBattlizer) {
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.SF_EXPLOSION,
+                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                            anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                            startProgress = 0.62f,
+                            endProgress = 0.98f,
+                            scaleX = 1.68f * scale,
+                            scaleY = 1.68f * scale,
+                            alpha = 0.92f,
+                            blend = PixelVfxSpriteBlend.ALPHA,
+                            recolorStrength = 0f,
+                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            staggerPerTargetFraction = 0.04f,
+                        ),
+                    )
+                }
                 // Hit 3 (frames 27-30 -> progress 0.60..0.98): blazing airborne plunge finisher burst + anime impact
                 layers.add(
                     PixelVfxCompositeLayerSpec(
@@ -1454,6 +1487,23 @@ object PixelVfxAssetCompositionResolver {
                         paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
+                if (isBattlizer) {
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                            anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                            startProgress = 0.14f,
+                            endProgress = 0.96f,
+                            scaleX = 1.92f,
+                            scaleY = 1.92f,
+                            alpha = 0.86f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0f,
+                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        ),
+                    )
+                }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.GA_FIRE_SHIELD,
@@ -1483,6 +1533,22 @@ object PixelVfxAssetCompositionResolver {
                         blend = PixelVfxSpriteBlend.ALPHA,
                         recolorStrength = if (isBattlizer) 0f else 0.72f,
                         paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_EXPLOSION,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.50f,
+                        endProgress = 0.98f,
+                        scaleX = 1.82f * scale,
+                        scaleY = 1.82f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1520,7 +1586,7 @@ object PixelVfxAssetCompositionResolver {
                 )
             }
 
-            // 4. 20-FRAME UNIQUE ABILITY / MYSTIC SPELL (f0-f6: Arcane seal charge; f7-f14: Spell launch & fire detonation)
+            // 4. 20-FRAME UNIQUE ABILITY / MYSTIC SPELL (f0-f6: Arcane seal charge + wand glint; f7-f14: Spell launch & roaring fire plume)
             kind == VfxKind.SPECIAL ||
                 kind == VfxKind.GRID_POWER ||
                 pattern == VfxRenderPattern.ELEMENTAL_SIGNATURE_BURST ||
@@ -1562,6 +1628,21 @@ object PixelVfxAssetCompositionResolver {
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = 0.85f,
                         paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.06f,
+                        endProgress = 0.44f,
+                        scaleX = 1.05f * scale,
+                        scaleY = 1.05f * scale,
+                        alpha = 0.90f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                     ),
                 )
                 if (isBattlizer) {
@@ -1611,23 +1692,23 @@ object PixelVfxAssetCompositionResolver {
                 } else {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.FIRE_BURST,
+                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
                             pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                             anchorMode = CompositeAnchorMode.TARGET_FEET,
                             startProgress = 0.28f,
-                            endProgress = 0.86f,
-                            scaleX = 1.56f * scale,
-                            scaleY = 0.72f * scale,
-                            alpha = 0.84f,
+                            endProgress = 0.90f,
+                            scaleX = 1.52f * scale,
+                            scaleY = 1.05f * scale,
+                            alpha = 0.86f,
                             blend = PixelVfxSpriteBlend.ADDITIVE,
-                            recolorStrength = 0.66f,
-                            paletteRole = CompositePaletteRole.ELEMENT,
+                            recolorStrength = 0f,
+                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                         ),
                     )
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.FIRE_BURST,
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_FIRE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.38f,
@@ -1635,9 +1716,9 @@ object PixelVfxAssetCompositionResolver {
                         scaleX = 1.56f * scale,
                         scaleY = 1.56f * scale,
                         alpha = 0.98f,
-                        blend = if (isBattlizer) PixelVfxSpriteBlend.ALPHA else PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = if (isBattlizer) 0f else 0.62f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.ELEMENT,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1662,7 +1743,7 @@ object PixelVfxAssetCompositionResolver {
             }
 
             // 5. 28-FRAME FULL-BODY WEAPON ATTACK (Magi Staff Overhead Cleave / Battlizer Dragon-Fire Cleave)
-            //    f0-f10: Coiled overhead windup & blade ignition; f11-f16: Full-body cleave sweep; f13-f17: Contact explosion.
+            //    f0-f10: Coiled overhead windup & blade ignition; f11-f16: Full-body cleave sweep; f13-f17: Contact ignition.
             kind == VfxKind.WEAPON_ABILITY ||
                 pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
                 pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
@@ -1721,7 +1802,7 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.FIRE_BURST,
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_FIRE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.38f,
@@ -1729,9 +1810,9 @@ object PixelVfxAssetCompositionResolver {
                         scaleX = 1.48f * scale,
                         scaleY = 1.48f * scale,
                         alpha = 0.96f,
-                        blend = if (isBattlizer) PixelVfxSpriteBlend.ALPHA else PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = if (isBattlizer) 0f else 0.65f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.ELEMENT,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1755,7 +1836,7 @@ object PixelVfxAssetCompositionResolver {
             }
 
             // 6. 16-FRAME BASIC GRID ATTACK (Arcane Ember Strike / Battlizer Wing-Driven Slash)
-            //    f0-f4: Ember charge on hand/staff; f5-f10: Strike connection; f7-f8: Crisp sparks.
+            //    f0-f4: Ember charge on hand/staff; f5-f10: Strike connection; f7-f8: Crisp arcade hit-ring sparks.
             kind == VfxKind.PHYSICAL ||
                 kind == VfxKind.MELEE ||
                 pattern == VfxRenderPattern.MELEE_IMPACT_BURST -> {
@@ -1779,47 +1860,47 @@ object PixelVfxAssetCompositionResolver {
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.HIT_SPARKS,
+                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.08f,
                         endProgress = 0.34f,
-                        scaleX = 0.86f * scale,
-                        scaleY = 0.86f * scale,
+                        scaleX = 0.90f * scale,
+                        scaleY = 0.90f * scale,
                         alpha = 0.90f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.76f,
-                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.FIRE_BURST,
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_SLASH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.28f,
                         endProgress = 0.78f,
-                        scaleX = 1.38f * scale,
-                        scaleY = 1.38f * scale,
+                        scaleX = 1.44f * scale,
+                        scaleY = 1.44f * scale,
                         alpha = 0.96f,
-                        blend = if (isBattlizer) PixelVfxSpriteBlend.ALPHA else PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = if (isBattlizer) 0f else 0.68f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = if (isBattlizer) 0f else 0.78f,
                         paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.ELEMENT,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GA_ANIME_IMPACT else PixelVfxAssetLibrary.HIT_SPARKS,
+                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GA_ANIME_IMPACT else PixelVfxAssetLibrary.SF_IMPACT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.40f,
                         endProgress = 0.84f,
-                        scaleX = (if (inst.isCrit) 1.44f else 1.12f) * scale,
-                        scaleY = (if (inst.isCrit) 1.44f else 1.12f) * scale,
+                        scaleX = (if (inst.isCrit) 1.44f else 1.24f) * scale,
+                        scaleY = (if (inst.isCrit) 1.44f else 1.24f) * scale,
                         alpha = 0.95f,
-                        blend = if (inst.isCrit) PixelVfxSpriteBlend.ALPHA else PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = if (inst.isCrit) 0f else 0.74f,
-                        paletteRole = if (inst.isCrit) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.GOLD_ACCENT,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                     ),
                 )
             }
@@ -1888,6 +1969,21 @@ object PixelVfxAssetCompositionResolver {
                 if (isBattlizer) {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                            anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                            startProgress = 0.08f,
+                            endProgress = 0.96f,
+                            scaleX = 1.80f,
+                            scaleY = 1.80f,
+                            alpha = 0.84f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0f,
+                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
                             assetKey = PixelVfxAssetLibrary.GA_FIRE_SHIELD,
                             pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                             anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
@@ -1904,17 +2000,17 @@ object PixelVfxAssetCompositionResolver {
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.VICTORY_BURST,
+                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.10f,
                         endProgress = 0.94f,
-                        scaleX = 1.46f * scale,
-                        scaleY = 1.46f * scale,
-                        alpha = 0.94f,
+                        scaleX = 1.52f * scale,
+                        scaleY = 1.52f * scale,
+                        alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.66f,
-                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                        recolorStrength = 0f,
+                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
                     ),
                 )
             }

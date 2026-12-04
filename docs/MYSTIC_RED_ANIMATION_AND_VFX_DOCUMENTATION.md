@@ -2,13 +2,13 @@
 
 **Ranger Saga — Option B (Classic 90s Arcade Chibi HD Pixel Art) Production Breakdown**
 **Entities Covered:** `mystic_red` (Nick Russell — Red Mystic Ranger) & `mystic_red_battlizer` (Red Dragon Fire Battlizer)
-**Total Production Assets:** **23 Transparent RGBA Sprite Sheets · 596 Individually Articulated Frames (`256×256` cells, `groundAlignY = 236/256`)**
+**Total Production Assets:** **23 Transparent RGBA Sprite Sheets · 596 Individually Articulated Frames (`256×256` native cells, `groundAlignY = 238/256`)**
 
 ---
 
 ## Executive Summary & Before-vs-After Proof
 
-The previous Mystic Red sheets rotated or sheared a static standing sprite while floating disconnected slash arcs in front of his hand. This rework replaces every sheet with **true 90s arcade fighting-game full-body articulation** (head/helmet tilt, twisting torso, independent shoulders/elbows/fists, 2-bone IK legs/knees/boots, forward/back footwork, leaps, crouches, knockback slide, organic cubic-Bézier flowing cape, articulated 6-feather Battlizer dragon wings, and pixel-exact Option B helmets + Magi Staff rotated in real hand trajectories).
+The previous Mystic Red sheets rotated or sheared a static standing sprite while floating disconnected slash arcs in front of his hand. This rework replaces every sheet with **true 90s arcade fighting-game full-body articulation built directly from 100% approved Option B master sprite parts** (`img_ranger_mystic_red_option_b.png`, `img_suit_mystic_red_battlizer_option_b.png`, and `img_weapon_mystic_red_option_b.png`). Every helmet, torso, M-belt/dragon-buckle, gold wing pauldron, sculpted fist, striped thigh, gold-cuffed boot, Battlizer greave, swooping crimson/silver cape wing, 6-feather dragon wing, full-scale Base Magi Staff, and Battlizer Fire Heart Dragon Blade is rendered at crisp native `256×256` resolution with exact approved proportions, outlines (`#05070C`), shading, and **1:1 weapon grip & placement** (fist wrapped cleanly around the hilt, winged crossguard & emerald gem in clear silhouette above the knuckles, pommel below the fist).
 
 Simultaneously, all existing approved Mystic Red VFX identities (`PixelVfxAssetCompositionEngine.kt` recipes `recipe_mystic_red_*_sync`) were **preserved** and upgraded with **live per-frame animation anchor tracking** (`HdPixelVfxCanvasRenderer.resolveDynamicAnimationWeaponTip`), replacing hardcoded static offsets so weapon trails, rune charges, spell launches, shield blocks, and 3-hit combo impacts follow Mystic Red's real moving weapon and hands frame by frame.
 
@@ -78,7 +78,7 @@ Simultaneously, all existing approved Mystic Red VFX identities (`PixelVfxAssetC
 ### 7. Transformed Form (Red Dragon Fire Battlizer) — Weapon Attack & Supernova Ultimate
 ![Battlizer Weapon Attack Breakdown](./images/breakdown_07a_battlizer_weapon.png)
 ![Battlizer Ultimate Breakdown](./images/breakdown_07b_battlizer_ultimate.png)
-- **Elevated Identity:** Preserves every approved Option B Battlizer design hallmark (horned Dragon Helmet with cheek wings, white gauntlets, gold/steel greaves & tassets, articulated 6-feather crimson/steel wings) while executing the full 28f cleave and 40f winged supernova plunge with **zero top-of-cell horn clipping**.
+- **Elevated Identity:** Uses 100% approved Option B Battlizer master parts (horned Dragon Helmet with cheek wings, white gauntlets, gold wing pauldrons, dragon-head belt buckle, gold/steel greaves & tassets, articulated 6-feather crimson/steel wings, and the exact approved **Fire Heart Dragon Blade** extracted directly from `img_suit_mystic_red_battlizer_option_b.png`) while executing the full 28f cleave and 40f winged supernova plunge with **zero top-of-cell horn clipping**.
 - **Elevated VFX:** Every Battlizer combat recipe retains the persistent `GA_FIRE_SHIELD` dragon-fire aura behind the Ranger plus `GA_BLAZING_COMBO`, `GA_ANIME_IMPACT`, and Sprite Fusion `holy-light` / `power-up` elevation.
 
 ### 8. Hit Reaction & Physical Knockback Displacement (16f @ 20 FPS)
@@ -108,33 +108,33 @@ Simultaneously, all existing approved Mystic Red VFX identities (`PixelVfxAssetC
 
 ## Technical Specification Matrix (All 23 Sheets · 596 Frames)
 
-All sheets use transparent RGBA PNG format, `256×256` px cells, `pivot = (0.50, 0.922)`, `groundAlignY = 236/256`, `#05070C` pixel outlines, and verified MD5 hashes enforced by Robolectric tests.
+All sheets use transparent RGBA PNG format, crisp native `256×256` px cells, `pivot = (0.50, 0.930)`, `groundAlignY = 238/256`, `#05070C` pixel outlines, and verified MD5 hashes enforced by Robolectric tests.
 
 | Entity | State ID (`HdRangerAnimState`) | Drawable Resource Filename | Atlas Px | Grid | Frames | FPS | Loop | Next State | Verified MD5 Hash |
 |---|---|---|---|---|---:|---:|---|---|---|
-| `mystic_red` | `ranger_standard_idle` | `hd_anim_mystic_red_standard_idle.png` | `1280×1024` | 5×4 | 20 | 16 | Yes | — | `d0a07aa63063f636ee5074d917bbf0da` |
-| `mystic_red` | `ranger_battle_idle` | `hd_anim_mystic_red_battle_idle.png` | `1280×1024` | 5×4 | 20 | 18 | Yes | — | `2e9aef8b286162d48595fdf6b1ee91bf` |
-| `mystic_red` | `ranger_basic_grid_attack` | `hd_anim_mystic_red_basic_grid_attack.png` | `1536×1024` | 6×4 | 24 | 22 | No | `ranger_battle_idle` | `40205c5f9158f39031c9a62f74652551` |
-| `mystic_red` | `ranger_weapon_attack` | `hd_anim_mystic_red_weapon_attack.png` | `1792×1024` | 7×4 | 28 | 24 | No | `ranger_battle_idle` | `9685503925bc8ccc7e273629769a1f10` |
-| `mystic_red` | `ranger_unique_ability` | `hd_anim_mystic_red_unique_ability.png` | `2048×1024` | 8×4 | 32 | 22 | No | `ranger_battle_idle` | `d655751d0ba8fa9134c505a09c3acaf4` |
-| `mystic_red` | `ranger_ultimate_ability` | `hd_anim_mystic_red_ultimate_ability.png` | `2048×1280` | 8×5 | 40 | 24 | No | `ranger_battle_idle` | `4cb1f5de84ad0b64402ad9061559e0c2` |
-| `mystic_red` | `ranger_hit_reaction` | `hd_anim_mystic_red_hit_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `0d253b3391cbe7d8a902e956c70a2a4d` |
-| `mystic_red` | `ranger_block_reaction` | `hd_anim_mystic_red_block_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `1eb4d6ad385e3fdc1f5b7706ad957bf7` |
-| `mystic_red` | `ranger_combo_sequence` | `hd_anim_mystic_red_combo_sequence.png` | `1536×1536` | 6×6 | 36 | 24 | No | `ranger_battle_idle` | `604fc92aa0dc67d87d86021d4d310366` |
-| `mystic_red` | `ranger_victory` | `hd_anim_mystic_red_victory.png` | `1536×1024` | 6×4 | 24 | 18 | Yes | — | `4c37ffecd825e3514fad71254f603d5a` |
-| `mystic_red` | `ranger_defeat` | `hd_anim_mystic_red_defeat.png` | `1536×768` | 6×3 | 18 | 16 | No (Hold) | `null` | `47f69fb8534033f80b0a021edcf08cb6` |
-| `mystic_red_battlizer` | `ranger_standard_idle` | `hd_anim_mystic_red_battlizer_standard_idle.png` | `1280×1024` | 5×4 | 20 | 16 | Yes | — | `a6de31996dd74b0b5b5051d3a2443e37` |
-| `mystic_red_battlizer` | `ranger_battle_idle` | `hd_anim_mystic_red_battlizer_battle_idle.png` | `1280×1024` | 5×4 | 20 | 18 | Yes | — | `7aef9f5a7f36f959172e4325a5d25eb1` |
-| `mystic_red_battlizer` | `ranger_basic_grid_attack` | `hd_anim_mystic_red_battlizer_basic_grid_attack.png` | `1536×1024` | 6×4 | 24 | 22 | No | `ranger_battle_idle` | `8b4a65435646a5f2394921fa1a91fb5b` |
-| `mystic_red_battlizer` | `ranger_weapon_attack` | `hd_anim_mystic_red_battlizer_weapon_attack.png` | `1792×1024` | 7×4 | 28 | 24 | No | `ranger_battle_idle` | `64419abe3ba1278651f669f615dfbeee` |
-| `mystic_red_battlizer` | `ranger_unique_ability` | `hd_anim_mystic_red_battlizer_unique_ability.png` | `2048×1024` | 8×4 | 32 | 22 | No | `ranger_battle_idle` | `8cd7f5a3f9717835e27f258fd274d132` |
-| `mystic_red_battlizer` | `ranger_ultimate_ability` | `hd_anim_mystic_red_battlizer_ultimate_ability.png` | `2048×1280` | 8×5 | 40 | 24 | No | `ranger_battle_idle` | `6540790def211df2af26b2e2bd220592` |
-| `mystic_red_battlizer` | `ranger_hit_reaction` | `hd_anim_mystic_red_battlizer_hit_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `2ce7fddb43ffbc7288fa3fddcef347a6` |
-| `mystic_red_battlizer` | `ranger_block_reaction` | `hd_anim_mystic_red_battlizer_block_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `8b50d0ff19cbf9145169d3858061ea32` |
-| `mystic_red_battlizer` | `ranger_combo_sequence` | `hd_anim_mystic_red_battlizer_combo_sequence.png` | `1536×1536` | 6×6 | 36 | 24 | No | `ranger_battle_idle` | `3898e81ddfdf32686d73d7708c98000f` |
-| `mystic_red_battlizer` | `ranger_victory` | `hd_anim_mystic_red_battlizer_victory.png` | `1536×1024` | 6×4 | 24 | 18 | Yes | — | `3afd9c77c3c6f9fcfcd07582ffe0e384` |
-| `mystic_red_battlizer` | `ranger_defeat` | `hd_anim_mystic_red_battlizer_defeat.png` | `1536×768` | 6×3 | 18 | 16 | No (Hold) | `null` | `1afe36c0e438e0cd5d6d0ab727169997` |
-| Shared | `ranger_mode_transform` | `hd_anim_mystic_red_mode_transform.png` | `2048×1536` | 8×6 | 48 | 22 | No | `ranger_battle_idle` | `48f34e5165964d5e33b006583398ac5d` |
+| `mystic_red` | `ranger_standard_idle` | `hd_anim_mystic_red_standard_idle.png` | `1280×1024` | 5×4 | 20 | 16 | Yes | — | `f4e4c9b087a23f1c1dd25215fe31a2ae` |
+| `mystic_red` | `ranger_battle_idle` | `hd_anim_mystic_red_battle_idle.png` | `1280×1024` | 5×4 | 20 | 18 | Yes | — | `f6481ff9d5d07f0144fd689f15febb66` |
+| `mystic_red` | `ranger_basic_grid_attack` | `hd_anim_mystic_red_basic_grid_attack.png` | `1536×1024` | 6×4 | 24 | 22 | No | `ranger_battle_idle` | `913792b5d6b34c8bbeb7e4db09190a8a` |
+| `mystic_red` | `ranger_weapon_attack` | `hd_anim_mystic_red_weapon_attack.png` | `1792×1024` | 7×4 | 28 | 24 | No | `ranger_battle_idle` | `fb2674ab69607fb1d9aafac27d06b850` |
+| `mystic_red` | `ranger_unique_ability` | `hd_anim_mystic_red_unique_ability.png` | `2048×1024` | 8×4 | 32 | 22 | No | `ranger_battle_idle` | `99349f4c6e2f54d2e195f9d8f1b13391` |
+| `mystic_red` | `ranger_ultimate_ability` | `hd_anim_mystic_red_ultimate_ability.png` | `2048×1280` | 8×5 | 40 | 24 | No | `ranger_battle_idle` | `a1d9d1d695d6a5da99704bc64eaa5fa5` |
+| `mystic_red` | `ranger_hit_reaction` | `hd_anim_mystic_red_hit_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `097d8334315e5b3e26a9971c2dcb6606` |
+| `mystic_red` | `ranger_block_reaction` | `hd_anim_mystic_red_block_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `a32b6ae14af15e0520b06c6a52edd184` |
+| `mystic_red` | `ranger_combo_sequence` | `hd_anim_mystic_red_combo_sequence.png` | `1536×1536` | 6×6 | 36 | 24 | No | `ranger_battle_idle` | `74379c71b78b147af2650518409e74e5` |
+| `mystic_red` | `ranger_victory` | `hd_anim_mystic_red_victory.png` | `1536×1024` | 6×4 | 24 | 18 | Yes | — | `0583f2d95cf37760bdb5408d008d2123` |
+| `mystic_red` | `ranger_defeat` | `hd_anim_mystic_red_defeat.png` | `1536×768` | 6×3 | 18 | 16 | No (Hold) | `null` | `8a3e5bbf54cb600e994cb755b75beabd` |
+| `mystic_red_battlizer` | `ranger_standard_idle` | `hd_anim_mystic_red_battlizer_standard_idle.png` | `1280×1024` | 5×4 | 20 | 16 | Yes | — | `7783da9afe7348698a4468666a8cdebc` |
+| `mystic_red_battlizer` | `ranger_battle_idle` | `hd_anim_mystic_red_battlizer_battle_idle.png` | `1280×1024` | 5×4 | 20 | 18 | Yes | — | `e36e1a7785a0a6fcdd14688102291dd5` |
+| `mystic_red_battlizer` | `ranger_basic_grid_attack` | `hd_anim_mystic_red_battlizer_basic_grid_attack.png` | `1536×1024` | 6×4 | 24 | 22 | No | `ranger_battle_idle` | `d11b7120ebef0b095075b6d654ed7f66` |
+| `mystic_red_battlizer` | `ranger_weapon_attack` | `hd_anim_mystic_red_battlizer_weapon_attack.png` | `1792×1024` | 7×4 | 28 | 24 | No | `ranger_battle_idle` | `020885ede992d10c7d1d9960685706b3` |
+| `mystic_red_battlizer` | `ranger_unique_ability` | `hd_anim_mystic_red_battlizer_unique_ability.png` | `2048×1024` | 8×4 | 32 | 22 | No | `ranger_battle_idle` | `9f942c0fab69f8f1fa2d547044fe73e5` |
+| `mystic_red_battlizer` | `ranger_ultimate_ability` | `hd_anim_mystic_red_battlizer_ultimate_ability.png` | `2048×1280` | 8×5 | 40 | 24 | No | `ranger_battle_idle` | `b815204d4588b0206931f210f007d068` |
+| `mystic_red_battlizer` | `ranger_hit_reaction` | `hd_anim_mystic_red_battlizer_hit_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `f2d814fae4d09de7098a411efaa7912a` |
+| `mystic_red_battlizer` | `ranger_block_reaction` | `hd_anim_mystic_red_battlizer_block_reaction.png` | `1024×1024` | 4×4 | 16 | 20 | No | `ranger_battle_idle` | `ea9c6774dad25a9ef582a3a7924a2d7d` |
+| `mystic_red_battlizer` | `ranger_combo_sequence` | `hd_anim_mystic_red_battlizer_combo_sequence.png` | `1536×1536` | 6×6 | 36 | 24 | No | `ranger_battle_idle` | `485e94f8125f3e0445caa65ee1fff6ca` |
+| `mystic_red_battlizer` | `ranger_victory` | `hd_anim_mystic_red_battlizer_victory.png` | `1536×1024` | 6×4 | 24 | 18 | Yes | — | `8ac1d7a9f2dcb7640b7e56af1f9c17ae` |
+| `mystic_red_battlizer` | `ranger_defeat` | `hd_anim_mystic_red_battlizer_defeat.png` | `1536×768` | 6×3 | 18 | 16 | No (Hold) | `null` | `ee0a3f6923553a5a2585e48bacb73983` |
+| Shared | `ranger_mode_transform` | `hd_anim_mystic_red_mode_transform.png` | `2048×1536` | 8×6 | 48 | 22 | No | `ranger_battle_idle` | `907c58ecbc1fe06c379c679dea8b7c53` |
 
 ---
 
