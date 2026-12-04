@@ -20,13 +20,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Renders the 5-layer dimensional battlefield environment in crisp 90s Arcade HD Pixel Art
- * with Cinematic Lighting:
- * 1. Far Background Atmosphere & Sky Integration (paired with parallax backdrop Image)
- * 2. Midground Architecture, Landmarks & Restrained Animated World Elements
- * 3. Near Environment Framing Props & Combat-Reactive Perimeter Lighting
- * 4. True Perspective Ground Plane, Tactical Pads, & Grounded Unit Contact Shadows
- * 5. Foreground Atmospheric Depth Particles, Light Shafts & Subtle Impact Feedback
+ * Renders the 5-layer straight-on fighting-game battlefield environment in crisp 90s Arcade HD
+ * Pixel Art with Cinematic Lighting (inspired by straight-on Mortal Kombat X environmental staging):
+ * 1. Far Background Sky & Open Backdrop Integration (reveals environment artwork cleanly above the horizon)
+ * 2. Upright Midground Architecture, Landmarks & Restrained Animated World Elements
+ * 3. Straight-On Stage Curb, Parapet Seam & Near-Stage Architectural Framing Pillars
+ * 4. Shallow Straight-On Fighting-Plane Floor Deck, Low-Profile Tactical Stance Markers & Grounded Shadows
+ * 5. Foreground Stage Apron Framing, Atmospheric Depth Particles, Light Shafts & Subtle Impact Feedback
  *
  * Strictly zero per-frame allocations for particle arrays — all ambient animation uses
  * deterministic trigonometric progression from [animPhase] and [stageClockSec].
@@ -64,36 +64,39 @@ object DimensionalBattlefieldCanvas {
         }
         val activeGlowColor = vfx?.primaryColor ?: environment.horizonGlowColor
 
-        // === LAYER 1: FAR BACKGROUND ATMOSPHERE & HORIZON LIGHTING ===
+        // === LAYER 1: OPEN STRAIGHT-ON BACKDROP ATMOSPHERE & HORIZON LIGHTING ===
+        // Keep the mid-upper sky transparent enough for the pixel-art environment backdrop to shine clearly
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.00f to environment.skyZenithColor.copy(alpha = 0.72f),
-                    (camera.horizonYFraction * 0.72f).coerceIn(0.05f, 0.30f) to environment.ambientFogColor.copy(alpha = 0.28f),
-                    camera.horizonYFraction to environment.horizonGlowColor.copy(alpha = 0.24f + combatFlash * 0.45f),
-                    (camera.horizonYFraction + 0.08f).coerceAtMost(0.65f) to Color.Transparent,
+                    0.00f to environment.skyZenithColor.copy(alpha = 0.44f),
+                    0.34f to environment.ambientFogColor.copy(alpha = 0.12f),
+                    0.78f to environment.ambientFogColor.copy(alpha = 0.20f),
+                    1.00f to environment.horizonGlowColor.copy(alpha = 0.28f + combatFlash * 0.42f),
                 ),
+                startY = 0f,
+                endY = horizonY,
             ),
             topLeft = Offset.Zero,
-            size = Size(w, horizonY + h * 0.10f),
+            size = Size(w, horizonY),
         )
 
-        // Subtle atmospheric horizon bloom behind midground landmarks
+        // Atmospheric horizon mist/glow separating distant backdrop from midground structures
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    activeGlowColor.copy(alpha = 0.22f + combatFlash * 0.40f),
-                    environment.horizonGlowColor.copy(alpha = 0.10f),
+                    activeGlowColor.copy(alpha = 0.20f + combatFlash * 0.36f),
+                    environment.horizonGlowColor.copy(alpha = 0.08f),
                     Color.Transparent,
                 ),
                 center = Offset(vpX, horizonY),
-                radius = w * 0.56f,
+                radius = w * 0.58f,
             ),
-            topLeft = Offset(vpX - w * 0.56f, horizonY - h * 0.16f),
-            size = Size(w * 1.12f, h * 0.32f),
+            topLeft = Offset(vpX - w * 0.58f, horizonY - h * 0.18f),
+            size = Size(w * 1.16f, h * 0.30f),
         )
 
-        // === LAYER 2: MIDGROUND ENVIRONMENT LANDMARKS & ANIMATED STRUCTURES ===
+        // === LAYER 2: UPRIGHT MIDGROUND ARCHITECTURAL LANDMARKS ===
         drawMidgroundLandmarks(
             environment = environment,
             camera = camera,
@@ -102,8 +105,8 @@ object DimensionalBattlefieldCanvas {
             combatFlash = combatFlash,
         )
 
-        // === LAYER 4 (BASE): PERSPECTIVE GROUND PLANE ===
-        drawPerspectiveGroundPlane(
+        // === LAYER 4 (BASE): STRAIGHT-ON FIGHTING-PLANE FLOOR DECK & ARCHITECTURAL CURB ===
+        drawStraightOnFightingFloor(
             environment = environment,
             camera = camera,
             state = state,
@@ -112,8 +115,8 @@ object DimensionalBattlefieldCanvas {
             activeGlowColor = activeGlowColor,
         )
 
-        // === LAYER 3: NEAR ENVIRONMENT SIDE FRAMING & DESTRUCTION DEBRIS ===
-        drawNearEnvironmentFraming(
+        // === LAYER 3: NEAR-STAGE ARCHITECTURAL FRAMING & DESTRUCTION DEBRIS ===
+        drawNearStageFraming(
             environment = environment,
             camera = camera,
             state = state,
@@ -121,9 +124,9 @@ object DimensionalBattlefieldCanvas {
             combatFlash = combatFlash,
         )
 
-        // === LAYER 4 (TACTICAL): FORESHORTENED 6v6 FLOOR PADS & UNIT CONTACT SHADOWS ===
+        // === LAYER 4 (TACTICAL): LOW-PROFILE FIGHTING-PLANE STANCE MARKERS & UNIT CONTACT SHADOWS ===
         if (!state.inZordPhase) {
-            drawPerspectiveTacticalPads(
+            drawStraightOnTacticalStanceMarkers(
                 camera = camera,
                 state = state,
                 baseSpriteScale = baseSpriteScale,
@@ -131,7 +134,7 @@ object DimensionalBattlefieldCanvas {
                 animPhase = animPhase,
             )
         } else {
-            drawColossalArenaBattleRing(
+            drawColossalFightingZoneBand(
                 camera = camera,
                 environment = environment,
                 animPhase = animPhase,
@@ -139,7 +142,7 @@ object DimensionalBattlefieldCanvas {
             )
         }
 
-        // Grounded multi-layered contact shadows & rim reflections under every living combatant
+        // Grounded multi-layered contact shadows & rim reflections anchoring every fighter onto the floor
         state.allies.forEachIndexed { idx, unit ->
             if (unit.isAlive && idx in allyPlacements.indices) {
                 drawUnitGroundedShadow(
@@ -163,7 +166,7 @@ object DimensionalBattlefieldCanvas {
     }
 
     /**
-     * Draws Layer 5 (Foreground atmospheric particles, restrained light shafts, edge framing,
+     * Draws Layer 5 (Foreground stage apron lip, restrained depth particles, volumetric light shafts,
      * and subtle combat-reactive lighting) AFTER sprites and VFX so depth feels rich
      * without ever obscuring silhouettes or HUD elements.
      */
@@ -188,18 +191,18 @@ object DimensionalBattlefieldCanvas {
             0f
         }
 
-        // Subtle volumetric diagonal light shafts (kept low-alpha so silhouettes stay razor crisp)
+        // Subtle volumetric diagonal light shafts from upper stage lighting rig/sky
         val shaftDrift = sin(stageClockSec * 0.45f) * w * 0.03f
-        val shaftAlpha = (environment.lightShaftAlpha + impactAlpha * 0.4f).coerceAtMost(0.22f)
+        val shaftAlpha = (environment.lightShaftAlpha + impactAlpha * 0.4f).coerceAtMost(0.20f)
         for (i in 0..1) {
-            val topX = w * (0.20f + i * 0.56f) + shaftDrift * (if (i == 0) 1f else -0.8f)
-            val beamW = w * 0.14f
-            val skew = if (i == 0) w * 0.09f else -w * 0.09f
+            val topX = w * (0.18f + i * 0.58f) + shaftDrift * (if (i == 0) 1f else -0.8f)
+            val beamW = w * 0.13f
+            val skew = if (i == 0) w * 0.08f else -w * 0.08f
             val beamPath = Path().apply {
                 moveTo(topX, 0f)
                 lineTo(topX + beamW, 0f)
-                lineTo(topX + beamW + skew, h * 0.72f)
-                lineTo(topX + skew, h * 0.72f)
+                lineTo(topX + beamW + skew, h * 0.78f)
+                lineTo(topX + skew, h * 0.78f)
                 close()
             }
             drawPath(
@@ -207,11 +210,11 @@ object DimensionalBattlefieldCanvas {
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         environment.lightShaftColor.copy(alpha = shaftAlpha),
-                        environment.lightShaftColor.copy(alpha = shaftAlpha * 0.35f),
+                        environment.lightShaftColor.copy(alpha = shaftAlpha * 0.32f),
                         Color.Transparent,
                     ),
                     startY = 0f,
-                    endY = h * 0.72f,
+                    endY = h * 0.78f,
                 ),
             )
         }
@@ -222,14 +225,30 @@ object DimensionalBattlefieldCanvas {
             rimColor = environment.rimLightColor,
             glowColor = environment.horizonGlowColor,
             stageClockSec = stageClockSec,
-            parallaxX = camera.parallaxOffsetXPx * 1.35f,
+            parallaxX = camera.parallaxOffsetXPx * 1.45f,
+        )
+
+        // Subtle foreground stage apron silhouette at bottom edge for MK-style foreground depth framing
+        val apronTop = (camera.groundBottomY - h * 0.015f).coerceAtLeast(h * 0.90f)
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color(0xFF03050B).copy(alpha = 0.58f),
+                    Color(0xFF020408).copy(alpha = 0.84f),
+                ),
+                startY = apronTop,
+                endY = h,
+            ),
+            topLeft = Offset(0f, apronTop),
+            size = Size(w, (h - apronTop).coerceAtLeast(1f)),
         )
 
         // Subtle CRT arcade scanline texture (very light, preserves crisp HD pixel art)
         var sy = 0f
         while (sy < h) {
             drawLine(
-                color = Color.Black.copy(alpha = 0.042f),
+                color = Color.Black.copy(alpha = 0.036f),
                 start = Offset(0f, sy),
                 end = Offset(w, sy),
                 strokeWidth = 1f,
@@ -262,8 +281,8 @@ object DimensionalBattlefieldCanvas {
                         Color.Transparent,
                         vfx.primaryColor.copy(alpha = impactAlpha),
                     ),
-                    center = Offset(w * 0.5f, h * 0.52f),
-                    radius = w * 0.75f,
+                    center = Offset(w * 0.5f, h * 0.62f),
+                    radius = w * 0.78f,
                 ),
                 topLeft = Offset.Zero,
                 size = Size(w, h),
@@ -274,7 +293,7 @@ object DimensionalBattlefieldCanvas {
                     colors = listOf(
                         Color.Transparent,
                         Color.Transparent,
-                        RangerCrimson.copy(alpha = 0.16f + animPhase * 0.08f),
+                        RangerCrimson.copy(alpha = 0.14f + animPhase * 0.07f),
                     ),
                 ),
                 topLeft = Offset.Zero,
@@ -298,20 +317,27 @@ object DimensionalBattlefieldCanvas {
 
         when (environment.landmarkKind) {
             MidgroundLandmarkKind.CITY_SKYLINE_BEACONS -> {
-                // Distant animated searchlights & pulsing skyline roof beacons
+                // Upright Angel Grove plaza streetlamps, skyline silhouettes & animated searchlights
                 for (i in 0..3) {
-                    val bx = w * (0.14f + i * 0.24f) + px
-                    val topY = horizonY - h * (0.08f + (i % 2) * 0.05f)
+                    val bx = w * (0.12f + i * 0.25f) + px
+                    val towerW = w * 0.09f
+                    val towerH = h * (0.14f + (i % 2) * 0.07f)
+                    val topY = horizonY - towerH
+                    drawRect(
+                        color = environment.skyZenithColor.copy(alpha = 0.48f),
+                        topLeft = Offset(bx - towerW * 0.5f, topY),
+                        size = Size(towerW, towerH),
+                    )
                     val sweep = sin(stageClockSec * (0.7f + i * 0.15f) + i) * w * 0.06f
                     drawLine(
-                        color = environment.rimLightColor.copy(alpha = 0.12f + combatFlash * 0.2f),
+                        color = environment.rimLightColor.copy(alpha = 0.11f + combatFlash * 0.18f),
                         start = Offset(bx, topY),
                         end = Offset(bx + sweep, 0f),
-                        strokeWidth = 6f,
+                        strokeWidth = 5.5f,
                         cap = StrokeCap.Round,
                     )
                     drawCircle(
-                        color = (if (i % 2 == 0) CyberCyan else MorphinGold).copy(alpha = 0.45f + pulse * 0.35f),
+                        color = (if (i % 2 == 0) CyberCyan else MorphinGold).copy(alpha = 0.48f + pulse * 0.34f),
                         radius = 2.6f,
                         center = Offset(bx, topY),
                     )
@@ -319,99 +345,108 @@ object DimensionalBattlefieldCanvas {
             }
 
             MidgroundLandmarkKind.TOWER_PYLONS, MidgroundLandmarkKind.REACTOR_CONDUITS -> {
-                // Twin armored energy conduits flanking the midground horizon
-                val pylonXs = listOf(w * 0.12f + px, w * 0.88f + px)
+                // Upright armored energy pylons standing on the rear stage deck edge
+                val pylonXs = listOf(w * 0.11f + px, w * 0.89f + px)
                 pylonXs.forEachIndexed { idx, xPos ->
-                    val pylonW = w * 0.048f
-                    val pylonH = h * 0.26f
-                    val topY = horizonY - pylonH * 0.68f
+                    val pylonW = w * 0.056f
+                    val pylonH = h * 0.32f
+                    val topY = horizonY - pylonH
                     drawRect(
-                        color = environment.skyZenithColor.copy(alpha = 0.72f),
+                        color = environment.skyZenithColor.copy(alpha = 0.76f),
                         topLeft = Offset(xPos - pylonW / 2f, topY),
                         size = Size(pylonW, pylonH),
+                    )
+                    drawRect(
+                        color = environment.rimLightColor.copy(alpha = 0.26f),
+                        topLeft = Offset(xPos - pylonW / 2f, topY),
+                        size = Size(pylonW, pylonH),
+                        style = Stroke(width = 1.2f),
                     )
                     val nodeColor = if (environment.landmarkKind == MidgroundLandmarkKind.REACTOR_CONDUITS) {
                         environment.horizonGlowColor
                     } else {
                         environment.rimLightColor
                     }
-                    // Animated upward energy charge rings inside each conduit
                     for (seg in 0..3) {
                         val phase = ((stageClockSec * 0.85f + seg * 0.25f + idx * 0.3f) % 1f)
                         val ry = topY + pylonH * (1f - phase)
                         drawRect(
                             color = nodeColor.copy(alpha = (0.35f + 0.45f * sin(phase * PI.toFloat())).coerceIn(0.1f, 0.85f)),
-                            topLeft = Offset(xPos - pylonW * 0.32f, ry),
-                            size = Size(pylonW * 0.64f, 3.2f),
+                            topLeft = Offset(xPos - pylonW * 0.34f, ry),
+                            size = Size(pylonW * 0.68f, 3.2f),
                         )
                     }
                 }
             }
 
             MidgroundLandmarkKind.ZEDD_LIGHTNING_SPIRES -> {
-                // Pulsing crimson spires & crackling dark lightning arcs along the upper horizon
-                val spireXs = listOf(w * 0.15f + px, w * 0.85f + px)
+                // Towering crimson citadel spires anchored directly onto the fighting terrace parapet
+                val spireXs = listOf(w * 0.14f + px, w * 0.86f + px)
                 spireXs.forEachIndexed { idx, sx ->
-                    val spireH = h * 0.22f
+                    val spireH = h * 0.28f
                     val path = Path().apply {
-                        moveTo(sx - w * 0.03f, horizonY + 8f)
+                        moveTo(sx - w * 0.036f, horizonY)
                         lineTo(sx, horizonY - spireH)
-                        lineTo(sx + w * 0.03f, horizonY + 8f)
+                        lineTo(sx + w * 0.036f, horizonY)
                         close()
                     }
                     drawPath(path, color = Color(0xFF1A070F).copy(alpha = 0.78f))
                     val arcAlpha = (0.30f + 0.45f * sin(stageClockSec * 4.5f + idx * 2.1f).coerceAtLeast(0f)) + combatFlash * 0.3f
                     drawCircle(
                         color = RangerCrimson.copy(alpha = arcAlpha.coerceIn(0f, 0.85f)),
-                        radius = 4.5f + animPhase * 2f,
+                        radius = 4.6f + animPhase * 2f,
                         center = Offset(sx, horizonY - spireH),
                     )
-                    // Jagged subtle arc between spire tip and upper sky
-                    val midX = sx + (if (idx == 0) 1f else -1f) * w * 0.04f * sin(stageClockSec * 3.2f)
+                    val midX = sx + (if (idx == 0) 1f else -1f) * w * 0.045f * sin(stageClockSec * 3.2f)
                     drawLine(
                         color = MorphinGold.copy(alpha = (arcAlpha * 0.55f).coerceIn(0f, 0.55f)),
                         start = Offset(sx, horizonY - spireH),
-                        end = Offset(midX, horizonY - spireH - h * 0.07f),
+                        end = Offset(midX, horizonY - spireH - h * 0.08f),
                         strokeWidth = 1.6f,
                     )
                 }
             }
 
             MidgroundLandmarkKind.FOUNDRY_SMELTERS -> {
-                // Glowing molten furnace vents & rising heat shimmer pulses
+                // Straight-on industrial smelter chimneys & glowing furnace vents along the rear wall
                 for (i in 0..2) {
-                    val fx = w * (0.18f + i * 0.32f) + px
-                    val ventW = w * 0.10f
-                    val ventH = h * 0.045f
+                    val fx = w * (0.16f + i * 0.34f) + px
+                    val ventW = w * 0.11f
+                    val ventH = h * 0.06f
+                    drawRect(
+                        color = Color(0xFF1A1110).copy(alpha = 0.65f),
+                        topLeft = Offset(fx - ventW * 0.62f, horizonY - h * 0.16f),
+                        size = Size(ventW * 1.24f, h * 0.16f),
+                    )
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                environment.horizonGlowColor.copy(alpha = 0.34f + pulse * 0.22f),
+                                environment.horizonGlowColor.copy(alpha = 0.38f + pulse * 0.24f),
                                 Color.Transparent,
                             ),
                             startY = horizonY - ventH,
-                            endY = horizonY + 4f,
+                            endY = horizonY,
                         ),
                         topLeft = Offset(fx - ventW / 2f, horizonY - ventH),
-                        size = Size(ventW, ventH + 4f),
+                        size = Size(ventW, ventH),
                     )
                 }
             }
 
             MidgroundLandmarkKind.THRONE_MONOLITHS -> {
-                // Imperial gilded monolith pillars flanking the throne chamber
-                val xs = listOf(w * 0.18f + px, w * 0.50f + px * 0.5f, w * 0.82f + px)
+                // Straight-on imperial gilded monolith columns framing the throne sanctum wall
+                val xs = listOf(w * 0.16f + px, w * 0.50f + px * 0.5f, w * 0.84f + px)
                 xs.forEachIndexed { idx, mx ->
-                    val mw = if (idx == 1) w * 0.065f else w * 0.042f
-                    val mh = if (idx == 1) h * 0.20f else h * 0.24f
+                    val mw = if (idx == 1) w * 0.072f else w * 0.048f
+                    val mh = if (idx == 1) h * 0.24f else h * 0.30f
                     drawRect(
-                        color = Color(0xFF1A0D24).copy(alpha = 0.65f),
-                        topLeft = Offset(mx - mw / 2f, horizonY - mh * 0.72f),
-                        size = Size(mw, mh * 0.78f),
+                        color = Color(0xFF1A0D24).copy(alpha = 0.68f),
+                        topLeft = Offset(mx - mw / 2f, horizonY - mh),
+                        size = Size(mw, mh),
                     )
                     drawLine(
-                        color = MorphinGold.copy(alpha = 0.38f + pulse * 0.25f),
-                        start = Offset(mx, horizonY - mh * 0.68f),
+                        color = MorphinGold.copy(alpha = 0.42f + pulse * 0.26f),
+                        start = Offset(mx, horizonY - mh + 6f),
                         end = Offset(mx, horizonY),
                         strokeWidth = 2f,
                     )
@@ -419,13 +454,27 @@ object DimensionalBattlefieldCanvas {
             }
 
             MidgroundLandmarkKind.HIGHWAY_GANTRIES, MidgroundLandmarkKind.SPEEDWAY_NEON_ARCHES -> {
-                // Overhead highway gantry / neon speedway light arch framing the far road
-                val archY = horizonY - h * 0.08f
+                // Upright overhead highway gantry / speedway arch standing cleanly behind the fighting lane
+                val archY = horizonY - h * 0.18f
+                val leftPostX = w * 0.09f + px
+                val rightPostX = w * 0.91f + px
                 drawLine(
-                    color = environment.groundGridAccent.copy(alpha = 0.42f + pulse * 0.22f),
-                    start = Offset(w * 0.10f + px, archY),
-                    end = Offset(w * 0.90f + px, archY),
-                    strokeWidth = 2.4f,
+                    color = environment.skyZenithColor.copy(alpha = 0.72f),
+                    start = Offset(leftPostX, archY),
+                    end = Offset(leftPostX, horizonY),
+                    strokeWidth = 5f,
+                )
+                drawLine(
+                    color = environment.skyZenithColor.copy(alpha = 0.72f),
+                    start = Offset(rightPostX, archY),
+                    end = Offset(rightPostX, horizonY),
+                    strokeWidth = 5f,
+                )
+                drawLine(
+                    color = environment.groundGridAccent.copy(alpha = 0.48f + pulse * 0.22f),
+                    start = Offset(leftPostX, archY),
+                    end = Offset(rightPostX, archY),
+                    strokeWidth = 2.6f,
                 )
                 for (i in 0..4) {
                     val lx = w * (0.18f + i * 0.16f) + px
@@ -439,35 +488,35 @@ object DimensionalBattlefieldCanvas {
             }
 
             MidgroundLandmarkKind.CANYON_MESAS -> {
-                // Layered rocky mesa silhouette band grounding the canyon horizon
+                // Straight-on layered quarry cliff wall & rocky mesa silhouette behind the fighting plateau
                 val ridgePath = Path().apply {
-                    moveTo(0f, horizonY + 4f)
-                    lineTo(w * 0.12f + px, horizonY - h * 0.07f)
-                    lineTo(w * 0.28f + px, horizonY - h * 0.06f)
-                    lineTo(w * 0.38f + px, horizonY - h * 0.02f)
-                    lineTo(w * 0.64f + px, horizonY - h * 0.03f)
-                    lineTo(w * 0.76f + px, horizonY - h * 0.08f)
-                    lineTo(w * 0.90f + px, horizonY - h * 0.06f)
-                    lineTo(w, horizonY + 4f)
+                    moveTo(0f, horizonY)
+                    lineTo(w * 0.12f + px, horizonY - h * 0.11f)
+                    lineTo(w * 0.28f + px, horizonY - h * 0.09f)
+                    lineTo(w * 0.40f + px, horizonY - h * 0.04f)
+                    lineTo(w * 0.62f + px, horizonY - h * 0.05f)
+                    lineTo(w * 0.76f + px, horizonY - h * 0.12f)
+                    lineTo(w * 0.90f + px, horizonY - h * 0.09f)
+                    lineTo(w, horizonY)
                     close()
                 }
                 drawPath(ridgePath, color = Color(0xFF241612).copy(alpha = 0.56f))
             }
 
             MidgroundLandmarkKind.COSMIC_STARS_RINGS -> {
-                // Distant rotating orbital ring arc & twinkling star nodes
+                // Distant orbital arc rising over the horizon & twinkling starfield
                 drawArc(
                     color = environment.rimLightColor.copy(alpha = 0.24f + pulse * 0.14f),
                     startAngle = 195f,
                     sweepAngle = 150f,
                     useCenter = false,
-                    topLeft = Offset(w * 0.12f + px, horizonY - h * 0.18f),
-                    size = Size(w * 0.76f, h * 0.32f),
+                    topLeft = Offset(w * 0.10f + px, horizonY - h * 0.26f),
+                    size = Size(w * 0.80f, h * 0.40f),
                     style = Stroke(width = 1.8f),
                 )
                 for (i in 0..6) {
                     val sx = w * (0.09f + i * 0.135f) + px * 0.4f
-                    val sy = horizonY * (0.28f + (i % 3) * 0.22f)
+                    val sy = horizonY * (0.18f + (i % 3) * 0.22f)
                     val twinkle = 0.25f + 0.60f * sin(stageClockSec * 2.4f + i * 1.3f).coerceAtLeast(0f)
                     drawCircle(
                         color = Color.White.copy(alpha = twinkle),
@@ -478,13 +527,13 @@ object DimensionalBattlefieldCanvas {
             }
 
             MidgroundLandmarkKind.COASTAL_LIGHTHOUSE -> {
-                // Distant cliff beacon sweeping gently across the marine mist
-                val origin = Offset(w * 0.84f + px, horizonY - h * 0.08f)
-                val sweepAngle = (-0.35f + sin(stageClockSec * 0.8f) * 0.25f)
-                val beamLen = w * 0.55f
+                // Distant cliff beacon sweeping across the straight-on coastal horizon
+                val origin = Offset(w * 0.84f + px, horizonY - h * 0.14f)
+                val sweepAngle = (-0.30f + sin(stageClockSec * 0.8f) * 0.24f)
+                val beamLen = w * 0.58f
                 val endPt = Offset(
                     origin.x - cos(sweepAngle) * beamLen,
-                    origin.y + sin(sweepAngle) * beamLen * 0.22f,
+                    origin.y + sin(sweepAngle) * beamLen * 0.18f,
                 )
                 drawLine(
                     color = environment.rimLightColor.copy(alpha = 0.18f + pulse * 0.08f),
@@ -494,26 +543,38 @@ object DimensionalBattlefieldCanvas {
                     cap = StrokeCap.Round,
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.76f),
                     radius = 3.2f,
                     center = origin,
                 )
             }
 
             MidgroundLandmarkKind.SUBCRAFT_BULKHEADS -> {
-                // Reinforced underwater bulkhead ribs & subtle sonar pulse
+                // Upright reinforced submarine bulkhead ribs + sonar pulse behind the hydro deck
+                for (i in 0..2) {
+                    val bx = w * (0.16f + i * 0.34f) + px * 0.5f
+                    drawRect(
+                        color = Color(0xFF0A1F2E).copy(alpha = 0.54f),
+                        topLeft = Offset(bx - w * 0.03f, horizonY - h * 0.22f),
+                        size = Size(w * 0.06f, h * 0.22f),
+                    )
+                }
                 val sonarPhase = (stageClockSec * 0.42f) % 1f
                 drawCircle(
                     color = environment.rimLightColor.copy(alpha = (1f - sonarPhase) * 0.26f),
                     radius = w * 0.06f + sonarPhase * w * 0.22f,
-                    center = Offset(w * 0.50f + px, horizonY - h * 0.04f),
+                    center = Offset(w * 0.50f + px, horizonY - h * 0.09f),
                     style = Stroke(width = 1.6f),
                 )
             }
         }
     }
 
-    private fun DrawScope.drawPerspectiveGroundPlane(
+    /**
+     * Renders the shallow, eye-level straight-on fighting-plane floor deck with an architectural
+     * back-wall curb/parapet lip and material-authentic surface detailing (NO tilted top-down grid!).
+     */
+    private fun DrawScope.drawStraightOnFightingFloor(
         environment: BattlefieldEnvironmentSpec,
         camera: BattlefieldCameraState,
         state: BattleState,
@@ -526,15 +587,16 @@ object DimensionalBattlefieldCanvas {
         val horizonY = camera.horizonYPx
         val vpX = camera.vanishingPointX
         val groundH = (h - horizonY).coerceAtLeast(1f)
+        val curbHeight = (groundH * 0.065f).coerceIn(5f, 14f)
 
-        // Rich dimensional floor plane gradient separating ground cleanly from background sky
+        // 1. Solid grounded fighting-plane floor slab gradient
         drawRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.00f to environment.groundFarColor.copy(alpha = 0.74f),
-                    0.26f to environment.groundFarColor.copy(alpha = 0.82f),
-                    0.72f to environment.groundNearColor.copy(alpha = 0.90f),
-                    1.00f to Color(0xFF04060D).copy(alpha = 0.96f),
+                    0.00f to environment.groundFarColor.copy(alpha = 0.88f),
+                    0.28f to environment.groundFarColor.copy(alpha = 0.92f),
+                    0.76f to environment.groundNearColor.copy(alpha = 0.96f),
+                    1.00f to Color(0xFF04060D).copy(alpha = 0.99f),
                 ),
                 startY = horizonY,
                 endY = h,
@@ -543,7 +605,12 @@ object DimensionalBattlefieldCanvas {
             size = Size(w, groundH),
         )
 
-        // Crisp illuminated horizon rim separating environment sky and floor plane
+        // 2. Architectural straight-on rear stage curb / parapet bevel anchoring backdrop to floor
+        drawRect(
+            color = Color(0xFF05070E).copy(alpha = 0.72f),
+            topLeft = Offset(0f, horizonY),
+            size = Size(w, curbHeight),
+        )
         val horizonLineColor = when {
             state.inZordPhase -> MorphinGold
             !state.isPlayerTurn -> RangerCrimson
@@ -552,75 +619,104 @@ object DimensionalBattlefieldCanvas {
         drawLine(
             brush = Brush.horizontalGradient(
                 colors = listOf(
-                    horizonLineColor.copy(alpha = 0.18f),
-                    horizonLineColor.copy(alpha = 0.68f + combatFlash * 0.25f),
-                    horizonLineColor.copy(alpha = 0.18f),
+                    horizonLineColor.copy(alpha = 0.24f),
+                    horizonLineColor.copy(alpha = 0.76f + combatFlash * 0.22f),
+                    horizonLineColor.copy(alpha = 0.24f),
                 ),
             ),
             start = Offset(0f, horizonY),
             end = Offset(w, horizonY),
             strokeWidth = 2.4f,
         )
-
-        // True perspective receding horizontal depth bands (quadratic spacing for foreshortening!)
-        val bandCount = 6
-        val gridAlphaBase = when (environment.surfaceMaterial) {
-            GroundSurfaceMaterial.ASPHALT_GRID, GroundSurfaceMaterial.METAL_DECK, GroundSurfaceMaterial.VAULT_CONDUIT -> 0.20f
-            GroundSurfaceMaterial.FOUNDRY_GRATE, GroundSurfaceMaterial.CITADEL_OBSIDIAN -> 0.17f
-            GroundSurfaceMaterial.CANYON_ROCK, GroundSurfaceMaterial.COSMIC_SAND, GroundSurfaceMaterial.COASTAL_STONE -> 0.12f
-        }
-        for (b in 1..bandCount) {
-            val t = b.toFloat() / bandCount.toFloat()
-            val easedT = t * t // foreshortened spacing: denser near horizon, wider near camera
-            val y = horizonY + groundH * easedT
-            drawLine(
-                color = environment.groundGridAccent.copy(alpha = (gridAlphaBase * (0.40f + 0.60f * t)).coerceAtMost(0.32f)),
-                start = Offset(0f, y),
-                end = Offset(w, y),
-                strokeWidth = 1f + t * 0.9f,
-            )
-        }
-
-        // Converging perspective depth lines radiating from the camera vanishing point
-        val rayCount = 8
-        for (i in 0..rayCount) {
-            val bottomFrac = -0.20f + (i.toFloat() / rayCount.toFloat()) * 1.40f
-            val bottomX = w * bottomFrac
-            val topX = vpX + (bottomX - vpX) * 0.22f
-            drawLine(
-                color = environment.groundGridAccent.copy(alpha = gridAlphaBase * 0.88f),
-                start = Offset(topX, horizonY),
-                end = Offset(bottomX, h),
-                strokeWidth = 1.25f,
-            )
-        }
-
-        // Subtle animated Morphin Grid / environmental energy pulse travelling along center tactical meridian
-        val pulseT = (stageClockSec * 0.35f) % 1f
-        val pulseY = horizonY + groundH * (pulseT * pulseT)
         drawLine(
-            color = activeGlowColor.copy(alpha = (1f - pulseT) * 0.18f),
-            start = Offset(w * 0.12f, pulseY),
-            end = Offset(w * 0.88f, pulseY),
-            strokeWidth = 1.8f,
+            color = environment.rimLightColor.copy(alpha = 0.22f),
+            start = Offset(0f, horizonY + curbHeight),
+            end = Offset(w, horizonY + curbHeight),
+            strokeWidth = 1.2f,
         )
 
-        // Subtle center battlefield spotlight pool to frame combatant silhouettes
+        // 3. Subtle straight-on fighting-plane horizontal floor bands (3 clean depth strata, NOT a grid)
+        val floorTop = horizonY + curbHeight
+        val playableFloorH = (h - floorTop).coerceAtLeast(1f)
+        val strataFractions = floatArrayOf(0.24f, 0.54f, 0.82f)
+        val seamAlpha = when (environment.surfaceMaterial) {
+            GroundSurfaceMaterial.ASPHALT_GRID, GroundSurfaceMaterial.METAL_DECK, GroundSurfaceMaterial.VAULT_CONDUIT -> 0.16f
+            GroundSurfaceMaterial.FOUNDRY_GRATE, GroundSurfaceMaterial.CITADEL_OBSIDIAN -> 0.14f
+            GroundSurfaceMaterial.CANYON_ROCK, GroundSurfaceMaterial.COSMIC_SAND, GroundSurfaceMaterial.COASTAL_STONE -> 0.10f
+        }
+        strataFractions.forEachIndexed { idx, frac ->
+            val y = floorTop + playableFloorH * frac
+            drawLine(
+                color = environment.groundGridAccent.copy(alpha = seamAlpha * (0.65f + idx * 0.18f)),
+                start = Offset(0f, y),
+                end = Offset(w, y),
+                strokeWidth = 1.0f + idx * 0.35f,
+            )
+        }
+
+        // 4. Environment-authentic surface joints (gentle side-view fighting-stage floor slabs)
+        val slabCount = 5
+        for (i in 1 until slabCount) {
+            val topFrac = i.toFloat() / slabCount.toFloat()
+            val topX = w * topFrac
+            val bottomX = vpX + (topX - vpX) * 1.48f
+            drawLine(
+                color = environment.groundGridAccent.copy(alpha = seamAlpha * 0.58f),
+                start = Offset(topX, floorTop),
+                end = Offset(bottomX, h),
+                strokeWidth = 1.1f,
+            )
+        }
+
+        // Material-specific subtle surface accents (highway dashes, foundry grating ribs, stone highlights)
+        when (environment.surfaceMaterial) {
+            GroundSurfaceMaterial.ASPHALT_GRID -> {
+                val laneY = floorTop + playableFloorH * 0.40f
+                for (d in 0..5) {
+                    val sx = w * (0.06f + d * 0.165f)
+                    drawLine(
+                        color = environment.groundGridAccent.copy(alpha = 0.22f),
+                        start = Offset(sx, laneY),
+                        end = Offset(sx + w * 0.085f, laneY),
+                        strokeWidth = 2.0f,
+                    )
+                }
+            }
+            GroundSurfaceMaterial.FOUNDRY_GRATE, GroundSurfaceMaterial.VAULT_CONDUIT -> {
+                val grateY = floorTop + playableFloorH * 0.14f
+                for (g in 0..4) {
+                    val gx = w * (0.12f + g * 0.19f)
+                    drawRect(
+                        color = environment.horizonGlowColor.copy(alpha = 0.10f + combatFlash * 0.14f),
+                        topLeft = Offset(gx - w * 0.05f, grateY),
+                        size = Size(w * 0.10f, playableFloorH * 0.09f),
+                    )
+                }
+            }
+            else -> Unit
+        }
+
+        // 5. Center fighting-stage rim pool framing the clash zone between allies and enemies
+        val pulseShift = sin(stageClockSec * 1.4f) * w * 0.02f
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    activeGlowColor.copy(alpha = 0.10f + combatFlash * 0.28f),
+                    activeGlowColor.copy(alpha = 0.12f + combatFlash * 0.26f),
                     Color.Transparent,
                 ),
-                center = Offset(w * 0.50f, horizonY + groundH * 0.46f),
-                radius = w * 0.46f,
+                center = Offset(w * 0.50f + pulseShift, floorTop + playableFloorH * 0.44f),
+                radius = w * 0.44f,
             ),
-            topLeft = Offset(w * 0.04f, horizonY + groundH * 0.14f),
-            size = Size(w * 0.92f, groundH * 0.64f),
+            topLeft = Offset(w * 0.06f + pulseShift, floorTop + playableFloorH * 0.12f),
+            size = Size(w * 0.88f, playableFloorH * 0.62f),
         )
     }
 
-    private fun DrawScope.drawNearEnvironmentFraming(
+    /**
+     * Draws grounded left/right near-stage architectural framing pillars/buttresses at the outer
+     * edges so the stage has deep Mortal Kombat-style environmental framing without covering units.
+     */
+    private fun DrawScope.drawNearStageFraming(
         environment: BattlefieldEnvironmentSpec,
         camera: BattlefieldCameraState,
         state: BattleState,
@@ -631,45 +727,63 @@ object DimensionalBattlefieldCanvas {
         val h = size.height
         val horizonY = camera.horizonYPx
         val px = camera.parallaxOffsetXPx * 1.15f
+        val pillarW = (w * 0.036f).coerceIn(10f, 26f)
+        val pillarColor = environment.skyZenithColor.copy(alpha = 0.74f)
+        val rimColor = environment.rimLightColor.copy(alpha = 0.28f + animPhase * 0.08f + combatFlash * 0.22f)
 
-        // Crisp left/right perspective shoulder rails framing the combat zone without covering units
-        val railColor = environment.rimLightColor.copy(alpha = 0.22f + animPhase * 0.08f + combatFlash * 0.22f)
-        drawLine(
-            color = railColor,
-            start = Offset(w * 0.06f + px * 0.25f, horizonY + h * 0.02f),
-            end = Offset(0f, h * 0.92f),
-            strokeWidth = 2.6f,
+        // Left & right near-stage framing columns seated down to the fighting floor edge
+        drawRect(
+            color = pillarColor,
+            topLeft = Offset((px * 0.18f).coerceAtMost(0f), horizonY - h * 0.36f),
+            size = Size(pillarW, h * 0.38f),
         )
         drawLine(
-            color = railColor,
-            start = Offset(w * 0.94f + px * 0.25f, horizonY + h * 0.02f),
-            end = Offset(w, h * 0.92f),
-            strokeWidth = 2.6f,
+            color = rimColor,
+            start = Offset(pillarW + (px * 0.18f).coerceAtMost(0f), horizonY - h * 0.36f),
+            end = Offset(pillarW + (px * 0.18f).coerceAtMost(0f), horizonY + h * 0.02f),
+            strokeWidth = 2.0f,
+        )
+
+        val rightLeft = (w - pillarW + (px * 0.18f).coerceAtLeast(0f)).coerceAtMost(w - pillarW)
+        drawRect(
+            color = pillarColor,
+            topLeft = Offset(rightLeft, horizonY - h * 0.36f),
+            size = Size(pillarW, h * 0.38f),
+        )
+        drawLine(
+            color = rimColor,
+            start = Offset(rightLeft, horizonY - h * 0.36f),
+            end = Offset(rightLeft, horizonY + h * 0.02f),
+            strokeWidth = 2.0f,
         )
 
         // Progressive visual terrain cracks for Colossal / Zord arena destruction levels (1..3)
         if (state.inZordPhase && state.arenaDestructionLevel > 0) {
             val cracks = state.arenaDestructionLevel.coerceIn(1, 3)
             for (c in 0 until cracks) {
-                val cx = w * (0.34f + c * 0.16f)
-                val cy = horizonY + (h - horizonY) * (0.48f + (c % 2) * 0.18f)
+                val cx = w * (0.32f + c * 0.18f)
+                val cy = horizonY + (h - horizonY) * (0.44f + (c % 2) * 0.20f)
                 drawLine(
-                    color = Color(0xFF070508).copy(alpha = 0.72f),
-                    start = Offset(cx - 22f, cy - 6f),
-                    end = Offset(cx + 26f, cy + 10f),
+                    color = Color(0xFF070508).copy(alpha = 0.76f),
+                    start = Offset(cx - 24f, cy - 5f),
+                    end = Offset(cx + 26f, cy + 8f),
                     strokeWidth = 2.5f,
                 )
                 drawLine(
-                    color = environment.horizonGlowColor.copy(alpha = 0.35f),
-                    start = Offset(cx - 20f, cy - 5f),
-                    end = Offset(cx + 24f, cy + 11f),
+                    color = environment.horizonGlowColor.copy(alpha = 0.38f),
+                    start = Offset(cx - 22f, cy - 4f),
+                    end = Offset(cx + 24f, cy + 9f),
                     strokeWidth = 1.1f,
                 )
             }
         }
     }
 
-    private fun DrawScope.drawPerspectiveTacticalPads(
+    /**
+     * Draws restrained, flat fighting-plane stance markers at each 6v6 tactical slot's grounded feet.
+     * Preserves complete 6v6 Front/Back positional clarity without turning the floor into a tilted grid.
+     */
+    private fun DrawScope.drawStraightOnTacticalStanceMarkers(
         camera: BattlefieldCameraState,
         state: BattleState,
         baseSpriteScale: Float,
@@ -687,20 +801,22 @@ object DimensionalBattlefieldCanvas {
                 camera = camera,
                 baseSpriteScale = baseSpriteScale,
             )
-            val aPadW = w * 0.132f * allyProj.perspectiveScale
-            val aPadH = h * 0.072f * allyProj.perspectiveScale
+            val aPadW = w * 0.118f * allyProj.perspectiveScale
+            val aPadH = h * 0.028f * allyProj.perspectiveScale
             val aOccupied = state.allies.any { it.isAlive && it.gridSlot == slot }
             val aColor = if (isFront) DragonEmerald else CyberCyan
+            if (aOccupied) {
+                drawOval(
+                    color = aColor.copy(alpha = 0.14f + animPhase * 0.04f),
+                    topLeft = Offset(allyProj.footAnchor.x - aPadW / 2f, allyProj.footAnchor.y - aPadH * 0.50f),
+                    size = Size(aPadW, aPadH),
+                )
+            }
             drawOval(
-                color = aColor.copy(alpha = if (aOccupied) 0.19f + animPhase * 0.05f else 0.055f),
+                color = aColor.copy(alpha = if (aOccupied) 0.42f else 0.11f),
                 topLeft = Offset(allyProj.footAnchor.x - aPadW / 2f, allyProj.footAnchor.y - aPadH * 0.50f),
                 size = Size(aPadW, aPadH),
-            )
-            drawOval(
-                color = aColor.copy(alpha = if (aOccupied) 0.56f else 0.18f),
-                topLeft = Offset(allyProj.footAnchor.x - aPadW / 2f, allyProj.footAnchor.y - aPadH * 0.50f),
-                size = Size(aPadW, aPadH),
-                style = Stroke(width = if (isFront) 1.7f else 1.15f),
+                style = Stroke(width = if (isFront && aOccupied) 1.4f else 0.9f),
             )
 
             val enemyProj = BattlefieldCameraAndProjection.projectTacticalSlot(
@@ -709,25 +825,27 @@ object DimensionalBattlefieldCanvas {
                 camera = camera,
                 baseSpriteScale = baseSpriteScale,
             )
-            val ePadW = w * 0.132f * enemyProj.perspectiveScale
-            val ePadH = h * 0.072f * enemyProj.perspectiveScale
+            val ePadW = w * 0.118f * enemyProj.perspectiveScale
+            val ePadH = h * 0.028f * enemyProj.perspectiveScale
             val eOccupied = state.enemies.any { it.isAlive && it.gridSlot == slot }
             val eColor = if (isFront) RangerCrimson else environment.groundGridAccent
+            if (eOccupied) {
+                drawOval(
+                    color = eColor.copy(alpha = 0.14f + animPhase * 0.04f),
+                    topLeft = Offset(enemyProj.footAnchor.x - ePadW / 2f, enemyProj.footAnchor.y - ePadH * 0.50f),
+                    size = Size(ePadW, ePadH),
+                )
+            }
             drawOval(
-                color = eColor.copy(alpha = if (eOccupied) 0.19f + animPhase * 0.05f else 0.055f),
+                color = eColor.copy(alpha = if (eOccupied) 0.42f else 0.11f),
                 topLeft = Offset(enemyProj.footAnchor.x - ePadW / 2f, enemyProj.footAnchor.y - ePadH * 0.50f),
                 size = Size(ePadW, ePadH),
-            )
-            drawOval(
-                color = eColor.copy(alpha = if (eOccupied) 0.56f else 0.18f),
-                topLeft = Offset(enemyProj.footAnchor.x - ePadW / 2f, enemyProj.footAnchor.y - ePadH * 0.50f),
-                size = Size(ePadW, ePadH),
-                style = Stroke(width = if (isFront) 1.7f else 1.15f),
+                style = Stroke(width = if (isFront && eOccupied) 1.4f else 0.9f),
             )
         }
     }
 
-    private fun DrawScope.drawColossalArenaBattleRing(
+    private fun DrawScope.drawColossalFightingZoneBand(
         camera: BattlefieldCameraState,
         environment: BattlefieldEnvironmentSpec,
         animPhase: Float,
@@ -735,8 +853,8 @@ object DimensionalBattlefieldCanvas {
     ) {
         val w = camera.stageWidthPx
         val h = camera.stageHeightPx
-        val ringW = w * 0.84f
-        val ringH = h * 0.24f
+        val ringW = w * 0.86f
+        val ringH = h * 0.11f
         val center = Offset(w * 0.50f, camera.horizonYPx + camera.groundPlaneHeightPx * 0.62f)
         drawOval(
             color = environment.horizonGlowColor.copy(alpha = 0.08f + animPhase * 0.03f),
@@ -747,7 +865,7 @@ object DimensionalBattlefieldCanvas {
             color = (if (destructionLevel >= 2) RangerCrimson else MorphinGold).copy(alpha = 0.34f),
             topLeft = Offset(center.x - ringW / 2f, center.y - ringH / 2f),
             size = Size(ringW, ringH),
-            style = Stroke(width = 2.0f),
+            style = Stroke(width = 1.8f),
         )
     }
 
@@ -762,12 +880,12 @@ object DimensionalBattlefieldCanvas {
         val rx = placement.shadowRadiusX
         val ry = placement.shadowRadiusY
 
-        // Soft outer cast ground shadow
+        // Soft outer cast ground shadow on the fighting plane
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = if (isColossal) 0.72f else 0.58f),
-                    Color.Black.copy(alpha = 0.22f),
+                    Color.Black.copy(alpha = if (isColossal) 0.74f else 0.62f),
+                    Color.Black.copy(alpha = 0.24f),
                     Color.Transparent,
                 ),
                 center = Offset(cx, cy),
@@ -777,19 +895,19 @@ object DimensionalBattlefieldCanvas {
             size = Size(rx * 2.50f, ry * 2.30f),
         )
 
-        // Core ambient occlusion footprint directly under feet/treads
+        // Core ambient occlusion footprint directly under boots/treads
         drawOval(
-            color = Color(0xFF04060A).copy(alpha = if (isColossal) 0.78f else 0.64f),
-            topLeft = Offset(cx - rx * 0.78f, cy - ry * 0.62f),
-            size = Size(rx * 1.56f, ry * 1.24f),
+            color = Color(0xFF04060A).copy(alpha = if (isColossal) 0.82f else 0.70f),
+            topLeft = Offset(cx - rx * 0.80f, cy - ry * 0.62f),
+            size = Size(rx * 1.60f, ry * 1.24f),
         )
 
-        // Subtle environment-matched rim reflection anchoring sprite to floor material
+        // Subtle environment-matched floor rim reflection anchoring crisp 2D sprite to stage
         drawOval(
-            color = rimColor.copy(alpha = if (isColossal) 0.22f else 0.14f),
-            topLeft = Offset(cx - rx * 0.92f, cy - ry * 0.72f),
-            size = Size(rx * 1.84f, ry * 1.44f),
-            style = Stroke(width = if (isColossal) 1.5f else 1.0f),
+            color = rimColor.copy(alpha = if (isColossal) 0.20f else 0.13f),
+            topLeft = Offset(cx - rx * 0.94f, cy - ry * 0.74f),
+            size = Size(rx * 1.88f, ry * 1.48f),
+            style = Stroke(width = if (isColossal) 1.4f else 1.0f),
         )
         if (isColossal) {
             drawOval(
@@ -846,7 +964,7 @@ object DimensionalBattlefieldCanvas {
             val alpha = when (kind) {
                 AtmosphereParticleKind.SEA_MIST, AtmosphereParticleKind.STEAM_PLUME -> fade * 0.14f
                 AtmosphereParticleKind.STAR_SHIMMER -> (0.22f + 0.50f * fade)
-                else -> fade * 0.46f
+                else -> fade * 0.44f
             }
             drawCircle(
                 color = particleColor.copy(alpha = alpha),

@@ -144,7 +144,10 @@ fun CombatStageCanvas(
     inspectedTargetOverride: CombatantInspectionTarget? = null,
 ) {
     val context = LocalContext.current
-    remember(context) { ApprovedRangerBitmapStore.init(context) }
+    remember<Unit>(context) {
+        ApprovedRangerBitmapStore.init(context)
+        com.example.combat.vfx.pixel.PixelVfxAssetLibrary.bindContext(context)
+    }
     val vfxProgress = remember { Animatable(0f) }
 
     // Centralized Combat VFX Manager (presentation-only, auto-cleaned on dispose)
@@ -546,7 +549,7 @@ fun CombatStageCanvas(
                 }
                 for (cIdx in 0 until (lvl * 3)) {
                     val cx = w * (0.14f + (cIdx * 0.11f) % 0.72f)
-                    val cy = h * (0.64f + (cIdx % 3) * 0.08f)
+                    val cy = cameraState.horizonYPx + cameraState.groundPlaneHeightPx * (0.28f + (cIdx % 3) * 0.24f)
                     val spread = w * (0.04f + lvl * 0.015f)
                     drawOval(
                         color = ObsidianVoid.copy(alpha = 0.55f),
@@ -750,7 +753,7 @@ fun CombatStageCanvas(
                     instances = activeManagedVfx,
                     quality = vfxManager.qualityPreset,
                     resolveAnchor = resolveUnitAnchor,
-                    stageCenter = Offset(w * 0.5f, h * 0.56f),
+                    stageCenter = Offset(w * 0.5f, h * 0.68f),
                     metrics = vfxStageMetrics,
                 )
             }
@@ -1301,7 +1304,7 @@ fun CombatStageCanvas(
                     instances = activeManagedVfx,
                     quality = vfxManager.qualityPreset,
                     resolveAnchor = resolveUnitAnchor,
-                    stageCenter = Offset(w * 0.5f, h * 0.55f),
+                    stageCenter = Offset(w * 0.5f, h * 0.68f),
                     spriteSheetLookup = { resName -> VfxSpriteSheetStore.resolve(context, resName) },
                     metrics = vfxStageMetrics,
                 )
@@ -1324,8 +1327,8 @@ fun CombatStageCanvas(
         // (including single Megazords/Zords so EVERY combatant supports press-and-hold inspection!)
         val allyTapSizeDp = when {
             state.inZordPhase && state.allies.size <= 1 -> 124.dp
-            isCrowdedGrid -> 88.dp
-            else -> 104.dp
+            isCrowdedGrid -> 68.dp
+            else -> 94.dp
         }
         val allyTapBoxPx = with(density) { allyTapSizeDp.toPx() }
         state.allies.forEachIndexed { idx, unit ->
@@ -1380,9 +1383,9 @@ fun CombatStageCanvas(
 
         val enemyTapSizeDp = when {
             state.inZordPhase && state.enemies.size <= 1 -> 124.dp
-            isCrowdedGrid -> 92.dp
-            isMultiZordGrid -> 96.dp
-            else -> 112.dp
+            isCrowdedGrid -> 70.dp
+            isMultiZordGrid -> 88.dp
+            else -> 98.dp
         }
         val enemyTapBoxPx = with(density) { enemyTapSizeDp.toPx() }
         state.enemies.forEachIndexed { idx, unit ->

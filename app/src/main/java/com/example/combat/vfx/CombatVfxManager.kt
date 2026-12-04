@@ -206,6 +206,8 @@ class CombatVfxManager(
         zordOrMegazordId: String? = null,
         enemyFaction: EnemyFaction? = null,
         enemyTier: EnemyVisualTier? = null,
+        suitFormId: String? = null,
+        vfxKind: com.example.combat.VfxKind? = null,
     ): ActiveVfxInstance? {
         val (spec, usedFallback) = CombatVfxRegistry.resolveOrFallback(effectId)
         val inferredMegazord = isMegazord ?: (spec.category == VfxCategory.VFX_12_MEGAZORD_COMBAT)
@@ -219,6 +221,7 @@ class CombatVfxManager(
             targetIds = targetIds,
             primaryColor = primaryColor ?: spec.defaultPrimaryColor,
             secondaryColor = secondaryColor ?: spec.defaultSecondaryColor,
+            vfxKind = vfxKind,
             explicitEffectId = spec.id,
             statusEffect = statusEffect,
             weaponStyle = weaponStyle,
@@ -236,6 +239,7 @@ class CombatVfxManager(
             originAnchors = originAnchors,
             equippedAlternateWeaponId = equippedAlternateWeaponId,
             preferResolvedWeaponPalette = (primaryColor == null && secondaryColor == null && !equippedAlternateWeaponId.isNullOrBlank()),
+            suitFormId = suitFormId,
         )
         val baseIdentity = CombatVfxRegistry.resolveIdentityContext(syntheticEvent)
         val identity = baseIdentity.copy(
@@ -246,6 +250,8 @@ class CombatVfxManager(
             isZord = inferredZord || baseIdentity.isZord,
             isMegazord = inferredMegazord || baseIdentity.isMegazord,
             zordOrMegazordId = inferredZordId ?: baseIdentity.zordOrMegazordId,
+            suitFormId = suitFormId ?: baseIdentity.suitFormId,
+            vfxKind = vfxKind ?: baseIdentity.vfxKind,
         )
         return createAndEnqueue(
             spec = spec,

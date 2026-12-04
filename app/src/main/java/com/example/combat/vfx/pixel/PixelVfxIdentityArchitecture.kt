@@ -413,8 +413,69 @@ object VfxVisualIdentityResolver {
     }
 
     /**
+     * Resolves escalated form identity (Battlizers, Ancient Mystic Mode, Legend/Super forms)
+     * so transformed forms elevate palette intensity, silhouette, and scale while preserving
+     * the Ranger's recognizable canonical identity.
+     */
+    fun resolveSuitFormProfile(
+        suitFormId: String?,
+        characterKey: String? = null,
+    ): VfxVisualIdentityProfile? {
+        val form = suitFormId?.trim()?.lowercase()?.takeIf { it.isNotBlank() } ?: return null
+        return when {
+            form == "suit_mystic_red_battlizer" || (form.contains("battlizer") && (form.contains("mystic_red") || characterKey == "mystic_red")) ->
+                VfxVisualIdentityProfile(
+                    profileId = "battlizer_mystic_red_phoenix",
+                    primaryColor = Color(0xFFFF4500),
+                    secondaryColor = MorphinGold,
+                    glowColor = Color(0xFFFFF59D),
+                    particleShape = VfxParticleShape.FLAME_TONGUE,
+                    customScaleMultiplier = 1.24f,
+                )
+            form == "suit_mystic_gold_ancient_mystic" || form.contains("ancient_mystic") ->
+                VfxVisualIdentityProfile(
+                    profileId = "ancient_mystic_solaris",
+                    primaryColor = MorphinGold,
+                    secondaryColor = ShadowViolet,
+                    glowColor = Color(0xFFFFF59D),
+                    particleShape = VfxParticleShape.STAR_CROSS,
+                    customScaleMultiplier = 1.18f,
+                )
+            form == "suit_overdrive_blue_battlizer" || (form.contains("battlizer") && form.contains("overdrive_blue")) ->
+                VfxVisualIdentityProfile(
+                    profileId = "battlizer_overdrive_blue",
+                    primaryColor = RangerBlue,
+                    secondaryColor = CyberCyan,
+                    glowColor = Color.White,
+                    particleShape = VfxParticleShape.HEX_SHARD,
+                    customScaleMultiplier = 1.22f,
+                )
+            form.contains("battlizer") ->
+                VfxVisualIdentityProfile(
+                    profileId = "battlizer_generic",
+                    primaryColor = MorphinGold,
+                    secondaryColor = RangerCrimson,
+                    glowColor = Color.White,
+                    particleShape = VfxParticleShape.FLAME_TONGUE,
+                    customScaleMultiplier = 1.22f,
+                )
+            form.contains("legend") || form.contains("super") || form.contains("swat") ->
+                VfxVisualIdentityProfile(
+                    profileId = "form_legend_super",
+                    primaryColor = MorphinGold,
+                    secondaryColor = CyberCyan,
+                    glowColor = Color.White,
+                    particleShape = VfxParticleShape.STAR_CROSS,
+                    customScaleMultiplier = 1.12f,
+                )
+            else -> null
+        }
+    }
+
+    /**
      * Resolves the visual identity configuration for a combat effect by composing:
-     * Ability Override -> Layer E Alternate Weapon Profile -> Special Character -> Zord/Megazord or Enemy Faction -> Season/Era -> Global Default.
+     * Ability Override -> Form Override (Battlizer/Ancient Mystic/Legend) -> Layer E Alternate Weapon Profile ->
+     * Special Character -> Zord/Megazord or Enemy Faction -> Season/Era -> Global Default.
      */
     fun resolve(
         season: RangerSeason? = null,
@@ -429,8 +490,10 @@ object VfxVisualIdentityResolver {
         zordOrMegazordId: String? = null,
         enemyFaction: com.example.model.EnemyFaction? = null,
         enemyTier: com.example.model.EnemyVisualTier? = null,
+        suitFormId: String? = null,
     ): ResolvedVfxVisualIdentity {
         val base = season?.let { seasonProfiles[it] } ?: globalDefault
+        val formProfile = if (!isZord && !isMegazord) resolveSuitFormProfile(suitFormId, characterKey) else null
         val charProfile = characterKey?.lowercase()?.let { specialCharacterProfiles[it] }
         val altWeaponProfile = resolveAlternateWeaponProfile(equippedAlternateWeaponId, characterKey)
         val mechaProfile = if (isZord || isMegazord) {
@@ -449,7 +512,9 @@ object VfxVisualIdentityResolver {
         val motifShape = energyMotif?.let { shapeForEnergyMotif(it) }
         val weaponShape = weaponStyle?.let { shapeForWeaponStyle(it) }
 
+        val useFormColors = formProfile != null && formProfile.profileId != "form_legend_super"
         val primary = abilityOverride?.primaryColor
+            ?: (if (useFormColors) formProfile?.primaryColor else null)
             ?: altWeaponProfile?.primaryColor
             ?: charProfile?.primaryColor
             ?: mechaProfile?.primaryColor
@@ -457,6 +522,7 @@ object VfxVisualIdentityResolver {
             ?: elemPrimary
             ?: base.primaryColor
         val secondary = abilityOverride?.secondaryColor
+            ?: (if (useFormColors) formProfile?.secondaryColor else null)
             ?: altWeaponProfile?.secondaryColor
             ?: charProfile?.secondaryColor
             ?: mechaProfile?.secondaryColor
@@ -464,6 +530,7 @@ object VfxVisualIdentityResolver {
             ?: elemSecondary
             ?: base.secondaryColor
         val glow = abilityOverride?.glowColor
+            ?: formProfile?.glowColor
             ?: altWeaponProfile?.glowColor
             ?: charProfile?.glowColor
             ?: mechaProfile?.glowColor
@@ -476,6 +543,7 @@ object VfxVisualIdentityResolver {
             else -> base.particleShape
         }
         val shape = abilityOverride?.particleShape
+            ?: (if (useFormColors) formProfile?.particleShape else null)
             ?: altWeaponProfile?.particleShape
             ?: charProfile?.particleShape
             ?: mechaProfile?.particleShape
@@ -483,6 +551,7 @@ object VfxVisualIdentityResolver {
             ?: baseShape
         val tierScale = if (factionProfile != null || enemyTier != null) scaleMultiplierForEnemyTier(enemyTier) else 1.0f
         val scale = abilityOverride?.customScaleMultiplier
+            ?: formProfile?.customScaleMultiplier
             ?: charProfile?.customScaleMultiplier
             ?: mechaProfile?.customScaleMultiplier
             ?: altWeaponProfile?.customScaleMultiplier
@@ -491,6 +560,7 @@ object VfxVisualIdentityResolver {
 
         val motifStyleName = when {
             abilityOverride != null -> "ability_override"
+            formProfile != null -> formProfile.profileId
             altWeaponProfile != null -> altWeaponProfile.profileId
             charProfile != null -> "special_character_${charProfile.profileId}"
             mechaProfile != null -> mechaProfile.profileId
@@ -534,6 +604,7 @@ object VfxVisualIdentityResolver {
         zordOrMegazordId = identity.zordOrMegazordId,
         enemyFaction = identity.enemyFaction,
         enemyTier = identity.enemyTier,
+        suitFormId = identity.suitFormId,
     )
 
     /**

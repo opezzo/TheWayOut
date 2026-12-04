@@ -208,6 +208,7 @@ object CombatVfxEventBridge {
             participatingUnitIds = comboParticipants,
             equippedAlternateWeaponId = resolvedAltWeaponId,
             preferResolvedWeaponPalette = preferResolvedWeaponPalette,
+            suitFormId = attacker?.suitFormId?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -353,6 +354,9 @@ object VfxSpriteSheetStore {
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
     fun resolve(context: Context?, drawableResName: String?): ImageBitmap? {
+        if (context != null) {
+            com.example.combat.vfx.pixel.PixelVfxAssetLibrary.bindContext(context)
+        }
         if (context == null || drawableResName.isNullOrBlank()) return null
         cache[drawableResName]?.let { return it }
         if (missing.contains(drawableResName)) return null

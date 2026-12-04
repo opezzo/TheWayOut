@@ -576,6 +576,8 @@ data class VfxIdentityContext(
     val ultimateStyle: UltimateCinematicStyle? = null,
     val equippedAlternateWeaponId: String? = null,
     val preferResolvedWeaponPalette: Boolean = false,
+    val suitFormId: String? = null,
+    val vfxKind: VfxKind? = null,
 )
 
 /**
@@ -642,6 +644,7 @@ data class CombatVfxEvent(
     val participatingUnitIds: List<String> = emptyList(),
     val equippedAlternateWeaponId: String? = null,
     val preferResolvedWeaponPalette: Boolean = false,
+    val suitFormId: String? = null,
 )
 
 /**

@@ -160,11 +160,17 @@ object HdPixelVfxCanvasRenderer {
         val stageW = size.width.toInt().coerceAtLeast(64)
         val stageH = size.height.toInt().coerceAtLeast(64)
         backgroundPixelPassDrawsLastFrame = 0
+        assetCompositeBackgroundDrawsLastFrame = 0
 
         if (instances.isEmpty()) {
-            if (persistentBackgroundInstances.isNotEmpty() || (backgroundOrchestrator?.activeCount ?: 0) > 0) {
+            if (persistentBackgroundInstances.isNotEmpty() ||
+                persistentAssetBackgroundInstances.isNotEmpty() ||
+                (backgroundOrchestrator?.activeCount ?: 0) > 0
+            ) {
                 persistentBackgroundInstances.values.forEach { it.cancel() }
                 persistentBackgroundInstances.clear()
+                persistentAssetBackgroundInstances.values.forEach { it.cancel() }
+                persistentAssetBackgroundInstances.clear()
                 backgroundOrchestrator?.clearAll()
                 backgroundBuffer?.clear(0)
             }
@@ -176,6 +182,60 @@ object HdPixelVfxCanvasRenderer {
 
         val baseUnitRatio = (metrics.baseUnitSpanPx / 136f).coerceIn(0.68f, 1.85f)
         instances.forEach { inst ->
+            val p = inst.progress
+            val fade = recoveryFade(p)
+            val targets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
+            val origin = resolveAnchor(inst.attackerId) ?: stageCenter
+            val resolvedIdentity = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
+            val useFormPalette = !inst.identity.suitFormId.isNullOrBlank() &&
+                (resolvedIdentity.motifStyle.startsWith("battlizer_") || resolvedIdentity.motifStyle.startsWith("ancient_mystic_"))
+            val primary = if (useFormPalette) resolvedIdentity.primaryColor else inst.identity.primaryColor
+            val secondary = if (useFormPalette) resolvedIdentity.secondaryColor else inst.identity.secondaryColor
+            val casterScale = metrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
+            val targetUnitScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }
+                ?: casterScale
+            val s = inst.scaleMultiplier * baseUnitRatio * targetUnitScale.coerceIn(0.75f, 1.8f)
+
+            val primaryTargetX = targets.firstOrNull()?.x ?: stageCenter.x
+            val facingSign = if (primaryTargetX >= origin.x) 1f else -1f
+            val tipOffset = metrics.baseUnitSpanPx * 0.18f * casterScale
+            val weaponTip = Offset(
+                x = (origin.x + facingSign * tipOffset)
+                    .coerceIn(metrics.safeHorizontalPx, size.width - metrics.safeHorizontalPx),
+                y = (origin.y - metrics.baseUnitSpanPx * 0.06f * casterScale)
+                    .coerceIn(metrics.safeTopPx, size.height - metrics.safeBottomPx),
+            )
+            val footOffsetY = metrics.baseUnitSpanPx * 0.24f * casterScale
+            val casterFeet = Offset(
+                x = origin.x,
+                y = (origin.y + footOffsetY).coerceAtMost(size.height - metrics.safeBottomPx),
+            )
+
+            // Dual-pass original HD pixel-art asset composition (behind-unit casting circles,
+            // Battlizer Phoenix auras, transformation ground rings, and rear hex shield domes).
+            val assetRecipe = com.example.combat.vfx.pixel.PixelVfxAssetCompositionResolver.resolveRecipe(
+                inst = inst,
+                resolvedIdentity = resolvedIdentity,
+            )
+            if (assetRecipe.hasBackgroundLayers) {
+                renderPersistentAssetCompositePass(
+                    inst = inst,
+                    pass = com.example.combat.vfx.pixel.CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                    recipe = assetRecipe,
+                    resolvedIdentity = resolvedIdentity,
+                    casterOrigin = origin,
+                    casterWeaponTip = weaponTip,
+                    casterFeet = casterFeet,
+                    targets = targets,
+                    stageCenter = stageCenter,
+                    primary = primary,
+                    secondary = secondary,
+                    progress = p,
+                    scale = s * resolvedIdentity.scaleMultiplier.coerceIn(0.95f, 1.38f),
+                    footOffsetY = footOffsetY,
+                )
+            }
+
             val hasBackgroundLayer = VfxRenderLayer.BATTLEFIELD_FLOOR in inst.spec.activeLayers ||
                 VfxRenderLayer.BEHIND_UNIT in inst.spec.activeLayers ||
                 inst.spec.primaryLayer == VfxRenderLayer.BATTLEFIELD_FLOOR ||
@@ -183,15 +243,6 @@ object HdPixelVfxCanvasRenderer {
             if (!hasBackgroundLayer) {
                 return@forEach
             }
-            val p = inst.progress
-            val fade = recoveryFade(p)
-            val targets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
-            val origin = resolveAnchor(inst.attackerId) ?: stageCenter
-            val primary = inst.identity.primaryColor
-            val secondary = inst.identity.secondaryColor
-            val targetUnitScale = inst.targetIds.firstOrNull()?.let { metrics.resolveUnitScale(it) }
-                ?: metrics.resolveUnitScale(inst.attackerId)
-            val s = inst.scaleMultiplier * baseUnitRatio * targetUnitScale.coerceIn(0.75f, 1.8f)
 
             when (inst.spec.pattern) {
                 VfxRenderPattern.BATTLEFIELD_CRACK_RESIDUE -> {
@@ -336,13 +387,19 @@ object HdPixelVfxCanvasRenderer {
         val stageW = size.width.toInt().coerceAtLeast(64)
         val stageH = size.height.toInt().coerceAtLeast(64)
         foregroundPixelPassDrawsLastFrame = 0
+        assetCompositeForegroundDrawsLastFrame = 0
         spriteSheetDrawsLastFrame = 0
         localizedBloomDrawsLastFrame = 0
 
         if (instances.isEmpty()) {
-            if (persistentPilotInstances.isNotEmpty() || (pilotOrchestrator?.activeCount ?: 0) > 0) {
+            if (persistentPilotInstances.isNotEmpty() ||
+                persistentAssetForegroundInstances.isNotEmpty() ||
+                (pilotOrchestrator?.activeCount ?: 0) > 0
+            ) {
                 persistentPilotInstances.values.forEach { it.cancel() }
                 persistentPilotInstances.clear()
+                persistentAssetForegroundInstances.values.forEach { it.cancel() }
+                persistentAssetForegroundInstances.clear()
                 pilotOrchestrator?.clearAll()
                 foregroundBuffer?.clear(0)
             }
@@ -367,12 +424,16 @@ object HdPixelVfxCanvasRenderer {
             val resolvedIdentity = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
             val useAltWeaponPalette = !inst.identity.equippedAlternateWeaponId.isNullOrBlank() &&
                 inst.identity.preferResolvedWeaponPalette
+            val useFormPalette = !inst.identity.suitFormId.isNullOrBlank() &&
+                (resolvedIdentity.motifStyle.startsWith("battlizer_") || resolvedIdentity.motifStyle.startsWith("ancient_mystic_"))
             val primary = when {
+                useFormPalette -> resolvedIdentity.primaryColor
                 useAltWeaponPalette && resolvedIdentity.primaryColor != com.example.ui.theme.MorphinGold -> resolvedIdentity.primaryColor
                 inst.identity.primaryColor != com.example.ui.theme.MorphinGold || resolvedIdentity.primaryColor == com.example.ui.theme.MorphinGold -> inst.identity.primaryColor
                 else -> resolvedIdentity.primaryColor
             }
             val secondary = when {
+                useFormPalette -> resolvedIdentity.secondaryColor
                 useAltWeaponPalette && resolvedIdentity.secondaryColor != com.example.ui.theme.CyberCyan -> resolvedIdentity.secondaryColor
                 inst.identity.secondaryColor != com.example.ui.theme.CyberCyan || resolvedIdentity.secondaryColor == com.example.ui.theme.CyberCyan -> inst.identity.secondaryColor
                 else -> resolvedIdentity.secondaryColor
@@ -1079,6 +1140,39 @@ object HdPixelVfxCanvasRenderer {
                 }
             }
 
+            // 3B. Original HD Pixel-Art Asset Composition Pass (32 vfx_sheet_*_8f strips + Sprite Fusion modules)
+            val fgAssetRecipe = com.example.combat.vfx.pixel.PixelVfxAssetCompositionResolver.resolveRecipe(
+                inst = inst,
+                resolvedIdentity = resolvedIdentity,
+            )
+            if (fgAssetRecipe.hasForegroundLayers) {
+                val fgFootOffsetY = metrics.baseUnitSpanPx * 0.24f * casterScale
+                val fgCasterFeet = Offset(
+                    x = origin.x,
+                    y = (origin.y + fgFootOffsetY).coerceAtMost(size.height - metrics.safeBottomPx),
+                )
+                renderPersistentAssetCompositePass(
+                    inst = inst,
+                    pass = com.example.combat.vfx.pixel.CompositeLayerPass.FOREGROUND_IN_FRONT,
+                    recipe = fgAssetRecipe,
+                    resolvedIdentity = resolvedIdentity,
+                    casterOrigin = origin,
+                    casterWeaponTip = weaponTip,
+                    casterFeet = fgCasterFeet,
+                    targets = targets,
+                    stageCenter = stageCenter,
+                    primary = primary,
+                    secondary = secondary,
+                    progress = p,
+                    scale = dynamicScale * resolvedIdentity.scaleMultiplier.coerceIn(0.95f, 1.38f),
+                    footOffsetY = fgFootOffsetY,
+                )
+            }
+            if (fgAssetRecipe.includeSpriteFlashCue && quality.enableOuterGlowPass && p in 0.14f..0.48f) {
+                val flashAlpha = (1f - kotlin.math.abs((p - 0.30f) / 0.18f)).coerceIn(0f, 1f) * 0.34f
+                drawLocalizedBloom(origin, 42f * dynamicScale, resolvedIdentity.glowColor, flashAlpha)
+            }
+
             // 4. Layer 5 & 7: Pooled Pixel Particle Burst & Controlled Smoke Aftermath
             if (p >= inst.spec.timing.executionEnd * 0.7f) {
                 val rawBurst = targets.firstOrNull() ?: origin
@@ -1319,11 +1413,13 @@ object HdPixelVfxCanvasRenderer {
     private var pilotOrchestrator: com.example.combat.vfx.pixel.PixelVfxOrchestrator? = null
     private var foregroundBuffer: com.example.combat.vfx.pixel.PixelVfxBuffer? = null
     private val persistentPilotInstances = mutableMapOf<String, com.example.combat.vfx.pixel.PixelVfxEffectInstance>()
+    private val persistentAssetForegroundInstances = mutableMapOf<String, com.example.combat.vfx.pixel.PixelVfxCompositeEffectInstance>()
     private val frameUpdatedKeys = mutableSetOf<String>()
 
     private var backgroundOrchestrator: com.example.combat.vfx.pixel.PixelVfxOrchestrator? = null
     private var backgroundBuffer: com.example.combat.vfx.pixel.PixelVfxBuffer? = null
     private val persistentBackgroundInstances = mutableMapOf<String, com.example.combat.vfx.pixel.PixelVfxEffectInstance>()
+    private val persistentAssetBackgroundInstances = mutableMapOf<String, com.example.combat.vfx.pixel.PixelVfxCompositeEffectInstance>()
     private val backgroundFrameUpdatedKeys = mutableSetOf<String>()
 
     private var statusBuffer: com.example.combat.vfx.pixel.PixelVfxBuffer? = null
@@ -1338,6 +1434,10 @@ object HdPixelVfxCanvasRenderer {
     var spriteSheetDrawsLastFrame: Int = 0
         private set
     var localizedBloomDrawsLastFrame: Int = 0
+        private set
+    var assetCompositeBackgroundDrawsLastFrame: Int = 0
+        private set
+    var assetCompositeForegroundDrawsLastFrame: Int = 0
         private set
 
     fun buildPilotInstanceKey(
@@ -1370,6 +1470,12 @@ object HdPixelVfxCanvasRenderer {
     internal fun activePersistentBackgroundKeysForTest(): Set<String> =
         persistentBackgroundInstances.keys.toSet()
 
+    internal fun activePersistentAssetForegroundKeysForTest(): Set<String> =
+        persistentAssetForegroundInstances.keys.toSet()
+
+    internal fun activePersistentAssetBackgroundKeysForTest(): Set<String> =
+        persistentAssetBackgroundInstances.keys.toSet()
+
     internal fun activePersistentPilotInstanceForTest(key: String): com.example.combat.vfx.pixel.PixelVfxEffectInstance? =
         persistentPilotInstances[key]
 
@@ -1380,6 +1486,8 @@ object HdPixelVfxCanvasRenderer {
     internal fun resetForegroundPixelEngineForTest() {
         persistentPilotInstances.values.forEach { it.cancel() }
         persistentPilotInstances.clear()
+        persistentAssetForegroundInstances.values.forEach { it.cancel() }
+        persistentAssetForegroundInstances.clear()
         pilotOrchestrator?.clearAll()
         pilotOrchestrator = null
         foregroundBuffer?.clear(0)
@@ -1387,6 +1495,8 @@ object HdPixelVfxCanvasRenderer {
         frameUpdatedKeys.clear()
         persistentBackgroundInstances.values.forEach { it.cancel() }
         persistentBackgroundInstances.clear()
+        persistentAssetBackgroundInstances.values.forEach { it.cancel() }
+        persistentAssetBackgroundInstances.clear()
         backgroundOrchestrator?.clearAll()
         backgroundOrchestrator = null
         backgroundBuffer?.clear(0)
@@ -1404,6 +1514,8 @@ object HdPixelVfxCanvasRenderer {
         statusPixelPassDrawsLastFrame = 0
         spriteSheetDrawsLastFrame = 0
         localizedBloomDrawsLastFrame = 0
+        assetCompositeBackgroundDrawsLastFrame = 0
+        assetCompositeForegroundDrawsLastFrame = 0
     }
 
     internal fun currentAuraBufferInstanceForTest(): com.example.combat.vfx.pixel.PixelVfxBuffer? =
@@ -1450,6 +1562,11 @@ object HdPixelVfxCanvasRenderer {
                     newOrch.addEffect(fx)
                 }
             }
+            persistentAssetBackgroundInstances.values.forEach { fx ->
+                if (!fx.isDone) {
+                    newOrch.addEffect(fx)
+                }
+            }
             backgroundOrchestrator = newOrch
             return newOrch
         }
@@ -1478,8 +1595,20 @@ object HdPixelVfxCanvasRenderer {
                 iterator.remove()
             }
         }
+        val assetIterator = persistentAssetBackgroundInstances.iterator()
+        while (assetIterator.hasNext()) {
+            val entry = assetIterator.next()
+            val parentId = entry.key.substringBefore(':').toLongOrNull()
+            val parentInst = if (parentId != null) activeInstanceById[parentId] else null
+            if (parentInst == null || entry.value.isDone) {
+                entry.value.cancel()
+                orch.removeEffect(entry.value)
+                assetIterator.remove()
+            }
+        }
         retainIdsScratch.clear()
         persistentBackgroundInstances.values.forEach { retainIdsScratch.add(it.id) }
+        persistentAssetBackgroundInstances.values.forEach { retainIdsScratch.add(it.id) }
         orch.retainAll(retainIdsScratch)
     }
 
@@ -1493,11 +1622,106 @@ object HdPixelVfxCanvasRenderer {
             return
         }
         orch.renderAll()
+        assetCompositeBackgroundDrawsLastFrame = persistentAssetBackgroundInstances.values
+            .sumOf { fx ->
+                if (fx.lastFrameAssetLayersBlitted > 0) fx.lastFrameAssetLayersBlitted
+                else if (fx.lastFramePixelsWritten > 0) 1
+                else 0
+            }
         val targetBuf = getBackgroundBuffer(stageW, stageH)
         orch.compositor.compositeTo(targetBuf)
         val img = targetBuf.updateBitmap()
         drawImage(img, filterQuality = FilterQuality.None)
         backgroundPixelPassDrawsLastFrame += 1
+    }
+
+    private fun colorToArgbInt(color: Color): Int = android.graphics.Color.argb(
+        (color.alpha * 255f).roundToInt().coerceIn(0, 255),
+        (color.red * 255f).roundToInt().coerceIn(0, 255),
+        (color.green * 255f).roundToInt().coerceIn(0, 255),
+        (color.blue * 255f).roundToInt().coerceIn(0, 255),
+    )
+
+    private fun DrawScope.renderPersistentAssetCompositePass(
+        inst: ActiveVfxInstance,
+        pass: com.example.combat.vfx.pixel.CompositeLayerPass,
+        recipe: com.example.combat.vfx.pixel.PixelVfxAssetCompositionRecipe,
+        resolvedIdentity: com.example.combat.vfx.pixel.ResolvedVfxVisualIdentity,
+        casterOrigin: Offset,
+        casterWeaponTip: Offset,
+        casterFeet: Offset,
+        targets: List<Offset>,
+        stageCenter: Offset,
+        primary: Color,
+        secondary: Color,
+        progress: Float,
+        scale: Float,
+        footOffsetY: Float,
+    ) {
+        try {
+            val w = size.width.toInt().coerceAtLeast(64)
+            val h = size.height.toInt().coerceAtLeast(64)
+            val isBg = pass == com.example.combat.vfx.pixel.CompositeLayerPass.BACKGROUND_BEHIND_UNIT
+            val orch = if (isBg) getBackgroundOrchestrator(w, h) else getPilotOrchestrator(w, h)
+            val store = if (isBg) persistentAssetBackgroundInstances else persistentAssetForegroundInstances
+            val updatedKeys = if (isBg) backgroundFrameUpdatedKeys else frameUpdatedKeys
+            val role = if (isBg) "ASSET_BG" else "ASSET_FG"
+            val compositeKey = buildPilotInstanceKey(
+                instanceId = inst.instanceId,
+                role = role,
+                targetKey = recipe.recipeId,
+            )
+
+            val elem = inst.spec.element.takeIf { it != VfxElementType.NONE } ?: inst.identity.element
+            val primArg = colorToArgbInt(primary)
+            val secArg = colorToArgbInt(secondary)
+            val elemPrimArg = colorToArgbInt(if (elem != VfxElementType.NONE) elem.coreColor else primary)
+            val elemSecArg = colorToArgbInt(if (elem != VfxElementType.NONE) elem.rimColor else secondary)
+            val glowArg = colorToArgbInt(resolvedIdentity.glowColor)
+
+            val fx = store.getOrPut(compositeKey) {
+                val created = com.example.combat.vfx.pixel.PixelVfxCompositeEffectInstance(
+                    id = "persist_${role.lowercase()}_$compositeKey",
+                    pass = pass,
+                    recipe = recipe,
+                    casterOrigin = casterOrigin,
+                    casterWeaponTip = casterWeaponTip,
+                    casterFeet = casterFeet,
+                    targets = targets,
+                    stageCenter = stageCenter,
+                    primaryArgb = primArg,
+                    secondaryArgb = secArg,
+                    elementPrimaryArgb = elemPrimArg,
+                    elementSecondaryArgb = elemSecArg,
+                    glowArgb = glowArg,
+                    scale = scale,
+                    totalDuration = (inst.durationMs / 1000f).coerceAtLeast(0.16f),
+                    footOffsetY = footOffsetY,
+                )
+                orch.addEffect(created)
+                created
+            }
+            orch.addEffect(fx)
+            if (updatedKeys.add(compositeKey) && fx is com.example.combat.vfx.pixel.PixelVfxCompositeEffectInstance) {
+                fx.primaryArgb = primArg
+                fx.secondaryArgb = secArg
+                fx.elementPrimaryArgb = elemPrimArg
+                fx.elementSecondaryArgb = elemSecArg
+                fx.glowArgb = glowArg
+                fx.footOffsetY = footOffsetY
+                fx.syncState(
+                    newProgress = progress,
+                    newCasterOrigin = casterOrigin,
+                    newCasterWeaponTip = casterWeaponTip,
+                    newCasterFeet = casterFeet,
+                    newTargets = targets,
+                    newStageCenter = stageCenter,
+                    newScale = scale,
+                )
+            }
+        } catch (_: Exception) {
+            // Safe presentation fallback: primary PixelVfxEngine pass continues uninterrupted
+        }
     }
 
     private fun DrawScope.renderPersistentBackgroundEffectOrFallback(
@@ -1685,6 +1909,11 @@ object HdPixelVfxCanvasRenderer {
                     newOrch.addEffect(fx)
                 }
             }
+            persistentAssetForegroundInstances.values.forEach { fx ->
+                if (!fx.isDone) {
+                    newOrch.addEffect(fx)
+                }
+            }
             pilotOrchestrator = newOrch
             return newOrch
         }
@@ -1716,8 +1945,20 @@ object HdPixelVfxCanvasRenderer {
                 iterator.remove()
             }
         }
+        val assetIterator = persistentAssetForegroundInstances.iterator()
+        while (assetIterator.hasNext()) {
+            val entry = assetIterator.next()
+            val parentId = entry.key.substringBefore(':').toLongOrNull()
+            val parentInst = if (parentId != null) activeInstanceById[parentId] else null
+            if (parentInst == null || entry.value.isDone) {
+                entry.value.cancel()
+                orch.removeEffect(entry.value)
+                assetIterator.remove()
+            }
+        }
         retainIdsScratch.clear()
         persistentPilotInstances.values.forEach { retainIdsScratch.add(it.id) }
+        persistentAssetForegroundInstances.values.forEach { retainIdsScratch.add(it.id) }
         orch.retainAll(retainIdsScratch)
     }
 
@@ -1731,6 +1972,12 @@ object HdPixelVfxCanvasRenderer {
             return
         }
         orch.renderAll()
+        assetCompositeForegroundDrawsLastFrame = persistentAssetForegroundInstances.values
+            .sumOf { fx ->
+                if (fx.lastFrameAssetLayersBlitted > 0) fx.lastFrameAssetLayersBlitted
+                else if (fx.lastFramePixelsWritten > 0) 1
+                else 0
+            }
         val targetBuf = getForegroundBuffer(stageW, stageH)
         orch.compositor.compositeTo(targetBuf)
         val img = targetBuf.updateBitmap()

@@ -1214,6 +1214,8 @@ object CombatVfxRegistry {
             ultimateStyle = event.ultimateStyle,
             equippedAlternateWeaponId = validAltWeaponId,
             preferResolvedWeaponPalette = event.preferResolvedWeaponPalette && validAltWeaponId != null,
+            suitFormId = event.suitFormId?.trim()?.takeIf { it.isNotBlank() },
+            vfxKind = event.vfxKind,
         )
     }
 
@@ -1247,7 +1249,11 @@ object CombatVfxRegistry {
             }
             CombatVfxEventType.BUFF_APPLIED, CombatVfxEventType.DEBUFF_APPLIED -> {
                 val st = event.statusEffect
-                if (st != null) "vfx_status_${st.name.lowercase()}" else "vfx_support_ep_restore"
+                when {
+                    event.vfxKind == VfxKind.MODE_CHANGE -> "vfx_summon_power_activation"
+                    st != null -> "vfx_status_${st.name.lowercase()}"
+                    else -> "vfx_support_ep_restore"
+                }
             }
             CombatVfxEventType.MEGAZORD_ATTACK_EXECUTED -> {
                 if (event.vfxKind == VfxKind.ZORD_BEAM || event.vfxKind == VfxKind.ZORD_FINISHER) {
