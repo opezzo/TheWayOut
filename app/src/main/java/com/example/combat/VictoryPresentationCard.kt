@@ -760,7 +760,12 @@ fun VictoryPresentationCard(
                     val accentColor = def?.color ?: frameAccent
                     val unitScale = heightFitScale * 1.12f * (0.94f + 0.06f * slotIn)
                     val suitFormId = spec.equippedSuits[rangerId]
-                    val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+                    val altWeaponId = spec.equippedAlternateWeapons[rangerId]?.ifBlank { null }
+                    val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(
+                        rangerId = rangerId,
+                        suitFormId = suitFormId,
+                        equippedAlternateWeaponId = altWeaponId,
+                    )
                     val hdVictorySeq = hdPkg?.sequenceFor(HdRangerAnimState.VICTORY)
 
                     val shadowW = 56f * unitScale
@@ -798,6 +803,7 @@ fun VictoryPresentationCard(
                         scale = unitScale,
                         pose = Hd2dRangerAnimPose.VICTORY,
                         suitFormId = suitFormId,
+                        equippedAlternateWeaponId = altWeaponId,
                         victoryPoseVariant = null,
                         animCategory = RangerAnimCategory.VICTORY,
                         hdRangerAnimState = HdRangerAnimState.VICTORY,
@@ -812,7 +818,12 @@ fun VictoryPresentationCard(
                         val accentColor = def?.color ?: frameAccent
                         val unitScale = responsiveBaseScale * slot.depthScale * (0.92f + 0.08f * stagger)
                         val suitFormId = spec.equippedSuits[rangerId]
-                        val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+                        val altWeaponId = spec.equippedAlternateWeapons[rangerId]?.ifBlank { null }
+                        val hdPkg = HdSpriteAnimationRegistry.resolveRangerPackage(
+                            rangerId = rangerId,
+                            suitFormId = suitFormId,
+                            equippedAlternateWeaponId = altWeaponId,
+                        )
                         val hdVictorySeq = hdPkg?.sequenceFor(HdRangerAnimState.VICTORY)
 
                         val shadowW = 48f * unitScale
@@ -854,6 +865,7 @@ fun VictoryPresentationCard(
                             scale = unitScale,
                             pose = Hd2dRangerAnimPose.VICTORY,
                             suitFormId = suitFormId,
+                            equippedAlternateWeaponId = altWeaponId,
                             victoryPoseVariant = if (rangerDefs.size == 1) null else slot.poseVariant,
                             animCategory = RangerAnimCategory.VICTORY,
                             hdRangerAnimState = HdRangerAnimState.VICTORY,

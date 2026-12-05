@@ -147,6 +147,9 @@ fun UltimateCinematicOverlay(
                 sheetBitmap = ultSheetBitmap,
                 sheetRef = registeredUltSpec?.spriteSheet,
                 pixelBuffer = backdropBuffer,
+                context = context,
+                rangerId = cinematic.rangerId,
+                suitFormId = cinematic.suitFormId,
             )
         }
 
@@ -209,6 +212,7 @@ fun UltimateCinematicOverlay(
                     rangerId = cinematic.rangerId,
                     rangerName = cinematic.rangerName,
                     suitFormId = cinematic.suitFormId,
+                    equippedAlternateWeaponId = cinematic.equippedAlternateWeaponId,
                     animCategory = RangerAnimCategory.SIGNATURE_ATTACK,
                     hdRangerAnimState = HdRangerAnimState.ULTIMATE_ABILITY,
                     interactiveTapFlourish = false,
@@ -315,6 +319,9 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
     sheetBitmap: ImageBitmap?,
     sheetRef: VfxSpriteSheetRef?,
     pixelBuffer: PixelVfxBuffer? = null,
+    context: android.content.Context? = null,
+    rangerId: String? = null,
+    suitFormId: String? = null,
 ) {
     val cx = size.width * 0.5f
     val cy = size.height * 0.48f
@@ -343,12 +350,14 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
         center = Offset(cx, cy),
     )
 
-    // 2. PixelVfxEngine stepped radial rays & style-specific crisp clusters (with Canvas fallback)
+    // 2. PixelVfxEngine stepped radial rays & 16-frame 96x96 HD VFX sheets (with uniform aspect ratio)
     var renderedViaPixelBuffer = false
     if (pixelBuffer != null) {
         try {
-            val targetBufW = (size.width / 3f).roundToInt().coerceIn(96, 320)
-            val targetBufH = (size.height / 3f).roundToInt().coerceIn(64, 320)
+            val maxDim = maxOf(size.width, size.height).coerceAtLeast(1f)
+            val bufScale = (288f / maxDim).coerceIn(0.10f, 0.45f)
+            val targetBufW = (size.width * bufScale).roundToInt().coerceAtLeast(64)
+            val targetBufH = (size.height * bufScale).roundToInt().coerceAtLeast(64)
             if (pixelBuffer.width != targetBufW || pixelBuffer.height != targetBufH) {
                 pixelBuffer.resize(targetBufW, targetBufH)
             }
@@ -371,6 +380,9 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
                 accentColor = accArgb,
                 progress = progress,
                 stage = stage,
+                context = context,
+                rangerId = rangerId,
+                suitFormId = suitFormId,
             )
             val img = pixelBuffer.updateBitmap()
             drawImage(
@@ -417,8 +429,8 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
         }
     }
 
-    // 3. Bundled HD Pixel-Art Ultimate Sprite Sheet (nearest-neighbor crispness, dynamically fit)
-    if (sheetBitmap != null && sheetRef != null && progress >= 0.14f) {
+    // 3. Fallback Bundled HD Pixel-Art Ultimate Sprite Sheet when PixelVfxBuffer composite is unavailable
+    if ((!renderedViaPixelBuffer || context == null) && sheetBitmap != null && sheetRef != null && progress >= 0.14f) {
         val sheetP = ((progress - 0.14f) / 0.78f).coerceIn(0f, 1f)
         val cols = sheetRef.columns.coerceAtLeast(1)
         val rows = sheetRef.rows.coerceAtLeast(1)
@@ -428,8 +440,7 @@ private fun DrawScope.drawHdPixelUltimateBackdrop(
         val srcW = (sheetBitmap.width / cols).coerceAtLeast(1)
         val srcH = (sheetBitmap.height / rows).coerceAtLeast(1)
 
-        val aspect = (sheetRef.frameWidthPx.coerceAtLeast(1).toFloat() / sheetRef.frameHeightPx.coerceAtLeast(1).toFloat())
-            .coerceIn(0.6f, 2.0f)
+        val aspect = srcW.toFloat() / srcH.toFloat()
         val major = (safeSpan * (0.64f + 0.14f * sheetP)).coerceAtMost(size.height * 0.58f)
         val dstW = (if (aspect >= 1f) major else major * aspect).roundToInt().coerceAtLeast(64)
         val dstH = (if (aspect >= 1f) major / aspect else major).roundToInt().coerceAtLeast(64)

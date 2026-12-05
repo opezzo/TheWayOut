@@ -105,6 +105,45 @@ object PixelVfxAssetLibrary {
     const val SF_SNOW = "vfx_sf_snow_16f"
     const val SF_SPARKLE = "vfx_sf_sparkle_16f"
 
+    // Time Force Pink (Jen Scotts) signature 16-frame 96x96 (8x2 = 768x192) RGBA8888 VFX strips
+    const val TF_CHRONO_SCAN = "vfx_tf_chrono_scan_16f"
+    const val TF_CLOCK_STRIKE = "vfx_tf_clock_strike_16f"
+    const val TF_SABER_SLASH = "vfx_tf_saber_slash_16f"
+    const val TF_VECTOR_BLAST = "vfx_tf_vector_blast_16f"
+
+    // Group D — 14 uploaded multi-frame sprite sheets packed into 16-frame 96x96 (8x2 = 768x192) RGBA8888 strips
+    const val GD_BIG_HIT = "vfx_gd_big_hit_16f"
+    const val GD_BLOOD_IMPACT = "vfx_gd_blood_impact_16f"
+    const val GD_CHARGE = "vfx_gd_charge_16f"
+    const val GD_DITHERED_FIRE = "vfx_gd_dithered_fire_16f"
+    const val GD_ELECTRIC_RING = "vfx_gd_electric_ring_16f"
+    const val GD_EXPLOSION = "vfx_gd_explosion_16f"
+    const val GD_FIRE_POINT = "vfx_gd_fire_point_16f"
+    const val GD_FIRE_RING = "vfx_gd_fire_ring_16f"
+    const val GD_IMPACT_WHITE = "vfx_gd_impact_white_16f"
+    const val GD_LIGHTSTREAKS = "vfx_gd_lightstreaks_16f"
+    const val GD_STAR_EXPLOSION = "vfx_gd_star_explosion_16f"
+    const val GD_VORTEX = "vfx_gd_vortex_16f"
+    const val GD_WAVY_BLUE = "vfx_gd_wavy_blue_16f"
+    const val GD_WAVY_PURPLE = "vfx_gd_wavy_purple_16f"
+
+    // Alpha & Opaque Effect Families — 15 animated 16-frame 96x96 (8x2 = 768x192) RGBA8888 sheets packed from 93 uploaded masks
+    const val AL_CIRCLE_RING = "vfx_al_circle_ring_16f"
+    const val AL_DIRT_SPLATTER = "vfx_al_dirt_splatter_16f"
+    const val AL_RADIAL_EFFECT = "vfx_al_radial_effect_16f"
+    const val AL_FLAME_PLUME = "vfx_al_flame_plume_16f"
+    const val AL_FLARE_LIGHT = "vfx_al_flare_light_16f"
+    const val AL_MAGIC_SIGIL = "vfx_al_magic_sigil_16f"
+    const val AL_MUZZLE_BURST = "vfx_al_muzzle_burst_16f"
+    const val AL_SCORCH_MARK = "vfx_al_scorch_mark_16f"
+    const val AL_SLASH_SCRATCH = "vfx_al_slash_scratch_16f"
+    const val AL_SMOKE_CLOUD = "vfx_al_smoke_cloud_16f"
+    const val AL_SPARK_ARC = "vfx_al_spark_arc_16f"
+    const val AL_SPOTLIGHT_BEAM = "vfx_al_spotlight_beam_16f"
+    const val AL_STAR_GLINT = "vfx_al_star_glint_16f"
+    const val AL_TRACE_BEAM = "vfx_al_trace_beam_16f"
+    const val AL_TWIRL_VORTEX = "vfx_al_twirl_vortex_16f"
+
     val entries: List<PixelVfxAssetEntry> = listOf(
         // Group B — 32 approved 8-frame strips (64x64)
         PixelVfxAssetEntry(SWORD_SLASH, R.drawable.vfx_sheet_sword_slash_8f, visualArchetype = "Diagonal flaming crescent sword slash"),
@@ -176,6 +215,42 @@ object PixelVfxAssetLibrary {
         PixelVfxAssetEntry(SF_SLASH, R.drawable.vfx_sf_slash_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Sweeping crescent sword slash arc with specular glint and sparks"),
         PixelVfxAssetEntry(SF_SNOW, R.drawable.vfx_sf_snow_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Drifting multi-depth pixel-art snowflakes"),
         PixelVfxAssetEntry(SF_SPARKLE, R.drawable.vfx_sf_sparkle_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Shimmering golden-white star flares and arcane glints"),
+        // Time Force signature 16-frame 96x96 RGBA8888 VFX strips
+        PixelVfxAssetEntry(TF_CHRONO_SCAN, R.drawable.vfx_tf_chrono_scan_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Time Force digital targeting reticle and temporal scan distortion rings"),
+        PixelVfxAssetEntry(TF_CLOCK_STRIKE, R.drawable.vfx_tf_clock_strike_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Signature Time Force glowing pink-magenta clock-face Time Strike finisher"),
+        PixelVfxAssetEntry(TF_SABER_SLASH, R.drawable.vfx_tf_saber_slash_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Directional pink-magenta Chrono Saber twin-blade crescent trail"),
+        PixelVfxAssetEntry(TF_VECTOR_BLAST, R.drawable.vfx_tf_vector_blast_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-velocity directional V5 Vector cannon & Vector Cycle pink plasma blast"),
+        // Group D — 14 uploaded multi-frame sprite sheets packed into 16-frame 96x96 RGBA8888 strips
+        PixelVfxAssetEntry(GD_BIG_HIT, R.drawable.vfx_gd_big_hit_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Heavy multi-ring impact shockwave and radial burst"),
+        PixelVfxAssetEntry(GD_BLOOD_IMPACT, R.drawable.vfx_gd_blood_impact_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Crimson physical hit-splatter burst"),
+        PixelVfxAssetEntry(GD_CHARGE, R.drawable.vfx_gd_charge_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Converging energy charge sphere and intake particles"),
+        PixelVfxAssetEntry(GD_DITHERED_FIRE, R.drawable.vfx_gd_dithered_fire_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Bayer-dithered pixel-art fire eruption plume"),
+        PixelVfxAssetEntry(GD_ELECTRIC_RING, R.drawable.vfx_gd_electric_ring_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Expanding crackling electric lightning ring"),
+        PixelVfxAssetEntry(GD_EXPLOSION, R.drawable.vfx_gd_explosion_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Rolling fireball explosion cloud and ember burst"),
+        PixelVfxAssetEntry(GD_FIRE_POINT, R.drawable.vfx_gd_fire_point_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Focused pinpoint flame ignition burst"),
+        PixelVfxAssetEntry(GD_FIRE_RING, R.drawable.vfx_gd_fire_ring_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Expanding concentric ring of fire"),
+        PixelVfxAssetEntry(GD_IMPACT_WHITE, R.drawable.vfx_gd_impact_white_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Crisp white shockwave impact flash"),
+        PixelVfxAssetEntry(GD_LIGHTSTREAKS, R.drawable.vfx_gd_lightstreaks_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-velocity radial light streaks and speed lines"),
+        PixelVfxAssetEntry(GD_STAR_EXPLOSION, R.drawable.vfx_gd_star_explosion_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Nova star explosion burst with sparkling shards"),
+        PixelVfxAssetEntry(GD_VORTEX, R.drawable.vfx_gd_vortex_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Swirling dimensional energy vortex"),
+        PixelVfxAssetEntry(GD_WAVY_BLUE, R.drawable.vfx_gd_wavy_blue_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Undulating azure wave energy pulse"),
+        PixelVfxAssetEntry(GD_WAVY_PURPLE, R.drawable.vfx_gd_wavy_purple_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Undulating violet dark-energy wave pulse"),
+        // Alpha & Opaque Effect Families — 15 animated 16-frame 96x96 RGBA8888 sheets
+        PixelVfxAssetEntry(AL_CIRCLE_RING, R.drawable.vfx_al_circle_ring_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Expanding concentric shockwave circle rings"),
+        PixelVfxAssetEntry(AL_DIRT_SPLATTER, R.drawable.vfx_al_dirt_splatter_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Erupting ground debris and dirt splatter particles"),
+        PixelVfxAssetEntry(AL_RADIAL_EFFECT, R.drawable.vfx_al_radial_effect_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Radial speedline and impact burst"),
+        PixelVfxAssetEntry(AL_FLAME_PLUME, R.drawable.vfx_al_flame_plume_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Roaring multi-tongue fire and flame plume"),
+        PixelVfxAssetEntry(AL_FLARE_LIGHT, R.drawable.vfx_al_flare_light_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Luminous lens flare and radial core glow"),
+        PixelVfxAssetEntry(AL_MAGIC_SIGIL, R.drawable.vfx_al_magic_sigil_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Rotating arcane magic sigil and glyph emblem"),
+        PixelVfxAssetEntry(AL_MUZZLE_BURST, R.drawable.vfx_al_muzzle_burst_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Directional blaster muzzle flash sequence"),
+        PixelVfxAssetEntry(AL_SCORCH_MARK, R.drawable.vfx_al_scorch_mark_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Searing ground scorch and blast crater mark"),
+        PixelVfxAssetEntry(AL_SLASH_SCRATCH, R.drawable.vfx_al_slash_scratch_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Crescent blade slash and claw scratch sequence"),
+        PixelVfxAssetEntry(AL_SMOKE_CLOUD, R.drawable.vfx_al_smoke_cloud_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Billowing smoke cloud and expanding vapor ring"),
+        PixelVfxAssetEntry(AL_SPARK_ARC, R.drawable.vfx_al_spark_arc_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Crackling electric spark and branching lightning arc"),
+        PixelVfxAssetEntry(AL_SPOTLIGHT_BEAM, R.drawable.vfx_al_spotlight_beam_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Prism spotlight cone and structured grid light"),
+        PixelVfxAssetEntry(AL_STAR_GLINT, R.drawable.vfx_al_star_glint_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Twinkling star burst and specular glint"),
+        PixelVfxAssetEntry(AL_TRACE_BEAM, R.drawable.vfx_al_trace_beam_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-velocity laser trace beam streak"),
+        PixelVfxAssetEntry(AL_TWIRL_VORTEX, R.drawable.vfx_al_twirl_vortex_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Spiraling cyclone twirl and vortex"),
     )
 
     val byKey: Map<String, PixelVfxAssetEntry> = entries.associateBy { it.assetKey }
@@ -219,7 +294,51 @@ object PixelVfxAssetLibrary {
         SF_SNOW,
         SF_SPARKLE,
     )
-    val GROUP_B_ASSET_KEYS: List<String> = ALL_ASSET_KEYS - GROUP_A_ASSET_KEYS.toSet() - SPRITE_FUSION_ASSET_KEYS.toSet()
+    val TIME_FORCE_ASSET_KEYS: List<String> = listOf(
+        TF_CHRONO_SCAN,
+        TF_CLOCK_STRIKE,
+        TF_SABER_SLASH,
+        TF_VECTOR_BLAST,
+    )
+    val GROUP_D_ASSET_KEYS: List<String> = listOf(
+        GD_BIG_HIT,
+        GD_BLOOD_IMPACT,
+        GD_CHARGE,
+        GD_DITHERED_FIRE,
+        GD_ELECTRIC_RING,
+        GD_EXPLOSION,
+        GD_FIRE_POINT,
+        GD_FIRE_RING,
+        GD_IMPACT_WHITE,
+        GD_LIGHTSTREAKS,
+        GD_STAR_EXPLOSION,
+        GD_VORTEX,
+        GD_WAVY_BLUE,
+        GD_WAVY_PURPLE,
+    )
+    val ALPHA_EFFECT_ASSET_KEYS: List<String> = listOf(
+        AL_CIRCLE_RING,
+        AL_DIRT_SPLATTER,
+        AL_RADIAL_EFFECT,
+        AL_FLAME_PLUME,
+        AL_FLARE_LIGHT,
+        AL_MAGIC_SIGIL,
+        AL_MUZZLE_BURST,
+        AL_SCORCH_MARK,
+        AL_SLASH_SCRATCH,
+        AL_SMOKE_CLOUD,
+        AL_SPARK_ARC,
+        AL_SPOTLIGHT_BEAM,
+        AL_STAR_GLINT,
+        AL_TRACE_BEAM,
+        AL_TWIRL_VORTEX,
+    )
+    val GROUP_B_ASSET_KEYS: List<String> = ALL_ASSET_KEYS -
+        GROUP_A_ASSET_KEYS.toSet() -
+        SPRITE_FUSION_ASSET_KEYS.toSet() -
+        TIME_FORCE_ASSET_KEYS.toSet() -
+        GROUP_D_ASSET_KEYS.toSet() -
+        ALPHA_EFFECT_ASSET_KEYS.toSet()
 
     @Volatile
     private var appContext: Context? = null

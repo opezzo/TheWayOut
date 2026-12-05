@@ -4822,7 +4822,9 @@ class OfflineGameRepository(
         val weaponName = if (weaponId.isBlank()) {
             com.example.model.SignatureWeaponCatalog.weaponFor(rangerId).name
         } else {
-            com.example.model.MachineWeaponCatalog.weaponById(weaponId)?.name ?: weaponId
+            com.example.model.MachineWeaponCatalog.weaponById(weaponId)?.name
+                ?: com.example.model.InnateLoadoutWeaponCatalog.weaponById(weaponId)?.name
+                ?: weaponId
         }
         snap.copy(profile = nextP, rangers = nextRangers) to "Equipped $weaponName"
     }

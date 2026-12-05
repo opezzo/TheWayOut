@@ -75,6 +75,7 @@ object LootPodEligibilityPolicy {
             "ranger_turtle",
             "mystic_gold",
             "ninja_green",
+            "time_force_pink",
         ) + EarthPrimeCampaignCatalog.ACT_3_RESERVED_RANGER_IDS + TerraVentureCatalog.confirmedExclusiveRangerIds
 
     /**
@@ -327,6 +328,17 @@ object SeasonalPodCatalog {
             accentColor = RangerBlue,
             enabled = false,
             gemColor = GemColor.BLUE,
+        ),
+        SeasonalPodDef(
+            season = RangerSeason.TIME_FORCE,
+            id = "pod_time_force",
+            name = "Millennium Chrono Vault Pod",
+            subtitle = "Disabled — Time Force Pink (Jen Scotts) is acquired via Cred Shop Requisition & Command Roster",
+            signatureZordId = "zord_delta_squad",
+            crystalColors = listOf(GemColor.RED),
+            accentColor = Color(0xFFEC4899),
+            enabled = false,
+            gemColor = GemColor.RED,
         ),
     )
 

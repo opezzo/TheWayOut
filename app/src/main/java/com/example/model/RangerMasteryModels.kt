@@ -1628,6 +1628,35 @@ object RangerMasteryCatalog {
                 bonusDamagePct = 0.24f,
             ),
         ),
+        "time_force_pink" to Pair(
+            RangerUniqueAbilityDef(
+                id = "uniq_time_force_pink_50",
+                rangerId = "time_force_pink",
+                unlockLevel = 50,
+                name = "Chrono Morpher Overclock",
+                tagline = "Year 3000 Field Captain",
+                description = "Accelerates combat tempo with +16 SPD, +14% ATK/Ranged precision, and +14 Start EP.",
+                mechanic = UniqueAbilityMechanic.TURN_EP_SURGE,
+                accentColor = Color(0xFFEC4899),
+                atkBonusPct = 0.14f,
+                spdBonus = 16,
+                startEpBonus = 14,
+            ),
+            RangerUniqueAbilityDef(
+                id = "uniq_time_force_pink_100",
+                rangerId = "time_force_pink",
+                unlockLevel = 100,
+                name = "Millennium Time Strike Authority",
+                tagline = "Unstoppable Temporal Enforcer",
+                description = "Locks enemies into temporal stagger: +22% ATK, +20% Armor Pierce, +12% Crit, and +24% Ultimate & Grid Power fury.",
+                mechanic = UniqueAbilityMechanic.ARMOR_PIERCE,
+                accentColor = CyberCyan,
+                atkBonusPct = 0.22f,
+                critBonusPct = 12,
+                armorPiercePct = 0.20f,
+                bonusDamagePct = 0.24f,
+            ),
+        ),
     )
 
     fun uniqueAbilitiesFor(rangerId: String): Pair<RangerUniqueAbilityDef, RangerUniqueAbilityDef> {

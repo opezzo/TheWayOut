@@ -24,6 +24,7 @@ enum class RangerSeason(val label: String, val badgeCode: String, val accent: Co
     LOST_GALAXY("Lost Galaxy", "LG", DragonEmerald),
     LIGHTSPEED_RESCUE("Lightspeed Rescue", "LR", Color(0xFF94A3B8)),
     OPERATION_OVERDRIVE("Operation Overdrive", "PROO", RangerBlue),
+    TIME_FORCE("Time Force", "TIME", Color(0xFFEC4899)),
 }
 
 enum class StatusEffectType(
@@ -2584,6 +2585,50 @@ object GameCatalog {
             gemColor = GemColor.GREEN,
         ),
         RangerDef(
+            id = "time_force_pink",
+            name = "Time Force Pink",
+            title = "Jen Scotts • Time Force Pink",
+            season = RangerSeason.TIME_FORCE,
+            color = Color(0xFFEC4899),
+            visorColor = Color(0xFF0A1424),
+            role = "Temporal Strike Captain",
+            baseHp = 980,
+            baseAtk = 158,
+            baseDef = 90,
+            baseSpd = 122,
+            unlockShards = 25,
+            physical = RangerSkill(
+                name = "Chrono Saber Twin Cut",
+                category = AttackCategory.PHYSICAL,
+                epCost = 0,
+                epGain = 20,
+                multiplier = 1.06f,
+                description = "Dual-wielded Chrono Saber strike building +20 Morphin EP.",
+            ),
+            melee = RangerSkill(
+                name = "Chrono Stasis Slash",
+                category = AttackCategory.MELEE,
+                epCost = 20,
+                epGain = 0,
+                multiplier = 1.66f,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                description = "High-tempo dual-blade lunge shearing through Frontline armor (2t).",
+            ),
+            special = RangerSkill(
+                name = "Time Strike: Chronos Lock!",
+                category = AttackCategory.SPECIAL,
+                epCost = 40,
+                epGain = 0,
+                multiplier = 2.44f,
+                isAoe = true,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                description = "Connects both Chrono Sabers hilt-to-hilt atop a luminous Time Force clock face, unleashing pink-magenta temporal shockwaves.",
+            ),
+            gemColor = GemColor.RED,
+        ),
+        RangerDef(
             id = "lost_galaxy_phoenix",
             name = "Lost Galaxy Phoenix",
             title = "Kendrix Morgan • Phoenix Galactabeast",
@@ -4340,7 +4385,7 @@ object GameCatalog {
             "mmpr_red", "dino_red", "mystic_red", "alien_red", "turbo_red", "in_space_red", "lost_galaxy_phoenix" -> RangerElement.FIRE
             "mmpr_green", "dino_black", "dino_white", "turbo_green" -> RangerElement.DRAGON
             "spd_shadow", "alien_black", "in_space_black", "jungle_purple" -> RangerElement.SHADOW
-            "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink", "turbo_pink", "in_space_pink", "lost_galaxy_green" -> RangerElement.WIND
+            "ninja_red", "ninja_green", "mmpr_ninjor", "mmpr_pink", "turbo_pink", "in_space_pink", "lost_galaxy_green", "time_force_pink" -> RangerElement.WIND
             "ninja_blue", "ninja_crimson", "ninja_navy", "spd_red", "in_space_blue", "in_space_silver", "mystic_blue", "alien_blue",
             "turbo_blue", "turbo_blue_centurion" -> RangerElement.LIGHTNING
             else -> RangerElement.SOLAR

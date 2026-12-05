@@ -231,15 +231,39 @@ object WeaponOverhaulCatalog {
     fun weaponAbilityFor(
         rangerId: String,
         equippedAlternateWeaponId: String? = null,
+        suitFormId: String? = null,
     ): WeaponActiveAbilityDef {
+        if (suitFormId == "suit_time_force_pink_vector_cycle" && rangerId == "time_force_pink") {
+            return vectorCycleWeaponAbility
+        }
         if (!equippedAlternateWeaponId.isNullOrBlank()) {
             val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+                ?: InnateLoadoutWeaponCatalog.weaponById(equippedAlternateWeaponId)
             if (machineDef != null && machineDef.rangerId == rangerId) {
                 return machineDef.replacementWeaponAbility
             }
         }
         return weaponAbilitiesByRanger[rangerId] ?: defaultWeaponAbility(rangerId)
     }
+
+    private val vectorCycleWeaponAbility = WeaponActiveAbilityDef(
+        id = "wa_time_force_pink_vector_cycle",
+        rangerId = "time_force_pink",
+        name = "Vector Cycle Hyper-Strafer",
+        unlockWeaponLevel = 5,
+        cooldownTurns = 3,
+        epCost = 14,
+        style = MoveStyle.RANGED,
+        range = MoveRange.RANGED_ROW,
+        multiplier = 1.82f,
+        hitCount = 4,
+        statusEffect = StatusEffectType.ARMOR_BREAK,
+        statusDuration = 2,
+        teamBuffStatus = StatusEffectType.EVASION_UP,
+        teamBuffDuration = 2,
+        armorIgnorePct = 0.25f,
+        description = "4-hit high-speed Vector Cycle laser strafe across the lane shattering armor (2t) and boosting squad Evasion Up (2t).",
+    )
 
     fun enhancementsFor(rangerId: String): List<WeaponMoveEnhancementDef> =
         enhancementsByRanger[rangerId] ?: buildEnhancementsFor(rangerId)
@@ -293,15 +317,41 @@ object WeaponOverhaulCatalog {
     fun ultimateFor(
         rangerId: String,
         equippedAlternateWeaponId: String? = null,
+        suitFormId: String? = null,
     ): RangerUltimateDef {
+        if (suitFormId == "suit_time_force_pink_vector_cycle" && rangerId == "time_force_pink") {
+            return vectorCycleUltimate
+        }
         if (!equippedAlternateWeaponId.isNullOrBlank()) {
             val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+                ?: InnateLoadoutWeaponCatalog.weaponById(equippedAlternateWeaponId)
             if (machineDef != null && machineDef.rangerId == rangerId) {
                 return machineDef.replacementUltimate
             }
         }
         return ultimatesByRanger[rangerId] ?: defaultUltimate(rangerId)
     }
+
+    private val vectorCycleUltimate = RangerUltimateDef(
+        id = "ult_time_force_pink_vector_cycle",
+        rangerId = "time_force_pink",
+        name = "Vector Cycle: Hyper-Chrono Circuit!",
+        tagline = "VECTOR CYCLE — TEMPORAL VELOCITY OVERDRIVE!",
+        role = UltimateRole.FINISHER,
+        cinematicStyle = UltimateCinematicStyle.TURBO_REDLINE_BLITZ,
+        range = MoveRange.ALL_ENEMIES,
+        multiplier = 3.42f,
+        hitCount = 6,
+        statusEffect = StatusEffectType.STUN,
+        statusDuration = 1,
+        teamBuffStatus = StatusEffectType.EVASION_UP,
+        teamBuffDuration = 3,
+        armorIgnorePct = 0.32f,
+        critBonusPct = 28,
+        primaryColor = Color(0xFFEC4899),
+        secondaryColor = CyberCyan,
+        description = "Carves a blazing pink Vector Cycle Chrono Circuit around all foes before detonating a temporal clock shockwave (Stun 1t) and lifting squad Evasion Up (3t).",
+    )
 
     fun isUltimateUnlocked(weaponLevel: Int): Boolean =
         weaponLevel >= UltimateEnergyEngine.ULTIMATE_UNLOCK_WEAPON_LEVEL
@@ -466,6 +516,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_ranger_titanium", "ranger_titanium", "Titanium Laser Solar Blitz", 5, 3, 15, MoveStyle.RANGED, MoveRange.RANGED_ROW, 1.75f, 3,
             statusEffect = StatusEffectType.BURN, statusDuration = 2, armorIgnorePct = 0.22f,
             description = "3-hit Titanium Laser solar sweep piercing 22% DEF and scorching an enemy row with Burn (2t)."),
+        WeaponActiveAbilityDef("wa_time_force_pink", "time_force_pink", "Chrono Sabers: Dual Clock Slash", 5, 3, 14, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.74f, 3,
+            statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, armorIgnorePct = 0.20f,
+            description = "3-hit twin Chrono Saber cross-cut piercing 20% DEF, breaking lane armor (2t), and lifting squad Evasion Up (2t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -911,6 +964,12 @@ object WeaponOverhaulCatalog {
             armorIgnorePct = 0.28f, critBonusPct = 22,
             primaryColor = Color(0xFF94A3B8), secondaryColor = MorphinGold,
             description = "5-hit orbital Max Solar beam barrage & Titanium Axe cleave ignoring 28% DEF (+22% Crit) and inflicting Burn (3t)."),
+        RangerUltimateDef("ult_time_force_pink", "time_force_pink", "Time Strike: Millennium Paradox!",
+            "TIME FORCE — TIME FOR TIME FORCE!", UltimateRole.FINISHER, UltimateCinematicStyle.CYBER_JUDGMENT_LOCK,
+            MoveRange.ALL_ENEMIES, 3.34f, 5, StatusEffectType.STUN, 1,
+            teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 3, armorIgnorePct = 0.28f, critBonusPct = 26,
+            primaryColor = Color(0xFFEC4899), secondaryColor = CyberCyan,
+            description = "Connects both Chrono Sabers hilt-to-hilt inside a colossal Time Force clock face, executing 5 temporal slashes that shatter all foes (Stun 1t) and grant Evasion Up (3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

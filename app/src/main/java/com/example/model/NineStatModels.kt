@@ -736,6 +736,8 @@ object RangerNineStatCatalog {
         "lost_galaxy_phoenix" to CombatStats(hp = 1015, speed = 122, accuracy = 116, attack = 152, defense = 92, rangedAttack = 148, rangedDefense = 98, specialAttack = 168, specialDefense = 108),
         // Dax Lo (Blue Overdrive): Drive Defender + Hovertek Sonic Rotor tactician — high Speed, Ranged ATK & balanced tactical stats.
         "overdrive_blue" to CombatStats(hp = 1010, speed = 114, accuracy = 112, attack = 145, defense = 85, rangedAttack = 158, rangedDefense = 92, specialAttack = 150, specialDefense = 98),
+        // Jen Scotts (Time Force Pink): Chrono Sabers / V5 Vector Weapon / Vector Cycle commander — elite Speed, Ranged ATK, Accuracy & dual-weapon lethality.
+        "time_force_pink" to CombatStats(hp = 980, speed = 122, accuracy = 118, attack = 158, defense = 90, rangedAttack = 164, rangedDefense = 98, specialAttack = 156, specialDefense = 102),
     )
 
     /**

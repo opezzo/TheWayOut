@@ -528,6 +528,41 @@ class PixelUltimateFinisherEffectInstance(
  */
 object PixelUltimateCinematicBackdropRenderer {
 
+    private fun sheetsForStyle(
+        style: UltimateCinematicStyle,
+        rangerId: String?,
+        suitFormId: String?,
+    ): Pair<String, String> {
+        if (rangerId == "time_force_pink" || suitFormId?.contains("time_force_pink") == true) {
+            return PixelVfxAssetLibrary.TF_CLOCK_STRIKE to PixelVfxAssetLibrary.GD_LIGHTSTREAKS
+        }
+        if (rangerId == "mystic_red" || suitFormId?.contains("mystic_red") == true) {
+            return PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.GD_FIRE_RING
+        }
+        return when (style) {
+            UltimateCinematicStyle.CRIMSON_SLASH_NOVA ->
+                PixelVfxAssetLibrary.AL_CIRCLE_RING to PixelVfxAssetLibrary.GA_BLAZING_COMBO
+            UltimateCinematicStyle.EMERALD_DRAGON_STORM ->
+                PixelVfxAssetLibrary.GD_VORTEX to PixelVfxAssetLibrary.AL_FLAME_PLUME
+            UltimateCinematicStyle.CYBER_JUDGMENT_LOCK ->
+                PixelVfxAssetLibrary.AL_CIRCLE_RING to PixelVfxAssetLibrary.GD_LIGHTSTREAKS
+            UltimateCinematicStyle.TEMPEST_CYCLONE_CLEAVE ->
+                PixelVfxAssetLibrary.AL_TWIRL_VORTEX to PixelVfxAssetLibrary.AL_SLASH_SCRATCH
+            UltimateCinematicStyle.TIDAL_SANCTUARY_WAVE ->
+                PixelVfxAssetLibrary.GD_WAVY_BLUE to PixelVfxAssetLibrary.AL_CIRCLE_RING
+            UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL ->
+                PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.GD_FIRE_RING
+            UltimateCinematicStyle.SOLAR_BEAM_ASCENSION ->
+                PixelVfxAssetLibrary.AL_FLARE_LIGHT to PixelVfxAssetLibrary.AL_SPOTLIGHT_BEAM
+            UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE ->
+                PixelVfxAssetLibrary.AL_STAR_GLINT to PixelVfxAssetLibrary.GD_STAR_EXPLOSION
+            UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION ->
+                PixelVfxAssetLibrary.GD_WAVY_PURPLE to PixelVfxAssetLibrary.AL_SLASH_SCRATCH
+            UltimateCinematicStyle.TURBO_REDLINE_BLITZ ->
+                PixelVfxAssetLibrary.GD_FIRE_RING to PixelVfxAssetLibrary.GD_LIGHTSTREAKS
+        }
+    }
+
     fun renderBackdrop(
         buffer: PixelVfxBuffer,
         style: UltimateCinematicStyle,
@@ -535,6 +570,9 @@ object PixelUltimateCinematicBackdropRenderer {
         accentColor: Int,
         progress: Float,
         stage: UltimateCinematicStage,
+        context: android.content.Context? = null,
+        rangerId: String? = null,
+        suitFormId: String? = null,
     ) {
         buffer.clear(0)
         val p = progress.coerceIn(0f, 1f)
@@ -545,11 +583,11 @@ object PixelUltimateCinematicBackdropRenderer {
         val cx = w * 0.5f
         val cy = h * 0.48f
         val safeSpan = min(w, h)
-        val maxR = safeSpan * 0.52f
+        val maxR = safeSpan * 0.48f
         val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
         val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
 
-        // 1. Stepped radial speed rays
+        // 1. Stepped radial speed rays (strictly proportional to uniform safeSpan so rays never stretch)
         val rayCount = when (style) {
             UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE,
             UltimateCinematicStyle.SOLAR_BEAM_ASCENSION,
@@ -563,27 +601,92 @@ object PixelUltimateCinematicBackdropRenderer {
         for (i in 0 until rayCount) {
             val angle = (i.toFloat() / rayCount) * 2f * PI.toFloat() + p * 1.15f
             val innerR = maxR * (0.24f + 0.06f * sin(p * 8f + i))
-            val outerR = maxR * (0.72f + 0.28f * ((p * 2f + i * 0.11f) % 1f)) * stageGain.coerceAtMost(1.05f)
+            val outerR = maxR * (0.72f + 0.26f * ((p * 2f + i * 0.11f) % 1f)) * stageGain.coerceAtMost(1.05f)
             val sx = cx + cos(angle) * innerR
             val sy = cy + sin(angle) * innerR
             val ex = cx + cos(angle) * outerR
             val ey = cy + sin(angle) * outerR
-            val col = if (i % 2 == 0) primaryColor else GOLD_ARGB
-            PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 3 else 2, ink, 0.55f)
-            PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 2 else 1, col, if (i % 2 == 0) 0.48f else 0.38f)
+            val col = if (i % 2 == 0) primaryColor else accentColor
+            PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 3 else 2, ink, 0.52f)
+            PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 2 else 1, col, if (i % 2 == 0) 0.52f else 0.42f)
         }
 
-        // 2. Style-distinct foreground accent clusters strictly between top/bottom HUD banners
+        // 2. Composite 16-frame 96x96 HD VFX sprite sheets at exact 1:1 square aspect ratio with Ranger theme color grading
+        if (context != null && p in 0.06f..0.94f) {
+            val (backdropKey, burstKey) = sheetsForStyle(style, rangerId, suitFormId)
+            val primaryGrade = PixelVfxColorGrade(
+                primaryArgb = primaryColor,
+                secondaryArgb = accentColor,
+                glowArgb = white,
+                strength = 0.82f,
+            )
+            val accentGrade = PixelVfxColorGrade(
+                primaryArgb = accentColor,
+                secondaryArgb = primaryColor,
+                glowArgb = white,
+                strength = 0.78f,
+            )
+
+            val backdropSheet = PixelVfxAssetLibrary.getSheet(backdropKey, context)
+            if (backdropSheet != null) {
+                val sheetP = ((p - 0.06f) / 0.88f).coerceIn(0f, 1f)
+                val frameIdx = (sheetP * backdropSheet.totalFrames).toInt().coerceIn(0, (backdropSheet.totalFrames - 1).coerceAtLeast(0))
+                val targetRadiusPx = safeSpan * (0.34f + 0.08f * sin(sheetP * PI.toFloat()))
+                val uniformScale = (targetRadiusPx * 2f) / backdropSheet.frameWidth.coerceAtLeast(1).toFloat()
+                val alphaEnv = when {
+                    p < 0.16f -> ((p - 0.06f) / 0.10f).coerceIn(0f, 1f) * 0.88f
+                    p > 0.82f -> ((0.94f - p) / 0.12f).coerceIn(0f, 1f) * 0.88f
+                    else -> 0.88f
+                }
+                backdropSheet.blitTransformedCentered(
+                    buffer = buffer,
+                    frameIndex = frameIdx,
+                    centerX = cx,
+                    centerY = cy,
+                    scaleX = uniformScale,
+                    scaleY = uniformScale,
+                    rotationRad = if (backdropKey == PixelVfxAssetLibrary.AL_MAGIC_SIGIL || backdropKey == PixelVfxAssetLibrary.AL_TWIRL_VORTEX) p * 0.65f else 0f,
+                    blend = PixelVfxSpriteBlend.ADDITIVE,
+                    alpha = alphaEnv,
+                    colorGrade = primaryGrade,
+                )
+            }
+
+            if (p >= 0.18f) {
+                val burstSheet = PixelVfxAssetLibrary.getSheet(burstKey, context)
+                if (burstSheet != null) {
+                    val burstP = ((p - 0.18f) / 0.72f).coerceIn(0f, 1f)
+                    val frameIdx = (burstP * burstSheet.totalFrames).toInt().coerceIn(0, (burstSheet.totalFrames - 1).coerceAtLeast(0))
+                    val targetRadiusPx = safeSpan * (0.38f + 0.10f * burstP)
+                    val uniformScale = (targetRadiusPx * 2f) / burstSheet.frameWidth.coerceAtLeast(1).toFloat()
+                    val alphaEnv = if (p > 0.80f) ((0.92f - p) / 0.12f).coerceIn(0f, 1f) * 0.92f else 0.92f
+                    burstSheet.blitTransformedCentered(
+                        buffer = buffer,
+                        frameIndex = frameIdx,
+                        centerX = cx,
+                        centerY = cy,
+                        scaleX = uniformScale,
+                        scaleY = uniformScale,
+                        rotationRad = 0f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        alpha = alphaEnv,
+                        colorGrade = accentGrade,
+                    )
+                }
+            }
+        }
+
+        // 3. Style-distinct foreground accent clusters strictly between top/bottom HUD banners
         val safeBandTop = h * 0.22f
         val safeBandBottom = h * 0.76f
         when (style) {
             UltimateCinematicStyle.CYBER_JUDGMENT_LOCK,
             UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE,
             -> {
-                val beamH = (safeSpan * (0.045f + 0.085f * p)).coerceIn(3f, safeSpan * 0.14f)
+                val beamH = (safeSpan * (0.045f + 0.075f * p)).coerceIn(3f, safeSpan * 0.12f)
                 val top = (cy - beamH * 0.5f).coerceIn(safeBandTop, safeBandBottom - beamH)
-                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top - 1f, w, beamH + 2f, ink, 0.72f)
-                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top, w, beamH, primaryColor, 0.56f)
+                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top - 1f, w, beamH + 2f, ink, 0.70f)
+                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top, w, beamH, primaryColor, 0.54f)
                 PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top + beamH * 0.38f, w, (beamH * 0.24f).coerceAtLeast(1f), white, 0.80f)
             }
 
@@ -595,8 +698,8 @@ object PixelUltimateCinematicBackdropRenderer {
                     if (t in 0.05f..0.95f) {
                         val yStart = safeBandTop + (safeBandBottom - safeBandTop) * ((sIdx * 0.23f) % 1f)
                         val yEnd = safeBandBottom - (yStart - safeBandTop)
-                        val xStart = w * 0.12f
-                        val xEnd = xStart + (w * 0.76f) * t
+                        val xStart = cx - safeSpan * 0.38f
+                        val xEnd = xStart + (safeSpan * 0.76f) * t
                         val yTip = yStart + (yEnd - yStart) * t
                         val alpha = (1f - t) * 0.88f
                         PixelVfxDrawingPrimitives.blendThickLine(buffer, xStart, yStart, xEnd, yTip, 3, ink, alpha * 0.80f)
@@ -613,7 +716,7 @@ object PixelUltimateCinematicBackdropRenderer {
                     val sy = (cy + (sin(a) * dist).toFloat()).coerceIn(safeBandTop, safeBandBottom)
                     val col = when {
                         i % 3 == 0 -> white
-                        i % 2 == 0 -> GOLD_ARGB
+                        i % 2 == 0 -> accentColor
                         else -> primaryColor
                     }
                     PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 1, col, ink, 0.90f)

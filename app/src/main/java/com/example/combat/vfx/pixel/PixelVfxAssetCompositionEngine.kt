@@ -191,7 +191,7 @@ object PixelVfxAssetCompositionResolver {
             hasMysticCircle = true
             layers.add(
                 PixelVfxCompositeLayerSpec(
-                    assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                    assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                     pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                     anchorMode = CompositeAnchorMode.CASTER_FEET,
                     startProgress = 0.00f,
@@ -207,7 +207,7 @@ object PixelVfxAssetCompositionResolver {
             )
             layers.add(
                 PixelVfxCompositeLayerSpec(
-                    assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                    assetKey = PixelVfxAssetLibrary.AL_CIRCLE_RING,
                     pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                     anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                     startProgress = 0.00f,
@@ -223,16 +223,17 @@ object PixelVfxAssetCompositionResolver {
             )
             layers.add(
                 PixelVfxCompositeLayerSpec(
-                    assetKey = PixelVfxAssetLibrary.BUFF_CHEVRON,
+                    assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                     pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                     anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
-                    startProgress = 0.14f,
-                    endProgress = 0.44f,
-                    scaleX = 0.88f * formTier.scaleBoost,
-                    scaleY = 0.88f * formTier.scaleBoost,
-                    alpha = 0.92f,
+                    startProgress = 0.08f,
+                    endProgress = 0.46f,
+                    scaleX = 1.04f * formTier.scaleBoost,
+                    scaleY = 1.04f * formTier.scaleBoost,
+                    spinSpeedDeg = -140f,
+                    alpha = 0.90f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
-                    recolorStrength = 0.72f,
+                    recolorStrength = 0.76f,
                     paletteRole = CompositePaletteRole.GOLD_ACCENT,
                 ),
             )
@@ -246,6 +247,19 @@ object PixelVfxAssetCompositionResolver {
             resolveMysticRedSynchronizedRecipe(
                 inst = inst,
                 isBattlizer = isMysticRedBattlizer,
+                formTier = formTier,
+            )?.let { return it }
+        }
+
+        // 0b. TIME FORCE PINK (JEN SCOTTS) SYNCHRONIZED CHOREOGRAPHY:
+        //     Chrono Sabers (hilt-to-hilt clock-face Time Strike), V5 Vector Weapon two-handed cannons,
+        //     and mounted Vector Cycle mode change & combat trails.
+        val isTimeForcePink = id.unitId == "time_force_pink" || id.suitFormId == "suit_time_force_pink_vector_cycle"
+        if (isTimeForcePink) {
+            resolveTimeForcePinkSynchronizedRecipe(
+                inst = inst,
+                isVectorCycle = id.suitFormId == "suit_time_force_pink_vector_cycle",
+                isV5Equipped = id.equippedAlternateWeaponId == "wpn_time_force_pink_v5",
                 formTier = formTier,
             )?.let { return it }
         }
@@ -340,13 +354,13 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GA_ANIME_IMPACT else PixelVfxAssetLibrary.HIT_SPARKS,
+                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GD_BIG_HIT else PixelVfxAssetLibrary.AL_SLASH_SCRATCH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.36f,
                         endProgress = 0.90f,
-                        scaleX = (if (inst.isCrit) 1.52f else 1.16f) * scale,
-                        scaleY = (if (inst.isCrit) 1.52f else 1.16f) * scale,
+                        scaleX = (if (inst.isCrit) 1.52f else 1.24f) * scale,
+                        scaleY = (if (inst.isCrit) 1.52f else 1.24f) * scale,
                         alpha = 0.95f,
                         blend = if (inst.isCrit) PixelVfxSpriteBlend.ALPHA else PixelVfxSpriteBlend.ADDITIVE,
                         recolorStrength = if (inst.isCrit) 0f else 0.75f,
@@ -487,7 +501,11 @@ object PixelVfxAssetCompositionResolver {
             -> {
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.GA_EARTH_SPIKES,
+                        assetKey = if (pattern == VfxRenderPattern.BATTLEFIELD_SMOKE_EMBERS) {
+                            PixelVfxAssetLibrary.AL_SMOKE_CLOUD
+                        } else {
+                            PixelVfxAssetLibrary.GA_EARTH_SPIKES
+                        },
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.TARGET_FEET,
                         startProgress = 0.10f,
@@ -497,6 +515,24 @@ object PixelVfxAssetCompositionResolver {
                         alpha = 0.94f,
                         recolorStrength = 0f,
                         paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (pattern == VfxRenderPattern.GROUND_DUST_SLAM) {
+                            PixelVfxAssetLibrary.AL_DIRT_SPLATTER
+                        } else {
+                            PixelVfxAssetLibrary.AL_SCORCH_MARK
+                        },
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_FEET,
+                        startProgress = 0.18f,
+                        endProgress = 0.92f,
+                        scaleX = 1.38f * scale,
+                        scaleY = 0.88f * scale,
+                        alpha = 0.90f,
+                        recolorStrength = 0.45f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
             }
@@ -509,13 +545,13 @@ object PixelVfxAssetCompositionResolver {
                 val launchStart = if (hasMysticCircle) 0.28f else 0.10f
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MUZZLE_FLASH,
+                        assetKey = PixelVfxAssetLibrary.AL_MUZZLE_BURST,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = launchStart,
                         endProgress = (launchStart + 0.30f).coerceAtMost(0.72f),
-                        scaleX = 1.34f * scale,
-                        scaleY = 1.34f * scale,
+                        scaleX = 1.38f * scale,
+                        scaleY = 1.38f * scale,
                         autoAimToTarget = true,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
@@ -539,7 +575,7 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (id.element != VfxElementType.NONE) elemAsset else PixelVfxAssetLibrary.HIT_SPARKS,
+                        assetKey = if (id.element != VfxElementType.NONE) elemAsset else PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.56f,
@@ -559,10 +595,10 @@ object PixelVfxAssetCompositionResolver {
                 val launchStart = if (hasMysticCircle) 0.28f else 0.14f
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MUZZLE_FLASH,
+                        assetKey = PixelVfxAssetLibrary.GD_CHARGE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
-                        startProgress = launchStart * 0.7f,
+                        startProgress = launchStart * 0.5f,
                         endProgress = 0.78f,
                         scaleX = 1.54f * scale,
                         scaleY = 1.54f * scale,
@@ -573,7 +609,7 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.ENERGY_BEAM,
+                        assetKey = PixelVfxAssetLibrary.AL_TRACE_BEAM,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.BEAM_SPAN,
                         startProgress = launchStart,
@@ -588,7 +624,7 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.CRIT_BURST,
+                        assetKey = PixelVfxAssetLibrary.GD_IMPACT_WHITE,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.42f,
@@ -1258,7 +1294,7 @@ object PixelVfxAssetCompositionResolver {
                 useFlashCue = true
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_FEET,
                         startProgress = 0.00f,
@@ -1274,17 +1310,17 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                        assetKey = PixelVfxAssetLibrary.GD_FIRE_RING,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
-                        startProgress = 0.16f,
-                        endProgress = 1.00f,
-                        scaleX = 1.88f,
-                        scaleY = 1.88f,
-                        alpha = 0.88f,
+                        startProgress = 0.10f,
+                        endProgress = 0.94f,
+                        scaleX = 1.92f,
+                        scaleY = 1.92f,
+                        alpha = 0.92f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
                 layers.add(
@@ -1293,29 +1329,29 @@ object PixelVfxAssetCompositionResolver {
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
                         startProgress = 0.16f,
-                        endProgress = 0.86f,
+                        endProgress = 0.88f,
                         scaleX = 1.98f,
                         scaleY = 1.98f,
                         alpha = 0.95f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         loopCycles = 1.5f,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                        assetKey = PixelVfxAssetLibrary.AL_FLAME_PLUME,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
-                        startProgress = 0.42f,
-                        endProgress = 0.68f,
-                        scaleX = 1.84f,
-                        scaleY = 1.84f,
-                        alpha = 0.98f,
-                        blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        startProgress = 0.36f,
+                        endProgress = 0.82f,
+                        scaleX = 1.86f,
+                        scaleY = 1.86f,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.76f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
                 layers.add(
@@ -1323,14 +1359,14 @@ object PixelVfxAssetCompositionResolver {
                         assetKey = PixelVfxAssetLibrary.GA_BLAZING_COMBO,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
-                        startProgress = 0.54f,
+                        startProgress = 0.52f,
                         endProgress = 1.00f,
                         scaleX = 1.92f,
                         scaleY = 1.92f,
                         alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
             }
@@ -1354,26 +1390,42 @@ object PixelVfxAssetCompositionResolver {
                             scaleY = 1.86f,
                             alpha = 0.92f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                             loopCycles = 1.4f,
                         ),
                     )
                 }
-                // Hit 1 (frames 7-9 -> progress 0.14..0.38): crisp 16-frame crescent slash graded to Mystic fire
+                // Hit 1 (frames 7-9 -> progress 0.14..0.38): crisp 16-frame flame slash + fire point spark graded to Mystic crimson/gold
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_SLASH,
+                        assetKey = PixelVfxAssetLibrary.AL_SLASH_SCRATCH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.14f,
                         endProgress = 0.38f,
-                        scaleX = 1.48f * scale,
-                        scaleY = 1.48f * scale,
+                        scaleX = 1.52f * scale,
+                        scaleY = 1.52f * scale,
                         alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0.78f,
-                        paletteRole = CompositePaletteRole.ELEMENT,
+                        recolorStrength = 0.82f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.03f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_FIRE_POINT,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.18f,
+                        endProgress = 0.42f,
+                        scaleX = 1.38f * scale,
+                        scaleY = 1.38f * scale,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.74f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.03f,
                     ),
                 )
@@ -1389,30 +1441,30 @@ object PixelVfxAssetCompositionResolver {
                         scaleY = 1.56f * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = if (isBattlizer) 0f else 0.72f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.GOLD_ACCENT,
+                        recolorStrength = 0.75f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.03f,
                     ),
                 )
                 if (isBattlizer) {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.SF_EXPLOSION,
+                            assetKey = PixelVfxAssetLibrary.GD_EXPLOSION,
                             pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                             anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                            startProgress = 0.62f,
+                            startProgress = 0.60f,
                             endProgress = 0.98f,
-                            scaleX = 1.68f * scale,
-                            scaleY = 1.68f * scale,
-                            alpha = 0.92f,
+                            scaleX = 1.72f * scale,
+                            scaleY = 1.72f * scale,
+                            alpha = 0.94f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.72f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                             staggerPerTargetFraction = 0.04f,
                         ),
                     )
                 }
-                // Hit 3 (frames 27-30 -> progress 0.60..0.98): blazing airborne plunge finisher burst + anime impact
+                // Hit 3 (frames 27-30 -> progress 0.60..0.98): blazing airborne plunge finisher burst + scorching impact
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.GA_BLAZING_COMBO,
@@ -1420,28 +1472,28 @@ object PixelVfxAssetCompositionResolver {
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.60f,
                         endProgress = 0.98f,
-                        scaleX = 1.72f * scale,
-                        scaleY = 1.72f * scale,
+                        scaleX = 1.74f * scale,
+                        scaleY = 1.74f * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                        assetKey = PixelVfxAssetLibrary.GD_BIG_HIT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.70f,
+                        startProgress = 0.68f,
                         endProgress = 0.98f,
-                        scaleX = 1.56f * scale,
-                        scaleY = 1.56f * scale,
+                        scaleX = 1.58f * scale,
+                        scaleY = 1.58f * scale,
                         alpha = 0.96f,
-                        blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1457,28 +1509,28 @@ object PixelVfxAssetCompositionResolver {
                 useHolyLight = isBattlizer
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_FEET,
                         startProgress = 0.00f,
                         endProgress = 0.64f,
-                        scaleX = 2.02f * scale,
-                        scaleY = 0.74f * scale,
+                        scaleX = 2.04f * scale,
+                        scaleY = 0.76f * scale,
                         spinSpeedDeg = 165f,
-                        alpha = 0.94f,
+                        alpha = 0.95f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.84f,
+                        recolorStrength = 0.85f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.04f,
                         endProgress = 0.48f,
-                        scaleX = 1.18f * scale,
+                        scaleX = 1.24f * scale,
                         scaleY = 1.46f * scale,
                         spinSpeedDeg = 210f,
                         alpha = 0.96f,
@@ -1487,23 +1539,21 @@ object PixelVfxAssetCompositionResolver {
                         paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
-                if (isBattlizer) {
-                    layers.add(
-                        PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
-                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
-                            anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
-                            startProgress = 0.14f,
-                            endProgress = 0.96f,
-                            scaleX = 1.92f,
-                            scaleY = 1.92f,
-                            alpha = 0.86f,
-                            blend = PixelVfxSpriteBlend.ADDITIVE,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
-                        ),
-                    )
-                }
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_FIRE_RING,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.12f,
+                        endProgress = 0.88f,
+                        scaleX = 1.94f,
+                        scaleY = 1.94f,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
                         assetKey = PixelVfxAssetLibrary.GA_FIRE_SHIELD,
@@ -1511,12 +1561,12 @@ object PixelVfxAssetCompositionResolver {
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
                         startProgress = 0.16f,
                         endProgress = 0.84f,
-                        scaleX = (if (isBattlizer) 2.04f else 1.62f),
-                        scaleY = (if (isBattlizer) 2.04f else 1.62f),
+                        scaleX = (if (isBattlizer) 2.04f else 1.66f),
+                        scaleY = (if (isBattlizer) 2.04f else 1.66f),
                         alpha = 0.95f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         loopCycles = 1.4f,
                     ),
                 )
@@ -1531,24 +1581,24 @@ object PixelVfxAssetCompositionResolver {
                         scaleY = 1.78f * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = if (isBattlizer) 0f else 0.72f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.PRIMARY,
+                        recolorStrength = 0.74f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_EXPLOSION,
+                        assetKey = PixelVfxAssetLibrary.GD_EXPLOSION,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.50f,
+                        startProgress = 0.48f,
                         endProgress = 0.98f,
-                        scaleX = 1.82f * scale,
-                        scaleY = 1.82f * scale,
+                        scaleX = 1.84f * scale,
+                        scaleY = 1.84f * scale,
                         alpha = 0.94f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.72f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1563,24 +1613,24 @@ object PixelVfxAssetCompositionResolver {
                         scaleY = 1.86f * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                        assetKey = PixelVfxAssetLibrary.GD_BIG_HIT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.62f,
                         endProgress = 0.98f,
-                        scaleX = 1.74f * scale,
-                        scaleY = 1.74f * scale,
+                        scaleX = 1.72f * scale,
+                        scaleY = 1.72f * scale,
                         alpha = 0.96f,
-                        blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.80f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
@@ -1598,14 +1648,15 @@ object PixelVfxAssetCompositionResolver {
                 moveTag = "unique_spell"
                 hasMysticCircle = true
                 usePowerUp = isBattlizer
+                useFlashCue = isBattlizer || inst.isCrit
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_FEET,
                         startProgress = 0.00f,
                         endProgress = 0.64f,
-                        scaleX = 1.92f * scale,
+                        scaleX = 1.94f * scale,
                         scaleY = 0.72f * scale,
                         spinSpeedDeg = 135f,
                         alpha = 0.92f,
@@ -1616,12 +1667,12 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
-                        startProgress = 0.06f,
+                        startProgress = 0.04f,
                         endProgress = 0.46f,
-                        scaleX = 1.12f * scale,
+                        scaleX = 1.16f * scale,
                         scaleY = 1.40f * scale,
                         spinSpeedDeg = 195f,
                         alpha = 0.96f,
@@ -1632,17 +1683,17 @@ object PixelVfxAssetCompositionResolver {
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
+                        assetKey = PixelVfxAssetLibrary.AL_STAR_GLINT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.06f,
                         endProgress = 0.44f,
-                        scaleX = 1.05f * scale,
-                        scaleY = 1.05f * scale,
-                        alpha = 0.90f,
+                        scaleX = 1.08f * scale,
+                        scaleY = 1.08f * scale,
+                        alpha = 0.92f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.80f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
                 if (isBattlizer) {
@@ -1657,8 +1708,8 @@ object PixelVfxAssetCompositionResolver {
                             scaleY = 1.88f,
                             alpha = 0.92f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 }
@@ -1668,9 +1719,9 @@ object PixelVfxAssetCompositionResolver {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
                             assetKey = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) {
-                                PixelVfxAssetLibrary.ENERGY_BEAM
+                                PixelVfxAssetLibrary.AL_TRACE_BEAM
                             } else {
-                                PixelVfxAssetLibrary.ENERGY_BOLT
+                                PixelVfxAssetLibrary.GD_FIRE_POINT
                             },
                             pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                             anchorMode = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) {
@@ -1680,52 +1731,68 @@ object PixelVfxAssetCompositionResolver {
                             },
                             startProgress = 0.28f,
                             endProgress = 0.72f,
-                            scaleX = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) 1.04f else 1.56f * scale,
-                            scaleY = 1.32f * scale,
+                            scaleX = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) 1.08f else 1.56f * scale,
+                            scaleY = 1.34f * scale,
                             autoAimToTarget = true,
                             alpha = 0.98f,
                             blend = PixelVfxSpriteBlend.ADDITIVE,
                             recolorStrength = 0.84f,
-                            paletteRole = CompositePaletteRole.ELEMENT,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 } else {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                            assetKey = PixelVfxAssetLibrary.GD_FIRE_RING,
                             pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                             anchorMode = CompositeAnchorMode.TARGET_FEET,
                             startProgress = 0.28f,
                             endProgress = 0.90f,
-                            scaleX = 1.52f * scale,
-                            scaleY = 1.05f * scale,
-                            alpha = 0.86f,
+                            scaleX = 1.56f * scale,
+                            scaleY = 1.08f * scale,
+                            alpha = 0.88f,
                             blend = PixelVfxSpriteBlend.ADDITIVE,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.78f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_FIRE,
+                        assetKey = PixelVfxAssetLibrary.AL_FLAME_PLUME,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
-                        startProgress = 0.38f,
+                        startProgress = 0.36f,
                         endProgress = 0.96f,
-                        scaleX = 1.56f * scale,
-                        scaleY = 1.56f * scale,
+                        scaleX = (if (isBattlizer) 1.68f else 1.58f) * scale,
+                        scaleY = (if (isBattlizer) 1.68f else 1.58f) * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.76f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.GD_DITHERED_FIRE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.96f,
+                        scaleX = 1.64f * scale,
+                        scaleY = 1.64f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.72f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 if (isBattlizer || inst.isCrit) {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                            assetKey = PixelVfxAssetLibrary.GD_BIG_HIT,
                             pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                             anchorMode = CompositeAnchorMode.TARGET_CENTER,
                             startProgress = 0.50f,
@@ -1733,9 +1800,9 @@ object PixelVfxAssetCompositionResolver {
                             scaleX = 1.48f * scale,
                             scaleY = 1.48f * scale,
                             alpha = 0.94f,
-                            blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.80f,
+                            paletteRole = CompositePaletteRole.GOLD_ACCENT,
                             staggerPerTargetFraction = 0.04f,
                         ),
                     )
@@ -1763,24 +1830,24 @@ object PixelVfxAssetCompositionResolver {
                             scaleY = 1.82f,
                             alpha = 0.92f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.04f,
                         endProgress = 0.36f,
-                        scaleX = 0.96f * scale,
-                        scaleY = 0.96f * scale,
+                        scaleX = 1.02f * scale,
+                        scaleY = 1.02f * scale,
                         spinSpeedDeg = 180f,
-                        alpha = 0.92f,
+                        alpha = 0.94f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.82f,
+                        recolorStrength = 0.84f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
@@ -1795,31 +1862,31 @@ object PixelVfxAssetCompositionResolver {
                         scaleY = 1.58f * scale,
                         alpha = 0.98f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = if (isBattlizer) 0f else 0.74f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.PRIMARY,
+                        recolorStrength = 0.76f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_FIRE,
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.AL_FLAME_PLUME,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.38f,
                         endProgress = 0.90f,
-                        scaleX = 1.48f * scale,
-                        scaleY = 1.48f * scale,
+                        scaleX = 1.52f * scale,
+                        scaleY = 1.52f * scale,
                         alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.72f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         staggerPerTargetFraction = 0.04f,
                     ),
                 )
                 if (isBattlizer || inst.isCrit) {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.GA_ANIME_IMPACT,
+                            assetKey = PixelVfxAssetLibrary.GD_BIG_HIT,
                             pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                             anchorMode = CompositeAnchorMode.TARGET_CENTER,
                             startProgress = 0.44f,
@@ -1827,9 +1894,9 @@ object PixelVfxAssetCompositionResolver {
                             scaleX = 1.46f * scale,
                             scaleY = 1.46f * scale,
                             alpha = 0.94f,
-                            blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.80f,
+                            paletteRole = CompositePaletteRole.GOLD_ACCENT,
                         ),
                     )
                 }
@@ -1853,54 +1920,54 @@ object PixelVfxAssetCompositionResolver {
                             scaleY = 1.72f,
                             alpha = 0.88f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
+                        assetKey = PixelVfxAssetLibrary.AL_STAR_GLINT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
                         startProgress = 0.08f,
                         endProgress = 0.34f,
-                        scaleX = 0.90f * scale,
-                        scaleY = 0.90f * scale,
-                        alpha = 0.90f,
+                        scaleX = 0.94f * scale,
+                        scaleY = 0.94f * scale,
+                        alpha = 0.92f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.80f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.SF_SLASH,
+                        assetKey = if (isBattlizer) PixelVfxAssetLibrary.GA_BLAZING_COMBO else PixelVfxAssetLibrary.AL_SLASH_SCRATCH,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.28f,
                         endProgress = 0.78f,
-                        scaleX = 1.44f * scale,
-                        scaleY = 1.44f * scale,
+                        scaleX = 1.46f * scale,
+                        scaleY = 1.46f * scale,
                         alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = if (isBattlizer) 0f else 0.78f,
-                        paletteRole = if (isBattlizer) CompositePaletteRole.ORIGINAL_UNGRADED else CompositePaletteRole.ELEMENT,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GA_ANIME_IMPACT else PixelVfxAssetLibrary.SF_IMPACT,
+                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GD_BIG_HIT else PixelVfxAssetLibrary.GD_FIRE_POINT,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.40f,
                         endProgress = 0.84f,
-                        scaleX = (if (inst.isCrit) 1.44f else 1.24f) * scale,
-                        scaleY = (if (inst.isCrit) 1.44f else 1.24f) * scale,
+                        scaleX = (if (inst.isCrit) 1.46f else 1.28f) * scale,
+                        scaleY = (if (inst.isCrit) 1.46f else 1.28f) * scale,
                         alpha = 0.95f,
-                        blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.76f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
             }
@@ -1914,17 +1981,17 @@ object PixelVfxAssetCompositionResolver {
                 useShieldDome = true
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
                         startProgress = 0.00f,
                         endProgress = 0.88f,
-                        scaleX = 1.56f * scale,
-                        scaleY = 1.56f * scale,
+                        scaleX = 1.60f * scale,
+                        scaleY = 1.60f * scale,
                         spinSpeedDeg = 120f,
-                        alpha = 0.90f,
+                        alpha = 0.92f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.82f,
+                        recolorStrength = 0.84f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
@@ -1939,8 +2006,8 @@ object PixelVfxAssetCompositionResolver {
                         scaleY = 1.44f * scale,
                         alpha = 0.94f,
                         blend = PixelVfxSpriteBlend.ALPHA,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.82f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
                     ),
                 )
             }
@@ -1952,34 +2019,34 @@ object PixelVfxAssetCompositionResolver {
                 useHolyLight = true
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.MORPH_GRID,
+                        assetKey = PixelVfxAssetLibrary.AL_MAGIC_SIGIL,
                         pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                         anchorMode = CompositeAnchorMode.CASTER_FEET,
                         startProgress = 0.00f,
                         endProgress = 0.94f,
-                        scaleX = 1.72f * scale,
-                        scaleY = 0.66f * scale,
+                        scaleX = 1.76f * scale,
+                        scaleY = 0.68f * scale,
                         spinSpeedDeg = 90f,
-                        alpha = 0.90f,
+                        alpha = 0.92f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0.80f,
+                        recolorStrength = 0.82f,
                         paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
                 if (isBattlizer) {
                     layers.add(
                         PixelVfxCompositeLayerSpec(
-                            assetKey = PixelVfxAssetLibrary.SF_EMBERS,
+                            assetKey = PixelVfxAssetLibrary.GD_FIRE_RING,
                             pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
                             anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
                             startProgress = 0.08f,
                             endProgress = 0.96f,
-                            scaleX = 1.80f,
-                            scaleY = 1.80f,
-                            alpha = 0.84f,
+                            scaleX = 1.82f,
+                            scaleY = 1.82f,
+                            alpha = 0.86f,
                             blend = PixelVfxSpriteBlend.ADDITIVE,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.78f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                     layers.add(
@@ -1993,24 +2060,24 @@ object PixelVfxAssetCompositionResolver {
                             scaleY = 1.80f,
                             alpha = 0.88f,
                             blend = PixelVfxSpriteBlend.ALPHA,
-                            recolorStrength = 0f,
-                            paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
                         ),
                     )
                 }
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = PixelVfxAssetLibrary.SF_SPARKLE,
+                        assetKey = PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.10f,
                         endProgress = 0.94f,
-                        scaleX = 1.52f * scale,
-                        scaleY = 1.52f * scale,
+                        scaleX = 1.56f * scale,
+                        scaleY = 1.56f * scale,
                         alpha = 0.96f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
-                        recolorStrength = 0f,
-                        paletteRole = CompositePaletteRole.ORIGINAL_UNGRADED,
+                        recolorStrength = 0.80f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
                     ),
                 )
             }
@@ -2031,6 +2098,601 @@ object PixelVfxAssetCompositionResolver {
     }
 
     /**
+     * Authoritative Time Force Pink (Jen Scotts) VFX recipe resolver covering Chrono Sabers,
+     * two-handed V5 Vector Weapon, and mounted Vector Cycle combat identities.
+     */
+    private fun resolveTimeForcePinkSynchronizedRecipe(
+        inst: ActiveVfxInstance,
+        isVectorCycle: Boolean,
+        isV5Equipped: Boolean,
+        formTier: VfxFormTier,
+    ): PixelVfxAssetCompositionRecipe? {
+        val id = inst.identity
+        val pattern = inst.spec.pattern
+        val kind = id.vfxKind
+        val scale = if (isVectorCycle) 1.18f else formTier.scaleBoost
+        val modeTag = when {
+            isVectorCycle -> "vector_cycle"
+            isV5Equipped -> "v5"
+            else -> "chrono_sabers"
+        }
+
+        if (pattern == VfxRenderPattern.STATUS_GEOMETRIC_GLYPH ||
+            pattern == VfxRenderPattern.TARGET_DEFEAT_DISSOLVE ||
+            pattern == VfxRenderPattern.HEAL_SINGLE_BEACON ||
+            pattern == VfxRenderPattern.HEAL_TEAM_SANCTUARY ||
+            pattern == VfxRenderPattern.ENERGY_RESTORE_RING ||
+            pattern == VfxRenderPattern.CLEANSE_PURIFICATION
+        ) {
+            return null
+        }
+
+        val layers = mutableListOf<PixelVfxCompositeLayerSpec>()
+        var usePowerUp = false
+        var useHolyLight = false
+        var useShieldDome = false
+        var useFlashCue = false
+        val moveTag: String
+
+        when {
+            kind == VfxKind.MODE_CHANGE ||
+                pattern == VfxRenderPattern.POWER_ACTIVATION_PILLAR ||
+                pattern == VfxRenderPattern.WEAPON_SUMMON_FLASH -> {
+                moveTag = "mode_transform"
+                usePowerUp = true
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CHRONO_SCAN,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_FEET,
+                        startProgress = 0.00f,
+                        endProgress = 0.72f,
+                        scaleX = 2.02f,
+                        scaleY = 0.78f,
+                        spinSpeedDeg = 140f,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_LIGHTSTREAKS,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.14f,
+                        endProgress = 0.76f,
+                        scaleX = 1.76f,
+                        scaleY = 1.62f,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.AL_CIRCLE_RING,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.24f,
+                        endProgress = 0.82f,
+                        scaleX = 1.68f,
+                        scaleY = 1.68f,
+                        alpha = 0.90f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.82f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_VECTOR_BLAST,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.42f,
+                        endProgress = 0.92f,
+                        scaleX = 1.76f,
+                        scaleY = 1.76f,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CLOCK_STRIKE,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.50f,
+                        endProgress = 1.00f,
+                        scaleX = 1.94f,
+                        scaleY = 1.94f,
+                        alpha = 0.95f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+            }
+
+            kind == VfxKind.ULTIMATE ||
+                kind == VfxKind.COMBO ||
+                id.comboStyle != null ||
+                pattern == VfxRenderPattern.ULTIMATE_FINISHER_NOVA -> {
+                moveTag = if (kind == VfxKind.COMBO || id.comboStyle != null) "combo" else "ultimate"
+                usePowerUp = true
+                useFlashCue = true
+                useHolyLight = isVectorCycle
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CHRONO_SCAN,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_FEET,
+                        startProgress = 0.00f,
+                        endProgress = 0.64f,
+                        scaleX = 1.96f * scale,
+                        scaleY = 0.74f * scale,
+                        spinSpeedDeg = 155f,
+                        alpha = 0.95f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                if (isVectorCycle || isV5Equipped) {
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.GD_LIGHTSTREAKS,
+                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                            anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                            startProgress = 0.10f,
+                            endProgress = 0.68f,
+                            scaleX = 1.76f * scale,
+                            scaleY = 1.54f * scale,
+                            alpha = 0.92f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.84f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.AL_MUZZLE_BURST,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                            startProgress = 0.14f,
+                            endProgress = 0.48f,
+                            scaleX = 1.34f * scale,
+                            scaleY = 1.34f * scale,
+                            autoAimToTarget = true,
+                            alpha = 0.96f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.85f,
+                            paletteRole = CompositePaletteRole.SECONDARY,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.AL_TRACE_BEAM,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.BEAM_SPAN,
+                            startProgress = 0.24f,
+                            endProgress = 0.76f,
+                            scaleX = 1.12f,
+                            scaleY = 1.42f * scale,
+                            autoAimToTarget = true,
+                            alpha = 0.96f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.85f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.TF_VECTOR_BLAST,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                            startProgress = 0.34f,
+                            endProgress = 0.90f,
+                            scaleX = 1.86f * scale,
+                            scaleY = 1.86f * scale,
+                            autoAimToTarget = true,
+                            alpha = 0.98f,
+                            blend = PixelVfxSpriteBlend.ALPHA,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
+                            staggerPerTargetFraction = 0.04f,
+                        ),
+                    )
+                } else {
+                    // Signature Chrono Sabers (hilt-to-hilt) Time Strike crescent + pink clock-face strike!
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.AL_STAR_GLINT,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                            startProgress = 0.06f,
+                            endProgress = 0.36f,
+                            scaleX = 1.12f * scale,
+                            scaleY = 1.12f * scale,
+                            alpha = 0.94f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.84f,
+                            paletteRole = CompositePaletteRole.SECONDARY,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.TF_SABER_SLASH,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                            startProgress = 0.20f,
+                            endProgress = 0.72f,
+                            scaleX = 1.78f * scale,
+                            scaleY = 1.78f * scale,
+                            autoAimToTarget = true,
+                            alpha = 0.98f,
+                            blend = PixelVfxSpriteBlend.ALPHA,
+                            recolorStrength = 0.68f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
+                            staggerPerTargetFraction = 0.03f,
+                        ),
+                    )
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.AL_SLASH_SCRATCH,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                            startProgress = 0.32f,
+                            endProgress = 0.80f,
+                            scaleX = 1.66f * scale,
+                            scaleY = 1.66f * scale,
+                            alpha = 0.95f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.84f,
+                            paletteRole = CompositePaletteRole.SECONDARY,
+                            staggerPerTargetFraction = 0.03f,
+                        ),
+                    )
+                }
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CLOCK_STRIKE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.98f,
+                        scaleX = 1.92f * scale,
+                        scaleY = 1.92f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.56f,
+                        endProgress = 0.98f,
+                        scaleX = 1.68f * scale,
+                        scaleY = 1.68f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+            }
+
+            kind == VfxKind.SPECIAL ||
+                kind == VfxKind.GRID_POWER ||
+                pattern == VfxRenderPattern.ELEMENTAL_SIGNATURE_BURST ||
+                pattern == VfxRenderPattern.ENERGY_BLAST_BOLT ||
+                pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
+                pattern == VfxRenderPattern.ENERGY_SPHERE_DETONATION ||
+                pattern == VfxRenderPattern.ENERGY_WAVE_SWEEP ||
+                pattern == VfxRenderPattern.GRID_POWER_SURGE -> {
+                moveTag = "chrono_special"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CHRONO_SCAN,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.58f,
+                        scaleX = 1.56f * scale,
+                        scaleY = 1.56f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                val useVectorProjectile = isV5Equipped || isVectorCycle ||
+                    pattern == VfxRenderPattern.ENERGY_BLAST_BOLT ||
+                    pattern == VfxRenderPattern.ENERGY_BEAM_CANNON
+                if (useVectorProjectile) {
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.AL_MUZZLE_BURST,
+                            pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                            anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                            startProgress = 0.10f,
+                            endProgress = 0.44f,
+                            scaleX = 1.24f * scale,
+                            scaleY = 1.24f * scale,
+                            autoAimToTarget = true,
+                            alpha = 0.94f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.84f,
+                            paletteRole = CompositePaletteRole.SECONDARY,
+                        ),
+                    )
+                }
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (useVectorProjectile) {
+                            PixelVfxAssetLibrary.TF_VECTOR_BLAST
+                        } else {
+                            PixelVfxAssetLibrary.TF_SABER_SLASH
+                        },
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) {
+                            CompositeAnchorMode.BEAM_SPAN
+                        } else {
+                            CompositeAnchorMode.TARGET_CENTER
+                        },
+                        startProgress = 0.24f,
+                        endProgress = 0.86f,
+                        scaleX = if (pattern == VfxRenderPattern.ENERGY_BEAM_CANNON) 1.06f else 1.66f * scale,
+                        scaleY = 1.60f * scale,
+                        autoAimToTarget = true,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CLOCK_STRIKE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.98f,
+                        scaleX = 1.52f * scale,
+                        scaleY = 1.52f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+            }
+
+            kind == VfxKind.WEAPON_ABILITY ||
+                pattern == VfxRenderPattern.SWORD_ARC_SLASH ||
+                pattern == VfxRenderPattern.AXE_HEAVY_CLEAVE ||
+                pattern == VfxRenderPattern.STAFF_SHOCK_SWING ||
+                pattern == VfxRenderPattern.WEAPON_ATTACHED_TRAIL -> {
+                moveTag = "weapon_attack"
+                useFlashCue = isVectorCycle || inst.isCrit
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isV5Equipped || isVectorCycle) {
+                            PixelVfxAssetLibrary.AL_MUZZLE_BURST
+                        } else {
+                            PixelVfxAssetLibrary.AL_FLARE_LIGHT
+                        },
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.06f,
+                        endProgress = 0.38f,
+                        scaleX = 1.12f * scale,
+                        scaleY = 1.12f * scale,
+                        autoAimToTarget = true,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isV5Equipped || isVectorCycle) {
+                            PixelVfxAssetLibrary.TF_VECTOR_BLAST
+                        } else {
+                            PixelVfxAssetLibrary.TF_SABER_SLASH
+                        },
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.22f,
+                        endProgress = 0.86f,
+                        scaleX = 1.66f * scale,
+                        scaleY = 1.60f * scale,
+                        autoAimToTarget = true,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                        staggerPerTargetFraction = 0.04f,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.TF_CLOCK_STRIKE else PixelVfxAssetLibrary.GD_BIG_HIT,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.92f,
+                        scaleX = (if (inst.isCrit) 1.48f else 1.36f) * scale,
+                        scaleY = (if (inst.isCrit) 1.48f else 1.36f) * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+            }
+
+            kind == VfxKind.PHYSICAL ||
+                kind == VfxKind.MELEE ||
+                pattern == VfxRenderPattern.MELEE_IMPACT_BURST -> {
+                moveTag = "basic_attack"
+                if (isVectorCycle) {
+                    layers.add(
+                        PixelVfxCompositeLayerSpec(
+                            assetKey = PixelVfxAssetLibrary.GD_LIGHTSTREAKS,
+                            pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                            anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                            startProgress = 0.06f,
+                            endProgress = 0.66f,
+                            scaleX = 1.60f,
+                            scaleY = 1.42f,
+                            alpha = 0.90f,
+                            blend = PixelVfxSpriteBlend.ADDITIVE,
+                            recolorStrength = 0.82f,
+                            paletteRole = CompositePaletteRole.PRIMARY,
+                        ),
+                    )
+                }
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isV5Equipped || isVectorCycle) {
+                            PixelVfxAssetLibrary.TF_VECTOR_BLAST
+                        } else {
+                            PixelVfxAssetLibrary.TF_SABER_SLASH
+                        },
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.24f,
+                        endProgress = 0.82f,
+                        scaleX = 1.50f * scale,
+                        scaleY = 1.46f * scale,
+                        autoAimToTarget = true,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (inst.isCrit) PixelVfxAssetLibrary.GD_BIG_HIT else PixelVfxAssetLibrary.GD_IMPACT_WHITE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 0.86f,
+                        scaleX = 1.32f * scale,
+                        scaleY = 1.32f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.82f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
+                pattern == VfxRenderPattern.SHIELD_IMPACT_RIPPLE -> {
+                moveTag = "chrono_guard"
+                useShieldDome = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CHRONO_SCAN,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.88f,
+                        scaleX = 1.58f * scale,
+                        scaleY = 1.58f * scale,
+                        spinSpeedDeg = 120f,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_WEAPON_TIP,
+                        startProgress = 0.06f,
+                        endProgress = 0.92f,
+                        scaleX = 1.46f * scale,
+                        scaleY = 1.46f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.85f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.VICTORY_CELEBRATION_BURST -> {
+                moveTag = "victory"
+                useHolyLight = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.TF_CLOCK_STRIKE,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.06f,
+                        endProgress = 0.94f,
+                        scaleX = 1.72f * scale,
+                        scaleY = 1.72f * scale,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.12f,
+                        endProgress = 0.96f,
+                        scaleX = 1.54f * scale,
+                        scaleY = 1.54f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.SECONDARY,
+                    ),
+                )
+            }
+
+            else -> return null
+        }
+
+        return PixelVfxAssetCompositionRecipe(
+            recipeId = "recipe_time_force_pink_${modeTag}_${moveTag}_sync",
+            formTier = formTier,
+            layers = layers,
+            hasMysticCastingCircle = false,
+            includeSpriteFusionPowerUp = usePowerUp,
+            includeSpriteFusionHolyLight = useHolyLight,
+            includeSpriteFusionShieldDome = useShieldDome,
+            includeSpriteFlashCue = useFlashCue,
+        )
+    }
+
+    /**
      * Strictly separates elemental affinity from Ranger suit color:
      * only returns an elemental VFX sheet when [element] explicitly carries that element.
      * Non-elemental moves (`VfxElementType.NONE`) resolve to neutral Morphin Grid energy (`GRID_SURGE`)
@@ -2041,17 +2703,17 @@ object PixelVfxAssetCompositionResolver {
         @Suppress("UNUSED_PARAMETER") season: RangerSeason?,
         @Suppress("UNUSED_PARAMETER") unitId: String,
     ): String = when (element) {
-        VfxElementType.FIRE -> PixelVfxAssetLibrary.FIRE_BURST
-        VfxElementType.LIGHTNING -> PixelVfxAssetLibrary.LIGHTNING_ARC
+        VfxElementType.FIRE -> PixelVfxAssetLibrary.GD_FIRE_RING
+        VfxElementType.LIGHTNING -> PixelVfxAssetLibrary.GD_ELECTRIC_RING
         VfxElementType.ICE -> PixelVfxAssetLibrary.ICE_SHATTER
-        VfxElementType.WATER -> PixelVfxAssetLibrary.WATER_TIDAL
-        VfxElementType.WIND -> PixelVfxAssetLibrary.WIND_CYCLONE
+        VfxElementType.WATER -> PixelVfxAssetLibrary.GD_WAVY_BLUE
+        VfxElementType.WIND -> PixelVfxAssetLibrary.AL_TWIRL_VORTEX
         VfxElementType.EARTH -> PixelVfxAssetLibrary.GA_EARTH_SPIKES
-        VfxElementType.LIGHT -> PixelVfxAssetLibrary.LIGHT_PRISM
-        VfxElementType.DARKNESS -> PixelVfxAssetLibrary.DARK_VOID
+        VfxElementType.LIGHT -> PixelVfxAssetLibrary.AL_FLARE_LIGHT
+        VfxElementType.DARKNESS -> PixelVfxAssetLibrary.GD_WAVY_PURPLE
         VfxElementType.POISON -> PixelVfxAssetLibrary.POISON_MIASMA
         VfxElementType.CORROSIVE -> PixelVfxAssetLibrary.CORROSIVE_ACID
-        VfxElementType.NONE -> PixelVfxAssetLibrary.GRID_SURGE
+        VfxElementType.NONE -> PixelVfxAssetLibrary.AL_CIRCLE_RING
     }
 }
 

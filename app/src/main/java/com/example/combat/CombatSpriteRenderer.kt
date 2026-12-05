@@ -475,6 +475,7 @@ fun DrawScope.drawArticulatedCombatUnit(
                 isBlockingOrParrying = isBlockingOrParrying,
                 isDodgingOrEvading = isDodgingOrEvading,
                 attackProgress = attackProgress,
+                equippedAlternateWeaponId = unit.equippedAlternateWeaponId.ifBlank { null },
             )
             val altWeaponId = unit.equippedAlternateWeaponId
             if (altWeaponId.isNotBlank()) {

@@ -11,7 +11,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 class PixelVfxBuffer(var width: Int, var height: Int) {
     var pixels: IntArray = IntArray(width * height)
         private set
-    private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private var bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+        setHasAlpha(true)
+    }
     private var cachedImageBitmap: ImageBitmap? = null
 
     init {
@@ -27,7 +29,9 @@ class PixelVfxBuffer(var width: Int, var height: Int) {
         if (!bitmap.isRecycled) {
             bitmap.recycle()
         }
-        bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setHasAlpha(true)
+        }
         bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         cachedImageBitmap = null
     }

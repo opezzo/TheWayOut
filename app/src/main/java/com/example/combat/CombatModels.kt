@@ -282,6 +282,7 @@ data class CombatVfxState(
     val isZordSummon: Boolean = false,
     val enemyCodexKey: String? = null,
     val equippedAlternateWeaponId: String? = null,
+    val suitFormId: String? = null,
 )
 
 data class UltimateCinematicState(
@@ -296,6 +297,7 @@ data class UltimateCinematicState(
     val primaryColor: Color,
     val accentColor: Color,
     val suitFormId: String? = null,
+    val equippedAlternateWeaponId: String? = null,
 )
 
 data class BossPhaseAlertState(
@@ -338,6 +340,7 @@ data class VictoryPresentationSpec(
     val difficultyTier: VictoryDifficultyTier,
     val isBossVictory: Boolean,
     val equippedSuits: Map<String, String> = emptyMap(),
+    val equippedAlternateWeapons: Map<String, String> = emptyMap(),
     val formationPattern: VictoryFormationPattern = VictoryFormationPattern.FULL_SQUAD_WEDGE,
 )
 

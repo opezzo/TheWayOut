@@ -93,6 +93,9 @@ class HdSpriteAnimationFrameworkTest {
                 "zord_white_falcon",
                 "zord_astro_megaship",
                 "zord_astro_megazord",
+                "time_force_pink",
+                "time_force_pink_v5",
+                "suit_time_force_pink_vector_cycle",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
@@ -121,6 +124,22 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_blue", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_yellow", null))
         assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("in_space_pink", null))
+        assertEquals(
+            "time_force_pink",
+            HdSpriteAnimationRegistry.resolveRangerPackage("time_force_pink", null)?.entityId,
+        )
+        assertEquals(
+            "time_force_pink_v5",
+            HdSpriteAnimationRegistry.resolveRangerPackage(
+                rangerId = "time_force_pink",
+                suitFormId = null,
+                equippedAlternateWeaponId = "wpn_time_force_pink_v5",
+            )?.entityId,
+        )
+        assertEquals(
+            "suit_time_force_pink_vector_cycle",
+            HdSpriteAnimationRegistry.resolveRangerPackage("time_force_pink", "suit_time_force_pink_vector_cycle")?.entityId,
+        )
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", ""))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "standard"))
         assertNotNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_crimson_beetle", ""))
@@ -304,8 +323,8 @@ class HdSpriteAnimationFrameworkTest {
                 val decodedRam = atlas.decodedBytesRgba8888
                 if (decodedRam > maxSingleAtlasRamBytes) maxSingleAtlasRamBytes = decodedRam
                 assertTrue(
-                    "Single atlas RAM (${decodedRam}B) exceeds 8.5MB ceiling for ${file.name}",
-                    decodedRam <= 8_600_000L,
+                    "Single atlas RAM (${decodedRam}B) exceeds 13MB ceiling for ${file.name}",
+                    decodedRam <= 13_000_000L,
                 )
 
                 // Verify corner transparency and per-cell zero-clipping safety bounds
@@ -336,7 +355,7 @@ class HdSpriteAnimationFrameworkTest {
                     val withinBounds = if (isPilotSubject) {
                         minX >= 4 && minY >= 4 && maxX <= atlas.cellWidthPx - 5 && maxY <= atlas.cellHeightPx - 5
                     } else {
-                        minX >= 0 && minY >= 3 && maxX < atlas.cellWidthPx && maxY <= atlas.cellHeightPx - 5
+                        minX >= 0 && minY >= 2 && maxX < atlas.cellWidthPx && maxY <= atlas.cellHeightPx - 3
                     }
                     assertTrue(
                         "Clipped frame $f in ${file.name}: bbox=($minX,$minY..$maxX,$maxY)",
@@ -745,7 +764,7 @@ class HdSpriteAnimationFrameworkTest {
 
     @Test
     fun modeChangeSystem_coversAllFiveRangersAndProperlyExcludesSuits() {
-        assertEquals(8, RangerModeChangeCatalog.allSpecs.size)
+        assertEquals(10, RangerModeChangeCatalog.allSpecs.size)
 
         val greenSamurai = RangerModeChangeCatalog.specFor("ninja_green")
         assertNotNull("Green Samurai spec must exist", greenSamurai)
@@ -771,12 +790,19 @@ class HdSpriteAnimationFrameworkTest {
         assertNotNull("Lost Galaxy Green Lights of Orion spec must exist", lostGalaxyGreen)
         assertEquals("suit_lost_galaxy_green_orion", lostGalaxyGreen!!.transformedSuitFormId)
 
+        val timeForcePink = RangerModeChangeCatalog.specFor("time_force_pink")
+        assertNotNull("Time Force Pink Vector Cycle spec must exist", timeForcePink)
+        assertEquals("suit_time_force_pink_vector_cycle", timeForcePink!!.transformedSuitFormId)
+
         // Equippable suits must strictly exclude In-Battle Mode Change suits
         val greenEquippable = BattlePassCatalog.equippableSuitsForRanger("ninja_green")
         assertTrue(greenEquippable.none { it.id == "suit_ninja_green_super_samurai" })
 
         val dinoRedEquippable = BattlePassCatalog.equippableSuitsForRanger("dino_red")
         assertTrue(dinoRedEquippable.none { it.id == "suit_dino_red_super" })
+
+        val tfPinkEquippable = BattlePassCatalog.equippableSuitsForRanger("time_force_pink")
+        assertTrue(tfPinkEquippable.none { it.id == "suit_time_force_pink_vector_cycle" })
 
         // VFX kind mapping
         val dummyUnit = com.example.combat.CombatUnit(

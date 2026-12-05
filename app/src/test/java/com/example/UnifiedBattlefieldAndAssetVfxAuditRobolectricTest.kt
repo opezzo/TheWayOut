@@ -369,8 +369,8 @@ class UnifiedBattlefieldAndAssetVfxAuditRobolectricTest {
 
     @Test
     fun pixelVfxAssetLibrary_loadsAll32Original8FrameTransparentHdPixelStrips() {
-        assertEquals("Exactly 32 bundled vfx_sheet_*_8f.png assets must be registered", 32, PixelVfxAssetLibrary.ALL_ASSET_KEYS.size)
-        PixelVfxAssetLibrary.ALL_ASSET_KEYS.forEach { key ->
+        assertEquals("Exactly 32 bundled vfx_sheet_*_8f.png assets must be registered", 32, PixelVfxAssetLibrary.GROUP_B_ASSET_KEYS.size)
+        PixelVfxAssetLibrary.GROUP_B_ASSET_KEYS.forEach { key ->
             val sheet = PixelVfxAssetLibrary.getSheet(key)
             assertNotNull("Bundled original pixel-art asset '$key' must decode cleanly", sheet)
             sheet!!
@@ -676,15 +676,30 @@ class UnifiedBattlefieldAndAssetVfxAuditRobolectricTest {
     }
 
     @Test
-    fun inventoryAuditHonestyCheck_confirms14SeasonsAndNoFabricatedTimeForceOrClockAsset() {
-        assertEquals("Repo contains 14 RangerSeason entries (no fabricated Time Force season)", 14, RangerSeason.entries.size)
-        assertFalse(
-            "No fabricated TIME_FORCE enum entry should exist",
-            RangerSeason.entries.any { it.name.contains("TIME", ignoreCase = true) },
+    fun inventoryAuditHonestyCheck_confirms15SeasonsAndVerifiedTimeForceClockAssets() {
+        assertEquals("Repo contains 15 RangerSeason entries including TIME_FORCE", 15, RangerSeason.entries.size)
+        assertTrue(
+            "TIME_FORCE enum entry must exist",
+            RangerSeason.entries.any { it == RangerSeason.TIME_FORCE },
         )
-        assertFalse(
-            "No fabricated clock VFX asset key should exist in PixelVfxAssetLibrary",
-            PixelVfxAssetLibrary.ALL_ASSET_KEYS.any { it.contains("clock", ignoreCase = true) || it.contains("chrono", ignoreCase = true) },
+        assertTrue(
+            "Verified Time Force clock & chrono VFX asset keys must exist in PixelVfxAssetLibrary",
+            PixelVfxAssetLibrary.ALL_ASSET_KEYS.containsAll(
+                listOf(
+                    PixelVfxAssetLibrary.TF_CHRONO_SCAN,
+                    PixelVfxAssetLibrary.TF_CLOCK_STRIKE,
+                    PixelVfxAssetLibrary.TF_SABER_SLASH,
+                    PixelVfxAssetLibrary.TF_VECTOR_BLAST,
+                ),
+            ),
+        )
+        assertEquals(14, PixelVfxAssetLibrary.GROUP_D_ASSET_KEYS.size)
+        assertEquals(15, PixelVfxAssetLibrary.ALPHA_EFFECT_ASSET_KEYS.size)
+        assertTrue(
+            "All 14 Group D and 15 Alpha/Opaque Effect VFX sheets must be registered in PixelVfxAssetLibrary",
+            PixelVfxAssetLibrary.ALL_ASSET_KEYS.containsAll(
+                PixelVfxAssetLibrary.GROUP_D_ASSET_KEYS + PixelVfxAssetLibrary.ALPHA_EFFECT_ASSET_KEYS,
+            ),
         )
     }
 }

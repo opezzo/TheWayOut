@@ -210,6 +210,18 @@ object RangerAnimationCatalog {
     const val OPTION_B_FRAME_HEIGHT_PX = 30
 
     private val profiles: Map<String, RangerPersonalityAnimProfile> = mapOf(
+        "time_force_pink" to RangerPersonalityAnimProfile(
+            rangerId = "time_force_pink",
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.VISOR_SCAN,
+            selectionFlourish = RangerSelectionFlourish.SWORD_SALUTE,
+            movementStyle = RangerMovementStyle.HEROIC_DASH,
+            attackPosture = RangerAttackPosture.PIERCING_LUNGE,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.DUAL_STRIKE,
+            victoryChoreographyName = "Chrono Sabers Time Strike Salute",
+            energyMotif = RangerEnergyMotif.CYBER_GRID,
+            rhythmScale = 0.96f,
+        ),
         "overdrive_blue" to RangerPersonalityAnimProfile(
             rangerId = "overdrive_blue",
             idleStance = RangerIdleStance.TACTICAL_AIM,

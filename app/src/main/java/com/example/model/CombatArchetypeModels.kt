@@ -722,6 +722,12 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.SPEED,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
+        "time_force_pink" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
     )
 
     /**

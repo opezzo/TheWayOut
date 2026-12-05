@@ -192,7 +192,7 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
     @Test
     fun elementSeparation_nonElementalRedAndBlueRangersNeverInferFireOrWaterFromSuitColor() {
         assertEquals(
-            PixelVfxAssetLibrary.GRID_SURGE,
+            PixelVfxAssetLibrary.AL_CIRCLE_RING,
             PixelVfxAssetCompositionResolver.elementAssetKeyFor(
                 element = VfxElementType.NONE,
                 season = RangerSeason.MMPR,
@@ -200,7 +200,7 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
             ),
         )
         assertEquals(
-            PixelVfxAssetLibrary.GRID_SURGE,
+            PixelVfxAssetLibrary.AL_CIRCLE_RING,
             PixelVfxAssetCompositionResolver.elementAssetKeyFor(
                 element = VfxElementType.NONE,
                 season = RangerSeason.SPD,
@@ -208,7 +208,7 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
             ),
         )
         assertEquals(
-            PixelVfxAssetLibrary.FIRE_BURST,
+            PixelVfxAssetLibrary.GD_FIRE_RING,
             PixelVfxAssetCompositionResolver.elementAssetKeyFor(
                 element = VfxElementType.FIRE,
                 season = RangerSeason.MYSTIC_FORCE,

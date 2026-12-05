@@ -206,7 +206,11 @@ class EarthPrimeAndSeasonPassUpdateTest {
 
         // Exclusive source audit: no Battlizer exists in Cred Shop, Expedition Shop, Special Ops Shop, Supply Pods, or Tower Milestones
         val battlizerToken = "battlizer"
-        assertTrue(BattlePassCatalog.suitForms.none { it.name.contains(battlizerToken, ignoreCase = true) })
+        assertTrue(
+            BattlePassCatalog.suitForms
+                .filterNot { it.unlockSourceLabel.contains("Season Pass", ignoreCase = true) }
+                .none { it.name.contains(battlizerToken, ignoreCase = true) },
+        )
         assertTrue(BattlePassCatalog.credOfferings.none { it.title.contains(battlizerToken, ignoreCase = true) })
         assertTrue(ExpeditionShopCatalog.allListings.none { it.title.contains(battlizerToken, ignoreCase = true) })
         assertTrue(SpecialOpsCatalog.shopListings.none { it.title.contains(battlizerToken, ignoreCase = true) })

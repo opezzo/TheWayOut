@@ -630,10 +630,22 @@ fun RangerCommandDeck(
     }
     val hasCombatLockdown = activeUnit?.statuses?.any { it.type == StatusEffectType.COMBAT_LOCKDOWN } == true
     val weaponLevel = activeUnit?.weaponLevel ?: 1
-    val weaponAbility = activeUnit?.let { WeaponOverhaulCatalog.weaponAbilityFor(it.id) }
+    val weaponAbility = activeUnit?.let {
+        WeaponOverhaulCatalog.weaponAbilityFor(
+            rangerId = it.id,
+            equippedAlternateWeaponId = it.equippedAlternateWeaponId.ifBlank { null },
+            suitFormId = it.suitFormId,
+        )
+    }
     val weaponAbilityUnlocked = WeaponOverhaulCatalog.isWeaponAbilityUnlocked(weaponLevel)
     val weaponAbilityCd = activeUnit?.weaponAbilityCooldown ?: 0
-    val ultimateDef = activeUnit?.let { WeaponOverhaulCatalog.ultimateFor(it.id) }
+    val ultimateDef = activeUnit?.let {
+        WeaponOverhaulCatalog.ultimateFor(
+            rangerId = it.id,
+            equippedAlternateWeaponId = it.equippedAlternateWeaponId.ifBlank { null },
+            suitFormId = it.suitFormId,
+        )
+    }
     val ultimateUnlocked = WeaponOverhaulCatalog.isUltimateUnlocked(weaponLevel)
     val ultimateReady = canAct && ultimateUnlocked && ultimateEnergy >= 100
 

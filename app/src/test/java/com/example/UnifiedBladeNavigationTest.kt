@@ -252,7 +252,7 @@ class UnifiedBladeNavigationTest {
 
     @Test
     fun rangerBiographyCatalog_coversAll49RangersWithAuthenticOrigins() {
-        assertEquals(50, GameCatalog.rangers.size)
+        assertEquals(51, GameCatalog.rangers.size)
         GameCatalog.rangers.forEach { ranger ->
             val bio = RangerBiographyCatalog.biographyFor(ranger)
             assertEquals(ranger.id, bio.rangerId)

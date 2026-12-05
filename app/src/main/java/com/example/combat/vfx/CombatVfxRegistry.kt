@@ -729,12 +729,28 @@ object CombatVfxRegistry {
         // =====================================================================
         UltimateCinematicStyle.entries.forEach { style ->
             val elem = elementForUltimateStyle(style)
-            val ultSheet = when (style) {
-                UltimateCinematicStyle.CRIMSON_SLASH_NOVA -> VfxSheetRefs.HEAVY_CLEAVE
-                UltimateCinematicStyle.EMERALD_DRAGON_STORM -> VfxSheetRefs.ENERGY_SPHERE
-                UltimateCinematicStyle.CYBER_JUDGMENT_LOCK -> VfxSheetRefs.ENERGY_BEAM
-                else -> VfxSheetRefs.forElement(elem)
+            val ultSheetResName = when (style) {
+                UltimateCinematicStyle.CRIMSON_SLASH_NOVA -> "vfx_ga_blazing_combo_16f"
+                UltimateCinematicStyle.EMERALD_DRAGON_STORM -> "vfx_gd_vortex_16f"
+                UltimateCinematicStyle.CYBER_JUDGMENT_LOCK -> "vfx_gd_lightstreaks_16f"
+                UltimateCinematicStyle.TEMPEST_CYCLONE_CLEAVE -> "vfx_al_twirl_vortex_16f"
+                UltimateCinematicStyle.TIDAL_SANCTUARY_WAVE -> "vfx_gd_wavy_blue_16f"
+                UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL -> "vfx_al_magic_sigil_16f"
+                UltimateCinematicStyle.SOLAR_BEAM_ASCENSION -> "vfx_al_flare_light_16f"
+                UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE -> "vfx_gd_star_explosion_16f"
+                UltimateCinematicStyle.SHADOW_PHANTOM_EXECUTION -> "vfx_gd_wavy_purple_16f"
+                UltimateCinematicStyle.TURBO_REDLINE_BLITZ -> "vfx_gd_fire_ring_16f"
             }
+            val ultSheet = VfxSpriteSheetRef(
+                drawableResName = ultSheetResName,
+                frameWidthPx = 96,
+                frameHeightPx = 96,
+                columns = 4,
+                rows = 4,
+                frameCount = 16,
+                frameDurationMs = 70,
+                originNormalized = Offset(0.50f, 0.50f),
+            )
             add(
                 VfxEffectSpec(
                     id = "vfx_ult_${style.name.lowercase()}",
@@ -1184,7 +1200,8 @@ object CombatVfxRegistry {
 
         val requestedAltId = event.equippedAlternateWeaponId?.trim()?.takeIf { it.isNotBlank() }
         val validAltWeaponDef = if (!event.isZord && !event.isMegazord && requestedAltId != null) {
-            com.example.model.MachineWeaponCatalog.weaponById(requestedAltId)?.takeIf { def ->
+            (com.example.model.MachineWeaponCatalog.weaponById(requestedAltId)
+                ?: com.example.model.InnateLoadoutWeaponCatalog.weaponById(requestedAltId))?.takeIf { def ->
                 event.attackerId.isBlank() || def.rangerId.equals(event.attackerId, ignoreCase = true)
             }
         } else {
@@ -1455,6 +1472,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.CENTURION_DECREE,
         GridPowerVfxStyle.TURTLE_JADE_FORTRESS,
         GridPowerVfxStyle.SATELLITE_TELEMETRY_NOVA,
+        GridPowerVfxStyle.TIME_STRIKE,
         -> VfxElementType.NONE
     }
 

@@ -2576,6 +2576,7 @@ class CombatViewModel : ViewModel() {
                     evadedTargetIds = evadedIds,
                     statusEffectsApplied = listOfNotNull(move.statusEffect, move.teamBuffStatus).distinct(),
                     equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
+                    suitFormId = attacker.suitFormId,
                 ),
             )
             combatDelay(
@@ -2608,7 +2609,11 @@ class CombatViewModel : ViewModel() {
         battleTotalPlayerActions += 1
         battleTacticalActionsUsed += 1
         battleConsecutiveHealOrGuardTurns = 0
-        val ability = WeaponOverhaulCatalog.weaponAbilityFor(attacker.id)
+        val ability = WeaponOverhaulCatalog.weaponAbilityFor(
+            rangerId = attacker.id,
+            equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.ifBlank { null },
+            suitFormId = attacker.suitFormId,
+        )
         val tier = ability.tierLabel(attacker.weaponLevel)
         val scaledMult = ability.multiplier * ability.potencyScale(attacker.weaponLevel)
 
@@ -2785,6 +2790,7 @@ class CombatViewModel : ViewModel() {
                     archetype = attacker.archetypeProfile.primary,
                     statusEffectsApplied = listOfNotNull(ability.statusEffect, ability.teamBuffStatus).distinct(),
                     equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
+                    suitFormId = attacker.suitFormId,
                 ),
             )
             combatDelay(1280L)
@@ -2806,8 +2812,15 @@ class CombatViewModel : ViewModel() {
         battleTotalPlayerActions += 1
         battleTacticalActionsUsed += 1
         battleConsecutiveHealOrGuardTurns = 0
-        val ult = WeaponOverhaulCatalog.ultimateFor(attacker.id)
-        val weapon = SignatureWeaponCatalog.weaponFor(attacker.id)
+        val ult = WeaponOverhaulCatalog.ultimateFor(
+            rangerId = attacker.id,
+            equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.ifBlank { null },
+            suitFormId = attacker.suitFormId,
+        )
+        val weapon = SignatureWeaponCatalog.weaponFor(
+            rangerId = attacker.id,
+            equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.ifBlank { null },
+        )
 
         viewModelScope.launch {
             // Phase 1: Full-screen Ultimate Cinematic takeover!
@@ -2825,6 +2838,7 @@ class CombatViewModel : ViewModel() {
                     primaryColor = attacker.primaryColor,
                     accentColor = attacker.accentColor,
                     suitFormId = attacker.suitFormId,
+                    equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.ifBlank { null },
                 ),
             )
             combatDelay(1920L)
@@ -2980,6 +2994,8 @@ class CombatViewModel : ViewModel() {
                     perHitDamages = perHitMap,
                     isCrit = true,
                     archetype = attacker.archetypeProfile.primary,
+                    equippedAlternateWeaponId = attacker.equippedAlternateWeaponId.takeIf { it.isNotBlank() },
+                    suitFormId = attacker.suitFormId,
                 ),
             )
             combatDelay(1480L)
@@ -5022,6 +5038,7 @@ class CombatViewModel : ViewModel() {
         participatingIds: List<String>,
         cfg: BattleLaunchConfig,
         equippedSuits: Map<String, String> = activeEquippedSuits,
+        equippedAlternateWeapons: Map<String, String> = emptyMap(),
     ): VictoryPresentationSpec {
         val cleanIds = participatingIds.distinct().ifEmpty { listOf("mmpr_red") }
         val defs = cleanIds.mapNotNull { GameCatalog.getRangerOrStoryTemplate(it) }
@@ -5089,6 +5106,7 @@ class CombatViewModel : ViewModel() {
             difficultyTier = difficultyTier,
             isBossVictory = isBoss,
             equippedSuits = equippedSuits,
+            equippedAlternateWeapons = equippedAlternateWeapons,
             formationPattern = formationPattern,
         )
     }
@@ -5114,10 +5132,19 @@ class CombatViewModel : ViewModel() {
                     }
                 }
             }
+            val liveEquippedAltWeapons = buildMap {
+                state.allies.forEach { ally ->
+                    val altWpn = ally.equippedAlternateWeaponId.takeIf { it.isNotBlank() }
+                    if (altWpn != null) {
+                        put(ally.id, altWpn)
+                    }
+                }
+            }
             buildVictoryPresentationSpec(
                 participatingIds = survivingRangerIds,
                 cfg = cfg,
                 equippedSuits = liveEquippedSuits,
+                equippedAlternateWeapons = liveEquippedAltWeapons,
             )
         } else null
 

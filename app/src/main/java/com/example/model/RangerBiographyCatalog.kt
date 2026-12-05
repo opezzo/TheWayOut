@@ -523,6 +523,16 @@ object RangerBiographyCatalog {
             seriesOrigin = "Power Rangers: Lost Galaxy (Super Sentai: Seijuu Sentai Gingaman — GingaPink / Stratoforce Phoenix)",
             synopsis = "Honoring Terra Venture's brilliant scientist Kendrix Morgan and her redeemed successor Karone, this Stratoforce-empowered Galaxy Ranger channels cobalt-gold Phoenix flames through the Quasar Saber. Her radiant aerial dives ignite foes while restoring squad vitality.",
         ),
+        RangerBiographyDef(
+            rangerId = "time_force_pink",
+            civilianName = "Jennifer \"Jen\" Scotts",
+            rangerIdentity = "Pink Time Force Ranger (Chrono Sabers • V5 • Vector Cycle)",
+            rangerColor = "Pink",
+            seasonOfOrigin = "Power Rangers Time Force",
+            originalDebut = "Force from the Future, Part I (2001)",
+            seriesOrigin = "Power Rangers: Time Force (Super Sentai: Mirai Sentai Timeranger — TimePink)",
+            synopsis = "Hardened Time Force squad leader from the year 3000 who traveled to 2001 Silver Hills to hunt down Ransik's mutant syndicate. Dual-wielding the Chrono Sabers—connecting hilt-to-hilt for her signature Time Strike—or locking down lanes with the V5 Vector Weapon and Pink Vector Cycle, Jen commands every engagement with relentless precision.",
+        ),
     )
 
     private val entriesById: Map<String, RangerBiographyDef> = allBiographies.associateBy { it.rangerId }

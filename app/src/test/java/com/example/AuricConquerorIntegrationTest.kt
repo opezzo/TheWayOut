@@ -363,7 +363,7 @@ class AuricConquerorIntegrationTest {
 
     @Test
     fun suiteE_formationRestrictionIsStrictlyExclusiveToCharacterGiantFormsAndExistingCatalogPreserved() {
-        assertEquals(50, GameCatalog.rangers.size)
+        assertEquals(51, GameCatalog.rangers.size)
         assertEquals(34, GameCatalog.zords.size)
 
         // Every single ordinary Zord (all non-Character-Giant-Form Zords) MUST remain 100% unrestricted!

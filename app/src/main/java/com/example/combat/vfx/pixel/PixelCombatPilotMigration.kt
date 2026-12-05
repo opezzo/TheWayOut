@@ -745,6 +745,7 @@ object PixelCombatLiveIntegration {
             Hd2dWeaponStyle.DRIVE_DEFENDER,
             Hd2dWeaponStyle.TITANIUM_LASER,
             Hd2dWeaponStyle.CRIMSON_BLASTER,
+            Hd2dWeaponStyle.V5_VECTOR_WEAPON,
             -> BlasterPresentationArchetype.HEAVY_CANNON
 
             else -> BlasterPresentationArchetype.STANDARD_LASER

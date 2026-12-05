@@ -177,7 +177,11 @@ fun CombatStageCanvas(
             if (unit.isZord) {
                 com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
             } else {
-                com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(unit.id, unit.suitFormId)
+                com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
+                    rangerId = unit.id,
+                    suitFormId = unit.suitFormId,
+                    equippedAlternateWeaponId = unit.equippedAlternateWeaponId.ifBlank { null },
+                )
             }
         }.distinctBy { it.entityId }
     }
@@ -469,7 +473,11 @@ fun CombatStageCanvas(
                 if (unit.isZord) {
                     com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
                 } else {
-                    com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(unit.id, unit.suitFormId)
+                    com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
+                        rangerId = unit.id,
+                        suitFormId = unit.suitFormId,
+                        equippedAlternateWeaponId = unit.equippedAlternateWeaponId.ifBlank { null },
+                    )
                 }
             }
         }

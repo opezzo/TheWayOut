@@ -3293,6 +3293,7 @@ object HdPixelVfxCanvasRenderer {
         val pkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
             rangerId = inst.identity.unitId,
             suitFormId = inst.identity.suitFormId,
+            equippedAlternateWeaponId = inst.identity.equippedAlternateWeaponId,
         )
         if (pkg != null) {
             val animState = when {

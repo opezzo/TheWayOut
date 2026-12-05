@@ -1,6 +1,7 @@
 package com.example.model
 
 import androidx.compose.ui.graphics.Color
+import com.example.R
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
@@ -129,6 +130,7 @@ object SignatureWeaponCatalog {
     ): SignatureWeaponDef {
         if (!equippedAlternateWeaponId.isNullOrBlank()) {
             val machineDef = MachineWeaponCatalog.weaponById(equippedAlternateWeaponId)
+                ?: InnateLoadoutWeaponCatalog.weaponById(equippedAlternateWeaponId)
             if (machineDef != null && machineDef.rangerId == rangerId) {
                 return machineDef.toSignatureWeaponDef(selectedMachinePassiveId)
             }
@@ -922,6 +924,21 @@ object SignatureWeaponCatalog {
             startEpBonus = 15,
             accentColor = RangerBlue,
         ),
+        SignatureWeaponDef(
+            id = "wpn_time_force_pink",
+            rangerId = "time_force_pink",
+            name = "Chrono Sabers",
+            archetype = "Dual Temporal Clock-Hand Blades",
+            passiveTitle = "Hilt-to-Hilt Time Strike",
+            passiveDescription = "Twin right-hand clock-hand blade & left-hand spade dagger that lock hilt-to-hilt to carve pink-magenta temporal Shockwaves.",
+            baseAtkBonus = 34,
+            baseHpBonus = 94,
+            baseDefBonus = 14,
+            baseSpdBonus = 14,
+            critRateBonusPercent = 15,
+            startEpBonus = 15,
+            accentColor = Color(0xFFEC4899),
+        ),
     )
 
     val storyTemplateWeapons: List<SignatureWeaponDef> = emptyList()
@@ -948,8 +965,9 @@ object WeaponEquipmentResolver {
             profile?.equippedMachineWeapons?.get(rangerId)?.takeIf { it.isNotBlank() },
         ).distinct()
         for (candidate in candidates) {
-            val isUnlocked = unlockedSet == null || candidate in unlockedSet
-            if (isUnlocked && MachineWeaponCatalog.isMachineWeaponEquipped(rangerId, candidate)) {
+            val isInnate = InnateLoadoutWeaponCatalog.isInnateWeaponForRanger(rangerId, candidate)
+            val isUnlocked = isInnate || unlockedSet == null || candidate in unlockedSet
+            if (isUnlocked && (isInnate || MachineWeaponCatalog.isMachineWeaponEquipped(rangerId, candidate))) {
                 return candidate
             }
         }
@@ -962,7 +980,9 @@ object WeaponEquipmentResolver {
         profile: PlayerProfile?,
     ): String {
         if (alternateWeaponId.isBlank()) return ""
-        val def = MachineWeaponCatalog.weaponById(alternateWeaponId) ?: return ""
+        val def = MachineWeaponCatalog.weaponById(alternateWeaponId)
+            ?: InnateLoadoutWeaponCatalog.weaponById(alternateWeaponId)
+            ?: return ""
         val saved = profile?.selectedMachineWeaponPassives?.get(alternateWeaponId)?.takeIf { it.isNotBlank() }
             ?: owned?.selectedMachinePassiveId?.takeIf {
                 it.isNotBlank() && (it == def.passiveOption1.id || it == def.passiveOption2.id)
@@ -991,10 +1011,15 @@ object WeaponEquipmentResolver {
         rangerId: String,
         profile: PlayerProfile?,
     ): List<MachineAlternateWeaponDef> {
+        val innate = InnateLoadoutWeaponCatalog.weaponsForRanger(rangerId)
         val unlockedIds = profile?.unlockedMachineWeaponIds?.toSet().orEmpty()
-        if (unlockedIds.isEmpty()) return emptyList()
-        return MachineWeaponCatalog.allModifiedWeaponsForRanger(rangerId)
-            .filter { it.id in unlockedIds }
+        val machineUnlocked = if (unlockedIds.isEmpty()) {
+            emptyList()
+        } else {
+            MachineWeaponCatalog.allModifiedWeaponsForRanger(rangerId)
+                .filter { it.id in unlockedIds }
+        }
+        return innate + machineUnlocked
     }
 
     fun validateEquipWeapon(
@@ -1004,6 +1029,13 @@ object WeaponEquipmentResolver {
     ): Result<Map<String, String>> {
         if (weaponId.isBlank()) {
             return Result.success(profile.equippedMachineWeapons - rangerId)
+        }
+        val innateDef = InnateLoadoutWeaponCatalog.weaponById(weaponId)
+        if (innateDef != null) {
+            if (innateDef.rangerId != rangerId) {
+                return Result.failure(IllegalStateException("${innateDef.name} cannot be equipped by this Ranger."))
+            }
+            return Result.success(profile.equippedMachineWeapons + (rangerId to weaponId))
         }
         if (weaponId !in profile.unlockedMachineWeaponIds) {
             return Result.failure(IllegalStateException("Weapon not yet unlocked."))
@@ -1023,6 +1055,7 @@ object WeaponEquipmentResolver {
         passiveId: String,
     ): Result<Map<String, String>> {
         val def = MachineWeaponCatalog.weaponById(weaponId)
+            ?: InnateLoadoutWeaponCatalog.weaponById(weaponId)
             ?: return Result.failure(IllegalArgumentException("Unknown weapon ID: $weaponId"))
         if (def.rangerId != rangerId) {
             return Result.failure(IllegalStateException("Weapon does not belong to $rangerId."))
@@ -1032,5 +1065,111 @@ object WeaponEquipmentResolver {
         }
         return Result.success(profile.selectedMachineWeaponPassives + (weaponId to passiveId))
     }
+}
+
+/**
+ * Innate, immediately-selectable alternate weapon configurations that belong to a Ranger's
+ * core show loadout without requiring Machine Moon Base, Special Ops, or Mastered drops.
+ * Kept strictly separate from [MachineWeaponCatalog.allModifiedWeapons] to preserve prefix-weapon partitioning.
+ */
+object InnateLoadoutWeaponCatalog {
+
+    val allWeapons: List<MachineAlternateWeaponDef> = listOf(
+        MachineAlternateWeaponDef(
+            id = "wpn_time_force_pink_v5",
+            baseWeaponId = "wpn_time_force_pink",
+            rangerId = "time_force_pink",
+            name = "V5 Vector Weapon",
+            baseWeaponName = "Chrono Sabers",
+            subtitle = "Heavy Time Force Energy Cannon (Two-Handed)",
+            attachmentSummary = "Heavy pink-and-silver V5 Vector plasma cannon wielded two-handed for Time Force temporal suppression bursts and pinpoint target locks.",
+            spriteResId = R.drawable.img_weapon_time_force_pink_v5_option_b,
+            primaryColor = Color(0xFFEC4899),
+            accentColor = Color(0xFFF472B6),
+            baseAtkBonus = 36,
+            baseHpBonus = 96,
+            baseDefBonus = 14,
+            baseSpdBonus = 11,
+            critRateBonusPercent = 16,
+            startEpBonus = 15,
+            shopCreditCost = 0L,
+            passiveOption1 = MachineWeaponPassiveOptionDef(
+                id = "tf_v5_passive_chrono_lock",
+                weaponId = "wpn_time_force_pink_v5",
+                optionSlot = 1,
+                name = "Temporal Target Lock",
+                themeTag = "V5 Targeting Optics",
+                baseDescription = "Calibrates V5 targeting optics for relentless ranged precision (+12% ATK, +5 SPD, +6 EP on hit).",
+                moonBaseBonusDescription = "+20% damage to bosses & 22% armor shred.",
+                baseAtkBonusPct = 0.12f,
+                baseSpdBonus = 5,
+                baseEpBonusOnHit = 6,
+                baseArmorPiercePct = 0.14f,
+                moonBaseExtraDamagePct = 0.20f,
+                moonBaseBossShieldShredPct = 0.22f,
+            ),
+            passiveOption2 = MachineWeaponPassiveOptionDef(
+                id = "tf_v5_passive_vortex_capacitor",
+                weaponId = "wpn_time_force_pink_v5",
+                optionSlot = 2,
+                name = "Vector Containment Shield",
+                themeTag = "V5 Temporal Capacitor",
+                baseDescription = "Reinforces defensive containment shielding (+14% DEF, +6% ATK) during heavy cannon suppression.",
+                moonBaseBonusDescription = "16% incoming damage reduction & +10 opening EP.",
+                baseAtkBonusPct = 0.06f,
+                baseDefBonusPct = 0.14f,
+                baseEpBonusOnHit = 4,
+                moonBaseDamageReductionPct = 0.16f,
+                moonBaseExtraEpGain = 10,
+            ),
+            replacementWeaponAbility = WeaponActiveAbilityDef(
+                id = "wa_time_force_pink_v5",
+                rangerId = "time_force_pink",
+                name = "V5 Vector Chrono Cannon",
+                unlockWeaponLevel = 5,
+                cooldownTurns = 3,
+                epCost = 14,
+                style = MoveStyle.RANGED,
+                range = MoveRange.RANGED_ROW,
+                multiplier = 1.78f,
+                hitCount = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK,
+                statusDuration = 2,
+                armorIgnorePct = 0.24f,
+                description = "Two-handed V5 Vector Cannon beam sweeping a full row, piercing 24% DEF and breaking armor (2t).",
+            ),
+            replacementUltimate = RangerUltimateDef(
+                id = "ult_time_force_pink_v5",
+                rangerId = "time_force_pink",
+                name = "V5 Vector Temporal Annihilation!",
+                tagline = "TIME FORCE — V5 CANNON FULL OUTPUT!",
+                role = UltimateRole.BATTLEFIELD_CONTROL,
+                cinematicStyle = UltimateCinematicStyle.CYBER_JUDGMENT_LOCK,
+                range = MoveRange.ALL_ENEMIES,
+                multiplier = 3.36f,
+                hitCount = 5,
+                statusEffect = StatusEffectType.STUN,
+                statusDuration = 1,
+                teamBuffStatus = StatusEffectType.EVASION_UP,
+                teamBuffDuration = 3,
+                armorIgnorePct = 0.30f,
+                critBonusPct = 24,
+                primaryColor = Color(0xFFEC4899),
+                secondaryColor = CyberCyan,
+                description = "Braces the V5 Vector Weapon with both hands and fires a massive pink-cyan hyper-beam across the entire enemy grid, stunning foes (1t) and lifting allies with Evasion Up (3t).",
+            ),
+        ),
+    )
+
+    private val byId: Map<String, MachineAlternateWeaponDef> = allWeapons.associateBy { it.id }
+
+    fun weaponById(weaponId: String?): MachineAlternateWeaponDef? =
+        weaponId?.let { byId[it] }
+
+    fun weaponsForRanger(rangerId: String): List<MachineAlternateWeaponDef> =
+        allWeapons.filter { it.rangerId == rangerId }
+
+    fun isInnateWeaponForRanger(rangerId: String, weaponId: String?): Boolean =
+        weaponById(weaponId)?.rangerId == rangerId
 }
 

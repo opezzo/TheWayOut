@@ -111,6 +111,8 @@ object Hd2dSignatureWeaponRegistry {
         "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
         // Operation Overdrive
         "overdrive_blue" to Hd2dWeaponStyle.DRIVE_DEFENDER,
+        // Time Force
+        "time_force_pink" to Hd2dWeaponStyle.CHRONO_SABERS,
     )
 
     fun hasExplicitSprite(rangerId: String): Boolean = rangerToStyle.containsKey(rangerId)
@@ -166,14 +168,19 @@ fun Hd2dSignatureWeaponSprite(
     val machineWeapon = remember(alternateWeaponId) {
         alternateWeaponId?.takeIf { it.isNotBlank() }?.let { com.example.model.MachineWeaponCatalog.weaponById(it) }
     }
+    val innateWeapon = remember(alternateWeaponId) {
+        alternateWeaponId?.takeIf { it.isNotBlank() }?.let { com.example.model.InnateLoadoutWeaponCatalog.weaponById(it) }
+    }
     val accent = accentOverride
         ?: challengeWeapon?.auraStyle?.secondaryColor
         ?: specOpsWeapon?.accentColor
         ?: machineWeapon?.accentColor
+        ?: innateWeapon?.accentColor
         ?: weaponDef.accentColor
     val contentLabel = challengeWeapon?.name
         ?: specOpsWeapon?.name
         ?: machineWeapon?.name
+        ?: innateWeapon?.name
         ?: weaponDef.name
 
     val glowPhase = if (animateGlow) {
@@ -230,8 +237,13 @@ fun Hd2dSignatureWeaponSprite(
                     pulse = pulse,
                 )
             } else {
-                val approvedWeaponBitmap = approvedWeaponSpec?.let {
-                    ApprovedRangerBitmapStore.loadDrawable(it.weaponDrawableRes)
+                val weaponDrawableRes = if (alternateWeaponId == "wpn_time_force_pink_v5") {
+                    com.example.R.drawable.img_weapon_time_force_pink_v5_option_b
+                } else {
+                    approvedWeaponSpec?.weaponDrawableRes
+                }
+                val approvedWeaponBitmap = weaponDrawableRes?.let {
+                    ApprovedRangerBitmapStore.loadDrawable(it)
                 }
                 if (approvedWeaponBitmap != null) {
                     drawCircle(
@@ -1198,6 +1210,28 @@ fun DrawScope.drawSignatureWeaponSprite(
             p(15, 9, 2, 2, cyan)
             p(3, 14, 3, 3, outline)
             p(4, 15, 2, 2, goldBase)
+        }
+
+        Hd2dWeaponStyle.CHRONO_SABERS -> {
+            // Time Force Pink's Dual Chrono Sabers: longer clock-hand blade + shorter dagger + silver/pink triangle guards
+            diagBlade(startX = 7, startY = 12, steps = 10, dx = 1, dy = -1, core = steelMid, edge = steelBright, thickness = 2)
+            diagBlade(startX = 3, startY = 14, steps = 6, dx = 1, dy = -1, core = pink, edge = pinkBright, thickness = 1)
+            p(5, 11, 4, 4, outline)
+            p(6, 12, 2, 2, pinkBright)
+            p(3, 14, 3, 3, outline)
+            p(4, 15, 1, 2, ivory)
+        }
+
+        Hd2dWeaponStyle.V5_VECTOR_WEAPON -> {
+            // Time Force Pink's V5 Vector Weapon: pink heavy shoulder/two-handed cannon with black muzzle cowling & chrome rail
+            p(2, 6, 15, 7, outline)
+            p(3, 7, 11, 5, pink)
+            p(4, 7, 9, 2, pinkBright)
+            p(7, 8, 5, 2, ivory)
+            p(13, 7, 3, 5, obsidian)
+            p(15, 8, 2, 3, Color.White)
+            p(5, 13, 3, 4, outline); p(6, 13, 1, 3, obsidian)
+            p(10, 13, 3, 3, outline); p(11, 13, 1, 2, obsidian)
         }
     }
 

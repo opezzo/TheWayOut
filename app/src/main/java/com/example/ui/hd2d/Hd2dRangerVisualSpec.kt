@@ -68,6 +68,7 @@ enum class Hd2dHelmetStyle {
     LOST_GALAXY_PHOENIX,
     TITANIUM_VISOR,
     OVERDRIVE_BLUE_HELMET,
+    TIME_FORCE_PINK,
 }
 
 enum class Hd2dChestStyle {
@@ -90,6 +91,7 @@ enum class Hd2dChestStyle {
     TURTLE_CARAPACE_SHIELD,
     TURBO_CHEVRON,
     CENTURION_ARMOR,
+    TIME_FORCE_ARROW,
 }
 
 enum class Hd2dCapeStyle {
@@ -151,6 +153,8 @@ enum class Hd2dWeaponStyle {
     PHOENIX_QUASAR_SABER,
     TITANIUM_LASER,
     DRIVE_DEFENDER,
+    CHRONO_SABERS,
+    V5_VECTOR_WEAPON,
 }
 
 enum class Hd2dVictoryPoseVariant {
@@ -204,12 +208,14 @@ fun Hd2dWeaponStyle.choreography(): Hd2dWeaponChoreography = when (this) {
     Hd2dWeaponStyle.STAR_SLINGER,
     Hd2dWeaponStyle.SATELLITE_STUNNER,
     Hd2dWeaponStyle.TITANIUM_LASER,
+    Hd2dWeaponStyle.V5_VECTOR_WEAPON,
     -> Hd2dWeaponChoreography.BLASTER_AIM
 
     Hd2dWeaponStyle.DRAGON_DAGGER,
     Hd2dWeaponStyle.PTERA_GRIPS,
     Hd2dWeaponStyle.DELTA_BATON,
     Hd2dWeaponStyle.AQUITIAN_FROG_KUNAI,
+    Hd2dWeaponStyle.CHRONO_SABERS,
     -> Hd2dWeaponChoreography.DAGGER_SPIN
 
     Hd2dWeaponStyle.ASTRO_AXE,
@@ -1005,6 +1011,22 @@ object Hd2dRangerRegistry {
                 bloomAccent = MorphinGold,
             ),
         ),
+        "time_force_pink" to Hd2dRangerVisualSpec(
+            rangerId = "time_force_pink",
+            helmetStyle = Hd2dHelmetStyle.TIME_FORCE_PINK,
+            chestStyle = Hd2dChestStyle.TIME_FORCE_ARROW,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.CHRONO_SABERS,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC4899),
+                trimColor = Color.White,
+                visorColor = Color(0xFF0B0E18),
+                weaponGlow = Color(0xFFF9A8D4),
+                bloomAccent = Color(0xFFEC4899),
+            ).copy(
+                visorGlint = Color(0xFFF9A8D4),
+            ),
+        ),
     )
 
     /**
@@ -1106,6 +1128,12 @@ object Hd2dRangerRegistry {
                     Hd2dChestStyle.SOLARIS_PLATE,
                     Hd2dCapeStyle.NONE,
                     Hd2dWeaponStyle.DRIVE_DEFENDER,
+                )
+                RangerSeason.TIME_FORCE -> Quad(
+                    Hd2dHelmetStyle.TIME_FORCE_PINK,
+                    Hd2dChestStyle.TIME_FORCE_ARROW,
+                    Hd2dCapeStyle.NONE,
+                    Hd2dWeaponStyle.CHRONO_SABERS,
                 )
             }
 
@@ -1635,6 +1663,23 @@ object Hd2dRangerRegistry {
             ).copy(
                 highlight = Color(0xFF7DD3FC),
                 trimHighlight = Color.White,
+            ),
+        )
+        "suit_time_force_pink_vector_cycle" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            hasSovereignAura = true,
+            weaponStyle = Hd2dWeaponStyle.V5_VECTOR_WEAPON,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFFEC4899),
+                trimColor = Color(0xFFF8FAFC),
+                visorColor = Color(0xFF090D16),
+                weaponGlow = Color(0xFFF9A8D4),
+                bloomAccent = Color(0xFFEC4899),
+            ).copy(
+                highlight = Color(0xFFFBCFE8),
+                trimHighlight = Color.White,
+                visorGlint = Color(0xFFF9A8D4),
             ),
         )
         else -> base

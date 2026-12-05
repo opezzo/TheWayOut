@@ -897,6 +897,9 @@ object HdSpriteAnimationRegistry {
     val megaWingerShipPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerShipPackage
     val megaWingerWarriorPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerWarriorPackage
     val deltaSquadMegazordPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.deltaSquadMegazordPackage
+    val timeForcePinkPackage: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkBasePackage
+    val timeForcePinkV5Package: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkV5Package
+    val timeForcePinkVectorCyclePackage: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkVectorCyclePackage
 
     private val builtInPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
@@ -931,6 +934,9 @@ object HdSpriteAnimationRegistry {
         "spd_blue" to spdBluePackage,
         "spd_green" to spdGreenPackage,
         "spd_shadow" to spdShadowPackage,
+        "time_force_pink" to timeForcePinkPackage,
+        "time_force_pink_v5" to timeForcePinkV5Package,
+        "suit_time_force_pink_vector_cycle" to timeForcePinkVectorCyclePackage,
         PROTOTYPE_ZORD_ID to dragonzordPackage,
         "zord_crimson_beetle" to crimsonBeetleZordPackage,
         "zord_navy_beetle" to navyBeetleZordPackage,
@@ -961,11 +967,13 @@ object HdSpriteAnimationRegistry {
 
     /**
      * Resolves an HD sprite-sheet package for a Ranger, including in-battle Mode Changes
-     * (`ninja_green`, `lost_galaxy_green`, `mystic_red`, and `mystic_gold`).
+     * (`ninja_green`, `lost_galaxy_green`, `mystic_red`, `mystic_gold`, and `time_force_pink`)
+     * and dual-loadout weapon stances (`wpn_time_force_pink_v5`).
      */
     fun resolveRangerPackage(
         rangerId: String,
         suitFormId: String? = null,
+        equippedAlternateWeaponId: String? = null,
     ): HdCharacterAnimPackage? {
         if (rangerId == "ninja_green" && suitFormId.equals("suit_ninja_green_super_samurai", ignoreCase = true)) {
             return runtimeOverrides["ninja_green_super"] ?: ninjaGreenSuperPackage
@@ -979,10 +987,16 @@ object HdSpriteAnimationRegistry {
         if (rangerId == "mystic_gold" && suitFormId.equals("suit_mystic_gold_ancient_mystic", ignoreCase = true)) {
             return runtimeOverrides["mystic_gold_ancient"] ?: mysticGoldAncientPackage
         }
+        if (rangerId == "time_force_pink" && suitFormId.equals("suit_time_force_pink_vector_cycle", ignoreCase = true)) {
+            return runtimeOverrides["suit_time_force_pink_vector_cycle"] ?: timeForcePinkVectorCyclePackage
+        }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||
             suitFormId.equals("standard", ignoreCase = true)
         if (!isBaseClassicSuit) return null
+        if (rangerId == "time_force_pink" && equippedAlternateWeaponId == "wpn_time_force_pink_v5") {
+            return runtimeOverrides["time_force_pink_v5"] ?: timeForcePinkV5Package
+        }
         val pkg = runtimeOverrides[rangerId] ?: builtInPackages[rangerId] ?: return null
         return pkg.takeIf { it.entityClass == HdEntityClass.RANGER }
     }
@@ -1126,7 +1140,11 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("supernova") ||
                     lowerName.contains("final strike") ||
                     lowerName.contains("phoenix inferno") ||
-                    lowerName.contains("decree") -> HdRangerAnimState.ULTIMATE_ABILITY
+                    lowerName.contains("decree") ||
+                    lowerName.contains("time strike") ||
+                    lowerName.contains("millennium") ||
+                    lowerName.contains("paradox") ||
+                    lowerName.contains("vector volley") -> HdRangerAnimState.ULTIMATE_ABILITY
                 lowerName.contains("melody") ||
                     lowerName.contains("flute") ||
                     lowerName.contains("cataclysm") ||
@@ -1138,6 +1156,9 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("firestorm") ||
                     lowerName.contains("wing inferno") ||
                     lowerName.contains("flame surge") ||
+                    lowerName.contains("chronos") ||
+                    lowerName.contains("stasis") ||
+                    lowerName.contains("chrono") ||
                     vfxKind == VfxKind.SPECIAL ||
                     vfxKind == VfxKind.GRID_POWER ||
                     category == RangerAnimCategory.SIGNATURE_ATTACK -> HdRangerAnimState.UNIQUE_ABILITY
@@ -1154,6 +1175,10 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("wind fire") ||
                     lowerName.contains("synergizer") ||
                     lowerName.contains("baton") ||
+                    lowerName.contains("chrono saber") ||
+                    lowerName.contains("v5") ||
+                    lowerName.contains("vector weapon") ||
+                    lowerName.contains("vector cycle") ||
                     category == RangerAnimCategory.WEAPON_ATTACK ||
                     pose == Hd2dRangerAnimPose.ATTACK_RANGED -> HdRangerAnimState.WEAPON_ATTACK
                 else -> HdRangerAnimState.BASIC_GRID_ATTACK

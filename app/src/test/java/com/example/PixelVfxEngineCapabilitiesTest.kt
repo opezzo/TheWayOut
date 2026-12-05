@@ -32,6 +32,17 @@ class PixelVfxEngineCapabilitiesTest {
         // Screen blend
         val screenRes = PixelVfxBlend.blendScreen(opaqueRed, opaqueBlue)
         assertTrue(screenRes != 0)
+
+        // Ensure pure black pixels in additive/screen modes over transparent dest never produce opaque black squares
+        val opaqueBlack = PixelVfxBuffer.argb(255, 0, 0, 0)
+        assertEquals(0, PixelVfxBlend.blendAdditive(0, opaqueBlack))
+        assertEquals(0, PixelVfxBlend.blendScreen(0, opaqueBlack))
+
+        // Ensure low-alpha background noise does not pull overlapping bright semi-transparent pixels toward black
+        val faintDarkNoise = PixelVfxBuffer.argb(4, 10, 10, 10)
+        val brightGlow = PixelVfxBuffer.argb(128, 240, 200, 120)
+        val blendedGlow = PixelVfxBlend.blendAlpha(faintDarkNoise, brightGlow)
+        assertTrue("Red channel should remain bright (>220)", ((blendedGlow ushr 16) and 0xFF) > 220)
     }
 
     @Test

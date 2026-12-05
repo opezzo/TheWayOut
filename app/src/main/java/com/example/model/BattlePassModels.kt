@@ -838,6 +838,20 @@ object BattlePassCatalog {
             unlockSourceLabel = "Blue Season Pass • Rank 200 Battlizer Selection Vault",
             isModeChangeForm = true,
         ),
+        SuitFormDef(
+            id = "suit_time_force_pink_vector_cycle",
+            rangerId = "time_force_pink",
+            name = "Vector Cycle Mode",
+            subtitle = "Mounted Time Force Combat Vehicle",
+            description = "Jen deploys and mounts her high-velocity Pink Vector Cycle, transforming her silhouette, movement, and mounted combat arsenal for armored temporal strikes.",
+            primaryAccent = Color(0xFFEC4899),
+            trimAccent = CyberCyan,
+            atkBonusPercent = 10,
+            defBonusPercent = 8,
+            spdBonus = 14,
+            unlockSourceLabel = "Native In-Battle Mode Change (Time Force Pink)",
+            isModeChangeForm = true,
+        ),
     )
 
     private val curatedGeneralRanks1To15: List<FreePassRankDef> = listOf(
@@ -1489,6 +1503,15 @@ object BattlePassCatalog {
             category = PassRewardCategory.RANGER_SHARDS,
             credCost = 40,
             shardTargetId = "mystic_gold",
+            shardAmount = 10,
+        ),
+        CredOfferingDef(
+            id = "cred_shards_time_force_pink",
+            title = "10x Time Force Pink Shards",
+            subtitle = "Recruit or promote Jen Scotts (Chrono Sabers & V5)",
+            category = PassRewardCategory.RANGER_SHARDS,
+            credCost = 40,
+            shardTargetId = "time_force_pink",
             shardAmount = 10,
         ),
         CredOfferingDef(

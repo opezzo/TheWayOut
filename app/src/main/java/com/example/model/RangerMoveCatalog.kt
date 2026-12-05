@@ -13,7 +13,7 @@ object RangerMoveCatalog {
     const val GRID_POWER_SLOT: Int = 2
 
     fun gemColorFor(rangerId: String): GemColor = when (rangerId) {
-        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "in_space_pink", "alien_red", "turbo_red", "turbo_pink", "dairanger_red" -> GemColor.RED
+        "mmpr_red", "mmpr_pink", "dino_red", "spd_red", "ninja_red", "ninja_crimson", "mystic_red", "in_space_red", "in_space_pink", "alien_red", "turbo_red", "turbo_pink", "dairanger_red", "time_force_pink" -> GemColor.RED
         "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle", "lost_galaxy_green" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion", "lost_galaxy_phoenix" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow", "in_space_yellow" -> GemColor.YELLOW
@@ -115,6 +115,7 @@ object RangerMoveCatalog {
         rangerId.startsWith("zeo_") -> RangerSeason.ZEO
         rangerId.startsWith("turbo_") -> RangerSeason.TURBO
         rangerId == "ranger_titanium" -> RangerSeason.LIGHTSPEED_RESCUE
+        rangerId.startsWith("time_force_") -> RangerSeason.TIME_FORCE
         else -> RangerSeason.MMPR
     }
 
@@ -790,6 +791,19 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.TITANIUM_SOLAR_LASER, statusEffect = StatusEffectType.BURN, statusDuration = 2,
                 teamBarrierPercent = 0.16f, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2, armorIgnorePct = 0.20f, critBonusPct = 12,
                 description = "Grid Power: 4-hit incandescent solar beam barrage scorching all foes (Burn 2t, 20% Armor Pierce) while raising a 16% Aquabase Grid Shield (2t)."),
+        ),
+
+        "time_force_pink" to listOf(
+            coreMove("time_force_pink", 0, "Chrono Twin Slash", MoveStyle.MELEE, MoveRange.MELEE_FRONT, 0, 20, 1.06f, hitCount = 2,
+                critBonusPct = 10,
+                description = "2-hit twin Chrono Saber cross-cut striking the frontline (+20 Morphin EP, +10% Crit)."),
+            coreMove("time_force_pink", 1, "Chrono Stasis Lunge", MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 20, 0, 1.66f, hitCount = 3,
+                statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.18f, critBonusPct = 12,
+                description = "3-hit high-tempo Chrono Saber & dagger rush piercing a lane with Armor Break (2t)."),
+            gridPower("time_force_pink", "Time Strike: Chronos Lock!", MoveStyle.MELEE, MoveRange.ALL_ENEMIES, 35, 2.28f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.TIME_STRIKE, statusEffect = StatusEffectType.STUN, statusDuration = 1,
+                teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, armorIgnorePct = 0.22f, critBonusPct = 16,
+                description = "Grid Power: Connects both Chrono Sabers hilt-to-hilt inside a glowing Time Force clock face, halting foes (Stun 1t) and granting squad Evasion Up (2t)."),
         ),
     )
 

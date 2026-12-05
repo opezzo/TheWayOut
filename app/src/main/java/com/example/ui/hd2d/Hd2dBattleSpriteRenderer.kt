@@ -71,6 +71,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
     attackProgress: Float = idleWave,
+    equippedAlternateWeaponId: String? = null,
 ) {
     val spec = Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
     val sheet = RangerAnimationCatalog.spriteSheetFor(rangerId)
@@ -168,7 +169,11 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     )
 
     // 2. Render HD Multi-Frame Sprite-Sheet Animation Package when registered
-    val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+    val hdAnimPkg = HdSpriteAnimationRegistry.resolveRangerPackage(
+        rangerId = rangerId,
+        suitFormId = suitFormId,
+        equippedAlternateWeaponId = equippedAlternateWeaponId,
+    )
     val hdResolvedState = if (hdAnimPkg != null) {
         hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
             category = resolvedCategory,
@@ -188,8 +193,17 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     val hdAtlasBitmap = hdSequence?.let { HdSpriteAtlasStore.loadAtlas(it.atlas.drawableRes) }
 
     val approvedSpec = ApprovedRangerArtworkRegistry.resolveForRanger(rangerId, suitFormId)
+    val fallbackStaticRes = if (
+        rangerId == "time_force_pink" &&
+        suitFormId.isNullOrBlank() &&
+        equippedAlternateWeaponId == "wpn_time_force_pink_v5"
+    ) {
+        com.example.R.drawable.img_ranger_time_force_pink_v5_stance_option_b
+    } else {
+        approvedSpec?.spriteDrawableRes
+    }
     val approvedBitmap = if (hdAtlasBitmap == null) {
-        approvedSpec?.spriteDrawableRes?.let {
+        fallbackStaticRes?.let {
             ApprovedRangerBitmapStore.loadDrawable(it)
         }
     } else {
@@ -197,7 +211,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
     }
 
     if (hdAnimPkg != null && hdSequence != null && hdAtlasBitmap != null) {
-        val samplePhase = if (effectiveAttacking) kinematicSample.mappedSheetPhase else idleWave
+        val samplePhase = if (hdRangerAnimState != null) idleWave else if (effectiveAttacking) kinematicSample.mappedSheetPhase else idleWave
         val sample = HdSpriteAnimController.sampleNormalized(hdSequence, samplePhase)
         val hdDrawSize = spriteSizePx * hdAnimPkg.pivot.referenceScale
         // Ground-pinned alignment keeps feet locked cleanly onto combat/pedestal floor line
@@ -423,15 +437,16 @@ fun Hd2dRangerSpritePreview(
     interactiveTapFlourish: Boolean = true,
     showPedestal: Boolean = true,
     hdRangerAnimState: HdRangerAnimState? = null,
+    equippedAlternateWeaponId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     remember(context) { ApprovedRangerBitmapStore.init(context) }
     val sheet = remember(rangerId) { RangerAnimationCatalog.spriteSheetFor(rangerId) }
-    val hdPkg = remember(rangerId, suitFormId) {
-        HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId)
+    val hdPkg = remember(rangerId, suitFormId, equippedAlternateWeaponId) {
+        HdSpriteAnimationRegistry.resolveRangerPackage(rangerId, suitFormId, equippedAlternateWeaponId)
     }
-    val cycleMs = remember(rangerId, suitFormId, animCategory, hdRangerAnimState) {
+    val cycleMs = remember(rangerId, suitFormId, equippedAlternateWeaponId, animCategory, hdRangerAnimState) {
         if (hdPkg != null) {
             val mappedState = hdRangerAnimState ?: HdSpriteAnimationRegistry.resolveRangerState(
                 category = animCategory,
@@ -448,7 +463,7 @@ fun Hd2dRangerSpritePreview(
         }
     }
     val transition = rememberInfiniteTransition(
-        label = "spritePreview_${rangerId}_${suitFormId ?: "classic"}_${animCategory.name}",
+        label = "spritePreview_${rangerId}_${suitFormId ?: "classic"}_${equippedAlternateWeaponId ?: "default"}_${animCategory.name}",
     )
     val loopPhase by transition.animateFloat(
         initialValue = 0f,
@@ -461,10 +476,10 @@ fun Hd2dRangerSpritePreview(
     )
 
     val scope = rememberCoroutineScope()
-    var playingSelectionFlourish by remember(rangerId, suitFormId) { mutableStateOf(false) }
-    var flourishCycleIdx by remember(rangerId, suitFormId) { mutableIntStateOf(0) }
-    var activeFlourishHdState by remember(rangerId, suitFormId) { mutableStateOf<HdRangerAnimState?>(null) }
-    val selectionAnim = remember(rangerId, suitFormId) { Animatable(0f) }
+    var playingSelectionFlourish by remember(rangerId, suitFormId, equippedAlternateWeaponId) { mutableStateOf(false) }
+    var flourishCycleIdx by remember(rangerId, suitFormId, equippedAlternateWeaponId) { mutableIntStateOf(0) }
+    var activeFlourishHdState by remember(rangerId, suitFormId, equippedAlternateWeaponId) { mutableStateOf<HdRangerAnimState?>(null) }
+    val selectionAnim = remember(rangerId, suitFormId, equippedAlternateWeaponId) { Animatable(0f) }
 
     val spec = remember(rangerId, fallbackDef, suitFormId) {
         Hd2dRangerRegistry.resolve(rangerId, fallbackDef, suitFormId)
@@ -578,6 +593,7 @@ fun Hd2dRangerSpritePreview(
             suitFormId = suitFormId,
             animCategory = activeCategory,
             hdRangerAnimState = if (playingSelectionFlourish) activeFlourishHdState else hdRangerAnimState,
+            equippedAlternateWeaponId = equippedAlternateWeaponId,
         )
     }
 }

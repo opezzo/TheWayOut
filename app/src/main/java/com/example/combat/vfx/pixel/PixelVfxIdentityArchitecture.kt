@@ -7,6 +7,7 @@ import com.example.combat.vfx.VfxParticleShape
 import com.example.combat.vfx.VfxWeaponFamily
 import com.example.model.ChallengeWeaponAuraStyle
 import com.example.model.GridDungeonChallengeCatalog
+import com.example.model.InnateLoadoutWeaponCatalog
 import com.example.model.MachineWeaponCatalog
 import com.example.model.MasterId
 import com.example.model.MasteredWeaponCatalog
@@ -86,6 +87,7 @@ object VfxVisualIdentityResolver {
         RangerSeason.OPERATION_OVERDRIVE to VfxVisualIdentityProfile("season_overdrive", RangerBlue, MorphinGold, Color.White, VfxParticleShape.MECHANICAL_SPARK),
         RangerSeason.ALIEN to VfxVisualIdentityProfile("season_alien", CyberCyan, Color.White, MorphinGold, VfxParticleShape.HEX_SHARD),
         RangerSeason.DAIRANGER to VfxVisualIdentityProfile("season_dairanger", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.STAR_CROSS),
+        RangerSeason.TIME_FORCE to VfxVisualIdentityProfile("season_time_force", Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFFFCE7F3), VfxParticleShape.HEX_SHARD),
     )
 
     // Special Character & Subgroup Overrides (Layer C / Layer D / Layer F)
@@ -100,6 +102,8 @@ object VfxVisualIdentityResolver {
         "mmpr_green" to VfxVisualIdentityProfile("char_mmpr_green", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE),
         "mmpr_white" to VfxVisualIdentityProfile("char_mmpr_white", MorphinGold, Color.White, CyberCyan, VfxParticleShape.STAR_CROSS),
         "spd_shadow" to VfxVisualIdentityProfile("char_spd_shadow", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD),
+        "mystic_red" to VfxVisualIdentityProfile("char_mystic_red", RangerCrimson, MorphinGold, Color(0xFFFFF59D), VfxParticleShape.FLAME_TONGUE),
+        "time_force_pink" to VfxVisualIdentityProfile("char_time_force_pink", Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFFFDF2F8), VfxParticleShape.HEX_SHARD),
     )
 
     private fun shapeForEnergyMotif(motif: RangerEnergyMotif): VfxParticleShape = when (motif) {
@@ -141,6 +145,7 @@ object VfxVisualIdentityResolver {
         Hd2dWeaponStyle.CENTURION_SYNERGIZER,
         Hd2dWeaponStyle.DRIVE_DEFENDER,
         Hd2dWeaponStyle.TITANIUM_LASER,
+        Hd2dWeaponStyle.V5_VECTOR_WEAPON,
         -> VfxParticleShape.MECHANICAL_SPARK
         Hd2dWeaponStyle.GOLDEN_POWER_STAFF,
         Hd2dWeaponStyle.SWORD_OF_AURIC,
@@ -149,6 +154,7 @@ object VfxVisualIdentityResolver {
         Hd2dWeaponStyle.DELTA_BATON,
         Hd2dWeaponStyle.SHADOW_SABER,
         Hd2dWeaponStyle.SONIC_FIN,
+        Hd2dWeaponStyle.CHRONO_SABERS,
         -> VfxParticleShape.HEX_SHARD
         Hd2dWeaponStyle.NINJA_KATANA,
         Hd2dWeaponStyle.TEMPLE_NINJA_SWORD,
@@ -204,8 +210,21 @@ object VfxVisualIdentityResolver {
         characterKey: String? = null,
     ): VfxVisualIdentityProfile? {
         val cleanId = equippedAlternateWeaponId?.trim()?.takeIf { it.isNotBlank() } ?: return null
-        val unifiedDef = MachineWeaponCatalog.weaponById(cleanId) ?: return null
         val cleanChar = characterKey?.trim()?.takeIf { it.isNotBlank() }
+        InnateLoadoutWeaponCatalog.weaponById(cleanId)?.let { innate ->
+            if (cleanChar != null && !innate.rangerId.equals(cleanChar, ignoreCase = true)) {
+                return null
+            }
+            return VfxVisualIdentityProfile(
+                profileId = "alt_innate_${innate.id}",
+                primaryColor = innate.primaryColor,
+                secondaryColor = innate.accentColor,
+                glowColor = Color(0xFFFDF2F8),
+                particleShape = VfxParticleShape.MECHANICAL_SPARK,
+                customScaleMultiplier = 1.06f,
+            )
+        }
+        val unifiedDef = MachineWeaponCatalog.weaponById(cleanId) ?: return null
         if (cleanChar != null && !unifiedDef.rangerId.equals(cleanChar, ignoreCase = true)) {
             return null
         }
@@ -449,6 +468,15 @@ object VfxVisualIdentityResolver {
                     glowColor = Color.White,
                     particleShape = VfxParticleShape.HEX_SHARD,
                     customScaleMultiplier = 1.22f,
+                )
+            form == "suit_time_force_pink_vector_cycle" || form.contains("vector_cycle") ->
+                VfxVisualIdentityProfile(
+                    profileId = "mode_time_force_pink_vector_cycle",
+                    primaryColor = Color(0xFFEC4899),
+                    secondaryColor = Color(0xFFF472B6),
+                    glowColor = Color(0xFFFDF2F8),
+                    particleShape = VfxParticleShape.MECHANICAL_SPARK,
+                    customScaleMultiplier = 1.18f,
                 )
             form.contains("battlizer") ->
                 VfxVisualIdentityProfile(

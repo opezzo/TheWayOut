@@ -141,8 +141,60 @@ class PixelVfxSpriteSheet(
                         pixels[dstRow + x] = temp[srcRow + x]
                     }
                 }
+                sanitizeFrameTransparency(pixels, frameWidth, frameHeight)
             }
             pixels
+        }
+    }
+
+    /**
+     * Strips sub-threshold alpha bounding boxes (alpha <= 14) and keys out dark border-connected
+     * background mattes while preserving intentional dark pixel-art outlines adjacent to bright pixels.
+     */
+    private fun sanitizeFrameTransparency(pixels: IntArray, w: Int, h: Int) {
+        if (w <= 0 || h <= 0 || pixels.size < w * h) return
+
+        val nearBright = BooleanArray(w * h)
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            for (x in 0 until w) {
+                val idx = rowOffset + x
+                val c = pixels[idx]
+                val a = (c ushr 24) and 0xFF
+                if (a <= 14) {
+                    pixels[idx] = 0
+                    continue
+                }
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val maxCh = maxOf(r, g, b)
+                if (a >= 64 && maxCh >= 58) {
+                    nearBright[idx] = true
+                    if (y > 0) nearBright[idx - w] = true
+                    if (y + 1 < h) nearBright[idx + w] = true
+                    if (x > 0) nearBright[idx - 1] = true
+                    if (x + 1 < w) nearBright[idx + 1] = true
+                }
+            }
+        }
+
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            val isEdgeY = (y == 0 || y == h - 1)
+            for (x in 0 until w) {
+                val idx = rowOffset + x
+                val c = pixels[idx]
+                if (c == 0) continue
+                val r = (c ushr 16) and 0xFF
+                val g = (c ushr 8) and 0xFF
+                val b = c and 0xFF
+                val maxCh = maxOf(r, g, b)
+                val isEdge = isEdgeY || x == 0 || x == w - 1
+                if ((maxCh < 38 && !nearBright[idx]) || (isEdge && maxCh < 48)) {
+                    pixels[idx] = 0
+                }
+            }
         }
     }
 

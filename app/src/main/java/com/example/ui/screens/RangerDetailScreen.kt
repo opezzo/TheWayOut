@@ -60,6 +60,7 @@ import com.example.model.BattlePassCatalog
 import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
 import com.example.model.GridDungeonChallengeCatalog
+import com.example.model.InnateLoadoutWeaponCatalog
 import com.example.model.MachineAlternateWeaponDef
 import com.example.model.MasteredWeaponCatalog
 import com.example.model.MoveProgressionCatalog
@@ -288,6 +289,7 @@ fun RangerDetailScreen(
                     suitFormId = equippedSuit?.id,
                     animCategory = RangerAnimCategory.IDLE,
                     interactiveTapFlourish = true,
+                    equippedAlternateWeaponId = equippedAlternateWeaponId.ifBlank { null },
                     modifier = Modifier
                         .size(116.dp)
                         .align(Alignment.CenterEnd)
@@ -2169,7 +2171,9 @@ private fun RangerWeaponSelectionDialog(
                         val isChallenge = GridDungeonChallengeCatalog.challengeWeaponById(alt.id) != null
                         val isSpecOps = SpecialOpsWeaponCatalog.byId(alt.id) != null
                         val isMastered = MasteredWeaponCatalog.weaponById(alt.id) != null
+                        val isInnate = InnateLoadoutWeaponCatalog.weaponById(alt.id) != null
                         val categoryLabel = when {
+                            isInnate -> "Innate Loadout Weapon"
                             isChallenge -> "Challenge Mode Exclusive"
                             isSpecOps -> "Special Ops Exclusive"
                             isMastered -> "Mastered Milestone Weapon"

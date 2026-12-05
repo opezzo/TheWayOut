@@ -245,6 +245,7 @@ object OptionBRangerChibiRenderer {
             "turbo_pink",
             "mystic_blue",
             "lost_galaxy_phoenix",
+            "time_force_pink",
         )
 
     private fun hasSilverMouthplateWithLips(style: Hd2dHelmetStyle): Boolean =
@@ -670,6 +671,16 @@ object OptionBRangerChibiRenderer {
                 layer.drawLine(cx - 9, topY + 3, cx + 9, waistY - 4, 0xFF141822.toInt(), 3)
                 layer.drawLine(cx - 9, topY + 3, cx + 9, waistY - 4, OPTION_B_GOLD_MID, 1)
                 layer.fillDiamond(cx + 4, chestY - 1, 2, 2, OPTION_B_GOLD_HI)
+            }
+            Hd2dChestStyle.TIME_FORCE_ARROW -> {
+                // Time Force white upper-chest chrono chevron/arrow badge outlined in dark ink with suit core
+                val arrowXs = intArrayOf(cx - 12, cx + 12, cx + 8, cx, cx - 8)
+                val arrowYs = intArrayOf(topY + 3, topY + 3, chestY + 2, chestY + 7, chestY + 2)
+                layer.fillPolygon(arrowXs, arrowYs, OPTION_B_INK_ARGB)
+                val innerArrowXs = intArrayOf(cx - 10, cx + 10, cx + 7, cx, cx - 7)
+                val innerArrowYs = intArrayOf(topY + 4, topY + 4, chestY + 1, chestY + 6, chestY + 1)
+                layer.fillPolygon(innerArrowXs, innerArrowYs, OPTION_B_WHITE_HI)
+                layer.fillDiamond(cx, chestY - 1, 3, 2, pal.base)
             }
         }
 
@@ -1142,6 +1153,20 @@ object OptionBRangerChibiRenderer {
                 // Operation Overdrive Blue Ranger / Titanium: gold central forehead band with sculpted silver brow notch
                 layer.fillRect(ox(1f), oy(-17f), (6 * sx).roundToInt(), (11 * sy).roundToInt(), OPTION_B_GOLD_HI)
                 layer.fillDiamond(ox(4f), oy(-12f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.2f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.TIME_FORCE_PINK -> {
+                // Time Force Pink faceted silver-white chrono forehead crest over the black rounded visor
+                layer.fillPolygon(
+                    intArrayOf(ox(-5f), ox(4f), ox(12f), ox(4f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-7f)),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(-3f), ox(4f), ox(10f), ox(4f)),
+                    intArrayOf(oy(-11f), oy(-15f), oy(-11f), oy(-8f)),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.fillDiamond(ox(4f), oy(-11f), (2.0f * sx).roundToInt().coerceAtLeast(2), (2.0f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
             }
             else -> {
                 // Sculpted gold/silver forehead emblem
@@ -1654,6 +1679,19 @@ object OptionBRangerChibiRenderer {
             Hd2dHelmetStyle.OVERDRIVE_BLUE_HELMET -> {
                 layer.fillRect(ox(-3f), oy(-17f), (6 * sx).roundToInt(), (11 * sy).roundToInt(), OPTION_B_GOLD_HI)
                 layer.fillDiamond(ox(0f), oy(-12f), (2.2f * sx).roundToInt().coerceAtLeast(2), (2.2f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
+            }
+            Hd2dHelmetStyle.TIME_FORCE_PINK -> {
+                layer.fillPolygon(
+                    intArrayOf(ox(-8f), ox(0f), ox(8f), ox(0f)),
+                    intArrayOf(oy(-11f), oy(-16f), oy(-11f), oy(-7f)),
+                    OPTION_B_INK_ARGB,
+                )
+                layer.fillPolygon(
+                    intArrayOf(ox(-6f), ox(0f), ox(6f), ox(0f)),
+                    intArrayOf(oy(-11f), oy(-15f), oy(-11f), oy(-8f)),
+                    OPTION_B_WHITE_HI,
+                )
+                layer.fillDiamond(ox(0f), oy(-11f), (2.0f * sx).roundToInt().coerceAtLeast(2), (2.0f * sy).roundToInt().coerceAtLeast(2), OPTION_B_SILVER_HI)
             }
             else -> {
                 layer.fillDiamond(ox(0f), oy(-10f), (4.0f * sx).roundToInt().coerceAtLeast(2), (3.0f * sy).roundToInt().coerceAtLeast(2), pal.trimHighlight)

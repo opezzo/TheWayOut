@@ -365,11 +365,18 @@ fun FighterQuickInfoDialog(
     val level = (owned?.level ?: 1L).toInt()
     val starPrestige = remember(owned) { RangerStarAndPrestigeCatalog.evaluateBonuses(owned) }
     val power = remember(def.id, owned) { GameCatalog.computeRangerPower(def, owned) }
-    val weapon = remember(def.id) { SignatureWeaponCatalog.weaponFor(def.id) }
+    val equippedAltId = owned?.equippedAlternateWeaponId?.ifBlank { null }
+    val weapon = remember(def.id, equippedAltId, owned?.selectedMachinePassiveId) {
+        SignatureWeaponCatalog.weaponFor(def.id, equippedAltId, owned?.selectedMachinePassiveId?.ifBlank { null })
+    }
     val weaponRank = (owned?.weaponRank ?: 1L).toInt().coerceIn(1, SignatureWeaponCatalog.MAX_WEAPON_RANK)
     val weaponStats = remember(weapon.id, weaponRank) { SignatureWeaponCatalog.computeStats(weapon, weaponRank) }
-    val weaponAbility = remember(def.id) { WeaponOverhaulCatalog.weaponAbilityFor(def.id) }
-    val ultimate = remember(def.id) { WeaponOverhaulCatalog.ultimateFor(def.id) }
+    val weaponAbility = remember(def.id, equippedAltId, suitFormId) {
+        WeaponOverhaulCatalog.weaponAbilityFor(def.id, equippedAltId, suitFormId)
+    }
+    val ultimate = remember(def.id, equippedAltId, suitFormId) {
+        WeaponOverhaulCatalog.ultimateFor(def.id, equippedAltId, suitFormId)
+    }
     val suitDef = remember(suitFormId) { BattlePassCatalog.getSuitForm(suitFormId) }
     val cfg = com.example.model.ArchetypeMatchupEngine.defaultConfig
 
