@@ -63,7 +63,17 @@ service cloud.firestore {
              (!('expeditionLegacyGrades' in d) || d.expeditionLegacyGrades is map) &&
              (!('equippedMachineWeapons' in d) || d.equippedMachineWeapons is map) &&
              (!('selectedMachineWeaponPassives' in d) || d.selectedMachineWeaponPassives is map) &&
-             (!('selectedChallengeWeaponPerks' in d) || d.selectedChallengeWeaponPerks is map);
+              (!('selectedChallengeWeaponPerks' in d) || d.selectedChallengeWeaponPerks is map) &&
+              (!('gridDungeonCredits' in d) || (d.gridDungeonCredits is int && d.gridDungeonCredits >= 0)) &&
+              (!('gridDungeonChestsOpened' in d) || (d.gridDungeonChestsOpened is int && d.gridDungeonChestsOpened >= 0)) &&
+              (!('claimedRewardLedger' in d) || d.claimedRewardLedger is list) &&
+              (!('unlockedMachineWeaponIds' in d) || d.unlockedMachineWeaponIds is list) &&
+              (!('gridDungeonChallengeClears' in d) || d.gridDungeonChallengeClears is map) &&
+              (!('specOpsMissionWeaponAssignments' in d) || d.specOpsMissionWeaponAssignments is map) &&
+              (!('endlessArenaBestWave' in d) || d.endlessArenaBestWave is map) &&
+              (!('gridDungeonPermanentItems' in d) || isValidStringList(d.gridDungeonPermanentItems, 128)) &&
+              (!('gridDungeonDiscoveredSecrets' in d) || isValidStringList(d.gridDungeonDiscoveredSecrets, 128)) &&
+              (!('gridDungeonDiscoveredPuzzles' in d) || isValidStringList(d.gridDungeonDiscoveredPuzzles, 64));
     }
 
     function isValidCoreProfile(d) {
@@ -97,10 +107,11 @@ service cloud.firestore {
              isValidPlayerProfileOptionals(d);
     }
 
-    function isValidPlayerProfileUpdate() {
+    function isValidPlayerProfileUpdate(userId) {
       let d = request.resource.data;
       let prev = resource.data;
-      return d.userId == prev.userId &&
+      return d.userId == userId &&
+             d.userId == prev.get('userId', userId) &&
              d.get('createdAt', null) == prev.get('createdAt', null) &&
              d.get('isAdmin', null) == null &&
              d.updatedAt is timestamp && d.updatedAt <= request.time &&
@@ -134,7 +145,7 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    function isValidOwnedZord(data, userId, zordId) {
+    function isValidOwnedZordFields(data, userId, zordId) {
       return data.userId == userId &&
              data.zordId == zordId &&
              data.zordId is string && data.zordId.size() >= 1 && data.zordId.size() <= 64 &&
@@ -148,8 +159,12 @@ service cloud.firestore {
              (!('passiveRanks' in data) || (data.passiveRanks is map && data.passiveRanks.size() <= 12)) &&
              (!('componentLevels' in data) || (data.componentLevels is map && data.componentLevels.size() <= 8)) &&
              (!('selectedFormId' in data) || (data.selectedFormId is string && data.selectedFormId.size() <= 32)) &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnedZord(data, userId, zordId) {
+      return isValidOwnedZordFields(data, userId, zordId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
     function isValidPvpLog(data, userId) {
@@ -162,7 +177,7 @@ service cloud.firestore {
              data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
-    function isValidPvpProfile(data, profileId) {
+    function isValidPvpProfileFields(data, profileId) {
       return data.userId == profileId &&
              data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 30 &&
              data.level is int && data.level >= 1 && data.level <= 200 &&
@@ -174,8 +189,12 @@ service cloud.firestore {
              data.activeZordId is string && data.activeZordId.size() <= 64 &&
              data.activeZordPower is int && data.activeZordPower >= 0 &&
              data.arenaOpen is bool &&
-             data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPvpProfile(data, profileId) {
+      return isValidPvpProfileFields(data, profileId) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
     }
 
     function isValidClan(data) {
@@ -214,7 +233,7 @@ service cloud.firestore {
 
       allow create: if isValidId(userId) && isOwner(userId) && isValidPlayerProfileCreate(userId);
 
-      allow update: if isValidId(userId) && isOwner(userId) && isValidPlayerProfileUpdate();
+      allow update: if isValidId(userId) && isOwner(userId) && isValidPlayerProfileUpdate(userId);
 
       allow delete: if isValidId(userId) && isOwner(userId);
 
@@ -259,10 +278,10 @@ service cloud.firestore {
                          isValidOwnedZord(incoming(), userId, zordId);
 
         allow update: if isValidId(userId) && isValidId(zordId) && isOwner(userId) &&
-                         isValidOwnedZord(incoming(), userId, zordId) &&
+                         isValidOwnedZordFields(incoming(), userId, zordId) &&
                          incoming().userId == existing().userId &&
                          incoming().zordId == existing().zordId &&
-                         incoming().createdAt == existing().createdAt &&
+                         incoming().get('createdAt', null) == existing().get('createdAt', null) &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
                            'unlocked', 'shards', 'level', 'stars', 'prestigeLevel', 'reactorTier', 'chassisTier', 'passiveRanks', 'componentLevels', 'selectedFormId', 'updatedAt'
                          ]);
@@ -306,9 +325,9 @@ service cloud.firestore {
                        isValidPvpProfile(incoming(), profileId);
 
       allow update: if isValidId(profileId) && isOwner(profileId) &&
-                       isValidPvpProfile(incoming(), profileId) &&
+                       isValidPvpProfileFields(incoming(), profileId) &&
                        incoming().userId == existing().userId &&
-                       incoming().createdAt == existing().createdAt &&
+                       incoming().get('createdAt', null) == existing().get('createdAt', null) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'callsign', 'level', 'pvpRating', 'pvpWins', 'squadIds',
                          'squadPower', 'activeZordId', 'activeZordPower', 'arenaOpen', 'updatedAt'
@@ -387,7 +406,7 @@ service cloud.firestore {
 
       allow update: if isValidId(clanId) && isSignedIn() && isValidClan(incoming()) &&
                        incoming().leaderId == existing().leaderId &&
-                       incoming().createdAt == existing().createdAt && (
+                       incoming().get('createdAt', null) == existing().get('createdAt', null) && (
                          // Action 1: Join public clan
                          (
                            !(request.auth.uid in existing().memberUids) &&

@@ -172,12 +172,28 @@ fun CombatStageCanvas(
         }
     }
 
-    val combatHdPackages = remember(state.allies, state.enemies) {
+    val combatUnitVisualSignature = remember(state.allies, state.enemies) {
+        buildList(state.allies.size + state.enemies.size) {
+            state.allies.forEach { u ->
+                add("A|${u.id}|${u.isZord}|${u.zordFormId}|${u.suitFormId.orEmpty()}|${u.equippedAlternateWeaponId}")
+            }
+            state.enemies.forEach { u ->
+                add("E|${u.id}|${u.isZord}|${u.codexKey}|${u.machineRole}|${u.isGiant}")
+            }
+        }
+    }
+    val combatHdPackages = remember(combatUnitVisualSignature) {
         (state.allies + state.enemies).mapNotNull { unit ->
-            if (unit.isZord) {
-                com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
-            } else {
-                com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
+            when {
+                unit.isZord -> com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+                !unit.isAlly -> com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyPackage(
+                    enemyId = unit.id,
+                    enemyName = unit.name,
+                    codexKey = unit.codexKey,
+                    machineRole = unit.machineRole,
+                    isGiant = unit.isGiant,
+                )
+                else -> com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
                     rangerId = unit.id,
                     suitFormId = unit.suitFormId,
                     equippedAlternateWeaponId = unit.equippedAlternateWeaponId.ifBlank { null },
@@ -185,21 +201,41 @@ fun CombatStageCanvas(
             }
         }.distinctBy { it.entityId }
     }
+    val encounterEnemyHdPackages = remember(combatHdPackages) {
+        combatHdPackages.filter {
+            it.entityClass == com.example.ui.hd2d.anim.HdEntityClass.ENEMY ||
+                it.entityClass == com.example.ui.hd2d.anim.HdEntityClass.BOSS
+        }
+    }
+    DisposableEffect(encounterEnemyHdPackages) {
+        onDispose {
+            // Release per-encounter enemy sprite-sheet atlases cleanly on encounter/floor exit
+            com.example.ui.hd2d.anim.HdSpriteAtlasStore.releasePackages(encounterEnemyHdPackages)
+        }
+    }
     LaunchedEffect(context, combatHdPackages) {
         if (combatHdPackages.isEmpty()) return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             com.example.ui.hd2d.anim.HdSpriteAtlasStore.init(context)
             combatHdPackages.forEach { pkg ->
-                val combatKeys = if (pkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.ZORD) {
-                    listOf(
+                val combatKeys = when (pkg.entityClass) {
+                    com.example.ui.hd2d.anim.HdEntityClass.ZORD -> listOf(
                         com.example.ui.hd2d.anim.HdZordAnimState.BATTLE_STANCE.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.DRILL_ATTACK.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.TAIL_ATTACK.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.BASIC_ATTACK.stateKey,
                         com.example.ui.hd2d.anim.HdZordAnimState.HIT_REACTION.stateKey,
                     )
-                } else {
-                    listOf(
+                    com.example.ui.hd2d.anim.HdEntityClass.ENEMY,
+                    com.example.ui.hd2d.anim.HdEntityClass.BOSS,
+                    -> listOf(
+                        com.example.ui.hd2d.anim.HdEnemyAnimState.IDLE.stateKey,
+                        com.example.ui.hd2d.anim.HdEnemyAnimState.ALERT_READY.stateKey,
+                        com.example.ui.hd2d.anim.HdEnemyAnimState.BASIC_ATTACK.stateKey,
+                        com.example.ui.hd2d.anim.HdEnemyAnimState.TELEGRAPH_CHARGE.stateKey,
+                        com.example.ui.hd2d.anim.HdEnemyAnimState.HIT_REACTION.stateKey,
+                    )
+                    else -> listOf(
                         com.example.ui.hd2d.anim.HdRangerAnimState.BATTLE_IDLE.stateKey,
                         com.example.ui.hd2d.anim.HdRangerAnimState.BASIC_GRID_ATTACK.stateKey,
                         com.example.ui.hd2d.anim.HdRangerAnimState.WEAPON_ATTACK.stateKey,
@@ -210,6 +246,51 @@ fun CombatStageCanvas(
                 com.example.ui.hd2d.anim.HdSpriteAtlasStore.preloadSequences(pkg, combatKeys)
             }
         }
+    }
+
+    // Reusable King Mondo & Giant King Mondo Upset / Angry Ear-Sparks trigger state
+    var mondoEarSparksUnitId by remember { mutableStateOf<String?>(null) }
+    var mondoEarSparksTriggerKey by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(
+        state.bossPhaseAlert?.id,
+        state.activeVfx?.id,
+        state.recentEventCues,
+        state.enemies.map { Triple(it.id, it.isStaggered, it.isExposed) },
+    ) {
+        val mondoUnit = state.enemies.firstOrNull {
+            it.isAlive && (it.id.contains("mondo", ignoreCase = true) || it.name.contains("mondo", ignoreCase = true))
+        } ?: return@LaunchedEffect
+
+        val activeVfx = state.activeVfx
+        val isMondoStruckOrEscalating =
+            (state.bossPhaseAlert != null) ||
+                mondoUnit.isStaggered ||
+                mondoUnit.isExposed ||
+                (Phase4CombatEventCue.ENEMY_INTERRUPT_SHATTER in state.recentEventCues) ||
+                (activeVfx != null && activeVfx.attackerId == mondoUnit.id &&
+                    (activeVfx.kind == VfxKind.BOSS_PHASE_SHIFT ||
+                        activeVfx.abilityName?.contains("fury", ignoreCase = true) == true ||
+                        activeVfx.abilityName?.contains("taunt", ignoreCase = true) == true ||
+                        activeVfx.abilityName?.contains("decree", ignoreCase = true) == true ||
+                        activeVfx.abilityName?.contains("ear", ignoreCase = true) == true)) ||
+                (activeVfx != null && mondoUnit.id in activeVfx.targetIds && activeVfx.isCrit)
+
+        if (isMondoStruckOrEscalating) {
+            mondoEarSparksUnitId = mondoUnit.id
+            mondoEarSparksTriggerKey++
+            vfxManager.dispatch(
+                CombatVfxEventBridge.createKingMondoEarSparksEvent(
+                    mondoUnitId = mondoUnit.id,
+                    isGiant = mondoUnit.isGiant,
+                ),
+            )
+            vfxDispatchPulse++
+        }
+    }
+    LaunchedEffect(mondoEarSparksTriggerKey) {
+        if (mondoEarSparksTriggerKey == 0L) return@LaunchedEffect
+        kotlinx.coroutines.delay(950L)
+        mondoEarSparksUnitId = null
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "stageAnimations")
@@ -484,6 +565,13 @@ fun CombatStageCanvas(
         val enemyHdPackages = remember(state.enemies) {
             state.enemies.map { unit ->
                 com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
+                    ?: com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyPackage(
+                        enemyId = unit.id,
+                        enemyName = unit.name,
+                        codexKey = unit.codexKey,
+                        machineRole = unit.machineRole,
+                        isGiant = unit.isGiant,
+                    )
             }
         }
         val allyAuraScales = remember(state.allies, baseSpriteScale, colossalSpriteScale) {
@@ -1213,7 +1301,12 @@ fun CombatStageCanvas(
                     }
 
                     val enemyHdPkg = enemyHdPackages.getOrNull(idx)
-                    val enemyHasHdZord = enemyHdPkg != null
+                    val enemyHasHdZord = enemyHdPkg != null &&
+                        (enemyHdPkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.ZORD ||
+                            enemyHdPkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.MEGAZORD)
+                    val enemyHasHdEnemy = enemyHdPkg != null &&
+                        (enemyHdPkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.ENEMY ||
+                            enemyHdPkg.entityClass == com.example.ui.hd2d.anim.HdEntityClass.BOSS)
                     val enemyHdZordState = if (enemyHasHdZord) {
                         com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveZordState(
                             isHit = isHit,
@@ -1227,8 +1320,39 @@ fun CombatStageCanvas(
                     } else {
                         null
                     }
+                    val enemyHdEnemyState = if (enemyHasHdEnemy) {
+                        val isMondoAngryNow = mondoEarSparksUnitId == unit.id
+                        val hasBombForUnit = state.activeBombs.any { it.isActive && it.ownerEnemyId == unit.id }
+                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyState(
+                            isAlive = unit.isAlive,
+                            isHit = isHit,
+                            isAttacking = isAttacking,
+                            isGiant = unit.isGiant,
+                            isBoss = unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS ||
+                                enemyHdPkg?.entityClass == com.example.ui.hd2d.anim.HdEntityClass.BOSS,
+                            isExposed = unit.isExposed,
+                            isStaggered = unit.isStaggered,
+                            isGuarding = unit.isGuarding || unit.isBracing || unit.barrierShieldHp > 0 || isSelfUtility,
+                            isAngryEarSparks = isMondoAngryNow,
+                            isPhaseTransition = isAttacking && vfx?.kind == VfxKind.BOSS_PHASE_SHIFT,
+                            hasActiveBombFuse = hasBombForUnit,
+                            hasShieldTether = !unit.shieldTetherTargetId.isNullOrBlank(),
+                            activeIntentType = unit.activeIntent?.type,
+                            enemyAnimCue = unit.enemyAnimCue,
+                            vfxKind = if (isAttacking) vfx?.kind else null,
+                            abilityName = if (isAttacking) (vfx?.abilityName ?: vfx?.bannerTitle) else null,
+                            inCombat = true,
+                        )
+                    } else {
+                        null
+                    }
+                    val activeEnemySeq = when {
+                        enemyHdPkg != null && enemyHdZordState != null -> enemyHdPkg.sequenceFor(enemyHdZordState)
+                        enemyHdPkg != null && enemyHdEnemyState != null -> enemyHdPkg.sequenceFor(enemyHdEnemyState)
+                        else -> null
+                    }
                     val enemyPacedLoopPhase = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveLoopPhaseForSequence(
-                        sequence = if (enemyHdPkg != null && enemyHdZordState != null) enemyHdPkg.sequenceFor(enemyHdZordState) else null,
+                        sequence = activeEnemySeq,
                         elapsedMs = hdStageClockMs,
                         staggerFraction = idx * 0.23f,
                         fallbackLoopPhase = hdIdlePhase + idx * 0.23f,
@@ -1239,7 +1363,7 @@ fun CombatStageCanvas(
                         vfxProgress = p,
                         hdLoopPhase = enemyPacedLoopPhase,
                         proceduralLoopPhase = (idlePulse + idx * 0.27f + 0.45f) % 1f,
-                        hasHdPackage = enemyHasHdZord,
+                        hasHdPackage = enemyHasHdZord || enemyHasHdEnemy,
                     )
 
                     if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
@@ -1255,6 +1379,7 @@ fun CombatStageCanvas(
                             idleWave = enemyAnimPhase,
                             scaleMultiplier = unitScale,
                             hdZordAnimState = enemyHdZordState,
+                            hdEnemyAnimState = enemyHdEnemyState,
                             alpha = 0.22f,
                         )
                         drawArticulatedCombatUnit(
@@ -1266,6 +1391,7 @@ fun CombatStageCanvas(
                             idleWave = enemyAnimPhase,
                             scaleMultiplier = unitScale,
                             hdZordAnimState = enemyHdZordState,
+                            hdEnemyAnimState = enemyHdEnemyState,
                             alpha = 0.42f,
                         )
                     }
@@ -1279,6 +1405,7 @@ fun CombatStageCanvas(
                         idleWave = enemyAnimPhase,
                         scaleMultiplier = unitScale,
                         hdZordAnimState = enemyHdZordState,
+                        hdEnemyAnimState = enemyHdEnemyState,
                     )
                 }
             }

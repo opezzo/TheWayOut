@@ -281,6 +281,123 @@ fun DrawScope.drawHdSpriteVfxCue(
             }
             drawOutlinedPixelStar(anchor, px * 1.7f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
         }
+
+        // --- MACHINE MOON BASE WAVE 2-3 ENEMY & BOSS REUSABLE PIXEL VFX CUES ---
+        HdVfxCueType.MONDO_EAR_SPARKS -> {
+            // Twin temple/ear electrical sparks shooting furiously outward from BOTH ears below King Mondo's crown
+            val earSpanX = drawWidthPx * 0.135f
+            val sparkCyan = Color(0xFF7DD3FC)
+            val sparkAmber = Color(0xFFFDE047)
+            for (dir in listOf(-1f, 1f)) {
+                val earPos = Offset(anchor.x + dir * earSpanX, anchor.y)
+                drawControlledCueBloom(earPos, px * 5.2f, sparkCyan, 0.34f * intensity)
+                drawOutlinedPixelStar(earPos, px * 1.1f, Color.White.copy(alpha = intensity), sparkCyan.copy(alpha = intensity))
+                for (ray in 0 until 4) {
+                    val deg = (-28.0 + ray * 18.0) * PI / 180.0
+                    val len = px * (5.2f + ((ray + (phase * 7f).toInt()) % 3) * 2.4f)
+                    val mid = Offset(
+                        earPos.x + dir * cos(deg).toFloat() * len * 0.55f,
+                        earPos.y + sin(deg).toFloat() * len * 0.55f + (if (ray % 2 == 0) -px else px),
+                    )
+                    val tip = Offset(
+                        earPos.x + dir * cos(deg).toFloat() * len,
+                        earPos.y + sin(deg).toFloat() * len,
+                    )
+                    drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.78f * intensity), earPos, mid, strokeWidth = px * 1.45f, cap = StrokeCap.Square)
+                    drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.78f * intensity), mid, tip, strokeWidth = px * 1.25f, cap = StrokeCap.Square)
+                    val col = if (ray % 2 == 0) Color.White else sparkCyan
+                    drawLine(col.copy(alpha = intensity), earPos, mid, strokeWidth = px * 0.78f, cap = StrokeCap.Square)
+                    drawLine(col.copy(alpha = intensity * 0.92f), mid, tip, strokeWidth = px * 0.65f, cap = StrokeCap.Square)
+                    drawOutlinedPixelMote(
+                        tip.x + dir * px * (1.5f + phase * 3.2f),
+                        tip.y + px * 0.8f * (ray - 1.5f),
+                        px * 0.85f,
+                        (if (ray == 0) sparkAmber else Color.White).copy(alpha = intensity * 0.9f),
+                    )
+                }
+            }
+        }
+
+        HdVfxCueType.ENEMY_TELEGRAPH_LOCK -> {
+            drawControlledCueBloom(anchor, px * 7.2f, RangerCrimson, 0.34f * intensity)
+            drawPixelSteppedRing(anchor, px * 5.2f, px * 5.2f, 8, px * 0.85f, RangerCrimson.copy(alpha = 0.92f * intensity))
+            drawOutlinedPixelStar(anchor, px * 1.35f, Color.White.copy(alpha = intensity), MorphinGold.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.ENEMY_BOMB_FUSE_TICK -> {
+            drawControlledCueBloom(anchor, px * 6.8f, MorphinGold, 0.42f * intensity)
+            drawOutlinedPixelStar(anchor, px * 1.45f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
+            for (i in 0 until 4) {
+                val a = (i * 90.0 + phase * 240.0) * PI / 180.0
+                drawOutlinedPixelMote(
+                    anchor.x + cos(a).toFloat() * px * 4.2f,
+                    anchor.y + sin(a).toFloat() * px * 4.2f,
+                    px * 0.9f,
+                    (if (i % 2 == 0) MorphinGold else RangerCrimson).copy(alpha = intensity),
+                )
+            }
+        }
+
+        HdVfxCueType.ENEMY_SHIELD_TETHER -> {
+            drawControlledCueBloom(anchor, px * 8.0f, CyberCyan, 0.36f * intensity)
+            drawPixelSteppedRing(anchor, px * 6.0f, px * 7.2f, 6, px * 0.9f, CyberCyan.copy(alpha = 0.92f * intensity))
+            drawPixelSteppedRing(anchor, px * 4.4f, px * 5.2f, 6, px * 0.7f, MorphinGold.copy(alpha = 0.85f * intensity))
+        }
+
+        HdVfxCueType.ENEMY_INTERRUPT_SHATTER -> {
+            drawControlledCueBloom(anchor, px * 8.2f, MorphinGold, 0.42f * intensity)
+            for (i in 0 until 6) {
+                val a = (i * 60.0 + phase * 90.0) * PI / 180.0
+                val dist = px * (3.5f + phase * 6.5f)
+                drawOutlinedPixelMote(
+                    anchor.x + cos(a).toFloat() * dist,
+                    anchor.y + sin(a).toFloat() * dist,
+                    px * 1.05f,
+                    (if (i % 2 == 0) Color.White else MorphinGold).copy(alpha = intensity),
+                )
+            }
+            drawOutlinedPixelStar(anchor, px * 1.6f, Color.White.copy(alpha = intensity), CyberCyan.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.BOSS_PHASE_SURGE -> {
+            drawControlledCueBloom(anchor, px * 10.5f, RangerCrimson, 0.42f * intensity)
+            drawPixelSteppedRing(anchor, px * 7.5f, px * 7.5f, 10, px * 0.95f, MorphinGold.copy(alpha = 0.9f * intensity))
+            drawOutlinedPixelStar(anchor, px * 1.8f, Color.White.copy(alpha = intensity), RangerCrimson.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.BOSS_MONOCLE_ORBITAL_BEAM -> {
+            drawControlledCueBloom(anchor, px * 8.5f, Color(0xFFEC4899), 0.44f * intensity)
+            val top = Offset(anchor.x, anchor.y - px * 16f)
+            drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.75f * intensity), top, anchor, strokeWidth = px * 2.8f, cap = StrokeCap.Square)
+            drawLine(Color(0xFFEC4899).copy(alpha = 0.92f * intensity), top, anchor, strokeWidth = px * 1.6f, cap = StrokeCap.Square)
+            drawLine(Color.White.copy(alpha = intensity), top, anchor, strokeWidth = px * 0.7f, cap = StrokeCap.Square)
+            drawOutlinedPixelStar(anchor, px * 1.6f, Color.White.copy(alpha = intensity), Color(0xFFEC4899).copy(alpha = intensity))
+        }
+
+        HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
+        HdVfxCueType.ENV_CAPACITOR_ARC,
+        -> {
+            drawControlledCueBloom(anchor, px * 9.5f, CyberCyan, 0.42f * intensity)
+            for (i in -1..1) {
+                val st = Offset(anchor.x + i * px * 2.5f, anchor.y - px * 8.5f)
+                val mid = Offset(anchor.x + (i * 1.5f + if (i == 0) 1.5f else -1f) * px, anchor.y - px * 2.5f)
+                val en = Offset(anchor.x - px * 4.5f + i * px * 2f, anchor.y + px * 4.5f)
+                drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.75f * intensity), st, mid, strokeWidth = px * 1.7f, cap = StrokeCap.Square)
+                drawLine(VfxPaletteTokens.InkOutline.copy(alpha = 0.75f * intensity), mid, en, strokeWidth = px * 1.5f, cap = StrokeCap.Square)
+                drawLine(CyberCyan.copy(alpha = intensity), st, mid, strokeWidth = px * 0.95f, cap = StrokeCap.Square)
+                drawLine(Color.White.copy(alpha = intensity), mid, en, strokeWidth = px * 0.8f, cap = StrokeCap.Square)
+            }
+            drawOutlinedPixelStar(anchor, px * 1.65f, Color.White.copy(alpha = intensity), MorphinGold.copy(alpha = intensity))
+        }
+
+        HdVfxCueType.ENV_STEAM_VENT -> {
+            drawControlledCueBloom(anchor, px * 7.5f, Color(0xFFCBD5E1), 0.34f * intensity)
+            for (i in 0 until 5) {
+                val lift = px * (2.5f + ((phase + i * 0.2f) % 1f) * 7.5f)
+                val drift = (i - 2) * px * 2.2f
+                drawOutlinedPixelMote(anchor.x + drift, anchor.y - lift, px * 1.15f, Color(0xFFE2E8F0).copy(alpha = intensity * 0.85f))
+            }
+        }
         }
     }
     if (flipHorizontal) {

@@ -1941,7 +1941,8 @@ private fun MasterChallengesRoomSection(
 
         items(filteredChallenges, key = { it.id }) { ch ->
             val isDone = TerraVentureCatalog.isChallengeCompleted(ch, completedIds)
-            val progress = ch.evaluateProgress(profile).coerceAtMost(ch.targetCount)
+            val progress = TerraVentureCatalog.evaluateChallengeProgress(ch, profile)
+            val isEligible = TerraVentureCatalog.isChallengeEligibleToClaim(ch, profile)
             val progressFraction = if (ch.targetCount > 0) {
                 progress.toFloat() / ch.targetCount.toFloat()
             } else {
@@ -1956,8 +1957,12 @@ private fun MasterChallengesRoomSection(
             Surface(
                 color = if (isDone) ArcadeNeonEmerald.copy(alpha = 0.12f) else SteelSurface,
                 border = BorderStroke(
-                    width = if (isDone) 1.4.dp else 1.dp,
-                    color = if (isDone) ArcadeNeonEmerald else BorderSteel,
+                    width = if (isDone || isEligible) 1.4.dp else 1.dp,
+                    color = when {
+                        isDone -> ArcadeNeonEmerald
+                        isEligible -> ArcadeNeonGold
+                        else -> BorderSteel
+                    },
                 ),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
@@ -2038,7 +2043,7 @@ private fun MasterChallengesRoomSection(
                         } else {
                             Button(
                                 onClick = { onCompleteChallenge(ch.id) },
-                                enabled = isCommitted,
+                                enabled = isEligible,
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ArcadeNeonGold,
                                     contentColor = ObsidianVoid,
@@ -2052,7 +2057,11 @@ private fun MasterChallengesRoomSection(
                                     .testTag("btn_complete_ch_${ch.id}"),
                             ) {
                                 Text(
-                                    text = if (isCommitted) "COMPLETE" else "LOCKED",
+                                    text = when {
+                                        !isCommitted -> "LOCKED"
+                                        !isEligible -> "IN PROGRESS"
+                                        else -> "CLAIM"
+                                    },
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
                                 )

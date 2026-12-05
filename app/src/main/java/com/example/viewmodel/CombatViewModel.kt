@@ -17,6 +17,9 @@ import com.example.combat.VfxKind
 import com.example.combat.VictoryDifficultyTier
 import com.example.combat.VictoryFormationPattern
 import com.example.combat.VictoryPresentationSpec
+import com.example.combat.EnemyAnimStateCue
+import com.example.combat.MachineMoonBasePhase4Engine
+import com.example.combat.RoomEncounterObjectiveType
 import com.example.model.Ability
 import com.example.model.AbilityEffectType
 import com.example.model.ArchetypeCatalog
@@ -196,6 +199,8 @@ class CombatViewModel : ViewModel() {
     private var notificationCounter = 1L
     private var pendingEnemyZordMove: EnemyZordMoveDef? = null
     private var lastEnemyZordMoveId: String? = null
+    private var battleSprocketBombRedirected = false
+    private var battleArcherinaPrismBroken = false
 
     private fun resetBattleTelemetry(
         existingCodex: Map<String, String> = emptyMap(),
@@ -223,6 +228,8 @@ class CombatViewModel : ViewModel() {
         dismissedWeaknessNotificationIds = mutableSetOf()
         pendingEnemyZordMove = null
         lastEnemyZordMoveId = null
+        battleSprocketBombRedirected = false
+        battleArcherinaPrismBroken = false
         currentBattleInstanceId = "battle_${System.currentTimeMillis()}_${++battleInstanceCounter}"
     }
 
@@ -520,7 +527,8 @@ class CombatViewModel : ViewModel() {
         // Strictly additive defense modifier sum (never multiplicative stacking).
         val armorShred = armorBreakStatus?.let { (0.35f * it.effectiveness).coerceIn(0.15f, 0.48f) } ?: 0f
         val guardDelta = if (target.isGuarding) 0.28f else 0f
-        val additiveDefenseDelta = (if (hasDefUp) 0.22f else 0f) + guardDelta - armorShred - attacker.armorPiercePct
+        val effectiveArmorPierce = attacker.armorPiercePct + (if (target.isMarked) MachineMoonBasePhase4Engine.MARKED_ARMOR_PIERCE_BONUS_PCT else 0f)
+        val additiveDefenseDelta = (if (hasDefUp) 0.22f else 0f) + guardDelta - armorShred - effectiveArmorPierce
 
         val matchupDelta = if (useArchetypeMatchup) {
             evaluateUnitMatchup(attacker, target).additiveDamageDelta
@@ -532,7 +540,10 @@ class CombatViewModel : ViewModel() {
             val baseCrit = DamageFormulaEngine.configFor(damageCategory).critBonusPct
             ((critMultiplier - 1f).coerceAtLeast(0.25f) - baseCrit).coerceAtLeast(0f)
         } else 0f
-        val totalAdditiveDamageDelta = attacker.bonusDamagePct + matchupDelta + shieldDelta + additiveExtraDamageDelta + extraCritDelta
+        val exposedDelta = if (target.isExposed) MachineMoonBasePhase4Engine.EXPOSED_INCOMING_DAMAGE_BONUS_PCT else 0f
+        val markedBonus = if (target.isMarked) 0.15f else 0f
+        val incomingReduction = target.incomingDamageReductionPct.coerceIn(0f, 0.45f)
+        val totalAdditiveDamageDelta = attacker.bonusDamagePct + matchupDelta + shieldDelta + additiveExtraDamageDelta + extraCritDelta + exposedDelta + markedBonus - incomingReduction
 
         return DamageFormulaEngine.calculateDamage(
             category = damageCategory,
@@ -544,6 +555,20 @@ class CombatViewModel : ViewModel() {
             additiveDamageDeltaPct = totalAdditiveDamageDelta,
             isCrit = isCrit,
         ).coerceAtLeast(minimumDamage)
+    }
+
+    private fun effectiveRangerHealMultiplier(ally: CombatUnit, state: BattleState?): Float {
+        val corruptionMod = if (ally.statuses.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
+        val challengeHealReduction = if (state?.isGridDungeonChallengeMode == true && !ally.isZord) {
+            state.challengeModifierIds
+                .mapNotNull { com.example.model.GridDungeonChallengeCatalog.modifierById(it) }
+                .sumOf { it.playerHealingReductionPct.toDouble() }
+                .toFloat()
+                .coerceIn(0f, 0.85f)
+        } else {
+            0f
+        }
+        return (corruptionMod * (1f - challengeHealReduction)).coerceIn(0.15f, 1.0f)
     }
 
     private fun rollAttackHit(attacker: CombatUnit, target: CombatUnit, matchup: MatchupResolution): Boolean {
@@ -1641,6 +1666,8 @@ class CombatViewModel : ViewModel() {
         envObjects: List<DungeonRoomEnvObjectDef> = emptyList(),
         isChallengeMode: Boolean = false,
         selectedChallengeModifierIds: List<String> = emptyList(),
+        activePuzzleEffects: Set<String> = emptySet(),
+        bossTriggerAdvantageActive: Boolean = false,
     ) {
         val cleanChallengeMods = if (isChallengeMode) {
             selectedChallengeModifierIds
@@ -1650,34 +1677,53 @@ class CombatViewModel : ViewModel() {
         } else {
             emptyList()
         }
+        val resolvedPuzzleEffects = activePuzzleEffects.ifEmpty {
+            com.example.model.GridDungeonProgressionEngine.activePuzzleEffects(profile)
+        }
+        val floorRoom = MachineMoonBaseFloorCatalog.getFloor(floorNumber).rooms.values.find { it.id == roomId }
+        val isBossEncounter = bossId != null ||
+            mission.giantBoss != null ||
+            mission.enemies.any { it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS }
         val effectiveMission = if (isChallengeMode) {
             com.example.model.GridDungeonChallengeCatalog.buildChallengeMission(
                 baseMission = mission,
+                dungeonId = dungeonId,
                 floorNumber = floorNumber,
+                roomOrder = floorRoom?.let { (it.coordinate.col + it.coordinate.row).coerceAtLeast(0) } ?: 0,
+                isBoss = isBossEncounter,
                 selectedModifierIds = cleanChallengeMods,
             )
         } else {
             mission
         }
-        val floorRoom = MachineMoonBaseFloorCatalog.getFloor(floorNumber).rooms.values.find { it.id == roomId }
         val resolvedCoordLabel = roomCoordLabel.ifBlank { floorRoom?.coordLabel.orEmpty() }
         val resolvedBackdropResId = backdropResId ?: floorRoom?.backdropResId ?: com.example.R.drawable.img_dungeon_moon_foundry
         val resolvedBackdropTintHex = backdropTintHex ?: floorRoom?.backdropTintHex ?: 0L
         val resolvedEnvDefs = envObjects.ifEmpty { floorRoom?.environmentalObjects.orEmpty() }
+        val m4c2HazardWeakened = roomId == "M4_C2" &&
+            com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F4_M4C2_HAZARD_WEAKENED in resolvedPuzzleEffects
         val battleEnvObjects = resolvedEnvDefs.map { def ->
+            val adjustedMaxHp = if (m4c2HazardWeakened &&
+                (def.kind == DungeonEnvObjectKind.CEILING_TURRET || def.kind == DungeonEnvObjectKind.HAZARD_VENT)
+            ) {
+                (def.maxHp * 0.60f).roundToInt().coerceAtLeast(1)
+            } else {
+                def.maxHp
+            }
             DungeonBattleEnvObject(
                 id = def.id,
                 name = def.name,
                 kind = def.kind,
                 description = def.description,
-                hp = def.maxHp,
-                maxHp = def.maxHp,
+                hp = adjustedMaxHp,
+                maxHp = adjustedMaxHp,
                 slotPosition = def.slotPosition,
                 blockedSwitchId = def.blockedSwitchId,
                 unlockedByPanelId = def.unlockedByPanelId,
-                isUnlocked = def.unlockedByPanelId == null,
+                isUnlocked = def.unlockedByPanelId == null || bossTriggerAdvantageActive,
                 isActivated = false,
                 effectSummary = def.effectSummary,
+                actionId = def.actionId,
             )
         }
         activeOwnedRangers = ownedRangers
@@ -1696,6 +1742,8 @@ class CombatViewModel : ViewModel() {
             envObjects = resolvedEnvDefs,
             isChallengeMode = isChallengeMode,
             selectedChallengeModifierIds = cleanChallengeMods,
+            activePuzzleEffects = resolvedPuzzleEffects,
+            bossTriggerAdvantageActive = bossTriggerAdvantageActive,
         )
         val cleanSquadIds = profile.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
             .ifEmpty { listOf("mmpr_red") }
@@ -1735,7 +1783,16 @@ class CombatViewModel : ViewModel() {
         }
         val startEpDrain = activeChallengeModDefs.sumOf { it.allyStartEpReduction }
         val accDrain = activeChallengeModDefs.sumOf { it.allyAccuracyPenaltyPct }
-        val allies = cleanSquadIds.map { id ->
+
+        val m1c2SteamVented = com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F1_M1C2_NO_INITIAL_HEAT in resolvedPuzzleEffects ||
+            com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F1_STEAM_VENTED in resolvedPuzzleEffects
+        val initialM1c2HeatStacks = if (roomId == "M1_C2" && !m1c2SteamVented) 1 else 0
+        val f2ShieldWeakenActive = floorNumber == 2 &&
+            com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F2_AUX_RELAY_SHIELD_WEAKEN in resolvedPuzzleEffects
+        val f3AmbushDisabled = com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F3_AMBUSH_DISABLED in resolvedPuzzleEffects
+        val f3MarkedAmbushActive = floorNumber == 3 && !f3AmbushDisabled && roomId != "M3_A1" && roomId != "M3_B2"
+
+        val allies = cleanSquadIds.mapIndexed { idx, id ->
             val existingOwned = ownedRangers.find { it.rangerId == id }
             val built = buildRangerUnit(
                 rangerId = id,
@@ -1746,7 +1803,7 @@ class CombatViewModel : ViewModel() {
                 suitFormId = activeEquippedSuits[id],
                 profile = profile,
             )
-            if (isChallengeMode && (startEpDrain > 0 || accDrain > 0)) {
+            var adjusted = if (isChallengeMode && (startEpDrain > 0 || accDrain > 0)) {
                 built.copy(
                     ep = (built.ep - startEpDrain).coerceAtLeast(0),
                     accuracy = (built.accuracy - accDrain).coerceAtLeast(50),
@@ -1754,14 +1811,39 @@ class CombatViewModel : ViewModel() {
             } else {
                 built
             }
+            if (initialM1c2HeatStacks > 0) {
+                adjusted = adjusted.copy(
+                    statuses = StatusEffectEngine.applyStatus(adjusted.statuses, StatusEffectType.BURN, 2),
+                )
+            }
+            if (f3MarkedAmbushActive && idx == 0) {
+                adjusted = adjusted.copy(
+                    statuses = StatusEffectEngine.applyStatus(adjusted.statuses, StatusEffectType.ARMOR_BREAK, 2),
+                )
+            }
+            if (isBossEncounter && bossTriggerAdvantageActive) {
+                val bonusBarrier = (adjusted.maxHp * 0.12f).roundToInt()
+                adjusted = adjusted.copy(
+                    ep = (adjusted.ep + 15).coerceAtMost(adjusted.maxEp),
+                    barrierShieldHp = (adjusted.barrierShieldHp + bonusBarrier).coerceAtMost((adjusted.maxHp * 0.45f).roundToInt()),
+                )
+            }
+            adjusted
         }
+        val markedAllyId = if (f3MarkedAmbushActive) allies.firstOrNull()?.id else null
+
         val cappedEnemies = effectiveMission.enemies.take(TacticalGridEngine.TOTAL_SLOTS)
         val enemySlots = TacticalGridEngine.assignEnemySlots(cappedEnemies.size)
+        val enemySpecialAtkMod = if (isChallengeMode) {
+            activeChallengeModDefs.sumOf { it.enemySpecialAtkBonusPct.toDouble() }.toFloat()
+        } else {
+            0f
+        }
         val enemies = cappedEnemies.mapIndexed { idx, e ->
             val codexKey = CombatCodexCatalog.normalizeCodexKey(e.id, e.name)
             recordEnemyCodexEvent(codexKey, encounterInc = 1)
             val visualTier = EnemyVisualTier.fromOpponentTier(e.tier, e.id)
-            buildEnemyUnit(
+            val builtEnemy = buildEnemyUnit(
                 enemy = e,
                 gridSlot = enemySlots.getOrElse(idx) { idx },
                 isGiant = e.isGiant,
@@ -1769,7 +1851,40 @@ class CombatViewModel : ViewModel() {
                 accentColor = e.color,
                 visualTier = visualTier,
             )
+            var adjustedEnemy = if (enemySpecialAtkMod > 0f) {
+                builtEnemy.copy(
+                    specialAtk = (builtEnemy.specialAtk * (1f + enemySpecialAtkMod)).roundToInt().coerceAtLeast(builtEnemy.specialAtk),
+                )
+            } else {
+                builtEnemy
+            }
+            if (f2ShieldWeakenActive) {
+                adjustedEnemy = adjustedEnemy.copy(
+                    def = (adjustedEnemy.def * 0.70f).roundToInt().coerceAtLeast(1),
+                    rangedDef = (adjustedEnemy.rangedDef * 0.70f).roundToInt().coerceAtLeast(1),
+                    specialDef = (adjustedEnemy.specialDef * 0.70f).roundToInt().coerceAtLeast(1),
+                    barrierShieldHp = (adjustedEnemy.barrierShieldHp * 0.70f).roundToInt(),
+                )
+            }
+            if (isBossEncounter && bossTriggerAdvantageActive) {
+                adjustedEnemy = adjustedEnemy.copy(
+                    staggerMeter = (adjustedEnemy.maxStagger * 0.15f).roundToInt(),
+                    statuses = StatusEffectEngine.applyStatus(adjustedEnemy.statuses, StatusEffectType.ARMOR_BREAK, 1),
+                )
+            }
+            adjustedEnemy
         }
+        val phase4Init = MachineMoonBasePhase4Engine.initializeEncounterFormation(
+            roomId = roomId,
+            floorNumber = floorNumber,
+            rawEnemies = enemies,
+            rawAllies = allies,
+        )
+        val resolvedEnemies = phase4Init.enemies
+        val resolvedAllies = phase4Init.allies
+        val resolvedBombs = phase4Init.activeBombs
+        val resolvedObjective = MachineMoonBasePhase4Engine.initialObjectiveForRoom(roomId)
+
         val coordTag = if (resolvedCoordLabel.isNotBlank()) "[$resolvedCoordLabel] " else ""
         val envHint = if (battleEnvObjects.isNotEmpty()) " • ${battleEnvObjects.size} room mech(s) active" else ""
         val challengeHint = if (isChallengeMode) {
@@ -1777,14 +1892,39 @@ class CombatViewModel : ViewModel() {
         } else {
             ""
         }
+        val puzzleCombatLogs = buildList {
+            if (roomId == "M1_C2") {
+                if (m1c2SteamVented) {
+                    add("FOUNDRY STEAM VENTED: Pressure valves equalized — zero initial heat stacks in [C2]!")
+                } else {
+                    add("SUPERHEATED CHAMBER [C2]: Steam valves unvented — 1 Heat Stack applied (+1 stack/turn)!")
+                }
+            }
+            if (f2ShieldWeakenActive) {
+                add("AUXILIARY RELAY OVERLOAD: Sector 2 enemy shields & defenses reduced by 30%!")
+            }
+            if (floorNumber == 3 && roomId != "M3_A1" && roomId != "M3_B2") {
+                if (f3AmbushDisabled) {
+                    add("IFF SPOOFING ACTIVE: Defense Grid targeting jammed — Marked ambush fire disabled!")
+                } else if (markedAllyId != null) {
+                    add("DEFENSE GRID LOCK-ON: ${resolvedAllies.first().name} is Marked for turret ambush fire!")
+                }
+            }
+            if (m4c2HazardWeakened) {
+                add("CAPACITOR OVERLOAD ACTIVE: Arena [C2] shock coil hazard weakened by 50%!")
+            }
+            if (isBossEncounter && bossTriggerAdvantageActive) {
+                add("SECTOR TOOL OVERRIDE ADVANTAGE: Squad +15 EP & Barrier • Boss Armor Breached!")
+            }
+        }
         _battleState.value = BattleState(
             mode = BattleMode.GRID_DUNGEON,
             title = effectiveMission.title,
             inZordPhase = false,
-            allies = allies,
-            enemies = enemies,
+            allies = resolvedAllies,
+            enemies = resolvedEnemies,
             activeCombo = synergy.primaryCombo ?: GameCatalog.fallbackCombo,
-            availableCombos = resolveUsableRangerCombos(allies.map { it.id }),
+            availableCombos = resolveUsableRangerCombos(resolvedAllies.map { it.id }),
             zordPassive = null,
             activeZordId = safeZordId,
             enemyZordId = effectiveMission.giantBoss?.id ?: "",
@@ -1795,15 +1935,26 @@ class CombatViewModel : ViewModel() {
             equippedRangerVfx = profile.equippedRangerVfx,
             equippedZordAuras = profile.equippedZordAuras,
             activeArenaHazard = null,
-            combatLog = listOf("${coordTag}INFILTRATION ENGAGED: ${effectiveMission.title}$challengeHint$envHint"),
+            combatLog = phase4Init.logs + puzzleCombatLogs + listOf("${coordTag}INFILTRATION ENGAGED: ${effectiveMission.title}$challengeHint$envHint"),
             customBackdropResId = resolvedBackdropResId,
             customBackdropTintHex = resolvedBackdropTintHex,
             dungeonEnvObjects = battleEnvObjects,
             selectedEnvObjectId = null,
             dungeonFloorNumber = floorNumber,
             dungeonRoomCoord = resolvedCoordLabel,
+            dungeonRoomId = roomId,
+            activePuzzleEffects = resolvedPuzzleEffects,
+            m1c2HeatStacks = initialM1c2HeatStacks,
+            m4c2HazardWeakened = m4c2HazardWeakened,
+            f3MarkedAmbushActive = f3MarkedAmbushActive,
+            f3MarkedAllyId = markedAllyId,
+            f2AuxRelayShieldWeaken = f2ShieldWeakenActive,
+            bossTriggerAdvantageActive = bossTriggerAdvantageActive,
             isGridDungeonChallengeMode = isChallengeMode,
             challengeModifierIds = cleanChallengeMods,
+            activeBombs = resolvedBombs,
+            roomObjective = resolvedObjective,
+            recentEventCues = phase4Init.eventCues,
             combatSpeedMultiplier = persistedCombatSpeedMultiplier,
         )
         initializeLivingEnvironmentForCurrentBattle()
@@ -2120,8 +2271,7 @@ class CombatViewModel : ViewModel() {
                         if (bonus.isTeamAligned && bonus.triggeredAffixes.isNotEmpty()) {
                             alignedTriggerCount += 1
                         }
-                        val hasCorruption = ally.statuses.any { it.type == StatusEffectType.CORRUPTION }
-                        val healMod = if (hasCorruption) 0.55f else 1.0f
+                        val healMod = effectiveRangerHealMultiplier(ally, state)
                         val healPct = (move.healTeamPercent * bonus.totalPotencyMultiplier) + bonus.extraHealPct
                         val healAmt = (ally.maxHp * healPct * healMod).roundToInt().coerceAtLeast(0)
                         totalHealed += healAmt
@@ -2399,8 +2549,12 @@ class CombatViewModel : ViewModel() {
             }
 
             val totalDmg = dmgMap.values.sum()
+            val casterHealMod = effectiveRangerHealMultiplier(attacker, state)
             val lifestealHeal = if (attacker.lifestealPct > 0f && totalDmg > 0) {
-                (totalDmg * attacker.lifestealPct).roundToInt()
+                (totalDmg * attacker.lifestealPct * casterHealMod).roundToInt()
+            } else 0
+            val postSpecialHeal = if (move.isGridPower && attacker.postSpecialHealPct > 0f && totalDmg > 0) {
+                (attacker.maxHp * attacker.postSpecialHealPct * casterHealMod).roundToInt()
             } else 0
             val hasEnergyDisrupt = attacker.statuses.any { it.type == StatusEffectType.ENERGY_DISRUPTION }
             val actualEpGain = if (hasEnergyDisrupt) (move.epGain * 0.55f).roundToInt() else move.epGain
@@ -2444,7 +2598,7 @@ class CombatViewModel : ViewModel() {
             }
             allies[state.activeAllyIndex] = addModeChangeCharge(
                 attacker.copy(
-                    hp = min(attacker.maxHp, attacker.hp + lifestealHeal),
+                    hp = min(attacker.maxHp, attacker.hp + lifestealHeal + postSpecialHeal),
                     ep = updatedEp,
                     statuses = attackerStatuses,
                     ultimateEnergy = (attacker.ultimateEnergy + ultGain).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
@@ -2461,8 +2615,7 @@ class CombatViewModel : ViewModel() {
                 allies.indices.forEach { aIdx ->
                     val a = allies[aIdx]
                     if (a.isAlive) {
-                        val hasCorruption = a.statuses.any { it.type == StatusEffectType.CORRUPTION }
-                        val healMod = if (hasCorruption) 0.55f else 1.0f
+                        val healMod = effectiveRangerHealMultiplier(a, state)
                         val heal = (a.maxHp * move.healTeamPercent * healMod).roundToInt()
                         var nextAStatuses = a.statuses
                         if (move.cleanseTeamDebuffs) {
@@ -2701,7 +2854,7 @@ class CombatViewModel : ViewModel() {
                 allies.indices.forEach { aIdx ->
                     val a = allies[aIdx]
                     if (a.isAlive) {
-                        val healMod = if (a.statuses.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
+                        val healMod = effectiveRangerHealMultiplier(a, state)
                         val heal = (a.maxHp * ability.teamHealPercent * healMod).roundToInt()
                         val barrier = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
                             (a.maxHp * ability.teamBarrierPercent).roundToInt()
@@ -2932,7 +3085,7 @@ class CombatViewModel : ViewModel() {
                         if (ult.teamBuffStatus != null) {
                             nextS = StatusEffectEngine.applyStatus(nextS, ult.teamBuffStatus, ult.teamBuffDuration.coerceAtLeast(1))
                         }
-                        val healMod = if (nextS.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
+                        val healMod = effectiveRangerHealMultiplier(a, postCinematic)
                         val heal = (a.maxHp * ult.teamHealPercent * healMod).roundToInt()
                         val barrier = (a.maxHp * ult.teamBarrierPercent).roundToInt()
                         val epBonus = if (nextS.any { it.type == StatusEffectType.ENERGY_DISRUPTION }) {
@@ -2950,7 +3103,11 @@ class CombatViewModel : ViewModel() {
 
             // Consume Ultimate Energy
             val caster = allies[postCinematic.activeAllyIndex]
+            val ultPostSpecialHeal = if (ult.multiplier > 0f && caster.postSpecialHealPct > 0f && dmgMap.values.sum() > 0) {
+                (caster.maxHp * caster.postSpecialHealPct * effectiveRangerHealMultiplier(caster, postCinematic)).roundToInt()
+            } else 0
             allies[postCinematic.activeAllyIndex] = caster.copy(
+                hp = min(caster.maxHp, caster.hp + ultPostSpecialHeal),
                 ultimateEnergy = 0,
                 ultimateUsedCount = caster.ultimateUsedCount + 1,
                 consecutiveBasicUses = 0,
@@ -3036,6 +3193,11 @@ class CombatViewModel : ViewModel() {
         var bannerTitle: String? = null
         var vfxDamage = emptyMap<String, Int>()
         var nextSelectedEnvId = state.selectedEnvObjectId
+        var nextHeatStacks = state.m1c2HeatStacks
+        var nextF3MarkedAmbush = state.f3MarkedAmbushActive
+        var nextF3MarkedAllyId = state.f3MarkedAllyId
+        var nextActiveBombs = state.activeBombs
+        var nextRoomObjective = state.roomObjective
 
         if (targetObj.kind == DungeonEnvObjectKind.ENV_SWITCH) {
             objects = objects.map { obj ->
@@ -3046,27 +3208,272 @@ class CombatViewModel : ViewModel() {
                     else -> obj
                 }
             }.toMutableList()
-            enemies = enemies.map { e ->
-                if (!e.isAlive) e else e.copy(
-                    barrierShieldHp = 0,
-                    statuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2),
-                )
-            }
-            allies.indices.forEach { aIdx ->
-                val a = allies[aIdx]
-                if (a.isAlive) {
-                    val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
-                        StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
-                    } else a.statuses
-                    allies[aIdx] = a.copy(
-                        ep = (a.ep + 15).coerceIn(0, a.maxEp),
-                        statuses = boostedStatuses,
+
+            val switchDamageMap = mutableMapOf<String, Int>()
+            when (targetObj.actionId.uppercase()) {
+                "VENT_PLASMA" -> {
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            val plasmaDmg = max(110, (e.maxHp * 0.14f).roundToInt())
+                            switchDamageMap[e.id] = plasmaDmg
+                            var nextS = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.BURN, 2)
+                            nextS = StatusEffectEngine.applyStatus(nextS, StatusEffectType.ARMOR_BREAK, 2)
+                            applyDamageWithBarrier(e.copy(barrierShieldHp = 0), plasmaDmg).copy(statuses = nextS)
+                        }
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            allies[aIdx] = a.copy(ep = (a.ep + 15).coerceIn(0, a.maxEp))
+                        }
+                    }
+                    vfxDamage = switchDamageMap
+                    bannerTitle = "PLASMA BACKDRAFT: ${targetObj.name}!"
+                    logLine = "VENT PLASMA! ${attacker.name} triggered ${targetObj.name} — plasma backdraft scorched enemies (${switchDamageMap.values.sum()} total DMG + Burn + Armor Break) & squad +15 EP!"
+                }
+                "COOLANT_FLOOD" -> {
+                    nextHeatStacks = 0
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            e.copy(statuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.WEAKEN, 2))
+                        }
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            val cleansed = a.statuses.filterNot { it.type == StatusEffectType.BURN }
+                            val shielded = if (cleansed.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                                StatusEffectEngine.applyStatus(cleansed, StatusEffectType.SHIELD, 2)
+                            } else {
+                                cleansed
+                            }
+                            val healAmt = (a.maxHp * 0.12f * effectiveRangerHealMultiplier(a, state)).roundToInt()
+                            allies[aIdx] = a.copy(
+                                hp = min(a.maxHp, a.hp + healAmt),
+                                ep = (a.ep + 15).coerceIn(0, a.maxEp),
+                                statuses = shielded,
+                            )
+                        }
+                    }
+                    bannerTitle = "COOLANT FLOOD: ${targetObj.name}!"
+                    logLine = "COOLANT FLOOD! ${attacker.name} activated ${targetObj.name} — Heat Stacks purged, Burn cleansed, squad healed +12% HP + Shield, and enemies Slowed!"
+                }
+                "CIRCUIT_BREAKER" -> {
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            var nextS = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.STUN, 1)
+                            nextS = StatusEffectEngine.applyStatus(nextS, StatusEffectType.ARMOR_BREAK, 2)
+                            e.copy(
+                                barrierShieldHp = 0,
+                                statuses = nextS,
+                            )
+                        }
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            allies[aIdx] = a.copy(ep = (a.ep + 20).coerceIn(0, a.maxEp))
+                        }
+                    }
+                    bannerTitle = "CIRCUIT BREAKER: ${targetObj.name}!"
+                    logLine = "CIRCUIT BREAKER! ${attacker.name} tripped ${targetObj.name} — enemy barriers collapsed, Stun + Armor Break applied, & squad +20 EP!"
+                }
+                "SPROCKET_BOMB_REDIRECT" -> {
+                    val redirectRes = MachineMoonBasePhase4Engine.redirectBombToEnemies(
+                        bombId = null,
+                        enemies = enemies,
+                        activeBombs = nextActiveBombs,
+                        roomObjective = nextRoomObjective,
+                        actorName = attacker.name,
                     )
+                    if (redirectRes != null) {
+                        enemies = redirectRes.enemies
+                        nextActiveBombs = redirectRes.activeBombs
+                        nextRoomObjective = redirectRes.roomObjective ?: nextRoomObjective
+                        vfxDamage = redirectRes.vfxDamageMap
+                        battleSprocketBombRedirected = true
+                        bannerTitle = "TOY BOMB REDIRECTED!"
+                        logLine = redirectRes.logMessage
+                    } else {
+                        enemies = enemies.map { e ->
+                            if (!e.isAlive) {
+                                e
+                            } else {
+                                val blastDmg = max(160, (e.maxHp * 0.18f).roundToInt())
+                                switchDamageMap[e.id] = blastDmg
+                                var nextS = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2)
+                                nextS = StatusEffectEngine.applyStatus(nextS, StatusEffectType.BURN, 2)
+                                applyDamageWithBarrier(e.copy(barrierShieldHp = 0), blastDmg).copy(
+                                    statuses = nextS,
+                                    activeIntent = null,
+                                    exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
+                                    enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                                )
+                            }
+                        }
+                        if (state.dungeonRoomId == "M2_D2" || enemies.any { it.id.contains("sprocket", ignoreCase = true) }) {
+                            battleSprocketBombRedirected = true
+                        }
+                        vfxDamage = switchDamageMap
+                        bannerTitle = "TOY BOMB REDIRECTED!"
+                        logLine = "BOMB REDIRECT! ${attacker.name} kicked Sprocket's Toy Bomb back into the enemy line (${switchDamageMap.values.sum()} DMG + EXPOSED)!"
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            allies[aIdx] = a.copy(ep = (a.ep + 18).coerceIn(0, a.maxEp))
+                        }
+                    }
+                }
+                "PRISM_REFRACT" -> {
+                    nextF3MarkedAmbush = false
+                    nextF3MarkedAllyId = null
+                    var brokeArcherina = false
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            val isArcherina = e.id.contains("archerina", ignoreCase = true) ||
+                                e.name.contains("Archerina", ignoreCase = true)
+                            val laserDmg = max(125, (e.maxHp * 0.15f).roundToInt())
+                            switchDamageMap[e.id] = laserDmg
+                            var nextS = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.WEAKEN, 2)
+                            nextS = StatusEffectEngine.applyStatus(nextS, StatusEffectType.ARMOR_BREAK, 2)
+                            val hitUnit = applyDamageWithBarrier(e.copy(barrierShieldHp = 0), laserDmg)
+                            if (isArcherina || state.dungeonRoomId == "M3_D2") {
+                                if (isArcherina) brokeArcherina = true
+                                val nextStagger = (hitUnit.staggerMeter + 35).coerceAtMost(hitUnit.maxStagger)
+                                hitUnit.copy(
+                                    statuses = nextS,
+                                    activeIntent = null,
+                                    exposedTurnsRemaining = max(hitUnit.exposedTurnsRemaining, 2),
+                                    staggerMeter = nextStagger,
+                                    isStaggered = true,
+                                    enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                                )
+                            } else {
+                                hitUnit.copy(statuses = nextS)
+                            }
+                        }
+                    }
+                    if (brokeArcherina || state.dungeonRoomId == "M3_D2") {
+                        battleArcherinaPrismBroken = true
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                                StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
+                            } else a.statuses
+                            allies[aIdx] = a.copy(
+                                ep = (a.ep + 15).coerceIn(0, a.maxEp),
+                                statuses = boostedStatuses,
+                            )
+                        }
+                    }
+                    vfxDamage = switchDamageMap
+                    bannerTitle = if (brokeArcherina) "PRISM REFRACT BREAK: ARCHERINA EXPOSED!" else "PRISM REFRACT: ${targetObj.name}!"
+                    logLine = if (brokeArcherina) {
+                        "PRISM REFRACT BREAK! ${attacker.name} shattered Archerina's Prism veil (${switchDamageMap.values.sum()} DMG, Staggered & EXPOSED) & cleared Marked lock!"
+                    } else {
+                        "PRISM REFRACT! ${attacker.name} aligned ${targetObj.name} — turrets redirected onto enemies (${switchDamageMap.values.sum()} DMG + Weaken) & Marked lock cleared!"
+                    }
+                }
+                "DEFENSE_DAMPENER" -> {
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            val stripped = e.statuses.filterNot { it.type == StatusEffectType.SHIELD || it.type == StatusEffectType.ATK_UP }
+                            var nextS = StatusEffectEngine.applyStatus(stripped, StatusEffectType.ARMOR_BREAK, 3)
+                            nextS = StatusEffectEngine.applyStatus(nextS, StatusEffectType.WEAKEN, 2)
+                            e.copy(
+                                barrierShieldHp = 0,
+                                statuses = nextS,
+                            )
+                        }
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            val bonusBarrier = (a.maxHp * 0.15f).roundToInt()
+                            val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                                StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
+                            } else a.statuses
+                            allies[aIdx] = a.copy(
+                                ep = (a.ep + 18).coerceIn(0, a.maxEp),
+                                barrierShieldHp = (a.barrierShieldHp + bonusBarrier).coerceAtMost((a.maxHp * 0.45f).roundToInt()),
+                                statuses = boostedStatuses,
+                            )
+                        }
+                    }
+                    bannerTitle = "DEFENSE DAMPENER: ${targetObj.name}!"
+                    logLine = "DEFENSE DAMPENER! ${attacker.name} overrode ${targetObj.name} — Royal Guard barriers & buffs purged, 3-turn Armor Break applied, & squad fortified!"
+                }
+                "DAMOCLES_CONDUIT" -> {
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) {
+                            e
+                        } else {
+                            val surgeDmg = max(140, (e.maxHp * 0.16f).roundToInt())
+                            switchDamageMap[e.id] = surgeDmg
+                            val nextS = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2)
+                            val nextStagger = (e.staggerMeter + 25).coerceAtMost(e.maxStagger)
+                            applyDamageWithBarrier(e.copy(barrierShieldHp = 0), surgeDmg).copy(
+                                statuses = nextS,
+                                staggerMeter = nextStagger,
+                                isStaggered = e.isStaggered || nextStagger >= e.maxStagger,
+                            )
+                        }
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                                val s1 = StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
+                                StatusEffectEngine.applyStatus(s1, StatusEffectType.ATK_UP, 2)
+                            } else a.statuses
+                            allies[aIdx] = a.copy(
+                                ep = (a.ep + 25).coerceIn(0, a.maxEp),
+                                ultimateEnergy = (a.ultimateEnergy + 15).coerceAtMost(UltimateEnergyEngine.MAX_ULT_ENERGY),
+                                statuses = boostedStatuses,
+                            )
+                        }
+                    }
+                    vfxDamage = switchDamageMap
+                    bannerTitle = "DAMOCLES CONDUIT: ${targetObj.name}!"
+                    logLine = "DAMOCLES CONDUIT! ${attacker.name} discharged ${targetObj.name} — Imperial surge struck enemies (${switchDamageMap.values.sum()} DMG + +25 Stagger) & squad +25 EP / +15 Ult!"
+                }
+                else -> {
+                    enemies = enemies.map { e ->
+                        if (!e.isAlive) e else e.copy(
+                            barrierShieldHp = 0,
+                            statuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2),
+                        )
+                    }
+                    allies.indices.forEach { aIdx ->
+                        val a = allies[aIdx]
+                        if (a.isAlive) {
+                            val boostedStatuses = if (a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
+                                StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
+                            } else a.statuses
+                            allies[aIdx] = a.copy(
+                                ep = (a.ep + 15).coerceIn(0, a.maxEp),
+                                statuses = boostedStatuses,
+                            )
+                        }
+                    }
+                    bannerTitle = "SWITCH ACTIVATED: ${targetObj.name}!"
+                    logLine = "SWITCH ACTIVATED! ${attacker.name} triggered ${targetObj.name} with $actionName — turrets shut down, enemy barriers stripped & squad +15 EP!"
                 }
             }
             nextSelectedEnvId = null
-            bannerTitle = "SWITCH ACTIVATED: ${targetObj.name}!"
-            logLine = "SWITCH ACTIVATED! ${attacker.name} triggered ${targetObj.name} with $actionName — turrets shut down, enemy barriers stripped & squad +15 EP!"
         } else {
             val nextHp = (targetObj.hp - rawDamage).coerceAtLeast(0)
             var unlockedSwitchName: String? = null
@@ -3105,16 +3512,21 @@ class CombatViewModel : ViewModel() {
             enemies = enemies,
             dungeonEnvObjects = objects,
             selectedEnvObjectId = nextSelectedEnvId,
+            m1c2HeatStacks = nextHeatStacks,
+            f3MarkedAmbushActive = nextF3MarkedAmbush,
+            f3MarkedAllyId = nextF3MarkedAllyId,
+            activeBombs = nextActiveBombs,
+            roomObjective = nextRoomObjective,
             selectedMoveIndex = moveIndex ?: state.selectedMoveIndex,
-            comboGauge = min(100, state.comboGauge + 20),
-            zordGauge = min(100, state.zordGauge + 18),
+            comboGauge = min(100, state.comboGauge + MachineMoonBasePhase4Engine.ENV_INTERACTION_COMBO_GAUGE_GAIN),
+            zordGauge = min(100, state.zordGauge + MachineMoonBasePhase4Engine.ENV_INTERACTION_ZORD_GAUGE_GAIN),
             isAnimating = true,
             combatLog = listOf(logLine) + state.combatLog,
             activeVfx = CombatVfxState(
                 id = ++vfxCounter,
                 kind = VfxKind.SPECIAL,
                 attackerId = attacker.id,
-                targetIds = listOf(targetObj.id),
+                targetIds = if (vfxDamage.isNotEmpty()) vfxDamage.keys.toList() else listOf(targetObj.id),
                 primaryColor = if (targetObj.kind == DungeonEnvObjectKind.ENV_SWITCH) DragonEmerald else MorphinGold,
                 secondaryColor = attacker.primaryColor,
                 bannerTitle = bannerTitle,
@@ -3401,7 +3813,7 @@ class CombatViewModel : ViewModel() {
             allies.indices.forEach { aIdx ->
                 val a = allies[aIdx]
                 if (a.isAlive) {
-                    val healMod = if (a.statuses.any { it.type == StatusEffectType.CORRUPTION }) 0.55f else 1.0f
+                    val healMod = effectiveRangerHealMultiplier(a, state)
                     val healed = if (combo.healTeamPercent > 0f) min(a.maxHp, a.hp + (a.maxHp * combo.healTeamPercent * healMod).roundToInt()) else a.hp
                     val statuses = if (combo.grantShield && a.statuses.none { it.type == StatusEffectType.GRID_SUPPRESSION }) {
                         StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.SHIELD, 2)
@@ -4238,10 +4650,18 @@ class CombatViewModel : ViewModel() {
                     primaryBoss = boss,
                     isMultiZord = isMultiZord,
                 )
+                val giantSpecialAtkMod = if (state.isGridDungeonChallengeMode) {
+                    state.challengeModifierIds
+                        .mapNotNull { com.example.model.GridDungeonChallengeCatalog.modifierById(it) }
+                        .sumOf { it.enemySpecialAtkBonusPct.toDouble() }
+                        .toFloat()
+                } else {
+                    0f
+                }
                 val enemyUnits = enemyTemplates.mapIndexed { idx, eTemplate ->
                     val eCodexKey = CombatCodexCatalog.normalizeCodexKey(eTemplate.id, eTemplate.name)
                     recordEnemyCodexEvent(eCodexKey, encounterInc = 1)
-                    buildEnemyUnit(
+                    val builtGiant = buildEnemyUnit(
                         enemy = eTemplate,
                         gridSlot = idx,
                         isGiant = true,
@@ -4249,6 +4669,13 @@ class CombatViewModel : ViewModel() {
                         accentColor = if (idx == 0) MorphinGold else eTemplate.color,
                         visualTier = EnemyVisualTier.BOSS,
                     )
+                    if (giantSpecialAtkMod > 0f) {
+                        builtGiant.copy(
+                            specialAtk = (builtGiant.specialAtk * (1f + giantSpecialAtkMod)).roundToInt().coerceAtLeast(builtGiant.specialAtk),
+                        )
+                    } else {
+                        builtGiant
+                    }
                 }
                 val deployedLabel = zordBundle.units.joinToString(" + ") { it.name }
                 val opponentSummary = if (enemyUnits.size > 1) "${enemyUnits.size} Giant Foes led by ${boss.name}" else boss.name
@@ -4647,7 +5074,20 @@ class CombatViewModel : ViewModel() {
             val enemyMorphCritPenalty = if (enemyAttacker.statuses.any { it.type == StatusEffectType.MORPH_DISRUPTION }) 10 else 0
             val enemyCritChance = (14 + matchup.critChanceDeltaPct - enemyMorphCritPenalty).coerceIn(5, 42)
             val isEnemyCrit = enemyHit && (0..99).random() < enemyCritChance
-            val enemyCategory = EnemyNineStatResolver.attackCategoryForEnemy(enemyAttacker.id, enemyAttacker.name)
+            val enemyCategory = if (current.inZordPhase && enemyZordMove != null) {
+                val zordMoveText = "${enemyZordMove.name.lowercase()} ${enemyZordMove.description.lowercase()}"
+                when {
+                    "beam" in zordMoveText || "breath" in zordMoveText || "pulse" in zordMoveText ||
+                        "plasma" in zordMoveText || "orb" in zordMoveText || "nova" in zordMoveText ||
+                        "dark" in zordMoveText || "laser" in zordMoveText || "lightning" in zordMoveText ||
+                        "grid" in zordMoveText || "missile" in zordMoveText -> DamageCategory.SPECIAL_GRID
+                    enemyZordMove.classification == ZordMoveClassification.HEAVY ->
+                        EnemyNineStatResolver.attackCategoryForEnemy(enemyAttacker.id, enemyAttacker.name)
+                    else -> DamageCategory.MELEE
+                }
+            } else {
+                EnemyNineStatResolver.attackCategoryForEnemy(enemyAttacker.id, enemyAttacker.name)
+            }
             // Strictly additive incoming damage adjustment for Zord clash, armor impairment & bracing
             val additiveZordIncomingDelta = if (current.inZordPhase) {
                 (clashOutcome.incomingDamageMultiplier - 1f) +
@@ -4814,21 +5254,34 @@ class CombatViewModel : ViewModel() {
                 val curSt = _battleState.value ?: return
                 val aliveIndices = turretAllies.indices.filter { turretAllies[it].isAlive }
                 if (aliveIndices.isEmpty()) break
+                val markedIdx = if (curSt.f3MarkedAmbushActive && curSt.f3MarkedAllyId != null) {
+                    aliveIndices.firstOrNull { turretAllies[it].id == curSt.f3MarkedAllyId }
+                } else {
+                    null
+                }
                 val frontIndices = aliveIndices.filter { TacticalGridEngine.isFrontSlot(turretAllies[it].gridSlot) }
-                val targetIdx = (frontIndices.ifEmpty { aliveIndices }).random()
+                val targetIdx = markedIdx ?: (frontIndices.ifEmpty { aliveIndices }).random()
                 val targetAlly = turretAllies[targetIdx]
-                val baseHazardDmg = 95 + curSt.dungeonFloorNumber * 12
+                var baseHazardDmg = 95 + curSt.dungeonFloorNumber * 12
+                if (markedIdx != null) {
+                    baseHazardDmg = (baseHazardDmg * 1.25f).roundToInt()
+                }
+                if (curSt.m4c2HazardWeakened) {
+                    baseHazardDmg = (baseHazardDmg * 0.50f).roundToInt().coerceAtLeast(25)
+                }
                 val mitigated = targetAlly.isGuarding || targetAlly.statuses.any { it.type == StatusEffectType.SHIELD }
                 val hazardDmg = if (mitigated) {
-                    (baseHazardDmg * 0.65f).roundToInt().coerceAtLeast(30)
+                    (baseHazardDmg * 0.65f).roundToInt().coerceAtLeast(25)
                 } else {
                     baseHazardDmg
                 }
                 turretAllies[targetIdx] = applyDamageWithBarrier(targetAlly, hazardDmg)
+                val ambushTag = if (markedIdx != null) " [MARKED AMBUSH]" else ""
+                val weakenedTag = if (curSt.m4c2HazardWeakened) " [WEAKENED]" else ""
                 _battleState.value = curSt.copy(
                     allies = turretAllies.toList(),
                     isAnimating = true,
-                    combatLog = listOf("${haz.name} fired on ${targetAlly.name} for $hazardDmg DMG!") + curSt.combatLog,
+                    combatLog = listOf("${haz.name}$ambushTag$weakenedTag fired on ${targetAlly.name} for $hazardDmg DMG!") + curSt.combatLog,
                     activeVfx = CombatVfxState(
                         id = ++vfxCounter,
                         kind = VfxKind.ENEMY_STRIKE,
@@ -4840,6 +5293,27 @@ class CombatViewModel : ViewModel() {
                     ),
                 )
                 combatDelay(880L)
+            }
+            val postTurret = _battleState.value ?: return
+            val steamVented = com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F1_M1C2_NO_INITIAL_HEAT in postTurret.activePuzzleEffects ||
+                com.example.model.GridDungeonPuzzleEngine.PUZZLE_EFFECT_F1_STEAM_VENTED in postTurret.activePuzzleEffects
+            if (postTurret.dungeonRoomId == "M1_C2" && !steamVented && postTurret.m1c2HeatStacks > 0) {
+                val nextStacks = (postTurret.m1c2HeatStacks + 1).coerceAtMost(5)
+                val heatDmg = 30 * nextStacks
+                val heatedAllies = postTurret.allies.map { a ->
+                    if (!a.isAlive) {
+                        a
+                    } else {
+                        applyDamageWithBarrier(a, heatDmg).copy(
+                            statuses = StatusEffectEngine.applyStatus(a.statuses, StatusEffectType.BURN, 2),
+                        )
+                    }
+                }
+                _battleState.value = postTurret.copy(
+                    allies = heatedAllies,
+                    m1c2HeatStacks = nextStacks,
+                    combatLog = listOf("SMELTER HEAT SURGE [C2]: Heat Stacks escalated to ${nextStacks}x ($heatDmg DMG + Burn)!") + postTurret.combatLog,
+                )
             }
         }
 
@@ -4956,14 +5430,15 @@ class CombatViewModel : ViewModel() {
         } else {
             0f
         }
-        if (challengeEndTurnRegenPct > 0f) {
-            val regenedEnemies = postEnemy.enemies.map { e ->
+        val updatedEnemies = if (challengeEndTurnRegenPct > 0f) {
+            postEnemy.enemies.map { e ->
                 if (e.isAlive) {
                     val regenHp = (e.maxHp * challengeEndTurnRegenPct).roundToInt().coerceAtLeast(1)
                     e.copy(hp = (e.hp + regenHp).coerceAtMost(e.maxHp))
                 } else e
             }
-            _battleState.value = postEnemy.copy(enemies = regenedEnemies)
+        } else {
+            postEnemy.enemies
         }
         val aliveIds = updatedAllies.filter { it.isAlive && !it.isZord }.map { it.id }
         val refreshedAvailableCombos = if (postEnemy.inZordPhase) {
@@ -5008,9 +5483,10 @@ class CombatViewModel : ViewModel() {
 
         _battleState.value = postEnemy.copy(
             allies = updatedAllies,
+            enemies = updatedEnemies,
             protectedAlly = updatedProtected,
             activeAllyIndex = firstAlive,
-            selectedTargetIndex = resolveTargetIndex(postEnemy.enemies, postEnemy.selectedTargetIndex),
+            selectedTargetIndex = resolveTargetIndex(updatedEnemies, postEnemy.selectedTargetIndex),
             selectedAllyTargetIndex = resolveTargetIndex(updatedAllies, postEnemy.selectedAllyTargetIndex),
             activeCombo = refreshedCombo,
             availableCombos = refreshedAvailableCombos,
@@ -5508,8 +5984,8 @@ class CombatViewModel : ViewModel() {
                 )
             }
             is BattleLaunchConfig.GridDungeon -> {
-                val baseCoins = if (victory) 250 else 50
-                val basePassXp = if (victory) 50 else 15
+                val baseCoins = if (victory) 250 else 0
+                val basePassXp = if (victory) 50 else 0
                 val scaledCoins = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardInt(
                     baseValue = baseCoins,
                     isChallengeMode = victory && cfg.isChallengeMode,
@@ -5522,6 +5998,30 @@ class CombatViewModel : ViewModel() {
                     dungeonId = cfg.dungeonId,
                     selectedModifierIds = cfg.selectedChallengeModifierIds,
                 )
+                val earnedTriumphs = if (victory) {
+                    buildList {
+                        val sprocketObjDone = state.roomObjective?.type == RoomEncounterObjectiveType.M2_D2_SPROCKET_BOMB_REDIRECT &&
+                            state.roomObjective.isCompleted
+                        if ((cfg.roomId == "M2_D2" || cfg.bossId == "boss_machine_sprocket" || cfg.bossId == "boss_prince_sprocket") &&
+                            (battleSprocketBombRedirected || sprocketObjDone)
+                        ) {
+                            add(com.example.model.MachineMoonBaseTriumphCatalog.TRIUMPH_SPROCKET_BOMB_REDIRECT)
+                        }
+                        if ((cfg.roomId == "M3_D2" || cfg.bossId == "boss_machine_archerina" || cfg.bossId == "boss_princess_archerina") &&
+                            battleArcherinaPrismBroken
+                        ) {
+                            add(com.example.model.MachineMoonBaseTriumphCatalog.TRIUMPH_ARCHERINA_PRISM_BREAK)
+                        }
+                        if (cfg.roomId == "M4_E4") {
+                            add(com.example.model.MachineMoonBaseTriumphCatalog.TRIUMPH_M4_E4_SUDDEN_DEATH)
+                        }
+                        if (cfg.roomId == "M6_E2") {
+                            add(com.example.model.MachineMoonBaseTriumphCatalog.TRIUMPH_M6_E2_APEX_REACTOR)
+                        }
+                    }
+                } else {
+                    emptyList()
+                }
                 BattleResultSummary(
                     victory = victory,
                     mode = BattleMode.GRID_DUNGEON,
@@ -5548,6 +6048,7 @@ class CombatViewModel : ViewModel() {
                     bossesDefeatedCount = if (victory && cfg.bossId != null) 1 else 0,
                     isGridDungeonChallengeMode = cfg.isChallengeMode,
                     challengeModifierIds = cfg.selectedChallengeModifierIds,
+                    earnedMachineMoonBaseTriumphIds = earnedTriumphs,
                 )
             }
         }
@@ -5699,15 +6200,56 @@ class CombatViewModel : ViewModel() {
             weaponId = equippedAltWeaponId,
             isInMachineMoonBase = isMachineMoonBaseDungeon,
         )
+        val selectedMachinePassive = if (challengeWeapon == null && equippedAltWeaponId.isNotBlank()) {
+            val altWeapon = com.example.model.MachineWeaponCatalog.weaponById(equippedAltWeaponId)
+                ?: com.example.model.InnateLoadoutWeaponCatalog.weaponById(equippedAltWeaponId)
+            altWeapon?.passiveForId(selectedPassiveId.ifBlank { null })
+        } else {
+            null
+        }
         val activeSpecOpsDebuff = (currentCfg as? BattleLaunchConfig.SpecialOps)?.masterDebuff
 
+        val machineBaseAtkPct = selectedMachinePassive?.let {
+            com.example.model.StatRebalanceRules.floorAdditivePct(it.baseAtkBonusPct)
+        } ?: 0f
+        val machineBaseDefPct = selectedMachinePassive?.let {
+            com.example.model.StatRebalanceRules.floorAdditivePct(it.baseDefBonusPct)
+        } ?: 0f
+        val machineBaseArmorPiercePct = selectedMachinePassive?.let {
+            com.example.model.StatRebalanceRules.floorAdditivePct(it.baseArmorPiercePct)
+        } ?: 0f
+        val machineMmbDamagePct = if (isMachineMoonBaseDungeon && selectedMachinePassive != null) {
+            com.example.model.StatRebalanceRules.floorAdditivePct(selectedMachinePassive.moonBaseExtraDamagePct)
+        } else {
+            0f
+        }
+        val machineMmbDamageReductionPct = if (isMachineMoonBaseDungeon && selectedMachinePassive != null) {
+            com.example.model.StatRebalanceRules.floorAdditivePct(selectedMachinePassive.moonBaseDamageReductionPct)
+        } else {
+            0f
+        }
+        val machineMmbExtraEp = if (isMachineMoonBaseDungeon && selectedMachinePassive != null) {
+            com.example.model.StatRebalanceRules.floorAdditiveInt(selectedMachinePassive.moonBaseExtraEpGain)
+        } else {
+            0
+        }
+        val machineMmbBossShredPct = if (isMachineMoonBaseDungeon && selectedMachinePassive != null) {
+            com.example.model.StatRebalanceRules.floorAdditivePct(selectedMachinePassive.moonBaseBossShieldShredPct)
+        } else {
+            0f
+        }
+
+        val challengePerkAtkPct = activeChallengePerks.sumOf { it.atkBonusPct.toDouble() }.toFloat()
+        val challengePerkDefPct = activeChallengePerks.sumOf { it.defBonusPct.toDouble() }.toFloat()
         val challengeExtraMods = AdditiveStatModifiers(
-            attackPct = activeChallengePerks.sumOf { it.atkBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbBonusDamagePct ?: 0f),
-            rangedAttackPct = activeChallengePerks.sumOf { it.atkBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbBonusDamagePct ?: 0f),
-            specialAttackPct = activeChallengePerks.sumOf { it.atkBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbBonusDamagePct ?: 0f),
-            defensePct = activeChallengePerks.sumOf { it.defBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbDamageReductionPct ?: 0f),
-            rangedDefensePct = activeChallengePerks.sumOf { it.defBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbDamageReductionPct ?: 0f),
-            specialDefensePct = activeChallengePerks.sumOf { it.defBonusPct.toDouble() }.toFloat() + (activeMmbPassive?.mmbDamageReductionPct ?: 0f),
+            hpFlat = activeChallengePerks.sumOf { it.effectiveHpBonus },
+            speedPct = activeMmbPassive?.effectiveSpeedPct ?: 0f,
+            attackPct = challengePerkAtkPct + machineBaseAtkPct + (activeMmbPassive?.effectiveAttackPct ?: 0f),
+            rangedAttackPct = challengePerkAtkPct + machineBaseAtkPct,
+            specialAttackPct = challengePerkAtkPct + machineBaseAtkPct + (activeMmbPassive?.effectiveSpecialAttackPct ?: 0f),
+            defensePct = challengePerkDefPct + machineBaseDefPct,
+            rangedDefensePct = challengePerkDefPct + machineBaseDefPct,
+            specialDefensePct = challengePerkDefPct + machineBaseDefPct,
             speedFlat = activeChallengePerks.sumOf { it.spdBonus },
         )
 
@@ -5719,7 +6261,8 @@ class CombatViewModel : ViewModel() {
             owned = owned,
             synergy = synergy,
             suitFormId = effectiveSuit,
-            extraModifiers = (masterBonuses?.statModifiers ?: AdditiveStatModifiers.ZERO) + challengeExtraMods,
+            extraModifiers = masterBonuses?.statModifiers ?: AdditiveStatModifiers.ZERO,
+            preFlooredExtraModifiers = challengeExtraMods,
         )
         // Apply Special Ops Master weekly debuff ONLY to allies in Master Special Ops
         val computedStats = if (isAlly && activeSpecOpsDebuff != null) {
@@ -5743,14 +6286,16 @@ class CombatViewModel : ViewModel() {
             com.example.model.StatRebalanceRules.floorAdditiveInt(synergy?.totalStartEpBonus ?: 0) +
             com.example.model.StatRebalanceRules.floorAdditiveInt(mastery.totalStartEpBonus) +
             com.example.model.StatRebalanceRules.floorAdditiveInt(masterBonuses?.startEpBonus ?: 0) +
-            com.example.model.StatRebalanceRules.floorAdditiveInt(activeMmbPassive?.mmbExtraEpPerTurn ?: 0) -
+            activeChallengePerks.sumOf { it.effectiveStartEp } +
+            (activeMmbPassive?.effectiveStartEpBonus ?: 0) -
             (if (isAlly) (activeSpecOpsDebuff?.startBattleEpDrain ?: 0) else 0)
         val startEp = (30 + startEpBonusTotal).coerceIn(0, maxEpCap)
         val critBonus = com.example.model.StatRebalanceRules.floorAdditiveInt(weaponStats.critBonusPercent) +
             com.example.model.StatRebalanceRules.floorAdditiveInt(synergy?.totalCritBonusPct ?: 0) +
             com.example.model.StatRebalanceRules.floorAdditiveInt(mastery.totalCritBonusPct) +
             com.example.model.StatRebalanceRules.floorAdditiveInt(masterBonuses?.critBonusPct ?: 0) +
-            activeChallengePerks.sumOf { com.example.model.StatRebalanceRules.floorAdditiveInt(it.critBonusPct) }
+            activeChallengePerks.sumOf { it.effectiveCritPct } +
+            (activeMmbPassive?.effectiveCritBonusPct ?: 0)
         val openingStatuses = if (mastery.grantOpeningShield) {
             listOf(ActiveStatus(StatusEffectType.SHIELD, 2))
         } else {
@@ -5780,14 +6325,17 @@ class CombatViewModel : ViewModel() {
         }
         val armorPierce = com.example.model.StatRebalanceRules.floorAdditivePct(mastery.armorPiercePct) +
             com.example.model.StatRebalanceRules.floorAdditivePct(masterBonuses?.armorPiercePct ?: 0f) +
-            activeChallengePerks.sumOf { com.example.model.StatRebalanceRules.floorAdditivePct(it.armorPiercePct).toDouble() }.toFloat() +
-            com.example.model.StatRebalanceRules.floorAdditivePct(activeMmbPassive?.mmbBossArmorShredPct ?: 0f)
+            machineBaseArmorPiercePct +
+            machineMmbBossShredPct +
+            activeChallengePerks.sumOf { it.effectiveArmorPiercePct.toDouble() }.toFloat() +
+            (activeMmbPassive?.effectiveArmorPiercePct ?: 0f)
         val turnEp = com.example.model.StatRebalanceRules.floorAdditiveInt(mastery.turnEpRegen) +
-            activeChallengePerks.sumOf { com.example.model.StatRebalanceRules.floorAdditiveInt(it.epOnHit) } +
-            com.example.model.StatRebalanceRules.floorAdditiveInt(activeMmbPassive?.mmbExtraEpPerTurn ?: 0)
+            machineMmbExtraEp
         val bonusDmg = com.example.model.StatRebalanceRules.floorAdditivePct(mastery.bonusDamagePct) +
             com.example.model.StatRebalanceRules.floorAdditivePct(masterBonuses?.comboDamageBonusPct ?: 0f) +
-            com.example.model.StatRebalanceRules.floorAdditivePct(activeMmbPassive?.mmbBonusDamagePct ?: 0f)
+            machineMmbDamagePct
+        val lifesteal = com.example.model.StatRebalanceRules.floorAdditivePct(mastery.lifestealPct) +
+            activeChallengePerks.sumOf { it.effectiveLifestealPct.toDouble() }.toFloat()
         return CombatUnit(
             id = if (isAlly) def.id else "enemy_${def.id}",
             name = def.name,
@@ -5816,9 +6364,11 @@ class CombatViewModel : ViewModel() {
             critBonusPct = critBonus,
             season = def.season,
             armorPiercePct = armorPierce,
-            lifestealPct = com.example.model.StatRebalanceRules.floorAdditivePct(mastery.lifestealPct),
+            lifestealPct = lifesteal,
             turnEpRegen = turnEp,
             bonusDamagePct = bonusDmg,
+            incomingDamageReductionPct = machineMmbDamageReductionPct,
+            postSpecialHealPct = activeMmbPassive?.effectivePostSpecialHealPct ?: 0f,
             archetypeProfile = def.archetypeProfile,
             suitFormId = effectiveSuit,
             weaponLevel = weaponRank,

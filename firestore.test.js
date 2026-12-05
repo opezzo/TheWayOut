@@ -918,3 +918,111 @@ test("Alternate Machine/Special Ops weapon equip & passive selection succeed on 
   );
 });
 
+test("Legacy zords and pvp_profiles missing createdAt remain updatable; newly added Grid Dungeon, Ledger & Expedition fields validate cleanly", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = new Date(Date.now() - 5000);
+
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID, ts)));
+
+  // Seed legacy OwnedZord and PvpProfile docs missing createdAt
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("users").doc(ALICE_UID).collection("zords").doc("zord_zeo_megazord").set({
+      userId: ALICE_UID,
+      zordId: "zord_zeo_megazord",
+      unlocked: true,
+      shards: 10,
+      level: 5,
+      reactorTier: 2,
+      chassisTier: 2,
+      updatedAt: ts,
+    });
+    await context.firestore().collection("pvp_profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      callsign: "RedTyranno",
+      level: 10,
+      pvpRating: 1100,
+      pvpWins: 5,
+      squadIds: ["mmpr_red"],
+      squadPower: 900,
+      activeZordId: "zord_zeo_megazord",
+      activeZordPower: 750,
+      arenaOpen: true,
+      updatedAt: ts,
+    });
+  });
+
+  // Owner updates legacy Zord (e.g., Grid Dungeon shard reward or form switch) -> must SUCCEED
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("zords").doc("zord_zeo_megazord").update({
+      shards: 25,
+      selectedFormId: "battle",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  // Cross-user update on legacy Zord -> must FAIL
+  await assertFails(
+    bob.collection("users").doc(ALICE_UID).collection("zords").doc("zord_zeo_megazord").update({
+      shards: 999,
+      updatedAt: new Date(Date.now() - 900),
+    })
+  );
+
+  // Owner updates legacy PvpProfile -> must SUCCEED
+  await assertSucceeds(
+    alice.collection("pvp_profiles").doc(ALICE_UID).update({
+      pvpRating: 1150,
+      pvpWins: 6,
+      updatedAt: new Date(Date.now() - 800),
+    })
+  );
+
+  // Full update with all newly added Grid Dungeon, Ledger, Endless Arena, Spec Ops & Expedition fields
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).update({
+      gridDungeonCredits: 650,
+      gridDungeonChestsOpened: 4,
+      claimedRewardLedger: ["exp_deploy:exp_turbo_highway:1700000000000", "endless_run_1"],
+      unlockedMachineWeaponIds: ["weapon_machine_zeo_red", "weapon_specops_black_saba"],
+      gridDungeonChallengeClears: { king_mondo: 2 },
+      specOpsMissionWeaponAssignments: { specop_dark_dimension_rift: "weapon_specops_black_saba" },
+      endlessArenaBestWave: { solo: 15, squad: 22 },
+      gridDungeonPermanentItems: Array.from({ length: 40 }, (_, i) => `perm_item_${i}`),
+      gridDungeonDiscoveredSecrets: Array.from({ length: 20 }, (_, i) => `secret_${i}`),
+      gridDungeonDiscoveredPuzzles: Array.from({ length: 10 }, (_, i) => `puzzle_${i}`),
+      expeditionGems: 320,
+      expeditionPassXp: 900,
+      activeExpeditions: {},
+      completedExpeditionCounts: { exp_turbo_highway: 1 },
+      expeditionStats: { total_completed: 1 },
+      expeditionBestStars: { "exp_turbo_highway:overdrive": 5 },
+      expeditionBestScores: { "exp_turbo_highway:overdrive": 960 },
+      dailyResetKey: "2026-12-05",
+      dailyProgress: { battles_won: 3, expeditions_completed: 1 },
+      combatStats: { wk_2026_W49_battles_won: 3, wk_2026_W49_expeditions: 1 },
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Negative checks on newly added fields
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      gridDungeonCredits: -5,
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      claimedRewardLedger: "not_a_list",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertFails(
+    alice.collection("users").doc(ALICE_UID).update({
+      endlessArenaBestWave: ["not_a_map"],
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+});
+
+

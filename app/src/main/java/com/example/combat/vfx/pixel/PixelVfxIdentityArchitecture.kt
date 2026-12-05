@@ -102,7 +102,7 @@ object VfxVisualIdentityResolver {
         "mmpr_green" to VfxVisualIdentityProfile("char_mmpr_green", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE),
         "mmpr_white" to VfxVisualIdentityProfile("char_mmpr_white", MorphinGold, Color.White, CyberCyan, VfxParticleShape.STAR_CROSS),
         "spd_shadow" to VfxVisualIdentityProfile("char_spd_shadow", CyberCyan, RangerBlue, Color.White, VfxParticleShape.HEX_SHARD),
-        "mystic_red" to VfxVisualIdentityProfile("char_mystic_red", RangerCrimson, MorphinGold, Color(0xFFFFF59D), VfxParticleShape.FLAME_TONGUE),
+        "mystic_red" to VfxVisualIdentityProfile("char_mystic_red", Color(0xFFFF4500), Color(0xFFFFB300), Color(0xFFFFF59D), VfxParticleShape.FLAME_TONGUE),
         "time_force_pink" to VfxVisualIdentityProfile("char_time_force_pink", Color(0xFFEC4899), Color(0xFFF472B6), Color(0xFFFDF2F8), VfxParticleShape.HEX_SHARD),
     )
 
@@ -477,6 +477,15 @@ object VfxVisualIdentityResolver {
                     glowColor = Color(0xFFFDF2F8),
                     particleShape = VfxParticleShape.MECHANICAL_SPARK,
                     customScaleMultiplier = 1.18f,
+                )
+            form == "suit_mmpr_green_metallic" || (form.contains("metallic") && (form.contains("mmpr_green") || characterKey == "mmpr_green")) ->
+                VfxVisualIdentityProfile(
+                    profileId = "mode_mmpr_green_metallic",
+                    primaryColor = Color(0xFF00FF7F),
+                    secondaryColor = Color(0xFFFFD700),
+                    glowColor = Color(0xFFD1FAE5),
+                    particleShape = VfxParticleShape.STAR_CROSS,
+                    customScaleMultiplier = 1.16f,
                 )
             form.contains("battlizer") ->
                 VfxVisualIdentityProfile(

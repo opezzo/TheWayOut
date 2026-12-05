@@ -56,6 +56,8 @@ import com.example.ui.hd2d.RangerAnimationCatalog
 import com.example.ui.hd2d.anim.CharacterAnimationStateMachine
 import com.example.ui.hd2d.anim.HdSpriteAnimationRegistry
 import com.example.ui.hd2d.anim.HdZordAnimState
+import com.example.ui.hd2d.anim.drawHdAnimatedSpriteFrame
+import com.example.ui.hd2d.anim.drawHdSpriteVfxCue
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.example.ui.hd2d.drawApprovedPixelAsset
 import com.example.ui.hd2d.drawHd2dGiantBossSprite
@@ -435,6 +437,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     animCategory: RangerAnimCategory? = null,
     hdRangerAnimState: com.example.ui.hd2d.anim.HdRangerAnimState? = null,
     hdZordAnimState: com.example.ui.hd2d.anim.HdZordAnimState? = null,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
@@ -572,6 +575,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            hdEnemyAnimState = hdEnemyAnimState,
             alpha = alpha,
             isBlockingOrParrying = isBlockingOrParrying,
             isDodgingOrEvading = isDodgingOrEvading,
@@ -584,6 +588,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            hdEnemyAnimState = hdEnemyAnimState,
             alpha = alpha,
             isBlockingOrParrying = isBlockingOrParrying,
             isDodgingOrEvading = isDodgingOrEvading,
@@ -596,6 +601,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             isAttacking = isAttacking,
             idleWave = idleWave,
             scale = scaleMultiplier,
+            hdEnemyAnimState = hdEnemyAnimState,
             alpha = alpha,
             isBlockingOrParrying = isBlockingOrParrying,
             isDodgingOrEvading = isDodgingOrEvading,
@@ -609,6 +615,7 @@ fun DrawScope.drawArticulatedCombatUnit(
             idleWave = idleWave,
             scale = scaleMultiplier,
             hdZordAnimState = hdZordAnimState,
+            hdEnemyAnimState = hdEnemyAnimState,
             alpha = alpha,
         )
     }
@@ -623,6 +630,7 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
@@ -682,6 +690,63 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
         radius = (if (isBossVisual) 54f else 40f) * s,
         center = spriteCenter,
     )
+
+    // Priority 1: Unified HD Sprite-Sheet Animation Framework (Wave 2-3 Machine Moon Base enemies & bosses)
+    val hdEnemyPkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyPackage(
+        enemyId = unit.id,
+        enemyName = unit.name,
+        codexKey = unit.codexKey,
+        machineRole = unit.machineRole,
+        isGiant = unit.isGiant,
+    )
+    if (hdEnemyPkg != null) {
+        val resolvedState = hdEnemyAnimState ?: com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyState(
+            isAlive = unit.isAlive,
+            isHit = isHit,
+            isAttacking = isAttacking,
+            isGiant = unit.isGiant,
+            isBoss = isBossVisual,
+            isExposed = unit.isExposed,
+            isStaggered = unit.isStaggered,
+            isGuarding = unit.isGuarding || isBlockingOrParrying,
+            activeIntentType = unit.activeIntent?.type,
+            enemyAnimCue = unit.enemyAnimCue,
+        )
+        val seq = hdEnemyPkg.sequenceFor(resolvedState)
+        val atlasBitmap = com.example.ui.hd2d.anim.HdSpriteAtlasStore.loadAtlas(seq.atlas.drawableRes)
+        if (atlasBitmap != null) {
+            val samplePhase = if (seq.looping) idleWave else attackProgress
+            val sample = com.example.ui.hd2d.anim.HdSpriteAnimController.sampleNormalized(seq, samplePhase)
+            val hdSpanPx = 124f * s * hdEnemyPkg.pivot.referenceScale
+            val groundCenter = Offset(spriteCenter.x, center.y + 42f * s)
+            val enemyFilter = when {
+                isHit -> ColorFilter.tint(Color.White.copy(alpha = 0.56f), BlendMode.SrcAtop)
+                isBlockingOrParrying || resolvedState == com.example.ui.hd2d.anim.HdEnemyAnimState.GUARD_SHIELD ->
+                    ColorFilter.tint(MorphinGold.copy(alpha = 0.22f), BlendMode.SrcAtop)
+                else -> null
+            }
+            drawHdAnimatedSpriteFrame(
+                atlasBitmap = atlasBitmap,
+                pkg = hdEnemyPkg,
+                sample = sample,
+                groundCenter = groundCenter,
+                drawWidthPx = hdSpanPx,
+                drawHeightPx = hdSpanPx,
+                alpha = alpha,
+                colorFilter = enemyFilter,
+            )
+            drawHdSpriteVfxCue(
+                sample = sample,
+                pkg = hdEnemyPkg,
+                groundCenter = groundCenter,
+                drawWidthPx = hdSpanPx,
+                drawHeightPx = hdSpanPx,
+                primaryColor = unit.primaryColor,
+                accentColor = unit.accentColor,
+            )
+            return
+        }
+    }
 
     val approvedEnemyBitmap = OverhaulPipelineCatalog
         .resolveForEnemy(unit.id, unit.name)
@@ -773,6 +838,7 @@ private fun DrawScope.drawVillainMinion(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
@@ -787,6 +853,7 @@ private fun DrawScope.drawVillainMinion(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        hdEnemyAnimState = hdEnemyAnimState,
         alpha = alpha,
         isBlockingOrParrying = isBlockingOrParrying,
         isDodgingOrEvading = isDodgingOrEvading,
@@ -801,6 +868,7 @@ private fun DrawScope.drawVillainGeneral(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
@@ -815,6 +883,7 @@ private fun DrawScope.drawVillainGeneral(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        hdEnemyAnimState = hdEnemyAnimState,
         alpha = alpha,
         isBlockingOrParrying = isBlockingOrParrying,
         isDodgingOrEvading = isDodgingOrEvading,
@@ -829,6 +898,7 @@ private fun DrawScope.drawVillainBossOverlord(
     isAttacking: Boolean,
     idleWave: Float,
     scale: Float,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
     isBlockingOrParrying: Boolean = false,
     isDodgingOrEvading: Boolean = false,
@@ -843,6 +913,7 @@ private fun DrawScope.drawVillainBossOverlord(
         isAttacking = isAttacking,
         idleWave = idleWave,
         scale = scale,
+        hdEnemyAnimState = hdEnemyAnimState,
         alpha = alpha,
         isBlockingOrParrying = isBlockingOrParrying,
         isDodgingOrEvading = isDodgingOrEvading,
@@ -1046,6 +1117,7 @@ private fun DrawScope.drawGiantKaijuBoss(
     idleWave: Float,
     scale: Float,
     hdZordAnimState: HdZordAnimState? = null,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
 ) {
     drawHd2dGiantBossSprite(
@@ -1056,6 +1128,7 @@ private fun DrawScope.drawGiantKaijuBoss(
         idleWave = idleWave,
         scale = scale,
         hdZordAnimState = hdZordAnimState,
+        hdEnemyAnimState = hdEnemyAnimState,
         alpha = alpha,
     )
 }

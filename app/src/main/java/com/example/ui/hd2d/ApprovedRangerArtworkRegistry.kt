@@ -2650,6 +2650,46 @@ object OverhaulPipelineCatalog {
             sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_cog_candidate.png",
             sourceMd5 = "f659844128e52ef0d6c033b23b8fc07e",
         ),
+        "heavy_cog_sentinel" to ApprovedEnemyArtworkSpec(
+            enemyKey = "heavy_cog_sentinel",
+            displayName = "Heavy Cog Sentinel",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Heavy Cog Sentinel, Armored Gunmetal Gear Automaton w/ Heavy Shield & Plating)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_cog_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_heavy_cog_candidate.png",
+            sourceMd5 = "a1b2c3d4e5f67890123456789abcdef0",
+        ),
+        "shock_overseer" to ApprovedEnemyArtworkSpec(
+            enemyKey = "shock_overseer",
+            displayName = "Shock Overseer",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Shock Overseer, Electrical Controller Automaton w/ High-Voltage Coils & Crest)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_cog_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_shock_overseer_candidate.png",
+            sourceMd5 = "b2c3d4e5f67890123456789abcdef01a",
+        ),
+        "bomb_cog" to ApprovedEnemyArtworkSpec(
+            enemyKey = "bomb_cog",
+            displayName = "Bomb Cog",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Bomb Cog Saboteur, Hazard-Striped Gunmetal Cog with Strapped Demolition Bomb Pack & Coiled Fuse)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_bomb_cog_option_b,
+            sourceArtifactFile = "drawable-nodpi/img_enemy_mmb_bomb_cog_option_b.png",
+            sourceMd5 = "77caa55469241db009cf8bc3ea56140d",
+        ),
+        "conduit_drone" to ApprovedEnemyArtworkSpec(
+            enemyKey = "conduit_drone",
+            displayName = "Conduit Support Drone",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Conduit Support Drone, Hovering Brass/Gunmetal Tether Sphere with Cyan Lens & Capacitor Antennae)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_conduit_drone_option_b,
+            sourceArtifactFile = "drawable-nodpi/img_enemy_mmb_conduit_drone_option_b.png",
+            sourceMd5 = "ed7c1cafc52a5e34bbcd579f7b0789cc",
+        ),
+        "machine_artillery" to ApprovedEnemyArtworkSpec(
+            enemyKey = "machine_artillery",
+            displayName = "Machine Empire Artillery Bombardier",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Machine Artillery Bombardier, Riveted Brass Visor Gunner with Twin-Barrel Siege Plasma Cannon)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_artillery_option_b,
+            sourceArtifactFile = "drawable-nodpi/img_enemy_mmb_artillery_option_b.png",
+            sourceMd5 = "d86c6434dd0b39b9149e799eee0b2e18",
+        ),
         "klank_orbus" to ApprovedEnemyArtworkSpec(
             enemyKey = "klank_orbus",
             displayName = "Klank & Orbus",
@@ -2694,6 +2734,14 @@ object OverhaulPipelineCatalog {
             enemyKey = "king_mondo",
             displayName = "King Mondo",
             approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (King Mondo, Gunmetal/Gold Machine Emperor with Tall Spiked Crown, Green Visor, Crimson Cape & Sword of Damocles)",
+            spriteDrawableRes = R.drawable.img_enemy_mmb_king_mondo_option_b,
+            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_king_mondo_candidate.png",
+            sourceMd5 = "28fb4acfa03e6727724f3f36556580ca",
+        ),
+        "giant_king_mondo" to ApprovedEnemyArtworkSpec(
+            enemyKey = "giant_king_mondo",
+            displayName = "Giant King Mondo",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Giant King Mondo, Colossal Preserved King Mondo Identity with Giant-Scale Animation Sheet)",
             spriteDrawableRes = R.drawable.img_enemy_mmb_king_mondo_option_b,
             sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_king_mondo_candidate.png",
             sourceMd5 = "28fb4acfa03e6727724f3f36556580ca",
@@ -2804,19 +2852,24 @@ object OverhaulPipelineCatalog {
         val name = enemyName.lowercase()
         val isZPutty = id.contains("zputty") || name.contains("z-putty") || name.contains("z putty")
         val canonicalKey = when {
+            id.contains("giant_king_mondo") || name.contains("giant king mondo") || name.contains("giant mondo") -> "giant_king_mondo"
             id.contains("mondo") || name.contains("mondo") -> "king_mondo"
             id.contains("machina") || name.contains("machina") -> "queen_machina"
             id.contains("gasket") || name.contains("gasket") -> "prince_gasket"
             id.contains("archerina") || name.contains("archerina") -> "princess_archerina"
             id.contains("sprocket") || name.contains("sprocket") -> "prince_sprocket"
             id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus") -> "klank_orbus"
+            id.contains("bomb_cog") || id.contains("saboteur") || name.contains("bomb cog") || name.contains("saboteur") -> "bomb_cog"
+            id.contains("conduit") || id.contains("drone") || name.contains("conduit") || name.contains("drone") -> "conduit_drone"
+            id.contains("artillery") || id.contains("bombardier") || id.contains("marksman") ||
+                name.contains("artillery") || name.contains("bombardier") || name.contains("marksman") -> "machine_artillery"
+            id.contains("heavy_cog") || id.contains("sentinel") || name.contains("heavy cog") -> "heavy_cog_sentinel"
+            id.contains("shock_overseer") || id.contains("overseer") || name.contains("shock overseer") -> "shock_overseer"
             id == "machine_cog" ||
                 id.contains("_cog") ||
                 id.contains("cog_") ||
-                id.contains("shock_overseer") ||
                 name.contains("cog ") ||
-                name.endsWith(" cog") ||
-                name.contains("shock overseer") -> "machine_cog"
+                name.endsWith(" cog") -> "machine_cog"
             id.contains("goldar") || name.contains("goldar") -> "goldar"
             id.contains("snizzard") || name.contains("snizzard") -> "snizzard"
             id.contains("eye_guy") || name.contains("eye guy") -> "eye_guy"

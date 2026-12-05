@@ -647,8 +647,8 @@ object RangerModeChangeCatalog {
             transformationCallout = "Fire Heart Merge — Mystic Battlizer Ignite!",
             transformationChoreographyDesc = "Nick fuses directly with the dragon Fire Heart, unfurling blazing crimson-and-steel dragon wings, horned golden dragon-crest armor, a roaring dragon belt buckle, and twin Dragon Fire battle blades.",
             statSummaryLabel = "+35% Melee ATK • +32% Special ATK • +20% DEF • +22 SPD • +22% CRIT • +24% Max HP Barrier",
-            primaryAuraColor = RangerCrimson,
-            secondaryAuraColor = MorphinGold,
+            primaryAuraColor = Color(0xFFFF4500),
+            secondaryAuraColor = Color(0xFFFFB300),
             atkMultiplier = 1.35f,
             defMultiplier = 1.20f,
             rangedAtkMultiplier = 1.24f,
@@ -883,6 +883,41 @@ object RangerModeChangeCatalog {
                     description = "Blazes around the perimeter atop a holographic Time Force clock dial, locking all enemies in temporal stasis (Stun 1t) while shielding allies!",
                 ),
             ),
+        ),
+
+        // =====================================================================
+        // 11. MIGHTY MORPHIN GREEN RANGER -> METALLIC EMERALD ARMOR MODE
+        //     Uses the metallic green ranger sprite (former alternate costume)
+        //     with a more intense green aura and stronger energy saturation,
+        //     preserving the exact same Ranger identity and moves (no gameplay changes).
+        // =====================================================================
+        RangerModeChangeSpec(
+            rangerId = "mmpr_green",
+            modeName = "Metallic Emerald Armor",
+            shortBadgeLabel = "METALLIC ARMOR",
+            transformedSuitFormId = "suit_mmpr_green_metallic",
+            hdVariantId = "suit_mmpr_green_metallic",
+            transformationTitle = "METALLIC ARMOR — DRAGON POWER!",
+            transformationCallout = "Metallic Emerald Armor — High-Saturation Dragon Aura!",
+            transformationChoreographyDesc = "Tommy raises the Dragon Dagger as a surging column of mystical emerald Dragon Power ignites his suit into high-gloss Metallic Emerald Armor, intensifying his green aura and energy saturation while preserving his classic Dragon Ranger martial arts and Dragon Dagger mastery.",
+            statSummaryLabel = "Intensified Emerald Dragon Aura • High-Saturation Metallic Shimmer • Classic Dragon Power Kit",
+            primaryAuraColor = Color(0xFF00E676),
+            secondaryAuraColor = MorphinGold,
+            atkMultiplier = 1.0f,
+            defMultiplier = 1.0f,
+            rangedAtkMultiplier = 1.0f,
+            rangedDefMultiplier = 1.0f,
+            specialAtkMultiplier = 1.0f,
+            specialDefMultiplier = 1.0f,
+            speedDelta = 0,
+            accuracyDelta = 0,
+            critBonusDeltaPct = 0,
+            evasionBonusDeltaPct = 0,
+            instantBarrierPctMaxHp = 0.0f,
+            instantEpRestore = 0,
+            requiresUnlockedSuitFormId = "suit_mmpr_green_metallic",
+            unlockSourceHint = "Morphin Wave Pass • Rank 10",
+            alternateMoves = RangerMoveCatalog.movesFor("mmpr_green"),
         ),
     ).associateBy { it.rangerId }
 

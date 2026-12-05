@@ -470,12 +470,26 @@ enum class ExpeditionDifficulty(
     STANDARD("standard", "Standard", "STD", 120L, 1.00f, 1.00f, 1.00f, DragonEmerald),
     VETERAN("veteran", "Veteran", "VET", 240L, 1.45f, 1.45f, 1.35f, CyberCyan),
     ELITE("elite", "Elite", "ELT", 360L, 1.95f, 1.95f, 1.75f, MorphinGold),
-    MASTER("master", "Master", "MST", 480L, 2.60f, 2.55f, 2.25f, ShadowViolet),
     OVERDRIVE("overdrive", "Overdrive", "OVR", 600L, 3.40f, 3.25f, 2.85f, RangerCrimson);
 
     companion object {
-        fun fromKey(key: String?): ExpeditionDifficulty =
-            entries.find { it.key == key } ?: STANDARD
+        const val LEGACY_MASTER_KEY: String = "master"
+
+        fun isLegacyMasterKey(key: String?): Boolean =
+            key?.trim()?.equals(LEGACY_MASTER_KEY, ignoreCase = true) == true
+
+        /**
+         * Resolves a persisted difficulty key safely.
+         * Legacy saved "master" Expedition records normalize cleanly to [OVERDRIVE]
+         * so in-flight or saved legacy deployments remain playable and collectible.
+         */
+        fun fromKey(key: String?): ExpeditionDifficulty {
+            val normalized = key?.trim()?.lowercase().orEmpty()
+            if (normalized == LEGACY_MASTER_KEY) return OVERDRIVE
+            return entries.find { it.key == normalized } ?: STANDARD
+        }
+
+        fun normalizeKey(key: String?): String = fromKey(key).key
     }
 }
 
@@ -880,36 +894,74 @@ object ExpeditionCatalog {
 
 object ExpeditionEngine {
 
-    /** Master Difficulty baseline Power Rating (15,000 PR) + mission progression scaling. */
-    const val MASTER_DIFFICULTY_BASE_POWER_RATING: Int = 15_000
-
-    /** Expedition Master Difficulty reward pool increase (+25%), applied strictly ONCE. */
-    const val MASTER_REWARD_POOL_MULTIPLIER: Float = 1.25f
-
     /**
-     * Computes Expedition target Power Rating.
-     * For [ExpeditionDifficulty.MASTER], starts at 15,000 PR and scales cleanly with
-     * each expedition's progression baseline (NO Special Ops weekly debuffs on Expeditions).
+     * Computes Expedition target Power Rating cleanly from each expedition's baseline
+     * and the selected [ExpeditionDifficulty] tier.
      */
-    fun targetPowerFor(expedition: ExpeditionDef, difficulty: ExpeditionDifficulty): Int {
-        if (difficulty == ExpeditionDifficulty.MASTER) {
-            val baseOffset = (expedition.baseTargetPower - 860).coerceAtLeast(0)
-            val progressionDelta = (baseOffset * 2.25f).roundToInt()
-            val prestigeBonus = if (expedition.isHiddenPrestige) 2_500 else 0
-            return MASTER_DIFFICULTY_BASE_POWER_RATING + progressionDelta + prestigeBonus
-        }
-        return (expedition.baseTargetPower * difficulty.targetPowerMultiplier).roundToInt().coerceAtLeast(100)
-    }
+    fun targetPowerFor(expedition: ExpeditionDef, difficulty: ExpeditionDifficulty): Int =
+        (expedition.baseTargetPower * difficulty.targetPowerMultiplier).roundToInt().coerceAtLeast(100)
+
+    /** Deterministic ledger key for atomic, idempotent Expedition reward claims. */
+    fun deploymentClaimKey(expeditionId: String, startedAtMs: Long): String =
+        "exp_deploy:$expeditionId:$startedAtMs"
 
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
-    fun encodeDeployment(deployment: ActiveExpeditionDeployment): String = json.encodeToString(deployment)
+    /**
+     * Normalizes legacy saved deployment records (e.g. removed "master" difficulty)
+     * without altering startedAtMs, durationMs, or assigned Ranger/Zord.
+     */
+    fun normalizeDeployment(deployment: ActiveExpeditionDeployment): ActiveExpeditionDeployment {
+        val normalizedDifficulty = ExpeditionDifficulty.normalizeKey(deployment.difficultyKey)
+        val safeDuration = if (deployment.durationMs > 0L) {
+            deployment.durationMs
+        } else {
+            ExpeditionDifficulty.fromKey(normalizedDifficulty).durationSeconds * 1000L
+        }
+        return if (deployment.difficultyKey == normalizedDifficulty && deployment.durationMs == safeDuration) {
+            deployment
+        } else {
+            deployment.copy(
+                difficultyKey = normalizedDifficulty,
+                durationMs = safeDuration,
+            )
+        }
+    }
+
+    fun encodeDeployment(deployment: ActiveExpeditionDeployment): String =
+        json.encodeToString(normalizeDeployment(deployment))
 
     fun decodeDeployment(raw: String): ActiveExpeditionDeployment? = runCatching {
-        json.decodeFromString<ActiveExpeditionDeployment>(raw)
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("{")) {
+            normalizeDeployment(json.decodeFromString<ActiveExpeditionDeployment>(trimmed))
+        } else if (trimmed.contains("|")) {
+            val parts = trimmed.split("|")
+            val dep = when (parts.size) {
+                5 -> ActiveExpeditionDeployment(
+                    difficultyKey = parts[0],
+                    rangerId = parts[1],
+                    zordId = parts[2],
+                    startedAtMs = parts[3].toLongOrNull() ?: 0L,
+                    durationMs = parts[4].toLongOrNull() ?: 0L,
+                )
+                6 -> ActiveExpeditionDeployment(
+                    expeditionId = parts[0],
+                    rangerId = parts[1],
+                    zordId = parts[2],
+                    difficultyKey = parts[3],
+                    startedAtMs = parts[4].toLongOrNull() ?: 0L,
+                    durationMs = parts[5].toLongOrNull() ?: 0L,
+                )
+                else -> json.decodeFromString<ActiveExpeditionDeployment>(trimmed)
+            }
+            normalizeDeployment(dep)
+        } else {
+            normalizeDeployment(json.decodeFromString<ActiveExpeditionDeployment>(trimmed))
+        }
     }.getOrNull()
 
     fun activeDeployments(profile: PlayerProfile): List<ActiveExpeditionDeployment> =
@@ -987,9 +1039,7 @@ object ExpeditionEngine {
 
         val starRewardScalar = PerformanceRatingConfig.expeditionRewardMultiplierForStars(stars)
         val starXpScalar = PerformanceRatingConfig.expeditionXpMultiplierForStars(stars)
-        // Expedition Master Difficulty +25% reward pool bonus — applied ONCE here only.
-        val masterPoolBonus = if (difficulty == ExpeditionDifficulty.MASTER) MASTER_REWARD_POOL_MULTIPLIER else 1.0f
-        val rewardMult = difficulty.rewardMultiplier * starRewardScalar * partnership.rewardYieldMultiplier * masterPoolBonus
+        val rewardMult = difficulty.rewardMultiplier * starRewardScalar * partnership.rewardYieldMultiplier
         val xpMult = difficulty.passXpMultiplier * starXpScalar * (if (partnership.isActive) 1.12f else 1.0f)
 
         val firstClearAvailable = expedition.guaranteedFirstClearRangerId != null &&
@@ -1007,14 +1057,14 @@ object ExpeditionEngine {
             expeditionGems = (expedition.baseExpeditionGems * rewardMult).roundToInt().coerceAtLeast(12),
             powerCoins = (expedition.basePowerCoins * rewardMult).roundToInt().coerceAtLeast(80),
             morphinCrystals = (expedition.baseMorphinCrystals * rewardMult).roundToInt().coerceAtLeast(6),
-            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * starRewardScalar * masterPoolBonus).roundToInt().coerceAtLeast(1),
+            upgradeCores = (expedition.baseUpgradeCores * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
             colorCrystalColor = expedition.crystalColor,
-            colorCrystalAmount = (2f * difficulty.rewardMultiplier * starRewardScalar * masterPoolBonus).roundToInt().coerceAtLeast(1),
-            materialX = (if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || stars >= 5) {
+            colorCrystalAmount = (2f * difficulty.rewardMultiplier * starRewardScalar).roundToInt().coerceAtLeast(1),
+            materialX = if (difficulty.ordinal >= ExpeditionDifficulty.VETERAN.ordinal || stars >= 5) {
                 (1 + difficulty.ordinal).coerceAtMost(5)
             } else {
                 1
-            } * masterPoolBonus).roundToInt().coerceAtLeast(1),
+            },
             passXp = (expedition.basePassXp * xpMult).roundToInt().coerceAtLeast(60)
                 .coerceAtMost(SecureRewardClaimEngine.MAX_SINGLE_EXPEDITION_PASS_XP.toInt()),
             guaranteesRangerUnlockId = if (firstClearAvailable) expedition.guaranteedFirstClearRangerId else null,

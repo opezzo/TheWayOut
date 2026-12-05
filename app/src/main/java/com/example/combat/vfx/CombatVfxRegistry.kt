@@ -853,6 +853,34 @@ object CombatVfxRegistry {
                 sfxReference = "sfx_boss_phase",
             ),
         )
+        add(
+            VfxEffectSpec(
+                id = "vfx_king_mondo_ear_sparks",
+                displayName = "King Mondo Angry Ear-Sparks",
+                category = VfxCategory.VFX_10_ENEMY_COMBAT,
+                associatedEventOrAbility = "king_mondo_ear_sparks",
+                pattern = VfxRenderPattern.BOSS_PHASE_AURA,
+                isReusableFoundation = true,
+                enemyFaction = EnemyFaction.MACHINE_EMPIRE,
+                element = VfxElementType.LIGHTNING,
+                spriteSheet = VfxSheetRefs.ELEM_LIGHTNING,
+                timing = VfxStageTiming.SIGNATURE_SPECIAL,
+                attachment = VfxAttachmentPoint.CASTER_ORIGIN,
+                primaryLayer = VfxRenderLayer.IMPACT_FLASH,
+                activeLayers = listOf(
+                    VfxRenderLayer.ENERGY_CORE,
+                    VfxRenderLayer.PARTICLES,
+                    VfxRenderLayer.IMPACT_FLASH,
+                ),
+                defaultPrimaryColor = Color(0xFFF8FAFC),
+                defaultSecondaryColor = Color(0xFF7DD3FC),
+                scale = 1.15f,
+                particleConfig = VfxParticleConfig(count = 24, shape = VfxParticleShape.MECHANICAL_SPARK, includeDustGroundPuff = false),
+                lightingConfig = VfxLightingConfig(bloomRadiusMultiplier = 1.25f, bloomAlpha = 0.38f, screenFlashCapAlpha = 0.08f),
+                performancePriority = VfxPerformancePriority.HIGH,
+                sfxReference = "sfx_electric_sparks",
+            ),
+        )
 
         // =====================================================================
         // VFX 11 — ZORD COMBAT (HEAVY MECHANICAL WEIGHT & COMPONENT BREAKS)

@@ -216,7 +216,9 @@ object HdPixelVfxCanvasRenderer {
             val origin = scaledResolveAnchor(inst.attackerId) ?: scaledStageCenter
             val resolvedIdentity = com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolve(inst.identity)
             val useFormPalette = !inst.identity.suitFormId.isNullOrBlank() &&
-                (resolvedIdentity.motifStyle.startsWith("battlizer_") || resolvedIdentity.motifStyle.startsWith("ancient_mystic_"))
+                (resolvedIdentity.motifStyle.startsWith("battlizer_") ||
+                    resolvedIdentity.motifStyle.startsWith("ancient_mystic_") ||
+                    resolvedIdentity.motifStyle.startsWith("mode_mmpr_green_metallic"))
             val primary = if (useFormPalette) resolvedIdentity.primaryColor else inst.identity.primaryColor
             val secondary = if (useFormPalette) resolvedIdentity.secondaryColor else inst.identity.secondaryColor
             val casterScale = scaledMetrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
@@ -484,7 +486,9 @@ object HdPixelVfxCanvasRenderer {
             val useAltWeaponPalette = !inst.identity.equippedAlternateWeaponId.isNullOrBlank() &&
                 inst.identity.preferResolvedWeaponPalette
             val useFormPalette = !inst.identity.suitFormId.isNullOrBlank() &&
-                (resolvedIdentity.motifStyle.startsWith("battlizer_") || resolvedIdentity.motifStyle.startsWith("ancient_mystic_"))
+                (resolvedIdentity.motifStyle.startsWith("battlizer_") ||
+                    resolvedIdentity.motifStyle.startsWith("ancient_mystic_") ||
+                    resolvedIdentity.motifStyle.startsWith("mode_mmpr_green_metallic"))
             val primary = when {
                 useFormPalette -> resolvedIdentity.primaryColor
                 useAltWeaponPalette && resolvedIdentity.primaryColor != com.example.ui.theme.MorphinGold -> resolvedIdentity.primaryColor
@@ -2379,6 +2383,11 @@ object HdPixelVfxCanvasRenderer {
                 fx.updateAnchors(origin, targets.ifEmpty { listOf(target) }, scale)
                 fx.setProgress(progress)
             }
+            is com.example.combat.vfx.pixel.PixelKingMondoEarSparksEffectInstance -> {
+                val headOffset = Offset(origin.x, origin.y - (if (fx.isGiant) 36f else 22f) * scale)
+                fx.updateAnchor(headOffset, scale)
+                fx.setProgress(progress)
+            }
             is com.example.combat.vfx.pixel.PixelZordMechanicalEffectInstance -> {
                 fx.updateAnchors(origin, targets.ifEmpty { listOf(target) }, scale)
                 fx.setProgress(progress)
@@ -2889,18 +2898,32 @@ object HdPixelVfxCanvasRenderer {
                         )
                     }
                     VfxRenderPattern.BOSS_PHASE_AURA -> {
-                        com.example.combat.vfx.pixel.PixelBossPhaseEffectInstance(
-                            id = "persist_fg_boss_phase_$compositeKey",
-                            origin = origin,
-                            targets = targets.ifEmpty { listOf(target) },
-                            primaryColor = primArg,
-                            secondaryColor = secArg,
-                            enemyFaction = inst.identity.enemyFaction ?: inst.spec.enemyFaction ?: com.example.model.EnemyFaction.ZEDDS_EMPIRE,
-                            scale = scale,
-                            isBackgroundPass = false,
-                            totalDuration = inst.durationMs / 1000f,
-                            motifStyle = identity.motifStyle,
-                        )
+                        if (inst.spec.id == "vfx_king_mondo_ear_sparks") {
+                            val isGiantMondo = inst.attackerId.contains("giant", ignoreCase = true) || scale >= 1.45f
+                            val headOffset = Offset(origin.x, origin.y - (if (isGiantMondo) 36f else 22f) * scale)
+                            com.example.combat.vfx.pixel.PixelKingMondoEarSparksEffectInstance(
+                                id = "persist_fg_mondo_sparks_$compositeKey",
+                                headCenter = headOffset,
+                                scale = scale,
+                                isGiant = isGiantMondo,
+                                primaryColor = primArg,
+                                secondaryColor = secArg,
+                                totalDuration = (inst.durationMs / 1000f).coerceAtLeast(0.45f),
+                            )
+                        } else {
+                            com.example.combat.vfx.pixel.PixelBossPhaseEffectInstance(
+                                id = "persist_fg_boss_phase_$compositeKey",
+                                origin = origin,
+                                targets = targets.ifEmpty { listOf(target) },
+                                primaryColor = primArg,
+                                secondaryColor = secArg,
+                                enemyFaction = inst.identity.enemyFaction ?: inst.spec.enemyFaction ?: com.example.model.EnemyFaction.ZEDDS_EMPIRE,
+                                scale = scale,
+                                isBackgroundPass = false,
+                                totalDuration = inst.durationMs / 1000f,
+                                motifStyle = identity.motifStyle,
+                            )
+                        }
                     }
                     else -> {
                         com.example.combat.vfx.pixel.PixelWeaponSlashEffectInstance(

@@ -102,16 +102,68 @@ enum class HdEnemyAnimState(
     override val stateKey: String,
     override val displayName: String,
 ) : HdAnimStateKey {
+    // Standard Enemy States (12)
     IDLE("enemy_idle", "Idle"),
+    ALERT_READY("enemy_alert_ready", "Alert / Ready"),
+    BASIC_ATTACK("enemy_basic_attack", "Basic Attack"),
+    TELEGRAPH_CHARGE("enemy_telegraph_charge", "Telegraph / Charge"),
+    SPECIAL_ABILITY("enemy_special_ability", "Special Ability"),
+    GUARD_SHIELD("enemy_guard_shield", "Guard / Shield"),
+    MECHANIC_INTERACT("enemy_mechanic_interact", "Mechanic / Interact"),
+    INTERRUPT_STAGGER("enemy_interrupt_stagger", "Interrupt / Stagger"),
+    VULNERABLE_EXPOSED("enemy_vulnerable_exposed", "Vulnerable / Exposed"),
+    HIT_REACTION("enemy_hit_reaction", "Hit Reaction"),
+    DEFEAT("enemy_defeat", "Defeat"),
+    SPAWN_DROP("enemy_spawn_drop", "Spawn / Drop"),
+
+    // Boss & Giant Boss States (7)
+    INTRO_TAUNT("boss_intro_taunt", "Intro / Taunt"),
+    PHASE_TRANSITION("boss_phase_transition", "Phase Transition"),
+    ENV_SYNCHRONIZE("boss_env_synchronize", "Environmental Synchronize"),
+    ULTIMATE_FINISHER("boss_ultimate_finisher", "Ultimate Finisher"),
+    GIANT_SWEEP("boss_giant_sweep", "Giant Sweep"),
+    GIANT_BEAM("boss_giant_beam", "Giant Beam"),
+    GIANT_COLLAPSE("boss_giant_collapse", "Giant Collapse"),
+
+    // Expressive Signature Boss Reaction (King Mondo & Giant King Mondo)
+    ANGRY_EAR_SPARKS("boss_angry_ear_sparks", "Angry Ear-Sparks Reaction"),
+
+    // Legacy compatibility aliases
     ATTACK("enemy_attack", "Attack"),
     SPECIAL("enemy_special", "Special"),
-    HIT("enemy_hit", "Hit"),
-    DEFEAT("enemy_defeat", "Defeat"),
+    HIT("enemy_hit", "Hit");
+
+    companion object {
+        val standardEnemyStates: List<HdEnemyAnimState> = listOf(
+            IDLE,
+            ALERT_READY,
+            BASIC_ATTACK,
+            TELEGRAPH_CHARGE,
+            SPECIAL_ABILITY,
+            GUARD_SHIELD,
+            MECHANIC_INTERACT,
+            INTERRUPT_STAGGER,
+            VULNERABLE_EXPOSED,
+            HIT_REACTION,
+            DEFEAT,
+            SPAWN_DROP,
+        )
+
+        val bossAndGiantStates: List<HdEnemyAnimState> = listOf(
+            INTRO_TAUNT,
+            PHASE_TRANSITION,
+            ENV_SYNCHRONIZE,
+            ULTIMATE_FINISHER,
+            GIANT_SWEEP,
+            GIANT_BEAM,
+            GIANT_COLLAPSE,
+        )
+    }
 }
 
 /**
  * Reusable pixel-art VFX cue taxonomy decoupled from sprite sheets.
- * Covers both Ranger combat cues and all 6 required Dragonzord mechanical VFX categories.
+ * Covers Ranger combat cues, Dragonzord mechanical VFX categories, and Machine Moon Base enemy/boss cues.
  */
 enum class HdVfxCueType {
     NONE,
@@ -133,6 +185,18 @@ enum class HdVfxCueType {
     ZORD_MECHANICAL_IMPACT,
     ZORD_ATTACK_FLASH,
     ZORD_SPECIAL_FINISHER,
+
+    // Machine Moon Base Wave 2-3 Enemy & Boss reusable VFX cues
+    MONDO_EAR_SPARKS,
+    ENEMY_TELEGRAPH_LOCK,
+    ENEMY_BOMB_FUSE_TICK,
+    ENEMY_SHIELD_TETHER,
+    ENEMY_INTERRUPT_SHATTER,
+    BOSS_PHASE_SURGE,
+    BOSS_MONOCLE_ORBITAL_BEAM,
+    BOSS_DAMOCLES_LIGHTNING,
+    ENV_STEAM_VENT,
+    ENV_CAPACITOR_ARC,
 }
 
 /**
@@ -248,6 +312,11 @@ data class HdCharacterAnimPackage(
         if (stateKey == HdRangerAnimState.COMBO_SEQUENCE.stateKey) {
             sequences[HdRangerAnimState.ULTIMATE_ABILITY.stateKey]?.let { return it }
             sequences[HdRangerAnimState.UNIQUE_ABILITY.stateKey]?.let { return it }
+        }
+        when (stateKey) {
+            HdEnemyAnimState.ATTACK.stateKey -> sequences[HdEnemyAnimState.BASIC_ATTACK.stateKey]?.let { return it }
+            HdEnemyAnimState.SPECIAL.stateKey -> sequences[HdEnemyAnimState.SPECIAL_ABILITY.stateKey]?.let { return it }
+            HdEnemyAnimState.HIT.stateKey -> sequences[HdEnemyAnimState.HIT_REACTION.stateKey]?.let { return it }
         }
         return sequences[defaultCombatIdleStateKey]
             ?: sequences[defaultIdleStateKey]

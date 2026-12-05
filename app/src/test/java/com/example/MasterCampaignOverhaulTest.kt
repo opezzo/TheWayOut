@@ -481,16 +481,15 @@ class MasterCampaignOverhaulTest {
         assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv8").isFailure)
         assertTrue(repo.claimMasterReward(profile, MasterId.CAPTAIN_MITCHELL.id, "mitchell_rew_lv10").isFailure)
 
-        // Commit to Captain Mitchell and level to 100 via real Master challenge & Battle Tower XP progression
+        // Commit to Captain Mitchell and level to 100 via real Battle Tower XP progression
         assertTrue(repo.commitMaster(profile, MasterId.CAPTAIN_MITCHELL.id).isSuccess)
-        val challenges = TerraVentureCatalog.challenges.filter { it.masterId == MasterId.CAPTAIN_MITCHELL }
-        for (challenge in challenges) {
-            profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
-            repo.completeMasterChallenge(profile, MasterId.CAPTAIN_MITCHELL.id, challenge.id)
-        }
         profile = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
+        // Unmet challenges must be rejected before requirements are met
+        val firstMitchellChallenge = TerraVentureCatalog.challenges.first { it.masterId == MasterId.CAPTAIN_MITCHELL }
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.CAPTAIN_MITCHELL.id, firstMitchellChallenge.id).isFailure)
+
         var safety = 0
-        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 450) {
+        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 700) {
             assertTrue(
                 repo.recordBattleTowerOutcome(
                     profile = profile,

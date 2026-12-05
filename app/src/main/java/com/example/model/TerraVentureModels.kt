@@ -467,6 +467,182 @@ object TerraVentureCatalog {
         return (pruned + claimKey).distinct()
     }
 
+    fun dailyProgressCount(
+        profile: PlayerProfile,
+        key: String,
+        dayKey: String = currentDailyKey(),
+    ): Long {
+        if (profile.dailyResetKey != dayKey) return 0L
+        return (profile.dailyProgress[key] ?: 0L).coerceAtLeast(0L)
+    }
+
+    fun dailyBattleWins(
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+    ): Long {
+        if (profile.dailyResetKey != dayKey) return 0L
+        return maxOf(
+            profile.dailyProgress["battles_won"] ?: 0L,
+            profile.dailyProgress["campaign_wins"] ?: 0L,
+        ).coerceAtLeast(0L)
+    }
+
+    fun dailyCrystalTrialCount(
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+    ): Long {
+        if (profile.dailyResetKey != dayKey) return 0L
+        return profile.dailyCrystalTrialRuns.values.sum().coerceAtLeast(0L)
+    }
+
+    fun weeklyStatKey(
+        metric: String,
+        weekKey: String = currentWeeklyKey(),
+    ): String = "wk_${weekKey.replace('-', '_')}_$metric"
+
+    fun weeklyProgressCount(
+        profile: PlayerProfile,
+        metric: String,
+        weekKey: String = currentWeeklyKey(),
+    ): Long = (profile.combatStats[weeklyStatKey(metric, weekKey)] ?: 0L).coerceAtLeast(0L)
+
+    fun weeklySpecOpsClears(
+        profile: PlayerProfile,
+        weekKey: String = currentWeeklyKey(),
+    ): Long {
+        if (profile.specOpsWeekKey != weekKey) return 0L
+        return profile.specOpsWeeklyClears.values.sum().coerceAtLeast(0L)
+    }
+
+    private fun evaluateCycleScopedProgress(
+        challengeId: String,
+        profile: PlayerProfile,
+        dayKey: String,
+        weekKey: String,
+    ): Long? = when (challengeId) {
+        // Master Kaku — Daily & Weekly
+        "kaku_d1_daily_guard" ->
+            dailyProgressCount(profile, "shields_raised", dayKey) +
+                dailyProgressCount(profile, "hits_guarded", dayKey) +
+                dailyProgressCount(profile, "support_moves", dayKey)
+        "kaku_d2_daily_sparring" -> dailyBattleWins(profile, dayKey)
+        "kaku_w1_iron_fortress" ->
+            maxOf(
+                weeklyProgressCount(profile, "flawless_wins", weekKey),
+                weeklyProgressCount(profile, "battles_won", weekKey),
+            )
+        "kaku_w2_carrier_doctrine" ->
+            weeklyProgressCount(profile, "zord_deploys", weekKey) +
+                weeklyProgressCount(profile, "status_applied", weekKey)
+
+        // Zordon — Daily & Weekly
+        "zordon_d1_grid_patrol" -> dailyBattleWins(profile, dayKey)
+        "zordon_d2_combo_sync" ->
+            dailyProgressCount(profile, "combo_attacks", dayKey) +
+                dailyProgressCount(profile, "united_attacks", dayKey)
+        "zordon_w1_eltar_campaign" -> weeklyProgressCount(profile, "battles_won", weekKey)
+        "zordon_w2_megazord_alliance" -> weeklyProgressCount(profile, "zord_deploys", weekKey)
+
+        // Gosei — Daily & Weekly
+        "gosei_d1_earth_watch" ->
+            dailyCrystalTrialCount(profile, dayKey) +
+                dailyProgressCount(profile, "support_moves", dayKey)
+        "gosei_d2_power_cards" -> dailyBattleWins(profile, dayKey) * 30L
+        "gosei_w1_prismatic_trials" ->
+            weeklyProgressCount(profile, "crystal_trials", weekKey) +
+                weeklyProgressCount(profile, "status_applied", weekKey)
+        "gosei_w2_terra_endurance" -> weeklyProgressCount(profile, "battles_won", weekKey)
+
+        // Princess Shayla — Daily & Weekly
+        "shayla_d1_wild_call" -> dailyProgressCount(profile, "zord_deploys", dayKey)
+        "shayla_d2_spring_blessing" -> dailyBattleWins(profile, dayKey)
+        "shayla_w1_animarium_awakening" -> weeklyProgressCount(profile, "zord_deploys", weekKey)
+        "shayla_w2_sanctuary_harmony" -> weeklyProgressCount(profile, "battles_won", weekKey)
+
+        // Captain Mitchell — Daily & Weekly
+        "mitchell_d1_rescue_sortie" ->
+            dailyBattleWins(profile, dayKey) +
+                dailyProgressCount(profile, "expeditions_completed", dayKey)
+        "mitchell_d2_precision_fire" ->
+            dailyProgressCount(profile, "core_strikes_used", dayKey) +
+                dailyProgressCount(profile, "special_attacks", dayKey) +
+                dailyBattleWins(profile, dayKey) * 4L
+        "mitchell_w1_aquabase_ops" ->
+            weeklySpecOpsClears(profile, weekKey) +
+                weeklyProgressCount(profile, "expeditions", weekKey)
+        "mitchell_w2_solar_overdrive" -> weeklyProgressCount(profile, "battles_won", weekKey)
+
+        // Dimitria — Daily & Weekly
+        "dimitria_d1_morning_inquiry" -> dailyBattleWins(profile, dayKey)
+        "dimitria_d2_weakness_insight" ->
+            dailyProgressCount(profile, "status_applied", dayKey) +
+                dailyProgressCount(profile, "special_attacks", dayKey) +
+                dailyBattleWins(profile, dayKey) * 2L
+        "dimitria_w1_inquiris_trials" -> weeklyProgressCount(profile, "battles_won", weekKey)
+        "dimitria_w2_cosmic_horizon" -> weeklyProgressCount(profile, "battles_won", weekKey)
+
+        else -> null
+    }
+
+    /**
+     * Authoritative challenge progress evaluation respecting UTC daily/weekly cycle resets.
+     * Daily challenges ALWAYS return 0 if [PlayerProfile.dailyResetKey] != [dayKey].
+     */
+    fun evaluateChallengeProgress(
+        challenge: MasterChallengeDef,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Int {
+        if (challenge.cadence == MasterChallengeCadence.DAILY && profile.dailyResetKey != dayKey) {
+            return 0
+        }
+        val raw = evaluateCycleScopedProgress(challenge.id, profile, dayKey, weekKey)
+            ?.toInt()
+            ?: challenge.evaluateProgress(profile)
+        return raw.coerceIn(0, challenge.targetCount.coerceAtLeast(0))
+    }
+
+    fun challengeLedgerKey(
+        challenge: MasterChallengeDef,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): String = "master_ch:${challengeClaimKey(challenge, dayKey, weekKey)}"
+
+    fun rewardLedgerKey(rewardId: String): String = "master_rw:$rewardId"
+
+    /**
+     * Authoritative eligibility check shared by UI, ViewModel, and Online/Offline repositories.
+     * Returns null when the challenge is legitimately eligible to claim, or a user-facing rejection reason.
+     */
+    fun validateChallengeClaim(
+        challenge: MasterChallengeDef,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): String? {
+        if (!challenge.masterId.matchesId(profile.activeMasterId)) {
+            return "Commit to ${challenge.masterId.masterName} to claim their challenges."
+        }
+        if (isChallengeCompleted(challenge, profile.completedMasterChallengeIds, dayKey, weekKey) ||
+            challengeLedgerKey(challenge, dayKey, weekKey) in profile.claimedRewardLedger
+        ) {
+            return "${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle."
+        }
+        val progress = evaluateChallengeProgress(challenge, profile, dayKey, weekKey)
+        if (progress < challenge.targetCount) {
+            return "Requirement not yet met for ${challenge.title} ($progress/${challenge.targetCount})."
+        }
+        return null
+    }
+
+    fun isChallengeEligibleToClaim(
+        challenge: MasterChallengeDef,
+        profile: PlayerProfile,
+        dayKey: String = currentDailyKey(),
+        weekKey: String = currentWeeklyKey(),
+    ): Boolean = validateChallengeClaim(challenge, profile, dayKey, weekKey) == null
+
     fun challengesFor(
         masterId: MasterId,
         cadence: MasterChallengeCadence? = null,
@@ -586,7 +762,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(5) },
+            evaluateProgress = { (evaluateCycleScopedProgress("kaku_d1_daily_guard", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 5) },
         ),
         MasterChallengeDef(
             id = "kaku_d2_daily_sparring",
@@ -601,7 +777,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon.coerceAtMost(3L)).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("kaku_d2_daily_sparring", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "kaku_w1_iron_fortress",
@@ -616,7 +792,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon).toInt().coerceAtMost(10) },
+            evaluateProgress = { (evaluateCycleScopedProgress("kaku_w1_iron_fortress", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 10) },
         ),
         MasterChallengeDef(
             id = "kaku_w2_carrier_doctrine",
@@ -631,7 +807,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["armor_breaks_applied"] ?: 0L)).toInt().coerceAtMost(10) },
+            evaluateProgress = { (evaluateCycleScopedProgress("kaku_w2_carrier_doctrine", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 10) },
         ),
         MasterChallengeDef(
             id = "kaku_c1_tortoise_guard",
@@ -641,7 +817,7 @@ object TerraVentureCatalog {
             targetCount = 15,
             xpAward = 250L,
             theme = "Defensive Mastery",
-            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L)).coerceAtLeast(0L).toInt() },
+            evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.combatStats["support_moves_used"] ?: 0L)).coerceIn(0L, 15L).toInt() },
         ),
         MasterChallengeDef(
             id = "kaku_c2_flawless_victory",
@@ -651,7 +827,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 300L,
             theme = "Tactical Survival",
-            evaluateProgress = { (it.combatStats["flawless_wins"] ?: it.totalBattlesWon.coerceAtMost(5L)).toInt() },
+            evaluateProgress = { (it.combatStats["flawless_wins"] ?: 0L).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "kaku_c3_physical_discipline",
@@ -661,7 +837,7 @@ object TerraVentureCatalog {
             targetCount = 20,
             xpAward = 350L,
             theme = "Combat Fundamentals",
-            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + 12L).toInt() },
+            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.combatStats["special_attacks"] ?: 0L)).coerceIn(0L, 20L).toInt() },
         ),
         MasterChallengeDef(
             id = "kaku_c4_zord_ballast",
@@ -671,7 +847,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 400L,
             theme = "Zord Utilization",
-            evaluateProgress = { (it.combatStats["zord_deploys"] ?: 3L).toInt() },
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["zord_battles_won"] ?: 0L)).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "kaku_c5_armor_break",
@@ -681,7 +857,7 @@ object TerraVentureCatalog {
             targetCount = 8,
             xpAward = 450L,
             theme = "Armor Penetration",
-            evaluateProgress = { (it.combatStats["armor_breaks_applied"] ?: 6L).toInt() },
+            evaluateProgress = { ((it.combatStats["armor_breaks_applied"] ?: 0L) + (it.combatStats["status_effects_applied"] ?: 0L)).coerceIn(0L, 8L).toInt() },
         ),
         MasterChallengeDef(
             id = "kaku_c6_mastery_trial",
@@ -691,7 +867,7 @@ object TerraVentureCatalog {
             targetCount = 12,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),
 
         // ============================================================
@@ -710,7 +886,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.completedMissions.coerceAtMost(3L)).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("zordon_d1_grid_patrol", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "zordon_d2_combo_sync",
@@ -725,7 +901,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { (it.combatStats["combo_attacks_used"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("zordon_d2_combo_sync", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "zordon_w1_eltar_campaign",
@@ -740,7 +916,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { (evaluateCycleScopedProgress("zordon_w1_eltar_campaign", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 12) },
         ),
         MasterChallengeDef(
             id = "zordon_w2_megazord_alliance",
@@ -755,7 +931,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(6) },
+            evaluateProgress = { (evaluateCycleScopedProgress("zordon_w2_megazord_alliance", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 6) },
         ),
         MasterChallengeDef(
             id = "zordon_c1_relay",
@@ -765,7 +941,7 @@ object TerraVentureCatalog {
             targetCount = 8,
             xpAward = 250L,
             theme = "Grid Restoration",
-            evaluateProgress = { it.completedMissions.toInt().coerceAtMost(8) },
+            evaluateProgress = { it.completedMissions.coerceIn(0L, 8L).toInt() },
         ),
         MasterChallengeDef(
             id = "zordon_c2_squad_power",
@@ -775,7 +951,7 @@ object TerraVentureCatalog {
             targetCount = 3,
             xpAward = 300L,
             theme = "Team Composition",
-            evaluateProgress = { 3 },
+            evaluateProgress = { (it.combatStats["synergy_wins"] ?: 0L).coerceIn(0L, 3L).toInt() },
         ),
         MasterChallengeDef(
             id = "zordon_c3_combo_resonance",
@@ -785,7 +961,7 @@ object TerraVentureCatalog {
             targetCount = 6,
             xpAward = 350L,
             theme = "Combat Synergy",
-            evaluateProgress = { 6 },
+            evaluateProgress = { ((it.combatStats["combo_attacks_used"] ?: 0L) + (it.combatStats["united_attacks"] ?: 0L)).coerceIn(0L, 6L).toInt() },
         ),
         MasterChallengeDef(
             id = "zordon_c4_megazord_unity",
@@ -795,7 +971,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 400L,
             theme = "Zord Utilization",
-            evaluateProgress = { 5 },
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["zord_battles_won"] ?: 0L)).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "zordon_c5_tower_ascension",
@@ -805,7 +981,7 @@ object TerraVentureCatalog {
             targetCount = 10,
             xpAward = 450L,
             theme = "Tactical Mastery",
-            evaluateProgress = { 10 },
+            evaluateProgress = { (it.towerProgress.values.mapNotNull { v -> v.toLongOrNull() }.maxOrNull() ?: 0L).coerceIn(0L, 10L).toInt() },
         ),
         MasterChallengeDef(
             id = "zordon_c6_mastery",
@@ -815,7 +991,7 @@ object TerraVentureCatalog {
             targetCount = 15,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(15) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 15L).toInt() },
         ),
 
         // ============================================================
@@ -834,7 +1010,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { ((it.dailyCrystalTrialRuns.values.sum()) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(2) },
+            evaluateProgress = { (evaluateCycleScopedProgress("gosei_d1_earth_watch", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 2) },
         ),
         MasterChallengeDef(
             id = "gosei_d2_power_cards",
@@ -849,7 +1025,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 30L).toInt().coerceAtMost(90) },
+            evaluateProgress = { (evaluateCycleScopedProgress("gosei_d2_power_cards", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 90) },
         ),
         MasterChallengeDef(
             id = "gosei_w1_prismatic_trials",
@@ -864,7 +1040,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { (it.dailyCrystalTrialRuns.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(6) },
+            evaluateProgress = { (evaluateCycleScopedProgress("gosei_w1_prismatic_trials", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 6) },
         ),
         MasterChallengeDef(
             id = "gosei_w2_terra_endurance",
@@ -879,7 +1055,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { (evaluateCycleScopedProgress("gosei_w2_terra_endurance", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 12) },
         ),
         MasterChallengeDef(
             id = "gosei_c1_earth",
@@ -889,7 +1065,7 @@ object TerraVentureCatalog {
             targetCount = 8,
             xpAward = 250L,
             theme = "Earth Fortitude",
-            evaluateProgress = { 8 },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 8L).toInt() },
         ),
         MasterChallengeDef(
             id = "gosei_c2_card_power",
@@ -899,7 +1075,7 @@ object TerraVentureCatalog {
             targetCount = 200,
             xpAward = 300L,
             theme = "Energy Mastery",
-            evaluateProgress = { 200 },
+            evaluateProgress = { ((it.combatStats["special_attacks"] ?: 0L) * 20L + it.totalBattlesWon * 25L).coerceIn(0L, 200L).toInt() },
         ),
         MasterChallengeDef(
             id = "gosei_c3_elemental",
@@ -909,7 +1085,7 @@ object TerraVentureCatalog {
             targetCount = 10,
             xpAward = 350L,
             theme = "Elemental Attack",
-            evaluateProgress = { 10 },
+            evaluateProgress = { (it.combatStats["status_effects_applied"] ?: 0L).coerceIn(0L, 10L).toInt() },
         ),
         MasterChallengeDef(
             id = "gosei_c4_sentinel",
@@ -919,7 +1095,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 400L,
             theme = "Defensive Fortitude",
-            evaluateProgress = { 5 },
+            evaluateProgress = { (it.combatStats["flawless_wins"] ?: 0L).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "gosei_c5_crystals",
@@ -929,7 +1105,7 @@ object TerraVentureCatalog {
             targetCount = 6,
             xpAward = 450L,
             theme = "Trial Mastery",
-            evaluateProgress = { 6 },
+            evaluateProgress = { maxOf(it.combatStats["crystal_trials_completed"] ?: 0L, it.dailyCrystalTrialRuns.values.sum()).coerceIn(0L, 6L).toInt() },
         ),
         MasterChallengeDef(
             id = "gosei_c6_mastery",
@@ -939,7 +1115,7 @@ object TerraVentureCatalog {
             targetCount = 12,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),
 
         // ============================================================
@@ -958,7 +1134,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L)).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("shayla_d1_wild_call", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "shayla_d2_spring_blessing",
@@ -973,7 +1149,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("shayla_d2_spring_blessing", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "shayla_w1_animarium_awakening",
@@ -988,7 +1164,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { (it.combatStats["zord_deploys"] ?: it.totalBattlesWon).toInt().coerceAtMost(9) },
+            evaluateProgress = { (evaluateCycleScopedProgress("shayla_w1_animarium_awakening", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 9) },
         ),
         MasterChallengeDef(
             id = "shayla_w2_sanctuary_harmony",
@@ -1003,7 +1179,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(11) },
+            evaluateProgress = { (evaluateCycleScopedProgress("shayla_w2_sanctuary_harmony", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 11) },
         ),
         MasterChallengeDef(
             id = "shayla_c1_wild",
@@ -1013,7 +1189,7 @@ object TerraVentureCatalog {
             targetCount = 8,
             xpAward = 250L,
             theme = "Animal Symbiosis",
-            evaluateProgress = { 8 },
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["zord_battles_won"] ?: 0L)).coerceIn(0L, 8L).toInt() },
         ),
         MasterChallengeDef(
             id = "shayla_c2_spring",
@@ -1023,7 +1199,7 @@ object TerraVentureCatalog {
             targetCount = 1500,
             xpAward = 300L,
             theme = "Healing Harmony",
-            evaluateProgress = { 1500 },
+            evaluateProgress = { ((it.combatStats["support_moves_used"] ?: 0L) * 150L).coerceIn(0L, 1500L).toInt() },
         ),
         MasterChallengeDef(
             id = "shayla_c3_wolf",
@@ -1033,7 +1209,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 350L,
             theme = "Lunar Agility",
-            evaluateProgress = { 5 },
+            evaluateProgress = { (it.combatStats["synergy_wins"] ?: 0L).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "shayla_c4_predazord",
@@ -1043,7 +1219,7 @@ object TerraVentureCatalog {
             targetCount = 6,
             xpAward = 400L,
             theme = "Zord Combat",
-            evaluateProgress = { 6 },
+            evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["zord_battles_won"] ?: 0L)).coerceIn(0L, 6L).toInt() },
         ),
         MasterChallengeDef(
             id = "shayla_c5_harmony",
@@ -1053,7 +1229,7 @@ object TerraVentureCatalog {
             targetCount = 6,
             xpAward = 450L,
             theme = "Status Purge",
-            evaluateProgress = { 6 },
+            evaluateProgress = { (it.combatStats["support_moves_used"] ?: 0L).coerceIn(0L, 6L).toInt() },
         ),
         MasterChallengeDef(
             id = "shayla_c6_mastery",
@@ -1063,7 +1239,7 @@ object TerraVentureCatalog {
             targetCount = 12,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),
 
         // ============================================================
@@ -1082,7 +1258,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: 0L) + it.completedExpeditionCounts.values.sum()).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("mitchell_d1_rescue_sortie", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "mitchell_d2_precision_fire",
@@ -1097,7 +1273,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.dailyProgress["battles_won"] ?: 0L) * 4L).toInt().coerceAtMost(12) },
+            evaluateProgress = { (evaluateCycleScopedProgress("mitchell_d2_precision_fire", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 12) },
         ),
         MasterChallengeDef(
             id = "mitchell_w1_aquabase_ops",
@@ -1112,7 +1288,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { (it.specOpsWeeklyClears.values.sum() + it.completedExpeditionCounts.values.sum() + it.totalBattlesWon).toInt().coerceAtMost(6) },
+            evaluateProgress = { (evaluateCycleScopedProgress("mitchell_w1_aquabase_ops", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 6) },
         ),
         MasterChallengeDef(
             id = "mitchell_w2_solar_overdrive",
@@ -1127,7 +1303,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(10) },
+            evaluateProgress = { (evaluateCycleScopedProgress("mitchell_w2_solar_overdrive", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 10) },
         ),
         MasterChallengeDef(
             id = "mitchell_c1_lightspeed",
@@ -1137,7 +1313,7 @@ object TerraVentureCatalog {
             targetCount = 5,
             xpAward = 250L,
             theme = "Tactical Dispatch",
-            evaluateProgress = { 5 },
+            evaluateProgress = { (it.completedExpeditionCounts.values.sum() + it.specOpsDifficultyClears.values.sum()).coerceIn(0L, 5L).toInt() },
         ),
         MasterChallengeDef(
             id = "mitchell_c2_titanium",
@@ -1147,7 +1323,7 @@ object TerraVentureCatalog {
             targetCount = 25,
             xpAward = 300L,
             theme = "Ranged Firepower",
-            evaluateProgress = { 25 },
+            evaluateProgress = { ((it.combatStats["special_attacks"] ?: 0L) + (it.combatStats["core_strikes_used"] ?: 0L)).coerceIn(0L, 25L).toInt() },
         ),
         MasterChallengeDef(
             id = "mitchell_c3_aquabase",
@@ -1157,7 +1333,7 @@ object TerraVentureCatalog {
             targetCount = 3,
             xpAward = 350L,
             theme = "Crisis Resilience",
-            evaluateProgress = { 3 },
+            evaluateProgress = { (it.combatStats["bosses_defeated"] ?: 0L).coerceIn(0L, 3L).toInt() },
         ),
         MasterChallengeDef(
             id = "mitchell_c4_maxsolar",
@@ -1167,7 +1343,7 @@ object TerraVentureCatalog {
             targetCount = 150,
             xpAward = 400L,
             theme = "Solar Energy",
-            evaluateProgress = { 150 },
+            evaluateProgress = { ((it.combatStats["special_attacks"] ?: 0L) * 15L).coerceIn(0L, 150L).toInt() },
         ),
         MasterChallengeDef(
             id = "mitchell_c5_heavy",
@@ -1177,7 +1353,7 @@ object TerraVentureCatalog {
             targetCount = 3,
             xpAward = 450L,
             theme = "Arsenal Upgrades",
-            evaluateProgress = { 3 },
+            evaluateProgress = { ((it.combatStats["weapon_upgrades"] ?: 0L) + it.unlockedMachineWeaponIds.size.toLong()).coerceIn(0L, 3L).toInt() },
         ),
         MasterChallengeDef(
             id = "mitchell_c6_mastery",
@@ -1187,7 +1363,7 @@ object TerraVentureCatalog {
             targetCount = 12,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),
 
         // ============================================================
@@ -1206,7 +1382,7 @@ object TerraVentureCatalog {
             rewardCrystals = 20L,
             rewardUpgradeCores = 1L,
             rewardColorCrystalAmount = 4L,
-            evaluateProgress = { (it.dailyProgress["battles_won"] ?: it.totalBattlesWon).toInt().coerceAtMost(3) },
+            evaluateProgress = { (evaluateCycleScopedProgress("dimitria_d1_morning_inquiry", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "dimitria_d2_weakness_insight",
@@ -1221,7 +1397,7 @@ object TerraVentureCatalog {
             rewardCrystals = 25L,
             rewardUpgradeCores = 2L,
             rewardColorCrystalAmount = 5L,
-            evaluateProgress = { ((it.dailyProgress["battles_won"] ?: it.totalBattlesWon) * 2L).toInt().coerceAtMost(6) },
+            evaluateProgress = { (evaluateCycleScopedProgress("dimitria_d2_weakness_insight", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 6) },
         ),
         MasterChallengeDef(
             id = "dimitria_w1_inquiris_trials",
@@ -1236,7 +1412,7 @@ object TerraVentureCatalog {
             rewardCrystals = 75L,
             rewardUpgradeCores = 5L,
             rewardColorCrystalAmount = 14L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(10) },
+            evaluateProgress = { (evaluateCycleScopedProgress("dimitria_w1_inquiris_trials", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 10) },
         ),
         MasterChallengeDef(
             id = "dimitria_w2_cosmic_horizon",
@@ -1251,7 +1427,7 @@ object TerraVentureCatalog {
             rewardCrystals = 90L,
             rewardUpgradeCores = 6L,
             rewardColorCrystalAmount = 16L,
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { (evaluateCycleScopedProgress("dimitria_w2_cosmic_horizon", it, currentDailyKey(), currentWeeklyKey()) ?: 0L).toInt().coerceIn(0, 12) },
         ),
         MasterChallengeDef(
             id = "dimitria_c1_inquiry",
@@ -1261,7 +1437,7 @@ object TerraVentureCatalog {
             targetCount = 3,
             xpAward = 250L,
             theme = "Tactical Wisdom",
-            evaluateProgress = { 3 },
+            evaluateProgress = { it.visitedTutorialSections.size.coerceIn(0, 3) },
         ),
         MasterChallengeDef(
             id = "dimitria_c2_clarity",
@@ -1271,7 +1447,7 @@ object TerraVentureCatalog {
             targetCount = 4,
             xpAward = 300L,
             theme = "EP Efficiency",
-            evaluateProgress = { 4 },
+            evaluateProgress = { (it.combatStats["flawless_wins"] ?: 0L).coerceIn(0L, 4L).toInt() },
         ),
         MasterChallengeDef(
             id = "dimitria_c3_solaris",
@@ -1281,7 +1457,7 @@ object TerraVentureCatalog {
             targetCount = 6,
             xpAward = 350L,
             theme = "Solar Conflux",
-            evaluateProgress = { 6 },
+            evaluateProgress = { (it.combatStats["synergy_wins"] ?: 0L).coerceIn(0L, 6L).toInt() },
         ),
         MasterChallengeDef(
             id = "dimitria_c4_streak",
@@ -1291,7 +1467,7 @@ object TerraVentureCatalog {
             targetCount = 8,
             xpAward = 400L,
             theme = "Velocity Focus",
-            evaluateProgress = { 8 },
+            evaluateProgress = { (it.combatStats["special_attacks"] ?: 0L).coerceIn(0L, 8L).toInt() },
         ),
         MasterChallengeDef(
             id = "dimitria_c5_illumination",
@@ -1301,7 +1477,7 @@ object TerraVentureCatalog {
             targetCount = 10,
             xpAward = 450L,
             theme = "Weakness Analysis",
-            evaluateProgress = { 10 },
+            evaluateProgress = { (it.combatStats["status_effects_applied"] ?: 0L).coerceIn(0L, 10L).toInt() },
         ),
         MasterChallengeDef(
             id = "dimitria_c6_mastery",
@@ -1311,7 +1487,7 @@ object TerraVentureCatalog {
             targetCount = 12,
             xpAward = 750L,
             theme = "Master Commitment",
-            evaluateProgress = { it.totalBattlesWon.toInt().coerceAtMost(12) },
+            evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),
     ) + MorphinMasterOverhaulCatalog.extendedPermanentChallenges
 

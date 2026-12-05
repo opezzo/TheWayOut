@@ -2728,6 +2728,7 @@ fun DrawScope.drawHd2dGiantBossSprite(
     idleWave: Float,
     scale: Float,
     hdZordAnimState: HdZordAnimState? = null,
+    hdEnemyAnimState: com.example.ui.hd2d.anim.HdEnemyAnimState? = null,
     alpha: Float = 1f,
 ) {
     val hdBossZordPkg = HdSpriteAnimationRegistry.resolveZordPackage(unit.id, unit.zordFormId)
@@ -2755,6 +2756,71 @@ fun DrawScope.drawHd2dGiantBossSprite(
     val key = "${unit.id}_${unit.name}".lowercase()
     val bob = sin(idleWave * PI).toFloat() * 3.5f * s
     val swipe = if (isAttacking) -22f * s else 0f
+
+    // Priority 1: Dedicated Giant-Scale HD Sprite-Sheet Animation Package (e.g. Giant King Mondo 384x384 cells)
+    val hdGiantEnemyPkg = HdSpriteAnimationRegistry.resolveEnemyPackage(
+        enemyId = unit.id,
+        enemyName = unit.name,
+        codexKey = unit.codexKey,
+        machineRole = unit.machineRole,
+        isGiant = true,
+    )
+    if (hdGiantEnemyPkg != null) {
+        val resolvedGiantState = hdEnemyAnimState ?: HdSpriteAnimationRegistry.resolveEnemyState(
+            isAlive = unit.isAlive,
+            isHit = isHit,
+            isAttacking = isAttacking,
+            isGiant = true,
+            isBoss = true,
+            isExposed = unit.isExposed,
+            isStaggered = unit.isStaggered,
+            isGuarding = unit.isGuarding || unit.isBracing,
+            activeIntentType = unit.activeIntent?.type,
+            enemyAnimCue = unit.enemyAnimCue,
+        )
+        val seq = hdGiantEnemyPkg.sequenceFor(resolvedGiantState)
+        val atlasBitmap = com.example.ui.hd2d.anim.HdSpriteAtlasStore.loadAtlas(seq.atlas.drawableRes)
+        if (atlasBitmap != null) {
+            val giantCenter = Offset(center.x + swipe * 0.45f, center.y - 10f * s)
+            val auraColor = if (isHit) Color.White else MorphinGold
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        auraColor.copy(alpha = 0.42f * alpha),
+                        RangerCrimson.copy(alpha = 0.22f * alpha),
+                        Color.Transparent,
+                    ),
+                    center = giantCenter,
+                    radius = 88f * s,
+                ),
+                radius = 88f * s,
+                center = giantCenter,
+            )
+            val sample = com.example.ui.hd2d.anim.HdSpriteAnimController.sampleNormalized(seq, idleWave)
+            val drawSpanPx = 198f * s
+            val groundCenter = Offset(giantCenter.x, center.y + 72f * s)
+            drawHdAnimatedSpriteFrame(
+                atlasBitmap = atlasBitmap,
+                pkg = hdGiantEnemyPkg,
+                sample = sample,
+                groundCenter = groundCenter,
+                drawWidthPx = drawSpanPx,
+                drawHeightPx = drawSpanPx,
+                alpha = alpha,
+                colorFilter = if (isHit) ColorFilter.tint(Color.White.copy(alpha = 0.58f), BlendMode.SrcAtop) else null,
+            )
+            drawHdSpriteVfxCue(
+                sample = sample,
+                pkg = hdGiantEnemyPkg,
+                groundCenter = groundCenter,
+                drawWidthPx = drawSpanPx,
+                drawHeightPx = drawSpanPx,
+                primaryColor = unit.primaryColor,
+                accentColor = unit.accentColor,
+            )
+            return
+        }
+    }
 
     val approvedGiantEnemyBitmap = OverhaulPipelineCatalog
         .resolveForEnemy(unit.id, unit.name)

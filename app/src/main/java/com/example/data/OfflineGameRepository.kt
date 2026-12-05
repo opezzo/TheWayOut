@@ -229,8 +229,12 @@ private data class OfflineProfileDto(
     val gridDungeonShopPurchases: Map<String, Long> = emptyMap(),
     val gridDungeonExploredRooms: List<String> = emptyList(),
     val gridDungeonSolvedPuzzles: List<String> = emptyList(),
+    val gridDungeonDiscoveredPuzzles: List<String> = emptyList(),
     val gridDungeonWeeklyItems: List<String> = emptyList(),
+    val gridDungeonPermanentItems: List<String> = emptyList(),
+    val gridDungeonDiscoveredSecrets: List<String> = emptyList(),
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
+    val gridDungeonWeekKey: String = "",
     val completedTutorialIds: List<String> = emptyList(),
     val visitedTutorialSections: List<String> = emptyList(),
     val settingsBrightness: Float = 1.0f,
@@ -455,6 +459,7 @@ class OfflineGameRepository(
             favoriteRangerId = starterIds.firstOrNull() ?: "mmpr_red",
             towerProgress = BattleTowerCatalog.initialProgressMap(),
             masterProgressionResetVersion = com.example.model.TerraVentureCatalog.MASTER_OVERHAUL_RESET_VERSION,
+            gridDungeonWeekKey = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
         )
         val rangers = GameCatalog.rangers.map { ranger ->
             val unlocked = ranger.id in starterIds
@@ -521,12 +526,49 @@ class OfflineGameRepository(
         } else {
             existing.profile
         }
-        if (missingRangers.isEmpty() && missingZords.isEmpty() && !needsMasterOverhaulReset) return existing
+        val gridResetProfile = applyWeeklyGridDungeonResetIfNeeded(updatedProfile)
+        val needsGridReset = gridResetProfile != updatedProfile
+        if (missingRangers.isEmpty() && missingZords.isEmpty() && !needsMasterOverhaulReset && !needsGridReset) return existing
         return existing.copy(
-            profile = updatedProfile,
+            profile = gridResetProfile,
             rangers = existing.rangers + missingRangers,
             zords = existing.zords + missingZords,
         )
+    }
+
+    private fun OfflineProfileDto.applyGridDungeonDomainUpdate(updated: PlayerProfile): OfflineProfileDto = copy(
+        gridDungeonCredits = updated.gridDungeonCredits,
+        supplyKeys = updated.supplyKeys,
+        powerCoins = updated.powerCoins,
+        morphinCrystals = updated.morphinCrystals,
+        unlockedMachineWeaponIds = updated.unlockedMachineWeaponIds,
+        gridDungeonBossClears = updated.gridDungeonBossClears,
+        gridDungeonWeeklyMondoClearWeek = updated.gridDungeonWeeklyMondoClearWeek,
+        gridDungeonChestsOpened = updated.gridDungeonChestsOpened,
+        gridDungeonShopPurchases = updated.gridDungeonShopPurchases,
+        gridDungeonExploredRooms = updated.gridDungeonExploredRooms,
+        gridDungeonSolvedPuzzles = updated.gridDungeonSolvedPuzzles,
+        gridDungeonDiscoveredPuzzles = updated.gridDungeonDiscoveredPuzzles,
+        gridDungeonWeeklyItems = updated.gridDungeonWeeklyItems,
+        gridDungeonPermanentItems = updated.gridDungeonPermanentItems,
+        gridDungeonDiscoveredSecrets = updated.gridDungeonDiscoveredSecrets,
+        gridDungeonWeeklyClearedRooms = updated.gridDungeonWeeklyClearedRooms,
+        gridDungeonWeekKey = updated.gridDungeonWeekKey,
+        gridDungeonChallengeClears = updated.gridDungeonChallengeClears,
+        unlockedCosmeticIds = updated.unlockedCosmeticIds,
+        zordMaterials = updated.zordMaterials,
+    )
+
+    private fun applyWeeklyGridDungeonResetIfNeeded(
+        dto: OfflineProfileDto,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): OfflineProfileDto {
+        if (dto.gridDungeonWeekKey == weekKey) return dto
+        val updated = com.example.model.GridDungeonProgressionEngine.applyWeeklyResetIfNeeded(
+            profile = dto.toDomain(),
+            weekKey = weekKey,
+        )
+        return dto.applyGridDungeonDomainUpdate(updated)
     }
 
     private fun persistSnapshot(snapshot: OfflineSaveSnapshot) {
@@ -559,6 +601,9 @@ class OfflineGameRepository(
         increments.forEach { (category, delta) ->
             if (delta > 0L) {
                 baseProgress[category.progressKey] = (baseProgress[category.progressKey] ?: 0L) + delta
+                if (category == DailyMissionCategory.CAMPAIGN_WIN) {
+                    baseProgress["battles_won"] = (baseProgress["battles_won"] ?: 0L) + delta
+                }
             }
         }
         val claimedIds = if (profile.dailyResetKey == todayKey) profile.claimedDailyMissionIds else emptyList()
@@ -905,6 +950,8 @@ class OfflineGameRepository(
             missionStars = updatedMissionStars,
             missionDifficultyClears = updatedDifficultyClears,
             dailyResetKey = todayKey,
+            dailyProgress = if (p.dailyResetKey == todayKey) p.dailyProgress else emptyMap(),
+            claimedDailyMissionIds = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList(),
             dailyCrystalTrialRuns = updatedTrialRuns,
             activityBestStars = updatedActivityBestStars,
             activityBestScores = updatedActivityBestScores,
@@ -943,6 +990,21 @@ class OfflineGameRepository(
                 increments[DailyMissionCategory.BOSS_CLEAR] = 1L
             }
             nextProfile = applyDailyIncrements(nextProfile, increments, todayKey)
+            val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
+            val nextCombatStats = nextProfile.combatStats.toMutableMap()
+            val wkBattlesKey = com.example.model.TerraVentureCatalog.weeklyStatKey("battles_won", weekKey)
+            nextCombatStats[wkBattlesKey] = (nextCombatStats[wkBattlesKey] ?: 0L) + 1L
+            if (starsEarned >= 3) {
+                nextCombatStats["flawless_wins"] = (nextCombatStats["flawless_wins"] ?: 0L) + 1L
+                val wkFlawlessKey = com.example.model.TerraVentureCatalog.weeklyStatKey("flawless_wins", weekKey)
+                nextCombatStats[wkFlawlessKey] = (nextCombatStats[wkFlawlessKey] ?: 0L) + 1L
+            }
+            if (isDailyFarm && dailyFarmAllowed && postEventUnlocked) {
+                nextCombatStats["crystal_trials_completed"] = (nextCombatStats["crystal_trials_completed"] ?: 0L) + 1L
+                val wkTrialKey = com.example.model.TerraVentureCatalog.weeklyStatKey("crystal_trials", weekKey)
+                nextCombatStats[wkTrialKey] = (nextCombatStats[wkTrialKey] ?: 0L) + 1L
+            }
+            nextProfile = nextProfile.copy(combatStats = nextCombatStats)
         }
 
         val totalShards = effShards + bonusShards
@@ -1942,20 +2004,31 @@ class OfflineGameRepository(
     ): Result<String> = mutateSnapshot { snap ->
         val masterObj = com.example.model.MasterId.fromIdOrNull(masterId)
             ?: throw IllegalArgumentException("Unknown Master.")
-        if (!masterObj.matchesId(snap.profile.activeMasterId)) {
-            throw IllegalStateException("Commit to this Master to complete their challenges.")
-        }
         val challenge = com.example.model.TerraVentureCatalog.challenges.find { it.id == challengeId && it.masterId == masterObj }
             ?: throw IllegalArgumentException("Challenge not found.")
-        if (com.example.model.TerraVentureCatalog.isChallengeCompleted(challenge, snap.profile.completedMasterChallengeIds)) {
-            throw IllegalStateException("${challenge.title} is already completed for this ${challenge.cadence.label.lowercase()} cycle.")
+        val dayKey = com.example.model.TerraVentureCatalog.currentDailyKey()
+        val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
+        val liveDomain = snap.profile.toDomain()
+        val rejection = com.example.model.TerraVentureCatalog.validateChallengeClaim(
+            challenge = challenge,
+            profile = liveDomain,
+            dayKey = dayKey,
+            weekKey = weekKey,
+        )
+        if (rejection != null) {
+            throw IllegalStateException(rejection)
         }
         val completedChallenges = com.example.model.TerraVentureCatalog.recordChallengeClaim(
             completedIds = snap.profile.completedMasterChallengeIds,
             challenge = challenge,
+            dayKey = dayKey,
+            weekKey = weekKey,
         )
-        val domainAfterChallenge = snap.profile.toDomain().copy(
+        val ledgerKey = com.example.model.TerraVentureCatalog.challengeLedgerKey(challenge, dayKey, weekKey)
+        val nextLedger = (snap.profile.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
+        val domainAfterChallenge = liveDomain.copy(
             completedMasterChallengeIds = completedChallenges,
+            claimedRewardLedger = nextLedger,
         )
         val outcome = com.example.model.TerraVentureCatalog.applyMasterXp(
             profile = domainAfterChallenge,
@@ -1971,6 +2044,7 @@ class OfflineGameRepository(
         snap.copy(
             profile = snap.profile.copy(
                 completedMasterChallengeIds = completedChallenges,
+                claimedRewardLedger = nextLedger,
                 masterXp = outcome?.newXpMap ?: snap.profile.masterXp,
                 masterLevels = outcome?.newLevelsMap ?: snap.profile.masterLevels,
                 completedMasterIds = outcome?.newCompletedIds ?: snap.profile.completedMasterIds,
@@ -2057,13 +2131,16 @@ class OfflineGameRepository(
         rewardId: String,
     ): Result<String> = mutateSnapshot { snap ->
         val domainProfile = snap.profile.toDomain()
-        val masterObj = com.example.model.MasterId.fromId(masterId)
+        val masterObj = com.example.model.MasterId.fromIdOrNull(masterId)
+            ?: throw IllegalArgumentException("Unknown Master.")
         val canonicalMasterId = masterObj.id
         val rewards = com.example.model.TerraVentureCatalog.rewardsByMaster[masterObj].orEmpty()
         val reward = rewards.find { it.id == rewardId }
             ?: throw IllegalArgumentException("Reward not found.")
-        val isComplete = com.example.model.TerraVentureCatalog.isMasterCompleted(masterObj, domainProfile)
-        val isUnlocked = com.example.model.TerraVentureCatalog.isRewardUnlocked(reward, domainProfile)
+        val dayKey = com.example.model.TerraVentureCatalog.currentDailyKey()
+        val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
+        val isComplete = com.example.model.TerraVentureCatalog.isMasterCompleted(masterObj, domainProfile, dayKey, weekKey)
+        val isUnlocked = com.example.model.TerraVentureCatalog.isRewardUnlocked(reward, domainProfile, dayKey, weekKey)
         if (!isUnlocked) {
             if (reward.isLegacy) {
                 throw IllegalStateException("Achieve 100% Master Completion to claim Legacy Capstone.")
@@ -2071,8 +2148,12 @@ class OfflineGameRepository(
                 throw IllegalStateException("Reach Master Level ${reward.requiredLevel} to unlock this reward.")
             }
         }
-        val alreadyClaimed = snap.profile.claimedMasterRewardIds.contains(rewardId)
+        val ledgerKey = com.example.model.TerraVentureCatalog.rewardLedgerKey(rewardId)
+        if (rewardId in snap.profile.claimedMasterRewardIds || ledgerKey in snap.profile.claimedRewardLedger) {
+            throw IllegalStateException("${reward.title} has already been claimed.")
+        }
         val newClaimed = (snap.profile.claimedMasterRewardIds + rewardId).distinct()
+        val nextLedger = (snap.profile.claimedRewardLedger + ledgerKey).distinct().takeLast(380)
 
         var updatedRangers = snap.rangers
         var updatedZords = snap.zords
@@ -2098,7 +2179,7 @@ class OfflineGameRepository(
                 if (r.rangerId == rangerId) {
                     r.copy(
                         unlocked = true,
-                        shards = maxOf(r.shards, 20L),
+                        shards = r.shards + 20L,
                         weaponRank = maxOf(r.weaponRank, minWeaponRank),
                     )
                 } else {
@@ -2117,23 +2198,23 @@ class OfflineGameRepository(
         if (reward.isExclusiveZord && GameCatalog.getZord(reward.targetId) != null) {
             val zordId = reward.targetId
             updatedZords = snap.zords.map { z ->
-                if (z.zordId == zordId) z.copy(unlocked = true, shards = maxOf(z.shards, 25L)) else z
+                if (z.zordId == zordId) z.copy(unlocked = true, shards = z.shards + 25L) else z
             }
             if (updatedZords.none { it.zordId == zordId }) {
                 updatedZords = updatedZords + OfflineZordDto(zordId, unlocked = true, shards = 25L)
             }
         }
         if (reward.category == com.example.model.MasterRewardCategory.WEAPON) {
-            updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
-            if (!alreadyClaimed) {
-                val pairedRangerId = masterObj.proposedRangerId
-                if (GameCatalog.getRanger(pairedRangerId) != null) {
-                    updatedRangers = updatedRangers.map { r ->
-                        if (r.rangerId == pairedRangerId && r.unlocked) {
-                            r.copy(weaponRank = (r.weaponRank + 1L).coerceAtMost(10L))
-                        } else {
-                            r
-                        }
+            if (reward.targetId.isNotBlank()) {
+                updatedCosmetics = (updatedCosmetics + reward.targetId).distinct()
+            }
+            val pairedRangerId = masterObj.proposedRangerId
+            if (GameCatalog.getRanger(pairedRangerId) != null) {
+                updatedRangers = updatedRangers.map { r ->
+                    if (r.rangerId == pairedRangerId && r.unlocked) {
+                        r.copy(weaponRank = (r.weaponRank + 1L).coerceAtMost(10L))
+                    } else {
+                        r
                     }
                 }
             }
@@ -2164,33 +2245,32 @@ class OfflineGameRepository(
         val p = snap.profile
         val nextGems = p.colorGems.toMutableMap()
         val nextMaterials = p.zordMaterials.toMutableMap()
-        if (!alreadyClaimed) {
-            val cColor = reward.crystalPackColor
-            if (cColor != null && reward.crystalPackAmount > 0L) {
-                val gKey = cColor.crystalKey(reward.crystalPackTier)
-                nextGems[gKey] = (nextGems[gKey] ?: 0L) + reward.crystalPackAmount
-            }
-            reward.zordMaterials.forEach { (matKey, amt) ->
-                if (amt > 0L) {
-                    nextMaterials[matKey] = (nextMaterials[matKey] ?: 0L) + amt
-                }
+        val cColor = reward.crystalPackColor
+        if (cColor != null && reward.crystalPackAmount > 0L) {
+            val gKey = cColor.crystalKey(reward.crystalPackTier)
+            nextGems[gKey] = (nextGems[gKey] ?: 0L) + reward.crystalPackAmount
+        }
+        reward.zordMaterials.forEach { (matKey, amt) ->
+            if (amt > 0L) {
+                nextMaterials[matKey] = (nextMaterials[matKey] ?: 0L) + amt
             }
         }
 
         snap.copy(
             profile = p.copy(
                 claimedMasterRewardIds = newClaimed,
+                claimedRewardLedger = nextLedger,
                 unlockedCosmeticIds = updatedCosmetics,
                 unlockedMachineWeaponIds = updatedMachineWeapons,
                 completedMasterIds = updatedCompletedIds,
                 masterLevels = updatedLevels,
                 masterXp = updatedXp,
-                powerCoins = p.powerCoins + (if (alreadyClaimed) 0L else reward.powerCoins),
-                morphinCrystals = p.morphinCrystals + (if (alreadyClaimed) 0L else reward.morphinCrystals),
-                gridCreds = p.gridCreds + (if (alreadyClaimed) 0L else reward.gridCreds),
-                upgradeCores = p.upgradeCores + (if (alreadyClaimed) 0L else reward.upgradeCores),
-                zordAlloys = p.zordAlloys + (if (alreadyClaimed) 0L else reward.zordAlloys),
-                supplyKeys = p.supplyKeys + (if (alreadyClaimed) 0L else reward.supplyKeys),
+                powerCoins = p.powerCoins + reward.powerCoins,
+                morphinCrystals = p.morphinCrystals + reward.morphinCrystals,
+                gridCreds = p.gridCreds + reward.gridCreds,
+                upgradeCores = p.upgradeCores + reward.upgradeCores,
+                zordAlloys = p.zordAlloys + reward.zordAlloys,
+                supplyKeys = p.supplyKeys + reward.supplyKeys,
                 colorGems = nextGems,
                 zordMaterials = nextMaterials,
             ),
@@ -2969,11 +3049,19 @@ class OfflineGameRepository(
             p.unlockedCosmeticIds
         }
 
+        val todayKey = DailyMissionCatalog.currentUtcDateKey()
+        val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
         val nextCombatStats = p.combatStats.toMutableMap()
         nextCombatStats["tower_floors_cleared"] = (nextCombatStats["tower_floors_cleared"] ?: 0L) + 1L
+        val wkBattlesKey = com.example.model.TerraVentureCatalog.weeklyStatKey("battles_won", weekKey)
+        nextCombatStats[wkBattlesKey] = (nextCombatStats[wkBattlesKey] ?: 0L) + 1L
         if (hiddenZordTriggered && hiddenZordDefeated) {
             nextCombatStats["tower_hidden_zord_clears"] = (nextCombatStats["tower_hidden_zord_clears"] ?: 0L) + 1L
         }
+        val nextDailyProgress = if (p.dailyResetKey == todayKey) p.dailyProgress.toMutableMap() else mutableMapOf()
+        nextDailyProgress["battles_won"] = (nextDailyProgress["battles_won"] ?: 0L) + 1L
+        val nextClaimedDaily = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList()
+        val nextTrialRuns = if (p.dailyResetKey == todayKey) p.dailyCrystalTrialRuns else emptyMap()
 
         var nextProfile = applyActivePassXp(
             p.copy(
@@ -2988,6 +3076,10 @@ class OfflineGameRepository(
                 colorGems = nextGems,
                 unlockedCosmeticIds = nextCosmetics,
                 combatStats = nextCombatStats,
+                dailyResetKey = todayKey,
+                dailyProgress = nextDailyProgress,
+                claimedDailyMissionIds = nextClaimedDaily,
+                dailyCrystalTrialRuns = nextTrialRuns,
                 totalBattlesWon = p.totalBattlesWon + 1L,
             ),
             rewards.passXp.toLong(),
@@ -3028,15 +3120,54 @@ class OfflineGameRepository(
         usedZordWin: Boolean,
         bossesDefeated: Int,
     ): Result<Unit> = mutateSnapshot { snap ->
-        val next = snap.profile.combatStats.toMutableMap()
-        if (unitedAttacks > 0) next["united_attacks"] = (next["united_attacks"] ?: 0L) + unitedAttacks
-        if (specialAttacks > 0) next["special_attacks"] = (next["special_attacks"] ?: 0L) + specialAttacks
-        if (statusApplied > 0) next["status_effects_applied"] = (next["status_effects_applied"] ?: 0L) + statusApplied
-        if (supportMoves > 0) next["support_moves_used"] = (next["support_moves_used"] ?: 0L) + supportMoves
+        val todayKey = DailyMissionCatalog.currentUtcDateKey()
+        val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
+        val p = snap.profile
+        val next = p.combatStats.toMutableMap()
+        val nextDaily = if (p.dailyResetKey == todayKey) p.dailyProgress.toMutableMap() else mutableMapOf()
+        if (unitedAttacks > 0) {
+            next["united_attacks"] = (next["united_attacks"] ?: 0L) + unitedAttacks
+            next["combo_attacks_used"] = (next["combo_attacks_used"] ?: 0L) + unitedAttacks
+            nextDaily["combo_attacks"] = (nextDaily["combo_attacks"] ?: 0L) + unitedAttacks
+            val wkKey = com.example.model.TerraVentureCatalog.weeklyStatKey("combo_attacks", weekKey)
+            next[wkKey] = (next[wkKey] ?: 0L) + unitedAttacks
+        }
+        if (specialAttacks > 0) {
+            next["special_attacks"] = (next["special_attacks"] ?: 0L) + specialAttacks
+            nextDaily["special_attacks"] = (nextDaily["special_attacks"] ?: 0L) + specialAttacks
+            val wkKey = com.example.model.TerraVentureCatalog.weeklyStatKey("special_attacks", weekKey)
+            next[wkKey] = (next[wkKey] ?: 0L) + specialAttacks
+        }
+        if (statusApplied > 0) {
+            next["status_effects_applied"] = (next["status_effects_applied"] ?: 0L) + statusApplied
+            nextDaily["status_applied"] = (nextDaily["status_applied"] ?: 0L) + statusApplied
+            val wkKey = com.example.model.TerraVentureCatalog.weeklyStatKey("status_applied", weekKey)
+            next[wkKey] = (next[wkKey] ?: 0L) + statusApplied
+        }
+        if (supportMoves > 0) {
+            next["support_moves_used"] = (next["support_moves_used"] ?: 0L) + supportMoves
+            nextDaily["support_moves"] = (nextDaily["support_moves"] ?: 0L) + supportMoves
+            val wkKey = com.example.model.TerraVentureCatalog.weeklyStatKey("support_moves", weekKey)
+            next[wkKey] = (next[wkKey] ?: 0L) + supportMoves
+        }
         if (hadSynergyWin) next["synergy_wins"] = (next["synergy_wins"] ?: 0L) + 1L
-        if (usedZordWin) next["zord_battles_won"] = (next["zord_battles_won"] ?: 0L) + 1L
+        if (usedZordWin) {
+            next["zord_battles_won"] = (next["zord_battles_won"] ?: 0L) + 1L
+            next["zord_deploys"] = (next["zord_deploys"] ?: 0L) + 1L
+            nextDaily["zord_deploys"] = (nextDaily["zord_deploys"] ?: 0L) + 1L
+            val wkKey = com.example.model.TerraVentureCatalog.weeklyStatKey("zord_deploys", weekKey)
+            next[wkKey] = (next[wkKey] ?: 0L) + 1L
+        }
         if (bossesDefeated > 0) next["bosses_defeated"] = (next["bosses_defeated"] ?: 0L) + bossesDefeated
-        snap.copy(profile = snap.profile.copy(combatStats = next)) to Unit
+        snap.copy(
+            profile = p.copy(
+                combatStats = next,
+                dailyResetKey = todayKey,
+                dailyProgress = nextDaily,
+                claimedDailyMissionIds = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList(),
+                dailyCrystalTrialRuns = if (p.dailyResetKey == todayKey) p.dailyCrystalTrialRuns else emptyMap(),
+            ),
+        ) to Unit
     }
 
     override suspend fun publishLeaderboardEntry(
@@ -3323,138 +3454,173 @@ class OfflineGameRepository(
         ownedZords: List<OwnedZord>,
         expeditionId: String,
         nowMs: Long,
-    ): Result<ExpeditionCompletionReport> = mutateSnapshot { snap ->
-        val def = ExpeditionCatalog.getExpedition(expeditionId)
-            ?: throw IllegalArgumentException("Unknown Expedition")
-        val p = snap.profile
-        val domainProfile = p.toDomain()
-        val deployment = ExpeditionEngine.activeDeploymentFor(domainProfile, expeditionId)
-            ?: throw IllegalStateException("No active deployment found for ${def.title}!")
-        if (!deployment.isReady(nowMs)) {
-            val left = ExpeditionEngine.formatCountdown(deployment.remainingMs(nowMs))
-            throw IllegalStateException("Expedition still in progress ($left remaining)!")
-        }
-
-        val domainRangers = snap.rangers.map { it.toDomain() }
-        val domainZords = snap.zords.map { it.toDomain() }
-        val difficulty = ExpeditionDifficulty.fromKey(deployment.difficultyKey)
-        val preview = ExpeditionEngine.evaluateDeployment(
-            expedition = def,
-            difficulty = difficulty,
-            rangerId = deployment.rangerId,
-            zordId = deployment.zordId.takeIf { it.isNotBlank() },
-            ownedRangers = domainRangers,
-            ownedZords = domainZords,
-            profile = domainProfile,
-        )
-
-        val prevPassLevel = ExpeditionPassCatalog.computeSnapshot(domainProfile).currentLevel
-        val clampedPassXp = preview.passXp.toLong().coerceIn(0L, SecureRewardClaimEngine.MAX_SINGLE_EXPEDITION_PASS_XP)
-        val deployClaimKey = "exp_deploy:${def.id}:${deployment.startedAtMs}"
-        when (val claimGuard = SecureRewardClaimEngine.validateUniqueLedgerClaim(domainProfile, deployClaimKey)) {
-            is SecureRewardClaimEngine.ClaimValidationResult.Rejected ->
-                throw IllegalStateException(claimGuard.reason)
-            is SecureRewardClaimEngine.ClaimValidationResult.Eligible -> Unit
-        }
-        val nextPassXp = p.expeditionPassXp + clampedPassXp
-        val prevCount = p.completedExpeditionCounts[def.id] ?: 0L
-        val nextCounts = p.completedExpeditionCounts.toMutableMap().apply {
-            this[def.id] = prevCount + 1L
-        }
-        val nextActive = p.activeExpeditions.toMutableMap().apply {
-            remove(def.id)
-        }
-        val nextStats = p.expeditionStats.toMutableMap().apply {
-            this[ExpeditionCatalog.STAT_TOTAL_COMPLETED] = (this[ExpeditionCatalog.STAT_TOTAL_COMPLETED] ?: 0L) + 1L
-            if (deployment.zordId.isNotBlank()) {
-                this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] = (this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
+    ): Result<ExpeditionCompletionReport> {
+        var recoveredDuplicateReason: String? = null
+        val txResult = mutateSnapshot { snap ->
+            val def = ExpeditionCatalog.getExpedition(expeditionId)
+                ?: throw IllegalArgumentException("Unknown Expedition")
+            val p = snap.profile
+            val domainProfile = p.toDomain()
+            val deployment = ExpeditionEngine.activeDeploymentFor(domainProfile, expeditionId)
+                ?: throw IllegalStateException("No active deployment found for ${def.title}!")
+            if (!deployment.isReady(nowMs)) {
+                val left = ExpeditionEngine.formatCountdown(deployment.remainingMs(nowMs))
+                throw IllegalStateException("Expedition still in progress ($left remaining)!")
             }
-            if (preview.projectedStars >= 3) {
-                this[ExpeditionCatalog.STAT_GRADE_B_PLUS] = (this[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
-            }
-            if (preview.projectedStars >= 5) {
-                this[ExpeditionCatalog.STAT_GRADE_S] = (this[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
-            }
-            if (def.isFeaturedSeason) {
-                this[ExpeditionCatalog.STAT_TURBO_COMPLETED] = (this[ExpeditionCatalog.STAT_TURBO_COMPLETED] ?: 0L) + 1L
-            }
-        }
-        val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
-        val prevBestStars = (p.expeditionBestStars[expRecordKey] ?: 0L).toInt()
-        val nextBestStars = p.expeditionBestStars + (expRecordKey to max(prevBestStars.toLong(), preview.projectedStars.toLong()))
-        val prevBestScore = p.expeditionBestScores[expRecordKey] ?: 0L
-        val nextBestScores = p.expeditionBestScores + (expRecordKey to max(prevBestScore, preview.projectedScore.toLong()))
 
-        val nextColorGems = p.colorGems.toMutableMap()
-        val crystalKey = preview.colorCrystalColor.crystalKey(GemTier.SMALL)
-        nextColorGems[crystalKey] = (nextColorGems[crystalKey] ?: 0L) + preview.colorCrystalAmount.toLong()
+            val deployClaimKey = ExpeditionEngine.deploymentClaimKey(def.id, deployment.startedAtMs)
+            if (deployClaimKey in p.claimedRewardLedger) {
+                // Idempotent lockout recovery: clear stale active slot without duplicating rewards
+                val cleanedActive = p.activeExpeditions.toMutableMap().apply { remove(def.id) }
+                recoveredDuplicateReason = "Rewards for ${def.title} were already collected; cleared stale deployment slot."
+                return@mutateSnapshot snap.copy(profile = p.copy(activeExpeditions = cleanedActive)) to null
+            }
 
-        val nextMats = p.zordMaterials.toMutableMap()
-        if (preview.materialX > 0) {
-            nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + preview.materialX.toLong()
-        }
+            val domainRangers = snap.rangers.map { it.toDomain() }
+            val domainZords = snap.zords.map { it.toDomain() }
+            val difficulty = ExpeditionDifficulty.fromKey(deployment.difficultyKey)
+            val preview = ExpeditionEngine.evaluateDeployment(
+                expedition = def,
+                difficulty = difficulty,
+                rangerId = deployment.rangerId,
+                zordId = deployment.zordId.takeIf { it.isNotBlank() },
+                ownedRangers = domainRangers,
+                ownedZords = domainZords,
+                profile = domainProfile,
+            )
 
-        var nextRangers = snap.rangers
-        var unlockedRangerId: String? = null
-        var unlockedShopRangerId: String? = null
-        val firstClearRangerId = def.guaranteedFirstClearRangerId
-        if (!firstClearRangerId.isNullOrBlank() && prevCount == 0L) {
-            unlockedShopRangerId = firstClearRangerId
-            val existingR = nextRangers.find { it.rangerId == firstClearRangerId }
-            if (existingR == null || !existingR.unlocked) {
-                unlockedRangerId = firstClearRangerId
-                nextRangers = updateOrAddRanger(nextRangers, firstClearRangerId) {
-                    it.copy(unlocked = true, level = max(1L, it.level), stars = max(1L, it.stars))
+            val prevPassLevel = ExpeditionPassCatalog.computeSnapshot(domainProfile).currentLevel
+            val clampedPassXp = preview.passXp.toLong().coerceIn(0L, SecureRewardClaimEngine.MAX_SINGLE_EXPEDITION_PASS_XP)
+            val nextPassXp = p.expeditionPassXp + clampedPassXp
+            val prevCount = p.completedExpeditionCounts[def.id] ?: 0L
+            val nextCounts = p.completedExpeditionCounts.toMutableMap().apply {
+                this[def.id] = prevCount + 1L
+            }
+            val nextActive = p.activeExpeditions.toMutableMap().apply {
+                remove(def.id)
+            }
+            val nextStats = p.expeditionStats.toMutableMap().apply {
+                this[ExpeditionCatalog.STAT_TOTAL_COMPLETED] = (this[ExpeditionCatalog.STAT_TOTAL_COMPLETED] ?: 0L) + 1L
+                if (deployment.zordId.isNotBlank()) {
+                    this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] = (this[ExpeditionCatalog.STAT_ZORD_DEPLOYMENTS] ?: 0L) + 1L
                 }
+                if (preview.projectedStars >= 3) {
+                    this[ExpeditionCatalog.STAT_GRADE_B_PLUS] = (this[ExpeditionCatalog.STAT_GRADE_B_PLUS] ?: 0L) + 1L
+                }
+                if (preview.projectedStars >= 5) {
+                    this[ExpeditionCatalog.STAT_GRADE_S] = (this[ExpeditionCatalog.STAT_GRADE_S] ?: 0L) + 1L
+                }
+                if (def.isFeaturedSeason) {
+                    this[ExpeditionCatalog.STAT_TURBO_COMPLETED] = (this[ExpeditionCatalog.STAT_TURBO_COMPLETED] ?: 0L) + 1L
+                }
+            }
+            val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
+            val prevBestStars = (p.expeditionBestStars[expRecordKey] ?: 0L).toInt()
+            val nextBestStars = p.expeditionBestStars + (expRecordKey to max(prevBestStars.toLong(), preview.projectedStars.toLong()))
+            val prevBestScore = p.expeditionBestScores[expRecordKey] ?: 0L
+            val nextBestScores = p.expeditionBestScores + (expRecordKey to max(prevBestScore, preview.projectedScore.toLong()))
+
+            val nextColorGems = p.colorGems.toMutableMap()
+            val crystalKey = preview.colorCrystalColor.crystalKey(GemTier.SMALL)
+            nextColorGems[crystalKey] = (nextColorGems[crystalKey] ?: 0L) + preview.colorCrystalAmount.toLong()
+
+            val nextMats = p.zordMaterials.toMutableMap()
+            if (preview.materialX > 0) {
+                nextMats[ZordMaterialId.X.key] = (nextMats[ZordMaterialId.X.key] ?: 0L) + preview.materialX.toLong()
+            }
+
+            // Track daily & weekly expedition completions cleanly for Terra Venture challenges
+            val todayKey = DailyMissionCatalog.currentUtcDateKey(nowMs)
+            val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey(nowMs)
+            val nextDailyProgress = if (p.dailyResetKey == todayKey) {
+                p.dailyProgress.toMutableMap()
             } else {
-                nextRangers = updateOrAddRanger(nextRangers, firstClearRangerId) {
-                    it.copy(shards = it.shards + 15L)
+                mutableMapOf()
+            }
+            nextDailyProgress["expeditions_completed"] = (nextDailyProgress["expeditions_completed"] ?: 0L) + 1L
+            val nextClaimedDaily = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList()
+            val nextDailyTrials = if (p.dailyResetKey == todayKey) p.dailyCrystalTrialRuns else emptyMap()
+            val nextCombatStats = p.combatStats.toMutableMap()
+            val weeklyExpKey = "wk_${weekKey.replace('-', '_')}_expeditions"
+            nextCombatStats[weeklyExpKey] = (nextCombatStats[weeklyExpKey] ?: 0L) + 1L
+
+            var nextRangers = snap.rangers
+            var unlockedRangerId: String? = null
+            var unlockedShopRangerId: String? = null
+            val firstClearRangerId = def.guaranteedFirstClearRangerId
+            if (!firstClearRangerId.isNullOrBlank() && prevCount == 0L) {
+                unlockedShopRangerId = firstClearRangerId
+                val existingR = nextRangers.find { it.rangerId == firstClearRangerId }
+                if (existingR == null || !existingR.unlocked) {
+                    unlockedRangerId = firstClearRangerId
+                    nextRangers = updateOrAddRanger(nextRangers, firstClearRangerId) {
+                        it.copy(unlocked = true, level = max(1L, it.level), stars = max(1L, it.stars))
+                    }
+                } else {
+                    nextRangers = updateOrAddRanger(nextRangers, firstClearRangerId) {
+                        it.copy(shards = it.shards + 15L)
+                    }
                 }
             }
-        }
 
-        val nextProfile = p.copy(
-            expeditionGems = p.expeditionGems + preview.expeditionGems.toLong(),
-            powerCoins = p.powerCoins + preview.powerCoins.toLong(),
-            morphinCrystals = p.morphinCrystals + preview.morphinCrystals.toLong(),
-            upgradeCores = p.upgradeCores + preview.upgradeCores.toLong(),
-            colorGems = nextColorGems,
-            zordMaterials = nextMats,
-            activeExpeditions = nextActive,
-            completedExpeditionCounts = nextCounts,
-            expeditionPassXp = nextPassXp,
-            expeditionStats = nextStats,
-            expeditionBestStars = nextBestStars,
-            expeditionBestScores = nextBestScores,
-            claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(p.claimedRewardLedger, listOf(deployClaimKey)),
+            val nextProfile = p.copy(
+                expeditionGems = p.expeditionGems + preview.expeditionGems.toLong(),
+                powerCoins = p.powerCoins + preview.powerCoins.toLong(),
+                morphinCrystals = p.morphinCrystals + preview.morphinCrystals.toLong(),
+                upgradeCores = p.upgradeCores + preview.upgradeCores.toLong(),
+                colorGems = nextColorGems,
+                zordMaterials = nextMats,
+                activeExpeditions = nextActive,
+                completedExpeditionCounts = nextCounts,
+                expeditionPassXp = nextPassXp,
+                expeditionStats = nextStats,
+                expeditionBestStars = nextBestStars,
+                expeditionBestScores = nextBestScores,
+                claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(p.claimedRewardLedger, listOf(deployClaimKey)),
+                dailyResetKey = todayKey,
+                dailyProgress = nextDailyProgress,
+                claimedDailyMissionIds = nextClaimedDaily,
+                dailyCrystalTrialRuns = nextDailyTrials,
+                combatStats = nextCombatStats,
+            )
+            val newPassLevel = ExpeditionPassCatalog.computeSnapshot(nextProfile.toDomain()).currentLevel
+            val report = ExpeditionCompletionReport(
+                expeditionId = def.id,
+                expeditionTitle = def.title,
+                difficulty = difficulty,
+                starsEarned = preview.projectedStars,
+                performanceScore = preview.projectedScore,
+                previousBestStars = prevBestStars,
+                isNewStarRecord = preview.projectedStars > prevBestStars,
+                performanceBreakdown = preview.performanceBreakdown,
+                grade = preview.projectedGrade,
+                partnershipActivated = preview.partnership.isActive,
+                partnershipName = preview.partnership.definition?.passiveName?.takeIf { preview.partnership.isActive },
+                expeditionGemsEarned = preview.expeditionGems,
+                powerCoinsEarned = preview.powerCoins,
+                morphinCrystalsEarned = preview.morphinCrystals,
+                upgradeCoresEarned = preview.upgradeCores,
+                colorCrystalColor = preview.colorCrystalColor,
+                colorCrystalAmount = preview.colorCrystalAmount,
+                materialXEarned = preview.materialX,
+                passXpEarned = preview.passXp,
+                previousPassLevel = prevPassLevel,
+                newPassLevel = newPassLevel,
+                unlockedRangerId = unlockedRangerId,
+                unlockedShopRangerId = unlockedShopRangerId,
+            )
+            snap.copy(profile = nextProfile, rangers = nextRangers) to report
+        }
+        return txResult.fold(
+            onSuccess = { report ->
+                if (report != null) {
+                    Result.success(report)
+                } else {
+                    Result.failure(IllegalStateException(recoveredDuplicateReason ?: "Expedition rewards were already collected."))
+                }
+            },
+            onFailure = { Result.failure(it) },
         )
-        val newPassLevel = ExpeditionPassCatalog.computeSnapshot(nextProfile.toDomain()).currentLevel
-        val report = ExpeditionCompletionReport(
-            expeditionId = def.id,
-            expeditionTitle = def.title,
-            difficulty = difficulty,
-            starsEarned = preview.projectedStars,
-            performanceScore = preview.projectedScore,
-            previousBestStars = prevBestStars,
-            isNewStarRecord = preview.projectedStars > prevBestStars,
-            performanceBreakdown = preview.performanceBreakdown,
-            grade = preview.projectedGrade,
-            partnershipActivated = preview.partnership.isActive,
-            partnershipName = preview.partnership.definition?.passiveName?.takeIf { preview.partnership.isActive },
-            expeditionGemsEarned = preview.expeditionGems,
-            powerCoinsEarned = preview.powerCoins,
-            morphinCrystalsEarned = preview.morphinCrystals,
-            upgradeCoresEarned = preview.upgradeCores,
-            colorCrystalColor = preview.colorCrystalColor,
-            colorCrystalAmount = preview.colorCrystalAmount,
-            materialXEarned = preview.materialX,
-            passXpEarned = preview.passXp,
-            previousPassLevel = prevPassLevel,
-            newPassLevel = newPassLevel,
-            unlockedRangerId = unlockedRangerId,
-            unlockedShopRangerId = unlockedShopRangerId,
-        )
-        snap.copy(profile = nextProfile, rangers = nextRangers) to report
     }
 
     override suspend fun claimAllCompletedExpeditions(
@@ -3465,8 +3631,17 @@ class OfflineGameRepository(
     ): Result<String> = mutateSnapshot { snap ->
         val p = snap.profile
         val domainProfile = p.toDomain()
-        val readyDeployments = ExpeditionEngine.activeDeployments(domainProfile).filter { it.isReady(nowMs) }
-        if (readyDeployments.isEmpty()) {
+        val readyEntries = p.activeExpeditions.entries.mapNotNull { (expKey, raw) ->
+            val decoded = ExpeditionEngine.decodeDeployment(raw)
+            if (decoded == null) {
+                Triple(expKey, null as ActiveExpeditionDeployment?, true)
+            } else if (decoded.isReady(nowMs)) {
+                Triple(expKey, decoded, false)
+            } else {
+                null
+            }
+        }
+        if (readyEntries.isEmpty()) {
             throw IllegalStateException("No completed Expeditions are ready to claim.")
         }
         val domainRangers = snap.rangers.map { it.toDomain() }
@@ -3485,11 +3660,34 @@ class OfflineGameRepository(
         val nextStats = p.expeditionStats.toMutableMap()
         val nextBestStars = p.expeditionBestStars.toMutableMap()
         val nextBestScores = p.expeditionBestScores.toMutableMap()
+        val existingLedger = p.claimedRewardLedger.toMutableSet()
+        val newlyClaimedLedgerKeys = mutableListOf<String>()
         var nextRangers = snap.rangers
         var claimedCount = 0
+        var cleanedStaleCount = 0
 
-        readyDeployments.forEach { deployment ->
-            val def = ExpeditionCatalog.getExpedition(deployment.expeditionId) ?: return@forEach
+        readyEntries.forEach { (expKey, deployment, corrupted) ->
+            if (corrupted || deployment == null) {
+                nextActive.remove(expKey)
+                cleanedStaleCount += 1
+                return@forEach
+            }
+            val def = ExpeditionCatalog.getExpedition(deployment.expeditionId)
+            if (def == null) {
+                nextActive.remove(expKey)
+                cleanedStaleCount += 1
+                return@forEach
+            }
+            val deployClaimKey = ExpeditionEngine.deploymentClaimKey(def.id, deployment.startedAtMs)
+            if (deployClaimKey in existingLedger) {
+                nextActive.remove(expKey)
+                nextActive.remove(def.id)
+                cleanedStaleCount += 1
+                return@forEach
+            }
+            existingLedger.add(deployClaimKey)
+            newlyClaimedLedgerKeys.add(deployClaimKey)
+
             val difficulty = ExpeditionDifficulty.fromKey(deployment.difficultyKey)
             val preview = ExpeditionEngine.evaluateDeployment(
                 expedition = def,
@@ -3498,14 +3696,15 @@ class OfflineGameRepository(
                 zordId = deployment.zordId.takeIf { it.isNotBlank() },
                 ownedRangers = domainRangers,
                 ownedZords = domainZords,
-                profile = domainProfile,
+                profile = domainProfile.copy(completedExpeditionCounts = nextCounts),
             )
+            val clampedPassXp = preview.passXp.toLong().coerceIn(0L, SecureRewardClaimEngine.MAX_SINGLE_EXPEDITION_PASS_XP)
             claimedCount += 1
             totalGems += preview.expeditionGems.toLong()
             totalCoins += preview.powerCoins.toLong()
             totalCrystals += preview.morphinCrystals.toLong()
             totalCores += preview.upgradeCores.toLong()
-            totalPassXp += preview.passXp.toLong()
+            totalPassXp += clampedPassXp
             totalMatX += preview.materialX.toLong()
 
             val cKey = preview.colorCrystalColor.crystalKey(GemTier.SMALL)
@@ -3516,6 +3715,7 @@ class OfflineGameRepository(
 
             val prevCount = nextCounts[def.id] ?: 0L
             nextCounts[def.id] = prevCount + 1L
+            nextActive.remove(expKey)
             nextActive.remove(def.id)
 
             val expRecordKey = PerformanceRatingConfig.expeditionRecordKey(def.id, difficulty)
@@ -3555,9 +3755,28 @@ class OfflineGameRepository(
                 }
             }
         }
-        if (claimedCount == 0) {
+        if (claimedCount == 0 && cleanedStaleCount == 0) {
             throw IllegalStateException("No completed Expeditions are ready to claim.")
         }
+        if (claimedCount == 0) {
+            return@mutateSnapshot snap.copy(profile = p.copy(activeExpeditions = nextActive)) to
+                "Cleared $cleanedStaleCount already-collected Expedition slot(s)."
+        }
+
+        val todayKey = DailyMissionCatalog.currentUtcDateKey(nowMs)
+        val weekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey(nowMs)
+        val nextDailyProgress = if (p.dailyResetKey == todayKey) {
+            p.dailyProgress.toMutableMap()
+        } else {
+            mutableMapOf()
+        }
+        nextDailyProgress["expeditions_completed"] =
+            (nextDailyProgress["expeditions_completed"] ?: 0L) + claimedCount.toLong()
+        val nextClaimedDaily = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList()
+        val nextDailyTrials = if (p.dailyResetKey == todayKey) p.dailyCrystalTrialRuns else emptyMap()
+        val nextCombatStats = p.combatStats.toMutableMap()
+        val weeklyExpKey = "wk_${weekKey.replace('-', '_')}_expeditions"
+        nextCombatStats[weeklyExpKey] = (nextCombatStats[weeklyExpKey] ?: 0L) + claimedCount.toLong()
 
         val nextProfile = p.copy(
             expeditionGems = p.expeditionGems + totalGems,
@@ -3572,6 +3791,12 @@ class OfflineGameRepository(
             expeditionStats = nextStats,
             expeditionBestStars = nextBestStars,
             expeditionBestScores = nextBestScores,
+            claimedRewardLedger = SecureRewardClaimEngine.appendToLedger(p.claimedRewardLedger, newlyClaimedLedgerKeys),
+            dailyResetKey = todayKey,
+            dailyProgress = nextDailyProgress,
+            claimedDailyMissionIds = nextClaimedDaily,
+            dailyCrystalTrialRuns = nextDailyTrials,
+            combatStats = nextCombatStats,
         )
         val parts = buildList {
             if (totalGems > 0L) add("+$totalGems Exp Gems")
@@ -3960,8 +4185,12 @@ class OfflineGameRepository(
         gridDungeonShopPurchases = gridDungeonShopPurchases,
         gridDungeonExploredRooms = gridDungeonExploredRooms,
         gridDungeonSolvedPuzzles = gridDungeonSolvedPuzzles,
+        gridDungeonDiscoveredPuzzles = gridDungeonDiscoveredPuzzles,
         gridDungeonWeeklyItems = gridDungeonWeeklyItems,
+        gridDungeonPermanentItems = gridDungeonPermanentItems,
+        gridDungeonDiscoveredSecrets = gridDungeonDiscoveredSecrets,
         gridDungeonWeeklyClearedRooms = gridDungeonWeeklyClearedRooms,
+        gridDungeonWeekKey = gridDungeonWeekKey,
         completedTutorialIds = completedTutorialIds,
         visitedTutorialSections = visitedTutorialSections,
         settingsBrightness = settingsBrightness,
@@ -4300,6 +4529,20 @@ class OfflineGameRepository(
             }
         }
 
+        val todayKey = DailyMissionCatalog.currentUtcDateKey()
+        val terraWeekKey = com.example.model.TerraVentureCatalog.currentWeeklyKey()
+        val nextDailyProgress = if (p.dailyResetKey == todayKey) p.dailyProgress.toMutableMap() else mutableMapOf()
+        nextDailyProgress["battles_won"] = (nextDailyProgress["battles_won"] ?: 0L) + 1L
+        val nextCombatStats = p.combatStats.toMutableMap()
+        val wkBattlesKey = com.example.model.TerraVentureCatalog.weeklyStatKey("battles_won", terraWeekKey)
+        nextCombatStats[wkBattlesKey] = (nextCombatStats[wkBattlesKey] ?: 0L) + 1L
+        if ((op.isZordOperation || usedZordPhase) && op.allowZords) {
+            nextDailyProgress["zord_deploys"] = (nextDailyProgress["zord_deploys"] ?: 0L) + 1L
+            nextCombatStats["zord_deploys"] = (nextCombatStats["zord_deploys"] ?: 0L) + 1L
+            val wkZordKey = com.example.model.TerraVentureCatalog.weeklyStatKey("zord_deploys", terraWeekKey)
+            nextCombatStats[wkZordKey] = (nextCombatStats[wkZordKey] ?: 0L) + 1L
+        }
+
         var nextP = p.copy(
             specOpsCrystals = p.specOpsCrystals + crystalsEarned + extraCrystalsFromDupWeapon,
             powerCoins = p.powerCoins + coinsEarned,
@@ -4307,6 +4550,11 @@ class OfflineGameRepository(
             upgradeCores = p.upgradeCores + coresEarned,
             passXp = p.passXp + passXpEarned,
             totalBattlesWon = p.totalBattlesWon + 1L,
+            dailyResetKey = todayKey,
+            dailyProgress = nextDailyProgress,
+            claimedDailyMissionIds = if (p.dailyResetKey == todayKey) p.claimedDailyMissionIds else emptyList(),
+            dailyCrystalTrialRuns = if (p.dailyResetKey == todayKey) p.dailyCrystalTrialRuns else emptyMap(),
+            combatStats = nextCombatStats,
             specOpsWeekKey = weekKey,
             specOpsWeeklyClears = weeklyClears,
             specOpsDifficultyClears = diffClears,
@@ -4576,35 +4824,19 @@ class OfflineGameRepository(
     )
 
     override suspend fun openGridDungeonChest(profile: PlayerProfile): Result<com.example.model.GridDungeonRewardBundle> = mutateSnapshot { snap ->
-        val p = snap.profile
-        if (p.gridDungeonCredits < com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST) {
-            throw IllegalStateException("Requires ${com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST} Grid Dungeon Credits to open chest.")
-        }
+        val domain = com.example.model.GridDungeonProgressionEngine.applyWeeklyResetIfNeeded(snap.profile.toDomain())
         val bundle = com.example.model.GridDungeonCatalog.rollDungeonChestRewards(
-            unlockedMachineWeaponIds = p.unlockedMachineWeaponIds.toSet(),
+            unlockedMachineWeaponIds = domain.unlockedMachineWeaponIds.toSet(),
         )
-        val nextCredits = p.gridDungeonCredits - com.example.model.GridDungeonCatalog.DUNGEON_CHEST_CREDIT_COST + bundle.gridDungeonCreditsEarned
-        val nextCoins = p.powerCoins + bundle.powerCoinsEarned
-        val nextWeapons = if (bundle.droppedMachineWeaponId != null) {
-            (p.unlockedMachineWeaponIds + bundle.droppedMachineWeaponId).distinct()
-        } else p.unlockedMachineWeaponIds
-
+        val nextDomain = com.example.model.GridDungeonProgressionEngine.computeChestOpenMutation(
+            profile = domain,
+            bundle = bundle,
+        ).getOrThrow()
         val nextZords = snap.zords.map { z ->
             val added = bundle.zordCrystalsEarned[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextMaterials = p.zordMaterials.toMutableMap()
-        bundle.bonusMaterialsEarned.forEach { (mat, amt) ->
-            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
-        }
-
-        val nextP = p.copy(
-            gridDungeonCredits = nextCredits,
-            powerCoins = nextCoins,
-            unlockedMachineWeaponIds = nextWeapons,
-            gridDungeonChestsOpened = p.gridDungeonChestsOpened + 1L,
-            zordMaterials = nextMaterials,
-        )
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP, zords = nextZords) to bundle
     }
 
@@ -4612,28 +4844,13 @@ class OfflineGameRepository(
         profile: PlayerProfile,
         offer: com.example.model.GridDungeonShopOfferDef,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
-        if (p.gridDungeonCredits < offer.creditCost) {
-            throw IllegalStateException("Insufficient Grid Dungeon Credits. Have: ${p.gridDungeonCredits}, Need: ${offer.creditCost}")
-        }
-        val currentPurchases = p.gridDungeonShopPurchases[offer.id] ?: 0L
-        if (currentPurchases >= offer.weeklyPurchaseLimit) {
-            throw IllegalStateException("Weekly purchase limit reached for this offer.")
-        }
-
-        val nextCredits = p.gridDungeonCredits - offer.creditCost
-        val nextPurchases = p.gridDungeonShopPurchases + (offer.id to (currentPurchases + 1L))
-        var nextWeapons = p.unlockedMachineWeaponIds
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeShopPurchaseMutation(
+            profile = snap.profile.toDomain(),
+            offer = offer,
+        ).getOrThrow()
         var nextRangers = snap.rangers
         var nextZords = snap.zords
-        val nextMaterials = p.zordMaterials.toMutableMap()
-        var msg = "Purchased ${offer.title} for ${offer.creditCost} Credits!"
-
         when (offer.rewardType) {
-            com.example.model.GridDungeonShopRewardType.MACHINE_WEAPON -> {
-                nextWeapons = (p.unlockedMachineWeaponIds + offer.targetId).distinct()
-                msg = "Unlocked Machine Empire Alternate Weapon: ${offer.title}!"
-            }
             com.example.model.GridDungeonShopRewardType.RANGER_CRYSTALS -> {
                 nextRangers = snap.rangers.map { r ->
                     if (r.rangerId == offer.targetId) r.copy(shards = r.shards + offer.rewardAmount) else r
@@ -4644,27 +4861,9 @@ class OfflineGameRepository(
                     if (z.zordId == offer.targetId) z.copy(shards = z.shards + offer.rewardAmount) else z
                 }
             }
-            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_X -> {
-                nextMaterials[com.example.model.ZordMaterialId.X.key] = (nextMaterials[com.example.model.ZordMaterialId.X.key] ?: 0L) + offer.rewardAmount
-            }
-            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Y -> {
-                nextMaterials[com.example.model.ZordMaterialId.Y.key] = (nextMaterials[com.example.model.ZordMaterialId.Y.key] ?: 0L) + offer.rewardAmount
-            }
-            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_Z -> {
-                nextMaterials[com.example.model.ZordMaterialId.Z.key] = (nextMaterials[com.example.model.ZordMaterialId.Z.key] ?: 0L) + offer.rewardAmount
-            }
-            com.example.model.GridDungeonShopRewardType.ZORD_MATERIAL_XA -> {
-                nextMaterials[com.example.model.ZordMaterialId.X_A.key] = (nextMaterials[com.example.model.ZordMaterialId.X_A.key] ?: 0L) + offer.rewardAmount
-            }
-            else -> {}
+            else -> Unit
         }
-
-        val nextP = p.copy(
-            gridDungeonCredits = nextCredits,
-            gridDungeonShopPurchases = nextPurchases,
-            unlockedMachineWeaponIds = nextWeapons,
-            zordMaterials = nextMaterials,
-        )
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP, rangers = nextRangers, zords = nextZords) to msg
     }
 
@@ -4677,34 +4876,43 @@ class OfflineGameRepository(
         triggeredBossRoomIds: List<String>,
         checkpointFloorCoord: String?,
         clearCheckpoint: Boolean,
+        puzzleEffectKeys: List<String>,
+        unlockedSecretRoomIds: List<String>,
+        completedTriumphIds: List<String>,
         weekKey: String,
     ): Result<Unit> = mutateSnapshot { snap ->
-        val p = snap.profile
-        val nextExplored = (p.gridDungeonExploredRooms + exploredRoomIds).distinct()
-        val nextPuzzles = (p.gridDungeonSolvedPuzzles + solvedPuzzleIds).distinct()
-        val nextWeeklyItems = (p.gridDungeonWeeklyItems + unlockedWeeklyItemIds).distinct()
-        val nextClearedMap = p.gridDungeonWeeklyClearedRooms.toMutableMap()
-        weeklyClearedRoomIds.forEach { rId ->
-            nextClearedMap["room:$rId"] = weekKey
-        }
-        triggeredBossRoomIds.forEach { rId ->
-            nextClearedMap["trigger:$rId"] = weekKey
-        }
-        unlockedWeeklyItemIds.forEach { wId ->
-            nextClearedMap["witem:$wId"] = weekKey
-        }
-        if (clearCheckpoint) {
-            nextClearedMap.remove("_checkpoint")
-        } else if (!checkpointFloorCoord.isNullOrBlank()) {
-            nextClearedMap["_checkpoint"] = checkpointFloorCoord
-        }
-        val nextP = p.copy(
-            gridDungeonExploredRooms = nextExplored,
-            gridDungeonSolvedPuzzles = nextPuzzles,
-            gridDungeonWeeklyItems = nextWeeklyItems,
-            gridDungeonWeeklyClearedRooms = nextClearedMap,
+        val nextDomain = com.example.model.GridDungeonProgressionEngine.computeExplorationMutation(
+            profile = snap.profile.toDomain(),
+            exploredRoomIds = exploredRoomIds,
+            solvedPuzzleIds = solvedPuzzleIds,
+            weeklyClearedRoomIds = weeklyClearedRoomIds,
+            unlockedWeeklyItemIds = unlockedWeeklyItemIds,
+            triggeredBossRoomIds = triggeredBossRoomIds,
+            checkpointFloorCoord = checkpointFloorCoord,
+            clearCheckpoint = clearCheckpoint,
+            puzzleEffectKeys = puzzleEffectKeys,
+            unlockedSecretRoomIds = unlockedSecretRoomIds,
+            completedTriumphIds = completedTriumphIds,
+            weekKey = weekKey,
         )
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP) to Unit
+    }
+
+    override suspend fun solveGridDungeonPuzzle(
+        profile: PlayerProfile,
+        room: com.example.model.GridRoomDef,
+        evalResult: com.example.model.GridDungeonPuzzleEngine.PuzzleEvaluationResult,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computePuzzleSolveMutation(
+            profile = snap.profile.toDomain(),
+            room = room,
+            evalResult = evalResult,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP) to msg
     }
 
     override suspend fun claimGridDungeonRoomReward(
@@ -4718,42 +4926,22 @@ class OfflineGameRepository(
         weeklyItemId: String?,
         weekKey: String,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
-        val claimedKey = "claimed:$roomId"
-        if (p.gridDungeonWeeklyClearedRooms[claimedKey] == weekKey) {
-            throw IllegalStateException("Room cache already claimed for cycle $weekKey.")
-        }
-        val nextClearedMap = p.gridDungeonWeeklyClearedRooms.toMutableMap()
-        nextClearedMap[claimedKey] = weekKey
-        nextClearedMap["room:$roomId"] = weekKey
-        if (!weeklyItemId.isNullOrBlank()) {
-            nextClearedMap["witem:$weeklyItemId"] = weekKey
-        }
-        val nextMaterials = p.zordMaterials.toMutableMap()
-        bonusMaterials.forEach { (mat, amt) ->
-            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
-        }
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeRoomRewardClaimMutation(
+            profile = snap.profile.toDomain(),
+            roomId = roomId,
+            credits = credits,
+            powerCoins = powerCoins,
+            morphinCrystals = morphinCrystals,
+            bonusMaterials = bonusMaterials,
+            weeklyItemId = weeklyItemId,
+            weekKey = weekKey,
+        ).getOrThrow()
         val nextZords = snap.zords.map { z ->
             val added = zordShards[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextWeeklyItems = if (!weeklyItemId.isNullOrBlank()) {
-            (p.gridDungeonWeeklyItems + weeklyItemId).distinct()
-        } else p.gridDungeonWeeklyItems
-
-        val nextP = p.copy(
-            gridDungeonCredits = p.gridDungeonCredits + credits,
-            powerCoins = p.powerCoins + powerCoins,
-            morphinCrystals = p.morphinCrystals + morphinCrystals,
-            zordMaterials = nextMaterials,
-            gridDungeonWeeklyItems = nextWeeklyItems,
-            gridDungeonWeeklyClearedRooms = nextClearedMap,
-        )
-        snap.copy(profile = nextP, zords = nextZords) to buildString {
-            append("Room Secured: +$credits Grid Credits")
-            if (powerCoins > 0) append(" • +$powerCoins Coins")
-            if (morphinCrystals > 0) append(" • +$morphinCrystals Crystals")
-        }
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP, zords = nextZords) to msg
     }
 
     override suspend fun recordGridDungeonBossClear(
@@ -4762,37 +4950,77 @@ class OfflineGameRepository(
         isFirstWeeklyClear: Boolean,
         rewards: com.example.model.GridDungeonRewardBundle,
     ): Result<Unit> = mutateSnapshot { snap ->
-        val p = snap.profile
-        val currentClears = p.gridDungeonBossClears[bossId] ?: 0L
-        val nextClears = p.gridDungeonBossClears + (bossId to (currentClears + 1L))
-        val nextCredits = p.gridDungeonCredits + rewards.gridDungeonCreditsEarned
-        val nextCoins = p.powerCoins + rewards.powerCoinsEarned
-        val nextWeekClear = if (bossId == "boss_machine_king_mondo") {
-            com.example.model.GridDungeonShopCatalog.currentIsoWeekKey()
-        } else p.gridDungeonWeeklyMondoClearWeek
-
-        val nextWeapons = if (rewards.droppedMachineWeaponId != null) {
-            (p.unlockedMachineWeaponIds + rewards.droppedMachineWeaponId).distinct()
-        } else p.unlockedMachineWeaponIds
-
+        val nextDomain = com.example.model.GridDungeonProgressionEngine.computeBossClearMutation(
+            profile = snap.profile.toDomain(),
+            bossId = bossId,
+            rewards = rewards,
+        )
         val nextZords = snap.zords.map { z ->
             val added = rewards.zordCrystalsEarned[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextMaterials = p.zordMaterials.toMutableMap()
-        rewards.bonusMaterialsEarned.forEach { (mat, amt) ->
-            nextMaterials[mat.key] = (nextMaterials[mat.key] ?: 0L) + amt
-        }
-
-        val nextP = p.copy(
-            gridDungeonCredits = nextCredits,
-            powerCoins = nextCoins,
-            gridDungeonBossClears = nextClears,
-            gridDungeonWeeklyMondoClearWeek = nextWeekClear,
-            unlockedMachineWeaponIds = nextWeapons,
-            zordMaterials = nextMaterials,
-        )
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP, zords = nextZords) to Unit
+    }
+
+    override suspend fun discoverGridDungeonSecret(
+        profile: PlayerProfile,
+        secretRoomId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeSecretDiscoveryMutation(
+            profile = snap.profile.toDomain(),
+            secretRoomId = secretRoomId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP) to msg
+    }
+
+    override suspend fun triggerGridScannerPing(
+        profile: PlayerProfile,
+        floorIndex: Int,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeGridScannerPingMutation(
+            profile = snap.profile.toDomain(),
+            floorIndex = floorIndex,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP) to msg
+    }
+
+    override suspend fun rechargeGridScannerAtCheckpoint(
+        profile: PlayerProfile,
+        floorIndex: Int,
+        roomId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeGridScannerRechargeMutation(
+            profile = snap.profile.toDomain(),
+            floorIndex = floorIndex,
+            roomId = roomId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP) to msg
+    }
+
+    override suspend fun ascendGridDungeonFloor(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        toFloor: Int,
+        weekKey: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val nextDomain = com.example.model.GridDungeonProgressionEngine.computeFloorTransitionMutation(
+            profile = snap.profile.toDomain(),
+            fromFloor = fromFloor,
+            toFloor = toFloor,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP) to Unit
     }
 
     override suspend fun equipMachineWeapon(
@@ -4915,44 +5143,58 @@ class OfflineGameRepository(
         droppedChallengeWeaponId: String?,
         weekKey: String,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
-        val cleanMods = com.example.model.GridDungeonChallengeCatalog.sanitizeSelectedModifiers(dungeonId, selectedModifierIds)
-        val nextClears = p.gridDungeonChallengeClears.toMutableMap()
-        nextClears[dungeonId] = (nextClears[dungeonId] ?: 0L) + 1L
-        if (cleanMods.size >= 3) {
-            val k3 = "${dungeonId}_mod_3"
-            nextClears[k3] = (nextClears[k3] ?: 0L) + 1L
-        }
-        val nextWeapons = if (!droppedChallengeWeaponId.isNullOrBlank()) {
-            (p.unlockedMachineWeaponIds + droppedChallengeWeaponId).distinct()
-        } else p.unlockedMachineWeaponIds
-        val unlockedChallengeCosmetics = com.example.model.GridDungeonChallengeCatalog.unlockedCosmeticsForChallengeClear(
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeChallengeClearMutation(
+            profile = snap.profile.toDomain(),
             dungeonId = dungeonId,
-            modifierCount = cleanMods.size,
-            unlockedWeaponIds = nextWeapons,
-        )
-        val nextCosmetics = (p.unlockedCosmeticIds + unlockedChallengeCosmetics).distinct()
-        val nextMats = p.zordMaterials.toMutableMap()
-        rewards.bonusMaterialsEarned.forEach { (mat, amt) ->
-            nextMats[mat.key] = (nextMats[mat.key] ?: 0L) + amt
-        }
+            bossId = bossId,
+            selectedModifierIds = selectedModifierIds,
+            rewards = rewards,
+            droppedChallengeWeaponId = droppedChallengeWeaponId,
+            weekKey = weekKey,
+        ).getOrThrow()
         val nextZords = snap.zords.map { z ->
             val added = rewards.zordCrystalsEarned[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
-        val nextP = p.copy(
-            gridDungeonCredits = p.gridDungeonCredits + rewards.gridDungeonCreditsEarned + rewards.duplicateWeaponConvertedCredits,
-            powerCoins = p.powerCoins + rewards.powerCoinsEarned,
-            morphinCrystals = p.morphinCrystals + rewards.bonusSuperChargedCrystals,
-            gridDungeonChallengeClears = nextClears,
-            unlockedMachineWeaponIds = nextWeapons,
-            unlockedCosmeticIds = nextCosmetics,
-            zordMaterials = nextMats,
-        )
-        val weaponNote = droppedChallengeWeaponId?.let { id ->
-            com.example.model.GridDungeonChallengeCatalog.challengeWeaponById(id)?.let { " • RARE DROP: ${it.name}!" }
-        }.orEmpty()
-        snap.copy(profile = nextP, zords = nextZords) to "Challenge Mode Cleared (${cleanMods.size} Mods): +${rewards.gridDungeonCreditsEarned} Grid Credits$weaponNote"
+        val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
+        snap.copy(profile = nextP, zords = nextZords) to msg
+    }
+
+    override suspend fun claimMachineMoonBaseTriumph(
+        profile: PlayerProfile,
+        triumphId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeTriumphClaimMutation(
+            profile = snap.profile.toDomain(),
+            triumphId = triumphId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to msg
+    }
+
+    override suspend fun claimSecretHunterReward(
+        profile: PlayerProfile,
+        choice: com.example.model.SecretHunterRewardChoice,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeSecretHunterClaimMutation(
+            profile = snap.profile.toDomain(),
+            choice = choice,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to msg
+    }
+
+    override suspend fun claimChallengeModifierMastery(
+        profile: PlayerProfile,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonProgressionEngine.computeChallengeModifierMasteryClaimMutation(
+            profile = snap.profile.toDomain(),
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to msg
     }
 
     override suspend fun recordEndlessArenaRunFinalization(

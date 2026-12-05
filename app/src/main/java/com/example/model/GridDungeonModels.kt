@@ -1021,6 +1021,7 @@ object GridDungeonCatalog {
             EnemyTemplate(
                 id = "${boss.id}_cog_guard",
                 name = "Machine Empire Cog Guard",
+                tier = OpponentTier.MINOR,
                 isGiant = false,
                 hp = 950 + boss.orderIndex * 160,
                 atk = 115 + boss.orderIndex * 14,
@@ -1031,6 +1032,7 @@ object GridDungeonCatalog {
             EnemyTemplate(
                 id = boss.id,
                 name = boss.name,
+                tier = OpponentTier.BOSS,
                 isGiant = false,
                 hp = 1650 + boss.orderIndex * 280,
                 atk = 145 + boss.orderIndex * 18,
@@ -1043,6 +1045,7 @@ object GridDungeonCatalog {
             EnemyTemplate(
                 id = "giant_king_mondo",
                 name = "Giant King Mondo (Sword of Damocles)",
+                tier = OpponentTier.GIANT_BOSS,
                 isGiant = true,
                 hp = 4200,
                 atk = 245,

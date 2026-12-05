@@ -367,13 +367,32 @@ internal object PixelStatusRendererHelper {
             }
 
             StatusEffectType.SLEEP -> {
-                val sleepBlue = PixelVfxBuffer.argb(255, 147, 197, 253)
+                val emeraldCore = PixelVfxBuffer.argb(255, 52, 211, 153)
+                val emeraldBright = PixelVfxBuffer.argb(255, 167, 243, 208)
+                val goldSpark = PixelVfxBuffer.argb(255, 253, 224, 71)
+                val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
+                // Mystical green particles drifting gently downward over the target before/as sleep settles
+                for (d in 0 until 7) {
+                    val drift = (pulsePhase + d * 0.143f) % 1f
+                    val sway = sin((drift * 6.283f + d * 1.3f).toDouble()).toFloat() * px * 2.4f
+                    val dx = unitCenter.x + ((d - 3) * bodyRadius * 0.34f) + sway
+                    val startY = (headY - px * 4f).coerceAtLeast(safeTopPx + px)
+                    val dy = startY + drift * (spriteSpanPx * 0.62f)
+                    val pAlpha = (sin(drift * PI).toFloat() * 0.92f).coerceIn(0.18f, 0.94f)
+                    val moteColor = when (d % 3) {
+                        0 -> emeraldBright
+                        1 -> emeraldCore
+                        else -> goldSpark
+                    }
+                    PixelVfxDrawingPrimitives.outlineBlock(buffer, dx, dy, if (d % 2 == 0) 2 else 1, moteColor, ink, pAlpha)
+                    PixelVfxDrawingPrimitives.blendDot(buffer, dx, dy, white, pAlpha * 0.85f)
+                }
                 for (i in 0..1) {
                     val cycle = (pulsePhase + i * 0.5f) % 1f
                     val zx = unitCenter.x + bodyRadius * 0.45f + cycle * px * 5f
                     val zy = (headY - cycle * px * 7f).coerceAtLeast(safeTopPx + px * 2f)
                     val alpha = (1f - abs(cycle - 0.5f) * 1.7f).coerceIn(0.35f, 0.96f)
-                    drawCompactGlyph(buffer, Offset(zx, zy), VfxStatusGlyph.SLEEP_Z_MOTES, px * 0.95f, sleepBlue, white, pulsePhase, alpha)
+                    drawCompactGlyph(buffer, Offset(zx, zy), VfxStatusGlyph.SLEEP_Z_MOTES, px * 0.95f, emeraldCore, emeraldBright, pulsePhase, alpha)
                 }
             }
 

@@ -537,7 +537,7 @@ object PixelUltimateCinematicBackdropRenderer {
             return PixelVfxAssetLibrary.TF_CLOCK_STRIKE to PixelVfxAssetLibrary.GD_LIGHTSTREAKS
         }
         if (rangerId == "mystic_red" || suitFormId?.contains("mystic_red") == true) {
-            return PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.GD_FIRE_RING
+            return PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.AL_FLAME_PLUME
         }
         return when (style) {
             UltimateCinematicStyle.CRIMSON_SLASH_NOVA ->
@@ -551,7 +551,7 @@ object PixelUltimateCinematicBackdropRenderer {
             UltimateCinematicStyle.TIDAL_SANCTUARY_WAVE ->
                 PixelVfxAssetLibrary.GD_WAVY_BLUE to PixelVfxAssetLibrary.AL_CIRCLE_RING
             UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL ->
-                PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.GD_FIRE_RING
+                PixelVfxAssetLibrary.AL_MAGIC_SIGIL to PixelVfxAssetLibrary.AL_FLAME_PLUME
             UltimateCinematicStyle.SOLAR_BEAM_ASCENSION ->
                 PixelVfxAssetLibrary.AL_FLARE_LIGHT to PixelVfxAssetLibrary.AL_SPOTLIGHT_BEAM
             UltimateCinematicStyle.ORBITAL_STARLIGHT_STRIKE ->
@@ -586,6 +586,9 @@ object PixelUltimateCinematicBackdropRenderer {
         val maxR = safeSpan * 0.48f
         val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
         val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
+        val isMysticRed = rangerId == "mystic_red" || suitFormId?.contains("mystic_red") == true
+        val effPrimary = if (isMysticRed) (0xFFFF4500.toInt()) else primaryColor
+        val effAccent = if (isMysticRed) (0xFFFFC107.toInt()) else accentColor
 
         // 1. Stepped radial speed rays (strictly proportional to uniform safeSpan so rays never stretch)
         val rayCount = when (style) {
@@ -606,7 +609,7 @@ object PixelUltimateCinematicBackdropRenderer {
             val sy = cy + sin(angle) * innerR
             val ex = cx + cos(angle) * outerR
             val ey = cy + sin(angle) * outerR
-            val col = if (i % 2 == 0) primaryColor else accentColor
+            val col = if (i % 2 == 0) effPrimary else effAccent
             PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 3 else 2, ink, 0.52f)
             PixelVfxDrawingPrimitives.blendThickLine(buffer, sx, sy, ex, ey, if (i % 3 == 0) 2 else 1, col, if (i % 2 == 0) 0.52f else 0.42f)
         }
@@ -614,17 +617,17 @@ object PixelUltimateCinematicBackdropRenderer {
         // 2. Composite 16-frame 96x96 HD VFX sprite sheets at exact 1:1 square aspect ratio with Ranger theme color grading
         if (context != null && p in 0.06f..0.94f) {
             val (backdropKey, burstKey) = sheetsForStyle(style, rangerId, suitFormId)
-            val primaryGrade = PixelVfxColorGrade(
-                primaryArgb = primaryColor,
-                secondaryArgb = accentColor,
+            val sigilGrade = PixelVfxColorGrade(
+                primaryArgb = if (isMysticRed) effAccent else effPrimary,
+                secondaryArgb = if (isMysticRed) effPrimary else effAccent,
                 glowArgb = white,
-                strength = 0.82f,
+                strength = 0.84f,
             )
-            val accentGrade = PixelVfxColorGrade(
-                primaryArgb = accentColor,
-                secondaryArgb = primaryColor,
+            val burstGrade = PixelVfxColorGrade(
+                primaryArgb = effPrimary,
+                secondaryArgb = effAccent,
                 glowArgb = white,
-                strength = 0.78f,
+                strength = 0.84f,
             )
 
             val backdropSheet = PixelVfxAssetLibrary.getSheet(backdropKey, context)
@@ -648,7 +651,7 @@ object PixelUltimateCinematicBackdropRenderer {
                     rotationRad = if (backdropKey == PixelVfxAssetLibrary.AL_MAGIC_SIGIL || backdropKey == PixelVfxAssetLibrary.AL_TWIRL_VORTEX) p * 0.65f else 0f,
                     blend = PixelVfxSpriteBlend.ADDITIVE,
                     alpha = alphaEnv,
-                    colorGrade = primaryGrade,
+                    colorGrade = sigilGrade,
                 )
             }
 
@@ -670,7 +673,7 @@ object PixelUltimateCinematicBackdropRenderer {
                         rotationRad = 0f,
                         blend = PixelVfxSpriteBlend.ADDITIVE,
                         alpha = alphaEnv,
-                        colorGrade = accentGrade,
+                        colorGrade = burstGrade,
                     )
                 }
             }
@@ -686,7 +689,7 @@ object PixelUltimateCinematicBackdropRenderer {
                 val beamH = (safeSpan * (0.045f + 0.075f * p)).coerceIn(3f, safeSpan * 0.12f)
                 val top = (cy - beamH * 0.5f).coerceIn(safeBandTop, safeBandBottom - beamH)
                 PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top - 1f, w, beamH + 2f, ink, 0.70f)
-                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top, w, beamH, primaryColor, 0.54f)
+                PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top, w, beamH, effPrimary, 0.54f)
                 PixelVfxDrawingPrimitives.blendRect(buffer, 0f, top + beamH * 0.38f, w, (beamH * 0.24f).coerceAtLeast(1f), white, 0.80f)
             }
 
@@ -703,7 +706,7 @@ object PixelUltimateCinematicBackdropRenderer {
                         val yTip = yStart + (yEnd - yStart) * t
                         val alpha = (1f - t) * 0.88f
                         PixelVfxDrawingPrimitives.blendThickLine(buffer, xStart, yStart, xEnd, yTip, 3, ink, alpha * 0.80f)
-                        PixelVfxDrawingPrimitives.blendThickLine(buffer, xStart, yStart, xEnd, yTip, 1, if (sIdx % 2 == 0) white else primaryColor, alpha)
+                        PixelVfxDrawingPrimitives.blendThickLine(buffer, xStart, yStart, xEnd, yTip, 1, if (sIdx % 2 == 0) white else effPrimary, alpha)
                     }
                 }
             }
@@ -716,13 +719,13 @@ object PixelUltimateCinematicBackdropRenderer {
                     val sy = (cy + (sin(a) * dist).toFloat()).coerceIn(safeBandTop, safeBandBottom)
                     val col = when {
                         i % 3 == 0 -> white
-                        i % 2 == 0 -> accentColor
-                        else -> primaryColor
+                        i % 2 == 0 -> effAccent
+                        else -> effPrimary
                     }
                     PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, 1, col, ink, 0.90f)
                 }
                 if (style == UltimateCinematicStyle.ARCANE_PHOENIX_SIGIL || style == UltimateCinematicStyle.SOLAR_BEAM_ASCENSION) {
-                    PixelVfxDrawingPrimitives.drawPolygon(buffer, Offset(cx, cy), maxR * 0.36f, 6, accentColor, 0.55f, p * 1.4f, thicknessPx = 1, outline = true)
+                    PixelVfxDrawingPrimitives.drawPolygon(buffer, Offset(cx, cy), maxR * 0.36f, 6, effAccent, 0.55f, p * 1.4f, thicknessPx = 1, outline = true)
                 }
             }
         }

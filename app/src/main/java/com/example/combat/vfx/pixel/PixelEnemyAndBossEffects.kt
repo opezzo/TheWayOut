@@ -378,3 +378,267 @@ class PixelBossPhaseEffectInstance(
         elapsed = totalDuration
     }
 }
+
+/**
+ * Dedicated reusable PixelVfxEngine electrical ear-sparks reaction for King Mondo & Giant King Mondo.
+ *
+ * Visual Choreography (decoupled from sprite sheets — NEVER baked into sprite artwork):
+ * - Symmetrical twin-ear electrical bursts shooting furiously outward from BOTH left and right
+ *   ear/temple ports positioned just below King Mondo's golden castle crown.
+ * - Combines short jagged pixel lightning arcs, bright white/silver-cyan spark streaks fanning
+ *   outward in a furious spray, and fading golden-white ember pixels.
+ * - Finite duration with smooth taper so King Mondo returns cleanly to idle with zero leaked state.
+ * - Reusable for dialogue/taunts, boss phase escalations, interrupt frustration, and Giant King Mondo.
+ */
+class PixelKingMondoEarSparksEffectInstance(
+    override val id: String,
+    var headCenter: Offset,
+    var scale: Float = 1.0f,
+    val isGiant: Boolean = false,
+    var primaryColor: Int = 0xFFF8FAFC.toInt(),
+    var secondaryColor: Int = 0xFF7DD3FC.toInt(),
+    var emberColor: Int = 0xFFFDE047.toInt(),
+    val totalDuration: Float = 0.95f,
+) : PixelVfxEffectInstance {
+    override val layer: PixelVfxLayer = PixelVfxLayer.IMPACT_FLASH
+    override val priority: Int = 22
+
+    private var elapsed: Float = 0f
+    var updateCount: Int = 0
+        private set
+    var lastFramePixelsDrawn: Int = 0
+        private set
+
+    override val isDone: Boolean
+        get() = elapsed >= totalDuration
+
+    val normalizedProgress: Float
+        get() = if (totalDuration > 0f) (elapsed / totalDuration).coerceIn(0f, 1f) else 1f
+
+    override fun update(dt: Float) {
+        updateCount += 1
+        elapsed += dt.coerceAtLeast(0f)
+    }
+
+    fun setProgress(progress: Float) {
+        updateCount += 1
+        elapsed = progress.coerceIn(0f, 1f) * totalDuration
+    }
+
+    fun updateAnchor(newHeadCenter: Offset, newScale: Float = scale) {
+        headCenter = newHeadCenter
+        scale = newScale
+    }
+
+    override fun render(buffer: PixelVfxBuffer) {
+        val p = normalizedProgress
+        // Quick explosive ramp-up (0..0.14), furious sustained spray (0.14..0.72), clean taper (0.72..1.0)
+        val intensity = when {
+            p < 0.14f -> (p / 0.14f).coerceIn(0.15f, 1f)
+            p <= 0.72f -> 1.0f
+            else -> ((1f - p) / 0.28f).coerceIn(0f, 1f)
+        }
+        if (intensity <= 0.02f) {
+            lastFramePixelsDrawn = 0
+            return
+        }
+
+        val giantMult = if (isGiant) 1.55f else 1.0f
+        val s = (scale * giantMult).coerceIn(0.6f, 3.2f)
+        val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
+        val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
+
+        // Twin temple/ear ports just below King Mondo's golden castle crown
+        val earOffsetX = 11f * s
+        val earOffsetY = -4f * s
+        val leftEar = Offset(headCenter.x - earOffsetX, headCenter.y + earOffsetY)
+        val rightEar = Offset(headCenter.x + earOffsetX, headCenter.y + earOffsetY)
+
+        var drawnMarkers = 0
+        val sides = listOf(-1f to leftEar, 1f to rightEar)
+        for ((dirX, earPos) in sides) {
+            // 1. Bright temple discharge core at ear port
+            val coreR = (3.5f + sin(p * 34.0).toFloat() * 1.4f) * s
+            PixelVfxDrawingPrimitives.drawStarburst(
+                buffer = buffer,
+                center = earPos,
+                radius = coreR.coerceAtLeast(3f),
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor,
+                alpha = intensity,
+                rays = 4,
+                rotationRad = p * 8f * dirX,
+            )
+            drawnMarkers++
+
+            // 2. Three short jagged electrical arc tendrils shooting outward from each ear
+            for (arcIdx in 0 until 3) {
+                val baseAngleDeg = when (arcIdx) {
+                    0 -> -22f
+                    1 -> 2f
+                    else -> 24f
+                }
+                val arcLen = (16f + (arcIdx % 2) * 8f + sin((p * 26f + arcIdx * 2.1f).toDouble()).toFloat() * 5f) * s * (0.65f + intensity * 0.35f)
+                val rad = baseAngleDeg * PI / 180.0
+                var prev = earPos
+                val segments = 3
+                for (seg in 1..segments) {
+                    val t = seg.toFloat() / segments
+                    val jitterY = sin((p * 42f + arcIdx * 3.7f + seg * 2.3f).toDouble()).toFloat() * 3.6f * s
+                    val nx = earPos.x + dirX * (cos(rad).toFloat() * arcLen * t)
+                    val ny = earPos.y + sin(rad).toFloat() * arcLen * t + jitterY
+                    val next = Offset(nx, ny)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, (3f * s).roundToInt().coerceIn(2, 6), ink, intensity * 0.72f)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, (2f * s).roundToInt().coerceIn(1, 4), secondaryColor, intensity * 0.92f)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, 1, white, intensity)
+                    prev = next
+                    drawnMarkers++
+                }
+            }
+
+            // 3. Furious fan-spray of flying bright pixel spark streaks & embers shooting outward
+            val particleCount = if (isGiant) 14 else 10
+            for (i in 0 until particleCount) {
+                val phaseOffset = (i * 0.137f) % 1f
+                val life = ((p * 2.4f + phaseOffset) % 1f)
+                val spreadDeg = -34f + (i.toFloat() / (particleCount - 1).coerceAtLeast(1)) * 68f
+                val rad = spreadDeg * PI / 180.0
+                val speed = (22f + (i % 4) * 9f) * s
+                val dist = (4f * s) + life * speed
+                val gravityDrop = life * life * 8.5f * s
+
+                val sx = earPos.x + dirX * cos(rad).toFloat() * dist
+                val sy = earPos.y + sin(rad).toFloat() * dist + gravityDrop
+                val tailDist = (dist - 5.5f * s).coerceAtLeast(0f)
+                val tx = earPos.x + dirX * cos(rad).toFloat() * tailDist
+                val ty = earPos.y + sin(rad).toFloat() * tailDist + (life * life * 6.5f * s)
+
+                val pAlpha = intensity * (1f - life * 0.78f).coerceIn(0.1f, 1f)
+                val sparkCol = when {
+                    i % 4 == 0 -> emberColor
+                    i % 2 == 0 -> primaryColor
+                    else -> secondaryColor
+                }
+                // Crisp pixel spark streak with dark outline
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, sx, sy, (2f * s).roundToInt().coerceIn(2, 4), ink, pAlpha * 0.65f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, sx, sy, 1, sparkCol, pAlpha)
+                PixelVfxDrawingPrimitives.outlineBlock(
+                    buffer = buffer,
+                    cx = sx,
+                    cy = sy,
+                    radiusPx = if (isGiant) 2 else 1,
+                    coreColor = if (life < 0.45f) white else sparkCol,
+                    outlineColor = ink,
+                    alpha = pAlpha,
+                )
+                drawnMarkers++
+            }
+        }
+        lastFramePixelsDrawn = drawnMarkers
+    }
+
+    override fun cancel() {
+        elapsed = totalDuration
+    }
+}
+
+/**
+ * Reusable Machine Moon Base encounter VFX cues executed directly through PixelVfxEngine.
+ * Supports telegraph lock, bomb fuse ticks, conduit shield tethers, interrupt shatter,
+ * Queen Machina's Monocle Orbital Beam, King Mondo's Damocles Lightning, steam vents, and capacitor arcs.
+ */
+class PixelMachineMoonBaseCueEffectInstance(
+    override val id: String,
+    val cueType: com.example.ui.hd2d.anim.HdVfxCueType,
+    var origin: Offset,
+    var target: Offset = origin,
+    var primaryColor: Int = 0xFF38BDF8.toInt(),
+    var secondaryColor: Int = 0xFFFACC15.toInt(),
+    var scale: Float = 1.0f,
+    val totalDuration: Float = 0.72f,
+) : PixelVfxEffectInstance {
+    override val layer: PixelVfxLayer = PixelVfxLayer.ATTACK_PATTERN
+    override val priority: Int = 18
+
+    private var elapsed: Float = 0f
+    override val isDone: Boolean get() = elapsed >= totalDuration
+
+    override fun update(dt: Float) {
+        elapsed += dt.coerceAtLeast(0f)
+    }
+
+    fun setProgress(progress: Float) {
+        elapsed = progress.coerceIn(0f, 1f) * totalDuration
+    }
+
+    override fun render(buffer: PixelVfxBuffer) {
+        val p = if (totalDuration > 0f) (elapsed / totalDuration).coerceIn(0f, 1f) else 1f
+        val fade = PixelVfxDrawingPrimitives.recoveryFade(p)
+        if (fade <= 0.02f) return
+        val s = scale.coerceIn(0.6f, 2.5f)
+        val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
+        val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
+
+        when (cueType) {
+            com.example.ui.hd2d.anim.HdVfxCueType.ENEMY_TELEGRAPH_LOCK -> {
+                val r = (18f - p * 5f).coerceAtLeast(8f) * s
+                PixelVfxDrawingPrimitives.drawRing(buffer, target, r, primaryColor, fade, steps = 20, thicknessPx = 2, outline = true)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, target.x - r * 1.3f, target.y, target.x + r * 1.3f, target.y, 1, secondaryColor, fade)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, target.x, target.y - r * 1.3f, target.x, target.y + r * 1.3f, 1, secondaryColor, fade)
+            }
+            com.example.ui.hd2d.anim.HdVfxCueType.ENEMY_BOMB_FUSE_TICK -> {
+                val r = (10f + sin(p * PI * 4.0).toFloat() * 4f) * s
+                PixelVfxDrawingPrimitives.drawStarburst(buffer, origin, r, secondaryColor, primaryColor, fade, rays = 6, rotationRad = p * 5f)
+                PixelVfxDrawingPrimitives.drawRing(buffer, origin, (12f + p * 14f) * s, primaryColor, fade * 0.85f, steps = 16, thicknessPx = 1, outline = true)
+            }
+            com.example.ui.hd2d.anim.HdVfxCueType.ENEMY_SHIELD_TETHER -> {
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, origin.x, origin.y, target.x, target.y, (4f * s).roundToInt().coerceIn(2, 8), ink, fade * 0.72f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, origin.x, origin.y, target.x, target.y, (2f * s).roundToInt().coerceIn(1, 5), primaryColor, fade * 0.94f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, origin.x, origin.y, target.x, target.y, 1, white, fade)
+                PixelVfxDrawingPrimitives.drawPolygon(buffer, target, (14f + p * 8f) * s, 6, primaryColor, fade * 0.9f, rotationRad = p * 1.6f, thicknessPx = 2, outline = true)
+            }
+            com.example.ui.hd2d.anim.HdVfxCueType.ENEMY_INTERRUPT_SHATTER -> {
+                val spread = (8f + p * 26f) * s
+                for (i in 0 until 8) {
+                    val a = i * (2.0 * PI / 8.0) + p * 1.1
+                    val px = origin.x + (cos(a) * spread).toFloat()
+                    val py = origin.y + (sin(a) * spread).toFloat()
+                    PixelVfxDrawingPrimitives.outlineBlock(buffer, px, py, 2, if (i % 2 == 0) secondaryColor else white, ink, fade)
+                }
+                PixelVfxDrawingPrimitives.drawStarburst(buffer, origin, (14f + p * 12f) * s, white, primaryColor, fade, rays = 8)
+            }
+            com.example.ui.hd2d.anim.HdVfxCueType.BOSS_MONOCLE_ORBITAL_BEAM -> {
+                val top = Offset(target.x, (target.y - 96f * s).coerceAtLeast(4f))
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, top.x, top.y, target.x, target.y, (10f * s).roundToInt().coerceIn(4, 16), ink, fade * 0.72f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, top.x, top.y, target.x, target.y, (6f * s).roundToInt().coerceIn(3, 12), primaryColor, fade * 0.95f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, top.x, top.y, target.x, target.y, 2, white, fade)
+                PixelVfxDrawingPrimitives.drawRing(buffer, target, (12f + p * 20f) * s, secondaryColor, fade, steps = 20, thicknessPx = 2, outline = true)
+            }
+            com.example.ui.hd2d.anim.HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
+            com.example.ui.hd2d.anim.HdVfxCueType.ENV_CAPACITOR_ARC,
+            -> {
+                val segs = 5
+                var prev = origin
+                for (i in 1..segs) {
+                    val t = i.toFloat() / segs
+                    val bx = origin.x + (target.x - origin.x) * t
+                    val by = origin.y + (target.y - origin.y) * t + if (i == segs) 0f else sin((p * 30f + i * 2.5f).toDouble()).toFloat() * 8f * s
+                    val next = Offset(bx, by)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, (4f * s).roundToInt().coerceIn(2, 8), ink, fade * 0.75f)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, 2, primaryColor, fade * 0.95f)
+                    PixelVfxDrawingPrimitives.blendThickLine(buffer, prev.x, prev.y, next.x, next.y, 1, white, fade)
+                    prev = next
+                }
+            }
+            else -> {
+                // ENV_STEAM_VENT / BOSS_PHASE_SURGE fallback
+                PixelVfxDrawingPrimitives.drawRing(buffer, origin, (12f + p * 22f) * s, primaryColor, fade * 0.85f, steps = 18, thicknessPx = 2, outline = true)
+                PixelVfxDrawingPrimitives.drawStarburst(buffer, origin, (10f + p * 12f) * s, secondaryColor, white, fade * 0.85f, rays = 6)
+            }
+        }
+    }
+
+    override fun cancel() {
+        elapsed = totalDuration
+    }
+}

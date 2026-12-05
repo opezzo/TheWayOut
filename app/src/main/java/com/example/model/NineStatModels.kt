@@ -352,6 +352,7 @@ object AdditiveStatPipeline {
         equippedSuitBonusPct: Float = 0f,
         teamSynergyModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
         extraModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
+        preFlooredExtraModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
     ): CombatStats {
         val base = RangerNineStatCatalog.baseStatsFor(rangerId)
         val lvl = (owned?.level ?: 1L).toInt().coerceIn(1, RangerMasteryCatalog.MAX_RANGER_LEVEL)
@@ -415,7 +416,7 @@ object AdditiveStatPipeline {
         val rebalancedSynergy = StatRebalanceRules.floorAdditiveModifiers(teamSynergyModifiers)
         val rebalancedExtra = StatRebalanceRules.floorAdditiveModifiers(extraModifiers)
 
-        val totalMods = levelMods + starMods + archetypeMods + masteryMods + weaponMods + suitMods + rebalancedSynergy + rebalancedExtra
+        val totalMods = levelMods + starMods + archetypeMods + masteryMods + weaponMods + suitMods + rebalancedSynergy + rebalancedExtra + preFlooredExtraModifiers
         return apply(base, totalMods)
     }
 
@@ -429,6 +430,7 @@ object AdditiveStatPipeline {
         synergy: SquadSynergySummary? = null,
         suitFormId: String? = null,
         extraModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
+        preFlooredExtraModifiers: AdditiveStatModifiers = AdditiveStatModifiers.ZERO,
     ): CombatStats {
         val suitBonusPct = if (!suitFormId.isNullOrBlank()) 0.04f else 0f
         val synergyMods = if (synergy != null) {
@@ -452,6 +454,7 @@ object AdditiveStatPipeline {
             equippedSuitBonusPct = suitBonusPct,
             teamSynergyModifiers = synergyMods,
             extraModifiers = extraModifiers,
+            preFlooredExtraModifiers = preFlooredExtraModifiers,
         )
     }
 

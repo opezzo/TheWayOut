@@ -105,10 +105,12 @@ object HdSpriteAtlasStore {
      */
     fun preloadSequences(pkg: HdCharacterAnimPackage, stateKeys: Collection<String>) {
         if (appContext == null) return
-        stateKeys.forEach { key ->
-            pkg.sequences[key]?.let { seq ->
-                loadAtlas(seq.atlas.drawableRes)
-            }
+        val uniqueResIds = stateKeys
+            .mapNotNull { key -> pkg.sequences[key]?.atlas?.drawableRes }
+            .filter { it != 0 }
+            .distinct()
+        uniqueResIds.forEach { resId ->
+            loadAtlas(resId)
         }
     }
 
@@ -122,6 +124,41 @@ object HdSpriteAtlasStore {
                 cacheMisses = misses.get(),
                 evictionCount = evictions.get(),
             )
+        }
+    }
+
+    /**
+     * Trims the LRU atlas cache to at most [maxBytes] (used when leaving combat or under memory pressure).
+     */
+    fun trimToBudget(maxBytes: Int) {
+        val safeTarget = maxBytes.coerceIn(0, MAX_CACHE_BYTES)
+        synchronized(cacheLock) {
+            atlasCache.trimToSize(safeTarget)
+        }
+    }
+
+    /**
+     * Releases a single atlas resource from the LRU cache (used for per-encounter / per-floor disposal).
+     */
+    fun releaseAtlas(@DrawableRes drawableRes: Int) {
+        if (drawableRes == 0) return
+        synchronized(cacheLock) {
+            atlasCache.remove(drawableRes)
+        }
+    }
+
+    /**
+     * Releases all unique atlas resources referenced by the given character packages.
+     */
+    fun releasePackages(packages: Collection<HdCharacterAnimPackage>) {
+        if (packages.isEmpty()) return
+        val resIds = packages
+            .flatMap { pkg -> pkg.sequences.values.map { it.atlas.drawableRes } }
+            .distinct()
+        synchronized(cacheLock) {
+            resIds.forEach { resId ->
+                if (resId != 0) atlasCache.remove(resId)
+            }
         }
     }
 

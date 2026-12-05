@@ -400,7 +400,7 @@ object SignatureWeaponCatalog {
             baseSpdBonus = 4,
             critRateBonusPercent = 5,
             startEpBonus = 8,
-            accentColor = Color(0xFFE5383B),
+            accentColor = Color(0xFFFF5722),
         ),
         SignatureWeaponDef(
             id = "wpn_mystic_gold",

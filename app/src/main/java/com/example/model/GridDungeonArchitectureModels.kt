@@ -267,9 +267,12 @@ data class DungeonRoomEnvObjectDef(
     val blockedSwitchId: String? = null,
     val unlockedByPanelId: String? = null,
     val effectSummary: String = "",
+    val actionId: String = "",
 )
 
 enum class DungeonBossTriggerType {
+    FOUNDRY_PRESSURE_GATE,
+    ASSEMBLY_POWER_GATE,
     LASER_GRID_DISARM,
     ARENA_CAPACITOR_OVERLOAD,
     ORBITAL_FREQUENCY_SYNC,
@@ -367,51 +370,202 @@ data class DungeonBoundItemDef(
 )
 
 object DungeonBoundItemCatalog {
-    // Temporary run items
+    const val LEGACY_OPTIC_SYNC_PRISM_ID = "ditem_optic_prism"
+
+    // Weekly puzzle tools (persist across multiple visits within the active ISO week; cleared on weekly reset)
     val FOUNDRY_VALVE_WRENCH = DungeonBoundItemDef(
         id = "ditem_foundry_wrench",
         name = "Foundry Valve Wrench",
-        type = DungeonBoundItemType.TEMPORARY,
-        description = "Heavy machine-cut wrench used to adjust Sector 1 high-pressure steam valves.",
+        type = DungeonBoundItemType.WEEKLY,
+        description = "Heavy machine-cut wrench used to adjust Sector 1 high-pressure steam valves and unlock Klank & Orbus's pressure gate.",
         iconTag = "TOOL",
     )
     val CIRCUIT_RELAY_FUSE = DungeonBoundItemDef(
         id = "ditem_relay_fuse",
         name = "Cog Relay Fuse",
-        type = DungeonBoundItemType.TEMPORARY,
-        description = "Superconducting ceramic fuse required to complete the Sector 2 power conduit.",
+        type = DungeonBoundItemType.WEEKLY,
+        description = "Superconducting ceramic fuse required to complete the Sector 2 power conduit and unlock Prince Sprocket's assembly gate.",
         iconTag = "FUSE",
     )
     val TURRET_DECRYPTION_CHIP = DungeonBoundItemDef(
         id = "ditem_turret_chip",
         name = "Cyber-Artillery Decryption Chip",
-        type = DungeonBoundItemType.TEMPORARY,
+        type = DungeonBoundItemType.WEEKLY,
         description = "Targeting override chip taken from Quadrafighter avionics to disarm Sector 3 perimeter lasers.",
         iconTag = "CHIP",
     )
     val ARENA_OVERLOAD_CELL = DungeonBoundItemDef(
         id = "ditem_arena_cell",
         name = "Arena Power Overload Cell",
-        type = DungeonBoundItemType.TEMPORARY,
+        type = DungeonBoundItemType.WEEKLY,
         description = "High-voltage kinetic capacitor used to overload Prince Gasket's armor grid.",
         iconTag = "CELL",
     )
+    val IMPERIAL_FREQUENCY_KEY = DungeonBoundItemDef(
+        id = "ditem_imperial_frequency_key",
+        name = "Imperial Frequency Key",
+        type = DungeonBoundItemType.WEEKLY,
+        description = "Calibrated magenta/gold harmonic key recovered from Sector 5 telemetry. Enables instant override on Queen Machina's Monocle Shield.",
+        iconTag = "KEY",
+    )
 
-    // Weekly exploration items
+    // Backwards-compatible alias pointing to the unified Imperial Frequency Key
+    val OPTIC_SYNC_PRISM: DungeonBoundItemDef = IMPERIAL_FREQUENCY_KEY
+
+    // Permanent progression credentials (immune to weekly resets)
     val IMPERIAL_ROYAL_KEYCARD = DungeonBoundItemDef(
         id = "ditem_weekly_imperial_keycard",
         name = "Imperial Royal Keycard",
-        type = DungeonBoundItemType.WEEKLY,
-        description = "Royal crest credential dropped by Queen Machina. Persists throughout the week to access Mondo's Deep Vault.",
+        type = DungeonBoundItemType.PERMANENT,
+        description = "Permanent royal crest credential dropped by Queen Machina. Persists across weekly resets to unlock Mondo's Deep Vault, Floor 6 Transit, and Damocles Seal override.",
         iconTag = "CREST",
     )
     val MONDO_VAULT_DECREE = DungeonBoundItemDef(
         id = "ditem_weekly_mondo_decree",
         name = "Damocles Seal of Authority",
-        type = DungeonBoundItemType.WEEKLY,
-        description = "Golden royal seal recovered from King Mondo. Grants weekly master access to the Super Zeo Crystal Altar.",
+        type = DungeonBoundItemType.PERMANENT,
+        description = "Permanent golden royal decree recovered from King Mondo. Unlocks the Super Zeo Crystal Altar and East Citadel Wing.",
         iconTag = "SEAL",
     )
+
+    val allItems: List<DungeonBoundItemDef> = listOf(
+        FOUNDRY_VALVE_WRENCH,
+        CIRCUIT_RELAY_FUSE,
+        TURRET_DECRYPTION_CHIP,
+        ARENA_OVERLOAD_CELL,
+        IMPERIAL_FREQUENCY_KEY,
+        IMPERIAL_ROYAL_KEYCARD,
+        MONDO_VAULT_DECREE,
+    )
+
+    fun byId(id: String): DungeonBoundItemDef? {
+        val normalizedId = if (id == LEGACY_OPTIC_SYNC_PRISM_ID) IMPERIAL_FREQUENCY_KEY.id else id
+        return allItems.find { it.id == normalizedId }
+    }
+}
+
+data class GridSecretClueDef(
+    val secretRoomId: String,
+    val floorIndex: Int,
+    val sourceRoomId: String,
+    val clueTitle: String,
+    val cluePrompt: String,
+    val discoveryLog: String,
+)
+
+object GridSecretClueCatalog {
+    val allClues: List<GridSecretClueDef> = listOf(
+        GridSecretClueDef(
+            secretRoomId = "M1_B3",
+            floorIndex = 1,
+            sourceRoomId = "M1_B2",
+            clueTitle = "Thermal Vent Grating",
+            cluePrompt = "Warm foundry exhaust leaks through a welded seam along the southern wall.",
+            discoveryLog = "Exposed Hidden Heat Vent Conduit [B3] beneath the slag furnace.",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M1_C4",
+            floorIndex = 1,
+            sourceRoomId = "M1_B4",
+            clueTitle = "Bolted Service Hatch",
+            cluePrompt = "Old maintenance schematics mark a sealed emergency cache east of the press.",
+            discoveryLog = "Unbolted Forgotten Maintenance Supply Cache [C4].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M1_E3",
+            floorIndex = 1,
+            sourceRoomId = "M1_D3",
+            clueTitle = "Welded Magma Chute",
+            cluePrompt = "An unlit chute behind the slag gantry hides a recessed maintenance crawlway.",
+            discoveryLog = "Revealed Slag Chute Secret Overlook [E3] beside the lift corridor.",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M2_A2",
+            floorIndex = 2,
+            sourceRoomId = "M2_A1",
+            clueTitle = "Pulsing Conduit Seam",
+            cluePrompt = "Residual Zord power arcs faintly through an unmarked floor plate to the south.",
+            discoveryLog = "Uncovered Dormant Zord Battery Alcove [A2].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M2_E3",
+            floorIndex = 2,
+            sourceRoomId = "M2_E2",
+            clueTitle = "Archived Schematic Alcove",
+            cluePrompt = "Sprocket's vault blueprints conceal a false rear bulkhead facing south.",
+            discoveryLog = "Opened Auxiliary Blueprint Chamber [E3].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M3_A2",
+            floorIndex = 3,
+            sourceRoomId = "M3_A1",
+            clueTitle = "Hangar Blast Door",
+            cluePrompt = "A decommissioned Quadrafighter bay hatch sits recessed behind coolant tanks.",
+            discoveryLog = "Unlocked Quadrafighter Salvage Dock [A2].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M3_E3",
+            floorIndex = 3,
+            sourceRoomId = "M3_E2",
+            clueTitle = "Telemetry Blackbox Panel",
+            cluePrompt = "Shadow telemetry fiber trails behind a decoy circuit cabinet on the south wall.",
+            discoveryLog = "Exposed Imperial Spy Surveillance Room [E3].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M4_A2",
+            floorIndex = 4,
+            sourceRoomId = "M4_A1",
+            clueTitle = "Challenger Locker Panel",
+            cluePrompt = "A concealed gladiator weapon rack hums behind the arena staging armor wall.",
+            discoveryLog = "Revealed Arena Champion Armory [A2].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M4_C4",
+            floorIndex = 4,
+            sourceRoomId = "M4_D4",
+            clueTitle = "Gilded Trophy Seam",
+            cluePrompt = "Scratch marks beneath Prince Gasket's plinth indicate a sliding vault west.",
+            discoveryLog = "Opened Gasket's Private Trophy Chamber [C4].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M5_A2",
+            floorIndex = 5,
+            sourceRoomId = "M5_A1",
+            clueTitle = "Encrypted Carrier Relay",
+            cluePrompt = "Magenta carrier whispers emanate from an unmarked subspace conduit south.",
+            discoveryLog = "Accessed Royal Subspace Comms Terminal [A2].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M5_F2",
+            floorIndex = 5,
+            sourceRoomId = "M5_E2",
+            clueTitle = "Hidden Spire Partition",
+            cluePrompt = "Star-chart projections align on a hidden eastern hatch beneath the spire dome.",
+            discoveryLog = "Revealed Imperial Cog Observatory [F2].",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M6_C1",
+            floorIndex = 6,
+            sourceRoomId = "M6_B1",
+            clueTitle = "Imperial Vault Crevice",
+            cluePrompt = "Royal keycard receptors glint within the recessed stonework east of the phalanx.",
+            discoveryLog = "Located Mondo's Deep Vault [C1] — Imperial Royal Keycard required to enter.",
+        ),
+        GridSecretClueDef(
+            secretRoomId = "M6_D3",
+            floorIndex = 6,
+            sourceRoomId = "M6_D2",
+            clueTitle = "Zeo Crystal Harmonic Seam",
+            cluePrompt = "Resonant Zeo chimes vibrate through the southern observatory floorplate.",
+            discoveryLog = "Revealed Hidden Zeo Resonance Vault [D3].",
+        ),
+    )
+
+    fun clueForSourceRoom(roomId: String): GridSecretClueDef? =
+        allClues.find { it.sourceRoomId == roomId }
+
+    fun clueForSecretRoom(secretRoomId: String): GridSecretClueDef? =
+        allClues.find { it.secretRoomId == secretRoomId }
 }
 
 // ============================================================================================

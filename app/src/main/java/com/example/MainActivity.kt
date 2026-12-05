@@ -294,9 +294,15 @@ private fun RangerSagaShell(
     var activeGridDungeonFloor by rememberSaveable { mutableIntStateOf(1) }
     var activeGridDungeonCoord by rememberSaveable { mutableStateOf("A1") }
     var activeGridDungeonRunTools by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var activeGridDungeonTriggeredBossIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var activeGridDungeonChallengeMode by rememberSaveable { mutableStateOf(false) }
     var activeGridDungeonChallengeMods by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var isDungeonMapOverlayInBattle by rememberSaveable { mutableStateOf(false) }
+    val isGridDungeonCombatActive = com.example.model.GridDungeonProgressionEngine.isGridDungeonCombatActive(battleState)
+
+    LaunchedEffect(isGridDungeonCombatActive) {
+        viewModel.setGridDungeonCombatActive(isGridDungeonCombatActive)
+    }
 
     LaunchedEffect(hasRequestedPlay, dashboardState) {
         if (hasRequestedPlay && dashboardState is UiState.Success) {
@@ -771,24 +777,37 @@ private fun RangerSagaShell(
                                             data = data,
                                             temporaryRunItemIds = activeGridDungeonRunTools,
                                             onEnterDungeon = { dungeon, startFloor, startCoord, isChallengeMode, selectedMods ->
-                                                activeGridDungeonFloor = startFloor
-                                                activeGridDungeonCoord = startCoord
+                                                val reachedFloors = com.example.model.GridDungeonProgressionEngine.reachedFastTravelFloors(data.profile)
+                                                val reconciledFloor = if (startFloor in reachedFloors) {
+                                                    startFloor
+                                                } else {
+                                                    reachedFloors.maxOrNull()?.coerceIn(1, com.example.model.MachineMoonBaseFloorCatalog.floors.size) ?: 1
+                                                }
+                                                val floorDef = com.example.model.MachineMoonBaseFloorCatalog.getFloor(reconciledFloor)
+                                                val reconciledCoord = if (startFloor == reconciledFloor && floorDef.roomAt(startCoord) != null) {
+                                                    startCoord
+                                                } else {
+                                                    floorDef.entryCoordId
+                                                }
+                                                activeGridDungeonFloor = reconciledFloor
+                                                activeGridDungeonCoord = reconciledCoord
                                                 activeGridDungeonExploreId = dungeon.id.id
+                                                activeGridDungeonTriggeredBossIds = emptyList()
                                                 activeGridDungeonChallengeMode = isChallengeMode
                                                 activeGridDungeonChallengeMods = if (isChallengeMode) selectedMods.take(3) else emptyList()
                                                 isDungeonMapOverlayInBattle = false
-                                                val floorDef = com.example.model.MachineMoonBaseFloorCatalog.getFloor(startFloor)
-                                                val startRoom = floorDef.roomAt(startCoord)
+                                                val startRoom = floorDef.roomAt(reconciledCoord)
                                                 if (startRoom != null) {
                                                     viewModel.saveGridDungeonExploration(
                                                         exploredRoomIds = listOf(startRoom.id),
                                                         solvedPuzzleIds = emptyList(),
-                                                        checkpointFloorCoord = "${startFloor}:${startCoord}",
+                                                        checkpointFloorCoord = "${reconciledFloor}:${reconciledCoord}",
                                                     )
                                                 }
                                             },
                                             onResetCheckpoint = {
                                                 activeGridDungeonRunTools = emptyList()
+                                                activeGridDungeonTriggeredBossIds = emptyList()
                                                 activeGridDungeonChallengeMode = false
                                                 activeGridDungeonChallengeMods = emptyList()
                                                 viewModel.saveGridDungeonExploration(
@@ -798,12 +817,20 @@ private fun RangerSagaShell(
                                                 )
                                             },
                                             onOpenChest = { onComplete ->
-                                                viewModel.openGridDungeonChest(onComplete)
+                                                if (isGridDungeonCombatActive) {
+                                                    onComplete(null)
+                                                } else {
+                                                    viewModel.openGridDungeonChest(onComplete)
+                                                }
                                             },
                                             onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
                                             onEquipWeapon = viewModel::equipMachineWeapon,
                                             onSelectPassive = viewModel::selectMachineWeaponPassive,
                                             onSelectChallengeWeaponPerks = viewModel::selectChallengeWeaponPerks,
+                                            onClaimTriumph = viewModel::claimMachineMoonBaseTriumph,
+                                            onClaimSecretHunter = viewModel::claimSecretHunterReward,
+                                            onClaimModifierMastery = viewModel::claimChallengeModifierMastery,
+                                            isGridDungeonCombatActive = isGridDungeonCombatActive,
                                         )
                                     }
                                     composable<FavoriteRangerSelectionRoute> {
@@ -928,67 +955,120 @@ private fun RangerSagaShell(
                     initialFloorIndex = activeGridDungeonFloor,
                     initialCoordId = activeGridDungeonCoord,
                     temporaryRunItemIds = activeGridDungeonRunTools,
+                    runTriggeredBossRoomIds = activeGridDungeonTriggeredBossIds,
                     isInActiveBattleOverlay = false,
+                    isGridDungeonCombatActive = isGridDungeonCombatActive,
                     isChallengeMode = activeGridDungeonChallengeMode,
                     selectedModifierIds = activeGridDungeonChallengeMods,
                     onCollectTemporaryItem = { itemId ->
-                        if (itemId !in activeGridDungeonRunTools) {
+                        if (!isGridDungeonCombatActive && itemId !in activeGridDungeonRunTools) {
                             activeGridDungeonRunTools = activeGridDungeonRunTools + itemId
                         }
                     },
+                    onRecordRunBossTrigger = { bossRoomId ->
+                        if (!isGridDungeonCombatActive && bossRoomId !in activeGridDungeonTriggeredBossIds) {
+                            activeGridDungeonTriggeredBossIds = activeGridDungeonTriggeredBossIds + bossRoomId
+                        }
+                    },
                     onUpdateLocation = { floorIdx, coord ->
-                        activeGridDungeonFloor = floorIdx
-                        activeGridDungeonCoord = coord
+                        if (!isGridDungeonCombatActive) {
+                            activeGridDungeonFloor = floorIdx
+                            activeGridDungeonCoord = coord
+                        }
                     },
                     onLaunchRoomBattle = { floorNumber, room, mission, isFirstClear ->
-                        isDungeonMapOverlayInBattle = false
-                        viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
-                        val modeTag = if (activeGridDungeonChallengeMode) " [CHALLENGE]" else ""
-                        triggerDeployOverlay("${activeDungeon.name}$modeTag • Sec $floorNumber [${room.coordLabel}]")
-                        combatViewModel.startGridDungeonBattle(
-                            dungeonId = activeDungeon.id.id,
-                            floorNumber = floorNumber,
-                            roomId = room.id,
-                            bossId = room.bossDef?.id,
-                            mission = mission,
-                            isFirstWeeklyClear = isFirstClear,
-                            profile = data.profile,
-                            ownedRangers = data.rangers,
-                            ownedZords = data.zords,
-                            roomCoordLabel = room.coordLabel,
-                            backdropResId = room.backdropResId,
-                            backdropTintHex = room.backdropTintHex,
-                            envObjects = room.environmentalObjects,
-                            isChallengeMode = activeGridDungeonChallengeMode,
-                            selectedChallengeModifierIds = activeGridDungeonChallengeMods,
+                        if (!isGridDungeonCombatActive) {
+                            isDungeonMapOverlayInBattle = false
+                            viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
+                            val modeTag = if (activeGridDungeonChallengeMode) " [CHALLENGE]" else ""
+                            triggerDeployOverlay("${activeDungeon.name}$modeTag • Sec $floorNumber [${room.coordLabel}]")
+                            val triggerDecision = com.example.model.GridDungeonProgressionEngine.validateBossTriggerActivation(
+                                profile = data.profile,
+                                room = room,
+                                temporaryRunItemIds = activeGridDungeonRunTools,
+                                runTriggeredBossIds = activeGridDungeonTriggeredBossIds,
+                            )
+                            val bossAdvantage = (triggerDecision as? com.example.model.GridDungeonProgressionEngine.BossTriggerDecision.Ready)
+                                ?.bossTriggerAdvantageActive == true
+                            val activePuzzleEffects = com.example.model.GridDungeonProgressionEngine.activePuzzleEffects(data.profile)
+                            combatViewModel.startGridDungeonBattle(
+                                dungeonId = activeDungeon.id.id,
+                                floorNumber = floorNumber,
+                                roomId = room.id,
+                                bossId = room.bossDef?.id,
+                                mission = mission,
+                                isFirstWeeklyClear = isFirstClear,
+                                profile = data.profile,
+                                ownedRangers = data.rangers,
+                                ownedZords = data.zords,
+                                roomCoordLabel = room.coordLabel,
+                                backdropResId = room.backdropResId,
+                                backdropTintHex = room.backdropTintHex,
+                                envObjects = room.environmentalObjects,
+                                isChallengeMode = activeGridDungeonChallengeMode,
+                                selectedChallengeModifierIds = activeGridDungeonChallengeMods,
+                                activePuzzleEffects = activePuzzleEffects,
+                                bossTriggerAdvantageActive = bossAdvantage,
+                            )
+                        }
+                    },
+                    onSolvePuzzle = { room, evalResult, onComplete ->
+                        viewModel.solveGridDungeonPuzzle(
+                            room = room,
+                            evalResult = evalResult,
+                            onComplete = onComplete,
+                            isCombatLocked = isGridDungeonCombatActive,
                         )
                     },
                     onClaimRoomReward = { room, onComplete ->
-                        viewModel.claimGridDungeonRoomReward(
-                            roomId = room.id,
-                            credits = room.rewards.gridCredits,
-                            powerCoins = room.rewards.powerCoins,
-                            morphinCrystals = room.rewards.morphinCrystals,
-                            zordShards = room.rewards.droppedZordShards,
-                            bonusMaterials = room.rewards.bonusMaterials,
-                            weeklyItemId = room.rewards.weeklyItem?.id,
-                            onComplete = onComplete,
-                        )
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            val resolvedReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(room)
+                            viewModel.claimGridDungeonRoomReward(
+                                roomId = room.id,
+                                credits = resolvedReward.gridCredits,
+                                powerCoins = resolvedReward.powerCoins,
+                                morphinCrystals = resolvedReward.morphinCrystals,
+                                zordShards = resolvedReward.droppedZordShards,
+                                bonusMaterials = resolvedReward.bonusMaterials,
+                                weeklyItemId = resolvedReward.weeklyItem?.id,
+                                onComplete = onComplete,
+                            )
+                        }
                     },
                     onOpenChest = { onComplete ->
-                        viewModel.openGridDungeonChest(onComplete)
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            viewModel.openGridDungeonChest(onComplete)
+                        }
                     },
                     onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
                     onSaveExploration = { explored, solved, weeklyCleared, unlockedWeekly, triggeredBosses, checkpoint, clearCheckpoint ->
-                        viewModel.saveGridDungeonExploration(
-                            exploredRoomIds = explored,
-                            solvedPuzzleIds = solved,
-                            weeklyClearedRoomIds = weeklyCleared,
-                            unlockedWeeklyItemIds = unlockedWeekly,
-                            triggeredBossRoomIds = triggeredBosses,
-                            checkpointFloorCoord = checkpoint,
-                            clearCheckpoint = clearCheckpoint,
-                        )
+                        if (!isGridDungeonCombatActive) {
+                            viewModel.saveGridDungeonExploration(
+                                exploredRoomIds = explored,
+                                solvedPuzzleIds = solved,
+                                weeklyClearedRoomIds = weeklyCleared,
+                                unlockedWeeklyItemIds = unlockedWeekly,
+                                triggeredBossRoomIds = triggeredBosses,
+                                checkpointFloorCoord = checkpoint,
+                                clearCheckpoint = clearCheckpoint,
+                            )
+                        }
+                    },
+                    onDiscoverSecretRoom = { secretRoomId, onComplete ->
+                        viewModel.discoverGridDungeonSecret(secretRoomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onTriggerScannerPing = { floorIndex, onComplete ->
+                        viewModel.triggerGridScannerPing(floorIndex, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onRechargeScanner = { floorIndex, roomId, onComplete ->
+                        viewModel.rechargeGridScannerAtCheckpoint(floorIndex, roomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onAscendGridFloor = { fromFloor, toFloor, onComplete ->
+                        viewModel.ascendGridDungeonFloor(fromFloor, toFloor, onComplete, isCombatLocked = isGridDungeonCombatActive)
                     },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,
@@ -996,6 +1076,7 @@ private fun RangerSagaShell(
                     onExitDungeon = {
                         activeGridDungeonExploreId = null
                         activeGridDungeonRunTools = emptyList()
+                        activeGridDungeonTriggeredBossIds = emptyList()
                         activeGridDungeonChallengeMode = false
                         activeGridDungeonChallengeMods = emptyList()
                         isDungeonMapOverlayInBattle = false
@@ -1122,45 +1203,85 @@ private fun RangerSagaShell(
                     initialFloorIndex = activeGridDungeonFloor,
                     initialCoordId = activeGridDungeonCoord,
                     temporaryRunItemIds = activeGridDungeonRunTools,
+                    runTriggeredBossRoomIds = activeGridDungeonTriggeredBossIds,
                     isInActiveBattleOverlay = true,
+                    isGridDungeonCombatActive = isGridDungeonCombatActive,
                     isChallengeMode = activeGridDungeonChallengeMode,
                     selectedModifierIds = activeGridDungeonChallengeMods,
                     onCollectTemporaryItem = { itemId ->
-                        if (itemId !in activeGridDungeonRunTools) {
+                        if (!isGridDungeonCombatActive && itemId !in activeGridDungeonRunTools) {
                             activeGridDungeonRunTools = activeGridDungeonRunTools + itemId
                         }
                     },
+                    onRecordRunBossTrigger = { bossRoomId ->
+                        if (!isGridDungeonCombatActive && bossRoomId !in activeGridDungeonTriggeredBossIds) {
+                            activeGridDungeonTriggeredBossIds = activeGridDungeonTriggeredBossIds + bossRoomId
+                        }
+                    },
                     onUpdateLocation = { floorIdx, coord ->
-                        activeGridDungeonFloor = floorIdx
-                        activeGridDungeonCoord = coord
+                        if (!isGridDungeonCombatActive) {
+                            activeGridDungeonFloor = floorIdx
+                            activeGridDungeonCoord = coord
+                        }
                     },
                     onLaunchRoomBattle = { _, _, _, _ -> isDungeonMapOverlayInBattle = false },
-                    onClaimRoomReward = { room, onComplete ->
-                        viewModel.claimGridDungeonRoomReward(
-                            roomId = room.id,
-                            credits = room.rewards.gridCredits,
-                            powerCoins = room.rewards.powerCoins,
-                            morphinCrystals = room.rewards.morphinCrystals,
-                            zordShards = room.rewards.droppedZordShards,
-                            bonusMaterials = room.rewards.bonusMaterials,
-                            weeklyItemId = room.rewards.weeklyItem?.id,
+                    onSolvePuzzle = { room, evalResult, onComplete ->
+                        viewModel.solveGridDungeonPuzzle(
+                            room = room,
+                            evalResult = evalResult,
                             onComplete = onComplete,
+                            isCombatLocked = isGridDungeonCombatActive,
                         )
                     },
+                    onClaimRoomReward = { room, onComplete ->
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            val resolvedReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(room)
+                            viewModel.claimGridDungeonRoomReward(
+                                roomId = room.id,
+                                credits = resolvedReward.gridCredits,
+                                powerCoins = resolvedReward.powerCoins,
+                                morphinCrystals = resolvedReward.morphinCrystals,
+                                zordShards = resolvedReward.droppedZordShards,
+                                bonusMaterials = resolvedReward.bonusMaterials,
+                                weeklyItemId = resolvedReward.weeklyItem?.id,
+                                onComplete = onComplete,
+                            )
+                        }
+                    },
                     onOpenChest = { onComplete ->
-                        viewModel.openGridDungeonChest(onComplete)
+                        if (isGridDungeonCombatActive) {
+                            onComplete(null)
+                        } else {
+                            viewModel.openGridDungeonChest(onComplete)
+                        }
                     },
                     onPurchaseOffer = viewModel::purchaseGridDungeonShopOffer,
                     onSaveExploration = { explored, solved, weeklyCleared, unlockedWeekly, triggeredBosses, checkpoint, clearCheckpoint ->
-                        viewModel.saveGridDungeonExploration(
-                            exploredRoomIds = explored,
-                            solvedPuzzleIds = solved,
-                            weeklyClearedRoomIds = weeklyCleared,
-                            unlockedWeeklyItemIds = unlockedWeekly,
-                            triggeredBossRoomIds = triggeredBosses,
-                            checkpointFloorCoord = checkpoint,
-                            clearCheckpoint = clearCheckpoint,
-                        )
+                        if (!isGridDungeonCombatActive) {
+                            viewModel.saveGridDungeonExploration(
+                                exploredRoomIds = explored,
+                                solvedPuzzleIds = solved,
+                                weeklyClearedRoomIds = weeklyCleared,
+                                unlockedWeeklyItemIds = unlockedWeekly,
+                                triggeredBossRoomIds = triggeredBosses,
+                                checkpointFloorCoord = checkpoint,
+                                clearCheckpoint = clearCheckpoint,
+                            )
+                        }
+                    },
+                    onDiscoverSecretRoom = { secretRoomId, onComplete ->
+                        viewModel.discoverGridDungeonSecret(secretRoomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onTriggerScannerPing = { floorIndex, onComplete ->
+                        viewModel.triggerGridScannerPing(floorIndex, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onRechargeScanner = { floorIndex, roomId, onComplete ->
+                        viewModel.rechargeGridScannerAtCheckpoint(floorIndex, roomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onAscendGridFloor = { fromFloor, toFloor, onComplete ->
+                        viewModel.ascendGridDungeonFloor(fromFloor, toFloor, onComplete, isCombatLocked = isGridDungeonCombatActive)
                     },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,
@@ -1171,6 +1292,7 @@ private fun RangerSagaShell(
                         combatViewModel.exitBattle()
                         activeGridDungeonExploreId = null
                         activeGridDungeonRunTools = emptyList()
+                        activeGridDungeonTriggeredBossIds = emptyList()
                         activeGridDungeonChallengeMode = false
                         activeGridDungeonChallengeMods = emptyList()
                     },

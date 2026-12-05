@@ -98,6 +98,13 @@ class GameViewModel(
     private val _isPurchasingCredExchange = MutableStateFlow(false)
     val isPurchasingCredExchange: StateFlow<Boolean> = _isPurchasingCredExchange.asStateFlow()
 
+    private val _isGridDungeonCombatActive = MutableStateFlow(false)
+    val isGridDungeonCombatActive: StateFlow<Boolean> = _isGridDungeonCombatActive.asStateFlow()
+
+    fun setGridDungeonCombatActive(active: Boolean) {
+        _isGridDungeonCombatActive.value = active
+    }
+
     private val inFlightClaimKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     private fun launchGuardedClaim(claimKey: String, block: suspend () -> Unit) {
@@ -832,28 +839,28 @@ class GameViewModel(
 
     fun commitMaster(masterId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("master_commit_$masterId") {
             repository.commitMaster(data.profile, masterId)
                 .onSuccess { msg -> _statusBanner.value = msg }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not commit to Master" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not commit to Master") }
         }
     }
 
     fun completeMasterChallenge(masterId: String, challengeId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("master_ch_${masterId}_$challengeId") {
             repository.completeMasterChallenge(data.profile, masterId, challengeId)
                 .onSuccess { msg -> _statusBanner.value = msg }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not complete challenge" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not complete challenge") }
         }
     }
 
     fun selectMasterFocusNode(masterId: String, nodeId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("master_focus_${masterId}_$nodeId") {
             repository.selectMasterFocusNode(data.profile, masterId, nodeId)
                 .onSuccess { msg -> _statusBanner.value = msg }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not select focus node" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not select focus node") }
         }
     }
 
@@ -861,7 +868,7 @@ class GameViewModel(
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val master = com.example.model.MasterId.fromId(masterId)
         val reward = com.example.model.TerraVentureCatalog.rewardsByMaster[master].orEmpty().find { it.id == rewardId }
-        viewModelScope.launch {
+        launchGuardedClaim("master_rw_${masterId}_$rewardId") {
             repository.claimMasterReward(data.profile, masterId, rewardId)
                 .onSuccess { msg ->
                     _statusBanner.value = msg
@@ -926,7 +933,7 @@ class GameViewModel(
                         )
                     }
                 }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim reward" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not claim reward") }
         }
     }
 
@@ -1419,7 +1426,7 @@ class GameViewModel(
         zordId: String?,
     ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_deploy_$expeditionId") {
             repository.deployExpedition(
                 profile = data.profile,
                 ownedRangers = data.rangers,
@@ -1432,14 +1439,14 @@ class GameViewModel(
                 val rangerName = GameCatalog.getRanger(rangerId)?.name ?: rangerId
                 _statusBanner.value = "$rangerName deployed on ${difficulty.label} Expedition!"
             }.onFailure {
-                _statusBanner.value = it.localizedMessage ?: "Deployment failed"
+                _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Deployment failed")
             }
         }
     }
 
     fun claimExpedition(expeditionId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_claim_$expeditionId") {
             repository.claimExpedition(
                 profile = data.profile,
                 ownedRangers = data.rangers,
@@ -1447,16 +1454,16 @@ class GameViewModel(
                 expeditionId = expeditionId,
             ).onSuccess { report ->
                 _lastExpeditionReport.value = report
-                _statusBanner.value = "${report.expeditionTitle} Complete • Grade ${report.grade.code} (+${report.expeditionGemsEarned} Exp Gems)"
+                _statusBanner.value = "${report.expeditionTitle} Complete • ${report.starsEarned}★ (+${report.expeditionGemsEarned} Exp Gems)"
             }.onFailure {
-                _statusBanner.value = it.localizedMessage ?: "Could not claim expedition"
+                _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not claim expedition")
             }
         }
     }
 
     fun claimAllCompletedExpeditions() {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_claim_all") {
             repository.claimAllCompletedExpeditions(
                 profile = data.profile,
                 ownedRangers = data.rangers,
@@ -1464,17 +1471,17 @@ class GameViewModel(
             ).onSuccess { msg ->
                 _statusBanner.value = msg
             }.onFailure {
-                _statusBanner.value = it.localizedMessage ?: "No completed Expeditions ready"
+                _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "No completed Expeditions ready")
             }
         }
     }
 
     fun recallExpedition(expeditionId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
-        viewModelScope.launch {
+        launchGuardedClaim("exp_recall_$expeditionId") {
             repository.recallExpedition(data.profile, expeditionId)
                 .onSuccess { _statusBanner.value = "Expedition recalled. Ranger & Zord returned to base." }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Recall failed" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Recall failed") }
         }
     }
 
@@ -1483,7 +1490,7 @@ class GameViewModel(
         launchGuardedClaim("exp_pass_lvl_$level") {
             repository.claimExpeditionPassLevel(data.profile, level)
                 .onSuccess { msg -> _statusBanner.value = msg }
-                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not claim Pass level" }
+                .onFailure { _statusBanner.value = com.example.data.formatUserFriendlyFirestoreError(it, "Could not claim Pass level") }
         }
     }
 
@@ -1740,6 +1747,10 @@ class GameViewModel(
                 }
                 is BattleLaunchConfig.GridDungeon -> {
                     if (summary.victory) {
+                        val floorRoom = com.example.model.MachineMoonBaseFloorCatalog
+                            .getFloor(cfg.floorNumber)
+                            .rooms.values
+                            .find { it.id == cfg.roomId }
                         if (cfg.isChallengeMode) {
                             val bossDef = cfg.bossId?.let { com.example.model.GridDungeonCatalog.bossById(it) }
                             val baseBundle = cfg.guaranteedRewardBundle ?: if (bossDef != null) {
@@ -1748,37 +1759,44 @@ class GameViewModel(
                                     isFirstClearOfWeek = cfg.isFirstWeeklyClear,
                                     unlockedMachineWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
                                 )
-                            } else {
+                            } else if (floorRoom != null) {
+                                val normalRoomReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
                                 com.example.model.GridDungeonRewardBundle(
-                                    sourceTitle = "Challenge Sector ${cfg.floorNumber} (${cfg.roomId})",
-                                    gridDungeonCreditsEarned = 45L,
-                                    powerCoinsEarned = 900L,
-                                    zordCrystalsEarned = emptyMap(),
+                                    sourceTitle = "Challenge Sector ${cfg.floorNumber} (${floorRoom.id})",
+                                    gridDungeonCreditsEarned = normalRoomReward.gridCredits,
+                                    powerCoinsEarned = normalRoomReward.powerCoins,
+                                    zordCrystalsEarned = normalRoomReward.droppedZordShards,
+                                    bonusMaterialsEarned = normalRoomReward.bonusMaterials,
+                                    bonusSuperChargedCrystals = normalRoomReward.morphinCrystals,
                                 )
+                            } else {
+                                null
                             }
-                            val scaledBundle = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
-                                base = baseBundle,
-                                isChallengeMode = true,
-                                dungeonId = cfg.dungeonId,
-                                selectedModifierIds = cfg.selectedChallengeModifierIds,
-                            )
-                            val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
-                                dungeonId = cfg.dungeonId,
-                                unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
-                                selectedModifierIds = cfg.selectedChallengeModifierIds,
-                                isBoss = cfg.bossId != null,
-                            )
-                            repository.recordGridDungeonChallengeClear(
-                                profile = data.profile,
-                                dungeonId = cfg.dungeonId,
-                                bossId = cfg.bossId ?: cfg.roomId,
-                                selectedModifierIds = cfg.selectedChallengeModifierIds,
-                                rewards = scaledBundle,
-                                droppedChallengeWeaponId = droppedChallengeWeapon,
-                            ).onSuccess { msg ->
-                                _statusBanner.value = msg
-                            }.onFailure { err ->
-                                _statusBanner.value = err.localizedMessage ?: "Could not record Challenge Mode clear"
+                            if (baseBundle != null) {
+                                val scaledBundle = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
+                                    base = baseBundle,
+                                    isChallengeMode = true,
+                                    dungeonId = cfg.dungeonId,
+                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
+                                )
+                                val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
+                                    dungeonId = cfg.dungeonId,
+                                    unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),
+                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
+                                    isBoss = cfg.bossId != null,
+                                )
+                                repository.recordGridDungeonChallengeClear(
+                                    profile = data.profile,
+                                    dungeonId = cfg.dungeonId,
+                                    bossId = cfg.bossId ?: cfg.roomId,
+                                    selectedModifierIds = cfg.selectedChallengeModifierIds,
+                                    rewards = scaledBundle,
+                                    droppedChallengeWeaponId = droppedChallengeWeapon,
+                                ).onSuccess { msg ->
+                                    _statusBanner.value = msg
+                                }.onFailure { err ->
+                                    _statusBanner.value = err.localizedMessage ?: "Could not record Challenge Mode clear"
+                                }
                             }
                         } else if (cfg.bossId != null) {
                             val bossDef = com.example.model.GridDungeonCatalog.bossById(cfg.bossId)
@@ -1800,18 +1818,19 @@ class GameViewModel(
                                 rewards = rewards,
                             )
                         }
-                        val unlockedWeeklyIds = buildList {
-                            if (cfg.bossId == "boss_machine_machina") {
-                                add(com.example.model.DungeonBoundItemCatalog.IMPERIAL_ROYAL_KEYCARD.id)
-                            }
-                            if (cfg.bossId == "boss_machine_king_mondo") {
-                                add(com.example.model.DungeonBoundItemCatalog.MONDO_VAULT_DECREE.id)
-                            }
+                        if (!cfg.isChallengeMode && cfg.bossId == null && floorRoom != null) {
+                            val resolvedReward = com.example.model.GridDungeonProgressionEngine.normalRoomRewardFor(floorRoom)
+                            repository.claimGridDungeonRoomReward(
+                                profile = data.profile,
+                                roomId = floorRoom.id,
+                                credits = resolvedReward.gridCredits,
+                                powerCoins = resolvedReward.powerCoins,
+                                morphinCrystals = resolvedReward.morphinCrystals,
+                                zordShards = resolvedReward.droppedZordShards,
+                                bonusMaterials = resolvedReward.bonusMaterials,
+                                weeklyItemId = resolvedReward.weeklyItem?.id,
+                            )
                         }
-                        val floorRoom = com.example.model.MachineMoonBaseFloorCatalog
-                            .getFloor(cfg.floorNumber)
-                            .rooms.values
-                            .find { it.id == cfg.roomId }
                         val checkpointString = if (floorRoom?.isCheckpoint == true) {
                             "${floorRoom.floorIndex}:${floorRoom.coordLabel}"
                         } else null
@@ -1820,11 +1839,12 @@ class GameViewModel(
                             exploredRoomIds = listOf(cfg.roomId),
                             solvedPuzzleIds = emptyList(),
                             weeklyClearedRoomIds = listOf(cfg.roomId),
-                            unlockedWeeklyItemIds = unlockedWeeklyIds,
+                            unlockedWeeklyItemIds = emptyList(),
                             checkpointFloorCoord = checkpointString,
+                            completedTriumphIds = summary.earnedMachineMoonBaseTriumphIds,
                         )
                         if (!cfg.isChallengeMode) {
-                            _statusBanner.value = if (cfg.bossId == "boss_machine_king_mondo") {
+                            _statusBanner.value = if (com.example.model.GridDungeonProgressionEngine.isFinalBossMondoId(cfg.bossId)) {
                                 "King Mondo Defeated! Machine Moon Base Infiltration Complete!"
                             } else if (cfg.bossId != null) {
                                 "Sector Boss Neutralized!"
@@ -1917,7 +1937,15 @@ class GameViewModel(
     }
 
     // --- Grid Dungeons ---
-    fun openGridDungeonChest(onComplete: (com.example.model.GridDungeonRewardBundle?) -> Unit = {}) {
+    fun openGridDungeonChest(
+        onComplete: (com.example.model.GridDungeonRewardBundle?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Locked during active Grid Dungeon combat — resolve or retreat first."
+            onComplete(null)
+            return
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.openGridDungeonChest(data.profile)
@@ -1941,6 +1969,33 @@ class GameViewModel(
         }
     }
 
+    fun claimMachineMoonBaseTriumph(triumphId: String) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimMachineMoonBaseTriumph(data.profile, triumphId)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Could not claim Triumph" }
+        }
+    }
+
+    fun claimSecretHunterReward(choice: com.example.model.SecretHunterRewardChoice) {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimSecretHunterReward(data.profile, choice)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Could not claim Secret Hunter reward" }
+        }
+    }
+
+    fun claimChallengeModifierMastery() {
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimChallengeModifierMastery(data.profile)
+                .onSuccess { msg -> _statusBanner.value = msg }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Could not claim Challenge Modifier Mastery" }
+        }
+    }
+
     fun saveGridDungeonExploration(
         exploredRoomIds: List<String>,
         solvedPuzzleIds: List<String>,
@@ -1949,7 +2004,14 @@ class GameViewModel(
         triggeredBossRoomIds: List<String> = emptyList(),
         checkpointFloorCoord: String? = null,
         clearCheckpoint: Boolean = false,
+        puzzleEffectKeys: List<String> = emptyList(),
+        unlockedSecretRoomIds: List<String> = emptyList(),
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
     ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Exploration updates are locked while Grid Dungeon combat is in progress."
+            return
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.saveGridDungeonExploration(
@@ -1961,7 +2023,38 @@ class GameViewModel(
                 triggeredBossRoomIds = triggeredBossRoomIds,
                 checkpointFloorCoord = checkpointFloorCoord,
                 clearCheckpoint = clearCheckpoint,
+                puzzleEffectKeys = puzzleEffectKeys,
+                unlockedSecretRoomIds = unlockedSecretRoomIds,
             )
+        }
+    }
+
+    fun solveGridDungeonPuzzle(
+        room: com.example.model.GridRoomDef,
+        evalResult: com.example.model.GridDungeonPuzzleEngine.PuzzleEvaluationResult,
+        onComplete: (String?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cannot interact with Grid Dungeon puzzle consoles during active combat."
+            onComplete(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.solveGridDungeonPuzzle(
+                profile = data.profile,
+                room = room,
+                evalResult = evalResult,
+            )
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(msg)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Puzzle console synchronization failed"
+                    onComplete(null)
+                }
         }
     }
 
@@ -1974,7 +2067,13 @@ class GameViewModel(
         bonusMaterials: Map<com.example.model.ZordMaterialId, Int> = emptyMap(),
         weeklyItemId: String? = null,
         onComplete: (String?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
     ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cannot claim caches during active Grid Dungeon combat."
+            onComplete(null)
+            return
+        }
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.claimGridDungeonRoomReward(
@@ -1994,6 +2093,103 @@ class GameViewModel(
                 .onFailure { err ->
                     _statusBanner.value = err.localizedMessage ?: "Room cache already claimed"
                     onComplete(null)
+                }
+        }
+    }
+
+    fun discoverGridDungeonSecret(
+        secretRoomId: String,
+        onComplete: (String?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Secret investigation is locked during active Grid Dungeon combat."
+            onComplete(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.discoverGridDungeonSecret(data.profile, secretRoomId)
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(msg)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Unable to investigate secret clue"
+                    onComplete(null)
+                }
+        }
+    }
+
+    fun triggerGridScannerPing(
+        floorIndex: Int,
+        onComplete: (String?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Grid Scanner Ping is locked during active Grid Dungeon combat."
+            onComplete(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.triggerGridScannerPing(data.profile, floorIndex)
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(msg)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Grid Scanner unavailable"
+                    onComplete(null)
+                }
+        }
+    }
+
+    fun rechargeGridScannerAtCheckpoint(
+        floorIndex: Int,
+        roomId: String,
+        onComplete: (String?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Grid Scanner recharge is locked during active Grid Dungeon combat."
+            onComplete(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.rechargeGridScannerAtCheckpoint(data.profile, floorIndex, roomId)
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(msg)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Scanner recharge unavailable"
+                    onComplete(null)
+                }
+        }
+    }
+
+    fun ascendGridDungeonFloor(
+        fromFloor: Int,
+        toFloor: Int,
+        onComplete: (Boolean) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Sector lift is locked during active Grid Dungeon combat."
+            onComplete(false)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.ascendGridDungeonFloor(data.profile, fromFloor, toFloor)
+                .onSuccess {
+                    onComplete(true)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Sector lift is sealed"
+                    onComplete(false)
                 }
         }
     }

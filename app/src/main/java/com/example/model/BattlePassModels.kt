@@ -400,6 +400,7 @@ object BattlePassCatalog {
             atkBonusPercent = 8,
             spdBonus = 5,
             unlockSourceLabel = "Morphin Wave Pass • Rank 10",
+            isModeChangeForm = true,
         ),
         SuitFormDef(
             id = "suit_dino_black_super",

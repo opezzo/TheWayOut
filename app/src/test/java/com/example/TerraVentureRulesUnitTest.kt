@@ -199,7 +199,8 @@ class TerraVentureRulesUnitTest {
 
     @Test
     fun masterXpProgressionReachesLevel100AcrossBattlesAndChallengesAndEnforcesFocusTierGates() = kotlinx.coroutines.test.runTest {
-        val repo = com.example.data.OfflineGameRepository(com.example.data.InMemoryOfflineStorage())
+        val storage = com.example.data.InMemoryOfflineStorage()
+        var repo = com.example.data.OfflineGameRepository(storage)
         assertTrue(repo.ensurePlayerInitialized().isSuccess)
 
         var profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -235,11 +236,81 @@ class TerraVentureRulesUnitTest {
         assertEquals(1L, profile.masterLevels[MasterId.MASTER_KAKU.id])
         assertEquals(175L, profile.masterXp[MasterId.MASTER_KAKU.id])
 
-        // Complete all 50 permanent Kaku challenges, verifying duplicate claim is rejected
+        // Incomplete permanent & daily challenges MUST be rejected until legitimately satisfied
         val kakuPermanentChallenges = TerraVentureCatalog.permanentChallengesFor(MasterId.MASTER_KAKU)
         assertEquals(50, kakuPermanentChallenges.size)
+        val kakuDaily = TerraVentureCatalog.challengesFor(
+            MasterId.MASTER_KAKU,
+            com.example.model.MasterChallengeCadence.DAILY,
+        ).first()
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuPermanentChallenges.first().id).isFailure)
+        assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isFailure)
+
+        // Seed legitimate earned progression across all gameplay systems so all 50 permanent + daily challenges are satisfied
+        val todayKey = TerraVentureCatalog.currentDailyKey()
+        patchOfflineProfileJson(
+            storage,
+            mapOf(
+                "totalBattlesWon" to kotlinx.serialization.json.JsonPrimitive(120L),
+                "completedMissions" to kotlinx.serialization.json.JsonPrimitive(40L),
+                "dailyResetKey" to kotlinx.serialization.json.JsonPrimitive(todayKey),
+                "dailyProgress" to kotlinx.serialization.json.JsonObject(
+                    mapOf(
+                        "shields_raised" to kotlinx.serialization.json.JsonPrimitive(10L),
+                        "battles_won" to kotlinx.serialization.json.JsonPrimitive(5L),
+                    ),
+                ),
+                "missionStars" to kotlinx.serialization.json.JsonObject(
+                    (1..30).associate { "m_$it" to kotlinx.serialization.json.JsonPrimitive(3L) },
+                ),
+                "towerProgress" to kotlinx.serialization.json.JsonObject(
+                    mapOf("normal" to kotlinx.serialization.json.JsonPrimitive("45")),
+                ),
+                "specOpsDifficultyClears" to kotlinx.serialization.json.JsonObject(
+                    mapOf("op_1" to kotlinx.serialization.json.JsonPrimitive(20L)),
+                ),
+                "completedExpeditionCounts" to kotlinx.serialization.json.JsonObject(
+                    mapOf("exp_1" to kotlinx.serialization.json.JsonPrimitive(15L)),
+                ),
+                "dailyCrystalTrialRuns" to kotlinx.serialization.json.JsonObject(
+                    mapOf("trial_1" to kotlinx.serialization.json.JsonPrimitive(25L)),
+                ),
+                "unlockedSuitIds" to kotlinx.serialization.json.JsonArray(
+                    (1..25).map { kotlinx.serialization.json.JsonPrimitive("suit_$it") },
+                ),
+                "multiZordIds" to kotlinx.serialization.json.JsonArray(
+                    (1..20).map { kotlinx.serialization.json.JsonPrimitive("zord_$it") },
+                ),
+                "gridDungeonBossClears" to kotlinx.serialization.json.JsonObject(
+                    mapOf("boss_1" to kotlinx.serialization.json.JsonPrimitive(15L)),
+                ),
+                "unlockedMachineWeaponIds" to kotlinx.serialization.json.JsonArray(
+                    (1..15).map { kotlinx.serialization.json.JsonPrimitive("wpn_$it") },
+                ),
+                "combatStats" to kotlinx.serialization.json.JsonObject(
+                    mapOf(
+                        "shields_raised" to kotlinx.serialization.json.JsonPrimitive(150L),
+                        "flawless_wins" to kotlinx.serialization.json.JsonPrimitive(40L),
+                        "core_strikes_used" to kotlinx.serialization.json.JsonPrimitive(200L),
+                        "zord_deploys" to kotlinx.serialization.json.JsonPrimitive(30L),
+                        "armor_breaks_applied" to kotlinx.serialization.json.JsonPrimitive(50L),
+                        "combo_attacks_used" to kotlinx.serialization.json.JsonPrimitive(40L),
+                        "move_upgrades" to kotlinx.serialization.json.JsonPrimitive(60L),
+                        "weapon_upgrades" to kotlinx.serialization.json.JsonPrimitive(20L),
+                        "zord_upgrades" to kotlinx.serialization.json.JsonPrimitive(25L),
+                        "crystal_trials_completed" to kotlinx.serialization.json.JsonPrimitive(25L),
+                    ),
+                ),
+            ),
+        )
+        repo = com.example.data.OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+        profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
+
+        // Complete all 50 permanent Kaku challenges, verifying duplicate claim is rejected
         kakuPermanentChallenges.forEach { ch ->
-            assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, ch.id).isSuccess)
+            val res = repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, ch.id)
+            assertTrue("Expected ${ch.id} to succeed: ${res.exceptionOrNull()?.message}", res.isSuccess)
             profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         }
         val levelAfterChallenges = profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L
@@ -251,11 +322,7 @@ class TerraVentureRulesUnitTest {
         assertEquals(levelAfterChallenges, profile.masterLevels[MasterId.MASTER_KAKU.id])
         assertEquals(xpAfterChallenges, profile.masterXp[MasterId.MASTER_KAKU.id])
 
-        // Daily challenge can also be claimed once today
-        val kakuDaily = TerraVentureCatalog.challengesFor(
-            MasterId.MASTER_KAKU,
-            com.example.model.MasterChallengeCadence.DAILY,
-        ).first()
+        // Daily challenge can also be claimed once today once satisfied
         assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuDaily.id).isSuccess)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         // Duplicate daily claim same day is rejected

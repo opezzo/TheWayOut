@@ -191,11 +191,11 @@ data class GridDungeonChallengeWeaponDef(
             themeTag = auraStyle.label,
             baseDescription = perk1?.shortSummary ?: "Active selectable Challenge perk.",
             moonBaseBonusDescription = "MMB Exclusive Passive: ${mmbExclusivePassive.description}",
-            baseAtkBonusPct = perk1?.atkBonusPct ?: 0f,
-            baseDefBonusPct = perk1?.defBonusPct ?: 0f,
-            baseSpdBonus = perk1?.spdBonus ?: 0,
-            baseEpBonusOnHit = perk1?.epOnHit ?: 0,
-            baseArmorPiercePct = perk1?.armorPiercePct ?: 0f,
+            baseAtkBonusPct = 0f,
+            baseDefBonusPct = 0f,
+            baseSpdBonus = 0, // Applied cleanly once via activeChallengePerks in CombatViewModel
+            baseEpBonusOnHit = 0, // Applied cleanly once via activeChallengePerks in CombatViewModel
+            baseArmorPiercePct = 0f,
             moonBaseExtraDamagePct = 0f, // Strictly gated in CombatViewModel via activeMmbPassiveFor!
             moonBaseDamageReductionPct = 0f,
             moonBaseExtraEpGain = 0,
@@ -209,11 +209,11 @@ data class GridDungeonChallengeWeaponDef(
             themeTag = auraStyle.label,
             baseDescription = perk2?.shortSummary ?: "Active selectable Challenge perk.",
             moonBaseBonusDescription = "MMB Exclusive Passive: ${mmbExclusivePassive.description}",
-            baseAtkBonusPct = perk2?.atkBonusPct ?: 0f,
-            baseDefBonusPct = perk2?.defBonusPct ?: 0f,
-            baseSpdBonus = perk2?.spdBonus ?: 0,
-            baseEpBonusOnHit = perk2?.epOnHit ?: 0,
-            baseArmorPiercePct = perk2?.armorPiercePct ?: 0f,
+            baseAtkBonusPct = 0f,
+            baseDefBonusPct = 0f,
+            baseSpdBonus = 0,
+            baseEpBonusOnHit = 0,
+            baseArmorPiercePct = 0f,
             moonBaseExtraDamagePct = 0f,
             moonBaseDamageReductionPct = 0f,
             moonBaseExtraEpGain = 0,
@@ -432,20 +432,30 @@ object GridDungeonChallengeCatalog {
         return (CHALLENGE_BASE_POWER_RATING * floorScale * roomScale * bossScale).roundToInt()
     }
 
+    fun isFinalBossMondoId(bossId: String?): Boolean =
+        bossId == "boss_machine_king_mondo" || bossId == "boss_mondo"
+
     /**
      * Scales a normal dungeon mission's enemies to Challenge Mode (starting at 15,000 PR)
      * plus any active Challenge Modifiers — strictly preserving enemy composition and AI.
+     * Idempotent: refuses to double-scale an already scaled `[CHALLENGE]` mission.
      */
     fun buildChallengeMission(
         baseMission: MissionDef,
         dungeonId: String = MACHINE_MOON_BASE_ID,
         floorNumber: Int,
         roomOrder: Int = 0,
-        isBoss: Boolean = baseMission.giantBoss != null || baseMission.enemies.any { it.tier == OpponentTier.BOSS },
+        isBoss: Boolean = baseMission.giantBoss != null || baseMission.enemies.any { it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS },
         selectedModifierIds: List<String> = emptyList(),
     ): MissionDef {
+        if (baseMission.title.contains("[CHALLENGE]")) {
+            return baseMission
+        }
         val mods = resolveSelectedModifiers(dungeonId, selectedModifierIds)
-        val targetPr = targetChallengePowerRating(floorNumber, roomOrder, isBoss)
+        val hasBossFlag = isBoss ||
+            baseMission.giantBoss != null ||
+            baseMission.enemies.any { it.tier == OpponentTier.BOSS || it.tier == OpponentTier.GIANT_BOSS }
+        val targetPr = targetChallengePowerRating(floorNumber, roomOrder, hasBossFlag)
         val baseTotalPr = baseMission.enemies.sumOf {
             EnemyNineStatResolver.resolve(it).combatPower
         }.coerceAtLeast(1)
@@ -458,12 +468,34 @@ object GridDungeonChallengeCatalog {
         val bossAllMod = mods.sumOf { it.enemyBossAllStatBonusPct.toDouble() }.toFloat()
 
         val scaledEnemies = baseMission.enemies.map { e ->
-            val bossExtra = if (e.tier == OpponentTier.BOSS || e.tier == OpponentTier.GIANT_BOSS || isBoss) bossAllMod else 0f
+            val bossExtra = if (e.tier == OpponentTier.BOSS || e.tier == OpponentTier.GIANT_BOSS || hasBossFlag) bossAllMod else 0f
             e.copy(
                 hp = (e.hp * prRatio * (1f + hpMod + bossExtra)).roundToInt().coerceAtLeast(e.hp),
                 atk = (e.atk * prRatio * (1f + atkMod + bossExtra)).roundToInt().coerceAtLeast(e.atk),
                 def = (e.def * prRatio * (1f + defMod + bossExtra)).roundToInt().coerceAtLeast(e.def),
                 spd = (e.spd + (prRatio * 4f).roundToInt() + spdFlat + if (bossExtra > 0f) 6 else 0).coerceAtMost(240),
+            )
+        }
+        val scaledGiantBoss = baseMission.giantBoss?.let { gb ->
+            val challengeBaseHp = if (gb.id == "giant_king_mondo") 9_500 else (gb.hp * 2.25f).roundToInt()
+            val giantProgressScale = (targetPr.toFloat() / CHALLENGE_BASE_POWER_RATING.toFloat()).coerceAtLeast(1.0f)
+            val scaledHp = (challengeBaseHp * giantProgressScale * (1f + hpMod + bossAllMod))
+                .roundToInt()
+                .coerceAtLeast(challengeBaseHp)
+            val scaledAtk = (gb.atk * 1.45f * giantProgressScale * (1f + atkMod + bossAllMod))
+                .roundToInt()
+                .coerceAtLeast(gb.atk)
+            val scaledDef = (gb.def * 1.45f * giantProgressScale * (1f + defMod + bossAllMod))
+                .roundToInt()
+                .coerceAtLeast(gb.def)
+            val scaledSpd = (gb.spd + 12 + spdFlat + if (bossAllMod > 0f) 6 else 0).coerceAtMost(240)
+            gb.copy(
+                tier = OpponentTier.GIANT_BOSS,
+                isGiant = true,
+                hp = scaledHp,
+                atk = scaledAtk,
+                def = scaledDef,
+                spd = scaledSpd,
             )
         }
         val modSummary = if (mods.isEmpty()) "No Modifiers" else mods.joinToString(" • ") { it.shortTag }
@@ -472,6 +504,7 @@ object GridDungeonChallengeCatalog {
             subtitle = "Challenge Mode ($targetPr PR) • $modSummary",
             recommendedPower = targetPr,
             enemies = scaledEnemies,
+            giantBoss = scaledGiantBoss,
             rewardCoins = scaleChallengeRewardInt(baseMission.rewardCoins, true, dungeonId, selectedModifierIds),
             rewardCrystals = scaleChallengeRewardInt(baseMission.rewardCrystals, true, dungeonId, selectedModifierIds),
             rewardAlloys = scaleChallengeRewardInt(baseMission.rewardAlloys, true, dungeonId, selectedModifierIds),

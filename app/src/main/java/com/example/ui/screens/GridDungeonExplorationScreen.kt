@@ -144,8 +144,11 @@ fun GridDungeonExplorationScreen(
     isChallengeMode: Boolean = false,
     selectedModifierIds: List<String> = emptyList(),
     temporaryRunItemIds: List<String> = emptyList(),
+    runTriggeredBossRoomIds: List<String> = emptyList(),
     isInActiveBattleOverlay: Boolean = false,
+    isGridDungeonCombatActive: Boolean = isInActiveBattleOverlay,
     onCollectTemporaryItem: (String) -> Unit = {},
+    onRecordRunBossTrigger: (String) -> Unit = {},
     onUpdateLocation: (floorIndex: Int, coordId: String) -> Unit = { _, _ -> },
     onLaunchRoomBattle: (
         floorNumber: Int,
@@ -153,6 +156,11 @@ fun GridDungeonExplorationScreen(
         mission: MissionDef,
         isFirstWeeklyClear: Boolean,
     ) -> Unit,
+    onSolvePuzzle: (
+        room: GridRoomDef,
+        evalResult: com.example.model.GridDungeonPuzzleEngine.PuzzleEvaluationResult,
+        onComplete: (String?) -> Unit,
+    ) -> Unit = { _, _, cb -> cb(null) },
     onClaimRoomReward: (GridRoomDef, onComplete: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onOpenChest: (onComplete: (GridDungeonRewardBundle?) -> Unit) -> Unit,
     onPurchaseOffer: (GridDungeonShopOfferDef) -> Unit,
@@ -165,6 +173,10 @@ fun GridDungeonExplorationScreen(
         checkpointFloorCoord: String?,
         clearCheckpoint: Boolean,
     ) -> Unit,
+    onDiscoverSecretRoom: (secretRoomId: String, onComplete: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
+    onTriggerScannerPing: (floorIndex: Int, onComplete: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
+    onRechargeScanner: (floorIndex: Int, roomId: String, onComplete: (String?) -> Unit) -> Unit = { _, _, cb -> cb(null) },
+    onAscendGridFloor: (fromFloor: Int, toFloor: Int, onComplete: (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(true) },
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
     onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
@@ -174,7 +186,11 @@ fun GridDungeonExplorationScreen(
 ) {
     val profile = data.profile
     val currentIsoWeek = remember { GridDungeonShopCatalog.currentIsoWeekKey() }
-    val hasClearedMondoThisWeek = profile.gridDungeonWeeklyMondoClearWeek == currentIsoWeek
+    val normalizedProfile = remember(profile, currentIsoWeek) {
+        com.example.model.GridDungeonProgressionEngine.applyWeeklyResetIfNeeded(profile, currentIsoWeek)
+    }
+    val hasClearedMondoThisWeek = normalizedProfile.gridDungeonWeeklyMondoClearWeek == currentIsoWeek
+    val isCombatLocked = isGridDungeonCombatActive || isInActiveBattleOverlay
 
     var currentFloorNumber by rememberSaveable(dungeon.id.id) {
         mutableIntStateOf(initialFloorIndex.coerceIn(1, MachineMoonBaseFloorCatalog.floors.size))
@@ -202,22 +218,34 @@ fun GridDungeonExplorationScreen(
     var activePuzzleRoom by remember { mutableStateOf<GridRoomDef?>(null) }
     var lockBlockedPrompt by remember { mutableStateOf<GridLockRequirement?>(null) }
     var mapNoticeText by remember { mutableStateOf<String?>(null) }
+    var roomNoticeText by remember { mutableStateOf<String?>(null) }
 
     // Optimistic local overlays synced immediately alongside repository persistence
-    var localExploredRoomIds by remember { mutableStateOf(profile.gridDungeonExploredRooms.toSet()) }
-    var localSolvedPuzzleIds by remember { mutableStateOf(profile.gridDungeonSolvedPuzzles.toSet()) }
-    var localTriggeredBossRoomIds by remember {
+    var localExploredRoomIds by remember { mutableStateOf(normalizedProfile.gridDungeonExploredRooms.toSet()) }
+    var localSolvedPuzzleIds by remember(currentIsoWeek) {
+        mutableStateOf(normalizedProfile.gridDungeonSolvedPuzzles.toSet())
+    }
+    var localDiscoveredPuzzleIds by remember {
+        mutableStateOf(normalizedProfile.gridDungeonDiscoveredPuzzles.toSet())
+    }
+    var localDiscoveredSecretIds by remember {
+        mutableStateOf(normalizedProfile.gridDungeonDiscoveredSecrets.toSet())
+    }
+    var localReachedFloors by remember(currentIsoWeek) {
         mutableStateOf(
-            profile.gridDungeonWeeklyClearedRooms
-                .filter { (k, v) -> k.startsWith("trigger:") && v == currentIsoWeek }
-                .keys
-                .map { it.removePrefix("trigger:") }
-                .toSet(),
+            com.example.model.GridDungeonProgressionEngine.reachedFastTravelFloors(normalizedProfile, currentIsoWeek) +
+                initialFloorIndex.coerceIn(1, MachineMoonBaseFloorCatalog.floors.size),
         )
+    }
+    var localScannerUsedFloors by remember(currentIsoWeek) { mutableStateOf(emptySet<Int>()) }
+    var localScannerRechargedFloors by remember(currentIsoWeek) { mutableStateOf(emptySet<Int>()) }
+    // Run-scoped ONLY: Backup Override triggers are never loaded from weeklyClearedRooms
+    var localTriggeredBossRoomIds by remember(runTriggeredBossRoomIds) {
+        mutableStateOf(runTriggeredBossRoomIds.toSet())
     }
     var localClaimedRoomIds by remember {
         mutableStateOf(
-            profile.gridDungeonWeeklyClearedRooms
+            normalizedProfile.gridDungeonWeeklyClearedRooms
                 .filter { (k, v) -> k.startsWith("claimed:") && v == currentIsoWeek }
                 .keys
                 .map { it.removePrefix("claimed:") }
@@ -225,37 +253,90 @@ fun GridDungeonExplorationScreen(
         )
     }
 
-    val effectiveExploredRooms = remember(profile.gridDungeonExploredRooms, localExploredRoomIds) {
-        profile.gridDungeonExploredRooms.toSet() + localExploredRoomIds
+    val effectiveExploredRooms = remember(normalizedProfile.gridDungeonExploredRooms, localExploredRoomIds) {
+        normalizedProfile.gridDungeonExploredRooms.toSet() + localExploredRoomIds
     }
-    val effectiveSolvedPuzzles = remember(profile.gridDungeonSolvedPuzzles, localSolvedPuzzleIds) {
-        profile.gridDungeonSolvedPuzzles.toSet() + localSolvedPuzzleIds
+    val effectiveSolvedPuzzles = remember(normalizedProfile.gridDungeonSolvedPuzzles, localSolvedPuzzleIds) {
+        normalizedProfile.gridDungeonSolvedPuzzles.toSet() + localSolvedPuzzleIds
     }
-    val effectiveTriggeredBossRooms = remember(profile.gridDungeonWeeklyClearedRooms, localTriggeredBossRoomIds, currentIsoWeek) {
-        val persisted = profile.gridDungeonWeeklyClearedRooms
-            .filter { (k, v) -> k.startsWith("trigger:") && v == currentIsoWeek }
-            .keys
-            .map { it.removePrefix("trigger:") }
-            .toSet()
-        persisted + localTriggeredBossRoomIds
+    val effectiveDiscoveredPuzzles = remember(
+        normalizedProfile.gridDungeonDiscoveredPuzzles,
+        localDiscoveredPuzzleIds,
+        effectiveSolvedPuzzles,
+    ) {
+        normalizedProfile.gridDungeonDiscoveredPuzzles.toSet() + localDiscoveredPuzzleIds + effectiveSolvedPuzzles
     }
-    val effectiveClaimedRooms = remember(profile.gridDungeonWeeklyClearedRooms, localClaimedRoomIds, currentIsoWeek) {
-        val persisted = profile.gridDungeonWeeklyClearedRooms
+    val effectiveDiscoveredSecrets = remember(normalizedProfile.gridDungeonDiscoveredSecrets, localDiscoveredSecretIds) {
+        normalizedProfile.gridDungeonDiscoveredSecrets.toSet() + localDiscoveredSecretIds
+    }
+    val effectiveTriggeredBossRooms = remember(runTriggeredBossRoomIds, localTriggeredBossRoomIds) {
+        runTriggeredBossRoomIds.toSet() + localTriggeredBossRoomIds
+    }
+    val effectiveClaimedRooms = remember(normalizedProfile.gridDungeonWeeklyClearedRooms, localClaimedRoomIds, currentIsoWeek) {
+        val persisted = normalizedProfile.gridDungeonWeeklyClearedRooms
             .filter { (k, v) -> k.startsWith("claimed:") && v == currentIsoWeek }
             .keys
             .map { it.removePrefix("claimed:") }
             .toSet()
         persisted + localClaimedRoomIds
     }
-    val effectiveClearedRooms = remember(profile.gridDungeonWeeklyClearedRooms, currentIsoWeek) {
-        profile.gridDungeonWeeklyClearedRooms
+    val effectiveClearedRooms = remember(normalizedProfile.gridDungeonWeeklyClearedRooms, currentIsoWeek) {
+        normalizedProfile.gridDungeonWeeklyClearedRooms
             .filter { (k, v) -> k.startsWith("room:") && v == currentIsoWeek }
             .keys
             .map { it.removePrefix("room:") }
             .toSet()
     }
-    val allHeldItemIds = remember(temporaryRunItemIds, profile.gridDungeonWeeklyItems) {
-        (temporaryRunItemIds + profile.gridDungeonWeeklyItems).toSet()
+    val effectiveProfile = remember(
+        normalizedProfile,
+        effectiveExploredRooms,
+        effectiveSolvedPuzzles,
+        effectiveDiscoveredPuzzles,
+        effectiveDiscoveredSecrets,
+        localReachedFloors,
+        localScannerUsedFloors,
+        localScannerRechargedFloors,
+        currentIsoWeek,
+    ) {
+        val nextCleared = normalizedProfile.gridDungeonWeeklyClearedRooms.toMutableMap()
+        localReachedFloors.forEach { fIdx ->
+            if (fIdx in 2..6) nextCleared["cp_floor:$fIdx"] = currentIsoWeek
+        }
+        localScannerRechargedFloors.forEach { fIdx ->
+            nextCleared.remove("scan_used:$fIdx")
+            nextCleared["scan_recharged:$fIdx"] = currentIsoWeek
+        }
+        localScannerUsedFloors.forEach { fIdx ->
+            if (fIdx !in localScannerRechargedFloors || nextCleared["scan_used:$fIdx"] == currentIsoWeek) {
+                nextCleared["scan_used:$fIdx"] = currentIsoWeek
+            }
+        }
+        val solvedToolIds = effectiveSolvedPuzzles.mapNotNull {
+            com.example.model.GridDungeonProgressionEngine.PUZZLE_TOOL_BY_PUZZLE_ID[it]
+        }
+        val mergedWeeklyItems = (
+            normalizedProfile.gridDungeonWeeklyItems.map {
+                com.example.model.GridDungeonProgressionEngine.normalizeLegacyItemId(it)
+            } + solvedToolIds
+            ).distinct()
+        normalizedProfile.copy(
+            gridDungeonExploredRooms = effectiveExploredRooms.toList(),
+            gridDungeonSolvedPuzzles = effectiveSolvedPuzzles.toList(),
+            gridDungeonDiscoveredPuzzles = effectiveDiscoveredPuzzles.toList(),
+            gridDungeonDiscoveredSecrets = effectiveDiscoveredSecrets.toList(),
+            gridDungeonWeeklyItems = mergedWeeklyItems,
+            gridDungeonWeeklyClearedRooms = nextCleared,
+        )
+    }
+    val allHeldItemIds = remember(effectiveProfile, temporaryRunItemIds, currentIsoWeek) {
+        com.example.model.GridDungeonProgressionEngine.effectiveHeldItems(
+            profile = effectiveProfile,
+            temporaryRunItemIds = temporaryRunItemIds,
+            weekKey = currentIsoWeek,
+        )
+    }
+    val reachedFastTravelFloors = remember(effectiveProfile, currentIsoWeek) {
+        com.example.model.GridDungeonProgressionEngine.reachedFastTravelFloors(effectiveProfile, currentIsoWeek)
     }
 
     val floor: GridFloorDef = remember(currentFloorNumber) {
@@ -265,9 +346,9 @@ fun GridDungeonExplorationScreen(
         floor.roomAt(currentCoordId) ?: floor.roomAt(floor.entryCoordId) ?: floor.rooms.values.first()
     }
 
-    // Ensure initial room is marked explored on mount
-    LaunchedEffect(currentRoom.id) {
-        if (currentRoom.id !in effectiveExploredRooms) {
+    // Ensure initial room is marked explored on mount when not combat locked
+    LaunchedEffect(currentRoom.id, isCombatLocked) {
+        if (!isCombatLocked && currentRoom.id !in effectiveExploredRooms) {
             localExploredRoomIds = localExploredRoomIds + currentRoom.id
             onSaveExploration(
                 listOf(currentRoom.id),
@@ -290,47 +371,69 @@ fun GridDungeonExplorationScreen(
     var mapPanY by remember { mutableFloatStateOf(0f) }
 
     val navigateWithFade: (Int, String, GridRoomDef, Boolean) -> Unit = { targetFloor, targetCoord, destRoom, openRoomMode ->
-        mapNoticeText = null
-        coroutineScope.launch {
-            transitionAlpha.animateTo(1f, animationSpec = tween(durationMillis = 120))
-            currentFloorNumber = targetFloor
-            currentCoordId = targetCoord
-            onUpdateLocation(targetFloor, targetCoord)
-            if (openRoomMode) {
-                isRoomInstanceMode = true
-                isMapFullscreen = false
+        if (isCombatLocked) {
+            val msg = "Movement is locked while an unresolved Grid Dungeon combat encounter is active."
+            mapNoticeText = msg
+            roomNoticeText = msg
+        } else {
+            mapNoticeText = null
+            roomNoticeText = null
+            coroutineScope.launch {
+                transitionAlpha.animateTo(1f, animationSpec = tween(durationMillis = 120))
+                currentFloorNumber = targetFloor
+                currentCoordId = targetCoord
+                onUpdateLocation(targetFloor, targetCoord)
+                if (openRoomMode) {
+                    isRoomInstanceMode = true
+                    isMapFullscreen = false
+                }
+                val nextExplored = if (destRoom.id !in effectiveExploredRooms) {
+                    localExploredRoomIds = localExploredRoomIds + destRoom.id
+                    listOf(destRoom.id)
+                } else {
+                    emptyList()
+                }
+                val checkpointStr = if (destRoom.isCheckpoint || targetCoord == MachineMoonBaseFloorCatalog.getFloor(targetFloor).entryCoordId) {
+                    "$targetFloor:$targetCoord"
+                } else {
+                    null
+                }
+                onSaveExploration(
+                    nextExplored,
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    emptyList(),
+                    checkpointStr,
+                    false,
+                )
+                transitionAlpha.animateTo(0f, animationSpec = tween(durationMillis = 160))
             }
-            val nextExplored = if (destRoom.id !in effectiveExploredRooms) {
-                localExploredRoomIds = localExploredRoomIds + destRoom.id
-                listOf(destRoom.id)
-            } else {
-                emptyList()
-            }
-            // Persist checkpoint for checkpoint rooms or non-battle entry
-            val checkpointStr = if (destRoom.isCheckpoint || targetCoord == MachineMoonBaseFloorCatalog.getFloor(targetFloor).entryCoordId) {
-                "$targetFloor:$targetCoord"
-            } else {
-                null
-            }
-            onSaveExploration(
-                nextExplored,
-                emptyList(),
-                emptyList(),
-                emptyList(),
-                emptyList(),
-                checkpointStr,
-                false,
-            )
-            transitionAlpha.animateTo(0f, animationSpec = tween(durationMillis = 160))
         }
     }
 
     val attemptEnterRoom: (GridFloorDef, GridRoomDef, Boolean) -> Unit = { targetFloor, destRoom, switchToRoomView ->
-        val lockReq = destRoom.lock
-        if (lockReq != null && lockReq.keyItemId !in allHeldItemIds) {
-            lockBlockedPrompt = lockReq
-        } else {
-            navigateWithFade(targetFloor.floorIndex, destRoom.coordLabel, destRoom, switchToRoomView)
+        when (
+            val decision = com.example.model.GridDungeonProgressionEngine.validateRoomEntry(
+                profile = effectiveProfile,
+                floor = targetFloor,
+                destRoom = destRoom,
+                temporaryRunItemIds = temporaryRunItemIds,
+                isCombatActive = isCombatLocked,
+                weekKey = currentIsoWeek,
+            )
+        ) {
+            is com.example.model.GridDungeonProgressionEngine.RoomEntryDecision.Allowed -> {
+                navigateWithFade(targetFloor.floorIndex, destRoom.coordLabel, destRoom, switchToRoomView)
+            }
+            is com.example.model.GridDungeonProgressionEngine.RoomEntryDecision.Blocked -> {
+                if (decision.lockReq != null && !isCombatLocked) {
+                    lockBlockedPrompt = decision.lockReq
+                } else {
+                    mapNoticeText = decision.reason
+                    roomNoticeText = decision.reason
+                }
+            }
         }
     }
 
@@ -539,8 +642,31 @@ fun GridDungeonExplorationScreen(
                 }
             }
 
-            // 2. Sector Switcher Strip (hidden only when map is expanded fullscreen)
+            // 2. Sector Switcher Strip & Grid Scanner Controls (hidden only when map is expanded fullscreen)
             if (!isMapFullscreen) {
+                val scannerCharges = com.example.model.GridDungeonProgressionEngine
+                    .scannerChargesRemainingForFloor(effectiveProfile, currentFloorNumber, currentIsoWeek)
+                val canRechargeHere = com.example.model.GridDungeonProgressionEngine
+                    .canRechargeScannerAtRoom(effectiveProfile, currentRoom, isCombatLocked, currentIsoWeek)
+
+                if (isCombatLocked) {
+                    Surface(
+                        color = RangerCrimson.copy(alpha = 0.2f),
+                        border = BorderStroke(1.dp, RangerCrimson),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("combat_lock_notice_banner"),
+                    ) {
+                        Text(
+                            text = "COMBAT ACTIVE — Navigation, fast-travel, puzzles, and looting locked until encounter resolves.",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = RangerCrimson,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -552,24 +678,51 @@ fun GridDungeonExplorationScreen(
                 ) {
                     MachineMoonBaseFloorCatalog.floors.forEach { f ->
                         val isSelected = f.floorIndex == currentFloorNumber
-                        val bossCleared = f.primaryBossDef?.let { (profile.gridDungeonBossClears[it.id] ?: 0L) > 0L } == true
+                        val isReached = f.floorIndex in reachedFastTravelFloors
+                        val bossClearedThisWeek = com.example.model.GridDungeonProgressionEngine
+                            .isFloorBossClearedThisWeek(effectiveProfile, f.floorIndex, currentIsoWeek)
+                        val sectorStateLabel = when {
+                            isSelected -> "ACTIVE"
+                            isReached -> "REACHED"
+                            else -> "LOCKED"
+                        }
                         Surface(
                             onClick = {
                                 if (f.floorIndex != currentFloorNumber) {
-                                    mapZoomScale = 1f
-                                    mapPanX = 0f
-                                    mapPanY = 0f
-                                    val entryRoom = f.roomAt(f.entryCoordId) ?: f.rooms.values.first()
-                                    navigateWithFade(f.floorIndex, entryRoom.coordLabel, entryRoom, isRoomInstanceMode)
+                                    when (
+                                        val decision = com.example.model.GridDungeonProgressionEngine.canFastTravelToFloor(
+                                            profile = effectiveProfile,
+                                            targetFloor = f.floorIndex,
+                                            isCombatActive = isCombatLocked,
+                                            weekKey = currentIsoWeek,
+                                        )
+                                    ) {
+                                        is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Allowed -> {
+                                            mapZoomScale = 1f
+                                            mapPanX = 0f
+                                            mapPanY = 0f
+                                            val entryRoom = f.roomAt(f.entryCoordId) ?: f.rooms.values.first()
+                                            navigateWithFade(f.floorIndex, entryRoom.coordLabel, entryRoom, isRoomInstanceMode)
+                                        }
+                                        is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Blocked -> {
+                                            mapNoticeText = decision.reason
+                                            roomNoticeText = decision.reason
+                                        }
+                                    }
                                 }
                             },
-                            color = if (isSelected) MorphinGold.copy(alpha = 0.22f) else ObsidianVoid,
+                            color = when {
+                                isSelected -> MorphinGold.copy(alpha = 0.24f)
+                                !isReached || isCombatLocked -> ObsidianVoid.copy(alpha = 0.75f)
+                                else -> ObsidianVoid
+                            },
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
                                 color = when {
                                     isSelected -> MorphinGold
-                                    bossCleared -> SuccessGreen.copy(alpha = 0.8f)
-                                    else -> BorderSteel
+                                    !isReached -> RangerCrimson.copy(alpha = 0.55f)
+                                    bossClearedThisWeek -> SuccessGreen.copy(alpha = 0.8f)
+                                    else -> CyberCyan.copy(alpha = 0.65f)
                                 },
                             ),
                             shape = RoundedCornerShape(8.dp),
@@ -582,16 +735,28 @@ fun GridDungeonExplorationScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
+                                if (!isReached) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = "Sector ${f.floorIndex}: $sectorStateLabel",
+                                        tint = RangerCrimson,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
                                 Text(
                                     text = "SEC ${f.floorIndex}",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (isSelected) MorphinGold else TextPrimary,
+                                    color = when {
+                                        isSelected -> MorphinGold
+                                        !isReached -> TextSecondary
+                                        else -> TextPrimary
+                                    },
                                 )
-                                if (bossCleared) {
+                                if (bossClearedThisWeek) {
                                     Icon(
                                         imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = "Sector ${f.floorIndex} Boss Cleared",
+                                        contentDescription = "Sector ${f.floorIndex} Boss Cleared ($sectorStateLabel)",
                                         tint = SuccessGreen,
                                         modifier = Modifier.size(13.dp),
                                     )
@@ -599,6 +764,122 @@ fun GridDungeonExplorationScreen(
                             }
                         }
                     }
+
+                    // Grid Scanner Ping Button (1 charge per floor, recharged once per floor at checkpoints)
+                    Surface(
+                        onClick = {
+                            if (isCombatLocked) {
+                                val msg = "Grid Scanner Ping is locked during active combat."
+                                mapNoticeText = msg
+                                roomNoticeText = msg
+                            } else {
+                                val pingRes = com.example.model.GridDungeonProgressionEngine.computeGridScannerPingMutation(
+                                    profile = effectiveProfile,
+                                    floorIndex = currentFloorNumber,
+                                    isCombatActive = isCombatLocked,
+                                    weekKey = currentIsoWeek,
+                                )
+                                pingRes.onSuccess { (updated, msg) ->
+                                    localDiscoveredSecretIds = localDiscoveredSecretIds + updated.gridDungeonDiscoveredSecrets
+                                    localScannerUsedFloors = localScannerUsedFloors + currentFloorNumber
+                                    mapNoticeText = msg
+                                    roomNoticeText = msg
+                                    onTriggerScannerPing(currentFloorNumber) { }
+                                }.onFailure { err ->
+                                    val msg = err.localizedMessage ?: "Grid Scanner unavailable."
+                                    mapNoticeText = msg
+                                    roomNoticeText = msg
+                                }
+                            }
+                        },
+                        color = if (scannerCharges > 0 && !isCombatLocked) CyberCyan.copy(alpha = 0.2f) else ObsidianVoid,
+                        border = BorderStroke(
+                            1.dp,
+                            if (scannerCharges > 0 && !isCombatLocked) CyberCyan else BorderSteel,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_grid_scanner_ping"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MyLocation,
+                                contentDescription = "Grid Scanner Ping",
+                                tint = if (scannerCharges > 0 && !isCombatLocked) CyberCyan else TextSecondary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "SCAN $scannerCharges/1",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (scannerCharges > 0 && !isCombatLocked) CyberCyan else TextSecondary,
+                            )
+                        }
+                    }
+
+                    if (canRechargeHere) {
+                        Surface(
+                            onClick = {
+                                val rechargeRes = com.example.model.GridDungeonProgressionEngine.computeGridScannerRechargeMutation(
+                                    profile = effectiveProfile,
+                                    floorIndex = currentFloorNumber,
+                                    roomId = currentRoom.id,
+                                    isCombatActive = isCombatLocked,
+                                    weekKey = currentIsoWeek,
+                                )
+                                rechargeRes.onSuccess { (_, msg) ->
+                                    localScannerUsedFloors = localScannerUsedFloors - currentFloorNumber
+                                    localScannerRechargedFloors = localScannerRechargedFloors + currentFloorNumber
+                                    mapNoticeText = msg
+                                    roomNoticeText = msg
+                                    onRechargeScanner(currentFloorNumber, currentRoom.id) { }
+                                }.onFailure { err ->
+                                    val msg = err.localizedMessage ?: "Checkpoint recharge unavailable."
+                                    mapNoticeText = msg
+                                    roomNoticeText = msg
+                                }
+                            },
+                            color = MorphinGold.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, MorphinGold),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_recharge_scanner"),
+                        ) {
+                            Text(
+                                text = "RECHARGE SCANNER",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isRoomInstanceMode && !isMapFullscreen && roomNoticeText != null) {
+                Surface(
+                    color = RangerCrimson.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, RangerCrimson),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                        .testTag("dungeon_navigation_notice"),
+                ) {
+                    Text(
+                        text = roomNoticeText!!,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
                 }
             }
 
@@ -609,11 +890,14 @@ fun GridDungeonExplorationScreen(
                     floor = floor,
                     currentCoordId = currentCoordId,
                     exploredRoomIds = effectiveExploredRooms,
+                    discoveredSecretIds = effectiveDiscoveredSecrets,
                     clearedRoomIds = effectiveClearedRooms,
                     claimedRoomIds = effectiveClaimedRooms,
                     solvedPuzzleIds = effectiveSolvedPuzzles,
                     triggeredBossRoomIds = effectiveTriggeredBossRooms,
-                    heldItemIds = allHeldItemIds,
+                    effectiveProfile = effectiveProfile,
+                    temporaryRunItemIds = temporaryRunItemIds,
+                    currentIsoWeek = currentIsoWeek,
                     zoomScale = mapZoomScale,
                     panX = mapPanX,
                     panY = mapPanY,
@@ -641,6 +925,10 @@ fun GridDungeonExplorationScreen(
                         isMapFullscreen = false
                     },
                     onCellSelected = { coordId, cellRoom, state ->
+                        if (isCombatLocked) {
+                            mapNoticeText = "Map travel is locked while an unresolved Grid Dungeon combat encounter is active."
+                            return@InteractiveDungeonMapView
+                        }
                         if (cellRoom == null || state == GridRoomState.INACCESSIBLE) {
                             return@InteractiveDungeonMapView
                         }
@@ -684,25 +972,70 @@ fun GridDungeonExplorationScreen(
                         (currentRoom.id in effectiveClaimedRooms),
                     isCacheClaimed = currentRoom.id in effectiveClaimedRooms,
                     isPuzzleSolved = currentRoom.puzzle?.id in effectiveSolvedPuzzles,
-                    isBossTriggered = currentRoom.bossTriggerCondition == null ||
-                        currentRoom.id in effectiveTriggeredBossRooms,
+                    isBossTriggered = currentRoom.bossTriggerCondition == null || (
+                        currentRoom.id in effectiveTriggeredBossRooms &&
+                            (
+                                currentRoom.id != "M6_B2" ||
+                                    com.example.model.GridDungeonProgressionEngine.hasImperialRoyalKeycard(effectiveProfile)
+                                )
+                        ),
                     isBossDefeatedThisWeek = currentRoom.id in effectiveClearedRooms,
                     heldItemIds = allHeldItemIds,
+                    discoveredSecretIds = effectiveDiscoveredSecrets,
+                    effectiveProfile = effectiveProfile,
+                    temporaryRunItemIds = temporaryRunItemIds,
+                    currentIsoWeek = currentIsoWeek,
                     isInActiveBattleOverlay = isInActiveBattleOverlay,
+                    isCombatLocked = isCombatLocked,
                     onOpenPuzzle = { puzzle ->
-                        activePuzzle = puzzle
-                        activePuzzleRoom = currentRoom
+                        if (isCombatLocked) {
+                            roomNoticeText = "Puzzle terminals are locked during active Grid Dungeon combat."
+                        } else {
+                            activePuzzle = puzzle
+                            activePuzzleRoom = currentRoom
+                        }
                     },
                     onClaimCache = { cacheRoom ->
-                        onClaimRoomReward(cacheRoom) { msg ->
-                            if (msg != null) {
-                                localClaimedRoomIds = localClaimedRoomIds + cacheRoom.id
+                        if (isCombatLocked) {
+                            roomNoticeText = "Room caches cannot be claimed during active Grid Dungeon combat."
+                        } else {
+                            onClaimRoomReward(cacheRoom) { msg ->
+                                if (msg != null) {
+                                    localClaimedRoomIds = localClaimedRoomIds + cacheRoom.id
+                                }
+                            }
+                        }
+                    },
+                    onInvestigateSecretClue = { secretRoomId ->
+                        if (isCombatLocked) {
+                            roomNoticeText = "Clue investigation is locked during active Grid Dungeon combat."
+                        } else {
+                            val res = com.example.model.GridDungeonProgressionEngine.computeSecretDiscoveryMutation(
+                                profile = effectiveProfile,
+                                secretRoomId = secretRoomId,
+                                isCombatActive = isCombatLocked,
+                                weekKey = currentIsoWeek,
+                            )
+                            res.onSuccess { (_, msg) ->
+                                localDiscoveredSecretIds = localDiscoveredSecretIds + secretRoomId
+                                roomNoticeText = msg
+                                onDiscoverSecretRoom(secretRoomId) { }
+                            }.onFailure { err ->
+                                roomNoticeText = err.localizedMessage ?: "Unable to investigate secret passage."
                             }
                         }
                     },
                     onTriggerBoss = { bossRoom ->
-                        if (bossRoom.id !in localTriggeredBossRoomIds) {
+                        if (isCombatLocked) {
+                            roomNoticeText = "Boss triggers are locked during active Grid Dungeon combat."
+                        } else if (
+                            bossRoom.id == "M6_B2" &&
+                            !com.example.model.GridDungeonProgressionEngine.hasImperialRoyalKeycard(effectiveProfile)
+                        ) {
+                            roomNoticeText = "Queen Machina's permanent Imperial Royal Keycard is required to unseal King Mondo's Throne Arena [B2]."
+                        } else if (bossRoom.id !in localTriggeredBossRoomIds) {
                             localTriggeredBossRoomIds = localTriggeredBossRoomIds + bossRoom.id
+                            onRecordRunBossTrigger(bossRoom.id)
                             onSaveExploration(
                                 listOf(bossRoom.id),
                                 emptyList(),
@@ -715,29 +1048,47 @@ fun GridDungeonExplorationScreen(
                         }
                     },
                     onAscendFloor = { nextFloorIdx ->
-                        val nextFloor = MachineMoonBaseFloorCatalog.getFloor(nextFloorIdx)
-                        val entryRoom = nextFloor.roomAt(nextFloor.entryCoordId) ?: nextFloor.rooms.values.first()
-                        navigateWithFade(nextFloorIdx, entryRoom.coordLabel, entryRoom, true)
+                        when (
+                            val decision = com.example.model.GridDungeonProgressionEngine.validateFloorTransition(
+                                profile = effectiveProfile,
+                                fromFloor = currentFloorNumber,
+                                toFloor = nextFloorIdx,
+                                isCombatActive = isCombatLocked,
+                                weekKey = currentIsoWeek,
+                            )
+                        ) {
+                            is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Allowed -> {
+                                onAscendGridFloor(currentFloorNumber, nextFloorIdx) { allowed ->
+                                    if (allowed) {
+                                        localReachedFloors = localReachedFloors + nextFloorIdx
+                                        val nextFloor = MachineMoonBaseFloorCatalog.getFloor(nextFloorIdx)
+                                        val entryRoom = nextFloor.roomAt(nextFloor.entryCoordId) ?: nextFloor.rooms.values.first()
+                                        navigateWithFade(nextFloorIdx, entryRoom.coordLabel, entryRoom, true)
+                                    } else {
+                                        roomNoticeText = "Sector $nextFloorIdx transit verification failed."
+                                    }
+                                }
+                            }
+                            is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Blocked -> {
+                                roomNoticeText = decision.reason
+                            }
+                        }
                     },
                     onLaunchBattle = { room ->
-                        val baseMission = room.mission ?: return@PlayableRoomInstanceContent
-                        val mission = if (isChallengeMode) {
-                            com.example.model.GridDungeonChallengeCatalog.buildChallengeMission(
-                                baseMission = baseMission,
-                                floorNumber = currentFloorNumber,
-                                isBoss = room.bossDef != null,
-                                selectedModifierIds = selectedModifierIds,
-                            )
+                        if (isCombatLocked) {
+                            roomNoticeText = "Resolve the active Grid Dungeon battle first."
                         } else {
-                            baseMission
+                            val baseMission = room.mission ?: return@PlayableRoomInstanceContent
+                            val isFirstClear = room.bossDef != null &&
+                                (profile.gridDungeonBossClears[room.bossDef.id] ?: 0L) == 0L
+                            onLaunchRoomBattle(currentFloorNumber, room, baseMission, isFirstClear)
                         }
-                        val isFirstClear = room.bossDef != null &&
-                            (profile.gridDungeonBossClears[room.bossDef.id] ?: 0L) == 0L
-                        onLaunchRoomBattle(currentFloorNumber, room, mission, isFirstClear)
                     },
                     onReturnToBattle = onReturnToBattle,
                     onNavigateDirection = { direction ->
-                        if (direction in currentRoom.connections) {
+                        if (isCombatLocked) {
+                            roomNoticeText = "Directional exits are locked while Grid Dungeon combat is active."
+                        } else if (direction in currentRoom.connections) {
                             val targetCoord = GridCoordinate(
                                 currentRoom.coordinate.col + direction.dx,
                                 currentRoom.coordinate.row + direction.dy,
@@ -770,26 +1121,68 @@ fun GridDungeonExplorationScreen(
     if (activePuzzle != null && activePuzzleRoom != null) {
         val puz = activePuzzle!!
         val r = activePuzzleRoom!!
+        val solvedThisWeek = puz.id in effectiveSolvedPuzzles
+        val historicallyDiscovered = puz.id in effectiveDiscoveredPuzzles
+        var evaluatedInDialog by remember(puz.id) { mutableStateOf(false) }
         InteractivePuzzleDialog(
             puzzle = puz,
+            isSolvedThisWeek = solvedThisWeek,
+            isHistoricallyDiscovered = historicallyDiscovered,
+            isChallengeMode = isChallengeMode,
             onDismiss = {
                 activePuzzle = null
                 activePuzzleRoom = null
             },
-            onSolved = {
+            onEvalResult = { evalResult ->
+                evaluatedInDialog = true
                 localSolvedPuzzleIds = localSolvedPuzzleIds + puz.id
+                localDiscoveredPuzzleIds = localDiscoveredPuzzleIds + puz.id
+                localClaimedRoomIds = localClaimedRoomIds + r.id
+                evalResult.unlockedSecretRoomId?.let { secId ->
+                    localDiscoveredSecretIds = localDiscoveredSecretIds + secId
+                }
                 puz.rewardTemporaryItem?.let { item ->
                     onCollectTemporaryItem(item.id)
+                }
+                onSolvePuzzle(r, evalResult) { msg ->
+                    if (msg != null) {
+                        roomNoticeText = msg
+                    }
                 }
                 onSaveExploration(
                     listOf(r.id),
                     listOf(puz.id),
                     listOf(r.id),
-                    emptyList(),
+                    listOfNotNull(puz.rewardTemporaryItem?.id),
                     emptyList(),
                     "${r.floorIndex}:${r.coordLabel}",
                     false,
                 )
+            },
+            onSolved = {
+                if (!evaluatedInDialog) {
+                    localSolvedPuzzleIds = localSolvedPuzzleIds + puz.id
+                    localDiscoveredPuzzleIds = localDiscoveredPuzzleIds + puz.id
+                    puz.rewardTemporaryItem?.let { item ->
+                        onCollectTemporaryItem(item.id)
+                    }
+                    if (r.id !in effectiveClaimedRooms) {
+                        onClaimRoomReward(r) { msg ->
+                            if (msg != null) {
+                                localClaimedRoomIds = localClaimedRoomIds + r.id
+                            }
+                        }
+                    }
+                    onSaveExploration(
+                        listOf(r.id),
+                        listOf(puz.id),
+                        listOf(r.id),
+                        listOfNotNull(puz.rewardTemporaryItem?.id),
+                        emptyList(),
+                        "${r.floorIndex}:${r.coordLabel}",
+                        false,
+                    )
+                }
                 activePuzzle = null
                 activePuzzleRoom = null
             },
@@ -860,6 +1253,7 @@ fun GridDungeonExplorationScreen(
         GridDungeonShopDialog(
             data = data,
             currentWeekKey = currentIsoWeek,
+            isCombatLocked = isCombatLocked,
             onOpenChest = onOpenChest,
             onPurchaseOffer = onPurchaseOffer,
             onDismiss = { showGridShopModal = false },
@@ -916,11 +1310,14 @@ private fun InteractiveDungeonMapView(
     floor: GridFloorDef,
     currentCoordId: String,
     exploredRoomIds: Set<String>,
+    discoveredSecretIds: Set<String>,
     clearedRoomIds: Set<String>,
     claimedRoomIds: Set<String>,
     solvedPuzzleIds: Set<String>,
     triggeredBossRoomIds: Set<String>,
-    heldItemIds: Set<String>,
+    effectiveProfile: com.example.model.PlayerProfile,
+    temporaryRunItemIds: List<String>,
+    currentIsoWeek: String,
     zoomScale: Float,
     panX: Float,
     panY: Float,
@@ -1097,12 +1494,15 @@ private fun InteractiveDungeonMapView(
                             val coordId = GridCoordinate(col, row).id
                             val cellRoom = floor.roomAt(coordId)
                             val isCurrent = coordId == currentCoordId
-                            val isExplored = cellRoom != null && (
+                            val isConcealedAndHidden = cellRoom != null &&
+                                cellRoom.isConcealed &&
+                                cellRoom.id !in discoveredSecretIds
+                            val isExplored = cellRoom != null && !isConcealedAndHidden && (
                                 cellRoom.id in exploredRoomIds || coordId == floor.entryCoordId
                                 )
 
                             val cellState: GridRoomState = when {
-                                cellRoom == null -> GridRoomState.INACCESSIBLE
+                                cellRoom == null || isConcealedAndHidden -> GridRoomState.INACCESSIBLE
                                 !isExplored -> GridRoomState.UNDISCOVERED
                                 else -> {
                                     val isCombatDone = cellRoom.category.isCombat && cellRoom.id in clearedRoomIds
@@ -1127,12 +1527,26 @@ private fun InteractiveDungeonMapView(
                                 }
                             }
 
+                            val isRevealedSecret = cellRoom != null &&
+                                cellRoom.isConcealed &&
+                                cellRoom.id in discoveredSecretIds &&
+                                !isExplored
+                            val isCellLocked = cellRoom != null &&
+                                !isConcealedAndHidden &&
+                                com.example.model.GridDungeonProgressionEngine.isRoomLockedForUi(
+                                    profile = effectiveProfile,
+                                    room = cellRoom,
+                                    temporaryRunItemIds = temporaryRunItemIds,
+                                    weekKey = currentIsoWeek,
+                                )
+
                             CoordinateGridTile(
                                 coordId = coordId,
                                 room = cellRoom,
                                 state = cellState,
                                 isCurrent = isCurrent,
-                                isLocked = cellRoom?.lock != null && cellRoom.lock.keyItemId !in heldItemIds,
+                                isLocked = isCellLocked,
+                                isRevealedSecret = isRevealedSecret,
                                 onClick = { onCellSelected(coordId, cellRoom, cellState) },
                                 modifier = if (isExpandedGrid) Modifier.width(tileSizeDp) else Modifier.weight(1f),
                             )
@@ -1289,19 +1703,22 @@ private fun CoordinateGridTile(
     state: GridRoomState,
     isCurrent: Boolean,
     isLocked: Boolean,
+    isRevealedSecret: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = when (state) {
-        GridRoomState.INACCESSIBLE -> Color(0xFF000000)
-        GridRoomState.UNDISCOVERED -> Color(0xFF333945)
-        GridRoomState.VISITED_UNCLEARED -> Color(0xFF2563EB).copy(alpha = 0.42f)
-        GridRoomState.CLEARED, GridRoomState.FULLY_EXPLORED -> SuccessGreen.copy(alpha = 0.34f)
+    val bgColor = when {
+        state == GridRoomState.INACCESSIBLE -> Color(0xFF000000)
+        isRevealedSecret -> CyberCyan.copy(alpha = 0.22f)
+        state == GridRoomState.UNDISCOVERED -> Color(0xFF333945)
+        state == GridRoomState.VISITED_UNCLEARED -> Color(0xFF2563EB).copy(alpha = 0.42f)
+        else -> SuccessGreen.copy(alpha = 0.34f)
     }
 
     val borderColor = when {
         isCurrent -> MorphinGold
         state == GridRoomState.INACCESSIBLE -> Color(0xFF1F2937)
+        isRevealedSecret -> MorphinGold
         state == GridRoomState.UNDISCOVERED -> Color(0xFF6B7280)
         state == GridRoomState.VISITED_UNCLEARED -> RangerBlue
         state == GridRoomState.CLEARED || state == GridRoomState.FULLY_EXPLORED -> SuccessGreen
@@ -1309,9 +1726,10 @@ private fun CoordinateGridTile(
     }
 
     // NEVER disclose room category, boss icon, or room name when UNDISCOVERED or INACCESSIBLE
-    val accessibleDesc = when (state) {
-        GridRoomState.INACCESSIBLE -> "Inaccessible coordinate $coordId"
-        GridRoomState.UNDISCOVERED -> "Undiscovered room $coordId"
+    val accessibleDesc = when {
+        state == GridRoomState.INACCESSIBLE -> "Inaccessible coordinate $coordId"
+        isRevealedSecret -> "Revealed secret chamber $coordId"
+        state == GridRoomState.UNDISCOVERED -> "Undiscovered room $coordId"
         else -> "Room $coordId ${room?.name ?: ""}"
     }
 
@@ -1337,7 +1755,7 @@ private fun CoordinateGridTile(
                 text = coordId,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = if (isCurrent) MorphinGold else TextPrimary.copy(alpha = 0.85f),
+                color = if (isCurrent || isRevealedSecret) MorphinGold else TextPrimary.copy(alpha = 0.85f),
                 modifier = Modifier.align(Alignment.TopStart),
             )
         }
@@ -1345,14 +1763,25 @@ private fun CoordinateGridTile(
         when (state) {
             GridRoomState.INACCESSIBLE -> Unit
             GridRoomState.UNDISCOVERED -> {
-                Text(
-                    text = "?",
-                    fontFamily = PixelifySansFamily,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFD1D5DB),
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                if (isRevealedSecret) {
+                    Icon(
+                        imageVector = if (isLocked) Icons.Filled.Lock else Icons.Filled.Star,
+                        contentDescription = if (isLocked) "Locked Secret $coordId" else "Secret Revealed $coordId",
+                        tint = if (isLocked) RangerCrimson else MorphinGold,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .align(Alignment.Center),
+                    )
+                } else {
+                    Text(
+                        text = "?",
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFD1D5DB),
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
             GridRoomState.VISITED_UNCLEARED,
             GridRoomState.CLEARED,
@@ -1441,9 +1870,15 @@ private fun PlayableRoomInstanceContent(
     isBossTriggered: Boolean,
     isBossDefeatedThisWeek: Boolean,
     heldItemIds: Set<String>,
+    discoveredSecretIds: Set<String>,
+    effectiveProfile: com.example.model.PlayerProfile,
+    temporaryRunItemIds: List<String>,
+    currentIsoWeek: String,
     isInActiveBattleOverlay: Boolean,
+    isCombatLocked: Boolean,
     onOpenPuzzle: (GridPuzzleDef) -> Unit,
     onClaimCache: (GridRoomDef) -> Unit,
+    onInvestigateSecretClue: (String) -> Unit,
     onTriggerBoss: (GridRoomDef) -> Unit,
     onAscendFloor: (Int) -> Unit,
     onLaunchBattle: (GridRoomDef) -> Unit,
@@ -1655,6 +2090,60 @@ private fun PlayableRoomInstanceContent(
             // Room-Type Specific Gameplay Module
             // (Empty exploration & puzzle rooms NEVER render combat controls)
 
+            // Environmental Clue Investigation Card (when an adjacent concealed secret room exists)
+            val roomClue = remember(room.id) {
+                com.example.model.GridSecretClueCatalog.clueForSourceRoom(room.id)
+            }
+            if (roomClue != null) {
+                val isSecretDiscovered = roomClue.secretRoomId in discoveredSecretIds
+                Card(
+                    shape = RoundedCornerShape(10.dp),
+                    colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                    border = BorderStroke(1.dp, if (isSecretDiscovered) SuccessGreen else MorphinGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("secret_clue_card_${roomClue.secretRoomId}"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = if (isSecretDiscovered) {
+                                "SECRET PASSAGE REVEALED: ${roomClue.clueTitle.uppercase()}"
+                            } else {
+                                "HIDDEN PASSAGE CLUE: ${roomClue.clueTitle.uppercase()}"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSecretDiscovered) SuccessGreen else MorphinGold,
+                        )
+                        Text(
+                            text = if (isSecretDiscovered) roomClue.discoveryLog else roomClue.cluePrompt,
+                            fontSize = 10.5.sp,
+                            color = TextPrimary,
+                        )
+                        if (!isSecretDiscovered) {
+                            Button(
+                                onClick = { onInvestigateSecretClue(roomClue.secretRoomId) },
+                                enabled = !isCombatLocked,
+                                colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_investigate_clue_${roomClue.secretRoomId}"),
+                            ) {
+                                Text(
+                                    text = "INVESTIGATE ANOMALY",
+                                    color = ObsidianVoid,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (room.puzzle != null) {
                 val puz = room.puzzle
                 Card(
@@ -1689,6 +2178,7 @@ private fun PlayableRoomInstanceContent(
                         if (!isPuzzleSolved) {
                             Button(
                                 onClick = { onOpenPuzzle(puz) },
+                                enabled = !isCombatLocked,
                                 colors = ButtonDefaults.buttonColors(containerColor = CyberCyan),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1702,7 +2192,11 @@ private fun PlayableRoomInstanceContent(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("INTERACT WITH TERMINAL", color = ObsidianVoid, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    text = if (isCombatLocked) "TERMINAL LOCKED (IN COMBAT)" else "INTERACT WITH TERMINAL",
+                                    color = ObsidianVoid,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
                             }
                         }
                     }
@@ -1735,6 +2229,7 @@ private fun PlayableRoomInstanceContent(
                         if (!isCacheClaimed) {
                             Button(
                                 onClick = { onClaimCache(room) },
+                                enabled = !isCombatLocked,
                                 colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1748,7 +2243,11 @@ private fun PlayableRoomInstanceContent(
                                     modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("CLAIM DUNGEON CACHE", color = ObsidianVoid, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    text = if (isCombatLocked) "CACHE LOCKED (IN COMBAT)" else "CLAIM DUNGEON CACHE",
+                                    color = ObsidianVoid,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
                             }
                         }
                     }
@@ -1756,24 +2255,48 @@ private fun PlayableRoomInstanceContent(
             }
 
             if (room.isFloorExit && room.targetFloorIndex != null) {
+                val transitionDecision = com.example.model.GridDungeonProgressionEngine.validateFloorTransition(
+                    profile = effectiveProfile,
+                    fromFloor = floor.floorIndex,
+                    toFloor = room.targetFloorIndex,
+                    isCombatActive = isCombatLocked,
+                    weekKey = currentIsoWeek,
+                )
+                val isAscendAllowed = transitionDecision is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Allowed
+                if (!isAscendAllowed && transitionDecision is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Blocked) {
+                    Text(
+                        text = transitionDecision.reason,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RangerCrimson,
+                        modifier = Modifier.testTag("ascend_sector_lock_reason"),
+                    )
+                }
                 Button(
                     onClick = { onAscendFloor(room.targetFloorIndex) },
-                    colors = ButtonDefaults.buttonColors(containerColor = MorphinGold),
+                    enabled = !isCombatLocked,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isAscendAllowed) MorphinGold else BorderSteel,
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 50.dp)
                         .testTag("btn_ascend_sector"),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ArrowUpward,
+                        imageVector = if (isAscendAllowed) Icons.Filled.ArrowUpward else Icons.Filled.Lock,
                         contentDescription = null,
-                        tint = ObsidianVoid,
+                        tint = if (isAscendAllowed) ObsidianVoid else TextPrimary,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "ASCEND TO SECTOR ${room.targetFloorIndex}",
-                        color = ObsidianVoid,
+                        text = if (isAscendAllowed) {
+                            "ASCEND TO SECTOR ${room.targetFloorIndex}"
+                        } else {
+                            "SECTOR ${room.targetFloorIndex} LIFT SEALED"
+                        },
+                        color = if (isAscendAllowed) ObsidianVoid else TextPrimary,
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
@@ -1787,6 +2310,7 @@ private fun PlayableRoomInstanceContent(
                         roomId = room.id,
                         trigger = triggerDef,
                         heldItemIds = heldItemIds,
+                        isCombatLocked = isCombatLocked,
                         onTriggerActivated = { onTriggerBoss(room) },
                     )
                 } else {
@@ -2023,10 +2547,19 @@ private fun PlayableRoomInstanceContent(
                             room.coordinate.col + dir.dx,
                             room.coordinate.row + dir.dy,
                         )
-                        val neighborRoom = if (dir in room.connections) floor.roomAt(neighborCoord.id) else null
-                        val canMove = neighborRoom != null
-                        val isNeighborLocked = neighborRoom?.lock != null &&
-                            neighborRoom.lock.keyItemId !in heldItemIds
+                        val rawNeighborRoom = if (dir in room.connections) floor.roomAt(neighborCoord.id) else null
+                        val isConcealedAndHidden = rawNeighborRoom != null &&
+                            rawNeighborRoom.isConcealed &&
+                            rawNeighborRoom.id !in discoveredSecretIds
+                        val neighborRoom = if (isConcealedAndHidden) null else rawNeighborRoom
+                        val canMove = !isCombatLocked && neighborRoom != null
+                        val isNeighborLocked = neighborRoom != null &&
+                            com.example.model.GridDungeonProgressionEngine.isRoomLockedForUi(
+                                profile = effectiveProfile,
+                                room = neighborRoom,
+                                temporaryRunItemIds = temporaryRunItemIds,
+                                weekKey = currentIsoWeek,
+                            )
 
                         Button(
                             onClick = { onNavigateDirection(dir) },
@@ -2104,26 +2637,26 @@ private fun BossTriggerConditionPanel(
     roomId: String,
     trigger: DungeonBossTriggerDef,
     heldItemIds: Set<String>,
+    isCombatLocked: Boolean = false,
     onTriggerActivated: () -> Unit,
 ) {
     val completedSteps = remember(roomId) { mutableStateListOf<Int>() }
     val allStepsDone = completedSteps.size >= trigger.sequenceSteps.size
-    val preferredTool = trigger.preferredToolItemId?.let { id ->
-        listOf(
-            DungeonBoundItemCatalog.FOUNDRY_VALVE_WRENCH,
-            DungeonBoundItemCatalog.CIRCUIT_RELAY_FUSE,
-            DungeonBoundItemCatalog.TURRET_DECRYPTION_CHIP,
-            DungeonBoundItemCatalog.ARENA_OVERLOAD_CELL,
-            DungeonBoundItemCatalog.IMPERIAL_ROYAL_KEYCARD,
-            DungeonBoundItemCatalog.MONDO_VAULT_DECREE,
-        ).find { it.id == id }
+    val normalizedPreferredToolId = trigger.preferredToolItemId?.let {
+        com.example.model.GridDungeonProgressionEngine.normalizeLegacyItemId(it)
     }
-    val hasPreferredTool = trigger.preferredToolItemId != null && trigger.preferredToolItemId in heldItemIds
+    val preferredTool = normalizedPreferredToolId?.let { id ->
+        DungeonBoundItemCatalog.byId(id)
+    }
+    val hasPreferredTool = normalizedPreferredToolId != null && normalizedPreferredToolId in heldItemIds
+    val requiresMandatoryKeycard = roomId == "M6_B2" ||
+        trigger.type == com.example.model.DungeonBossTriggerType.DAMOCLES_THRONE_SEAL
+    val isBlockedByMissingKeycard = requiresMandatoryKeycard && !hasPreferredTool
 
     Card(
         shape = RoundedCornerShape(10.dp),
         colors = CardDefaults.cardColors(containerColor = SteelSurface),
-        border = BorderStroke(1.5.dp, MorphinGold),
+        border = BorderStroke(1.5.dp, if (isBlockedByMissingKeycard) RangerCrimson else MorphinGold),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("boss_trigger_panel_$roomId"),
@@ -2137,16 +2670,16 @@ private fun BossTriggerConditionPanel(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Bolt,
+                    imageVector = if (isBlockedByMissingKeycard) Icons.Filled.Lock else Icons.Filled.Bolt,
                     contentDescription = null,
-                    tint = MorphinGold,
+                    tint = if (isBlockedByMissingKeycard) RangerCrimson else MorphinGold,
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = "BOSS TRIGGER CONDITION: ${trigger.title.uppercase()}",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MorphinGold,
+                    color = if (isBlockedByMissingKeycard) RangerCrimson else MorphinGold,
                 )
             }
             Text(
@@ -2159,14 +2692,42 @@ private fun BossTriggerConditionPanel(
                 fontSize = 9.5.sp,
                 color = CyberCyan,
             )
+            if (isBlockedByMissingKeycard) {
+                Surface(
+                    color = RangerCrimson.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, RangerCrimson),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("boss_trigger_keycard_blocked_$roomId"),
+                ) {
+                    Text(
+                        text = "IMPERIAL ROYAL KEYCARD REQUIRED: Defeat Queen Machina in Sector 5 [D2] to obtain the permanent Imperial Royal Keycard. Backup Override cannot bypass King Mondo's Throne Seal.",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RangerCrimson,
+                        modifier = Modifier.padding(8.dp),
+                    )
+                }
+            } else if (!hasPreferredTool && preferredTool != null) {
+                Text(
+                    text = "Missing Weekly Tool (${preferredTool.name}): 2-step Backup Override unlocks this boss for the current run only (without pre-battle advantage).",
+                    fontSize = 9.5.sp,
+                    color = MorphinGold,
+                    modifier = Modifier.testTag("boss_trigger_backup_override_notice_$roomId"),
+                )
+            }
             HorizontalDivider(color = BorderSteel)
 
             trigger.sequenceSteps.forEachIndexed { idx, stepLabel ->
                 val isDone = idx in completedSteps
                 Surface(
                     onClick = {
-                        if (!isDone) completedSteps.add(idx)
+                        if (!isCombatLocked && !isBlockedByMissingKeycard && !isDone) {
+                            completedSteps.add(idx)
+                        }
                     },
+                    enabled = !isCombatLocked && !isBlockedByMissingKeycard,
                     color = if (isDone) SuccessGreen.copy(alpha = 0.16f) else ObsidianVoid,
                     border = BorderStroke(1.dp, if (isDone) SuccessGreen else BorderSteel),
                     shape = RoundedCornerShape(8.dp),
@@ -2184,12 +2745,24 @@ private fun BossTriggerConditionPanel(
                             text = "${idx + 1}. $stepLabel",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDone) SuccessGreen else TextPrimary,
+                            color = when {
+                                isBlockedByMissingKeycard -> TextSecondary.copy(alpha = 0.5f)
+                                isDone -> SuccessGreen
+                                else -> TextPrimary
+                            },
                         )
                         Icon(
-                            imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Filled.Build,
+                            imageVector = when {
+                                isBlockedByMissingKeycard -> Icons.Filled.Lock
+                                isDone -> Icons.Filled.CheckCircle
+                                else -> Icons.Filled.Build
+                            },
                             contentDescription = if (isDone) "Completed" else "Execute step",
-                            tint = if (isDone) SuccessGreen else MorphinGold,
+                            tint = when {
+                                isBlockedByMissingKeycard -> RangerCrimson
+                                isDone -> SuccessGreen
+                                else -> MorphinGold
+                            },
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -2199,8 +2772,9 @@ private fun BossTriggerConditionPanel(
             if (hasPreferredTool && preferredTool != null) {
                 OutlinedButton(
                     onClick = {
-                        onTriggerActivated()
+                        if (!isCombatLocked) onTriggerActivated()
                     },
+                    enabled = !isCombatLocked,
                     border = BorderStroke(1.2.dp, CyberCyan),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2217,8 +2791,10 @@ private fun BossTriggerConditionPanel(
             }
 
             Button(
-                onClick = onTriggerActivated,
-                enabled = allStepsDone,
+                onClick = {
+                    if (!isCombatLocked && !isBlockedByMissingKeycard) onTriggerActivated()
+                },
+                enabled = !isCombatLocked && !isBlockedByMissingKeycard && allStepsDone,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MorphinGold,
                     disabledContainerColor = BorderSteel.copy(alpha = 0.35f),
@@ -2229,12 +2805,12 @@ private fun BossTriggerConditionPanel(
                     .testTag("btn_trigger_boss_condition"),
             ) {
                 Text(
-                    text = if (allStepsDone) {
-                        trigger.actionPrompt
-                    } else {
-                        "COMPLETE TRIGGER STEPS (${completedSteps.size}/${trigger.sequenceSteps.size})"
+                    text = when {
+                        isBlockedByMissingKeycard -> "IMPERIAL ROYAL KEYCARD REQUIRED"
+                        allStepsDone -> trigger.actionPrompt
+                        else -> "COMPLETE TRIGGER STEPS (${completedSteps.size}/${trigger.sequenceSteps.size})"
                     },
-                    color = if (allStepsDone) ObsidianVoid else TextSecondary,
+                    color = if (!isBlockedByMissingKeycard && allStepsDone) ObsidianVoid else TextSecondary,
                     fontWeight = FontWeight.ExtraBold,
                 )
             }

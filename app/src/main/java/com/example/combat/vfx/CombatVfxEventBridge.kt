@@ -56,6 +56,29 @@ object CombatVfxEventBridge {
 
     private val syntheticEventCounter = AtomicLong(900_000L)
 
+    /**
+     * Reusable trigger factory for King Mondo & Giant King Mondo's Upset / Angry Ear-Sparks reaction.
+     * Routes directly into PixelVfxEngine (`PixelKingMondoEarSparksEffectInstance`) with zero
+     * gameplay mutation and finite automatic cleanup.
+     */
+    fun createKingMondoEarSparksEvent(
+        mondoUnitId: String,
+        isGiant: Boolean = false,
+    ): CombatVfxEvent = CombatVfxEvent(
+        eventId = syntheticEventCounter.incrementAndGet(),
+        eventType = CombatVfxEventType.BOSS_PHASE_SHIFT,
+        attackerId = mondoUnitId,
+        targetIds = listOf(mondoUnitId),
+        explicitEffectId = "vfx_king_mondo_ear_sparks",
+        enemyFaction = EnemyFaction.MACHINE_EMPIRE,
+        primaryColor = androidx.compose.ui.graphics.Color(0xFFF8FAFC),
+        secondaryColor = CyberCyan,
+        enemyTier = com.example.model.EnemyVisualTier.BOSS,
+        isZord = isGiant,
+        abilityName = if (isGiant) "Giant King Mondo Angry Ear-Sparks" else "King Mondo Angry Ear-Sparks",
+        vfxKind = VfxKind.BOSS_PHASE_SHIFT,
+    )
+
     fun toPrimaryCombatEvent(
         vfx: CombatVfxState,
         state: BattleState,

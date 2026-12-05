@@ -93,6 +93,8 @@ sealed interface BattleLaunchConfig {
         val envObjects: List<com.example.model.DungeonRoomEnvObjectDef> = emptyList(),
         val isChallengeMode: Boolean = false,
         val selectedChallengeModifierIds: List<String> = emptyList(),
+        val activePuzzleEffects: Set<String> = emptySet(),
+        val bossTriggerAdvantageActive: Boolean = false,
     ) : BattleLaunchConfig
 }
 
@@ -109,12 +111,20 @@ data class DungeonBattleEnvObject(
     val isUnlocked: Boolean = true,
     val isActivated: Boolean = false,
     val effectSummary: String = "",
+    val actionId: String = "",
+    val turretKind: TurretBehaviorKind? = null,
+    val hazardEscalationLevel: Int = 0,
+    val isDisabled: Boolean = false,
+    val cooldownTurns: Int = 0,
+    val intentSummary: String = "",
+    val targetAllyId: String? = null,
 ) {
     val isDestroyed: Boolean get() = hp <= 0
+    val isActiveHazard: Boolean get() = !isDestroyed && !isDisabled && cooldownTurns <= 0
     val isTargetable: Boolean
         get() = when (kind) {
             com.example.model.DungeonEnvObjectKind.ENV_SWITCH -> isUnlocked && !isActivated && !isDestroyed
-            else -> !isDestroyed
+            else -> !isDestroyed && !isDisabled
         }
     val hpFraction: Float get() = if (maxHp <= 0) 0f else (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
 }
@@ -179,6 +189,8 @@ data class CombatUnit(
     val lifestealPct: Float = 0f,
     val turnEpRegen: Int = 0,
     val bonusDamagePct: Float = 0f,
+    val incomingDamageReductionPct: Float = 0f,
+    val postSpecialHealPct: Float = 0f,
     val zordFinisherBonusPct: Float = 0f,
     val zordPassiveChargePerTurn: Int = 0,
     val archetypeProfile: ArchetypeProfile = ArchetypeProfile(CombatArchetype.VANGUARD),
@@ -222,8 +234,23 @@ data class CombatUnit(
     val equippedAlternateWeaponId: String = "",
     val isBlackTigerMegazord: Boolean = false,
     val equippedAuraId: String = "",
+    // === Machine Moon Base Phase 4 Enemy Role AI, Telegraphed Intents & Vulnerability State ===
+    val machineRole: MachineEnemyRole = MachineEnemyRole.NONE,
+    val activeIntent: EnemyTelegraphIntent? = null,
+    val shieldTetherTargetId: String? = null,
+    val interceptingForEnemyId: String? = null,
+    val exposedTurnsRemaining: Int = 0,
+    val markedTurnsRemaining: Int = 0,
+    val markedByEnemyId: String? = null,
+    val overclockPlatingTurns: Int = 0,
+    val enemyAnimCue: EnemyAnimStateCue = EnemyAnimStateCue.ALERT_READY,
 ) {
     val isAlive: Boolean get() = hp > 0
+    val isExposed: Boolean get() = exposedTurnsRemaining > 0
+    val isMarked: Boolean get() = markedTurnsRemaining > 0
+    val hasOverclockPlating: Boolean get() = overclockPlatingTurns > 0
+    val isIncapacitatedForRole: Boolean
+        get() = !isAlive || statuses.any { it.type == StatusEffectType.STUN || it.type == StatusEffectType.SLEEP }
 
     val nineStats: com.example.model.CombatStats
         get() = com.example.model.CombatStats(
@@ -407,6 +434,7 @@ data class BattleResultSummary(
     val endlessRunId: String = "",
     val endlessWavesCleared: Int = 0,
     val endlessPerksChosen: List<String> = emptyList(),
+    val earnedMachineMoonBaseTriumphIds: List<String> = emptyList(),
 )
 
 data class ProtectedAllyUnit(
@@ -507,6 +535,17 @@ data class BattleState(
     val selectedEnvObjectId: String? = null,
     val dungeonFloorNumber: Int = 0,
     val dungeonRoomCoord: String = "",
+    val dungeonRoomId: String = "",
+    val activePuzzleEffects: Set<String> = emptySet(),
+    val m1c2HeatStacks: Int = 0,
+    val m4c2HazardWeakened: Boolean = false,
+    val f3MarkedAmbushActive: Boolean = false,
+    val f3MarkedAllyId: String? = null,
+    val f2AuxRelayShieldWeaken: Boolean = false,
+    val bossTriggerAdvantageActive: Boolean = false,
+    val activeBombs: List<BattlefieldBombState> = emptyList(),
+    val roomObjective: RoomEncounterObjectiveState? = null,
+    val recentEventCues: List<Phase4CombatEventCue> = emptyList(),
     // === Master Difficulty, Challenge Mode, Endless Arena & Black Tiger Megazord State ===
     val activeMasterDebuff: com.example.model.SpecOpsMasterDebuffDef? = null,
     val isGridDungeonChallengeMode: Boolean = false,

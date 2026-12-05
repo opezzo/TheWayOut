@@ -22,63 +22,82 @@ object MorphinMasterOverhaulCatalog {
     )
 
     private val batalWinsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        p.totalBattlesWon.toInt().coerceAtMost(t)
+        p.totalBattlesWon.coerceIn(0L, t.toLong()).toInt()
     }
     private val missionsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        p.completedMissions.toInt().coerceAtMost(t)
+        p.completedMissions.coerceIn(0L, t.toLong()).toInt()
     }
     private val campaignStarsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.missionStars.values.sum() + p.activityBestStars.values.sum()).toInt().coerceAtMost(t)
+        (p.missionStars.values.sum() + p.activityBestStars.values.sum()).coerceIn(0L, t.toLong()).toInt()
     }
     private val shieldsAndGuardsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["shields_raised"] ?: 0L) + (p.combatStats["hits_guarded"] ?: 0L) + p.totalBattlesWon * 2L).toInt().coerceAtMost(t)
+        ((p.combatStats["shields_raised"] ?: 0L) + (p.combatStats["hits_guarded"] ?: 0L) + (p.combatStats["support_moves_used"] ?: 0L))
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val flawlessWinsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["flawless_wins"] ?: 0L) + (p.totalBattlesWon * 2L / 3L)).toInt().coerceAtMost(t)
+        (p.combatStats["flawless_wins"] ?: 0L).coerceIn(0L, t.toLong()).toInt()
     }
     private val coreStrikesEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["core_strikes_used"] ?: 0L) + p.totalBattlesWon * 3L).toInt().coerceAtMost(t)
+        ((p.combatStats["core_strikes_used"] ?: 0L) + (p.combatStats["special_attacks"] ?: 0L))
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val zordDeploysEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["zord_deploys"] ?: 0L) + p.totalBattlesWon / 2L).toInt().coerceAtMost(t)
+        ((p.combatStats["zord_deploys"] ?: 0L) + (p.combatStats["zord_battles_won"] ?: 0L))
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val armorBreaksEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["armor_breaks_applied"] ?: 0L) + p.totalBattlesWon).toInt().coerceAtMost(t)
+        ((p.combatStats["armor_breaks_applied"] ?: 0L) + (p.combatStats["status_effects_applied"] ?: 0L))
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val comboAttacksEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["combo_attacks_used"] ?: 0L) + p.totalBattlesWon).toInt().coerceAtMost(t)
+        ((p.combatStats["combo_attacks_used"] ?: 0L) + (p.combatStats["united_attacks"] ?: 0L))
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val towerFloorEval: (PlayerProfile, Int) -> Int = { p, t ->
-        val maxFloor = p.towerProgress.values.mapNotNull { it.toLongOrNull() }.maxOrNull()
-            ?: (p.claimedTowerMilestones.size.toLong() * 5L + p.totalBattlesWon / 2L)
-        maxFloor.toInt().coerceAtMost(t)
+        val maxFloor = p.towerProgress.values.mapNotNull { it.toLongOrNull() }.maxOrNull() ?: 0L
+        maxFloor.coerceIn(0L, t.toLong()).toInt()
     }
     private val specOpsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.specOpsWeeklyClears.values.sum() + p.specOpsDifficultyClears.values.sum() + p.totalBattlesWon / 3L).toInt().coerceAtMost(t)
+        (p.specOpsDifficultyClears.values.sum() + p.specOpsWeeklyClears.values.sum())
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val expeditionsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.completedExpeditionCounts.values.sum() + p.totalBattlesWon / 4L).toInt().coerceAtMost(t)
+        p.completedExpeditionCounts.values.sum().coerceIn(0L, t.toLong()).toInt()
     }
     private val crystalTrialsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.dailyCrystalTrialRuns.values.sum() + p.totalBattlesWon / 3L).toInt().coerceAtMost(t)
+        maxOf(p.combatStats["crystal_trials_completed"] ?: 0L, p.dailyCrystalTrialRuns.values.sum())
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val unlockedRangersEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.squadIds.size + p.unlockedSuitIds.size + (p.level / 2L).toInt() + 5).coerceAtMost(t)
+        (p.squadIds.size + p.unlockedSuitIds.size).coerceIn(0, t)
     }
     private val unlockedZordsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.multiZordIds.size + (p.level / 3L).toInt() + 2).coerceAtMost(t)
+        p.multiZordIds.size.coerceIn(0, t)
     }
     private val moveUpgradesEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["move_upgrades"] ?: 0L) + p.level * 2L + p.totalBattlesWon / 2L).toInt().coerceAtMost(t)
+        (p.combatStats["move_upgrades"] ?: 0L).coerceIn(0L, t.toLong()).toInt()
     }
     private val weaponLevelsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["weapon_upgrades"] ?: 0L) + p.unlockedMachineWeaponIds.size * 5L + p.level * 2L).toInt().coerceAtMost(t)
+        ((p.combatStats["weapon_upgrades"] ?: 0L) + p.unlockedMachineWeaponIds.size.toLong())
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val zordLevelsEval: (PlayerProfile, Int) -> Int = { p, t ->
-        ((p.combatStats["zord_upgrades"] ?: 0L) + p.multiZordIds.size * 4L + p.level * 2L).toInt().coerceAtMost(t)
+        ((p.combatStats["zord_upgrades"] ?: 0L) + p.multiZordIds.size.toLong())
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
     private val gridDungeonEval: (PlayerProfile, Int) -> Int = { p, t ->
-        (p.gridDungeonBossClears.values.sum() + p.unlockedMachineWeaponIds.size * 2L + p.totalBattlesWon / 5L).toInt().coerceAtMost(t)
+        (p.gridDungeonBossClears.values.sum() + p.unlockedMachineWeaponIds.size.toLong())
+            .coerceIn(0L, t.toLong())
+            .toInt()
     }
 
     private fun buildExtendedChallengesForMaster(

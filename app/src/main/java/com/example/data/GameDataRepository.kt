@@ -523,8 +523,17 @@ interface GameDataRepository {
         triggeredBossRoomIds: List<String> = emptyList(),
         checkpointFloorCoord: String? = null,
         clearCheckpoint: Boolean = false,
+        puzzleEffectKeys: List<String> = emptyList(),
+        unlockedSecretRoomIds: List<String> = emptyList(),
+        completedTriumphIds: List<String> = emptyList(),
         weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
     ): Result<Unit>
+    suspend fun solveGridDungeonPuzzle(
+        profile: PlayerProfile,
+        room: com.example.model.GridRoomDef,
+        evalResult: com.example.model.GridDungeonPuzzleEngine.PuzzleEvaluationResult,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
     suspend fun claimGridDungeonRoomReward(
         profile: PlayerProfile,
         roomId: String,
@@ -537,6 +546,42 @@ interface GameDataRepository {
         weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
     ): Result<String>
     suspend fun recordGridDungeonBossClear(profile: PlayerProfile, bossId: String, isFirstWeeklyClear: Boolean, rewards: com.example.model.GridDungeonRewardBundle): Result<Unit>
+    suspend fun discoverGridDungeonSecret(
+        profile: PlayerProfile,
+        secretRoomId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun triggerGridScannerPing(
+        profile: PlayerProfile,
+        floorIndex: Int,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun rechargeGridScannerAtCheckpoint(
+        profile: PlayerProfile,
+        floorIndex: Int,
+        roomId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun ascendGridDungeonFloor(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        toFloor: Int,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<Unit>
+    suspend fun claimMachineMoonBaseTriumph(
+        profile: PlayerProfile,
+        triumphId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun claimSecretHunterReward(
+        profile: PlayerProfile,
+        choice: com.example.model.SecretHunterRewardChoice,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun claimChallengeModifierMastery(
+        profile: PlayerProfile,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
     suspend fun equipMachineWeapon(profile: PlayerProfile, rangerId: String, weaponId: String): Result<String>
     suspend fun selectMachineWeaponPassive(profile: PlayerProfile, rangerId: String, weaponId: String, passiveId: String): Result<String>
 

@@ -103,10 +103,201 @@ class PixelZordMechanicalEffectInstance(
         }
 
         when (pattern) {
-            VfxRenderPattern.ZORD_MECHANICAL_CANNON -> renderMechanicalCannon(buffer, resolvedTargets, progress, fade, s, ink, white)
-            VfxRenderPattern.ZORD_MISSILE_SALVO -> renderMissileSalvo(buffer, resolvedTargets, progress, fade, s, ink, white)
+            VfxRenderPattern.ZORD_MECHANICAL_CANNON -> {
+                if (motifStyle == "zord_dragonzord") {
+                    renderDragonzordEmeraldOrbBurst(buffer, resolvedTargets, progress, fade, s, ink, white)
+                } else {
+                    renderMechanicalCannon(buffer, resolvedTargets, progress, fade, s, ink, white)
+                }
+            }
+            VfxRenderPattern.ZORD_MISSILE_SALVO -> {
+                if (motifStyle == "zord_dragonzord") {
+                    renderDragonzordFingerMissileBarrage(buffer, resolvedTargets, progress, fade, s, ink, white)
+                } else {
+                    renderMissileSalvo(buffer, resolvedTargets, progress, fade, s, ink, white)
+                }
+            }
             VfxRenderPattern.ZORD_COMPONENT_BREAK_SPARKS -> renderComponentBreak(buffer, resolvedTargets, progress, fade, s, ink, white)
             else -> renderHeavyMechanicalSlam(buffer, resolvedTargets, progress, fade, s, ink, white)
+        }
+    }
+
+    private fun renderDragonzordEmeraldOrbBurst(
+        buffer: PixelVfxBuffer,
+        resolvedTargets: List<Offset>,
+        p: Float,
+        fade: Float,
+        s: Float,
+        ink: Int,
+        white: Int,
+    ) {
+        // Concentrated mystical emerald orb forming between Dragonzord's hands & chest core,
+        // releasing short, dense emerald energy bursts (strictly NO long continuous laser beams).
+        val dirX = if ((resolvedTargets.firstOrNull()?.x ?: origin.x) >= origin.x) 1f else -1f
+        val orbOrigin = Offset(origin.x + dirX * 22f * s, origin.y - 4f * s)
+        val emeraldBright = PixelVfxBuffer.argb(255, 110, 231, 183)
+        val goldAccent = PixelVfxBuffer.argb(255, 250, 204, 21)
+
+        // Phase 1: Concentrated emerald orb charge at Dragonzord's hands/chest (p: 0.0 -> 0.55)
+        if (p < 0.62f) {
+            val chargeP = (p / 0.42f).coerceIn(0f, 1f)
+            val chargeAlpha = fade * (1f - ((p - 0.42f).coerceAtLeast(0f) / 0.20f)).coerceIn(0f, 1f)
+            val orbR = (8f + chargeP * 11f) * s
+            PixelVfxDrawingPrimitives.drawRing(buffer, orbOrigin, orbR + 3f * s, ink, chargeAlpha * 0.78f, steps = 24, thicknessPx = 3, outline = false)
+            PixelVfxDrawingPrimitives.drawRing(buffer, orbOrigin, orbR, primaryColor, chargeAlpha * 0.96f, steps = 24, thicknessPx = 3, outline = false)
+            PixelVfxDrawingPrimitives.drawRing(buffer, orbOrigin, orbR * 0.64f, emeraldBright, chargeAlpha * 0.96f, steps = 20, thicknessPx = 2, outline = false)
+            PixelVfxDrawingPrimitives.drawPolygon(buffer, orbOrigin, orbR * 1.18f, 6, goldAccent, chargeAlpha * 0.84f, rotationRad = p * 5.2f, thicknessPx = 2, outline = false)
+            PixelVfxDrawingPrimitives.outlineBlock(buffer, orbOrigin.x, orbOrigin.y, (3f * s * chargeP).roundToInt().coerceIn(2, 5), white, ink, chargeAlpha)
+        }
+
+        // Phase 2: 3 short, concentrated emerald orb bursts firing cleanly to target(s)
+        val burstCount = 3
+        for (b in 0 until burstCount) {
+            val target = resolvedTargets[b % resolvedTargets.size]
+            val startP = 0.24f + b * 0.11f
+            val flightDur = 0.34f
+            if (p < startP) continue
+            val localP = ((p - startP) / flightDur).coerceIn(0f, 1f)
+            val spreadY = (b - 1) * 7f * s
+            val dst = Offset(target.x, target.y + spreadY)
+
+            if (localP < 1f) {
+                val bx = orbOrigin.x + (dst.x - orbOrigin.x) * localP
+                val by = orbOrigin.y + (dst.y - orbOrigin.y) * localP
+                val tailP = (localP - 0.18f).coerceAtLeast(0f)
+                val tx = orbOrigin.x + (dst.x - orbOrigin.x) * tailP
+                val ty = orbOrigin.y + (dst.y - orbOrigin.y) * tailP
+
+                // Short comet-like concentrated emerald energy tail (never a full-span laser)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, bx, by, (8f * s).roundToInt().coerceIn(5, 14), ink, fade * 0.72f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, bx, by, (6f * s).roundToInt().coerceIn(4, 10), primaryColor, fade * 0.94f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, bx, by, (3f * s).roundToInt().coerceIn(2, 6), emeraldBright, fade)
+                // Dense glowing emerald orb core
+                val pulseR = (8.5f + sin((p * 24f + b).toDouble()).toFloat() * 1.6f) * s
+                PixelVfxDrawingPrimitives.drawRing(buffer, Offset(bx, by), pulseR, primaryColor, fade * 0.96f, steps = 18, thicknessPx = 3, outline = true)
+                PixelVfxDrawingPrimitives.drawRing(buffer, Offset(bx, by), pulseR * 0.56f, goldAccent, fade * 0.92f, steps = 14, thicknessPx = 2, outline = false)
+                PixelVfxDrawingPrimitives.outlineBlock(buffer, bx, by, (2.6f * s).roundToInt().coerceIn(2, 4), white, ink, fade)
+            } else {
+                val impP = ((p - startP - flightDur) / 0.34f).coerceIn(0f, 1f)
+                val impAlpha = fade * (1f - impP * 0.72f)
+                if (impAlpha > 0.04f) {
+                    PixelVfxDrawingPrimitives.drawStarburst(buffer, dst, (16f + impP * 24f) * s, primaryColor, goldAccent, impAlpha, rays = 8, rotationRad = b + impP * 1.8f)
+                    PixelVfxDrawingPrimitives.drawRing(buffer, dst, (14f + impP * 30f) * s, emeraldBright, impAlpha * 0.90f, steps = 24, thicknessPx = 2, outline = true)
+                    PixelVfxDrawingPrimitives.drawPolygon(buffer, dst, (10f + impP * 18f) * s, 6, goldAccent, impAlpha * 0.80f, rotationRad = -impP * 2.4f, thicknessPx = 2, outline = false)
+                }
+            }
+        }
+    }
+
+    private fun renderDragonzordFingerMissileBarrage(
+        buffer: PixelVfxBuffer,
+        resolvedTargets: List<Offset>,
+        p: Float,
+        fade: Float,
+        s: Float,
+        ink: Int,
+        white: Int,
+    ) {
+        // 5 physical finger-tip missiles firing directly from Dragonzord's outstretched fingers,
+        // each with distinct armored warhead body, smoke/flame projectile trails, and individual explosions on impact.
+        val dirX = if ((resolvedTargets.firstOrNull()?.x ?: origin.x) >= origin.x) 1f else -1f
+        val fingerBaseX = origin.x + dirX * 26f * s
+        val fingerBaseY = origin.y - 5f * s
+        val steelBody = PixelVfxBuffer.argb(255, 226, 232, 240)
+        val exhaustSmoke = PixelVfxBuffer.argb(210, 180, 196, 208)
+        val explosionOrange = PixelVfxBuffer.argb(255, 251, 146, 60)
+        val explosionGold = PixelVfxBuffer.argb(255, 253, 224, 71)
+
+        // Finger muzzle flash flares during launch window
+        if (p in 0.04f..0.44f) {
+            val flashAlpha = fade * sin(((p - 0.04f) / 0.40f) * PI).toFloat().coerceIn(0f, 1f)
+            PixelVfxDrawingPrimitives.drawStarburst(
+                buffer,
+                Offset(fingerBaseX, fingerBaseY),
+                11f * s,
+                primaryColor,
+                explosionGold,
+                flashAlpha * 0.92f,
+                rays = 6,
+                rotationRad = p * 8f,
+            )
+        }
+
+        val missileCount = 5
+        for (m in 0 until missileCount) {
+            val target = resolvedTargets[m % resolvedTargets.size]
+            val launchOffset = 0.04f + m * 0.072f
+            val flightDur = 0.48f
+            if (p < launchOffset) continue
+            val localP = ((p - launchOffset) / flightDur).coerceIn(0f, 1f)
+
+            val fingerOrigin = Offset(
+                x = fingerBaseX + (m % 2) * dirX * 3f * s,
+                y = fingerBaseY + (m - 2) * 3.4f * s,
+            )
+            val arcLift = (10f + (m % 3) * 11f) * s
+            val targetPt = Offset(
+                x = target.x + (m - 2) * 6.5f * s,
+                y = target.y + ((m % 3) - 1) * 7f * s,
+            )
+
+            if (localP < 1f) {
+                val mx = fingerOrigin.x + (targetPt.x - fingerOrigin.x) * localP
+                val my = fingerOrigin.y + (targetPt.y - fingerOrigin.y) * localP - sin(localP * PI).toFloat() * arcLift
+                val midT = (localP - 0.12f).coerceAtLeast(0f)
+                val midX = fingerOrigin.x + (targetPt.x - fingerOrigin.x) * midT
+                val midY = fingerOrigin.y + (targetPt.y - fingerOrigin.y) * midT - sin(midT * PI).toFloat() * arcLift
+                val farT = (localP - 0.28f).coerceAtLeast(0f)
+                val farX = fingerOrigin.x + (targetPt.x - fingerOrigin.x) * farT
+                val farY = fingerOrigin.y + (targetPt.y - fingerOrigin.y) * farT - sin(farT * PI).toFloat() * arcLift
+
+                // Multi-stage exhaust smoke trail + hot thruster plume
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, farX, farY, midX, midY, (4f * s).roundToInt().coerceIn(3, 7), exhaustSmoke, fade * 0.56f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midX, midY, mx, my, (5f * s).roundToInt().coerceIn(3, 8), ink, fade * 0.72f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midX, midY, mx, my, (3f * s).roundToInt().coerceIn(2, 6), explosionOrange, fade * 0.90f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, midX, midY, mx, my, (1.5f * s).roundToInt().coerceIn(1, 3), primaryColor, fade * 0.94f)
+
+                // Smoke puff beads along projectile trail
+                for (puff in 1..3) {
+                    val pt = (localP - puff * 0.08f).coerceAtLeast(0f)
+                    val px = fingerOrigin.x + (targetPt.x - fingerOrigin.x) * pt
+                    val py = fingerOrigin.y + (targetPt.y - fingerOrigin.y) * pt - sin(pt * PI).toFloat() * arcLift
+                    PixelVfxDrawingPrimitives.outlineBlock(buffer, px, py, (1.2f * s).roundToInt().coerceIn(1, 2), exhaustSmoke, ink, fade * (0.62f - puff * 0.14f))
+                }
+
+                // Physical steel missile body + emerald warhead nosecone oriented along velocity vector
+                val vx = mx - midX
+                val vy = my - midY
+                val vLen = hypot(vx, vy).coerceAtLeast(0.01f)
+                val ux = vx / vLen
+                val uy = vy / vLen
+                val tailX = mx - ux * 8.5f * s
+                val tailY = my - uy * 8.5f * s
+                val noseX = mx + ux * 4.5f * s
+                val noseY = my + uy * 4.5f * s
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tailX, tailY, noseX, noseY, (5.5f * s).roundToInt().coerceIn(4, 9), ink, fade)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tailX, tailY, mx, my, (3.5f * s).roundToInt().coerceIn(3, 6), steelBody, fade)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, mx, my, noseX, noseY, (3.2f * s).roundToInt().coerceIn(2, 5), primaryColor, fade)
+                PixelVfxDrawingPrimitives.blendDot(buffer, noseX, noseY, white, fade)
+                // Thruster ignition spark at missile tail
+                PixelVfxDrawingPrimitives.outlineBlock(buffer, tailX, tailY, (1.4f * s).roundToInt().coerceIn(1, 2), explosionGold, ink, fade)
+            } else {
+                // Distinct individual warhead explosion on impact (fireball + emerald shock ring + debris sparks)
+                val expP = ((p - launchOffset - flightDur) / 0.36f).coerceIn(0f, 1f)
+                val expAlpha = fade * (1f - expP * 0.70f)
+                if (expAlpha > 0.04f) {
+                    val blastR = (13f + expP * 22f) * s
+                    PixelVfxDrawingPrimitives.drawStarburst(buffer, targetPt, blastR, explosionOrange, explosionGold, expAlpha, rays = 8, rotationRad = m * 0.7f + expP * 1.6f)
+                    PixelVfxDrawingPrimitives.drawRing(buffer, targetPt, blastR * 0.85f, primaryColor, expAlpha * 0.92f, steps = 20, thicknessPx = 2, outline = true)
+                    PixelVfxDrawingPrimitives.drawRing(buffer, targetPt, blastR * 0.45f, white, expAlpha * 0.95f, steps = 14, thicknessPx = 2, outline = false)
+                    for (sp in 0 until 4) {
+                        val a = sp * (PI * 0.5) + m * 0.6 + expP * 0.8
+                        val sx = targetPt.x + (cos(a) * blastR * 1.1f).toFloat()
+                        val sy = targetPt.y + (sin(a) * blastR * 1.1f).toFloat()
+                        PixelVfxDrawingPrimitives.outlineBlock(buffer, sx, sy, (1.4f * s).roundToInt().coerceIn(1, 2), if (sp % 2 == 0) explosionGold else primaryColor, ink, expAlpha)
+                    }
+                }
+            }
         }
     }
 

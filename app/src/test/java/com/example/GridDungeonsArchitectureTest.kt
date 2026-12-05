@@ -114,12 +114,11 @@ class GridDungeonsArchitectureTest {
         }
         composeRule.waitForIdle()
 
-        // Selection blade UI present
+        // Selection blade UI present (Phase 8 consolidated Dungeon Hub + unobstructed movie poster + Enter CTA)
         composeRule.onNodeWithTag("grid_dungeons_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("grid_dungeons_credits_badge").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_open_weekly_progress").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_open_weapons_items").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_open_grid_shop").assertIsDisplayed()
+        composeRule.onNodeWithTag("grid_dungeon_poster_MACHINE_MOON_BASE").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_open_dungeon_hub").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_enter_dungeon_MACHINE_MOON_BASE").assertIsDisplayed()
 
         // Must NOT have red X button, coordinate map, directional controls, or combat launch buttons
@@ -129,10 +128,15 @@ class GridDungeonsArchitectureTest {
         composeRule.onNodeWithTag("dir_left").assertDoesNotExist()
         composeRule.onNodeWithTag("btn_engage_combat").assertDoesNotExist()
 
-        // Weekly Progress popup opens and closes cleanly
-        composeRule.onNodeWithTag("btn_open_weekly_progress").performClick()
+        // Consolidated Dungeon Hub opens, switches across Weekly Progress / Weapons & Items / Grid Shop, and closes cleanly
+        composeRule.onNodeWithTag("btn_open_dungeon_hub").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("btn_close_weekly_progress_modal").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("dungeon_hub_tab_progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("dungeon_hub_tab_weapons").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("dungeon_hub_tab_shop").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_close_dungeon_hub_modal").assertIsDisplayed().performClick()
         composeRule.waitForIdle()
 
         // Enter Dungeon invokes instance callback
@@ -244,17 +248,19 @@ class GridDungeonsArchitectureTest {
     @Test
     fun majorAndFinalBosses_enforceUniqueBossTriggerConditionsOnlyInGridDungeons() {
         val allRooms = MachineMoonBaseFloorCatalog.floors.flatMap { it.rooms.values }
-        val majorAndFinal = allRooms.filter {
-            it.category == GridRoomCategory.MAJOR_BOSS || it.category == GridRoomCategory.FINAL_BOSS
+        val allBossRooms = allRooms.filter {
+            it.category == GridRoomCategory.MINOR_BOSS ||
+                it.category == GridRoomCategory.MAJOR_BOSS ||
+                it.category == GridRoomCategory.FINAL_BOSS
         }
-        val minorBosses = allRooms.filter { it.category == GridRoomCategory.MINOR_BOSS }
+        val nonBossRooms = allRooms.filterNot { it in allBossRooms }
 
-        assertEquals(4, majorAndFinal.size)
-        majorAndFinal.forEach { bossRoom ->
+        assertEquals(6, allBossRooms.size)
+        allBossRooms.forEach { bossRoom ->
             assertNotNull("Expected boss trigger on ${bossRoom.id}", bossRoom.bossTriggerCondition)
         }
-        minorBosses.forEach { minorRoom ->
-            assertNull("Minor boss ${minorRoom.id} should not require a trigger gate", minorRoom.bossTriggerCondition)
+        nonBossRooms.forEach { regularRoom ->
+            assertNull("Non-boss room ${regularRoom.id} should not require a boss trigger gate", regularRoom.bossTriggerCondition)
         }
 
         // Verify UI gates Floor 3 Archerina (M3_D2) behind her Cyber-Arrow trigger

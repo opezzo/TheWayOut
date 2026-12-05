@@ -123,33 +123,35 @@ class GlobalUpdateVerificationTest {
         val playableMaster = SpecialOpsCatalog.buildPlayableMission(firstOp, SpecialOpsDifficulty.MASTER, "2026-W48")
         assertTrue(playableMaster.subtitle.contains("MASTER DEBUFF: ${debuffWeekA1.title}"))
 
-        // Expeditions Master Difficulty: 15,000+ PR baseline + scaling, +25% reward pool once, ZERO debuffs
-        val baseExp = ExpeditionCatalog.allExpeditions.first()
-        val higherExp = ExpeditionCatalog.allExpeditions.maxBy { it.baseTargetPower }
-        val baseMasterPr = ExpeditionEngine.targetPowerFor(baseExp, ExpeditionDifficulty.MASTER)
-        val higherMasterPr = ExpeditionEngine.targetPowerFor(higherExp, ExpeditionDifficulty.MASTER)
-        assertTrue(baseMasterPr >= 15_000)
-        assertTrue(higherMasterPr > baseMasterPr)
-        assertEquals(1.25f, ExpeditionEngine.MASTER_REWARD_POOL_MULTIPLIER, 0.0001f)
+        // Expeditions Master Difficulty was removed from Expeditions ONLY; Special Ops Master remains above.
+        assertEquals(
+            listOf(
+                ExpeditionDifficulty.STANDARD,
+                ExpeditionDifficulty.VETERAN,
+                ExpeditionDifficulty.ELITE,
+                ExpeditionDifficulty.OVERDRIVE,
+            ),
+            ExpeditionDifficulty.entries,
+        )
+        assertEquals(ExpeditionDifficulty.OVERDRIVE, ExpeditionDifficulty.fromKey("master"))
+        assertTrue(ExpeditionDifficulty.isLegacyMasterKey("MASTER"))
 
+        val baseExp = ExpeditionCatalog.allExpeditions.first()
+        val overdrivePr = ExpeditionEngine.targetPowerFor(baseExp, ExpeditionDifficulty.OVERDRIVE)
+        assertTrue(overdrivePr > ExpeditionEngine.targetPowerFor(baseExp, ExpeditionDifficulty.ELITE))
         val ownedR = OwnedRanger(rangerId = "mmpr_red", unlocked = true, level = 80L, stars = 5L)
         val ownedZ = OwnedZord(zordId = "zord_dino_megazord", unlocked = true, level = 80L, stars = 5L)
-        val masterPreview = ExpeditionEngine.evaluateDeployment(
+        val overdrivePreview = ExpeditionEngine.evaluateDeployment(
             expedition = baseExp,
-            difficulty = ExpeditionDifficulty.MASTER,
+            difficulty = ExpeditionDifficulty.OVERDRIVE,
             rangerId = "mmpr_red",
             zordId = "zord_dino_megazord",
             ownedRangers = listOf(ownedR),
             ownedZords = listOf(ownedZ),
             profile = PlayerProfile(),
         )
-        assertEquals(baseMasterPr, masterPreview.targetPower)
-        // Verify ExpeditionDifficulty.MASTER applies +25% reward pool multiplier cleanly once
-        val expectedCoins = (baseExp.basePowerCoins * ExpeditionDifficulty.MASTER.rewardMultiplier *
-            com.example.model.PerformanceRatingConfig.expeditionRewardMultiplierForStars(masterPreview.projectedStars) *
-            masterPreview.partnership.rewardYieldMultiplier *
-            ExpeditionEngine.MASTER_REWARD_POOL_MULTIPLIER).roundToInt().coerceAtLeast(80)
-        assertEquals(expectedCoins, masterPreview.powerCoins)
+        assertEquals(overdrivePr, overdrivePreview.targetPower)
+        assertTrue(overdrivePreview.powerCoins >= 80)
     }
 
     // =========================================================================
@@ -217,7 +219,7 @@ class GlobalUpdateVerificationTest {
         )
         val scaledBundle = GridDungeonChallengeCatalog.scaleChallengeRewardBundle(bundle, true, mmbId, sanitized)
         val droppedId = challengeWeapons.first().id
-        val clearRes = repo.recordGridDungeonChallengeClear(p, mmbId, "boss_mondo", sanitized, scaledBundle, droppedId, "2026-W48")
+        val clearRes = repo.recordGridDungeonChallengeClear(p, mmbId, "boss_machine_king_mondo", sanitized, scaledBundle, droppedId, "2026-W48")
         assertTrue(clearRes.isSuccess)
         p = repo.observeProfile(OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertEquals(1L, p.gridDungeonChallengeClears[mmbId])

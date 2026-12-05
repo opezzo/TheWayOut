@@ -116,7 +116,7 @@ import kotlinx.coroutines.delay
  * Battle Towers & Leaderboards inside the dedicated TOWERS sub-tab.
  *
  * Sub-tabs:
- * 0 - EXPEDITIONS (Turbo Season + Standard + Hidden Prestige, 5 Difficulties, simultaneous offline timers)
+ * 0 - EXPEDITIONS (Turbo Season + Standard + Hidden Prestige, 4 Difficulties, simultaneous offline timers)
  * 1 - PASS 500 (Free 500-Level Expedition Pass + Milestone XP + Claim All + Prestige Loop)
  * 2 - SHOP (Permanent Expedition Credit Shop: Turbo Zords, Turbo Ranger Gems, Lv.500 Blue Centurion & Robo Racer)
  * 3 - TOWERS (Preserved BattleTowerScreen & Leaderboards)
@@ -833,22 +833,10 @@ private fun ExpeditionSinglePageBladeContent(
                 }
             }
 
-            // Reward Projection Strip (Master applies independent +25% reward pool once — no Special Ops debuffs)
-            val masterBonusMult = if (previewDiff == ExpeditionDifficulty.MASTER) ExpeditionEngine.MASTER_REWARD_POOL_MULTIPLIER else 1.0f
-            val estGems = (expedition.baseExpeditionGems * previewDiff.rewardMultiplier * masterBonusMult).toInt()
-            val estCoins = (expedition.basePowerCoins * previewDiff.rewardMultiplier * masterBonusMult).toInt()
+            // Reward Projection Strip
+            val estGems = (expedition.baseExpeditionGems * previewDiff.rewardMultiplier).toInt()
+            val estCoins = (expedition.basePowerCoins * previewDiff.rewardMultiplier).toInt()
             val estXp = (expedition.basePassXp * previewDiff.passXpMultiplier).toInt()
-            if (previewDiff == ExpeditionDifficulty.MASTER) {
-                val masterPr = ExpeditionEngine.targetPowerFor(expedition, ExpeditionDifficulty.MASTER)
-                Text(
-                    text = "MASTER DIFFICULTY • ${masterPr} PR • +25% EXPEDITION MASTER REWARD POOL",
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MorphinGold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -976,7 +964,7 @@ private fun ExpeditionDeployDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // 1. Difficulty Tier Selector (5 Tiers)
+                // 1. Difficulty Tier Selector (4 Tiers)
                 Text("1. DIFFICULTY TIER", style = MaterialTheme.typography.labelSmall, color = CyberCyan, fontWeight = FontWeight.ExtraBold)
                 Row(
                     modifier = Modifier
@@ -1002,25 +990,6 @@ private fun ExpeditionDeployDialog(
                                 labelColor = TextPrimary,
                             ),
                             modifier = Modifier.testTag("deploy_diff_${diff.key}"),
-                        )
-                    }
-                }
-                if (selectedDiff == ExpeditionDifficulty.MASTER) {
-                    val masterPr = ExpeditionEngine.targetPowerFor(expedition, ExpeditionDifficulty.MASTER)
-                    Surface(
-                        color = MorphinGold.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, MorphinGold),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("expedition_master_bonus_banner"),
-                    ) {
-                        Text(
-                            text = "MASTER DIFFICULTY • $masterPr PR • +25% EXPEDITION MASTER REWARD POOL APPLIED",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
                 }
