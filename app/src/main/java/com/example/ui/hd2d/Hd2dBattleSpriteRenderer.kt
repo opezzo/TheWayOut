@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.example.model.AuricConquerorRules
 import com.example.model.RangerDef
 import com.example.ui.hd2d.anim.CharacterAnimationStateMachine
 import com.example.ui.hd2d.anim.CharacterCombatAnimState
@@ -122,11 +123,14 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         attackProgress = attackProgress,
     )
 
+    val characterScaleMultiplier = ApprovedRangerArtworkRegistry.scaleForRanger(rangerId, suitFormId)
+    val effectiveScale = scale * characterScaleMultiplier
+
     // World footprint matching existing Battle Arena / Detail / Victory / Roster slots cleanly
-    val spriteSizePx = 94f * scale * (if (effectiveHit) 1.05f else 1f)
-    val bodyShiftX = (frame.bodyOffsetX * 1.4f + kinematicSample.bodyShiftXPx * 0.65f) * scale
-    val bodyShiftY = (frame.bodyOffsetY * 1.0f + kinematicSample.bodyShiftYPx * 0.65f) * scale
-    val spriteCenter = Offset(center.x + bodyShiftX, center.y - 4f * scale + bodyShiftY)
+    val spriteSizePx = 94f * effectiveScale * (if (effectiveHit) 1.05f else 1f)
+    val bodyShiftX = (frame.bodyOffsetX * 1.4f + kinematicSample.bodyShiftXPx * 0.65f) * effectiveScale
+    val bodyShiftY = (frame.bodyOffsetY * 1.0f + kinematicSample.bodyShiftYPx * 0.65f) * effectiveScale
+    val spriteCenter = Offset(center.x + bodyShiftX, center.y - 4f * effectiveScale + bodyShiftY)
 
     // 1. Option B 90s Arcade Backlight Aura behind the sprite
     val bloomColor = when {
@@ -140,11 +144,11 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         else -> basePalette.bloomAccent
     }
     val bloomRadius = when {
-        effectiveVictory -> 58f * scale
-        effectiveSelected || effectiveAttacking -> 52f * scale
-        effectiveGuard || isDodgingOrEvading -> 48f * scale
-        effectiveDefeat -> 22f * scale
-        else -> 38f * scale
+        effectiveVictory -> 58f * effectiveScale
+        effectiveSelected || effectiveAttacking -> 52f * effectiveScale
+        effectiveGuard || isDodgingOrEvading -> 48f * effectiveScale
+        effectiveDefeat -> 22f * effectiveScale
+        else -> 38f * effectiveScale
     }
     drawCircle(
         brush = Brush.radialGradient(
@@ -161,11 +165,11 @@ fun DrawScope.drawHd2dRangerBattleSprite(
                 basePalette.bloomAccent.copy(alpha = if (effectiveDefeat) 0.03f else 0.09f),
                 Color.Transparent,
             ),
-            center = Offset(spriteCenter.x, spriteCenter.y - 2f * scale),
+            center = Offset(spriteCenter.x, spriteCenter.y - 2f * effectiveScale),
             radius = bloomRadius,
         ),
         radius = bloomRadius,
-        center = Offset(spriteCenter.x, spriteCenter.y - 2f * scale),
+        center = Offset(spriteCenter.x, spriteCenter.y - 2f * effectiveScale),
     )
 
     // 2. Render HD Multi-Frame Sprite-Sheet Animation Package when registered
@@ -312,15 +316,15 @@ fun DrawScope.drawHd2dRangerBattleSprite(
             ApprovedRangerArtworkRegistry.spriteBoundsFor(it)
         } ?: ApprovedRangerArtworkRegistry.OpaqueSpriteBounds(heightFraction = 0.94f, bottomFraction = 0.97f)
         val approvedDrawSize = targetCharacterHeightPx / spriteBounds.heightFraction.coerceIn(0.65f, 1.0f)
-        val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY
+        val groundLineY = center.y + 94f * scale * 0.43f + bodyShiftY
         val drawCenterX = (center.x + bodyShiftX) - (spriteBounds.centerXFraction - 0.5f) * approvedDrawSize
         val drawCenterY = groundLineY - (spriteBounds.bottomFraction - 0.5f) * approvedDrawSize
         val footPivot = Offset(center.x + bodyShiftX, groundLineY)
         if (isDodgingOrEvading) {
             drawApprovedPixelAsset(
                 bitmap = approvedBitmap,
-                centerX = drawCenterX + 14f * scale,
-                centerY = drawCenterY + 3f * scale,
+                centerX = drawCenterX + 14f * effectiveScale,
+                centerY = drawCenterY + 3f * effectiveScale,
                 drawWidthPx = approvedDrawSize,
                 drawHeightPx = approvedDrawSize,
                 alpha = 0.32f * assetAlpha,
@@ -346,9 +350,9 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         }
         // Secondary weapon / cape / armor energy accent pulse during combat stance & attacks
         if ((inCombatScene || effectiveAttacking) && !effectiveDefeat) {
-            val px = (2.4f * scale).coerceAtLeast(1.5f)
-            val weaponAccentX = drawCenterX + (18f + kinematicSample.secondaryWeaponAngleDeg * 0.35f) * scale
-            val weaponAccentY = drawCenterY - (8f - kinematicSample.secondaryAppendageLagPx * 0.3f) * scale
+            val px = (2.4f * effectiveScale).coerceAtLeast(1.5f)
+            val weaponAccentX = drawCenterX + (18f + kinematicSample.secondaryWeaponAngleDeg * 0.35f) * effectiveScale
+            val weaponAccentY = drawCenterY - (8f - kinematicSample.secondaryAppendageLagPx * 0.3f) * effectiveScale
             drawRect(
                 color = basePalette.weaponGlow.copy(alpha = (0.35f + 0.45f * kinematicSample.secondaryMechanicalPulse) * assetAlpha),
                 topLeft = Offset(weaponAccentX, weaponAccentY),
@@ -395,7 +399,7 @@ fun DrawScope.drawHd2dRangerBattleSprite(
         // Normalize procedural 96x96 Option B sprite height (0.935) and boot baseline (0.985)
         // to match the exact visual scale and ground line of recent HD animated Rangers.
         val proceduralDrawSize = spriteSizePx * (0.758f / 0.935f)
-        val groundLineY = center.y + spriteSizePx * 0.43f + bodyShiftY
+        val groundLineY = center.y + 94f * scale * 0.43f + bodyShiftY
         val drawCenter = Offset(
             x = center.x + bodyShiftX,
             y = groundLineY - (0.985f - 0.5f) * proceduralDrawSize,
@@ -554,15 +558,17 @@ fun Hd2dRangerSpritePreview(
         val scale = (min(size.width, size.height) / 112f).coerceIn(0.45f, 6.0f)
 
         if (showPedestal) {
+            val isHeavy = AuricConquerorRules.isAuricRanger(rangerId)
+            val pedestalScale = if (isHeavy) scale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER else scale
             drawOval(
                 color = spec.palette.bloomAccent.copy(alpha = 0.36f),
-                topLeft = Offset(cx - 34f * scale, cy + 31f * scale),
-                size = Size(68f * scale, 13f * scale),
+                topLeft = Offset(cx - 34f * pedestalScale, cy + 31f * scale),
+                size = Size(68f * pedestalScale, 13f * pedestalScale),
             )
             drawOval(
                 color = MorphinGold.copy(alpha = 0.78f),
-                topLeft = Offset(cx - 27f * scale, cy + 33f * scale),
-                size = Size(54f * scale, 9f * scale),
+                topLeft = Offset(cx - 27f * pedestalScale, cy + 33f * scale),
+                size = Size(54f * pedestalScale, 9f * pedestalScale),
             )
         }
 

@@ -82,6 +82,7 @@ import com.example.R
 import com.example.model.AbilityEffectType
 import com.example.model.ArchetypeMatchupEngine
 import com.example.model.ArchetypeProfile
+import com.example.model.AuricConquerorRules
 import com.example.model.MatchupVerdict
 import com.example.model.MoveRange
 import com.example.model.StatusEffectType
@@ -576,12 +577,24 @@ fun CombatStageCanvas(
         }
         val allyAuraScales = remember(state.allies, baseSpriteScale, colossalSpriteScale) {
             state.allies.map { unit ->
-                if (unit.isMegazord || unit.isZord || unit.isGiant) colossalSpriteScale else baseSpriteScale
+                if (unit.isMegazord || unit.isZord || unit.isGiant) {
+                    colossalSpriteScale
+                } else if (AuricConquerorRules.isAuricRanger(unit.id)) {
+                    baseSpriteScale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER
+                } else {
+                    baseSpriteScale
+                }
             }
         }
         val enemyAuraScales = remember(state.enemies, baseSpriteScale, colossalSpriteScale) {
             state.enemies.map { unit ->
-                if (unit.isMegazord || unit.isGiant || unit.isZord) colossalSpriteScale else baseSpriteScale
+                if (unit.isMegazord || unit.isGiant || unit.isZord) {
+                    colossalSpriteScale
+                } else if (AuricConquerorRules.isAuricRanger(unit.id)) {
+                    baseSpriteScale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER
+                } else {
+                    baseSpriteScale
+                }
             }
         }
 
@@ -881,13 +894,15 @@ fun CombatStageCanvas(
                         activeHasSingleAllySupport
                     val unitScale = (if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
                     if (isActing) {
+                        val isHeavy = AuricConquerorRules.isAuricRanger(unit.id)
+                        val spotlightScale = if (isHeavy) unitScale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER else unitScale
                         drawActiveTurnSpotlight(
                             center = pos,
                             isAlly = true,
                             isGiant = unit.isZord,
                             pulsePhase = idlePulse,
                             rotationAngle = reticleRotation,
-                            scale = unitScale,
+                            scale = spotlightScale,
                         )
                     }
                     drawUnitFloorPedestalBars(
@@ -907,6 +922,8 @@ fun CombatStageCanvas(
                     val isSelectedEnemy = idx == state.selectedTargetIndex && state.isPlayerTurn
                     val isColossal = unit.isGiant || unit.isZord
                     val unitScale = (if (isColossal) colossalSpriteScale else if (isActingEnemy) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
+                    val isHeavyEnemy = AuricConquerorRules.isAuricRanger(unit.id)
+                    val reticleScale = if (isHeavyEnemy) unitScale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER else unitScale
                     if (isActingEnemy) {
                         drawActiveTurnSpotlight(
                             center = pos,
@@ -914,7 +931,7 @@ fun CombatStageCanvas(
                             isGiant = isColossal,
                             pulsePhase = idlePulse,
                             rotationAngle = reticleRotation,
-                            scale = unitScale,
+                            scale = reticleScale,
                         )
                     }
                     if (isSelectedEnemy) {
@@ -923,7 +940,7 @@ fun CombatStageCanvas(
                             isGiant = isColossal,
                             pulsePhase = idlePulse,
                             rotationAngle = reticleRotation,
-                            scale = unitScale,
+                            scale = reticleScale,
                         )
                     }
                     drawUnitFloorPedestalBars(

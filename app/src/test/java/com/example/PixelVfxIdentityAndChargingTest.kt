@@ -199,8 +199,8 @@ class PixelVfxIdentityAndChargingTest {
     fun testLiveAuraVisualIdentityResolverIntegrationAndMotifDifferentiation() {
         // 1. Mystic Force Ranger resolves STAR_CROSS and season_mystic_force motif
         val mysticUnit = com.example.combat.CombatUnit(
-            id = "mystic_red",
-            name = "Mystic Force Red",
+            id = "mystic_green",
+            name = "Mystic Force Green",
             isAlly = true,
             isZord = false,
             isGiant = false,

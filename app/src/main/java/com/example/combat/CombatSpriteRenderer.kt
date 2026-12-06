@@ -235,10 +235,12 @@ fun DrawScope.drawUnitFloorPedestalBars(
         unit.enemyVisualTier == com.example.model.EnemyVisualTier.MAJOR_ELITE ||
             unit.enemyVisualTier == com.example.model.EnemyVisualTier.LESSER_ELITE
         )
+    val isHeavyRanger = com.example.model.AuricConquerorRules.isAuricRanger(unit.id)
     val footY = center.y + (if (isGiant) 56f else 39f) * s
     val baseW = when {
         isGiant -> 92f
         isBossTier -> 74f
+        isHeavyRanger -> 72f
         isEliteTier -> 65f
         else -> 58f
     }
@@ -445,10 +447,11 @@ fun DrawScope.drawArticulatedCombatUnit(
 ) {
     val archetype = resolveSpriteArchetype(unit)
     val isColossal = archetype == CombatSpriteArchetype.ALLY_MEGAZORD || archetype == CombatSpriteArchetype.ENEMY_GIANT_KAIJU
+    val isHeavyRanger = com.example.model.AuricConquerorRules.isAuricRanger(unit.id)
     // Soft ground shadow scaled with unit size so it always sits cleanly beneath the boots
-    val shadowW = (if (isColossal) 100f else 62f) * scaleMultiplier
-    val shadowH = (if (isColossal) 18f else 13f) * scaleMultiplier.coerceIn(0.85f, 1.8f)
-    val shadowY = center.y + (if (isColossal) 54f else 37f) * scaleMultiplier
+    val shadowW = (if (isColossal) 100f else if (isHeavyRanger) 80f else 62f) * scaleMultiplier
+    val shadowH = (if (isColossal) 18f else if (isHeavyRanger) 16f else 13f) * scaleMultiplier.coerceIn(0.85f, 1.8f)
+    val shadowY = center.y + (if (isColossal) 54f else 39f) * scaleMultiplier
     drawOval(
         color = Color.Black.copy(alpha = 0.52f * alpha),
         topLeft = Offset(center.x - shadowW / 2f, shadowY - shadowH * 0.35f),
@@ -484,13 +487,14 @@ fun DrawScope.drawArticulatedCombatUnit(
             if (altWeaponId.isNotBlank()) {
                 val challengeWeapon = com.example.model.GridDungeonChallengeCatalog.challengeWeaponById(altWeaponId)
                 val specOpsWeapon = com.example.model.SpecialOpsWeaponCatalog.byId(altWeaponId)
-                val px = (3f * scaleMultiplier).coerceAtLeast(2f)
+                val weaponScale = if (isHeavyRanger) scaleMultiplier * com.example.model.AuricConquerorRules.RANGER_SCALE_MULTIPLIER else scaleMultiplier
+                val px = (3f * weaponScale).coerceAtLeast(2f)
                 val pulse = 0.5f + 0.5f * sin(idleWave * 2.0 * PI).toFloat()
                 if (challengeWeapon != null) {
                     val aura1 = challengeWeapon.auraStyle.primaryColor
                     val aura2 = challengeWeapon.auraStyle.secondaryColor
-                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * scaleMultiplier
-                    val weaponY = center.y - 10f * scaleMultiplier
+                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * weaponScale
+                    val weaponY = center.y - 10f * weaponScale
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -499,18 +503,18 @@ fun DrawScope.drawArticulatedCombatUnit(
                                 Color.Transparent,
                             ),
                             center = Offset(weaponX, weaponY),
-                            radius = (if (isAttacking) 30f else 22f) * scaleMultiplier,
+                            radius = (if (isAttacking) 30f else 22f) * weaponScale,
                         ),
-                        radius = (if (isAttacking) 30f else 22f) * scaleMultiplier,
+                        radius = (if (isAttacking) 30f else 22f) * weaponScale,
                         center = Offset(weaponX, weaponY),
                     )
-                    val offsetPx = (pulse * 5f * scaleMultiplier)
-                    drawRect(aura2.copy(alpha = 0.9f * alpha), Offset(weaponX - 6f * scaleMultiplier, weaponY - 12f * scaleMultiplier - offsetPx), Size(px, px))
-                    drawRect(aura1.copy(alpha = 0.9f * alpha), Offset(weaponX + 8f * scaleMultiplier, weaponY - 4f * scaleMultiplier + offsetPx), Size(px, px))
-                    drawRect(Color.White.copy(alpha = 0.9f * alpha), Offset(weaponX + 2f * scaleMultiplier, weaponY - 16f * scaleMultiplier), Size(px * 0.9f, px * 0.9f))
+                    val offsetPx = (pulse * 5f * weaponScale)
+                    drawRect(aura2.copy(alpha = 0.9f * alpha), Offset(weaponX - 6f * weaponScale, weaponY - 12f * weaponScale - offsetPx), Size(px, px))
+                    drawRect(aura1.copy(alpha = 0.9f * alpha), Offset(weaponX + 8f * weaponScale, weaponY - 4f * weaponScale + offsetPx), Size(px, px))
+                    drawRect(Color.White.copy(alpha = 0.9f * alpha), Offset(weaponX + 2f * weaponScale, weaponY - 16f * weaponScale), Size(px * 0.9f, px * 0.9f))
                 } else if (specOpsWeapon != null) {
-                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * scaleMultiplier
-                    val weaponY = center.y - 10f * scaleMultiplier
+                    val weaponX = center.x + (if (isAttacking) 26f else 18f) * weaponScale
+                    val weaponY = center.y - 10f * weaponScale
                     val obsidianTint = Color(0xFF141821)
                     drawCircle(
                         brush = Brush.radialGradient(
@@ -520,15 +524,15 @@ fun DrawScope.drawArticulatedCombatUnit(
                                 Color.Transparent,
                             ),
                             center = Offset(weaponX, weaponY),
-                            radius = (if (isAttacking) 28f else 20f) * scaleMultiplier,
+                            radius = (if (isAttacking) 28f else 20f) * weaponScale,
                         ),
-                        radius = (if (isAttacking) 28f else 20f) * scaleMultiplier,
+                        radius = (if (isAttacking) 28f else 20f) * weaponScale,
                         center = Offset(weaponX, weaponY),
                     )
-                    drawRect(Color(0xFF0A0D14).copy(alpha = 0.85f * alpha), Offset(weaponX + 2f * scaleMultiplier, weaponY - 13f * scaleMultiplier), Size(px * 1.4f, px * 3.8f))
-                    drawRect(specOpsWeapon.accentColor.copy(alpha = 0.95f * alpha), Offset(weaponX + 2.4f * scaleMultiplier, weaponY - 13f * scaleMultiplier), Size(px * 0.7f, px * 3.2f))
+                    drawRect(Color(0xFF0A0D14).copy(alpha = 0.85f * alpha), Offset(weaponX + 2f * weaponScale, weaponY - 13f * weaponScale), Size(px * 1.4f, px * 3.8f))
+                    drawRect(specOpsWeapon.accentColor.copy(alpha = 0.95f * alpha), Offset(weaponX + 2.4f * weaponScale, weaponY - 13f * weaponScale), Size(px * 0.7f, px * 3.2f))
                     if (isAttacking || pulse > 0.55f) {
-                        drawRect(specOpsWeapon.secondaryAccentColor.copy(alpha = 0.9f * alpha), Offset(weaponX - 5f * scaleMultiplier, weaponY - 15f * scaleMultiplier), Size(px, px))
+                        drawRect(specOpsWeapon.secondaryAccentColor.copy(alpha = 0.9f * alpha), Offset(weaponX - 5f * weaponScale, weaponY - 15f * weaponScale), Size(px, px))
                     }
                 }
             }

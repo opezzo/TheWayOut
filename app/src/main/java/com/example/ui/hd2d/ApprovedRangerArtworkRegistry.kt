@@ -42,6 +42,7 @@ data class ApprovedRangerArtworkSpec(
     val sourceArtifactFile: String,
     val sourceMd5: String,
     @param:DrawableRes val helmetBustDrawableRes: Int? = null,
+    val characterScaleMultiplier: Float = 1.0f,
 )
 
 /**
@@ -311,6 +312,7 @@ object ApprovedRangerArtworkRegistry {
             sourceArtifactFile = "gallery/zeo_auric/option_b.png",
             sourceMd5 = "7af800e849b6b64b1e765631fc18e92b",
             helmetBustDrawableRes = R.drawable.img_helmet_zeo_auric_option_b,
+            characterScaleMultiplier = com.example.model.AuricConquerorRules.RANGER_SCALE_MULTIPLIER,
         ),
         "ranger_turtle" to ApprovedRangerArtworkSpec(
             rangerId = "ranger_turtle",
@@ -874,10 +876,23 @@ object ApprovedRangerArtworkRegistry {
                 sourceArtifactFile = suitSpec.sourceArtifactFile,
                 sourceMd5 = suitSpec.sourceMd5,
                 helmetBustDrawableRes = suitSpec.helmetBustDrawableRes ?: baseSpec?.helmetBustDrawableRes,
+                characterScaleMultiplier = baseSpec?.characterScaleMultiplier ?: 1.0f,
             )
         }
         val spec = approvedByRangerId[rangerId] ?: storyTemplateApprovedByRangerId[rangerId] ?: return null
         return if (spec.status == RangerArtworkApprovalStatus.APPROVED_LOCKED) spec else null
+    }
+
+    /**
+     * Resolves the canonical in-game sprite scale factor for a Ranger.
+     * Special heavy units like Auric the Conqueror automatically resolve to their authoritative
+     * heavier scale multiplier universally.
+     */
+    fun scaleForRanger(rangerId: String, suitFormId: String? = null): Float {
+        if (com.example.model.AuricConquerorRules.isAuricRanger(rangerId)) {
+            return com.example.model.AuricConquerorRules.RANGER_SCALE_MULTIPLIER
+        }
+        return resolveForRanger(rangerId, suitFormId)?.characterScaleMultiplier ?: 1.0f
     }
 
     fun resolveForWeapon(rangerId: String, suitFormId: String? = null): ApprovedRangerArtworkSpec? {

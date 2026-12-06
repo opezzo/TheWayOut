@@ -39,7 +39,20 @@ object AuricConquerorRules {
         NINJOR_RANGER_ID to NINJOR_BATTLE_MODE_ZORD_ID,
     )
 
-    fun isAuricRanger(rangerId: String): Boolean = rangerId == RANGER_ID
+    /**
+     * Universal in-game scale multiplier for Auric the Conqueror in Ranger form.
+     * As a heavy ancient tiki stone warrior / Vanguard-Sentinel combatant, his humanoid
+     * form is scaled to 1.25f (25% taller and broader footprint) across battlefield combat,
+     * tactical floor pedestals, shadows, spotlights, and character previews.
+     */
+    const val RANGER_SCALE_MULTIPLIER: Float = 1.25f
+
+    fun isAuricRanger(rangerId: String?): Boolean {
+        if (rangerId == null) return false
+        val id = rangerId.lowercase()
+        if (id == GIANT_ZORD_ID || id.contains("giant")) return false
+        return id == RANGER_ID || id == "auric_the_conqueror" || id == "enemy_zeo_auric" || id.contains("zeo_auric")
+    }
 
     fun isAuricGiant(zordId: String): Boolean = zordId == GIANT_ZORD_ID
 

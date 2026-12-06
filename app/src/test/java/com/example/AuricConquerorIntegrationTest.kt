@@ -468,4 +468,38 @@ class AuricConquerorIntegrationTest {
         assertEquals(4, ZordComponentCatalog.componentsFor(giantDef.id).size)
         assertEquals(listOf(25, 50, 75, 100), ZordMasteryCatalog.passivesFor(giantDef.id).map { it.unlockRank })
     }
+
+    // =========================================================================
+    // SUITE H: AURIC HUMANOID RANGER FORM UNIVERSAL PROPER HEAVIER SCALE
+    // =========================================================================
+
+    @Test
+    fun suiteH_auricHumanoidRangerFormIsCalibratedToHeavierProperScaleUniversally() {
+        // 1. Authoritative scale constant is 1.25f (25% heavier unit footprint)
+        assertEquals(1.25f, AuricConquerorRules.RANGER_SCALE_MULTIPLIER, 0.001f)
+
+        // 2. Identification identifies Auric Ranger form across variants while preserving Megazord separation
+        assertTrue(AuricConquerorRules.isAuricRanger(AuricConquerorRules.RANGER_ID))
+        assertTrue(AuricConquerorRules.isAuricRanger("zeo_auric"))
+        assertTrue(AuricConquerorRules.isAuricRanger("auric_the_conqueror"))
+        assertTrue(AuricConquerorRules.isAuricRanger("enemy_zeo_auric"))
+        assertFalse(AuricConquerorRules.isAuricRanger(AuricConquerorRules.GIANT_ZORD_ID))
+        assertFalse(AuricConquerorRules.isAuricRanger("zord_auric_giant"))
+        assertFalse(AuricConquerorRules.isAuricRanger("mmpr_red"))
+        assertFalse(AuricConquerorRules.isAuricRanger(null))
+
+        // 3. ApprovedRangerArtworkRegistry resolution applies 1.25f heavier scale universally
+        val spec = ApprovedRangerArtworkRegistry.resolveForRanger(AuricConquerorRules.RANGER_ID)
+        assertNotNull(spec)
+        assertEquals(1.25f, spec!!.characterScaleMultiplier, 0.001f)
+        assertEquals(1.25f, ApprovedRangerArtworkRegistry.scaleForRanger(AuricConquerorRules.RANGER_ID), 0.001f)
+        assertEquals(1.25f, ApprovedRangerArtworkRegistry.scaleForRanger("auric_the_conqueror"), 0.001f)
+        assertEquals(1.25f, ApprovedRangerArtworkRegistry.scaleForRanger("enemy_zeo_auric"), 0.001f)
+
+        // 4. Standard Rangers retain default 1.0f scale
+        val redSpec = ApprovedRangerArtworkRegistry.resolveForRanger("mmpr_red")
+        assertNotNull(redSpec)
+        assertEquals(1.0f, redSpec!!.characterScaleMultiplier, 0.001f)
+        assertEquals(1.0f, ApprovedRangerArtworkRegistry.scaleForRanger("mmpr_red"), 0.001f)
+    }
 }

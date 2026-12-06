@@ -94,6 +94,7 @@ object VfxVisualIdentityResolver {
     private val specialCharacterProfiles: Map<String, VfxVisualIdentityProfile> = mapOf(
         "auric_the_conqueror" to VfxVisualIdentityProfile("char_auric", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
         "zeo_auric" to VfxVisualIdentityProfile("char_auric", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
+        "enemy_zeo_auric" to VfxVisualIdentityProfile("char_auric", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.25f),
         "lunar_wolf_ranger" to VfxVisualIdentityProfile("char_lunar_wolf", ShadowViolet, CyberCyan, Color.White, VfxParticleShape.JAGGED_BOLT),
         "quantum_ranger" to VfxVisualIdentityProfile("char_quantum", RangerCrimson, CyberCyan, Color.White, VfxParticleShape.MECHANICAL_SPARK),
         "ninja_crimson" to VfxVisualIdentityProfile("char_thunder_crimson", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT),
