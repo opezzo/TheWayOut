@@ -63,6 +63,7 @@ import com.example.model.AdditiveStatPipeline
 import com.example.model.BattlePassCatalog
 import com.example.model.CombatStatType
 import com.example.model.CombatStats
+import com.example.model.ZordCombinationCatalog
 import com.example.model.AuricConquerorRules
 import com.example.model.GameCatalog
 import com.example.model.MoveStyle
@@ -746,6 +747,9 @@ fun FormationZordMenuDialog(
     onSelectCombinedZord: (String) -> Unit,
     onDismiss: () -> Unit,
     activeSquadIds: List<String> = emptyList(),
+    selectedMultiZordIds: List<String> = emptyList(),
+    formationSlotTitle: String = "Active Formation",
+    onToggleMultiZord: ((String) -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -772,7 +776,7 @@ fun FormationZordMenuDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
-                    .heightIn(max = minOf(560.dp, maxHeight))
+                    .heightIn(max = minOf(580.dp, maxHeight))
                     .pointerInput(Unit) { detectTapGestures { } }
                     .testTag("formation_zord_menu_dialog"),
             ) {
@@ -787,15 +791,86 @@ fun FormationZordMenuDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "ASSOCIATED ZORD & MEGAZORD",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ArcadeNeonCyan,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ZORDS & MULTI-ZORD TRIO",
+                            fontFamily = PixelifySansFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = ArcadeNeonCyan,
+                        )
+                        Text(
+                            text = "$formationSlotTitle • Saved independently per formation",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Filled.Close, contentDescription = "Close Zord menu", tint = TextSecondary)
+                    }
+                }
+
+                // Per-Formation Multi-Zord Trio Summary Bar (Slots 1..3)
+                if (onToggleMultiZord != null) {
+                    Surface(
+                        color = CommandDeck,
+                        border = BorderStroke(1.dp, MorphinGold.copy(alpha = 0.7f)),
+                        shape = ArcadePixelShapeSmall,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("formation_multi_zord_trio_strip"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = "FORMATION MULTI-ZORD TRIO (${selectedMultiZordIds.size}/3)",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                for (idx in 0 until 3) {
+                                    val zId = selectedMultiZordIds.getOrNull(idx)
+                                    val label = zId?.let { id ->
+                                        GameCatalog.getZord(id)?.name ?: ZordCombinationCatalog.getCombination(id)?.name
+                                    } ?: "Empty"
+                                    Surface(
+                                        color = if (zId != null) SteelElevated else ObsidianVoid,
+                                        border = BorderStroke(1.dp, if (zId != null) CyberCyan else BorderSteel),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("formation_trio_slot_$idx"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = "Z${idx + 1}",
+                                                fontSize = 7.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MorphinGold,
+                                            )
+                                            Text(
+                                                text = label,
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (zId != null) TextPrimary else TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -808,10 +883,11 @@ fun FormationZordMenuDialog(
                     )
                     eligibleCombinations.forEach { combo ->
                         val isSelected = selectedCombinedZordId == combo.id
+                        val trioIndex = selectedMultiZordIds.indexOf(combo.id)
                         Surface(
                             onClick = {
                                 onSelectCombinedZord(combo.id)
-                                onDismiss()
+                                if (onToggleMultiZord == null) onDismiss()
                             },
                             color = if (isSelected) SteelElevated else SteelSurface,
                             border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) DragonEmerald else BorderSteel),
@@ -848,7 +924,29 @@ fun FormationZordMenuDialog(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
-                                if (isSelected) {
+                                if (onToggleMultiZord != null) {
+                                    Surface(
+                                        onClick = { onToggleMultiZord(combo.id) },
+                                        color = if (trioIndex >= 0) DragonEmerald else CommandDeck,
+                                        border = BorderStroke(1.dp, if (trioIndex >= 0) DragonEmerald else CyberCyan),
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 36.dp)
+                                            .testTag("formation_toggle_trio_${combo.id}"),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Text(
+                                                text = if (trioIndex >= 0) "TRIO #${trioIndex + 1}" else "+ TRIO",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (trioIndex >= 0) ObsidianVoid else CyberCyan,
+                                            )
+                                        }
+                                    }
+                                } else if (isSelected) {
                                     Icon(Icons.Filled.CheckCircle, contentDescription = "Selected", tint = DragonEmerald)
                                 }
                             }
@@ -866,6 +964,7 @@ fun FormationZordMenuDialog(
                     val formationAvailable = AuricConquerorRules.isAvailableForFormation(zDef.id, activeSquadIds)
                     val unavailableReason = AuricConquerorRules.unavailabilityReason(zDef.id, activeSquadIds)
                     val selected = formationAvailable && selectedCombinedZordId.isBlank() && selectedZordId == zDef.id
+                    val trioIndex = selectedMultiZordIds.indexOf(zDef.id)
                     val isBusy = zDef.id in busyZordIds
                     val owned = ownedZords.find { it.zordId == zDef.id }
                     val formSpec = ZordTransformationCatalog.activeFormFor(zDef.id, owned?.selectedFormId)
@@ -873,20 +972,21 @@ fun FormationZordMenuDialog(
                         onClick = {
                             if (formationAvailable) {
                                 onSelectZord(zDef.id)
-                                onDismiss()
+                                if (onToggleMultiZord == null) onDismiss()
                             }
                         },
                         enabled = formationAvailable,
                         color = when {
                             !formationAvailable -> ObsidianVoid.copy(alpha = 0.72f)
-                            selected -> SteelElevated
+                            selected || trioIndex >= 0 -> SteelElevated
                             else -> SteelSurface
                         },
                         border = BorderStroke(
-                            width = if (selected) 2.dp else 1.dp,
+                            width = if (selected || trioIndex >= 0) 2.dp else 1.dp,
                             color = when {
                                 !formationAvailable -> BorderSteel.copy(alpha = 0.45f)
                                 selected -> MorphinGold
+                                trioIndex >= 0 -> CyberCyan
                                 else -> BorderSteel
                             },
                         ),
@@ -948,7 +1048,29 @@ fun FormationZordMenuDialog(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (selected) {
+                            if (onToggleMultiZord != null && formationAvailable) {
+                                Surface(
+                                    onClick = { onToggleMultiZord(zDef.id) },
+                                    color = if (trioIndex >= 0) CyberCyan else CommandDeck,
+                                    border = BorderStroke(1.dp, if (trioIndex >= 0) MorphinGold else CyberCyan),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 36.dp)
+                                        .testTag("formation_toggle_trio_${zDef.id}"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            text = if (trioIndex >= 0) "TRIO #${trioIndex + 1}" else "+ TRIO",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (trioIndex >= 0) ObsidianVoid else CyberCyan,
+                                        )
+                                    }
+                                }
+                            } else if (selected) {
                                 Icon(Icons.Filled.CheckCircle, contentDescription = "Selected", tint = MorphinGold)
                             }
                         }

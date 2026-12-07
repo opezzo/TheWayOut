@@ -583,6 +583,7 @@ private fun RangerSagaShell(
                                             onToggleSquad = viewModel::toggleSquadMember,
                                             onSaveFormation = viewModel::saveSquadFormation,
                                             onSaveFormationSlot = viewModel::saveFormationSlot,
+                                            onSaveFormationSlotWithMultiZord = viewModel::saveFormationSlotWithMultiZord,
                                             onSwitchFormationSlot = viewModel::switchFormationSlot,
                                             onUnlockOrStarUpRanger = viewModel::unlockOrStarUpRanger,
                                             onSetActiveZord = viewModel::setActiveZord,
@@ -1070,6 +1071,102 @@ private fun RangerSagaShell(
                     onAscendGridFloor = { fromFloor, toFloor, onComplete ->
                         viewModel.ascendGridDungeonFloor(fromFloor, toFloor, onComplete, isCombatLocked = isGridDungeonCombatActive)
                     },
+                    onActivateCheckpoint = { roomId, onComplete ->
+                        viewModel.activateGridDungeonCheckpoint(roomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onFastTravelCheckpoint = { fromFloor, targetRoomId, onResult ->
+                        viewModel.fastTravelGridDungeonCheckpoint(
+                            fromFloor = fromFloor,
+                            targetRoomId = targetRoomId,
+                            onResult = { dest ->
+                                if (dest != null) {
+                                    activeGridDungeonFloor = dest.floorIndex
+                                    activeGridDungeonCoord = dest.coordLabel
+                                }
+                                onResult(dest)
+                            },
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onCompleteCheckpointRecovery = { roomId, squadMaxHp, onComplete ->
+                        viewModel.completeGridDungeonCheckpointRecovery(
+                            roomId = roomId,
+                            squadMaxHpByRangerId = squadMaxHp,
+                            onComplete = onComplete,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onDiscoverCrossFloorConnection = { connectionId, onComplete ->
+                        viewModel.discoverGridDungeonCrossFloorConnection(connectionId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onTraverseCrossFloorConnection = { fromFloor, connectionId, onResult ->
+                        viewModel.traverseGridDungeonCrossFloorConnection(
+                            fromFloor = fromFloor,
+                            connectionId = connectionId,
+                            onResult = { dest ->
+                                if (dest != null) {
+                                    activeGridDungeonFloor = dest.floorIndex
+                                    activeGridDungeonCoord = dest.coordLabel
+                                }
+                                onResult(dest)
+                            },
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onRecordRoomEnvironmentChange = { roomId, kind, objectId ->
+                        viewModel.recordGridDungeonRoomEnvironmentChange(
+                            roomId = roomId,
+                            kind = kind,
+                            objectId = objectId,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onExecuteEnvInteraction = { objectId, methodId, squadMaxHp, onResult ->
+                        viewModel.executeGridDungeonEnvInteraction(
+                            objectId = objectId,
+                            methodId = methodId,
+                            squadMaxHpByRangerId = squadMaxHp,
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onSubmitOptionalPuzzleStep = { puzzleId, stepIndex, squadMaxHp, onResult ->
+                        viewModel.submitGridDungeonOptionalPuzzleStep(
+                            puzzleId = puzzleId,
+                            stepIndex = stepIndex,
+                            squadMaxHpByRangerId = squadMaxHp,
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onSubmitCipherCode = { consoleId, enteredDigits, squadMaxHp, onResult ->
+                        viewModel.submitGridDungeonCipherCode(
+                            consoleId = consoleId,
+                            enteredDigits = enteredDigits,
+                            squadMaxHpByRangerId = squadMaxHp,
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onPlaceWeaponPedestal = { pedestalId, onResult ->
+                        viewModel.placeGridDungeonWeaponPedestal(
+                            pedestalId = pedestalId,
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onClaimZeoCrystalAura = { onResult ->
+                        viewModel.claimGridDungeonZeoCrystalAura(
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
+                    onClaimZeoSanctumChest = { onResult ->
+                        viewModel.claimGridDungeonZeoSanctumChest(
+                            onResult = onResult,
+                            isCombatLocked = isGridDungeonCombatActive,
+                        )
+                    },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,
                     onSelectChallengeWeaponPerks = viewModel::selectChallengeWeaponPerks,
@@ -1103,6 +1200,8 @@ private fun RangerSagaShell(
                 onSelectAlly = combatViewModel::selectAllyTarget,
                 onSelectEnvObject = combatViewModel::selectDungeonEnvObject,
                 onInteractLivingEnvObject = combatViewModel::interactWithLivingEnvObject,
+                onTriggerBossMechanic = combatViewModel::triggerMachineBossMechanic,
+                onCounterBattleBomb = combatViewModel::defuseOrRedirectBattleBomb,
                 onRangerMove = combatViewModel::performRangerMove,
                 onRangerAttack = combatViewModel::performRangerAttack,
                 onWeaponAbility = combatViewModel::performWeaponAbility,
@@ -1282,6 +1381,42 @@ private fun RangerSagaShell(
                     },
                     onAscendGridFloor = { fromFloor, toFloor, onComplete ->
                         viewModel.ascendGridDungeonFloor(fromFloor, toFloor, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onActivateCheckpoint = { roomId, onComplete ->
+                        viewModel.activateGridDungeonCheckpoint(roomId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onFastTravelCheckpoint = { fromFloor, targetRoomId, onResult ->
+                        viewModel.fastTravelGridDungeonCheckpoint(fromFloor, targetRoomId, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onCompleteCheckpointRecovery = { roomId, squadMaxHp, onComplete ->
+                        viewModel.completeGridDungeonCheckpointRecovery(roomId, squadMaxHp, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onDiscoverCrossFloorConnection = { connectionId, onComplete ->
+                        viewModel.discoverGridDungeonCrossFloorConnection(connectionId, onComplete, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onTraverseCrossFloorConnection = { fromFloor, connectionId, onResult ->
+                        viewModel.traverseGridDungeonCrossFloorConnection(fromFloor, connectionId, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onRecordRoomEnvironmentChange = { roomId, kind, objectId ->
+                        viewModel.recordGridDungeonRoomEnvironmentChange(roomId, kind, objectId, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onExecuteEnvInteraction = { objectId, methodId, squadMaxHp, onResult ->
+                        viewModel.executeGridDungeonEnvInteraction(objectId, methodId, squadMaxHp, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onSubmitOptionalPuzzleStep = { puzzleId, stepIndex, squadMaxHp, onResult ->
+                        viewModel.submitGridDungeonOptionalPuzzleStep(puzzleId, stepIndex, squadMaxHp, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onSubmitCipherCode = { consoleId, enteredDigits, squadMaxHp, onResult ->
+                        viewModel.submitGridDungeonCipherCode(consoleId, enteredDigits, squadMaxHp, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onPlaceWeaponPedestal = { pedestalId, onResult ->
+                        viewModel.placeGridDungeonWeaponPedestal(pedestalId, onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onClaimZeoCrystalAura = { onResult ->
+                        viewModel.claimGridDungeonZeoCrystalAura(onResult, isCombatLocked = isGridDungeonCombatActive)
+                    },
+                    onClaimZeoSanctumChest = { onResult ->
+                        viewModel.claimGridDungeonZeoSanctumChest(onResult, isCombatLocked = isGridDungeonCombatActive)
                     },
                     onEquipWeapon = viewModel::equipMachineWeapon,
                     onSelectPassive = viewModel::selectMachineWeaponPassive,

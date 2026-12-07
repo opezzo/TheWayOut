@@ -403,6 +403,7 @@ interface GameDataRepository {
         activeZordId: String,
         activeCombinedZordId: String = "",
         switchToSlot: Boolean = true,
+        multiZordIds: List<String> = emptyList(),
     ): Result<Unit>
 
     suspend fun switchFormationSlot(
@@ -568,6 +569,82 @@ interface GameDataRepository {
         toFloor: Int,
         weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
     ): Result<Unit>
+    suspend fun activateGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        roomId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun fastTravelGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        targetRoomId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.GridRoomDef>
+    suspend fun completeGridDungeonCheckpointRecovery(
+        profile: PlayerProfile,
+        roomId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<Map<String, Int>>
+    suspend fun persistGridDungeonRangerHp(
+        profile: PlayerProfile,
+        rangerHpById: Map<String, Int>,
+        rangerMaxHpById: Map<String, Int>,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<Unit>
+    suspend fun recordGridDungeonRoomEnvironmentChange(
+        profile: PlayerProfile,
+        roomId: String,
+        kind: com.example.model.DungeonRoomStateChangeKind,
+        objectId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<Unit>
+    suspend fun discoverGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        connectionId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<String>
+    suspend fun traverseGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        connectionId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.GridRoomDef>
+    suspend fun executeGridDungeonEnvInteraction(
+        profile: PlayerProfile,
+        ownedRangers: Map<String, OwnedRanger>,
+        objectId: String,
+        methodId: String,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.EnvObjectInteractionResult>
+    suspend fun submitGridDungeonOptionalPuzzleStep(
+        profile: PlayerProfile,
+        puzzleId: String,
+        stepIndex: Int,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.OptionalPuzzleAttemptResult>
+    suspend fun submitGridDungeonCipherCode(
+        profile: PlayerProfile,
+        consoleId: String,
+        enteredDigits: List<Int>,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.CipherSubmitResult>
+    suspend fun placeGridDungeonWeaponPedestal(
+        profile: PlayerProfile,
+        pedestalId: String,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.PedestalPlacementResult>
+    suspend fun claimGridDungeonZeoCrystalAura(
+        profile: PlayerProfile,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.ZeoSanctumClaimResult>
+    suspend fun claimGridDungeonZeoSanctumChest(
+        profile: PlayerProfile,
+        weekKey: String = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey(),
+    ): Result<com.example.model.ZeoSanctumClaimResult>
     suspend fun claimMachineMoonBaseTriumph(
         profile: PlayerProfile,
         triumphId: String,

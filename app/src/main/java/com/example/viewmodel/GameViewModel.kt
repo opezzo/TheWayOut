@@ -29,6 +29,7 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
+import com.example.model.SavedFormationManager
 import com.example.model.SeasonPassTrackId
 import com.example.model.CodexRewardSection
 import com.example.model.CodexSessionState
@@ -527,15 +528,16 @@ class GameViewModel(
             _statusBanner.value = "Select at least 1 unlocked Zord or Combined Form for your Multi-Zord Squadron!"
             return
         }
+        val activeSlotNumber = data.profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1) + 1
         viewModelScope.launch {
             repository.updateMultiZordLoadout(cleaned)
                 .onSuccess {
                     val updatedProfile = data.profile.copy(
                         multiZordIds = cleaned,
-                        activeZordId = cleaned.firstOrNull() ?: data.profile.activeZordId,
+                        activeZordId = cleaned.firstOrNull()?.takeUnless { it.startsWith("combo_") } ?: data.profile.activeZordId,
                     )
                     repository.syncPvpProfile(updatedProfile, data.rangers, data.zords)
-                    _statusBanner.value = "Multi-Zord Squadron synced (${cleaned.size}/3 Zords deployed)!"
+                    _statusBanner.value = "Formation $activeSlotNumber Multi-Zord Squadron synced (${cleaned.size}/3 Zords)!"
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Multi-Zord Squadron" }
         }
@@ -1382,6 +1384,28 @@ class GameViewModel(
         activeCombinedZordId: String = "",
         switchToSlot: Boolean = true,
     ) {
+        saveFormationSlotWithMultiZord(
+            slotIndex = slotIndex,
+            name = name,
+            squadIds = squadIds,
+            formation = formation,
+            activeZordId = activeZordId,
+            activeCombinedZordId = activeCombinedZordId,
+            switchToSlot = switchToSlot,
+            multiZordIds = emptyList(),
+        )
+    }
+
+    fun saveFormationSlotWithMultiZord(
+        slotIndex: Int,
+        name: String,
+        squadIds: List<String>,
+        formation: Map<String, Int>,
+        activeZordId: String,
+        activeCombinedZordId: String = "",
+        switchToSlot: Boolean = true,
+        multiZordIds: List<String> = emptyList(),
+    ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.saveFormationSlot(
@@ -1395,8 +1419,9 @@ class GameViewModel(
                 activeZordId = activeZordId,
                 activeCombinedZordId = activeCombinedZordId,
                 switchToSlot = switchToSlot,
+                multiZordIds = multiZordIds,
             ).onSuccess {
-                _statusBanner.value = "Formation Slot ${slotIndex + 1} ($name) saved!"
+                _statusBanner.value = "Formation Slot ${slotIndex + 1} ($name) & Zord Trio saved!"
             }.onFailure {
                 _statusBanner.value = it.localizedMessage ?: "Failed to save formation"
             }
@@ -1838,7 +1863,7 @@ class GameViewModel(
                             profile = data.profile,
                             exploredRoomIds = listOf(cfg.roomId),
                             solvedPuzzleIds = emptyList(),
-                            weeklyClearedRoomIds = listOf(cfg.roomId),
+                            weeklyClearedRoomIds = (listOf(cfg.roomId) + summary.weeklySecurityPersistKeys).distinct(),
                             unlockedWeeklyItemIds = emptyList(),
                             checkpointFloorCoord = checkpointString,
                             completedTriumphIds = summary.earnedMachineMoonBaseTriumphIds,
@@ -1852,6 +1877,23 @@ class GameViewModel(
                                 "Sector Room Secured!"
                             }
                         }
+                    } else if (summary.weeklySecurityPersistKeys.isNotEmpty()) {
+                        repository.saveGridDungeonExploration(
+                            profile = data.profile,
+                            exploredRoomIds = listOf(cfg.roomId),
+                            solvedPuzzleIds = emptyList(),
+                            weeklyClearedRoomIds = summary.weeklySecurityPersistKeys.toList(),
+                            unlockedWeeklyItemIds = emptyList(),
+                            checkpointFloorCoord = null,
+                            completedTriumphIds = emptyList(),
+                        )
+                    }
+                    if (summary.postBattleRangerHp.isNotEmpty()) {
+                        repository.persistGridDungeonRangerHp(
+                            profile = data.profile,
+                            rangerHpById = summary.postBattleRangerHp,
+                            rangerMaxHpById = summary.postBattleRangerMaxHp,
+                        )
                     }
                     repository.recordCombatTelemetry(
                         profile = data.profile,
@@ -2190,6 +2232,320 @@ class GameViewModel(
                 .onFailure { err ->
                     _statusBanner.value = err.localizedMessage ?: "Sector lift is sealed"
                     onComplete(false)
+                }
+        }
+    }
+
+    fun activateGridDungeonCheckpoint(
+        roomId: String,
+        onComplete: (Boolean) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cannot activate checkpoints during active combat."
+            onComplete(false)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.activateGridDungeonCheckpoint(data.profile, roomId)
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(true)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Could not activate checkpoint"
+                    onComplete(false)
+                }
+        }
+    }
+
+    fun fastTravelGridDungeonCheckpoint(
+        fromFloor: Int,
+        targetRoomId: String,
+        onResult: (com.example.model.GridRoomDef?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Checkpoint fast travel is locked during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.fastTravelGridDungeonCheckpoint(data.profile, fromFloor, targetRoomId)
+                .onSuccess { targetRoom ->
+                    val cpTitle = targetRoom.checkpointDef?.title ?: targetRoom.name
+                    _statusBanner.value = "Fast Traveled to $cpTitle (Floor ${targetRoom.floorIndex} • ${targetRoom.coordLabel})"
+                    onResult(targetRoom)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Checkpoint fast travel unavailable"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun completeGridDungeonCheckpointRecovery(
+        roomId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        onComplete: (Boolean) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Checkpoint recovery is locked during active combat."
+            onComplete(false)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.completeGridDungeonCheckpointRecovery(
+                profile = data.profile,
+                roomId = roomId,
+                squadMaxHpByRangerId = squadMaxHpByRangerId,
+            )
+                .onSuccess {
+                    _statusBanner.value = "Checkpoint Recovery Complete! Living Rangers +25% Max HP • Defeated Rangers Revived at 50% HP."
+                    onComplete(true)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Checkpoint recovery unavailable"
+                    onComplete(false)
+                }
+        }
+    }
+
+    fun recordGridDungeonRoomEnvironmentChange(
+        roomId: String,
+        kind: com.example.model.DungeonRoomStateChangeKind,
+        objectId: String,
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) return
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.recordGridDungeonRoomEnvironmentChange(
+                profile = data.profile,
+                roomId = roomId,
+                kind = kind,
+                objectId = objectId,
+            )
+        }
+    }
+
+    fun discoverGridDungeonCrossFloorConnection(
+        connectionId: String,
+        onComplete: (Boolean) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cannot inspect passages during active combat."
+            onComplete(false)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.discoverGridDungeonCrossFloorConnection(data.profile, connectionId)
+                .onSuccess { msg ->
+                    _statusBanner.value = msg
+                    onComplete(true)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Could not reveal cross-floor passage"
+                    onComplete(false)
+                }
+        }
+    }
+
+    fun traverseGridDungeonCrossFloorConnection(
+        fromFloor: Int,
+        connectionId: String,
+        onResult: (com.example.model.GridRoomDef?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cannot change floors during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.traverseGridDungeonCrossFloorConnection(data.profile, fromFloor, connectionId)
+                .onSuccess { targetRoom ->
+                    _statusBanner.value = "Traversed to Floor ${targetRoom.floorIndex}: ${targetRoom.name} [${targetRoom.coordLabel}]"
+                    onResult(targetRoom)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Cross-floor passage is sealed"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun executeGridDungeonEnvInteraction(
+        objectId: String,
+        methodId: String,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        onResult: (com.example.model.EnvObjectInteractionResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Environmental interactions are unavailable during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val ownedMap = data.rangers.associateBy { it.rangerId }
+        viewModelScope.launch {
+            repository.executeGridDungeonEnvInteraction(
+                profile = data.profile,
+                ownedRangers = ownedMap,
+                objectId = objectId,
+                methodId = methodId,
+                squadMaxHpByRangerId = squadMaxHpByRangerId,
+            )
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Interaction unavailable"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun submitGridDungeonOptionalPuzzleStep(
+        puzzleId: String,
+        stepIndex: Int,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        onResult: (com.example.model.OptionalPuzzleAttemptResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Puzzles cannot be operated during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.submitGridDungeonOptionalPuzzleStep(
+                profile = data.profile,
+                puzzleId = puzzleId,
+                stepIndex = stepIndex,
+                squadMaxHpByRangerId = squadMaxHpByRangerId,
+            )
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Optional puzzle locked"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun submitGridDungeonCipherCode(
+        consoleId: String,
+        enteredDigits: List<Int>,
+        squadMaxHpByRangerId: Map<String, Int> = emptyMap(),
+        onResult: (com.example.model.CipherSubmitResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Cipher consoles cannot be used during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.submitGridDungeonCipherCode(
+                profile = data.profile,
+                consoleId = consoleId,
+                enteredDigits = enteredDigits,
+                squadMaxHpByRangerId = squadMaxHpByRangerId,
+            )
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Cipher submission failed"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun placeGridDungeonWeaponPedestal(
+        pedestalId: String,
+        onResult: (com.example.model.PedestalPlacementResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Pedestals cannot be used during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.placeGridDungeonWeaponPedestal(
+                profile = data.profile,
+                pedestalId = pedestalId,
+            )
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Weapon pedestal requirement not met"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun claimGridDungeonZeoCrystalAura(
+        onResult: (com.example.model.ZeoSanctumClaimResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Sanctum pedestal cannot be accessed during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimGridDungeonZeoCrystalAura(profile = data.profile)
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Zeo Crystal Sanctum remains sealed"
+                    onResult(null)
+                }
+        }
+    }
+
+    fun claimGridDungeonZeoSanctumChest(
+        onResult: (com.example.model.ZeoSanctumClaimResult?) -> Unit = {},
+        isCombatLocked: Boolean = _isGridDungeonCombatActive.value,
+    ) {
+        if (isCombatLocked) {
+            _statusBanner.value = "Sanctum chest cannot be opened during active combat."
+            onResult(null)
+            return
+        }
+        val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        viewModelScope.launch {
+            repository.claimGridDungeonZeoSanctumChest(profile = data.profile)
+                .onSuccess { res ->
+                    _statusBanner.value = res.feedbackMessage
+                    onResult(res)
+                }
+                .onFailure { err ->
+                    _statusBanner.value = err.localizedMessage ?: "Sanctum chest unavailable"
+                    onResult(null)
                 }
         }
     }

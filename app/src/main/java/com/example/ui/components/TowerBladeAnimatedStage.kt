@@ -91,6 +91,7 @@ fun towerBackdropRes(tower: BattleTowerId): Int = when (tower) {
     BattleTowerId.AQUITAR_RED_SPIRE -> R.drawable.img_tower_bg_standard
     BattleTowerId.AQUITAR_BLACK_ABYSS -> R.drawable.img_tower_bg_advanced
     BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> R.drawable.img_expedition_bg_starlight_dunes
+    BattleTowerId.ASTRO_SPACE_SPIRE -> R.drawable.img_bg_act3_deep_space_transit
 }
 
 /**
@@ -298,6 +299,7 @@ fun TowerBladeAnimatedWindow(
                 BattleTowerId.AQUITAR_RED_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
                 BattleTowerId.AQUITAR_BLACK_ABYSS -> drawWolfPagodaVfx(fxPhase, pulse)
                 BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
+                BattleTowerId.ASTRO_SPACE_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
             }
         }
 
@@ -364,6 +366,8 @@ fun TowerBladeAnimatedWindow(
                                 "100-FL Aquitar Trench climb • CP every 10 • Black Alien Pass."
                             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE ->
                                 "100-FL Hartford Overdrive climb • CP every 10 • Blue Overdrive Battlizer Pass."
+                            BattleTowerId.ASTRO_SPACE_SPIRE ->
+                                "100-FL Deep-Space climb • CP every 10 • In Space Yellow (R150) & Pink (R200)."
                         },
                         fontSize = 8.5.sp,
                         lineHeight = 11.sp,
@@ -488,6 +492,7 @@ fun TowerBladeAnimatedWindow(
                             BattleTowerId.AQUITAR_RED_SPIRE -> "AQUITAR CRIMSON WATERFALL"
                             BattleTowerId.AQUITAR_BLACK_ABYSS -> "AQUITAR OBSIDIAN TRENCH"
                             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "HARTFORD OVERDRIVE GYRO-SPIRE"
+                            BattleTowerId.ASTRO_SPACE_SPIRE -> "ASTRO STARLIGHT SPIRE"
                         },
                         fontFamily = PixelifySansFamily,
                         fontSize = 9.5.sp,

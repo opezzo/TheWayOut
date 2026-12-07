@@ -92,8 +92,14 @@ object CombatVfxEventBridge {
         val isZord = attacker?.isZord == true ||
             (attacker?.isAlly != false && state.inZordPhase && !isEnemyKind) ||
             vfx.kind == VfxKind.ZORD_PHYSICAL || vfx.kind == VfxKind.ZORD_BEAM || vfx.kind == VfxKind.ZORD_FINISHER
-        val codexKey = vfx.enemyCodexKey?.takeIf { it.isNotBlank() } ?: attacker?.codexKey.orEmpty()
-        val enemyFaction: EnemyFaction? = if (attacker?.isAlly == false) {
+        val codexKey = vfx.enemyCodexKey?.takeIf { it.isNotBlank() }
+            ?: attacker?.codexKey?.takeIf { it.isNotBlank() }
+            ?: if (attacker?.isAlly == false || isEnemyKind) {
+                CombatCodexCatalog.normalizeCodexKey(vfx.attackerId, attacker?.name ?: "")
+            } else {
+                ""
+            }
+        val enemyFaction: EnemyFaction? = if (attacker?.isAlly == false || isEnemyKind) {
             CombatCodexCatalog.profiles.firstOrNull { it.enemyKey == codexKey }?.faction
                 ?: CombatVfxRegistry.resolveIdentityContext(
                     CombatVfxEvent(
@@ -103,6 +109,7 @@ object CombatVfxEventBridge {
                         targetIds = vfx.targetIds,
                         primaryColor = vfx.primaryColor,
                         secondaryColor = vfx.secondaryColor,
+                        enemyCodexKey = codexKey.takeIf { it.isNotBlank() },
                     ),
                 ).enemyFaction
         } else {
@@ -232,6 +239,7 @@ object CombatVfxEventBridge {
             equippedAlternateWeaponId = resolvedAltWeaponId,
             preferResolvedWeaponPalette = preferResolvedWeaponPalette,
             suitFormId = attacker?.suitFormId?.takeIf { it.isNotBlank() },
+            enemyCodexKey = codexKey.takeIf { it.isNotBlank() },
         )
     }
 

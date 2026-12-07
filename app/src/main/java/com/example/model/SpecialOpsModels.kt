@@ -1101,7 +1101,7 @@ object SpecialOpsCatalog {
             rewardCoins = difficulty.bonusCoins,
             rewardCrystals = 0, // Special Ops grants Spec Ops Crystals instead of inflating Morphin Crystals
             rewardKeys = if (difficulty.ordinal >= SpecialOpsDifficulty.HEROIC.ordinal) 1 else 0,
-            rewardPassXp = 110 + difficulty.ordinal * 45,
+            rewardPassXp = 45 + difficulty.ordinal * 18,
             rewardAlloys = difficulty.bonusAlloys,
             rewardShardTargetId = op.rewardShardTargetId,
             rewardShardAmount = op.rewardShardAmount + difficulty.ordinal,

@@ -146,6 +146,8 @@ fun ActiveCombatScreen(
     onSelectAlly: (Int) -> Unit = {},
     onSelectEnvObject: (String) -> Unit = {},
     onInteractLivingEnvObject: (String) -> Unit = {},
+    onTriggerBossMechanic: (String?, com.example.model.ZeoSignatureMechanic?, String?) -> Unit = { _, _, _ -> },
+    onCounterBattleBomb: (Boolean) -> Unit = {},
     onRangerAttack: (AttackCategory) -> Unit,
     onRangerMove: (Int) -> Unit = { idx ->
         when (idx) {
@@ -728,6 +730,296 @@ fun ActiveCombatScreen(
                 }
             }
 
+            // 3A-MMB. Diegetic Boss Environmental Mechanisms, Bomb Counterplay & Room Hazard/Reinforcement Telemetry
+            val bossMechState = state.machineBossState
+            val activeBattleBombs = state.activeBombs.filter { it.isActive }
+            val combatHazard = state.roomCombatHazard
+            val showHazardBadge = combatHazard != null &&
+                combatHazard.state != com.example.combat.CombatHazardState.INACTIVE &&
+                combatHazard.state != com.example.combat.CombatHazardState.DISABLED_WEEKLY
+            val reinfState = state.reinforcementState
+            val showReinfBadge = reinfState.mode != com.example.combat.ReinforcementMode.NONE && reinfState.canSpawnMore
+            if (isGridDungeon && (bossMechState != null || activeBattleBombs.isNotEmpty() || showHazardBadge || showReinfBadge)) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("mmb_boss_mechanic_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (bossMechState != null) {
+                        item(key = "boss_state_badge") {
+                            val isVulnerable = !bossMechState.isBossInvulnerable
+                            val badgeColor = if (isVulnerable) DragonEmerald else MorphinGold
+                            Surface(
+                                color = badgeColor.copy(alpha = 0.20f),
+                                border = BorderStroke(1.2.dp, badgeColor.copy(alpha = 0.90f)),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mmb_boss_phase_state_badge"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = if (isVulnerable) {
+                                            "DAMAGE PHASE • ${bossMechState.damagePhaseTurnsRemaining}T"
+                                        } else {
+                                            "SHIELDED • ${bossMechState.activePhase.stageTitle.uppercase()}"
+                                        },
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = badgeColor,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = if (isVulnerable) {
+                                            "Barrier down — strike now!"
+                                        } else if (bossMechState.activePhase.requireStrictOrder) {
+                                            "Sequence ${bossMechState.completedConditionIds.size}/${bossMechState.activePhase.requiredConditions.size}"
+                                        } else {
+                                            bossMechState.nextRequiredCondition?.diegeticPrompt ?: "Engage arena mechanisms"
+                                        },
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                        if (bossMechState.isBossInvulnerable) {
+                            val isSequenceResetNotice = bossMechState.activePhase.requireStrictOrder &&
+                                bossMechState.completedConditionIds.isEmpty() &&
+                                bossMechState.lastFeedbackMessage.contains("reset", ignoreCase = true)
+                            items(
+                                count = bossMechState.activePhase.requiredConditions.size,
+                                key = { idx -> "boss_cond_${bossMechState.activePhase.requiredConditions[idx].id}" },
+                            ) { idx ->
+                                val cond = bossMechState.activePhase.requiredConditions[idx]
+                                val isDone = cond.id in bossMechState.completedConditionIds
+                                val isNextOrdered = bossMechState.activePhase.requireStrictOrder &&
+                                    bossMechState.nextRequiredCondition?.id == cond.id
+                                val accent = cond.zeoMechanic?.accentColor ?: CyberCyan
+                                val canClick = !isDone && state.isPlayerTurn && !state.isAnimating
+                                Surface(
+                                    onClick = {
+                                        if (canClick) {
+                                            onTriggerBossMechanic(
+                                                cond.id,
+                                                cond.zeoMechanic,
+                                                cond.signatureTag.ifBlank { null },
+                                            )
+                                        }
+                                    },
+                                    enabled = canClick,
+                                    color = when {
+                                        isDone -> DragonEmerald.copy(alpha = 0.24f)
+                                        isSequenceResetNotice && idx == 0 -> RangerCrimson.copy(alpha = 0.24f)
+                                        isNextOrdered -> accent.copy(alpha = 0.30f)
+                                        else -> SteelSurface.copy(alpha = 0.92f)
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isNextOrdered) 2.dp else 1.dp,
+                                        color = when {
+                                            isDone -> DragonEmerald
+                                            isSequenceResetNotice && idx == 0 -> RangerCrimson
+                                            isNextOrdered -> MorphinGold
+                                            else -> accent.copy(alpha = 0.85f)
+                                        },
+                                    ),
+                                    shape = RoundedCornerShape(9.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("mmb_boss_mech_${cond.id}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        cond.zeoMechanic?.let { zm ->
+                                            com.example.ui.components.ZeoSymbolIcon(
+                                                digit = zm.digit,
+                                                size = 24.dp,
+                                                withMedallionFrame = true,
+                                            )
+                                        }
+                                        Column(verticalArrangement = Arrangement.Center) {
+                                            Text(
+                                                text = if (bossMechState.activePhase.requireStrictOrder) {
+                                                    "STEP ${idx + 1}/${bossMechState.activePhase.requiredConditions.size} • ${cond.label.uppercase()}"
+                                                } else {
+                                                    cond.label.uppercase()
+                                                },
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (isDone) DragonEmerald else TextPrimary,
+                                                maxLines = 1,
+                                            )
+                                            Text(
+                                                text = when {
+                                                    isDone -> "LOCKED IN"
+                                                    isSequenceResetNotice && idx == 0 -> "SEQUENCE RESET — START #1"
+                                                    isNextOrdered -> "NEXT IN SEQUENCE"
+                                                    else -> "ACTIVATE"
+                                                },
+                                                fontSize = 7.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = when {
+                                                    isDone -> DragonEmerald
+                                                    isSequenceResetNotice && idx == 0 -> RangerCrimson
+                                                    isNextOrdered -> MorphinGold
+                                                    else -> accent
+                                                },
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (activeBattleBombs.isNotEmpty()) {
+                        item(key = "bomb_defuse") {
+                            Surface(
+                                onClick = { if (state.isPlayerTurn && !state.isAnimating) onCounterBattleBomb(false) },
+                                enabled = state.isPlayerTurn && !state.isAnimating,
+                                color = CyberCyan.copy(alpha = 0.20f),
+                                border = BorderStroke(1.2.dp, CyberCyan),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("bomb_defuse_chip"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = "DEFUSE TOY BOMB",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = CyberCyan,
+                                    )
+                                    Text(
+                                        text = "Fuse: ${activeBattleBombs.first().fuseTurnsRemaining}T",
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "bomb_redirect") {
+                            Surface(
+                                onClick = { if (state.isPlayerTurn && !state.isAnimating) onCounterBattleBomb(true) },
+                                enabled = state.isPlayerTurn && !state.isAnimating,
+                                color = MorphinGold.copy(alpha = 0.22f),
+                                border = BorderStroke(1.2.dp, MorphinGold),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("bomb_redirect_chip"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = "REDIRECT BOMB",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = MorphinGold,
+                                    )
+                                    Text(
+                                        text = "Blast Toy Shield",
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showHazardBadge && combatHazard != null) {
+                        item(key = "combat_hazard_badge") {
+                            val hColor = when (combatHazard.state) {
+                                com.example.combat.CombatHazardState.OVERLOADED -> RangerCrimson
+                                com.example.combat.CombatHazardState.ACTIVE -> RangerCrimson
+                                else -> MorphinGold
+                            }
+                            Surface(
+                                color = hColor.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, hColor.copy(alpha = 0.85f)),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mmb_combat_hazard_badge"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = combatHazard.name.uppercase(),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = hColor,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = combatHazard.state.label.uppercase(),
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showReinfBadge) {
+                        item(key = "reinf_badge") {
+                            Surface(
+                                color = RangerCrimson.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, RangerCrimson.copy(alpha = 0.80f)),
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mmb_reinforcement_badge"),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = reinfState.spawnerDisplayName.ifBlank { "REINFORCEMENTS" }.uppercase(),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = RangerCrimson,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        text = "Next Wave: ${reinfState.turnsUntilNextSpawn}T",
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 3B. Grid Dungeon Room Mechanics / Environmental Targets Quick Selector
             if (isGridDungeon && state.dungeonEnvObjects.isNotEmpty()) {
                 androidx.compose.foundation.lazy.LazyRow(
@@ -743,14 +1035,18 @@ fun ActiveCombatScreen(
                         val statusTag = when {
                             obj.isActivated -> "ACTIVE"
                             obj.isDestroyed -> "DESTROYED"
+                            obj.isDisabled -> "DISABLED"
                             !obj.isUnlocked -> "SEALED"
+                            obj.kind == com.example.model.DungeonEnvObjectKind.CEILING_TURRET ->
+                                "CHG ${obj.chargeProgress}/${obj.chargeRequiredTurns} • ${obj.hp}/${obj.maxHp}"
                             else -> "${obj.hp}/${obj.maxHp}"
                         }
                         val chipColor = when {
                             isSelected -> MorphinGold
                             obj.isActivated -> DragonEmerald
-                            obj.isDestroyed -> BorderSteel
+                            obj.isDestroyed || obj.isDisabled -> BorderSteel
                             !obj.isUnlocked -> TextSecondary
+                            obj.kind == com.example.model.DungeonEnvObjectKind.CEILING_TURRET && obj.chargeProgress > 0 -> RangerCrimson
                             else -> CyberCyan
                         }
                         Surface(

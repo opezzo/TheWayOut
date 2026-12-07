@@ -67,11 +67,20 @@ class Phase1MachineMoonBaseTest {
     fun d4_catalogAudit_preserves74Rooms6Floors6BossesAnd13SecretRooms() {
         val audit = GridDungeonProgressionEngine.auditMachineMoonBaseCatalog()
         assertTrue("Catalog audit failed: ${audit.issues}", audit.isIntegrityValid)
-        assertEquals(74, audit.totalRooms)
-        assertEquals(74, audit.uniqueRoomIds)
-        assertEquals(listOf(14, 13, 12, 12, 12, 11), audit.floorRoomCounts)
+        // Updated for Prompt 1 redesign: 93 rooms across 6 distinct floor architectures (base 74 + 19 optional branch rooms)
+        assertEquals(93, audit.totalRooms)
+        assertEquals(93, audit.uniqueRoomIds)
+        assertEquals(listOf(18, 17, 15, 15, 15, 13), audit.floorRoomCounts)
         assertEquals(6, audit.bossRooms)
         assertEquals(13, audit.secretCategoryRooms)
+        assertEquals(13, audit.concealedRooms)
+        assertEquals(0, audit.emptyTreasureRooms)
+        assertEquals(19, audit.optionalBranchRoomCount)
+        assertEquals(6, audit.miniBossRoomCount)
+        assertEquals(21, audit.checkpointCount)
+        assertEquals(21, audit.uniqueCheckpointVisualIds)
+        assertEquals(14, audit.crossFloorConnectionCount)
+        assertEquals(6, audit.distinctFloorLayoutCount)
     }
 
     @Test

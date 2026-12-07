@@ -580,6 +580,8 @@ data class VfxIdentityContext(
     val preferResolvedWeaponPalette: Boolean = false,
     val suitFormId: String? = null,
     val vfxKind: VfxKind? = null,
+    val enemyCodexKey: String? = null,
+    val abilityName: String? = null,
 )
 
 /**
@@ -647,6 +649,7 @@ data class CombatVfxEvent(
     val equippedAlternateWeaponId: String? = null,
     val preferResolvedWeaponPalette: Boolean = false,
     val suitFormId: String? = null,
+    val enemyCodexKey: String? = null,
 )
 
 /**

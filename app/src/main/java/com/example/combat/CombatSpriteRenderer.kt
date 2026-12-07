@@ -695,13 +695,14 @@ private fun DrawScope.drawOptionBEnemyUnitSprite(
         center = spriteCenter,
     )
 
-    // Priority 1: Unified HD Sprite-Sheet Animation Framework (Wave 2-3 Machine Moon Base enemies & bosses)
+    // Priority 1: Unified HD Sprite-Sheet Animation Framework (Wave 2-4 Machine Moon Base enemies & bosses)
     val hdEnemyPkg = com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyPackage(
         enemyId = unit.id,
         enemyName = unit.name,
         codexKey = unit.codexKey,
         machineRole = unit.machineRole,
         isGiant = unit.isGiant,
+        cogRole = unit.cogRole,
     )
     if (hdEnemyPkg != null) {
         val resolvedState = hdEnemyAnimState ?: com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyState(

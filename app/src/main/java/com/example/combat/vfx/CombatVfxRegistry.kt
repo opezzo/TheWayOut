@@ -1240,6 +1240,18 @@ object CombatVfxRegistry {
         val resolvedZordId = event.zordOrMegazordId?.takeIf { it.isNotBlank() }
             ?: if (event.isZord || event.isMegazord) event.attackerId.takeIf { it.isNotBlank() } else null
 
+        val resolvedFaction = faction ?: if (
+            event.vfxKind == VfxKind.ENEMY_STRIKE ||
+            event.vfxKind == VfxKind.ENEMY_ABILITY ||
+            event.vfxKind == VfxKind.BOSS_PHASE_SHIFT
+        ) {
+            event.enemyCodexKey?.takeIf { it.isNotBlank() }?.let { key ->
+                CombatCodexCatalog.profiles.firstOrNull { it.enemyKey == key }?.faction
+            }
+        } else {
+            null
+        }
+
         return VfxIdentityContext(
             unitId = event.attackerId,
             season = event.season ?: rangerDef?.season,
@@ -1252,7 +1264,7 @@ object CombatVfxRegistry {
             isZord = event.isZord,
             isMegazord = event.isMegazord,
             zordOrMegazordId = resolvedZordId,
-            enemyFaction = faction,
+            enemyFaction = resolvedFaction,
             enemyTier = event.enemyTier,
             gridPowerStyle = event.gridPowerStyle,
             comboStyle = event.comboStyle,
@@ -1261,6 +1273,8 @@ object CombatVfxRegistry {
             preferResolvedWeaponPalette = event.preferResolvedWeaponPalette && validAltWeaponId != null,
             suitFormId = event.suitFormId?.trim()?.takeIf { it.isNotBlank() },
             vfxKind = event.vfxKind,
+            enemyCodexKey = event.enemyCodexKey?.trim()?.takeIf { it.isNotBlank() },
+            abilityName = event.abilityName?.trim()?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -1583,17 +1597,32 @@ object CombatVfxRegistry {
     private fun resolveFactionFromUnitId(unitId: String): EnemyFaction? {
         val lower = unitId.lowercase()
         val matchedProfile = CombatCodexCatalog.profiles.firstOrNull {
-            lower.contains(it.enemyKey) || it.enemyKey.contains(lower)
+            lower.contains(it.enemyKey) || (lower.isNotBlank() && it.enemyKey.contains(lower))
         }
         if (matchedProfile != null) return matchedProfile.faction
         return when {
-            lower.contains("zedd") || lower.contains("zputty") || lower.contains("serpentera") || lower.contains("scorpina") -> EnemyFaction.ZEDDS_EMPIRE
-            lower.contains("zeltrax") || lower.contains("tyranno") || lower.contains("mesogog") -> EnemyFaction.MESOGOG_LAB
-            lower.contains("krybot") || lower.contains("troobian") || lower.contains("grumm") -> EnemyFaction.TROOBIAN_ARMADA
-            lower.contains("drakkon") || lower.contains("sentry") -> EnemyFaction.DRAKKON_REGIME
-            lower.contains("cog") || lower.contains("mondo") || lower.contains("machina") || lower.contains("klank") || lower.contains("sprocket") || lower.contains("gasket") || lower.contains("archerina") || lower.contains("machine") -> EnemyFaction.MACHINE_EMPIRE
-            lower.contains("anomaly") || lower.contains("rift") -> EnemyFaction.GRID_ANOMALIES
-            lower.contains("putty") || lower.contains("goldar") || lower.contains("tenga") || lower.contains("rita") -> EnemyFaction.RITAS_ARMADA
+            lower.contains("zedd") || lower.contains("zputty") || lower.contains("serpentera") ||
+                lower.contains("scorpina") || lower.contains("pirantis") || lower.contains("saliguana") ||
+                lower.contains("ecliptor") || lower.contains("darkonda") || lower.contains("astronema") ||
+                lower.contains("quantron") -> EnemyFaction.ZEDDS_EMPIRE
+            lower.contains("zeltrax") || lower.contains("tyranno") || lower.contains("mesogog") ||
+                lower.contains("trakeena") || lower.contains("stingwinger") || lower.contains("villamax") -> EnemyFaction.MESOGOG_LAB
+            lower.contains("krybot") || lower.contains("troobian") || lower.contains("grumm") ||
+                lower.contains("gruumm") || lower.contains("morgana") || lower.contains("omni") -> EnemyFaction.TROOBIAN_ARMADA
+            lower.contains("drakkon") || lower.contains("sentry") || lower.contains("psycho") ||
+                lower.contains("finster") || lower.contains("slayer") || lower.contains("colossus") -> EnemyFaction.DRAKKON_REGIME
+            lower.contains("cog") || lower.contains("mondo") || lower.contains("machina") ||
+                lower.contains("klank") || lower.contains("orbus") || lower.contains("sprocket") ||
+                lower.contains("gasket") || lower.contains("archerina") || lower.contains("machine") ||
+                lower.contains("overseer") -> EnemyFaction.MACHINE_EMPIRE
+            lower.contains("koragg") || lower.contains("necrolai") || lower.contains("morticon") ||
+                lower.contains("styxoid") || lower.contains("dai_shi") || lower.contains("daishi") ||
+                lower.contains("camille") || lower.contains("rinshi") || lower.contains("vile") ||
+                lower.contains("rito") || lower.contains("cyclopsis") || lower.contains("vexor") ||
+                lower.contains("malakor") || lower.contains("anomaly") || lower.contains("rift") -> EnemyFaction.GRID_ANOMALIES
+            lower.contains("putty") || lower.contains("goldar") || lower.contains("tenga") ||
+                lower.contains("tengu") || lower.contains("eye_guy") || lower.contains("snizzard") ||
+                lower.contains("rita") -> EnemyFaction.RITAS_ARMADA
             else -> null
         }
     }

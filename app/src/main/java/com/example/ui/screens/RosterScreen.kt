@@ -138,6 +138,7 @@ fun RosterScreen(
     onSaveFormationSlot: (Int, String, List<String>, Map<String, Int>, String, String, Boolean) -> Unit = { _, _, squad, form, _, _, _ ->
         onSaveFormation(squad, form)
     },
+    onSaveFormationSlotWithMultiZord: ((Int, String, List<String>, Map<String, Int>, String, String, Boolean, List<String>) -> Unit)? = null,
     onSwitchFormationSlot: (Int) -> Unit = {},
     onUnlockOrStarUpRanger: (String) -> Unit,
     onSetActiveZord: (String) -> Unit,
@@ -251,6 +252,7 @@ fun RosterScreen(
                     ownedZords = data.zords,
                     onSaveFormation = onSaveFormation,
                     onSaveFormationSlot = onSaveFormationSlot,
+                    onSaveFormationSlotWithMultiZord = onSaveFormationSlotWithMultiZord,
                     onSwitchFormationSlot = onSwitchFormationSlot,
                     onInspectRanger = onSelectRanger,
                 )

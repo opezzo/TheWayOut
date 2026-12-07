@@ -144,6 +144,30 @@ object PixelVfxAssetLibrary {
     const val AL_TRACE_BEAM = "vfx_al_trace_beam_16f"
     const val AL_TWIRL_VORTEX = "vfx_al_twirl_vortex_16f"
 
+    // Villain Exclusive Rework — 22 bespoke 16-frame 96x96 (8x2 = 768x192) RGBA8888 sheets
+    const val VILLAIN_PUTTY_CLAY = "vfx_villain_putty_clay_16f"
+    const val VILLAIN_TENGA_FEATHER = "vfx_villain_tenga_feather_16f"
+    const val VILLAIN_EYE_OPTIC = "vfx_villain_eye_optic_16f"
+    const val VILLAIN_SERPENT_VENOM = "vfx_villain_serpent_venom_16f"
+    const val VILLAIN_GOLDAR_SABER = "vfx_villain_goldar_saber_16f"
+    const val VILLAIN_ZEDD_ZSTAFF = "vfx_villain_zedd_zstaff_16f"
+    const val VILLAIN_SERPENTERA_MAW = "vfx_villain_serpentera_maw_16f"
+    const val VILLAIN_SONIC_FLUTE = "vfx_villain_sonic_flute_16f"
+    const val VILLAIN_SALIGUANA_FLAME = "vfx_villain_saliguana_flame_16f"
+    const val VILLAIN_SCORPINA_BOOMERANG = "vfx_villain_scorpina_boomerang_16f"
+    const val VILLAIN_TROOBIAN_LASER = "vfx_villain_troobian_laser_16f"
+    const val VILLAIN_MORGANA_RIBBON = "vfx_villain_morgana_ribbon_16f"
+    const val VILLAIN_GRUUMM_SCEPTER = "vfx_villain_gruumm_scepter_16f"
+    const val VILLAIN_SHATTERED_GRID = "vfx_villain_shattered_grid_16f"
+    const val VILLAIN_DARK_BOW = "vfx_villain_dark_bow_16f"
+    const val VILLAIN_PSYCHO_FRENZY = "vfx_villain_psycho_frenzy_16f"
+    const val VILLAIN_ALCHEMICAL_VOID = "vfx_villain_alchemical_void_16f"
+    const val VILLAIN_MYSTIC_UNDERWORLD = "vfx_villain_mystic_underworld_16f"
+    const val VILLAIN_MACHINE_COGWORK = "vfx_villain_machine_cogwork_16f"
+    const val VILLAIN_ROYAL_MACHINE = "vfx_villain_royal_machine_16f"
+    const val VILLAIN_RIFT_SINGULARITY = "vfx_villain_rift_singularity_16f"
+    const val VILLAIN_PHANTOM_SHOGUN = "vfx_villain_phantom_shogun_16f"
+
     val entries: List<PixelVfxAssetEntry> = listOf(
         // Group B — 32 approved 8-frame strips (64x64)
         PixelVfxAssetEntry(SWORD_SLASH, R.drawable.vfx_sheet_sword_slash_8f, visualArchetype = "Diagonal flaming crescent sword slash"),
@@ -251,6 +275,29 @@ object PixelVfxAssetLibrary {
         PixelVfxAssetEntry(AL_STAR_GLINT, R.drawable.vfx_al_star_glint_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Twinkling star burst and specular glint"),
         PixelVfxAssetEntry(AL_TRACE_BEAM, R.drawable.vfx_al_trace_beam_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "High-velocity laser trace beam streak"),
         PixelVfxAssetEntry(AL_TWIRL_VORTEX, R.drawable.vfx_al_twirl_vortex_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Spiraling cyclone twirl and vortex"),
+        // Villain Exclusive 16-frame 96x96 RGBA8888 sheets
+        PixelVfxAssetEntry(VILLAIN_PUTTY_CLAY, R.drawable.vfx_villain_putty_clay_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Stone-clay boulder fist shatter and lunar dust impact"),
+        PixelVfxAssetEntry(VILLAIN_TENGA_FEATHER, R.drawable.vfx_villain_tenga_feather_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Dark obsidian feather flurry and diving talon cleave"),
+        PixelVfxAssetEntry(VILLAIN_EYE_OPTIC, R.drawable.vfx_villain_eye_optic_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Floating multi-eye optic laser blast and iris ring"),
+        PixelVfxAssetEntry(VILLAIN_SERPENT_VENOM, R.drawable.vfx_villain_serpent_venom_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Venomous cobra arrow splash and toxic bio-lash"),
+        PixelVfxAssetEntry(VILLAIN_GOLDAR_SABER, R.drawable.vfx_villain_goldar_saber_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Goldar crescent greatsword cleave and winged shockwave"),
+        PixelVfxAssetEntry(VILLAIN_ZEDD_ZSTAFF, R.drawable.vfx_villain_zedd_zstaff_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Lord Zedd jagged crimson Z-lightning bolt and dark sigil"),
+        PixelVfxAssetEntry(VILLAIN_SERPENTERA_MAW, R.drawable.vfx_villain_serpentera_maw_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Colossal Serpentera dragon plasma breath annihilation maw"),
+        PixelVfxAssetEntry(VILLAIN_SONIC_FLUTE, R.drawable.vfx_villain_sonic_flute_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Pirantishead cascading cyan-cobalt sonic disruption waves"),
+        PixelVfxAssetEntry(VILLAIN_SALIGUANA_FLAME, R.drawable.vfx_villain_saliguana_flame_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Saliguana roaring molten flame breath and cinder surge"),
+        PixelVfxAssetEntry(VILLAIN_SCORPINA_BOOMERANG, R.drawable.vfx_villain_scorpina_boomerang_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Scorpina spinning crescent boomerang blade and stinger slash"),
+        PixelVfxAssetEntry(VILLAIN_TROOBIAN_LASER, R.drawable.vfx_villain_troobian_laser_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Troobian dual plasma carbine bolts and tactical hex lock"),
+        PixelVfxAssetEntry(VILLAIN_MORGANA_RIBBON, R.drawable.vfx_villain_morgana_ribbon_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Morgana spiraling magenta-violet ribbon whip and hex seal"),
+        PixelVfxAssetEntry(VILLAIN_GRUUMM_SCEPTER, R.drawable.vfx_villain_gruumm_scepter_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Emperor Gruumm cobalt-crimson imperial scepter orbital lance"),
+        PixelVfxAssetEntry(VILLAIN_SHATTERED_GRID, R.drawable.vfx_villain_shattered_grid_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Lord Drakkon fractured Morphin crystal shards and Saba-Dragon cleave"),
+        PixelVfxAssetEntry(VILLAIN_DARK_BOW, R.drawable.vfx_villain_dark_bow_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Ranger Slayer & Archerina shadow-violet energy arrow snipe"),
+        PixelVfxAssetEntry(VILLAIN_PSYCHO_FRENZY, R.drawable.vfx_villain_psycho_frenzy_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Psycho Ranger chaotic crimson-black berserker multi-slash"),
+        PixelVfxAssetEntry(VILLAIN_ALCHEMICAL_VOID, R.drawable.vfx_villain_alchemical_void_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Finster-5 bubbling violet alchemy corruption vortex"),
+        PixelVfxAssetEntry(VILLAIN_MYSTIC_UNDERWORLD, R.drawable.vfx_villain_mystic_underworld_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Underworld spectral wolf rune slash and necromantic embers"),
+        PixelVfxAssetEntry(VILLAIN_MACHINE_COGWORK, R.drawable.vfx_villain_machine_cogwork_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Machine Empire spinning saw-cog strike and capacitor lightning"),
+        PixelVfxAssetEntry(VILLAIN_ROYAL_MACHINE, R.drawable.vfx_villain_royal_machine_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "King Mondo Sword of Damocles thunder and Queen Machina royal crest"),
+        PixelVfxAssetEntry(VILLAIN_RIFT_SINGULARITY, R.drawable.vfx_villain_rift_singularity_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Rift black-hole gravity tear and dimensional eclipse pulse"),
+        PixelVfxAssetEntry(VILLAIN_PHANTOM_SHOGUN, R.drawable.vfx_villain_phantom_shogun_16f, frameWidth = 96, frameHeight = 96, columns = 8, rows = 2, visualArchetype = "Dai Shi phantom beast roar shockwave and shogun claw slash"),
     )
 
     val byKey: Map<String, PixelVfxAssetEntry> = entries.associateBy { it.assetKey }
@@ -333,12 +380,37 @@ object PixelVfxAssetLibrary {
         AL_TRACE_BEAM,
         AL_TWIRL_VORTEX,
     )
+    val VILLAIN_VFX_ASSET_KEYS: List<String> = listOf(
+        VILLAIN_PUTTY_CLAY,
+        VILLAIN_TENGA_FEATHER,
+        VILLAIN_EYE_OPTIC,
+        VILLAIN_SERPENT_VENOM,
+        VILLAIN_GOLDAR_SABER,
+        VILLAIN_ZEDD_ZSTAFF,
+        VILLAIN_SERPENTERA_MAW,
+        VILLAIN_SONIC_FLUTE,
+        VILLAIN_SALIGUANA_FLAME,
+        VILLAIN_SCORPINA_BOOMERANG,
+        VILLAIN_TROOBIAN_LASER,
+        VILLAIN_MORGANA_RIBBON,
+        VILLAIN_GRUUMM_SCEPTER,
+        VILLAIN_SHATTERED_GRID,
+        VILLAIN_DARK_BOW,
+        VILLAIN_PSYCHO_FRENZY,
+        VILLAIN_ALCHEMICAL_VOID,
+        VILLAIN_MYSTIC_UNDERWORLD,
+        VILLAIN_MACHINE_COGWORK,
+        VILLAIN_ROYAL_MACHINE,
+        VILLAIN_RIFT_SINGULARITY,
+        VILLAIN_PHANTOM_SHOGUN,
+    )
     val GROUP_B_ASSET_KEYS: List<String> = ALL_ASSET_KEYS -
         GROUP_A_ASSET_KEYS.toSet() -
         SPRITE_FUSION_ASSET_KEYS.toSet() -
         TIME_FORCE_ASSET_KEYS.toSet() -
         GROUP_D_ASSET_KEYS.toSet() -
-        ALPHA_EFFECT_ASSET_KEYS.toSet()
+        ALPHA_EFFECT_ASSET_KEYS.toSet() -
+        VILLAIN_VFX_ASSET_KEYS.toSet()
 
     @Volatile
     private var appContext: Context? = null

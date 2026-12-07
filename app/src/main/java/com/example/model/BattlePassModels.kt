@@ -188,6 +188,19 @@ enum class SeasonPassTrackId(
         gemColor = null,
         associatedTowerId = BattleTowerId.AQUITAR_BLACK_ABYSS,
         xpPerRank = BattlePassCatalog.XP_PER_RANK,
+    ),
+    ASTRO_SPACE_TOWER(
+        id = "astro_space_tower",
+        title = "Astro Starlight Spire Tower Pass",
+        shortLabel = "Astro Spire",
+        subtitle = "200 Ranks + Prestige • Rank 150 Unlocks In Space Yellow • Rank 200 Unlocks In Space Pink",
+        accentColor = Color(0xFFF472B6),
+        claimPrefix = "ASTRO_SPACE_TOWER_",
+        capstoneRangerId = "in_space_pink",
+        systemKind = PassSystemKind.TOWER_BATTLE_PASS,
+        gemColor = null,
+        associatedTowerId = BattleTowerId.ASTRO_SPACE_SPIRE,
+        xpPerRank = BattlePassCatalog.XP_PER_RANK,
     );
 
     val isSeasonPass: Boolean
@@ -1152,9 +1165,14 @@ object BattlePassCatalog {
         featuredSuitId: String,
         rank150UnlockZordId: String? = null,
         rank150UnlockZordName: String? = null,
+        rank150UnlockRangerId: String? = null,
+        rank150UnlockRangerName: String? = null,
+        secondaryShardRangerId: String? = null,
+        secondaryShardRangerName: String? = null,
     ): List<FreePassRankDef> {
         val isStandard = trackId == SeasonPassTrackId.STANDARD_TOWER
         val isGalaxy = trackId == SeasonPassTrackId.GALAXY_TOWER
+        val isAstroSpace = trackId == SeasonPassTrackId.ASTRO_SPACE_TOWER
         val accentGem = featuredGemColor
         return (1..MAX_BASE_RANK).map { rank ->
             val xp = rank * XP_PER_RANK
@@ -1168,6 +1186,16 @@ object BattlePassCatalog {
                     morphinCrystals = 300,
                     gridCreds = 200,
                     unlockRangerId = featuredRangerId,
+                )
+                rank == 150 && rank150UnlockRangerId != null -> FreePassRankDef(
+                    rank = rank,
+                    requiredXp = xp,
+                    title = "RANK 150 UNLOCK: ${rank150UnlockRangerName ?: "Featured Ranger"} (Base Lv.1, 1★)",
+                    subtitle = "Unlocks playable ${rank150UnlockRangerName ?: "Featured Ranger"} at base Lv.1, 1★ + 200 Creds",
+                    category = PassRewardCategory.RANGER_SHARDS,
+                    morphinCrystals = 200,
+                    gridCreds = 200,
+                    unlockRangerId = rank150UnlockRangerId,
                 )
                 rank == 150 && rank150UnlockZordId != null -> FreePassRankDef(
                     rank = rank,
@@ -1193,11 +1221,19 @@ object BattlePassCatalog {
                 rank == 100 -> FreePassRankDef(
                     rank = rank,
                     requiredXp = xp,
-                    title = "Rank 100: 15x $featuredName Shards + 5 Material Z",
-                    subtitle = "Promotes $featuredName once unlocked at Rank 200",
+                    title = if (secondaryShardRangerId != null) {
+                        "Rank 100: 20x ${secondaryShardRangerName ?: featuredName} Shards + 5 Material Z"
+                    } else {
+                        "Rank 100: 15x $featuredName Shards + 5 Material Z"
+                    },
+                    subtitle = if (secondaryShardRangerId != null) {
+                        "Starlight Reserve for ${secondaryShardRangerName ?: featuredName}"
+                    } else {
+                        "Promotes $featuredName once unlocked at Rank 200"
+                    },
                     category = PassRewardCategory.RANGER_SHARDS,
-                    shardTargetId = featuredRangerId,
-                    shardAmount = 15,
+                    shardTargetId = secondaryShardRangerId ?: featuredRangerId,
+                    shardAmount = if (secondaryShardRangerId != null) 20 else 15,
                     materialZ = 5,
                     zordAlloys = 6,
                 )
@@ -1214,6 +1250,7 @@ object BattlePassCatalog {
                 )
                 rank % 10 == 0 -> {
                     val zordId = when {
+                        isAstroSpace -> "zord_astro_megazord"
                         isGalaxy -> "zord_stratoforce_megazord"
                         isStandard -> "zord_dino_megazord"
                         else -> "zord_solaris_titan"
@@ -1324,6 +1361,18 @@ object BattlePassCatalog {
         featuredSuitId = "suit_dino_black_super",
     )
 
+    val astroSpaceTowerRanks: List<FreePassRankDef> = buildTowerPassRanks(
+        trackId = SeasonPassTrackId.ASTRO_SPACE_TOWER,
+        featuredRangerId = "in_space_pink",
+        featuredName = "In Space Pink Ranger (Cassie)",
+        featuredGemColor = GemColor.YELLOW,
+        featuredSuitId = "suit_in_space_pink_starlight",
+        rank150UnlockRangerId = "in_space_yellow",
+        rank150UnlockRangerName = "In Space Yellow Ranger (Ashley)",
+        secondaryShardRangerId = "in_space_yellow",
+        secondaryShardRangerName = "In Space Yellow Ranger (Ashley)",
+    )
+
     val seasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isSeasonPass }
 
     val colorSeasonPassTracks: List<SeasonPassTrackId> = SeasonPassTrackId.entries.filter { it.isColorSeasonPass }
@@ -1346,6 +1395,7 @@ object BattlePassCatalog {
         SeasonPassTrackId.GALAXY_TOWER -> galaxyTowerRanks
         SeasonPassTrackId.AQUITAR_RED_TOWER -> aquitarRedTowerRanks
         SeasonPassTrackId.AQUITAR_BLACK_TOWER -> aquitarBlackTowerRanks
+        SeasonPassTrackId.ASTRO_SPACE_TOWER -> astroSpaceTowerRanks
     }
 
     /**
@@ -1358,7 +1408,7 @@ object BattlePassCatalog {
             title = "Squad Formation",
             description = "Assign at least 2 Rangers to your active Morphin Squad.",
             cadence = PassActCadence.DAILY,
-            rewardXp = 100,
+            rewardXp = 40,
             targetCount = 2,
         ),
         PassActDef(
@@ -1366,7 +1416,7 @@ object BattlePassCatalog {
             title = "Grid Patrol",
             description = "Complete 1 Story or Battle Tower mission.",
             cadence = PassActCadence.DAILY,
-            rewardXp = 100,
+            rewardXp = 40,
             targetCount = 1,
         ),
         PassActDef(
@@ -1374,7 +1424,7 @@ object BattlePassCatalog {
             title = "United Team Assault",
             description = "Unleash 3 United / Combo Attacks in live combat.",
             cadence = PassActCadence.DAILY,
-            rewardXp = 140,
+            rewardXp = 55,
             targetCount = 3,
         ),
         PassActDef(
@@ -1382,7 +1432,7 @@ object BattlePassCatalog {
             title = "Morphin Special Mastery",
             description = "Execute 8 Signature Special Attacks (40+ EP finishers).",
             cadence = PassActCadence.DAILY,
-            rewardXp = 150,
+            rewardXp = 60,
             targetCount = 8,
         ),
         PassActDef(
@@ -1390,7 +1440,7 @@ object BattlePassCatalog {
             title = "Grid Status Tactician",
             description = "Apply 10 Buffs or Status Effects (Burn, Stun, Armor Break, Support).",
             cadence = PassActCadence.DAILY,
-            rewardXp = 150,
+            rewardXp = 60,
             targetCount = 10,
         ),
         PassActDef(
@@ -1398,7 +1448,7 @@ object BattlePassCatalog {
             title = "Zord Bay Ready",
             description = "Have at least 1 unlocked Megazord ready in your Zord Hangar.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 150,
+            rewardXp = 65,
             targetCount = 1,
         ),
         PassActDef(
@@ -1406,7 +1456,7 @@ object BattlePassCatalog {
             title = "Ranger Training",
             description = "Train any Ranger to Lv.2+ or advance a Ranger's Star or Prestige Rank.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 150,
+            rewardXp = 65,
             targetCount = 1,
         ),
         PassActDef(
@@ -1414,7 +1464,7 @@ object BattlePassCatalog {
             title = "Recruit the Grid",
             description = "Unlock 6 or more playable Rangers in your Command Roster.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 220,
+            rewardXp = 95,
             targetCount = 6,
         ),
         PassActDef(
@@ -1422,7 +1472,7 @@ object BattlePassCatalog {
             title = "Season & Color Polarity",
             description = "Win 3 battles using an active Same-Team or Color Polarity passive.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 240,
+            rewardXp = 105,
             targetCount = 3,
         ),
         PassActDef(
@@ -1430,7 +1480,7 @@ object BattlePassCatalog {
             title = "Colossus Pilot",
             description = "Complete 3 Zord or Boss Challenge battles.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 260,
+            rewardXp = 115,
             targetCount = 3,
         ),
         PassActDef(
@@ -1438,7 +1488,7 @@ object BattlePassCatalog {
             title = "Event Vanguard",
             description = "Clear 2 Campaign, Character Event, or Crystal Trial missions.",
             cadence = PassActCadence.WEEKLY,
-            rewardXp = 200,
+            rewardXp = 85,
             targetCount = 2,
         ),
         PassActDef(
@@ -1446,7 +1496,7 @@ object BattlePassCatalog {
             title = "Tower & Command Vanguard",
             description = "Clear 3 Battle Tower floors or 3 Story Missions.",
             cadence = PassActCadence.ELITE_WEEKLY,
-            rewardXp = 320,
+            rewardXp = 145,
             targetCount = 3,
         ),
         PassActDef(
@@ -1454,7 +1504,7 @@ object BattlePassCatalog {
             title = "Battle Tower Ascendant",
             description = "Climb to Floor 10+ in any Battle Tower.",
             cadence = PassActCadence.ELITE_WEEKLY,
-            rewardXp = 380,
+            rewardXp = 175,
             targetCount = 10,
         ),
     )
@@ -1747,6 +1797,13 @@ object BattlePassCatalog {
                 100 to "Phoenix Shards",
                 150 to "Stratoforce Megazord",
                 200 to "Phoenix Ranger",
+            )
+            SeasonPassTrackId.ASTRO_SPACE_TOWER -> listOf(
+                25 to "Starlight Cache",
+                50 to "Solar Forge",
+                100 to "Yellow Shards",
+                150 to "In Space Yellow",
+                200 to "In Space Pink",
             )
             else -> ColorSeasonPassCatalog.themeSpec(trackId)?.spotlightLabels ?: emptyList()
         }

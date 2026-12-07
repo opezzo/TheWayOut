@@ -2748,18 +2748,18 @@ object OverhaulPipelineCatalog {
         "king_mondo" to ApprovedEnemyArtworkSpec(
             enemyKey = "king_mondo",
             displayName = "King Mondo",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (King Mondo, Gunmetal/Gold Machine Emperor with Tall Spiked Crown, Green Visor, Crimson Cape & Sword of Damocles)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (King Mondo Redesigned: Gold Battlement Crown, Teal Cylindrical Head, Silver Mechanical Face, Gear Halo, Bronze/Crimson Arched Shoulder Cowls, Atomic Waist Plaque & Clockwork Gear Scepter)",
             spriteDrawableRes = R.drawable.img_enemy_mmb_king_mondo_option_b,
-            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_king_mondo_candidate.png",
-            sourceMd5 = "28fb4acfa03e6727724f3f36556580ca",
+            sourceArtifactFile = "drawable-nodpi/img_enemy_mmb_king_mondo_option_b.png",
+            sourceMd5 = "aa7e8b10a199a93ce845733ad1179665",
         ),
         "giant_king_mondo" to ApprovedEnemyArtworkSpec(
             enemyKey = "giant_king_mondo",
             displayName = "Giant King Mondo",
-            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Giant King Mondo, Colossal Preserved King Mondo Identity with Giant-Scale Animation Sheet)",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Giant King Mondo Redesigned: Colossal Emperor Bacchus Wrath / King Mondo Identity with Giant-Scale Animation Sheet)",
             spriteDrawableRes = R.drawable.img_enemy_mmb_king_mondo_option_b,
-            sourceArtifactFile = "gallery/mmb_solaris_batch/mmb_king_mondo_candidate.png",
-            sourceMd5 = "28fb4acfa03e6727724f3f36556580ca",
+            sourceArtifactFile = "drawable-nodpi/img_enemy_mmb_king_mondo_option_b.png",
+            sourceMd5 = "aa7e8b10a199a93ce845733ad1179665",
         ),
         // === RITA'S LUNAR ARMADA (MMPR / ZYURANGER CANON) ===
         "putty_patroller" to ApprovedEnemyArtworkSpec(
@@ -2860,6 +2860,153 @@ object OverhaulPipelineCatalog {
             sourceArtifactFile = "gallery/extra_villains_batch_1/extra_styxoid_candidate.png",
             sourceMd5 = "ad39b6e39e06b6c6e4cfb21f44831041",
         ),
+        // === LORD ZEDD'S EMPIRE (MMPR SEASON 2-3 CANON — BATCH 1 APPROVED) ===
+        "lord_zedd" to ApprovedEnemyArtworkSpec(
+            enemyKey = "lord_zedd",
+            displayName = "Lord Zedd",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Lord Zedd, Exposed Flesh & Chrome Armor Plates, Glowing Red Visor, Crimson Energy Ribs & Lightning Z-Staff)",
+            spriteDrawableRes = R.drawable.img_enemy_zedd_lord_zedd_option_b,
+            sourceArtifactFile = "gallery/zedd_empire_batch/zedd_lord_zedd_candidate.png",
+            sourceMd5 = "63e1069ed4c4e68307c981f85647b3b4",
+        ),
+        "zputty_patroller" to ApprovedEnemyArtworkSpec(
+            enemyKey = "zputty_patroller",
+            displayName = "Z-Putty Patroller",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Z-Putty Patroller, Charcoal-Grey Clay Body, Red Crescent Visor & Metallic Z Chest Emblem)",
+            spriteDrawableRes = R.drawable.img_enemy_zedd_zputty_option_b,
+            sourceArtifactFile = "gallery/zedd_empire_batch/zedd_zputty_candidate.png",
+            sourceMd5 = "25300a25938a2c1127057265fb5d1180",
+        ),
+        "scorpina" to ApprovedEnemyArtworkSpec(
+            enemyKey = "scorpina",
+            displayName = "Scorpina",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Scorpina / Lamy, Gold & Teal Insectoid Scorpion Armor, Amber Crescent Visor & Crescent Boomerang Blade)",
+            spriteDrawableRes = R.drawable.img_enemy_zedd_scorpina_option_b,
+            sourceArtifactFile = "gallery/zedd_empire_batch/zedd_scorpina_candidate.png",
+            sourceMd5 = "dbef2fa0849b3b02a869d8fa39b7a04a",
+        ),
+        "pirantishead" to ApprovedEnemyArtworkSpec(
+            enemyKey = "pirantishead",
+            displayName = "Pirantishead",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Pirantishead, Cobalt-Blue Finned Piranha Monster, Dorsal Crest & Sonar Piranha Flute)",
+            spriteDrawableRes = R.drawable.img_enemy_zedd_pirantishead_option_b,
+            sourceArtifactFile = "gallery/zedd_empire_batch/zedd_pirantishead_candidate.png",
+            sourceMd5 = "494f795792a2304f6b83f7424f4def36",
+        ),
+        "saliguana" to ApprovedEnemyArtworkSpec(
+            enemyKey = "saliguana",
+            displayName = "Saliguana",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR Saliguana, Crimson & Orange Fiery Frilled-Lizard Iguana Monster with Burning Belly Plates)",
+            spriteDrawableRes = R.drawable.img_enemy_zedd_saliguana_option_b,
+            sourceArtifactFile = "gallery/zedd_empire_batch/zedd_saliguana_candidate.png",
+            sourceMd5 = "7230a6671b5a255962da7c170e5b42db",
+        ),
+        // === UNITED ALLIANCE / IN SPACE & LOST GALAXY CANON (BATCH 2 APPROVED) ===
+        "ecliptor" to ApprovedEnemyArtworkSpec(
+            enemyKey = "ecliptor",
+            displayName = "Commander Ecliptor",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (In Space Commander Ecliptor, Faceted Matte-Black Cyber Armor w/ Neon Emerald Wireframe Grid, Crimson Eyes & Dark Sabre)",
+            spriteDrawableRes = R.drawable.img_enemy_space_ecliptor_option_b,
+            sourceArtifactFile = "gallery/batch2_space_galaxy/space_ecliptor_candidate.png",
+            sourceMd5 = "54ab34f41e6946b0aaa16e21316e1317",
+        ),
+        "darkonda" to ApprovedEnemyArtworkSpec(
+            enemyKey = "darkonda",
+            displayName = "Darkonda",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (In Space Darkonda, Spiky Gunmetal Skull-Cap, Orange-Red Fanged Face, Fiery-Orange Mantle, Bone Collar Spikes & Treachery Blade)",
+            spriteDrawableRes = R.drawable.img_enemy_space_darkonda_option_b,
+            sourceArtifactFile = "gallery/batch2_space_galaxy/space_darkonda_candidate.png",
+            sourceMd5 = "02aef69fd988e018e74e56f8e6be0080",
+        ),
+        "astronema" to ApprovedEnemyArtworkSpec(
+            enemyKey = "astronema",
+            displayName = "Astronema",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (In Space Astronema Princess of Evil, Neon Violet-Purple Hair, Studded Silver Tiara, Spiked Pauldrons & Winged Crescent Wrath Staff)",
+            spriteDrawableRes = R.drawable.img_enemy_space_astronema_option_b,
+            sourceArtifactFile = "gallery/batch2_space_galaxy/space_astronema_candidate.png",
+            sourceMd5 = "64b08c2803fc5ee41dffcd37da24e425",
+        ),
+        "quantron" to ApprovedEnemyArtworkSpec(
+            enemyKey = "quantron",
+            displayName = "Quantron",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (In Space Quantron Android Trooper, Smooth Silver Alien Helm w/ Oval Eye-Visors, Flared Gold V-Collar & Curved Blade Halberd)",
+            spriteDrawableRes = R.drawable.img_enemy_space_quantron_option_b,
+            sourceArtifactFile = "gallery/batch2_space_galaxy/space_quantron_candidate.png",
+            sourceMd5 = "16bd81190c6b8ddd9feb6348ceede3d3",
+        ),
+        "trakeena" to ApprovedEnemyArtworkSpec(
+            enemyKey = "trakeena",
+            displayName = "Trakeena",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Empress Trakeena, Emerald Mantis Headdress w/ Giant Faceted Purple Compound Eyes, Chitinous Wing Armor & Pincer Blade)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_trakeena_option_b,
+            sourceArtifactFile = "gallery/batch2_space_galaxy/galaxy_trakeena_candidate.png",
+            sourceMd5 = "0d6296787c5f4f285bd85179a3c42147",
+        ),
+        // === TROOBIAN ARMADA (POWER RANGERS S.P.D. CANON — BATCH 3 APPROVED) ===
+        "krybot_trooper" to ApprovedEnemyArtworkSpec(
+            enemyKey = "krybot_trooper",
+            displayName = "Krybot Trooper",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (S.P.D. Krybot Trooper, Sleek Charcoal & White-Silver Android, Domed Silver Head w/ Red-Cyan Optic Eye & Laser Carbine)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_krybot_option_b,
+            sourceArtifactFile = "gallery/batch3_troobian/troobian_krybot_candidate.png",
+            sourceMd5 = "80f9f60b89c04b697547f60d1e5ff178",
+        ),
+        "blue_head_krybot" to ApprovedEnemyArtworkSpec(
+            enemyKey = "blue_head_krybot",
+            displayName = "Blue-Head Krybot",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (S.P.D. Blue-Head Krybot Officer, Cobalt-Blue Finned Helm, Cyan Slit Eyes, Cobalt Armor & Twin-Pronged X-Blade)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_blue_krybot_option_b,
+            sourceArtifactFile = "gallery/batch3_troobian/troobian_blue_krybot_candidate.png",
+            sourceMd5 = "93a8d5b09741d448832d42d7bd1005cb",
+        ),
+        "orange_head_krybot" to ApprovedEnemyArtworkSpec(
+            enemyKey = "orange_head_krybot",
+            displayName = "Orange-Head Krybot",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (S.P.D. Orange-Head Krybot Siege Commander, Horned Fiery-Orange Armor & Twin-Barrel Bayoneted Siege Cannon)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_orange_krybot_option_b,
+            sourceArtifactFile = "gallery/batch3_troobian/troobian_orange_krybot_candidate.png",
+            sourceMd5 = "633760b4ae8b2d32bea4e967bb4a72fc",
+        ),
+        "morgana" to ApprovedEnemyArtworkSpec(
+            enemyKey = "morgana",
+            displayName = "Morgana",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (S.P.D. Morgana Battle Armor, Purple-Black-White Suit, Silver Cuirass, Crescent Hair-Fins & Troobian Glyph Magic)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_morgana_option_b,
+            sourceArtifactFile = "gallery/batch3_troobian/troobian_morgana_candidate.png",
+            sourceMd5 = "8f5970779572cc413cf3f3e740f68c22",
+        ),
+        "emperor_gruumm" to ApprovedEnemyArtworkSpec(
+            enemyKey = "emperor_gruumm",
+            displayName = "Emperor Gruumm",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (S.P.D. Emperor Gruumm, Skull Helm w/ Asymmetric Sheared Right Horn, Bone-Ribbed Bronze Armor, Cape & Skull-Axe Scepter)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_gruumm_option_b,
+            sourceArtifactFile = "gallery/batch3_troobian/troobian_gruumm_candidate.png",
+            sourceMd5 = "2a67f7bc55e24486cfacf81b928ea499",
+        ),
+        "dark_fortress_dreadnought" to ApprovedEnemyArtworkSpec(
+            enemyKey = "dark_fortress_dreadnought",
+            displayName = "Dark Fortress Dreadnought",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (In Space Dark Fortress Flagship w/ Twin EMP Disruption Spires & Crimson Reactors)",
+            spriteDrawableRes = R.drawable.img_enemy_dark_fortress_dreadnought,
+            sourceArtifactFile = "act3/img_enemy_dark_fortress_dreadnought.png",
+            sourceMd5 = "act3_dark_fortress_dreadnought_v1",
+        ),
+        "mutated_dreadnought_titan" to ApprovedEnemyArtworkSpec(
+            enemyKey = "mutated_dreadnought_titan",
+            displayName = "Grid-Mutated Dreadnought Colossus",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (Grid-Portal Mutated Dreadnought Wreckage Colossus w/ Magma-Violet Rift Core)",
+            spriteDrawableRes = R.drawable.img_enemy_mutated_dreadnought_titan,
+            sourceArtifactFile = "act3/img_enemy_mutated_dreadnought_titan.png",
+            sourceMd5 = "act3_mutated_dreadnought_titan_v1",
+        ),
+        "civilian_rescue_shuttle" to ApprovedEnemyArtworkSpec(
+            enemyKey = "civilian_rescue_shuttle",
+            displayName = "Terra Venture Civilian Rescue Shuttle",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (Terra Venture Rescue Transport Shuttle)",
+            spriteDrawableRes = R.drawable.img_zord_civilian_rescue_shuttle,
+            sourceArtifactFile = "act3/img_zord_civilian_rescue_shuttle.png",
+            sourceMd5 = "act3_civilian_rescue_shuttle_v1",
+        ),
     )
 
     fun resolveForEnemy(enemyKey: String, enemyName: String): ApprovedEnemyArtworkSpec? {
@@ -2867,6 +3014,13 @@ object OverhaulPipelineCatalog {
         val name = enemyName.lowercase()
         val isZPutty = id.contains("zputty") || name.contains("z-putty") || name.contains("z putty")
         val canonicalKey = when {
+            id.contains("mutated_dreadnought") || id.contains("dreadnought_colossus") ||
+                name.contains("mutated dreadnought") || name.contains("dreadnought colossus") ||
+                name.contains("grid-mutated") -> "mutated_dreadnought_titan"
+            id.contains("dark_fortress") || id.contains("dreadnought") || id.contains("velocifighter") ||
+                name.contains("dark fortress") || name.contains("dreadnought") ||
+                name.contains("velocifighter") -> "dark_fortress_dreadnought"
+            id.contains("civilian_rescue_shuttle") || name.contains("civilian rescue shuttle") -> "civilian_rescue_shuttle"
             id.contains("giant_king_mondo") || name.contains("giant king mondo") || name.contains("giant mondo") -> "giant_king_mondo"
             id.contains("mondo") || name.contains("mondo") -> "king_mondo"
             id.contains("machina") || name.contains("machina") -> "queen_machina"
@@ -2875,28 +3029,43 @@ object OverhaulPipelineCatalog {
             id.contains("sprocket") || name.contains("sprocket") -> "prince_sprocket"
             id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus") -> "klank_orbus"
             id.contains("bomb_cog") || id.contains("saboteur") || name.contains("bomb cog") || name.contains("saboteur") -> "bomb_cog"
-            id.contains("conduit") || id.contains("drone") || name.contains("conduit") || name.contains("drone") -> "conduit_drone"
+            id.contains("tyrannodrone") || name.contains("tyrannodrone") -> "tyrannodrone"
+            id.contains("conduit") || id.contains("drone") && !id.contains("moto") || name.contains("conduit") || name.contains("support drone") -> "conduit_drone"
             id.contains("artillery") || id.contains("bombardier") || id.contains("marksman") ||
                 name.contains("artillery") || name.contains("bombardier") || name.contains("marksman") -> "machine_artillery"
-            id.contains("heavy_cog") || id.contains("sentinel") || name.contains("heavy cog") -> "heavy_cog_sentinel"
+            id.contains("heavy_cog") || id.contains("sentinel") && (id.contains("cog") || name.contains("cog")) || name.contains("heavy cog") -> "heavy_cog_sentinel"
             id.contains("shock_overseer") || id.contains("overseer") || name.contains("shock overseer") -> "shock_overseer"
             id == "machine_cog" ||
                 id.contains("_cog") ||
                 id.contains("cog_") ||
                 name.contains("cog ") ||
                 name.endsWith(" cog") -> "machine_cog"
+            id.contains("zedd") || name.contains("lord zedd") || name.contains("zedd") -> "lord_zedd"
+            isZPutty -> "zputty_patroller"
+            id.contains("scorpina") || name.contains("scorpina") -> "scorpina"
+            id.contains("pirantis") || name.contains("pirantis") -> "pirantishead"
+            id.contains("saliguana") || name.contains("saliguana") -> "saliguana"
             id.contains("goldar") || name.contains("goldar") -> "goldar"
             id.contains("snizzard") || name.contains("snizzard") -> "snizzard"
             id.contains("eye_guy") || name.contains("eye guy") -> "eye_guy"
             id.contains("tenga") || id.contains("tengu") || name.contains("tenga") || name.contains("tengu") -> "tenga_warrior"
             !isZPutty && (id.contains("putty") || name.contains("putty")) -> "putty_patroller"
-            id.contains("tyrannodrone") || name.contains("tyrannodrone") -> "tyrannodrone"
             id.contains("zeltrax") || name.contains("zeltrax") -> "zeltrax"
             id.contains("mesogog") || name.contains("mesogog") -> "mesogog"
             id.contains("koragg") || name.contains("koragg") -> "koragg"
             id.contains("necrolai") || name.contains("necrolai") -> "necrolai"
             id.contains("morticon") || name.contains("morticon") -> "morticon"
             id.contains("styxoid") || id.contains("hidiac") || name.contains("styxoid") || name.contains("hidiac") -> "styxoid"
+            id.contains("ecliptor") || name.contains("ecliptor") -> "ecliptor"
+            id.contains("darkonda") || name.contains("darkonda") -> "darkonda"
+            id.contains("astronema") || name.contains("astronema") -> "astronema"
+            id.contains("quantron") || name.contains("quantron") -> "quantron"
+            id.contains("trakeena") || name.contains("trakeena") -> "trakeena"
+            id.contains("blue_krybot") || id.contains("blue_head") || name.contains("blue-head") || name.contains("blue head") -> "blue_head_krybot"
+            id.contains("orange_krybot") || id.contains("orange_head") || name.contains("orange-head") || name.contains("orange head") -> "orange_head_krybot"
+            id.contains("krybot") || name.contains("krybot") -> "krybot_trooper"
+            id.contains("morgana") || name.contains("morgana") -> "morgana"
+            id.contains("gruumm") || id.contains("grumm") || name.contains("gruumm") -> "emperor_gruumm"
             else -> null
         } ?: return null
         return approvedEnemiesByKey[canonicalKey]?.takeIf {

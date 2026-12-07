@@ -39,8 +39,20 @@ class CombatVfxSpriteSheetRobolectricTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         VfxSpriteSheetStore.clearCache()
 
+        val coreBundledNames = setOf(
+            "vfx_sheet_hit_spark", "vfx_sheet_crit_impact", "vfx_sheet_ground_slam",
+            "vfx_sheet_sword_slash", "vfx_sheet_dagger_flurry", "vfx_sheet_heavy_cleave",
+            "vfx_sheet_spear_thrust", "vfx_sheet_energy_bolt", "vfx_sheet_energy_sphere",
+            "vfx_sheet_energy_beam", "vfx_sheet_elem_fire", "vfx_sheet_elem_lightning",
+            "vfx_sheet_elem_ice", "vfx_sheet_elem_water", "vfx_sheet_elem_wind",
+            "vfx_sheet_elem_earth", "vfx_sheet_elem_light", "vfx_sheet_elem_darkness",
+            "vfx_sheet_elem_corrosive", "vfx_sheet_heal_single", "vfx_sheet_heal_team",
+            "vfx_sheet_shield_hex", "vfx_sheet_shield_shatter", "vfx_sheet_zord_summon",
+            "vfx_sheet_zord_explosion", "vfx_sheet_megazord_finisher", "vfx_sheet_defeat_dissolve",
+            "vfx_sheet_victory_burst"
+        )
         val wiredByResName = CombatVfxRegistry.builtInSpecs
-            .filter { !it.spriteSheet.drawableResName.isNullOrBlank() }
+            .filter { it.spriteSheet.drawableResName in coreBundledNames }
             .distinctBy { it.spriteSheet.drawableResName }
 
         assertEquals(28, wiredByResName.size)

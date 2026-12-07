@@ -1,5 +1,8 @@
 package com.example
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -105,11 +108,20 @@ class Phase2MachineMoonBaseTest {
     fun p2_1_catalogIntegrity_andBossTriggers_andSecretClueCoverage() {
         val audit = GridDungeonProgressionEngine.auditMachineMoonBaseCatalog()
         assertTrue("Catalog audit failed: ${audit.issues}", audit.isIntegrityValid)
-        assertEquals(74, audit.totalRooms)
-        assertEquals(listOf(14, 13, 12, 12, 12, 11), audit.floorRoomCounts)
+        // Updated for Prompt 1 redesign: 93 rooms across 6 distinct floor architectures (base 74 + 19 optional branch rooms)
+        assertEquals(93, audit.totalRooms)
+        assertEquals(93, audit.uniqueRoomIds)
+        assertEquals(listOf(18, 17, 15, 15, 15, 13), audit.floorRoomCounts)
         assertEquals(6, audit.bossRooms)
         assertEquals(13, audit.secretCategoryRooms)
         assertEquals(13, audit.concealedRooms)
+        assertEquals(0, audit.emptyTreasureRooms)
+        assertEquals(19, audit.optionalBranchRoomCount)
+        assertEquals(6, audit.miniBossRoomCount)
+        assertEquals(21, audit.checkpointCount)
+        assertEquals(21, audit.uniqueCheckpointVisualIds)
+        assertEquals(14, audit.crossFloorConnectionCount)
+        assertEquals(6, audit.distinctFloorLayoutCount)
 
         // All 13 concealed rooms must have a valid clue mapping from an adjacent non-concealed room on same floor
         val allRooms = MachineMoonBaseFloorCatalog.floors.flatMap { it.rooms.values }
@@ -455,11 +467,12 @@ class Phase2MachineMoonBaseTest {
         assertNull(combatVm.completionEvent.value)
         assertFalse(GridDungeonProgressionEngine.isGridDungeonCombatActive(combatVm.battleState.value))
 
-        // Compose UI Verification with isGridDungeonCombatActive = true
+        // Compose UI Verification with isGridDungeonCombatActive = true, then restored on combat exit/return to exploration
         val dungeon = GridDungeonRegistry.dungeonById(GridDungeonId.MACHINE_MOON_BASE)
         var currentFloor = 1
         var currentCoord = "A1"
         var chestOpened = false
+        var combatActiveState by mutableStateOf(true)
         composeRule.setContent {
             RangerSagaTheme {
                 GridDungeonExplorationScreen(
@@ -467,7 +480,7 @@ class Phase2MachineMoonBaseTest {
                     data = data,
                     initialFloorIndex = 1,
                     initialCoordId = "A1",
-                    isGridDungeonCombatActive = true,
+                    isGridDungeonCombatActive = combatActiveState,
                     onUpdateLocation = { f, c ->
                         currentFloor = f
                         currentCoord = c
@@ -488,11 +501,17 @@ class Phase2MachineMoonBaseTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("combat_lock_notice_banner").assertIsDisplayed()
 
-        // Try directional right, sector 2, and scanner ping -> all blocked cleanly
-        composeRule.onNodeWithTag("dir_right").performClick()
-        composeRule.waitForIdle()
+        // Approved Prompt 1 behavior: directional room navigation and environmental exploration interactions are hidden during active combat
+        composeRule.onNodeWithTag("room_directional_controls_row").assertDoesNotExist()
+        composeRule.onNodeWithTag("dir_left").assertDoesNotExist()
+        composeRule.onNodeWithTag("dir_up").assertDoesNotExist()
+        composeRule.onNodeWithTag("dir_down").assertDoesNotExist()
+        composeRule.onNodeWithTag("dir_right").assertDoesNotExist()
+        composeRule.onNodeWithTag("checkpoint_station_card_M1_A1").assertDoesNotExist()
+        composeRule.onNodeWithTag("room_exits_environmental_strip").assertDoesNotExist()
         assertEquals("A1", currentCoord)
 
+        // Existing combat restrictions remain enforced for sector switching, scanner, map travel, and Grid Shop crate
         composeRule.onNodeWithTag("floor_selector_2").performClick()
         composeRule.waitForIdle()
         assertEquals(1, currentFloor)
@@ -514,6 +533,22 @@ class Phase2MachineMoonBaseTest {
         composeRule.onNodeWithTag("crate_combat_locked_notice").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_open_dungeon_chest").assertIsNotEnabled()
         assertFalse(chestOpened)
+
+        // Return to exploration after combat exit/victory flow -> directional nav & environmental interactions reappear
+        composeRule.onNodeWithTag("btn_close_grid_shop_modal").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_toggle_map_room").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            combatActiveState = false
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("combat_lock_notice_banner").assertDoesNotExist()
+        composeRule.onNodeWithTag("room_directional_controls_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("checkpoint_station_card_M1_A1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dir_right").assertIsEnabled().performClick()
+        composeRule.waitForIdle()
+        assertEquals("B1", currentCoord)
     }
 
     @Test

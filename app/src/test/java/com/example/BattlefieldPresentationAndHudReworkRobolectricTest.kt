@@ -196,7 +196,7 @@ class BattlefieldPresentationAndHudReworkRobolectricTest {
     @Test
     fun battlefieldRegistry_accountsForAll14ExistingEnvironmentsAndResolvesModes() {
         val all = BattlefieldEnvironmentRegistry.allEnvironments
-        assertEquals("All 14 existing battlefield backgrounds must be inventoried", 14, all.size)
+        assertEquals("All 18 battlefield backgrounds (14 baseline + 4 Machine Moon Base Floors 2-5) must be inventoried", 18, all.size)
         assertEquals("Every environment must have a unique ID", all.size, all.map { it.id }.distinct().size)
         assertEquals("Every environment must map a unique backdrop drawable", all.size, all.map { it.backdropResId }.distinct().size)
         all.forEach { spec ->

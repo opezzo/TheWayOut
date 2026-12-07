@@ -257,7 +257,7 @@ object RangerAnimationCatalog {
             victoryPoseVariant = Hd2dVictoryPoseVariant.DUAL_STRIKE,
             victoryChoreographyName = "Dragon Flute Summon Flourish",
             energyMotif = RangerEnergyMotif.DRAGON_EMERALD,
-            rhythmScale = 0.90f,
+            rhythmScale = 1.00f,
         ),
         "mmpr_blue" to RangerPersonalityAnimProfile(
             rangerId = "mmpr_blue",

@@ -661,21 +661,31 @@ object TerraVentureCatalog {
     fun passiveScalePercent(level: Int): Int =
         (passiveScaleMultiplier(level) * 100f).toInt()
 
+    const val PVP_VICTORY_MASTER_XP: Long = 35L
+
     fun battleMasterXpReward(
         isVictory: Boolean,
         starsEarned: Int = 1,
         difficulty: StoryDifficulty = StoryDifficulty.NORMAL,
     ): Long {
         if (!isVictory) return 0L
-        val starBonus = starsEarned.coerceIn(1, 3).toLong() * 25L
+        val starBonus = starsEarned.coerceIn(1, 3).toLong() * 10L
         val diffBonus = when (difficulty) {
             StoryDifficulty.NORMAL -> 0L
-            StoryDifficulty.HARD -> 25L
-            StoryDifficulty.EXPERT -> 50L
-            StoryDifficulty.NIGHTMARE -> 100L
+            StoryDifficulty.HARD -> 15L
+            StoryDifficulty.EXPERT -> 30L
+            StoryDifficulty.NIGHTMARE -> 55L
         }
-        return 75L + starBonus + diffBonus
+        return 35L + starBonus + diffBonus
     }
+
+    fun towerMasterXpReward(
+        modifierCount: Int,
+        hiddenZordDefeated: Boolean,
+    ): Long = 45L + (modifierCount.coerceAtLeast(0) * 12L) + if (hiddenZordDefeated) 70L else 0L
+
+    fun specOpsMasterXpReward(difficultyOrdinal: Int): Long =
+        55L + difficultyOrdinal.coerceAtLeast(0) * 20L
 
     fun findFocusNode(masterId: MasterId, nodeId: String): MasterFocusNodeDef? =
         focusBranches[masterId].orEmpty().flatMap { it.nodes }.firstOrNull { it.id == nodeId }
@@ -755,7 +765,7 @@ object TerraVentureCatalog {
             title = "Daily Tortoise Guard Kata",
             description = "Raise Grid Shields or brace against 5 incoming hits in combat today.",
             targetCount = 5,
-            xpAward = 140L,
+            xpAward = 65L,
             theme = "Daily Qi Defense",
             cadence = MasterChallengeCadence.DAILY,
             rewardCoins = 400L,
@@ -770,7 +780,7 @@ object TerraVentureCatalog {
             title = "Daily Lotus Dojo Sparring",
             description = "Win 3 disciplined battles today while preserving your squad's Qi balance.",
             targetCount = 3,
-            xpAward = 180L,
+            xpAward = 85L,
             theme = "Daily Martial Focus",
             cadence = MasterChallengeCadence.DAILY,
             rewardCoins = 500L,
@@ -785,7 +795,7 @@ object TerraVentureCatalog {
             title = "Weekly Lotus Fortress",
             description = "Achieve 10 flawless or high-defense victories under Master Kaku's Qi doctrine this week.",
             targetCount = 10,
-            xpAward = 550L,
+            xpAward = 240L,
             theme = "Weekly Defensive Mastery",
             cadence = MasterChallengeCadence.WEEKLY,
             rewardCoins = 1400L,
@@ -800,7 +810,7 @@ object TerraVentureCatalog {
             title = "Weekly Tectonic Carrier Trial",
             description = "Deploy Heavy/Carrier Zords or shatter enemy armor 10 times across weekly sorties.",
             targetCount = 10,
-            xpAward = 650L,
+            xpAward = 290L,
             theme = "Weekly Zord & Armor Break",
             cadence = MasterChallengeCadence.WEEKLY,
             rewardCoins = 1600L,
@@ -815,7 +825,7 @@ object TerraVentureCatalog {
             title = "Way of the Tortoise Guard",
             description = "Absorb or mitigate 15 incoming attacks using Grid Shields, DEF buffs, or Vanguard positioning.",
             targetCount = 15,
-            xpAward = 250L,
+            xpAward = 140L,
             theme = "Defensive Mastery",
             evaluateProgress = { ((it.combatStats["shields_raised"] ?: 0L) + (it.combatStats["hits_guarded"] ?: 0L) + (it.combatStats["support_moves_used"] ?: 0L)).coerceIn(0L, 15L).toInt() },
         ),
@@ -825,7 +835,7 @@ object TerraVentureCatalog {
             title = "Lotus Qi Harmony",
             description = "Achieve 5 battle victories with your complete squad surviving.",
             targetCount = 5,
-            xpAward = 300L,
+            xpAward = 165L,
             theme = "Tactical Survival",
             evaluateProgress = { (it.combatStats["flawless_wins"] ?: 0L).coerceIn(0L, 5L).toInt() },
         ),
@@ -835,7 +845,7 @@ object TerraVentureCatalog {
             title = "Dojo Martial Kata",
             description = "Execute 20 basic martial palm and weapon strikes (0-EP Slot 0 actions) in combat.",
             targetCount = 20,
-            xpAward = 350L,
+            xpAward = 195L,
             theme = "Combat Fundamentals",
             evaluateProgress = { ((it.combatStats["core_strikes_used"] ?: 0L) + (it.combatStats["special_attacks"] ?: 0L)).coerceIn(0L, 20L).toInt() },
         ),
@@ -845,7 +855,7 @@ object TerraVentureCatalog {
             title = "Tectonic Carrier Resonance",
             description = "Deploy any Heavy or Carrier Megazord into combat 5 times.",
             targetCount = 5,
-            xpAward = 400L,
+            xpAward = 225L,
             theme = "Zord Utilization",
             evaluateProgress = { ((it.combatStats["zord_deploys"] ?: 0L) + (it.combatStats["zord_battles_won"] ?: 0L)).coerceIn(0L, 5L).toInt() },
         ),
@@ -855,7 +865,7 @@ object TerraVentureCatalog {
             title = "Heavenly Armor Shatter",
             description = "Inflict Armor Break on enemy targets 8 times using martial or shield strikes.",
             targetCount = 8,
-            xpAward = 450L,
+            xpAward = 260L,
             theme = "Armor Penetration",
             evaluateProgress = { ((it.combatStats["armor_breaks_applied"] ?: 0L) + (it.combatStats["status_effects_applied"] ?: 0L)).coerceIn(0L, 8L).toInt() },
         ),
@@ -865,7 +875,7 @@ object TerraVentureCatalog {
             title = "Grandmaster Qi Enlightenment",
             description = "Win 12 battles in Campaign, Battle Tower, or Special Ops under Master Kaku's mentorship.",
             targetCount = 12,
-            xpAward = 750L,
+            xpAward = 420L,
             theme = "Master Commitment",
             evaluateProgress = { it.totalBattlesWon.coerceIn(0L, 12L).toInt() },
         ),

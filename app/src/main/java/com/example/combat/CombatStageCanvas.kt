@@ -148,6 +148,7 @@ fun CombatStageCanvas(
     onSelectEnvObject: (String) -> Unit = {},
     onInteractLivingEnvObject: (String) -> Unit = {},
     inspectedTargetOverride: CombatantInspectionTarget? = null,
+    isExplorationMode: Boolean = false,
 ) {
     val context = LocalContext.current
     remember<Unit>(context) {
@@ -179,7 +180,7 @@ fun CombatStageCanvas(
                 add("A|${u.id}|${u.isZord}|${u.zordFormId}|${u.suitFormId.orEmpty()}|${u.equippedAlternateWeaponId}")
             }
             state.enemies.forEach { u ->
-                add("E|${u.id}|${u.isZord}|${u.codexKey}|${u.machineRole}|${u.isGiant}")
+                add("E|${u.id}|${u.isZord}|${u.codexKey}|${u.machineRole}|${u.cogRole}|${u.isGiant}")
             }
         }
     }
@@ -193,6 +194,7 @@ fun CombatStageCanvas(
                     codexKey = unit.codexKey,
                     machineRole = unit.machineRole,
                     isGiant = unit.isGiant,
+                    cogRole = unit.cogRole,
                 )
                 else -> com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveRangerPackage(
                     rangerId = unit.id,
@@ -294,6 +296,64 @@ fun CombatStageCanvas(
         mondoEarSparksUnitId = null
     }
 
+    // Deduplicated Prompt 3 -> Prompt 4 Animation & VFX Event Bridge (zero duplicate playback!)
+    val prompt4PlaybackTracker = remember(state.title, state.dungeonRoomId) { Prompt4EventPlaybackTracker() }
+    var activePrompt4Overrides by remember(state.title, state.dungeonRoomId) {
+        mutableStateOf<Map<String, Prompt4UnitAnimOverride>>(emptyMap())
+    }
+    var activePrompt4Cues by remember(state.title, state.dungeonRoomId) {
+        mutableStateOf<List<Prompt4StageVisualCue>>(emptyList())
+    }
+    var prompt4ClockMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(state.prompt3AnimEvents.size, state.prompt3AnimEvents.lastOrNull()) {
+        val unseen = prompt4PlaybackTracker.drainUnseenEvents(state.prompt3AnimEvents)
+        if (unseen.isEmpty()) return@LaunchedEffect
+        val nowMs = System.currentTimeMillis()
+        prompt4ClockMs = nowMs
+        val nextOverrides = activePrompt4Overrides.filterValues { it.isActiveAt(nowMs) }.toMutableMap()
+        val nextCues = activePrompt4Cues.filter { it.isActiveAt(nowMs) }.toMutableList()
+        var dispatchedAnyVfx = false
+        unseen.forEach { rec ->
+            val bundle = MachineMoonBasePrompt4VfxBridge.resolveHook(rec, state, nowMs)
+            bundle.vfxEvents.forEach { evt ->
+                vfxManager.dispatch(evt)
+                dispatchedAnyVfx = true
+            }
+            bundle.animOverride?.let { ov ->
+                nextOverrides[ov.unitId] = ov
+            }
+            bundle.stageCue?.let { cue ->
+                nextCues.add(cue)
+            }
+            if (bundle.triggersMondoEarSparks && !bundle.mondoUnitId.isNullOrBlank()) {
+                mondoEarSparksUnitId = bundle.mondoUnitId
+                mondoEarSparksTriggerKey++
+            }
+        }
+        activePrompt4Overrides = nextOverrides
+        activePrompt4Cues = nextCues.takeLast(12)
+        if (dispatchedAnyVfx) {
+            vfxDispatchPulse++
+        }
+    }
+    LaunchedEffect(activePrompt4Cues.size, activePrompt4Overrides.size) {
+        if (activePrompt4Cues.isEmpty() && activePrompt4Overrides.isEmpty()) return@LaunchedEffect
+        while (activePrompt4Cues.isNotEmpty() || activePrompt4Overrides.isNotEmpty()) {
+            withFrameMillis {
+                val now = System.currentTimeMillis()
+                prompt4ClockMs = now
+                val prunedOverrides = activePrompt4Overrides.filterValues { it.isActiveAt(now) }
+                val prunedCues = activePrompt4Cues.filter { it.isActiveAt(now) }
+                if (prunedOverrides.size != activePrompt4Overrides.size) {
+                    activePrompt4Overrides = prunedOverrides
+                }
+                if (prunedCues.size != activePrompt4Cues.size) {
+                    activePrompt4Cues = prunedCues
+                }
+            }
+        }
+    }
+
     val infiniteTransition = rememberInfiniteTransition(label = "stageAnimations")
     val idlePulseState = infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -324,8 +384,8 @@ fun CombatStageCanvas(
     )
     val hdStageClockMsState = remember { mutableLongStateOf(0L) }
     val speedMult = state.combatSpeedMultiplier.coerceIn(1, 3)
-    LaunchedEffect(combatHdPackages.isNotEmpty(), isHitStopped, speedMult) {
-        if (combatHdPackages.isEmpty() || isHitStopped) return@LaunchedEffect
+    LaunchedEffect(isExplorationMode, combatHdPackages.isNotEmpty(), isHitStopped, speedMult) {
+        if (isExplorationMode || combatHdPackages.isEmpty() || isHitStopped) return@LaunchedEffect
         var lastFrameMs = 0L
         val rate = CombatPacing.speedRate(speedMult)
         while (true) {
@@ -429,8 +489,10 @@ fun CombatStageCanvas(
     val density = LocalDensity.current
 
     // Determine exact currently acting unit ID & active player attacker profile for matchup indicators
-    val actingUnitId = remember(state.isPlayerTurn, state.activeAllyIndex, state.allies, state.enemies, vfx?.attackerId) {
-        if (state.isPlayerTurn) {
+    val actingUnitId = remember(isExplorationMode, state.isPlayerTurn, state.activeAllyIndex, state.allies, state.enemies, vfx?.attackerId) {
+        if (isExplorationMode) {
+            null
+        } else if (state.isPlayerTurn) {
             state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }?.id
                 ?: state.allies.firstOrNull { it.isAlive }?.id
         } else {
@@ -438,9 +500,13 @@ fun CombatStageCanvas(
             activeAttacker ?: state.enemies.filter { it.isAlive }.maxByOrNull { it.spd }?.id
         }
     }
-    val activeAllyProfile = remember(state.activeAllyIndex, state.allies) {
-        state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }?.archetypeProfile
-            ?: state.allies.firstOrNull { it.isAlive }?.archetypeProfile
+    val activeAllyProfile = remember(isExplorationMode, state.activeAllyIndex, state.allies) {
+        if (isExplorationMode) {
+            null
+        } else {
+            state.allies.getOrNull(state.activeAllyIndex)?.takeIf { it.isAlive }?.archetypeProfile
+                ?: state.allies.firstOrNull { it.isAlive }?.archetypeProfile
+        }
     }
 
     BoxWithConstraints(
@@ -448,7 +514,7 @@ fun CombatStageCanvas(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(ObsidianVoid)
-            .testTag("combat_stage_canvas"),
+            .testTag(if (isExplorationMode) "exploration_battlefield_stage" else "combat_stage_canvas"),
     ) {
         val stageWidthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(320f)
         val stageHeightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(240f)
@@ -504,6 +570,7 @@ fun CombatStageCanvas(
 
         val activeRangerEp = state.allies.getOrNull(state.activeAllyIndex)?.ep ?: 0
         val eligibleLivingObjects = remember(
+            isExplorationMode,
             state.livingEnvState,
             state.isPlayerTurn,
             state.isAnimating,
@@ -512,7 +579,7 @@ fun CombatStageCanvas(
             activeRangerEp,
         ) {
             val runtime = state.livingEnvState
-            if (runtime != null && state.isPlayerTurn && !state.isAnimating && state.result == null && !state.inZordPhase) {
+            if (!isExplorationMode && runtime != null && state.isPlayerTurn && !state.isAnimating && state.result == null && !state.inZordPhase) {
                 EnvInteractionResolver.eligibleRangerObjects(runtime, activeRangerEp)
             } else {
                 emptyList()
@@ -544,7 +611,7 @@ fun CombatStageCanvas(
 
         // Smooth step-forward animation value for active ally (read in Canvas DrawScope only)
         val activeAllyStepState = animateFloatAsState(
-            targetValue = if (state.isPlayerTurn && !state.isAnimating) 1f else 0f,
+            targetValue = if (!isExplorationMode && state.isPlayerTurn && !state.isAnimating) 1f else 0f,
             animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
             label = "allyStepForward",
         )
@@ -572,6 +639,7 @@ fun CombatStageCanvas(
                         codexKey = unit.codexKey,
                         machineRole = unit.machineRole,
                         isGiant = unit.isGiant,
+                        cogRole = unit.cogRole,
                     )
             }
         }
@@ -779,6 +847,21 @@ fun CombatStageCanvas(
                 )
             }
 
+            // Layer 1A: Pedestal Warm Golden Lighting + Gold Zeo Wall Monitors, Sanctum Glow & 4-State Room Hazard Layer
+            with(MachineMoonBaseStageVisualOverlay) {
+                drawRoomAmbientMoodOverlay(
+                    state = state,
+                    camera = cameraState,
+                    idlePulse = idlePulse,
+                )
+                drawRoomCombatHazardLayer(
+                    state = state,
+                    camera = cameraState,
+                    idlePulse = idlePulse,
+                    stageClockSec = stageClockSec,
+                )
+            }
+
             // Destructible Zord Arena Cracks, Shattered Concrete, & Rising Embers (Visual on ALL difficulties; hazards gated separately)
             if (state.inZordPhase && state.arenaDestructionLevel > 0) {
                 val lvl = state.arenaDestructionLevel.coerceIn(1, 3)
@@ -885,11 +968,12 @@ fun CombatStageCanvas(
             // Draw Floor Spotlights, Target Reticles, and Under-Foot Pedestal HP/EP Bars BEFORE sprites
             // so zero UI elements or text boxes ever cover any Ranger or Enemy sprite!
             state.allies.forEachIndexed { idx, unit ->
-                if (unit.isAlive) {
+                if (unit.isAlive || isExplorationMode) {
                     val pos = liveAllyPositions[idx]
                     val depthScale = allyPlacements.getOrNull(idx)?.perspectiveScale ?: 1f
-                    val isActing = unit.id == actingUnitId && state.isPlayerTurn
-                    val isSelectedAlly = idx == state.selectedAllyTargetIndex &&
+                    val isActing = !isExplorationMode && unit.id == actingUnitId && state.isPlayerTurn
+                    val isSelectedAlly = !isExplorationMode &&
+                        idx == state.selectedAllyTargetIndex &&
                         state.isPlayerTurn &&
                         activeHasSingleAllySupport
                     val unitScale = (if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
@@ -1050,7 +1134,7 @@ fun CombatStageCanvas(
 
             val sortedSprites = buildList {
                 state.allies.forEachIndexed { idx, unit ->
-                    if (unit.isAlive) {
+                    if (unit.isAlive || isExplorationMode) {
                         add(
                             DepthSortedSprite(
                                 y = liveAllyPositions[idx].y,
@@ -1276,6 +1360,7 @@ fun CombatStageCanvas(
                         animCategory = animCategory,
                         hdRangerAnimState = hdRangerState,
                         hdZordAnimState = hdZordState,
+                        alpha = if (isExplorationMode && !unit.isAlive) 0.36f else 1f,
                     )
                 } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn
@@ -1293,7 +1378,17 @@ fun CombatStageCanvas(
                         com.example.model.EnemyVisualTier.BOSS -> 1.15f
                     }
                     val depthScale = enemyPlacements.getOrNull(idx)?.perspectiveScale ?: 1f
-                    val unitScale = (if (isColossal) colossalSpriteScale else (if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * tierScaleBoost) * depthScale
+                    val orbusEnlargeBoost = if (
+                        state.machineBossState?.encounterId == MachineBossEncounterId.KLANK_ORBUS &&
+                        state.machineBossState.isOrbusEnlarged &&
+                        !isColossal &&
+                        (unit.id.contains("klank", ignoreCase = true) || unit.name.contains("klank", ignoreCase = true) || unit.enemyVisualTier == com.example.model.EnemyVisualTier.BOSS)
+                    ) {
+                        1.24f
+                    } else {
+                        1.0f
+                    }
+                    val unitScale = (if (isColossal) colossalSpriteScale else (if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * tierScaleBoost * orbusEnlargeBoost) * depthScale
 
                     // Distinct visual ground aura & tier presence for Lesser Elite, Major Elite, and Boss units
                     if (!isColossal && unit.enemyVisualTier != com.example.model.EnemyVisualTier.STANDARD) {
@@ -1338,9 +1433,11 @@ fun CombatStageCanvas(
                         null
                     }
                     val enemyHdEnemyState = if (enemyHasHdEnemy) {
-                        val isMondoAngryNow = mondoEarSparksUnitId == unit.id
+                        val prompt4Override = activePrompt4Overrides[unit.id]?.takeIf { it.isActiveAt(prompt4ClockMs) }?.animState
+                        val isMondoAngryNow = mondoEarSparksUnitId == unit.id ||
+                            prompt4Override == com.example.ui.hd2d.anim.HdEnemyAnimState.ANGRY_EAR_SPARKS
                         val hasBombForUnit = state.activeBombs.any { it.isActive && it.ownerEnemyId == unit.id }
-                        com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyState(
+                        prompt4Override ?: com.example.ui.hd2d.anim.HdSpriteAnimationRegistry.resolveEnemyState(
                             isAlive = unit.isAlive,
                             isHit = isHit,
                             isAttacking = isAttacking,
@@ -1424,6 +1521,15 @@ fun CombatStageCanvas(
                         hdZordAnimState = enemyHdZordState,
                         hdEnemyAnimState = enemyHdEnemyState,
                     )
+                    with(MachineMoonBaseStageVisualOverlay) {
+                        drawBossInvulnerabilityAndEnlargementField(
+                            state = state,
+                            unit = unit,
+                            pos = pos,
+                            baseSpriteScale = baseSpriteScale,
+                            idlePulse = idlePulse,
+                        )
+                    }
                 }
             }
 
@@ -1448,22 +1554,55 @@ fun CombatStageCanvas(
 
                     when (obj.kind) {
                         com.example.model.DungeonEnvObjectKind.CEILING_TURRET -> {
-                            val boxW = 36f * baseSpriteScale
-                            val boxH = 22f * baseSpriteScale
-                            val bodyColor = if (obj.isDestroyed) Color(0xFF282E3A) else Color(0xFF475569)
+                            val boxW = 40f * baseSpriteScale
+                            val boxH = 24f * baseSpriteScale
+                            val isOffline = obj.isDestroyed || obj.isDisabled
+                            val isFiring = !isOffline && obj.turretState == TurretLifecycleState.FIRING
+                            val isCharging = !isOffline && (
+                                obj.turretState == TurretLifecycleState.CHARGING ||
+                                    obj.turretState == TurretLifecycleState.ACQUIRING_TARGET
+                                )
+                            val lockedAllyIdx = obj.targetAllyId?.let { tid ->
+                                state.allies.indexOfFirst { it.id == tid && it.isAlive }
+                            }?.takeIf { it >= 0 }
+                            val lockedAnchor = lockedAllyIdx?.let { allyBasePositions.getOrNull(it) }
+                            val aimRad = if (lockedAnchor != null) {
+                                kotlin.math.atan2(
+                                    (lockedAnchor.y - 26f * baseSpriteScale) - center.y,
+                                    lockedAnchor.x - center.x,
+                                )
+                            } else {
+                                Math.toRadians(obj.barrelAimAngleDeg.toDouble()).toFloat()
+                            }
+                            val dirX = kotlin.math.cos(aimRad)
+                            val dirY = kotlin.math.sin(aimRad)
+                            val recoilPx = if (isFiring) 5.5f * baseSpriteScale else 0f
+                            val barrelStart = Offset(center.x - dirX * recoilPx, center.y + 3f * baseSpriteScale - dirY * recoilPx)
+                            val barrelLen = 30f * baseSpriteScale
+                            val barrelEnd = Offset(barrelStart.x + dirX * barrelLen, barrelStart.y + dirY * barrelLen)
+
+                            val bodyColor = when {
+                                obj.isDestroyed -> Color(0xFF1F2430)
+                                obj.isDisabled -> Color(0xFF2B3445)
+                                else -> Color(0xFF475569)
+                            }
                             val accentColor = when {
                                 obj.isDestroyed -> Color(0xFF4B5563)
+                                obj.isDisabled -> Color(0xFF64748B)
                                 isStruck -> Color.White
-                                else -> RangerCrimson
+                                isFiring -> MorphinGold
+                                isCharging -> RangerCrimson
+                                else -> CyberCyan
                             }
+                            // Ceiling mount pylon & swivel collar
                             drawLine(
-                                color = Color(0xFF64748B).copy(alpha = if (obj.isDestroyed) 0.35f else 0.85f),
+                                color = Color(0xFF64748B).copy(alpha = if (isOffline) 0.35f else 0.90f),
                                 start = Offset(center.x, 0f),
-                                end = Offset(center.x, center.y - boxH * 0.4f),
-                                strokeWidth = 3f * baseSpriteScale,
+                                end = Offset(center.x, center.y - boxH * 0.45f),
+                                strokeWidth = 4.2f * baseSpriteScale,
                             )
                             drawRect(
-                                color = bodyColor.copy(alpha = if (obj.isDestroyed) 0.45f else 0.96f),
+                                color = bodyColor.copy(alpha = if (isOffline) 0.50f else 0.96f),
                                 topLeft = Offset(center.x - boxW * 0.5f, center.y - boxH * 0.5f),
                                 size = Size(boxW, boxH),
                             )
@@ -1473,18 +1612,59 @@ fun CombatStageCanvas(
                                 size = Size(boxW, boxH),
                                 style = Stroke(width = 2.2f),
                             )
-                            if (!obj.isDestroyed) {
-                                drawCircle(
-                                    color = RangerCrimson.copy(alpha = 0.65f + idlePulse * 0.35f),
-                                    radius = 5.5f * baseSpriteScale,
-                                    center = Offset(center.x - boxW * 0.18f, center.y + 1f),
+                            if (!isOffline) {
+                                // Targeting sightline toward locked Ranger
+                                if (lockedAnchor != null && (isCharging || isFiring)) {
+                                    drawLine(
+                                        color = (if (isFiring) MorphinGold else RangerCrimson).copy(
+                                            alpha = if (isFiring) 0.92f else (0.35f + obj.chargeFraction * 0.45f),
+                                        ),
+                                        start = barrelEnd,
+                                        end = Offset(lockedAnchor.x, lockedAnchor.y - 26f * baseSpriteScale),
+                                        strokeWidth = (if (isFiring) 3.4f else 1.5f) * baseSpriteScale,
+                                    )
+                                }
+                                // Rotating twin mechanical barrel
+                                val perpX = -dirY * 2.6f * baseSpriteScale
+                                val perpY = dirX * 2.6f * baseSpriteScale
+                                drawLine(
+                                    color = Color(0xFFCBD5E1),
+                                    start = Offset(barrelStart.x + perpX, barrelStart.y + perpY),
+                                    end = Offset(barrelEnd.x + perpX, barrelEnd.y + perpY),
+                                    strokeWidth = 2.6f * baseSpriteScale,
                                 )
                                 drawLine(
                                     color = Color(0xFF94A3B8),
-                                    start = Offset(center.x - boxW * 0.35f, center.y + 3f),
-                                    end = Offset(center.x - boxW * 0.80f, center.y + 8f),
-                                    strokeWidth = 4f * baseSpriteScale,
+                                    start = Offset(barrelStart.x - perpX, barrelStart.y - perpY),
+                                    end = Offset(barrelEnd.x - perpX, barrelEnd.y - perpY),
+                                    strokeWidth = 2.6f * baseSpriteScale,
                                 )
+                                // Glowing energy core + radial charge ring
+                                val coreCenter = Offset(center.x, center.y)
+                                val coreRadius = 6.5f * baseSpriteScale
+                                drawCircle(
+                                    color = (if (isFiring) MorphinGold else RangerCrimson).copy(
+                                        alpha = 0.45f + 0.50f * obj.chargeFraction.coerceAtLeast(idlePulse * 0.5f),
+                                    ),
+                                    radius = coreRadius,
+                                    center = coreCenter,
+                                )
+                                drawArc(
+                                    color = if (obj.chargeFraction >= 0.99f || isFiring) MorphinGold else CyberCyan,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * obj.chargeFraction.coerceIn(0f, 1f),
+                                    useCenter = false,
+                                    topLeft = Offset(coreCenter.x - coreRadius * 1.45f, coreCenter.y - coreRadius * 1.45f),
+                                    size = Size(coreRadius * 2.9f, coreRadius * 2.9f),
+                                    style = Stroke(width = 2.2f * baseSpriteScale),
+                                )
+                                if (isFiring) {
+                                    drawCircle(
+                                        color = MorphinGold.copy(alpha = 0.90f),
+                                        radius = 8f * baseSpriteScale,
+                                        center = barrelEnd,
+                                    )
+                                }
                             }
                         }
                         com.example.model.DungeonEnvObjectKind.BREAKABLE_PANEL -> {
@@ -1593,7 +1773,7 @@ fun CombatStageCanvas(
                 )
             }
 
-            // 3. LAYER 3: Exclusive Centralized HD Pixel-Art Combat VFX Manager Pass
+            // 3. LAYER 3: Exclusive Centralized HD Pixel-Art Combat VFX Manager Pass + Prompt 4 Stage Cues
             with(HdPixelVfxCanvasRenderer) {
                 drawForegroundVfxPass(
                     instances = activeManagedVfx,
@@ -1603,6 +1783,16 @@ fun CombatStageCanvas(
                     spriteSheetLookup = { resName -> VfxSpriteSheetStore.resolve(context, resName) },
                     metrics = vfxStageMetrics,
                 )
+            }
+            if (activePrompt4Cues.isNotEmpty()) {
+                with(MachineMoonBaseStageVisualOverlay) {
+                    drawActivePrompt4StageCues(
+                        cues = activePrompt4Cues,
+                        nowMs = prompt4ClockMs,
+                        baseSpriteScale = baseSpriteScale,
+                        resolveAnchor = resolveUnitAnchor,
+                    )
+                }
             }
 
             // 4. LAYER 5 (FOREGROUND ATMOSPHERE): Restrained depth particles, volumetric light shafts & living reactions
@@ -1627,6 +1817,7 @@ fun CombatStageCanvas(
             else -> 94.dp
         }
         val allyTapBoxPx = with(density) { allyTapSizeDp.toPx() }
+        if (!isExplorationMode) {
         state.allies.forEachIndexed { idx, unit ->
             if (unit.isAlive) {
                 val base = allyBasePositions[idx]
@@ -1751,6 +1942,7 @@ fun CombatStageCanvas(
                 )
             }
         }
+        } // end if (!isExplorationMode)
 
         // Contextual direct tap hitboxes ONLY for currently eligible Living Environment Objects (>=48.dp)
         // (No universal interaction button is ever shown — interaction is strictly contextual per object)

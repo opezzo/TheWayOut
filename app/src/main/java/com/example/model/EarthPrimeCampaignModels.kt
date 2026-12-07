@@ -129,6 +129,7 @@ data class ActCompletionRewardPackage(
     val supplyKeys: Int,
     val upgradeCores: Int,
     val summaryText: String,
+    val permanentZordId: String? = null,
 )
 
 /**
@@ -159,6 +160,8 @@ data class ActMissionDef(
     val allowMultiZordDeployment: Boolean = false,
     val strictSingleZordOnly: Boolean = false,
     val forcedStoryZordIds: List<String> = emptyList(),
+    @param:DrawableRes val customBackdropResId: Int? = null,
+    val environmentCue: String? = null,
     val introScene: ComicSceneDef,
     val outroScene: ComicSceneDef? = null,
     val rewardCoins: Int,
@@ -208,6 +211,8 @@ data class ActMissionDef(
         allowMultiZordDeployment = allowMultiZordDeployment,
         strictSingleZordOnly = strictSingleZordOnly,
         forcedStoryZordIds = forcedStoryZordIds,
+        customBackdropResId = customBackdropResId,
+        environmentCue = environmentCue,
     )
 }
 
@@ -411,7 +416,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 180,
             rewardCrystals = 20,
             rewardKeys = 1,
-            rewardPassXp = 65,
+            rewardPassXp = 30,
             rewardAlloys = 2,
             rewardCores = 2,
         ),
@@ -459,7 +464,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 210,
             rewardCrystals = 22,
             rewardKeys = 1,
-            rewardPassXp = 75,
+            rewardPassXp = 34,
             rewardAlloys = 2,
             rewardCores = 2,
         ),
@@ -515,7 +520,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 240,
             rewardCrystals = 26,
             rewardKeys = 1,
-            rewardPassXp = 85,
+            rewardPassXp = 38,
             rewardAlloys = 3,
             rewardCores = 2,
         ),
@@ -564,7 +569,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 270,
             rewardCrystals = 30,
             rewardKeys = 1,
-            rewardPassXp = 95,
+            rewardPassXp = 42,
             rewardAlloys = 3,
             rewardCores = 3,
         ),
@@ -635,7 +640,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 320,
             rewardCrystals = 36,
             rewardKeys = 2,
-            rewardPassXp = 115,
+            rewardPassXp = 50,
             rewardAlloys = 4,
             rewardCores = 3,
         ),
@@ -699,7 +704,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 380,
             rewardCrystals = 42,
             rewardKeys = 2,
-            rewardPassXp = 135,
+            rewardPassXp = 58,
             rewardAlloys = 4,
             rewardCores = 4,
         ),
@@ -764,7 +769,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 420,
             rewardCrystals = 48,
             rewardKeys = 2,
-            rewardPassXp = 150,
+            rewardPassXp = 64,
             rewardAlloys = 5,
             rewardCores = 4,
         ),
@@ -838,7 +843,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 480,
             rewardCrystals = 55,
             rewardKeys = 2,
-            rewardPassXp = 175,
+            rewardPassXp = 74,
             rewardAlloys = 6,
             rewardCores = 5,
         ),
@@ -928,7 +933,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 600,
             rewardCrystals = 75,
             rewardKeys = 3,
-            rewardPassXp = 220,
+            rewardPassXp = 92,
             rewardAlloys = 8,
             rewardCores = 6,
             rewardGridCreds = 25,
@@ -1115,7 +1120,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 420,
             rewardCrystals = 45,
             rewardKeys = 1,
-            rewardPassXp = 140,
+            rewardPassXp = 58,
             rewardAlloys = 5,
             rewardCores = 4,
         ),
@@ -1173,7 +1178,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 440,
             rewardCrystals = 48,
             rewardKeys = 1,
-            rewardPassXp = 150,
+            rewardPassXp = 62,
             rewardAlloys = 5,
             rewardCores = 4,
         ),
@@ -1222,7 +1227,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 460,
             rewardCrystals = 50,
             rewardKeys = 1,
-            rewardPassXp = 155,
+            rewardPassXp = 65,
             rewardAlloys = 5,
             rewardCores = 4,
         ),
@@ -1263,7 +1268,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 480,
             rewardCrystals = 52,
             rewardKeys = 2,
-            rewardPassXp = 165,
+            rewardPassXp = 68,
             rewardAlloys = 6,
             rewardCores = 4,
         ),
@@ -1326,7 +1331,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 520,
             rewardCrystals = 56,
             rewardKeys = 2,
-            rewardPassXp = 175,
+            rewardPassXp = 72,
             rewardAlloys = 6,
             rewardCores = 5,
         ),
@@ -1389,7 +1394,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 550,
             rewardCrystals = 60,
             rewardKeys = 2,
-            rewardPassXp = 185,
+            rewardPassXp = 76,
             rewardAlloys = 7,
             rewardCores = 5,
         ),
@@ -1439,7 +1444,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 580,
             rewardCrystals = 64,
             rewardKeys = 2,
-            rewardPassXp = 195,
+            rewardPassXp = 80,
             rewardAlloys = 7,
             rewardCores = 5,
         ),
@@ -1486,7 +1491,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 610,
             rewardCrystals = 68,
             rewardKeys = 2,
-            rewardPassXp = 210,
+            rewardPassXp = 86,
             rewardAlloys = 8,
             rewardCores = 5,
         ),
@@ -1549,7 +1554,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 650,
             rewardCrystals = 72,
             rewardKeys = 2,
-            rewardPassXp = 225,
+            rewardPassXp = 92,
             rewardAlloys = 8,
             rewardCores = 6,
         ),
@@ -1624,7 +1629,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 720,
             rewardCrystals = 80,
             rewardKeys = 3,
-            rewardPassXp = 250,
+            rewardPassXp = 102,
             rewardAlloys = 10,
             rewardCores = 6,
         ),
@@ -1672,15 +1677,15 @@ object EarthPrimeCampaignCatalog {
             ),
             outroScene = ComicSceneDef(
                 id = "scene_act2_m11_outro",
-                title = "Act II Finale: Into the Wider Conflict",
+                title = "Act II Finale: Boarding the Rescue Shuttle",
                 locationLabel = "EARTH PRIME • LAUNCH APRON",
                 panels = listOf(
                     ComicPanelDef(
                         speakerName = "Master Kaku",
-                        speakerRole = "Aboard Terra Venture Shuttle",
-                        portraitKey = "master_kaku",
-                        dialogue = "All civilians are safely aboard and we have cleared the atmosphere! May the heavens guard the three of you on the ground!",
-                        captionNarration = "THE TERRA VENTURE SHUTTLE ASCENDS INTO ORBIT WITH EVERY RESCUED CIVILIAN",
+                        speakerRole = "Aboard Civilian Rescue Shuttle",
+                        portraitKey = "civilian_rescue_shuttle",
+                        dialogue = "Every rescued civilian is buckled in—get aboard the ramp now! More rift patrols are closing on the pad, and Terra Venture needs all of you!",
+                        captionNarration = "DAIRANGER RED, DAMON, AND KENDRIX BOARD THE TERRA VENTURE CIVILIAN RESCUE SHUTTLE WITH MASTER KAKU",
                         accentColor = MorphinGold,
                         isTerraVentureComms = true,
                     ),
@@ -1688,15 +1693,15 @@ object EarthPrimeCampaignCatalog {
                         speakerName = "Kendrix Morgan",
                         speakerRole = "Lost Galaxy Phoenix Ranger",
                         portraitKey = LOST_GALAXY_PHOENIX_ID,
-                        dialogue = "The civilians are safe, and the Lights of Orion gave me a second chance to protect them. Whatever caused these interdimensional rifts, we'll face the next battle together.",
+                        dialogue = "The hatch is sealing and thrusters are firing—we're lifting off toward Terra Venture together! Whatever waits in the upper atmosphere, we'll protect these families all the way.",
                         accentColor = RangerCrimson,
                     ),
                     ComicPanelDef(
                         speakerName = "Damon Henderson",
                         speakerRole = "Lost Galaxy Green Ranger",
                         portraitKey = LOST_GALAXY_GREEN_ID,
-                        dialogue = "I'm staying right here with your squad permanently. And up ahead—the Galaxy Stratoforce Battle Tower has just opened its gates!",
-                        captionNarration = "END OF ACT II — DAMON UNLOCKED & GALAXY STRATOFORCE TOWER OPEN!",
+                        dialogue = "Course locked for Terra Venture! I'm staying with your squad permanently—and the Galaxy Stratoforce Battle Tower is now open!",
+                        captionNarration = "END OF ACT II — DAMON UNLOCKED • CONTINUED DIRECTLY IN ACT III: VOYAGE TO TERRA VENTURE!",
                         accentColor = DragonEmerald,
                         isCutToBlack = true,
                     ),
@@ -1705,7 +1710,7 @@ object EarthPrimeCampaignCatalog {
             rewardCoins = 850,
             rewardCrystals = 100,
             rewardKeys = 4,
-            rewardPassXp = 300,
+            rewardPassXp = 115,
             rewardAlloys = 12,
             rewardCores = 8,
             rewardGridCreds = 35,
@@ -1846,8 +1851,10 @@ object EarthPrimeCampaignCatalog {
         ),
     )
 
-    // Expandable Act registry — Act I & Act II live.
-    val acts: List<CampaignActDef> = listOf(act1, act2)
+    val act3: CampaignActDef get() = EarthPrimeActThreeCatalog.act3
+
+    // Expandable Act registry — Act I, Act II & Act III live.
+    val acts: List<CampaignActDef> by lazy { listOf(act1, act2, act3) }
 
     fun actById(actId: String): CampaignActDef? = acts.find { it.id == actId }
 
@@ -1879,7 +1886,8 @@ object EarthPrimeCampaignCatalog {
     fun isEquippedZordUnlockedForCampaign(profile: PlayerProfile): Boolean =
         isMissionCleared(profile, ACT_1_M8) ||
             isActStoryCompleted(profile, ACT_1_ID) ||
-            isActStoryCompleted(profile, ACT_2_ID)
+            isActStoryCompleted(profile, ACT_2_ID) ||
+            isActStoryCompleted(profile, ACT_3_ID)
 
     fun isActStoryCompleted(profile: PlayerProfile, actId: String): Boolean {
         if (actId in profile.completedCampaignActs) return true

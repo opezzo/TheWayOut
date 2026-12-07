@@ -354,6 +354,113 @@ object VfxVisualIdentityResolver {
         ),
     )
 
+    fun resolveEnemyUnitProfile(
+        codexKey: String?,
+        characterKey: String?,
+    ): VfxVisualIdentityProfile? {
+        val raw = "${codexKey.orEmpty()} ${characterKey.orEmpty()}".trim().lowercase()
+        if (raw.isBlank()) return null
+        // Preserve generic synthetic faction test keys (`enemy_ritas_armada`, etc.) on pure faction baselines
+        if (characterKey?.lowercase()?.startsWith("enemy_") == true && codexKey.isNullOrBlank()) return null
+        return when {
+            "putty_patroller" in raw || ("putty" in raw && "zputty" !in raw && "z-putty" !in raw) ->
+                VfxVisualIdentityProfile("villain_putty_patroller", Color(0xFF94A3B8), Color(0xFFCBD5E1), Color.White, VfxParticleShape.ROCK_CHUNK, customScaleMultiplier = 0.96f)
+            "zputty" in raw || "z-putty" in raw ->
+                VfxVisualIdentityProfile("villain_zputty", Color(0xFF475569), RangerCrimson, Color.White, VfxParticleShape.ROCK_CHUNK, customScaleMultiplier = 1.02f)
+            "tenga" in raw || "tengu" in raw ->
+                VfxVisualIdentityProfile("villain_tenga_warrior", Color(0xFF6D28D9), Color(0xFFA855F7), Color(0xFFE9D5FF), VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.02f)
+            "eye_guy" in raw ->
+                VfxVisualIdentityProfile("villain_eye_guy", Color(0xFFF59E0B), RangerCrimson, Color(0xFFFEF08A), VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.04f)
+            "snizzard" in raw ->
+                VfxVisualIdentityProfile("villain_snizzard", Color(0xFF16A34A), MorphinGold, Color(0xFF86EFAC), VfxParticleShape.TOXIC_BUBBLE, customScaleMultiplier = 1.04f)
+            "goldar" in raw ->
+                VfxVisualIdentityProfile("villain_goldar", MorphinGold, RangerCrimson, Color(0xFFFFF59D), VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.14f)
+            "pirantis" in raw ->
+                VfxVisualIdentityProfile("villain_pirantishead", CyberCyan, RangerBlue, Color.White, VfxParticleShape.CYCLONE_RIBBON, customScaleMultiplier = 1.04f)
+            "saliguana" in raw ->
+                VfxVisualIdentityProfile("villain_saliguana", Color(0xFFFF6D00), Color(0xFFFACC15), Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.06f)
+            "scorpina" in raw ->
+                VfxVisualIdentityProfile("villain_scorpina", Color(0xFFD97706), Color(0xFF2DD4BF), Color(0xFFFEF08A), VfxParticleShape.TOXIC_BUBBLE, customScaleMultiplier = 1.08f)
+            "serpentera" in raw ->
+                VfxVisualIdentityProfile("villain_serpentera", Color(0xFFB91C1C), MorphinGold, Color(0xFFFDE047), VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.24f)
+            "lord_zedd" in raw || "zedd" in raw ->
+                VfxVisualIdentityProfile("villain_lord_zedd", RangerCrimson, Color(0xFFE2E8F0), Color(0xFFFCA5A5), VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.16f)
+            "ecliptor" in raw ->
+                VfxVisualIdentityProfile("villain_ecliptor", DragonEmerald, Color(0xFF1E293B), Color(0xFF6EE7B7), VfxParticleShape.PIXEL_SPARK, customScaleMultiplier = 1.10f)
+            "darkonda" in raw ->
+                VfxVisualIdentityProfile("villain_darkonda", RangerCrimson, ShadowViolet, Color(0xFFFDE047), VfxParticleShape.TOXIC_BUBBLE, customScaleMultiplier = 1.08f)
+            "astronema" in raw ->
+                VfxVisualIdentityProfile("villain_astronema", Color(0xFF9333EA), RangerCrimson, Color(0xFFF9A8D4), VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.10f)
+            "quantron" in raw ->
+                VfxVisualIdentityProfile("villain_quantron", CyberCyan, Color(0xFF64748B), Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.00f)
+            "trakeena" in raw || "stingwinger" in raw || "villamax" in raw || "scorpius" in raw || "deviot" in raw || "furio" in raw ->
+                VfxVisualIdentityProfile("villain_trakeena_galaxy", Color(0xFF10B981), Color(0xFFA855F7), Color(0xFFA7F3D0), VfxParticleShape.TOXIC_BUBBLE, customScaleMultiplier = 1.08f)
+            "tyrannodrone" in raw ->
+                VfxVisualIdentityProfile("villain_tyrannodrone", Color(0xFF475569), DragonEmerald, Color(0xFF86EFAC), VfxParticleShape.ACID_SPLAT, customScaleMultiplier = 0.98f)
+            "zeltrax" in raw ->
+                VfxVisualIdentityProfile("villain_zeltrax", DragonEmerald, ShadowViolet, Color(0xFF6EE7B7), VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.10f)
+            "mesogog" in raw ->
+                VfxVisualIdentityProfile("villain_mesogog", Color(0xFF7C3AED), Color(0xFF4ADE80), Color.White, VfxParticleShape.ACID_SPLAT, customScaleMultiplier = 1.14f)
+            "blue_head" in raw || "blue_krybot" in raw ->
+                VfxVisualIdentityProfile("villain_blue_krybot", RangerBlue, CyberCyan, Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.02f)
+            "orange_head" in raw || "orange_krybot" in raw ->
+                VfxVisualIdentityProfile("villain_orange_krybot", Color(0xFFF97316), Color(0xFFFACC15), Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.04f)
+            "krybot" in raw ->
+                VfxVisualIdentityProfile("villain_krybot", CyberCyan, Color(0xFF64748B), Color.White, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 0.98f)
+            "morgana" in raw ->
+                VfxVisualIdentityProfile("villain_morgana", Color(0xFFEC4899), Color(0xFF7E22CE), Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.06f)
+            "gruumm" in raw || "grumm" in raw ->
+                VfxVisualIdentityProfile("villain_emperor_gruumm", RangerBlue, RangerCrimson, CyberCyan, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.15f)
+            "omni" in raw ->
+                VfxVisualIdentityProfile("villain_omni_titan", Color(0xFF1D4ED8), Color(0xFFA855F7), CyberCyan, VfxParticleShape.HEX_SHARD, customScaleMultiplier = 1.24f)
+            "ranger_sentry" in raw || "sentry" in raw || "drakkon_guard" in raw ->
+                VfxVisualIdentityProfile("villain_ranger_sentry", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.PIXEL_SPARK, customScaleMultiplier = 1.02f)
+            "finster" in raw ->
+                VfxVisualIdentityProfile("villain_finster_5", Color(0xFF7C3AED), DragonEmerald, Color(0xFFE9D5FF), VfxParticleShape.TOXIC_BUBBLE, customScaleMultiplier = 1.06f)
+            "psycho_silver" in raw ->
+                VfxVisualIdentityProfile("villain_psycho_silver", Color(0xFFE2E8F0), RangerCrimson, CyberCyan, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.08f)
+            "psycho" in raw ->
+                VfxVisualIdentityProfile("villain_psycho_red", RangerCrimson, Color(0xFF7E22CE), Color(0xFFFCA5A5), VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.08f)
+            "slayer" in raw ->
+                VfxVisualIdentityProfile("villain_ranger_slayer", Color(0xFFE056FD), Color(0xFF4C1D95), Color(0xFFF5D0FE), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.08f)
+            "grid_colossus" in raw || "colossus" in raw ->
+                VfxVisualIdentityProfile("villain_grid_colossus", CyberCyan, DragonEmerald, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.24f)
+            "drakkon" in raw ->
+                VfxVisualIdentityProfile("villain_lord_drakkon", DragonEmerald, MorphinGold, Color(0xFF581C87), VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.18f)
+            "bomb_cog" in raw ->
+                VfxVisualIdentityProfile("villain_bomb_cog", Color(0xFFF97316), RangerCrimson, Color(0xFFFEF08A), VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.00f)
+            "conduit" in raw || "shock_overseer" in raw ->
+                VfxVisualIdentityProfile("villain_shock_overseer", CyberCyan, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.04f)
+            "klank" in raw || "orbus" in raw ->
+                VfxVisualIdentityProfile("villain_klank_orbus", MorphinGold, RangerBlue, Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.05f)
+            "sprocket" in raw ->
+                VfxVisualIdentityProfile("villain_prince_sprocket", Color(0xFFFB7185), MorphinGold, CyberCyan, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.04f)
+            "archerina" in raw ->
+                VfxVisualIdentityProfile("villain_princess_archerina", Color(0xFFEC4899), MorphinGold, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.06f)
+            "gasket" in raw ->
+                VfxVisualIdentityProfile("villain_prince_gasket", Color(0xFF8B5CF6), MorphinGold, CyberCyan, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.08f)
+            "machina" in raw ->
+                VfxVisualIdentityProfile("villain_queen_machina", Color(0xFFE11D48), MorphinGold, Color(0xFFFDE047), VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.10f)
+            "mondo" in raw ->
+                VfxVisualIdentityProfile("villain_king_mondo", MorphinGold, CyberCyan, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.18f)
+            "machine_cog" in raw || "cog" in raw ->
+                VfxVisualIdentityProfile("villain_machine_cog", Color(0xFFD97706), CyberCyan, Color.White, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 0.98f)
+            "koragg" in raw || "necrolai" in raw || "morticon" in raw || "styxoid" in raw ->
+                VfxVisualIdentityProfile("villain_mystic_underworld", Color(0xFF6D28D9), Color(0xFFE2E8F0), Color(0xFFC4B5FD), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.10f)
+            "dai_shi" in raw || "daishi" in raw || "camille" in raw || "rinshi" in raw ->
+                VfxVisualIdentityProfile("villain_dai_shi", Color(0xFF7C3AED), MorphinGold, Color(0xFF4ADE80), VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.14f)
+            "vile" in raw || "rito" in raw ->
+                VfxVisualIdentityProfile("villain_master_vile", Color(0xFF6D28D9), Color(0xFF22D3EE), MorphinGold, VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.14f)
+            "cyclopsis" in raw ->
+                VfxVisualIdentityProfile("villain_cyclopsis", RangerCrimson, CyberCyan, MorphinGold, VfxParticleShape.MECHANICAL_SPARK, customScaleMultiplier = 1.22f)
+            "vexor" in raw ->
+                VfxVisualIdentityProfile("villain_vexor", DangerRed, ShadowViolet, CyberCyan, VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.14f)
+            "malakor" in raw ->
+                VfxVisualIdentityProfile("villain_malakor", ShadowViolet, CyberCyan, Color(0xFFEC4899), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.16f)
+            else -> null
+        }
+    }
+
     // Individual Zord & Megazord Profiles (Phase 3E — Layer C/D Mecha Visual Identity)
     private val zordProfiles: Map<String, VfxVisualIdentityProfile> = mapOf(
         "zord_dragonzord" to VfxVisualIdentityProfile("zord_dragonzord", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.12f),
@@ -529,6 +636,7 @@ object VfxVisualIdentityResolver {
         enemyFaction: com.example.model.EnemyFaction? = null,
         enemyTier: com.example.model.EnemyVisualTier? = null,
         suitFormId: String? = null,
+        enemyCodexKey: String? = null,
     ): ResolvedVfxVisualIdentity {
         val base = season?.let { seasonProfiles[it] } ?: globalDefault
         val formProfile = if (!isZord && !isMegazord) resolveSuitFormProfile(suitFormId, characterKey) else null
@@ -539,8 +647,13 @@ object VfxVisualIdentityResolver {
         } else {
             null
         }
+        val enemyUnitProfile = if (!isZord && !isMegazord && (enemyFaction != null || !enemyCodexKey.isNullOrBlank())) {
+            resolveEnemyUnitProfile(enemyCodexKey, characterKey)
+        } else {
+            null
+        }
         val factionProfile = if (!isZord && !isMegazord) {
-            enemyFaction?.let { enemyFactionProfiles[it] }
+            enemyUnitProfile ?: enemyFaction?.let { enemyFactionProfiles[it] }
         } else {
             null
         }
@@ -643,6 +756,7 @@ object VfxVisualIdentityResolver {
         enemyFaction = identity.enemyFaction,
         enemyTier = identity.enemyTier,
         suitFormId = identity.suitFormId,
+        enemyCodexKey = identity.enemyCodexKey,
     )
 
     /**

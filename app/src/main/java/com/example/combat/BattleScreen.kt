@@ -1577,7 +1577,8 @@ fun ZordCommandDeck(
             }
 
             androidx.compose.animation.AnimatedVisibility(visible = !isMoveTrayCollapsed) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val isMultiZordLayout = state.isMultiZordBattle || state.allies.size > 1 || state.fusedCombinationId != null
+            Column(verticalArrangement = Arrangement.spacedBy(if (isMultiZordLayout) 4.dp else 6.dp)) {
 
             // 2. Move Classification Legend Strip (Quick > Heavy > Guard > Quick; no separate RPS stance buttons)
             Row(
@@ -1716,8 +1717,8 @@ fun ZordCommandDeck(
                 )
             }
 
-            // 4c. Multi-Zord Squadron Selector & Zord Fusion Meter (<= 3 Components)
-            if (state.isMultiZordBattle || state.allies.size > 1 || state.fusedCombinationId != null) {
+            // 4c. Compact Multi-Zord Squadron Selector & Unified Combo / Fusion Bar (<= 3 Units)
+            if (isMultiZordLayout) {
                 val availableFusion = remember(state.allies, state.fusedCombinationId) {
                     if (state.fusedCombinationId != null) null
                     else com.example.model.ZordFusionCatalog.findAvailableFusion(state.allies)
@@ -1726,66 +1727,87 @@ fun ZordCommandDeck(
                     state.allies.any { !com.example.model.ZordFusionCatalog.isEligibleForFusion(it.id) }
                 }
                 Surface(
-                    color = ObsidianVoid.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.65f)),
+                    color = ObsidianVoid.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.62f)),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("multi_zord_combat_hud"),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        // Row 1: Compact equal-width Zord unit selector pills (constant 48.dp height for 2 or 3 Zords)
                         if (state.allies.size > 1) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 state.allies.forEachIndexed { idx, zUnit ->
                                     val isCurrentActive = idx == state.activeAllyIndex
-                                    val hpPct = (zUnit.hp.toFloat() / zUnit.maxHp.coerceAtLeast(1).toFloat() * 100f).toInt()
+                                    val hpFraction = (zUnit.hp.toFloat() / zUnit.maxHp.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                                    val hpPct = (hpFraction * 100f).toInt()
                                     Surface(
                                         onClick = { onSelectActiveZordAlly(idx) },
                                         enabled = canAct && zUnit.isAlive,
                                         color = when {
-                                            !zUnit.isAlive -> SteelSurface.copy(alpha = 0.35f)
-                                            isCurrentActive -> MorphinGold.copy(alpha = 0.24f)
-                                            else -> CommandDeck
+                                            !zUnit.isAlive -> SteelSurface.copy(alpha = 0.32f)
+                                            isCurrentActive -> MorphinGold.copy(alpha = 0.22f)
+                                            else -> CommandDeck.copy(alpha = 0.92f)
                                         },
                                         border = BorderStroke(
                                             width = if (isCurrentActive) 1.5.dp else 1.dp,
                                             color = when {
                                                 !zUnit.isAlive -> DangerRed.copy(alpha = 0.45f)
                                                 isCurrentActive -> MorphinGold
-                                                else -> CyberCyan.copy(alpha = 0.55f)
+                                                else -> CyberCyan.copy(alpha = 0.50f)
                                             },
                                         ),
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
-                                            .heightIn(min = 38.dp)
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .testTag("multi_zord_ally_chip_$idx"),
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                            verticalArrangement = Arrangement.Center,
                                         ) {
                                             Text(
                                                 text = zUnit.name,
-                                                fontSize = 8.5.sp,
+                                                fontSize = 8.sp,
+                                                lineHeight = 9.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = if (isCurrentActive) MorphinGold else TextPrimary,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            LinearProgressIndicator(
+                                                progress = { if (zUnit.isAlive) hpFraction else 0f },
+                                                color = when {
+                                                    !zUnit.isAlive -> DangerRed
+                                                    hpFraction <= 0.30f -> DangerRed
+                                                    isCurrentActive -> MorphinGold
+                                                    else -> DragonEmerald
+                                                },
+                                                trackColor = SteelSurface,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(3.dp)
+                                                    .clip(RoundedCornerShape(2.dp)),
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
                                             Text(
-                                                text = if (zUnit.isAlive) "HP $hpPct% • EN ${zUnit.ep}" else "OFFLINE",
-                                                fontSize = 7.5.sp,
+                                                text = if (zUnit.isAlive) "$hpPct% • EN ${zUnit.ep}" else "OFFLINE",
+                                                fontSize = 7.sp,
+                                                lineHeight = 8.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (zUnit.isAlive) CyberCyan else DangerRed,
                                                 maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
@@ -1793,21 +1815,60 @@ fun ZordCommandDeck(
                             }
                         }
 
-                        // Multi-Zord Combination Attack Row (standardized strictly as "COMBO"; hold-to-inspect; >1 opens vertical panel list)
-                        if (usableZordCombos.isNotEmpty()) {
-                            val primaryZordCombo = usableZordCombos.first()
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
+                        // Row 2: Single Unified Tactical Bar (Fusion Meter left + proportionate COMBO & FUSE/SEPARATE controls right)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                Text(
-                                    text = "25 EN${if (usableZordCombos.size > 1) " • ${usableZordCombos.size} READY" else ""}",
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (canCombo) MorphinGold else TextSecondary,
-                                    modifier = Modifier.padding(end = 8.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (state.fusedCombinationId != null) {
+                                            "FUSED (${state.fusedComponentZords.size})"
+                                        } else {
+                                            "FUSION ${state.zordFusionMeter}%"
+                                        },
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (hasIneligible5Comp && state.fusedCombinationId == null) {
+                                        Text(
+                                            text = "PAIRS ONLY",
+                                            fontSize = 6.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                LinearProgressIndicator(
+                                    progress = {
+                                        if (state.fusedCombinationId != null) 1f
+                                        else (state.zordFusionMeter / 100f).coerceIn(0f, 1f)
+                                    },
+                                    color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
+                                    trackColor = SteelSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .testTag("zord_fusion_meter_bar"),
                                 )
+                            }
+
+                            if (usableZordCombos.isNotEmpty()) {
+                                val primaryZordCombo = usableZordCombos.first()
                                 Surface(
                                     color = if (canCombo) MorphinGold else SteelSurface,
                                     border = BorderStroke(
@@ -1844,84 +1905,29 @@ fun ZordCommandDeck(
                                         )
                                         .testTag("multi_zord_combo_button"),
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     ) {
                                         Text(
                                             text = "COMBO",
-                                            fontSize = 10.sp,
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (canCombo) ObsidianVoid else TextMuted,
                                             maxLines = 1,
                                         )
-                                    }
-                                }
-                            }
-
-                            if (showZordComboMenu && usableZordCombos.size > 1 && canCombo) {
-                                BackHandler { showZordComboMenu = false }
-                                ZordComboSelectionPanelList(
-                                    combos = usableZordCombos,
-                                    onExecuteCombo = { combo ->
-                                        showZordComboMenu = false
-                                        onPerformMultiZordComboById(combo.id)
-                                    },
-                                    onInspectCombo = { combo ->
-                                        inspectedMove = InspectedMoveInfo.MultiZordCombo(
-                                            combo = combo,
-                                            accentColor = combo.primaryColor,
-                                        )
-                                    },
-                                    onDismiss = { showZordComboMenu = false },
-                                )
-                            }
-                        }
-
-                        // Zord Fusion Meter Row (<= 3 Components Combine / Separate)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = if (state.fusedCombinationId != null) {
-                                            "ZORD FUSION ACTIVE (${state.fusedComponentZords.size} UNITS)"
-                                        } else {
-                                            "ZORD FUSION METER • ${state.zordFusionMeter}%"
-                                        },
-                                        fontSize = 8.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
-                                    )
-                                    if (hasIneligible5Comp && state.fusedCombinationId == null) {
                                         Text(
-                                            text = "DESIGNATED PAIRS ONLY",
+                                            text = if (usableZordCombos.size > 1) "25 EN • ${usableZordCombos.size}" else "25 EN",
                                             fontSize = 7.sp,
+                                            lineHeight = 8.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = TextSecondary,
+                                            color = if (canCombo) ObsidianVoid.copy(alpha = 0.85f) else TextSecondary,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
-                                LinearProgressIndicator(
-                                    progress = {
-                                        if (state.fusedCombinationId != null) 1f
-                                        else (state.zordFusionMeter / 100f).coerceIn(0f, 1f)
-                                    },
-                                    color = if (state.zordFusionMeter >= 100 || state.fusedCombinationId != null) MorphinGold else CyberCyan,
-                                    trackColor = SteelSurface,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .testTag("zord_fusion_meter_bar"),
-                                )
                             }
 
                             if (state.fusedCombinationId != null) {
@@ -1937,13 +1943,14 @@ fun ZordCommandDeck(
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     ) {
                                         Text(
                                             text = "SEPARATE",
                                             fontSize = 8.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = TextPrimary,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
@@ -1959,19 +1966,48 @@ fun ZordCommandDeck(
                                         .heightIn(min = 48.dp)
                                         .testTag("zord_fusion_combine_button"),
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                     ) {
                                         Text(
-                                            text = if (canFuse) "FUSE ZORDS" else "FUSE (${state.zordFusionMeter}%)",
-                                            fontSize = 8.5.sp,
+                                            text = "FUSE",
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (canFuse) ObsidianVoid else TextMuted,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = if (canFuse) "READY" else "${state.zordFusionMeter}%",
+                                            fontSize = 7.sp,
+                                            lineHeight = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (canFuse) ObsidianVoid.copy(alpha = 0.85f) else TextSecondary,
+                                            maxLines = 1,
                                         )
                                     }
                                 }
                             }
+                        }
+
+                        if (usableZordCombos.isNotEmpty() && showZordComboMenu && usableZordCombos.size > 1 && canCombo) {
+                            BackHandler { showZordComboMenu = false }
+                            ZordComboSelectionPanelList(
+                                combos = usableZordCombos,
+                                onExecuteCombo = { combo ->
+                                    showZordComboMenu = false
+                                    onPerformMultiZordComboById(combo.id)
+                                },
+                                onInspectCombo = { combo ->
+                                    inspectedMove = InspectedMoveInfo.MultiZordCombo(
+                                        combo = combo,
+                                        accentColor = combo.primaryColor,
+                                    )
+                                },
+                                onDismiss = { showZordComboMenu = false },
+                            )
                         }
                     }
                 }

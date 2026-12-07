@@ -519,6 +519,256 @@ object LivingEnvironmentProfileRegistry {
         ),
     )
 
+    // 5B. Machine Moon Floor 2: Power Relay & Toy Workshop
+    val MOON_F2_POWER_WORKSHOP = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.MOON_F2_POWER_WORKSHOP.id,
+        displayName = "Machine Moon Power & Toy Workshop",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.FOUNDRY_SMELTER_HEAT_SHIMMER,
+            description = "Copper dynamo coils cycling yellow power routing buses and brass clockwork gears.",
+            naturalTempoScale = 1.0f,
+            maxParticles = 10,
+            primaryAccent = MorphinGold,
+            secondaryAccent = Color(0xFFF59E0B),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.FOUNDRY_MOLTEN_POUR_GLOW,
+            displayName = "Dynamo Power Bus Pulse",
+            intervalSec = 8.5f,
+            durationSec = 2.2f,
+            targetLayer = 2,
+            accentColor = MorphinGold,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.FOUNDRY_SPARK_CASCADE,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_elem_lightning",
+            maxPulseAlpha = 0.22f,
+            accentColor = MorphinGold,
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF241B0D),
+            rimAccent = Color(0xFFFDE047),
+            lightShaftIntensity = 0.15f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_f2_dynamo_breaker",
+                environmentId = BattlefieldEnvironmentRegistry.MOON_F2_POWER_WORKSHOP.id,
+                displayName = "Yellow Bus Dynamo Breaker",
+                category = EnvObjectCategory.GENERATOR_CONDUIT,
+                placement = EnvStagePlacement(0.12f, 0.59f, renderLayer = 3, slotKey = "LEFT_DYNAMO"),
+                accentColor = MorphinGold,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.GRANT_ACTING_TEAM_EP,
+                    magnitude = 16,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} reroutes the Yellow Power Bus (+16 EP to squad)!",
+                ),
+                contextualPrompt = "ROUTE POWER",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 5C. Machine Moon Floor 3: Orbital Targeting Gallery
+    val MOON_F3_TARGETING_GALLERY = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.MOON_F3_TARGETING_GALLERY.id,
+        displayName = "Machine Moon Orbital Targeting Gallery",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.COMMAND_PYLON_ENERGY_HUM,
+            description = "Cobalt-blue prism targeting arrays sweeping orbital rangefinders over the lunar horizon.",
+            naturalTempoScale = 0.96f,
+            maxParticles = 10,
+            primaryAccent = CyberCyan,
+            secondaryAccent = Color(0xFF3B82F6),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.SPIRE_GRID_RELAY_SURGE,
+            displayName = "Orbital Rangefinder Sweep",
+            intervalSec = 8.2f,
+            durationSec = 2.1f,
+            targetLayer = 2,
+            accentColor = CyberCyan,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.PYLON_RESONANCE_RIPPLE,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_def_energy_shield",
+            maxPulseAlpha = 0.22f,
+            accentColor = Color(0xFF38BDF8),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF0D1D36),
+            rimAccent = Color(0xFF60A5FA),
+            lightShaftIntensity = 0.15f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_f3_prism_scrambler",
+                environmentId = BattlefieldEnvironmentRegistry.MOON_F3_TARGETING_GALLERY.id,
+                displayName = "Blue Prism Scrambler",
+                category = EnvObjectCategory.CONSOLE_SWITCH,
+                placement = EnvStagePlacement(0.11f, 0.59f, renderLayer = 3, slotKey = "LEFT_PRISM"),
+                accentColor = CyberCyan,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.SHIELD_ACTING_TEAM,
+                    magnitude = 130,
+                    statusEffect = StatusEffectType.SHIELD,
+                    statusTurns = 2,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} scrambles the Blue Targeting Array — squad shielded!",
+                ),
+                contextualPrompt = "SCRAMBLE LOCK",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 5D. Machine Moon Floor 4: High-Voltage Surge Arena
+    val MOON_F4_VOLTAGE_ARENA = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.MOON_F4_VOLTAGE_ARENA.id,
+        displayName = "Machine Moon High-Voltage Surge Arena",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.REACTOR_PLASMA_CONDUIT_PULSE,
+            description = "Towering emerald Tesla capacitor pylons discharging electric arcs across arena catwalks.",
+            naturalTempoScale = 1.06f,
+            maxParticles = 12,
+            primaryAccent = DragonEmerald,
+            secondaryAccent = Color(0xFF4ADE80),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.REACTOR_COOLANT_VENT_CYCLE,
+            displayName = "Tesla Overload Arc Discharge",
+            intervalSec = 7.4f,
+            durationSec = 2.0f,
+            targetLayer = 2,
+            accentColor = DragonEmerald,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.REACTOR_OVERLOAD_ARC,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_elem_lightning",
+            maxPulseAlpha = 0.24f,
+            accentColor = DragonEmerald,
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF0E2A1C),
+            rimAccent = Color(0xFF4ADE80),
+            lightShaftIntensity = 0.16f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_f4_surge_grounding_rod",
+                environmentId = BattlefieldEnvironmentRegistry.MOON_F4_VOLTAGE_ARENA.id,
+                displayName = "Green Surge Grounding Cell",
+                category = EnvObjectCategory.GENERATOR_CONDUIT,
+                placement = EnvStagePlacement(0.50f, 0.58f, renderLayer = 3, slotKey = "CENTER_PYLON"),
+                accentColor = DragonEmerald,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION, EnvInteractionTrigger.ATTACK_TRIGGERED),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.OVERLOAD_DETONATION,
+                    magnitude = 120,
+                    pixelVfxEffectId = "vfx_elem_lightning",
+                    summaryTemplate = "{actor} discharges the Green Voltage Cell across enemy ranks!",
+                ),
+                contextualPrompt = "OVERLOAD CELL",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 5E. Machine Moon Floor 5: Royal Optical Sync Spire
+    val MOON_F5_OPTICAL_SPIRE = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.MOON_F5_OPTICAL_SPIRE.id,
+        displayName = "Machine Moon Royal Optical Sync Spire",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.SANCTUM_IMPERIAL_MONOLITH_HUM,
+            description = "Crimson optical frequency crystals resonating around Queen Machina's gilded command spire.",
+            naturalTempoScale = 0.94f,
+            maxParticles = 10,
+            primaryAccent = RangerCrimson,
+            secondaryAccent = MorphinGold,
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.THRONE_BARRIER_HARMONIC_PULSE,
+            displayName = "Optical Frequency Prism Sweep",
+            intervalSec = 8.4f,
+            durationSec = 2.3f,
+            targetLayer = 2,
+            accentColor = RangerCrimson,
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.SANCTUM_GOLD_SHOCKWAVE_ECHO,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_elem_fire",
+            maxPulseAlpha = 0.24f,
+            accentColor = RangerCrimson,
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF2B0E1D),
+            rimAccent = Color(0xFFF59E0B),
+            lightShaftIntensity = 0.16f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_f5_optical_tuner",
+                environmentId = BattlefieldEnvironmentRegistry.MOON_F5_OPTICAL_SPIRE.id,
+                displayName = "Red Optical Frequency Prism",
+                category = EnvObjectCategory.CONSOLE_SWITCH,
+                placement = EnvStagePlacement(0.11f, 0.58f, renderLayer = 3, slotKey = "LEFT_CONSOLE"),
+                accentColor = RangerCrimson,
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.GRANT_ACTING_TEAM_EP,
+                    magnitude = 18,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} tunes the Red Optical Frequency Prism (+18 EP)!",
+                ),
+                contextualPrompt = "SYNC PRISM",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
     // 6. Machine Empire Throne Sanctum (Imperial security barrier + enemy-authorized throne relay)
     val MOON_THRONE_SANCTUM = LivingEnvironmentProfile(
         environmentId = BattlefieldEnvironmentRegistry.MOON_THRONE_SANCTUM.id,
@@ -1218,6 +1468,10 @@ object LivingEnvironmentProfileRegistry {
         TOWER_ADVANCED_ABYSS,
         TOWER_EXPERT_ZEDD_CITADEL,
         MOON_FOUNDRY_DECK,
+        MOON_F2_POWER_WORKSHOP,
+        MOON_F3_TARGETING_GALLERY,
+        MOON_F4_VOLTAGE_ARENA,
+        MOON_F5_OPTICAL_SPIRE,
         MOON_THRONE_SANCTUM,
         MOON_BASE_APPROACH,
         ANGEL_GROVE_HIGHWAY,

@@ -16,7 +16,7 @@ object HdMmprGreenAndDragonzordFullBodyManifest {
             entityClass = HdEntityClass.RANGER,
             variantId = "classic",
             displayName = "MMPR Green Ranger",
-            pivot = HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 0.91f),
+            pivot = HdPivotPoint(0.50f, 236f / 256f, 236f / 256f, 1.0f),
             defaultIdleStateKey = HdRangerAnimState.STANDARD_IDLE.stateKey,
             defaultCombatIdleStateKey = HdRangerAnimState.BATTLE_IDLE.stateKey,
             sourceMastersDirectory = "hd_anim_sources/mmpr_green",

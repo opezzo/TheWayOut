@@ -134,6 +134,7 @@ fun FormationGridEditor(
     ownedZords: List<OwnedZord> = emptyList(),
     onSaveFormation: (List<String>, Map<String, Int>) -> Unit,
     onSaveFormationSlot: ((Int, String, List<String>, Map<String, Int>, String, String, Boolean) -> Unit)? = null,
+    onSaveFormationSlotWithMultiZord: ((Int, String, List<String>, Map<String, Int>, String, String, Boolean, List<String>) -> Unit)? = null,
     onSwitchFormationSlot: ((Int) -> Unit)? = null,
     onInspectRanger: ((String) -> Unit)? = null,
 ) {
@@ -144,6 +145,7 @@ fun FormationGridEditor(
         profile.squadFormation,
         profile.activeZordId,
         profile.activeCombinedZordId,
+        profile.multiZordIds,
         ownedRangerList,
         ownedZords,
     ) {
@@ -160,6 +162,9 @@ fun FormationGridEditor(
             TacticalGridEngine.normalizeFormation(currentSavedSlot.squadIds, currentSavedSlot.squadFormation)
         }
     }
+    val initialMultiZordIds = remember(currentSavedSlot, ownedZords) {
+        SavedFormationManager.resolveEffectiveMultiZordIds(currentSavedSlot, ownedZords)
+    }
 
     var draftName by remember(editingSlotIndex, currentSavedSlot.name) {
         mutableStateOf(currentSavedSlot.name)
@@ -172,6 +177,9 @@ fun FormationGridEditor(
     }
     var draftCombinedZordId by remember(editingSlotIndex, currentSavedSlot.activeCombinedZordId) {
         mutableStateOf(currentSavedSlot.activeCombinedZordId)
+    }
+    var draftMultiZordIds by remember(editingSlotIndex, initialMultiZordIds) {
+        mutableStateOf(initialMultiZordIds)
     }
     var selectedSlot by remember { mutableIntStateOf(0) }
     var rosterSortOption by remember { mutableStateOf(RosterSortOption.POWER) }
@@ -222,7 +230,8 @@ fun FormationGridEditor(
     val hasChanges = draftFormation != initialNormalized ||
         draftName.trim() != currentSavedSlot.name.trim() ||
         draftZordId != currentSavedSlot.activeZordId ||
-        draftCombinedZordId != currentSavedSlot.activeCombinedZordId
+        draftCombinedZordId != currentSavedSlot.activeCombinedZordId ||
+        draftMultiZordIds != initialMultiZordIds
 
     var focusedRangerId by remember(editingSlotIndex) {
         mutableStateOf(
@@ -374,32 +383,57 @@ fun FormationGridEditor(
                         activeSlotIndex = activeSlotIndex,
                         hasChanges = hasChanges,
                         canSave = draftSquadIds.isNotEmpty(),
-                        canSaveAndActivate = editingSlotIndex != activeSlotIndex && onSaveFormationSlot != null,
+                        canSaveAndActivate = editingSlotIndex != activeSlotIndex && (onSaveFormationSlotWithMultiZord != null || onSaveFormationSlot != null),
                         onSave = {
-                            if (onSaveFormationSlot != null) {
-                                onSaveFormationSlot(
+                            val cleanName = draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) }
+                            val activate = editingSlotIndex == activeSlotIndex
+                            when {
+                                onSaveFormationSlotWithMultiZord != null -> onSaveFormationSlotWithMultiZord(
                                     editingSlotIndex,
-                                    draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) },
+                                    cleanName,
                                     draftSquadIds,
                                     draftFormation,
                                     draftZordId,
                                     draftCombinedZordId,
-                                    editingSlotIndex == activeSlotIndex,
+                                    activate,
+                                    draftMultiZordIds,
                                 )
-                            } else {
-                                onSaveFormation(draftSquadIds, draftFormation)
+                                onSaveFormationSlot != null -> onSaveFormationSlot(
+                                    editingSlotIndex,
+                                    cleanName,
+                                    draftSquadIds,
+                                    draftFormation,
+                                    draftZordId,
+                                    draftCombinedZordId,
+                                    activate,
+                                )
+                                else -> onSaveFormation(draftSquadIds, draftFormation)
                             }
                         },
                         onSaveAndActivate = {
-                            onSaveFormationSlot?.invoke(
-                                editingSlotIndex,
-                                draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) },
-                                draftSquadIds,
-                                draftFormation,
-                                draftZordId,
-                                draftCombinedZordId,
-                                true,
-                            )
+                            val cleanName = draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) }
+                            if (onSaveFormationSlotWithMultiZord != null) {
+                                onSaveFormationSlotWithMultiZord(
+                                    editingSlotIndex,
+                                    cleanName,
+                                    draftSquadIds,
+                                    draftFormation,
+                                    draftZordId,
+                                    draftCombinedZordId,
+                                    true,
+                                    draftMultiZordIds,
+                                )
+                            } else {
+                                onSaveFormationSlot?.invoke(
+                                    editingSlotIndex,
+                                    cleanName,
+                                    draftSquadIds,
+                                    draftFormation,
+                                    draftZordId,
+                                    draftCombinedZordId,
+                                    true,
+                                )
+                            }
                         },
                     )
                 }
@@ -589,32 +623,57 @@ fun FormationGridEditor(
                     activeSlotIndex = activeSlotIndex,
                     hasChanges = hasChanges,
                     canSave = draftSquadIds.isNotEmpty(),
-                    canSaveAndActivate = editingSlotIndex != activeSlotIndex && onSaveFormationSlot != null,
+                    canSaveAndActivate = editingSlotIndex != activeSlotIndex && (onSaveFormationSlotWithMultiZord != null || onSaveFormationSlot != null),
                     onSave = {
-                        if (onSaveFormationSlot != null) {
-                            onSaveFormationSlot(
+                        val cleanName = draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) }
+                        val activate = editingSlotIndex == activeSlotIndex
+                        when {
+                            onSaveFormationSlotWithMultiZord != null -> onSaveFormationSlotWithMultiZord(
                                 editingSlotIndex,
-                                draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) },
+                                cleanName,
                                 draftSquadIds,
                                 draftFormation,
                                 draftZordId,
                                 draftCombinedZordId,
-                                editingSlotIndex == activeSlotIndex,
+                                activate,
+                                draftMultiZordIds,
                             )
-                        } else {
-                            onSaveFormation(draftSquadIds, draftFormation)
+                            onSaveFormationSlot != null -> onSaveFormationSlot(
+                                editingSlotIndex,
+                                cleanName,
+                                draftSquadIds,
+                                draftFormation,
+                                draftZordId,
+                                draftCombinedZordId,
+                                activate,
+                            )
+                            else -> onSaveFormation(draftSquadIds, draftFormation)
                         }
                     },
                     onSaveAndActivate = {
-                        onSaveFormationSlot?.invoke(
-                            editingSlotIndex,
-                            draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) },
-                            draftSquadIds,
-                            draftFormation,
-                            draftZordId,
-                            draftCombinedZordId,
-                            true,
-                        )
+                        val cleanName = draftName.trim().ifBlank { SavedFormationManager.defaultSlotName(editingSlotIndex) }
+                        if (onSaveFormationSlotWithMultiZord != null) {
+                            onSaveFormationSlotWithMultiZord(
+                                editingSlotIndex,
+                                cleanName,
+                                draftSquadIds,
+                                draftFormation,
+                                draftZordId,
+                                draftCombinedZordId,
+                                true,
+                                draftMultiZordIds,
+                            )
+                        } else {
+                            onSaveFormationSlot?.invoke(
+                                editingSlotIndex,
+                                cleanName,
+                                draftSquadIds,
+                                draftFormation,
+                                draftZordId,
+                                draftCombinedZordId,
+                                true,
+                            )
+                        }
                     },
                 )
             }
@@ -639,7 +698,7 @@ fun FormationGridEditor(
         }
     }
 
-    // Menu Modal 2: Zord & Combined Zord Selection
+    // Menu Modal 2: Zord, Combined Zord & Per-Formation Multi-Zord Trio Selection
     if (showZordMenu) {
         FormationZordMenuDialog(
             unlockedZords = unlockedZords,
@@ -648,14 +707,38 @@ fun FormationGridEditor(
             busyZordIds = busyZordIds,
             selectedZordId = draftZordId,
             selectedCombinedZordId = draftCombinedZordId,
+            selectedMultiZordIds = draftMultiZordIds,
+            formationSlotTitle = "Formation ${editingSlotIndex + 1} (${draftName.trim().ifBlank { currentSavedSlot.name }})",
             activeSquadIds = draftSquadIds,
             onSelectZord = { id ->
                 if (AuricConquerorRules.isAvailableForFormation(id, draftSquadIds)) {
                     draftZordId = id
                     draftCombinedZordId = ""
+                    draftMultiZordIds = (listOf(id) + draftMultiZordIds.filterNot { it == id }).take(3)
                 }
             },
-            onSelectCombinedZord = { comboId -> draftCombinedZordId = comboId },
+            onSelectCombinedZord = { comboId ->
+                draftCombinedZordId = comboId
+                draftMultiZordIds = (listOf(comboId) + draftMultiZordIds.filterNot { it == comboId }).take(3)
+            },
+            onToggleMultiZord = { id ->
+                val updated = if (id in draftMultiZordIds) {
+                    (draftMultiZordIds - id).ifEmpty { listOf(id) }
+                } else if (draftMultiZordIds.size < 3) {
+                    draftMultiZordIds + id
+                } else {
+                    draftMultiZordIds.dropLast(1) + id
+                }
+                draftMultiZordIds = updated
+                updated.firstOrNull()?.let { primary ->
+                    if (primary.startsWith("combo_")) {
+                        draftCombinedZordId = primary
+                    } else {
+                        draftZordId = primary
+                        draftCombinedZordId = ""
+                    }
+                }
+            },
             onDismiss = { showZordMenu = false },
         )
     }

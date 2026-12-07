@@ -60,6 +60,7 @@ import com.example.model.CodexRewardSection
 import com.example.model.CombatCodexEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
+import com.example.model.ZordDeploymentPolicy
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
@@ -235,6 +236,7 @@ private data class OfflineProfileDto(
     val gridDungeonDiscoveredSecrets: List<String> = emptyList(),
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
     val gridDungeonWeekKey: String = "",
+    val gridDungeonJournalEntries: List<String> = emptyList(),
     val completedTutorialIds: List<String> = emptyList(),
     val visitedTutorialSections: List<String> = emptyList(),
     val settingsBrightness: Float = 1.0f,
@@ -554,6 +556,7 @@ class OfflineGameRepository(
         gridDungeonDiscoveredSecrets = updated.gridDungeonDiscoveredSecrets,
         gridDungeonWeeklyClearedRooms = updated.gridDungeonWeeklyClearedRooms,
         gridDungeonWeekKey = updated.gridDungeonWeekKey,
+        gridDungeonJournalEntries = updated.gridDungeonJournalEntries,
         gridDungeonChallengeClears = updated.gridDungeonChallengeClears,
         unlockedCosmeticIds = updated.unlockedCosmeticIds,
         zordMaterials = updated.zordMaterials,
@@ -692,8 +695,9 @@ class OfflineGameRepository(
     }
 
     override suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit> {
-        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
         return mutateSnapshot { snap ->
+            val domainRangers = snap.rangers.map { it.toDomain() }
             val domainZords = snap.zords.map { it.toDomain() }
             val validOwnedIds = cleaned.filter { zId ->
                 val isBaseUnlocked = domainZords.find { it.zordId == zId }?.unlocked == true
@@ -701,12 +705,44 @@ class OfflineGameRepository(
                 val isComboUnlocked = combo != null && ZordCombinationCatalog.isCombinationEligible(combo, domainZords)
                 isBaseUnlocked || isComboUnlocked
             }
-            val nextPrimary = validOwnedIds.firstOrNull() ?: snap.profile.activeZordId
-            snap.copy(
-                profile = snap.profile.copy(
-                    multiZordIds = validOwnedIds,
+            val p = snap.profile
+            val domainProfile = p.toDomain()
+            val activeSlot = p.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
+            var baseMap = p.savedFormations
+            if (activeSlot != 0 && "0" !in baseMap) {
+                val slot0 = SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = 0)
+                baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
+            }
+            val existingSlot = baseMap[activeSlot.toString()]?.let { SavedFormationManager.decode(it) }
+                ?: SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = activeSlot)
+            val firstSelected = validOwnedIds.firstOrNull()
+            val nextPrimary = when {
+                firstSelected == null -> p.activeZordId
+                firstSelected.startsWith("combo_") -> existingSlot.activeZordId.ifBlank { p.activeZordId }
+                else -> firstSelected
+            }
+            val nextCombined = when {
+                firstSelected?.startsWith("combo_") == true -> firstSelected
+                firstSelected != null -> ""
+                else -> p.activeCombinedZordId
+            }
+            val updatedSlot = SavedFormationManager.recomputeSlotTelemetry(
+                existingSlot.copy(
+                    slotIndex = activeSlot,
                     activeZordId = nextPrimary,
-                    activeCombinedZordId = if (validOwnedIds.firstOrNull()?.startsWith("combo_") == true) "" else snap.profile.activeCombinedZordId,
+                    activeCombinedZordId = nextCombined,
+                    multiZordIds = validOwnedIds.ifEmpty { listOf(nextPrimary) },
+                ),
+                domainRangers,
+                domainZords,
+            )
+            val nextSavedMap = SavedFormationManager.upsertSlot(baseMap, updatedSlot)
+            snap.copy(
+                profile = p.copy(
+                    multiZordIds = updatedSlot.multiZordIds,
+                    activeZordId = updatedSlot.activeZordId,
+                    activeCombinedZordId = updatedSlot.activeCombinedZordId,
+                    savedFormations = nextSavedMap,
                 ),
             ) to Unit
         }
@@ -787,6 +823,7 @@ class OfflineGameRepository(
         var updatedClaimedActRewards = p.claimedActCompletionRewards
         var updatedCompletedActChallenges = p.completedActChallenges
         var actUnlockRangerId: String? = null
+        var actUnlockZordId: String? = null
 
         if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
             val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
@@ -872,7 +909,7 @@ class OfflineGameRepository(
                 }
             }
 
-            // Act I Completion: Permanent Dairanger Red + Unrestricted Replay + Permanent Red Dragon Zord Event
+            // Earth Prime Act Completion: Permanent Ranger / Megazord Unlock + Unrestricted Replay + Permanent Post-Act Mode
             val actMission = EarthPrimeCampaignCatalog.missionById(missionId)
             if (actMission != null && actMission.isActFinale) {
                 val actDef = EarthPrimeCampaignCatalog.actById(actMission.actId)
@@ -886,9 +923,14 @@ class OfflineGameRepository(
                         bonusCrystals += pkg.morphinCrystals
                         bonusKeys += pkg.supplyKeys
                         bonusCores += pkg.upgradeCores
-                        actUnlockRangerId = pkg.permanentRangerId
-                        val rangerTitle = GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
-                        val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $rangerTitle & Unrestricted Replay unlocked!"
+                        actUnlockRangerId = pkg.permanentRangerId.takeIf { it.isNotBlank() }
+                        actUnlockZordId = pkg.permanentZordId?.takeIf { it.isNotBlank() }
+                        val unlockLabel = when {
+                            !pkg.permanentZordId.isNullOrBlank() -> GameCatalog.getZord(pkg.permanentZordId)?.name ?: "Featured Megazord"
+                            pkg.permanentRangerId.isNotBlank() -> GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
+                            else -> "Act Reward"
+                        }
+                        val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $unlockLabel & Unrestricted Replay unlocked!"
                         masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
                     }
                 }
@@ -1102,7 +1144,7 @@ class OfflineGameRepository(
             }
         }
 
-        // Earth Prime Act Completion Permanent Ranger Unlock (e.g., Dairanger Red on Act I clear)
+        // Earth Prime Act Completion Permanent Ranger / Megazord Unlock (e.g., Dairanger Red, Damon, or Astro Megazord)
         if (!actUnlockRangerId.isNullOrBlank()) {
             val alreadyUnlocked = nextRangers.find { it.rangerId == actUnlockRangerId }?.unlocked == true
             if (!alreadyUnlocked) {
@@ -1113,6 +1155,22 @@ class OfflineGameRepository(
                         level = max(current.level, 1L),
                         stars = max(current.stars, 1L),
                         prestigeLevel = current.prestigeLevel,
+                    )
+                }
+            }
+        }
+        if (!actUnlockZordId.isNullOrBlank()) {
+            val alreadyUnlocked = nextZords.find { it.zordId == actUnlockZordId }?.unlocked == true
+            if (!alreadyUnlocked) {
+                nextZords = updateOrAddZord(nextZords, actUnlockZordId) { current ->
+                    current.copy(
+                        unlocked = true,
+                        shards = max(current.shards, 0L),
+                        level = max(current.level, 1L),
+                        stars = max(current.stars, 1L),
+                        prestigeLevel = current.prestigeLevel,
+                        reactorTier = max(current.reactorTier, 1L),
+                        chassisTier = max(current.chassisTier, 1L),
                     )
                 }
             }
@@ -1384,7 +1442,7 @@ class OfflineGameRepository(
         val newWins = if (victory) p.pvpWins + 1L else p.pvpWins
         val coinsReward = if (victory) 240L else 90L
         val crystalsReward = if (victory) 25L else 5L
-        val passXpGain = if (victory) 80L else 35L
+        val passXpGain = if (victory) 35L else 15L
         val nowSec = System.currentTimeMillis() / 1000L
 
         var nextProfile = applyActivePassXp(
@@ -1400,7 +1458,10 @@ class OfflineGameRepository(
             passXpGain,
         )
         if (victory) {
-            com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), 80L)?.let { mOut ->
+            com.example.model.TerraVentureCatalog.applyMasterXp(
+                nextProfile.toDomain(),
+                com.example.model.TerraVentureCatalog.PVP_VICTORY_MASTER_XP,
+            )?.let { mOut ->
                 nextProfile = nextProfile.copy(
                     masterLevels = mOut.newLevelsMap,
                     masterXp = mOut.newXpMap,
@@ -1487,7 +1548,7 @@ class OfflineGameRepository(
                 ),
                 mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
             ),
-            if (isMegaPod) 45L else 20L,
+            if (isMegaPod) 18L else 8L,
         )
 
         var nextRangers = snap.rangers
@@ -1724,7 +1785,7 @@ class OfflineGameRepository(
                 ),
                 mapOf(DailyMissionCategory.HANGAR_ACTION to 1L),
             ),
-            if (useCrystals) 50L else 25L,
+            if (useCrystals) 20L else 10L,
         )
 
         val primaryIsZord = rangerShards == 0 && zordShards > 0 && zord != null
@@ -3092,8 +3153,10 @@ class OfflineGameRepository(
             updatedMap[towerPassTrack.id] = (prevTowerXp + rewards.passXp.toLong()).coerceAtLeast(0L)
             nextProfile = nextProfile.copy(passXpByTrack = updatedMap)
         }
-        val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
-            (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
+        val towerMasterXp = com.example.model.TerraVentureCatalog.towerMasterXpReward(
+            modifierCount = usedModifierIds.size,
+            hiddenZordDefeated = hiddenZordTriggered && hiddenZordDefeated,
+        )
         com.example.model.TerraVentureCatalog.applyMasterXp(nextProfile.toDomain(), towerMasterXp)?.let { mOut ->
             nextProfile = nextProfile.copy(
                 masterLevels = mOut.newLevelsMap,
@@ -3290,6 +3353,7 @@ class OfflineGameRepository(
         activeZordId: String,
         activeCombinedZordId: String,
         switchToSlot: Boolean,
+        multiZordIds: List<String>,
     ): Result<Unit> = mutateSnapshot { snap ->
         val clampedSlot = slotIndex.coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
         val cleanSquad = squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
@@ -3301,16 +3365,37 @@ class OfflineGameRepository(
             throw IllegalStateException("Only unlocked Rangers can be assigned to a Formation!")
         }
         val p = snap.profile
+        val domainProfile = p.toDomain()
         val domainRangers = snap.rangers.map { it.toDomain() }
         val domainZords = snap.zords.map { it.toDomain() }
         val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
+        val currentActiveSlot = p.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
 
-        // Preserve existing Slot 0 before writing to Slot 1/2 so editing one slot never overwrites another
+        // Preserve existing Slot 0 & current active slot before writing so editing one slot never overwrites another
         var baseMap = p.savedFormations
         if (clampedSlot != 0 && "0" !in baseMap) {
-            val slot0 = SavedFormationManager.buildFromActiveProfile(p.toDomain(), domainRangers, domainZords, slotIndex = 0)
+            val slot0 = SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = 0)
             baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
         }
+        if (clampedSlot != currentActiveSlot && currentActiveSlot.toString() !in baseMap) {
+            val activeSnapshot = SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = currentActiveSlot)
+            baseMap = SavedFormationManager.upsertSlot(baseMap, activeSnapshot)
+        }
+
+        val existingSlot = baseMap[clampedSlot.toString()]?.let { SavedFormationManager.decode(it) }
+        val resolvedPrimaryZord = activeZordId.ifBlank { p.activeZordId.ifBlank { "zord_dino_megazord" } }
+        val resolvedMultiZords = multiZordIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+            .ifEmpty {
+                existingSlot?.multiZordIds?.filter { it.isNotBlank() }?.distinct()?.take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+                    ?: if (clampedSlot == currentActiveSlot && p.multiZordIds.isNotEmpty()) {
+                        p.multiZordIds.filter { it.isNotBlank() }.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+                    } else {
+                        listOf(activeCombinedZordId.ifBlank { resolvedPrimaryZord })
+                    }
+            }
 
         val updatedSlot = SavedFormationManager.recomputeSlotTelemetry(
             SavedFormationSlot(
@@ -3318,8 +3403,9 @@ class OfflineGameRepository(
                 name = name.trim().ifBlank { SavedFormationManager.defaultSlotName(clampedSlot) }.take(24),
                 squadIds = cleanSquad,
                 squadFormation = normalized,
-                activeZordId = activeZordId.ifBlank { p.activeZordId.ifBlank { "zord_dino_megazord" } },
+                activeZordId = resolvedPrimaryZord,
                 activeCombinedZordId = activeCombinedZordId,
+                multiZordIds = resolvedMultiZords,
                 equippedWeapons = cleanSquad.associateWith { SignatureWeaponCatalog.weaponFor(it).id },
             ),
             domainRangers,
@@ -3335,6 +3421,7 @@ class OfflineGameRepository(
                 squadFormation = updatedSlot.squadFormation,
                 activeZordId = updatedSlot.activeZordId,
                 activeCombinedZordId = updatedSlot.activeCombinedZordId,
+                multiZordIds = updatedSlot.multiZordIds,
             )
         } else {
             p.copy(savedFormations = nextSavedMap)
@@ -3353,10 +3440,15 @@ class OfflineGameRepository(
         val domainProfile = p.toDomain()
         val domainRangers = snap.rangers.map { it.toDomain() }
         val domainZords = snap.zords.map { it.toDomain() }
+        val previousSlot = p.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
         var baseMap = p.savedFormations
         if ("0" !in baseMap) {
             val slot0 = SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = 0)
             baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
+        }
+        if (previousSlot != clampedSlot && previousSlot.toString() !in baseMap) {
+            val prevSnapshot = SavedFormationManager.buildFromActiveProfile(domainProfile, domainRangers, domainZords, slotIndex = previousSlot)
+            baseMap = SavedFormationManager.upsertSlot(baseMap, prevSnapshot)
         }
         val allSlots = SavedFormationManager.loadAllSlots(
             domainProfile.copy(savedFormations = baseMap),
@@ -3364,6 +3456,7 @@ class OfflineGameRepository(
             domainZords,
         )
         val target = allSlots[clampedSlot]
+        val targetMultiZords = SavedFormationManager.resolveEffectiveMultiZordIds(target, domainZords)
         val nextProfile = if (target.squadIds.isNotEmpty()) {
             val safeZordId = AuricConquerorRules.sanitizeActiveZordForFormation(
                 requestedZordId = target.activeZordId.ifBlank { p.activeZordId },
@@ -3377,11 +3470,15 @@ class OfflineGameRepository(
                 squadFormation = target.squadFormation,
                 activeZordId = safeZordId,
                 activeCombinedZordId = target.activeCombinedZordId,
+                multiZordIds = targetMultiZords,
             )
         } else {
             p.copy(
                 activeFormationSlot = clampedSlot.toLong(),
                 savedFormations = baseMap,
+                activeZordId = target.activeZordId.ifBlank { p.activeZordId },
+                activeCombinedZordId = target.activeCombinedZordId,
+                multiZordIds = targetMultiZords,
             )
         }
         snap.copy(profile = nextProfile) to Unit
@@ -4191,6 +4288,7 @@ class OfflineGameRepository(
         gridDungeonDiscoveredSecrets = gridDungeonDiscoveredSecrets,
         gridDungeonWeeklyClearedRooms = gridDungeonWeeklyClearedRooms,
         gridDungeonWeekKey = gridDungeonWeekKey,
+        gridDungeonJournalEntries = gridDungeonJournalEntries,
         completedTutorialIds = completedTutorialIds,
         visitedTutorialSections = visitedTutorialSections,
         settingsBrightness = settingsBrightness,
@@ -4564,7 +4662,7 @@ class OfflineGameRepository(
             specOpsMissionWeaponAssignments = permanentAssignments,
             unlockedMachineWeaponIds = nextUnlockedWeapons,
         )
-        val specOpsMasterXp = 120L + difficulty.ordinal * 40L
+        val specOpsMasterXp = com.example.model.TerraVentureCatalog.specOpsMasterXpReward(difficulty.ordinal)
         com.example.model.TerraVentureCatalog.applyMasterXp(nextP.toDomain(), specOpsMasterXp)?.let { mOut ->
             nextP = nextP.copy(
                 masterLevels = mOut.newLevelsMap,
@@ -5021,6 +5119,211 @@ class OfflineGameRepository(
         ).getOrThrow()
         val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
         snap.copy(profile = nextP) to Unit
+    }
+
+    override suspend fun activateGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        roomId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonFoundationEngine.computeCheckpointActivationMutation(
+            profile = snap.profile.toDomain(),
+            roomId = roomId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to msg
+    }
+
+    override suspend fun fastTravelGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        targetRoomId: String,
+        weekKey: String,
+    ): Result<com.example.model.GridRoomDef> = mutateSnapshot { snap ->
+        val (nextDomain, targetRoom) = com.example.model.GridDungeonFoundationEngine.computeCheckpointFastTravelMutation(
+            profile = snap.profile.toDomain(),
+            fromFloor = fromFloor,
+            targetRoomId = targetRoomId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to targetRoom
+    }
+
+    override suspend fun completeGridDungeonCheckpointRecovery(
+        profile: PlayerProfile,
+        roomId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<Map<String, Int>> = mutateSnapshot { snap ->
+        val (nextDomain, resultingHp) = com.example.model.GridDungeonFoundationEngine.computeCheckpointRecoveryCompletionMutation(
+            profile = snap.profile.toDomain(),
+            roomId = roomId,
+            squadMaxHpByRangerId = squadMaxHpByRangerId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to resultingHp
+    }
+
+    override suspend fun persistGridDungeonRangerHp(
+        profile: PlayerProfile,
+        rangerHpById: Map<String, Int>,
+        rangerMaxHpById: Map<String, Int>,
+        weekKey: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val nextDomain = com.example.model.GridDungeonFoundationEngine.computePersistRangerHpMutation(
+            profile = snap.profile.toDomain(),
+            rangerHpById = rangerHpById,
+            rangerMaxHpById = rangerMaxHpById,
+            weekKey = weekKey,
+        )
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to Unit
+    }
+
+    override suspend fun recordGridDungeonRoomEnvironmentChange(
+        profile: PlayerProfile,
+        roomId: String,
+        kind: com.example.model.DungeonRoomStateChangeKind,
+        objectId: String,
+        weekKey: String,
+    ): Result<Unit> = mutateSnapshot { snap ->
+        val nextDomain = com.example.model.GridDungeonFoundationEngine.recordRoomEnvironmentStateMutation(
+            profile = snap.profile.toDomain(),
+            roomId = roomId,
+            kind = kind,
+            objectId = objectId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to Unit
+    }
+
+    override suspend fun discoverGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        connectionId: String,
+        weekKey: String,
+    ): Result<String> = mutateSnapshot { snap ->
+        val (nextDomain, msg) = com.example.model.GridDungeonFoundationEngine.computeCrossFloorDiscoveryMutation(
+            profile = snap.profile.toDomain(),
+            connectionId = connectionId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to msg
+    }
+
+    override suspend fun traverseGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        connectionId: String,
+        weekKey: String,
+    ): Result<com.example.model.GridRoomDef> = mutateSnapshot { snap ->
+        val (nextDomain, targetRoom) = com.example.model.GridDungeonFoundationEngine.computeCrossFloorTraversalMutation(
+            profile = snap.profile.toDomain(),
+            fromFloor = fromFloor,
+            connectionId = connectionId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(nextDomain)) to targetRoom
+    }
+
+    override suspend fun executeGridDungeonEnvInteraction(
+        profile: PlayerProfile,
+        ownedRangers: Map<String, OwnedRanger>,
+        objectId: String,
+        methodId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.EnvObjectInteractionResult> = mutateSnapshot { snap ->
+        val liveRangers = snap.rangers.associate { it.rangerId to it.toDomain() }
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.executeEnvironmentObjectInteraction(
+            profile = snap.profile.toDomain(),
+            ownedRangers = if (liveRangers.isNotEmpty()) liveRangers else ownedRangers,
+            objectId = objectId,
+            methodId = methodId,
+            squadMaxHpByRangerId = squadMaxHpByRangerId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile)) to result
+    }
+
+    override suspend fun submitGridDungeonOptionalPuzzleStep(
+        profile: PlayerProfile,
+        puzzleId: String,
+        stepIndex: Int,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.OptionalPuzzleAttemptResult> = mutateSnapshot { snap ->
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.submitOptionalSidePuzzleStep(
+            profile = snap.profile.toDomain(),
+            puzzleId = puzzleId,
+            stepIndex = stepIndex,
+            squadMaxHpByRangerId = squadMaxHpByRangerId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile)) to result
+    }
+
+    override suspend fun submitGridDungeonCipherCode(
+        profile: PlayerProfile,
+        consoleId: String,
+        enteredDigits: List<Int>,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.CipherSubmitResult> = mutateSnapshot { snap ->
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.submitCipherConsoleCode(
+            profile = snap.profile.toDomain(),
+            consoleId = consoleId,
+            enteredDigits = enteredDigits,
+            squadMaxHpByRangerId = squadMaxHpByRangerId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        val nextRangers = if (result.zeoGoldShardsGranted > 0L) {
+            updateOrAddRanger(
+                snap.rangers,
+                com.example.model.MachineMoonBaseEnvironmentalCatalog.ZEO_GOLD_RANGER_ID,
+            ) { existing ->
+                existing.copy(shards = existing.shards + result.zeoGoldShardsGranted)
+            }
+        } else {
+            snap.rangers
+        }
+        snap.copy(
+            profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile),
+            rangers = nextRangers,
+        ) to result
+    }
+
+    override suspend fun placeGridDungeonWeaponPedestal(
+        profile: PlayerProfile,
+        pedestalId: String,
+        weekKey: String,
+    ): Result<com.example.model.PedestalPlacementResult> = mutateSnapshot { snap ->
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.placeWeaponOnPedestal(
+            profile = snap.profile.toDomain(),
+            pedestalId = pedestalId,
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile)) to result
+    }
+
+    override suspend fun claimGridDungeonZeoCrystalAura(
+        profile: PlayerProfile,
+        weekKey: String,
+    ): Result<com.example.model.ZeoSanctumClaimResult> = mutateSnapshot { snap ->
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalPedestalAura(
+            profile = snap.profile.toDomain(),
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile)) to result
+    }
+
+    override suspend fun claimGridDungeonZeoSanctumChest(
+        profile: PlayerProfile,
+        weekKey: String,
+    ): Result<com.example.model.ZeoSanctumClaimResult> = mutateSnapshot { snap ->
+        val result = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalSanctumChest(
+            profile = snap.profile.toDomain(),
+            weekKey = weekKey,
+        ).getOrThrow()
+        snap.copy(profile = snap.profile.applyGridDungeonDomainUpdate(result.updatedProfile)) to result
     }
 
     override suspend fun equipMachineWeapon(

@@ -56,12 +56,12 @@ class Phase7MachineMoonBaseVisualTest {
 
     @Test
     fun p7_1_wave2And3StaticApprovedArtworkAndKingMondoPreservation() {
-        // King Mondo existing approved sprite MUST remain untouched (exact drawable + MD5).
+        // King Mondo redesigned approved sprite (Prompt 3 approved redesign matching Emperor Bacchus Wrath / King Mondo reference).
         val mondoSpec = OverhaulPipelineCatalog.resolveForEnemy("boss_king_mondo", "King Mondo")
         assertNotNull("King Mondo spec must resolve", mondoSpec)
         assertEquals("king_mondo", mondoSpec!!.enemyKey)
         assertEquals(R.drawable.img_enemy_mmb_king_mondo_option_b, mondoSpec.spriteDrawableRes)
-        assertEquals("28fb4acfa03e6727724f3f36556580ca", mondoSpec.sourceMd5)
+        assertEquals("aa7e8b10a199a93ce845733ad1179665", mondoSpec.sourceMd5)
         assertEquals(RangerArtworkApprovalStatus.APPROVED_LOCKED, mondoSpec.status)
 
         // Giant King Mondo preserves King Mondo's exact master sprite identity.

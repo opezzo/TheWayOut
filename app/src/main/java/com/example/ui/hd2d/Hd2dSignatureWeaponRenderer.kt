@@ -246,6 +246,11 @@ fun Hd2dSignatureWeaponSprite(
                     ApprovedRangerBitmapStore.loadDrawable(it)
                 }
                 if (approvedWeaponBitmap != null) {
+                    val weaponScaleMultiplier = if (rangerId == "mmpr_green" || alternateWeaponId == "wpn_mmpr_green" || weaponStyle == Hd2dWeaponStyle.DRAGON_DAGGER) {
+                        1.45f
+                    } else {
+                        0.96f
+                    }
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -262,8 +267,8 @@ fun Hd2dSignatureWeaponSprite(
                         bitmap = approvedWeaponBitmap,
                         centerX = center.x,
                         centerY = center.y,
-                        drawWidthPx = side * 0.96f,
-                        drawHeightPx = side * 0.96f,
+                        drawWidthPx = side * weaponScaleMultiplier,
+                        drawHeightPx = side * weaponScaleMultiplier,
                     )
                 } else {
                     drawSignatureWeaponSprite(
@@ -526,20 +531,21 @@ fun DrawScope.drawSignatureWeaponSprite(
         }
 
         Hd2dWeaponStyle.DRAGON_DAGGER -> {
-            // MMPR Green Dragon Dagger: gold flute-dagger with silver dragon-tooth blade, red mouthpiece grip, green gem
-            diagBlade(startX = 9, startY = 10, steps = 8, dx = 1, dy = -1, core = steelMid, edge = steelBright, thickness = 2)
-            // Golden flute body with 3 silver finger keys
-            p(5, 11, 5, 5, outline)
-            p(6, 12, 3, 3, goldBase)
-            p(7, 11, 2, 2, goldBright)
-            p(8, 10, 1, 1, emeraldBright) // Dragon coin jewel
+            // MMPR Green Dragon Dagger: enlarged gold flute-dagger with silver dragon-tooth blade, red mouthpiece grip, green gem
+            diagBlade(startX = 7, startY = 12, steps = 11, dx = 1, dy = -1, core = steelMid, edge = steelBright, thickness = 3)
+            p(17, 2, 2, 2, steelBright) // blade tip
+            // Golden flute body with silver finger keys & dragon crest
+            p(4, 10, 6, 6, outline)
+            p(5, 11, 4, 4, goldBase)
+            p(6, 11, 3, 3, goldBright)
+            p(8, 10, 2, 2, emeraldBright) // Dragon coin jewel
             // Curved dragon wing guard
-            p(6, 9, 3, 2, goldDark)
-            p(10, 13, 2, 2, goldBase)
+            p(5, 8, 4, 3, goldDark)
+            p(9, 12, 3, 3, goldBase)
             // Red flute mouthpiece hilt
-            p(3, 15, 3, 3, outline)
-            p(4, 15, 2, 2, crimson)
-            p(3, 17, 1, 1, goldBright)
+            p(2, 14, 4, 4, outline)
+            p(3, 15, 2, 2, crimson)
+            p(2, 17, 2, 2, goldBright)
         }
 
         Hd2dWeaponStyle.POWER_LANCE -> {

@@ -289,6 +289,20 @@ object PixelVfxAssetCompositionResolver {
             )?.let { return it }
         }
 
+        // 0e. ALL-VILLAIN LORE-FAITHFUL REWORK (100% Exclusively New Villain VFX Assets):
+        //     Never reuses Ranger, Group A/B/C/D, or Alpha Effect sheets — routes every villain attack,
+        //     Zord assault, and Boss Phase Shift into tailored 16-frame villain assets matched to unit & move.
+        if (pattern == VfxRenderPattern.ENEMY_DARK_STRIKE ||
+            pattern == VfxRenderPattern.ENEMY_FACTION_BEAM ||
+            (pattern == VfxRenderPattern.BOSS_PHASE_AURA && inst.spec.id != "vfx_king_mondo_ear_sparks")
+        ) {
+            return resolveVillainLoreRecipe(
+                inst = inst,
+                resolvedIdentity = resolvedIdentity,
+                formTier = formTier,
+            )
+        }
+
         // 2. BATTLIZER / LEGEND / ANCIENT MYSTIC FORM ESCALATION:
         //    Adds a commanding behind-unit radiant aura & secondary form crest (especially Mystic Force Red Battlizer!)
         if (isMysticRedBattlizer) {
@@ -3436,6 +3450,591 @@ object PixelVfxAssetCompositionResolver {
         VfxElementType.POISON -> PixelVfxAssetLibrary.POISON_MIASMA
         VfxElementType.CORROSIVE -> PixelVfxAssetLibrary.CORROSIVE_ACID
         VfxElementType.NONE -> PixelVfxAssetLibrary.AL_CIRCLE_RING
+    }
+
+    /**
+     * Authoritative All-Villain VFX Choreography using EXCLUSIVELY the 22 new `vfx_villain_*_16f` sheets.
+     * Matches both individual villain identity (`enemyCodexKey` + `unitId`) AND specific attack / Zord move
+     * (`abilityName`) so every villain's strikes, beams, projectiles, and phase transitions express canon lore.
+     */
+    private fun resolveVillainLoreRecipe(
+        inst: ActiveVfxInstance,
+        resolvedIdentity: ResolvedVfxVisualIdentity,
+        formTier: VfxFormTier,
+    ): PixelVfxAssetCompositionRecipe {
+        val id = inst.identity
+        val pattern = inst.spec.pattern
+        val keyLower = id.enemyCodexKey?.trim()?.lowercase().orEmpty()
+        val unitLower = id.unitId.trim().lowercase()
+        val combinedWho = "$keyLower $unitLower"
+        val moveLower = id.abilityName?.trim()?.lowercase().orEmpty()
+        val scaleBoost = (resolvedIdentity.scaleMultiplier * formTier.scaleBoost).coerceIn(0.88f, 1.56f)
+        val layers = mutableListOf<PixelVfxCompositeLayerSpec>()
+
+        fun addLayer(
+            assetKey: String,
+            pass: CompositeLayerPass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+            anchorMode: CompositeAnchorMode = CompositeAnchorMode.TARGET_CENTER,
+            startProgress: Float = 0.14f,
+            endProgress: Float = 0.88f,
+            scaleX: Float = 1.48f,
+            scaleY: Float = 1.48f,
+            spinSpeedDeg: Float = 0f,
+            autoAimToTarget: Boolean = false,
+            alpha: Float = 0.96f,
+            blend: PixelVfxSpriteBlend = PixelVfxSpriteBlend.ALPHA,
+            recolorStrength: Float = 0.14f,
+            paletteRole: CompositePaletteRole = CompositePaletteRole.PRIMARY,
+        ) {
+            layers.add(
+                PixelVfxCompositeLayerSpec(
+                    assetKey = assetKey,
+                    pass = pass,
+                    anchorMode = anchorMode,
+                    startProgress = startProgress,
+                    endProgress = endProgress,
+                    scaleX = scaleX * scaleBoost,
+                    scaleY = scaleY * scaleBoost,
+                    spinSpeedDeg = spinSpeedDeg,
+                    autoAimToTarget = autoAimToTarget,
+                    alpha = alpha,
+                    blend = blend,
+                    recolorStrength = recolorStrength,
+                    paletteRole = paletteRole,
+                    staggerPerTargetFraction = 0.04f,
+                ),
+            )
+        }
+
+        // Helper mapping canonical primary signature villain sheet for aura / boss escalation
+        fun primarySheetForVillain(): String = when {
+            "putty_patroller" in combinedWho || ("putty" in combinedWho && "zputty" !in combinedWho && "z-putty" !in combinedWho) ->
+                PixelVfxAssetLibrary.VILLAIN_PUTTY_CLAY
+            "zputty" in combinedWho || "z-putty" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF
+            "tenga" in combinedWho || "tengu" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_TENGA_FEATHER
+            "eye_guy" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_EYE_OPTIC
+            "snizzard" in combinedWho || "tyrannodrone" in combinedWho || "mesogog" in combinedWho ||
+                "darkonda" in combinedWho || "trakeena" in combinedWho || "stingwinger" in combinedWho || "villamax" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM
+            "goldar" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER
+            "serpentera" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SERPENTERA_MAW
+            "lord_zedd" in combinedWho || "zedd" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF
+            "pirantis" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SONIC_FLUTE
+            "saliguana" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SALIGUANA_FLAME
+            "scorpina" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SCORPINA_BOOMERANG
+            "morgana" in combinedWho || "astronema" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON
+            "gruumm" in combinedWho || "grumm" in combinedWho || "omni" in combinedWho || "cyclopsis" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER
+            "krybot" in combinedWho || "quantron" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER
+            "finster" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID
+            "psycho" in combinedWho || "sentry" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_PSYCHO_FRENZY
+            "slayer" in combinedWho || "archerina" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_DARK_BOW
+            "drakkon" in combinedWho || "zeltrax" in combinedWho || "ecliptor" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID
+            "koragg" in combinedWho || "necrolai" in combinedWho || "morticon" in combinedWho || "styxoid" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_MYSTIC_UNDERWORLD
+            "dai_shi" in combinedWho || "daishi" in combinedWho || "camille" in combinedWho || "rinshi" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_PHANTOM_SHOGUN
+            "mondo" in combinedWho || "machina" in combinedWho || "gasket" in combinedWho || "sprocket" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE
+            "cog" in combinedWho || "klank" in combinedWho || "orbus" in combinedWho || "overseer" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK
+            "vile" in combinedWho || "rito" in combinedWho || "malakor" in combinedWho || "vexor" in combinedWho || "rift" in combinedWho ->
+                PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY
+            else -> when (id.enemyFaction) {
+                com.example.model.EnemyFaction.RITAS_ARMADA -> PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER
+                com.example.model.EnemyFaction.ZEDDS_EMPIRE -> PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF
+                com.example.model.EnemyFaction.MESOGOG_LAB -> PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM
+                com.example.model.EnemyFaction.TROOBIAN_ARMADA -> PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER
+                com.example.model.EnemyFaction.DRAKKON_REGIME -> PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID
+                com.example.model.EnemyFaction.MACHINE_EMPIRE -> PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK
+                com.example.model.EnemyFaction.GRID_ANOMALIES -> PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY
+                null -> PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY
+            }
+        }
+
+        val villainTag: String
+        val moveTag: String
+
+        if (pattern == VfxRenderPattern.BOSS_PHASE_AURA) {
+            villainTag = primarySheetForVillain().removePrefix("vfx_villain_").removeSuffix("_16f")
+            moveTag = "boss_phase_shift"
+            val primarySheet = primarySheetForVillain()
+            val accentSheet = when (id.enemyFaction) {
+                com.example.model.EnemyFaction.MACHINE_EMPIRE -> PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK
+                com.example.model.EnemyFaction.TROOBIAN_ARMADA -> PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER
+                com.example.model.EnemyFaction.MESOGOG_LAB -> PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID
+                else -> PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY
+            }
+            addLayer(
+                assetKey = accentSheet,
+                pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                startProgress = 0.00f,
+                endProgress = 0.96f,
+                scaleX = 1.92f,
+                scaleY = 1.92f,
+                spinSpeedDeg = -110f,
+                alpha = 0.90f,
+                blend = PixelVfxSpriteBlend.ADDITIVE,
+                recolorStrength = 0.25f,
+            )
+            addLayer(
+                assetKey = primarySheet,
+                pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                startProgress = 0.20f,
+                endProgress = 0.96f,
+                scaleX = 1.68f,
+                scaleY = 1.68f,
+                alpha = 0.96f,
+                blend = PixelVfxSpriteBlend.ADDITIVE,
+                recolorStrength = 0.10f,
+            )
+        } else {
+            when {
+                // === RITA'S LUNAR ARMADA ===
+                "putty_patroller" in combinedWho || ("putty" in combinedWho && "zputty" !in combinedWho && "z-putty" !in combinedWho) -> {
+                    villainTag = "putty_patroller"
+                    if ("rush" in moveLower || "swarm" in moveLower) {
+                        moveTag = "swarm_rush"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_PUTTY_CLAY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.06f, 0.56f, 1.15f, 1.15f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_PUTTY_CLAY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.94f, 1.54f, 1.54f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "clay_flurry"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_PUTTY_CLAY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.88f, 1.56f, 1.56f, recolorStrength = 0f)
+                    }
+                }
+
+                "tenga" in combinedWho || "tengu" in combinedWho -> {
+                    villainTag = "tenga_warrior"
+                    if ("buffet" in moveLower || "disrupt" in moveLower) {
+                        moveTag = "wing_buffet"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TENGA_FEATHER, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.48f, 1.45f, 1.45f, spinSpeedDeg = 120f, recolorStrength = 0.10f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TENGA_FEATHER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.92f, 1.58f, 1.58f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "diving_talon"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TENGA_FEATHER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.06f, 0.52f, 1.18f, 1.18f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TENGA_FEATHER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.92f, 1.56f, 1.56f, recolorStrength = 0f)
+                    }
+                }
+
+                "eye_guy" in combinedWho -> {
+                    villainTag = "eye_guy"
+                    if ("siphon" in moveLower || "drain" in moveLower) {
+                        moveTag = "pylon_siphon"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_EYE_OPTIC, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.TARGET_CENTER, 0.10f, 0.72f, 1.48f, 1.48f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.18f, 0.86f, 1.12f, 1.12f, recolorStrength = 0.28f, paletteRole = CompositePaletteRole.GOLD_ACCENT)
+                    } else {
+                        moveTag = "optic_beam"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_EYE_OPTIC, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.42f, 1.32f, 1.32f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_EYE_OPTIC, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.20f, 0.88f, 1.0f, 1.34f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                }
+
+                "snizzard" in combinedWho -> {
+                    villainTag = "snizzard"
+                    if ("arrow" in moveLower || "volley" in moveLower) {
+                        moveTag = "serpent_arrow"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.06f, 0.56f, 1.24f, 1.24f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.46f, 0.94f, 1.56f, 1.56f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "venomous_lash"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.62f, 1.62f, recolorStrength = 0f)
+                    }
+                }
+
+                "goldar" in combinedWho -> {
+                    villainTag = "goldar"
+                    if ("spire" in moveLower || "tremor" in moveLower || "wing" in moveLower) {
+                        moveTag = "wing_suppression"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.52f, 1.64f, 1.64f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.94f, 1.72f, 1.72f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "golden_saber"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.90f, 1.68f, 1.68f, recolorStrength = 0f)
+                    }
+                }
+
+                // === LORD ZEDD'S EMPIRE ===
+                "zputty" in combinedWho || "z-putty" in combinedWho -> {
+                    villainTag = "zputty"
+                    moveTag = if ("phalanx" in moveLower) "z_phalanx" else "z_crest_charge"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.48f, 1.32f, 1.32f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_PUTTY_CLAY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.90f, 1.54f, 1.54f, recolorStrength = 0.28f, paletteRole = CompositePaletteRole.SECONDARY)
+                }
+
+                "pirantis" in combinedWho -> {
+                    villainTag = "pirantishead"
+                    if ("whip" in moveLower || "aquatic" in moveLower) {
+                        moveTag = "aquatic_whip"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.86f, 1.52f, 1.52f, recolorStrength = 0.72f, paletteRole = CompositePaletteRole.PRIMARY)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SONIC_FLUTE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.34f, 0.94f, 1.48f, 1.48f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "sonic_flute_jam"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SONIC_FLUTE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.CASTER_WEAPON_TIP, 0.04f, 0.48f, 1.32f, 1.32f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SONIC_FLUTE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.18f, 0.76f, 1.38f, 1.38f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SONIC_FLUTE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.50f, 0.96f, 1.58f, 1.58f, recolorStrength = 0f)
+                    }
+                }
+
+                "saliguana" in combinedWho -> {
+                    villainTag = "saliguana"
+                    if ("tail" in moveLower || "lash" in moveLower) {
+                        moveTag = "incendiary_tail"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.12f, 0.72f, 1.48f, 1.48f, recolorStrength = 0.55f, paletteRole = CompositePaletteRole.PRIMARY)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SALIGUANA_FLAME, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.28f, 0.94f, 1.62f, 1.62f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    } else {
+                        moveTag = "flame_breath"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SALIGUANA_FLAME, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.84f, 1.0f, 1.42f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SALIGUANA_FLAME, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.96f, 1.66f, 1.66f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                }
+
+                "scorpina" in combinedWho -> {
+                    villainTag = "scorpina"
+                    if ("venom" in moveLower || "lockdown" in moveLower) {
+                        moveTag = "venomous_lockdown"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SCORPINA_BOOMERANG, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.78f, 1.56f, 1.56f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.36f, 0.94f, 1.42f, 1.42f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.SECONDARY)
+                    } else {
+                        moveTag = "boomerang_sabre"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SCORPINA_BOOMERANG, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.56f, 1.24f, 1.24f, spinSpeedDeg = 720f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SCORPINA_BOOMERANG, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.94f, 1.62f, 1.62f, recolorStrength = 0f)
+                    }
+                }
+
+                "serpentera" in combinedWho -> {
+                    villainTag = "serpentera"
+                    if ("tail" in moveLower || "claw" in moveLower || "scale" in moveLower) {
+                        moveTag = "dragon_claw_sweep"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENTERA_MAW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.90f, 1.82f, 1.82f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.28f, 0.88f, 1.74f, 1.74f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.65f, paletteRole = CompositePaletteRole.PRIMARY)
+                    } else {
+                        moveTag = "dragon_maw_annihilator"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENTERA_MAW, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.48f, 1.68f, 1.68f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENTERA_MAW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.18f, 0.88f, 1.0f, 1.62f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.48f, 0.96f, 1.72f, 1.72f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                }
+
+                "lord_zedd" in combinedWho || "zedd" in combinedWho -> {
+                    villainTag = "lord_zedd"
+                    when {
+                        "siphon" in moveLower || "drain" in moveLower -> {
+                            moveTag = "grid_siphon"
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.TARGET_CENTER, 0.08f, 0.72f, 1.56f, 1.56f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.26f, 0.92f, 1.48f, 1.48f, recolorStrength = 0.72f, paletteRole = CompositePaletteRole.PRIMARY)
+                        }
+                        "eruption" in moveLower || "throne" in moveLower -> {
+                            moveTag = "throne_eruption"
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.00f, 0.56f, 1.64f, 1.64f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.96f, 1.78f, 1.78f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        }
+                        else -> {
+                            moveTag = "zstaff_crimson_bolt"
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.CASTER_WEAPON_TIP, 0.02f, 0.42f, 1.38f, 1.38f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.88f, 1.0f, 1.42f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                            addLayer(PixelVfxAssetLibrary.VILLAIN_ZEDD_ZSTAFF, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.94f, 1.56f, 1.56f, recolorStrength = 0f)
+                        }
+                    }
+                }
+
+                // === IN SPACE & LOST GALAXY ===
+                "ecliptor" in combinedWho -> {
+                    villainTag = "ecliptor"
+                    moveTag = if ("beam" in moveLower || "optic" in moveLower) "cyber_beam" else "emerald_blade_sever"
+                    if (pattern == VfxRenderPattern.ENEMY_FACTION_BEAM || "beam" in moveLower) {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.18f, 0.86f, 1.0f, 1.34f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.30f, paletteRole = CompositePaletteRole.PRIMARY)
+                    }
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.62f, 1.62f, recolorStrength = 0.18f, paletteRole = CompositePaletteRole.PRIMARY)
+                }
+
+                "darkonda" in combinedWho -> {
+                    villainTag = "darkonda"
+                    moveTag = "treachery_ambush"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.50f, 1.42f, 1.42f, recolorStrength = 0.55f, paletteRole = CompositePaletteRole.PRIMARY)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.92f, 1.58f, 1.58f, recolorStrength = 0.65f, paletteRole = CompositePaletteRole.PRIMARY)
+                }
+
+                "astronema" in combinedWho -> {
+                    villainTag = "astronema"
+                    moveTag = "wrath_staff_decree"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.86f, 1.0f, 1.32f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.40f, paletteRole = CompositePaletteRole.PRIMARY)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.36f, 0.94f, 1.54f, 1.54f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.25f, paletteRole = CompositePaletteRole.SECONDARY)
+                }
+
+                "quantron" in combinedWho -> {
+                    villainTag = "quantron"
+                    moveTag = "curved_blade_volley"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.56f, 1.16f, 1.16f, autoAimToTarget = true, recolorStrength = 0.25f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_PSYCHO_FRENZY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.32f, 0.90f, 1.48f, 1.48f, recolorStrength = 0.68f, paletteRole = CompositePaletteRole.PRIMARY)
+                }
+
+                "trakeena" in combinedWho || "stingwinger" in combinedWho || "villamax" in combinedWho || "scorpius" in combinedWho -> {
+                    villainTag = if ("villamax" in combinedWho) "villamax" else "trakeena"
+                    if ("stinger" in moveLower || "barrage" in moveLower || "swarm" in moveLower) {
+                        moveTag = "stingwinger_barrage"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.58f, 1.24f, 1.24f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SCORPINA_BOOMERANG, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.38f, 0.94f, 1.58f, 1.58f, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.PRIMARY)
+                    } else {
+                        moveTag = "vanguard_insect_slash"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.60f, 1.60f, recolorStrength = 0.20f)
+                    }
+                }
+
+                // === MESOGOG'S DINO LAB ===
+                "tyrannodrone" in combinedWho || "mesogog" in combinedWho -> {
+                    villainTag = if ("mesogog" in combinedWho) "mesogog" else "tyrannodrone"
+                    moveTag = if ("mesogog" in combinedWho) "telepathic_mutagen" else "feral_claw_rush"
+                    if ("mesogog" in combinedWho) {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.56f, 1.48f, 1.48f, recolorStrength = 0f)
+                    }
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.54f, 1.54f, recolorStrength = 0.35f, paletteRole = CompositePaletteRole.PRIMARY)
+                }
+
+                "zeltrax" in combinedWho -> {
+                    villainTag = "zeltrax"
+                    if ("shot" in moveLower || "plasma" in moveLower || "lockdown" in moveLower) {
+                        moveTag = "lockdown_plasma"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.56f, 1.24f, 1.24f, autoAimToTarget = true, recolorStrength = 0.65f, paletteRole = CompositePaletteRole.PRIMARY)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.94f, 1.58f, 1.58f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "cyborg_axe_cleave"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.64f, 1.64f, recolorStrength = 0f)
+                    }
+                }
+
+                // === TROOBIAN ARMADA ===
+                "krybot" in combinedWho -> {
+                    villainTag = "krybot"
+                    if ("bash" in moveLower || "siege" in moveLower || "orange" in combinedWho) {
+                        moveTag = "siege_breacher"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.88f, 1.54f, 1.54f, recolorStrength = 0.55f, paletteRole = CompositePaletteRole.PRIMARY)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.34f, 0.92f, 1.38f, 1.38f, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.PRIMARY)
+                    } else {
+                        moveTag = "laser_carbine"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.84f, 1.0f, 1.26f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.92f, 1.40f, 1.40f, recolorStrength = 0f)
+                    }
+                }
+
+                "morgana" in combinedWho -> {
+                    villainTag = "morgana"
+                    if ("barrier" in moveLower || "command" in moveLower) {
+                        moveTag = "troobian_barrier"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.56f, 1.48f, 1.48f, spinSpeedDeg = 110f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.22f, 0.88f, 1.0f, 1.30f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.40f, paletteRole = CompositePaletteRole.PRIMARY)
+                    } else {
+                        moveTag = "arcane_ribbon_hex"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.56f, 1.22f, 1.22f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MORGANA_RIBBON, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.36f, 0.94f, 1.60f, 1.60f, recolorStrength = 0f)
+                    }
+                }
+
+                "gruumm" in combinedWho || "grumm" in combinedWho -> {
+                    villainTag = "emperor_gruumm"
+                    if ("lockdown" in moveLower || "decree" in moveLower || "orbital" in moveLower) {
+                        moveTag = "orbital_decree"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.TARGET_CENTER, 0.08f, 0.56f, 1.54f, 1.54f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.94f, 1.72f, 1.72f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "scepter_lance"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.88f, 1.0f, 1.44f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.46f, 0.94f, 1.56f, 1.56f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                }
+
+                "omni" in combinedWho -> {
+                    villainTag = "omni_titan"
+                    if ("gravity" in moveLower || "crush" in moveLower) {
+                        moveTag = "gravity_well"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.92f, 1.76f, 1.76f, spinSpeedDeg = -140f, recolorStrength = 0.55f, paletteRole = CompositePaletteRole.PRIMARY)
+                    } else {
+                        moveTag = "magnificence_beam"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.88f, 1.0f, 1.56f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.25f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.96f, 1.72f, 1.72f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                }
+
+                // === LORD DRAKKON'S REGIME ===
+                "finster" in combinedWho -> {
+                    villainTag = "finster_5"
+                    moveTag = if ("ward" in moveLower) "alchemical_ward" else "corrupted_synthesis"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.52f, 1.46f, 1.46f, recolorStrength = 0f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ALCHEMICAL_VOID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.94f, 1.58f, 1.58f, recolorStrength = 0f)
+                }
+
+                "psycho" in combinedWho || "ranger_sentry" in combinedWho || "sentry" in combinedWho -> {
+                    villainTag = if ("sentry" in combinedWho) "ranger_sentry" else "psycho_ranger"
+                    moveTag = if ("sentry" in combinedWho) "sentry_breach" else "psycho_frenzy"
+                    if ("sentry" in combinedWho) {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_TROOBIAN_LASER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.52f, 1.15f, 1.15f, autoAimToTarget = true, recolorStrength = 0.65f, paletteRole = CompositePaletteRole.PRIMARY)
+                    }
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_PSYCHO_FRENZY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.18f, 0.92f, 1.58f, 1.58f, recolorStrength = 0.12f)
+                }
+
+                "slayer" in combinedWho -> {
+                    villainTag = "ranger_slayer"
+                    if ("grapple" in moveLower || "disrupt" in moveLower) {
+                        moveTag = "shadow_grapple"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.92f, 1.50f, 1.50f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_DARK_BOW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.06f, 0.52f, 1.24f, 1.24f, autoAimToTarget = true, recolorStrength = 0f)
+                    } else {
+                        moveTag = "bow_of_darkness"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_DARK_BOW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.CASTER_WEAPON_TIP, 0.02f, 0.40f, 1.28f, 1.28f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_DARK_BOW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.16f, 0.62f, 1.32f, 1.32f, autoAimToTarget = true, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_DARK_BOW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.50f, 0.96f, 1.58f, 1.58f, recolorStrength = 0f)
+                    }
+                }
+
+                "grid_colossus" in combinedWho || "colossus" in combinedWho -> {
+                    villainTag = "grid_colossus"
+                    moveTag = if ("stomp" in moveLower) "aegis_stomp" else "nexus_beam"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.88f, 1.0f, 1.54f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.35f, paletteRole = CompositePaletteRole.PRIMARY)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.96f, 1.72f, 1.72f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.25f)
+                }
+
+                "drakkon" in combinedWho -> {
+                    villainTag = "lord_drakkon"
+                    if ("decree" in moveLower || "corruption" in moveLower || "shatter" in moveLower) {
+                        moveTag = "shattered_grid_decree"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.52f, 1.62f, 1.62f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.20f, 0.86f, 1.58f, 1.58f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.34f, 0.96f, 1.74f, 1.74f, recolorStrength = 0f)
+                    } else {
+                        moveTag = "saba_dragon_sever"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SHATTERED_GRID, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.88f, 1.70f, 1.70f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_PSYCHO_FRENZY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.30f, 0.94f, 1.48f, 1.48f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.55f, paletteRole = CompositePaletteRole.PRIMARY)
+                    }
+                }
+
+                // === MACHINE EMPIRE ===
+                "archerina" in combinedWho -> {
+                    villainTag = "princess_archerina"
+                    moveTag = "heart_seeker_arrow"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_DARK_BOW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.58f, 1.24f, 1.24f, autoAimToTarget = true, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.PRIMARY)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.94f, 1.56f, 1.56f, recolorStrength = 0.25f)
+                }
+
+                "machina" in combinedWho -> {
+                    villainTag = "queen_machina"
+                    moveTag = if ("decree" in moveLower) "lunar_decree" else "empress_fan_matrix"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.50f, 1.52f, 1.52f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.30f, paletteRole = CompositePaletteRole.PRIMARY)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.94f, 1.66f, 1.66f, recolorStrength = 0.22f)
+                }
+
+                "mondo" in combinedWho -> {
+                    villainTag = "king_mondo"
+                    if ("gearquake" in moveLower || "overload" in moveLower || "stomp" in moveLower) {
+                        moveTag = "imperial_gearquake"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.TARGET_CENTER, 0.12f, 0.78f, 1.68f, 1.68f, spinSpeedDeg = 140f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.26f, 0.96f, 1.76f, 1.76f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    } else {
+                        moveTag = "sword_of_damocles"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.90f, 1.74f, 1.74f, recolorStrength = 0f)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.30f, 0.92f, 1.56f, 1.56f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.GOLD_ACCENT)
+                    }
+                }
+
+                "gasket" in combinedWho || "sprocket" in combinedWho -> {
+                    villainTag = if ("gasket" in combinedWho) "prince_gasket" else "prince_sprocket"
+                    moveTag = if ("gasket" in combinedWho) "arena_glaive" else "sabotage_trap"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.58f, 1.58f, recolorStrength = 0.32f, paletteRole = CompositePaletteRole.PRIMARY)
+                }
+
+                "klank" in combinedWho || "orbus" in combinedWho -> {
+                    villainTag = "klank_orbus"
+                    moveTag = if ("wrench" in moveLower || "toss" in moveLower) "wrench_toss" else "orbus_volley"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.PROJECTILE_TRAVEL, 0.08f, 0.56f, 1.24f, 1.24f, spinSpeedDeg = 540f, recolorStrength = 0f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_ROYAL_MACHINE, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.42f, 0.94f, 1.54f, 1.54f, recolorStrength = 0f)
+                }
+
+                "cog" in combinedWho || "overseer" in combinedWho -> {
+                    villainTag = if ("overseer" in combinedWho) "shock_overseer" else "machine_cog"
+                    moveTag = if ("pulse" in moveLower || "arc" in moveLower) "capacitor_arc" else "gear_blade"
+                    if (pattern == VfxRenderPattern.ENEMY_FACTION_BEAM || "pulse" in moveLower || "optic" in moveLower) {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.14f, 0.84f, 1.0f, 1.28f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0f)
+                    }
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MACHINE_COGWORK, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.92f, 1.52f, 1.52f, spinSpeedDeg = 180f, recolorStrength = 0f)
+                }
+
+                // === MYSTIC UNDERWORLD & PHANTOM SHOGUN & GRID ANOMALIES ===
+                "koragg" in combinedWho || "necrolai" in combinedWho || "morticon" in combinedWho || "styxoid" in combinedWho -> {
+                    villainTag = "mystic_underworld"
+                    moveTag = if ("koragg" in combinedWho) "wolf_knight_dark_magic" else "underworld_surge"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MYSTIC_UNDERWORLD, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.54f, 1.50f, 1.50f, recolorStrength = 0f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MYSTIC_UNDERWORLD, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.22f, 0.94f, 1.62f, 1.62f, recolorStrength = 0f)
+                }
+
+                "dai_shi" in combinedWho || "daishi" in combinedWho || "camille" in combinedWho || "rinshi" in combinedWho -> {
+                    villainTag = "dai_shi_phantom"
+                    moveTag = if ("camille" in combinedWho) "camille_venom" else "phantom_roar"
+                    if ("camille" in combinedWho) {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENT_VENOM, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.90f, 1.58f, 1.58f, recolorStrength = 0f)
+                    } else {
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_PHANTOM_SHOGUN, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.92f, 1.66f, 1.66f, recolorStrength = 0f)
+                    }
+                }
+
+                "vile" in combinedWho || "rito" in combinedWho -> {
+                    villainTag = "master_vile"
+                    moveTag = "orb_of_doom"
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_MYSTIC_UNDERWORLD, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.04f, 0.54f, 1.52f, 1.52f, recolorStrength = 0f)
+                    addLayer(PixelVfxAssetLibrary.VILLAIN_RIFT_SINGULARITY, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.24f, 0.94f, 1.64f, 1.64f, recolorStrength = 0f)
+                }
+
+                "cyclopsis" in combinedWho -> {
+                    villainTag = "cyclopsis"
+                    if ("beam" in moveLower || "optic" in moveLower || "laser" in moveLower || "pulse" in moveLower) {
+                        moveTag = "cyclops_optic_beam"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GRUUMM_SCEPTER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.16f, 0.88f, 1.0f, 1.48f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.PRIMARY)
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_SERPENTERA_MAW, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.44f, 0.96f, 1.66f, 1.66f, recolorStrength = 0.25f)
+                    } else {
+                        moveTag = "warzord_cleave"
+                        addLayer(PixelVfxAssetLibrary.VILLAIN_GOLDAR_SABER, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.16f, 0.92f, 1.76f, 1.76f, recolorStrength = 0.45f, paletteRole = CompositePaletteRole.PRIMARY)
+                    }
+                }
+
+                else -> {
+                    val sheet = primarySheetForVillain()
+                    villainTag = sheet.removePrefix("vfx_villain_").removeSuffix("_16f")
+                    if (pattern == VfxRenderPattern.ENEMY_FACTION_BEAM) {
+                        moveTag = "faction_beam"
+                        addLayer(sheet, CompositeLayerPass.BACKGROUND_BEHIND_UNIT, CompositeAnchorMode.CASTER_ORIGIN, 0.02f, 0.50f, 1.42f, 1.42f, spinSpeedDeg = -110f, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.20f)
+                        addLayer(sheet, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.BEAM_SPAN, 0.18f, 0.88f, 1.0f, 1.32f, autoAimToTarget = true, blend = PixelVfxSpriteBlend.ADDITIVE, recolorStrength = 0.12f)
+                    } else {
+                        moveTag = "faction_strike"
+                        addLayer(sheet, CompositeLayerPass.FOREGROUND_IN_FRONT, CompositeAnchorMode.TARGET_CENTER, 0.14f, 0.90f, 1.56f, 1.56f, recolorStrength = 0.12f)
+                    }
+                }
+            }
+        }
+
+        return PixelVfxAssetCompositionRecipe(
+            recipeId = "recipe_villain_${villainTag}_$moveTag",
+            formTier = formTier,
+            layers = layers,
+            hasMysticCastingCircle = false,
+            includeSpriteFusionPowerUp = false,
+            includeSpriteFusionHolyLight = false,
+            includeSpriteFusionShieldDome = false,
+            includeSpriteFlashCue = false,
+        )
     }
 }
 

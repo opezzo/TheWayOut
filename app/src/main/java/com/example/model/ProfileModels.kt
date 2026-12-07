@@ -77,6 +77,7 @@ enum class InsigniaEmblemStyle {
     WOLF_MORPHER,
     TITANIUM_VISOR,
     SPD_SHADOW_SIRIUS,
+    ZEO_CRYSTAL_MEDALLION,
 }
 
 data class ProfileInsigniaDef(
@@ -1266,6 +1267,17 @@ object ProfileCatalog {
             unlockSourceCategory = "Grid Dungeon Challenge",
             isUnlockedByStats = { GridDungeonChallengeCatalog.VFX_MMB_CHALLENGE_AURA in it.unlockedCosmeticIds },
         ),
+        CosmeticFinishDef(
+            id = MachineMoonBaseEnvironmentalCatalog.ZEO_CRYSTAL_AURA_COSMETIC_ID,
+            name = "Zeo Crystal Aura",
+            subtitle = "Six luminous hollow Zeo symbols swirling in harmonic orbit around your Ranger (Strictly Cosmetic)",
+            category = "ABILITY_VFX",
+            accentColor = MorphinGold,
+            secondaryColor = Color(0xFFEC4899),
+            unlockHint = "Machine Moon Base Floor 6: Activate all 6 Weapon Pedestals & defeat King Mondo to awaken the Hidden Zeo Resonance Vault",
+            unlockSourceCategory = "Machine Moon Base Secret Sanctum",
+            isUnlockedByStats = { MachineMoonBaseEnvironmentalCatalog.ZEO_CRYSTAL_AURA_COSMETIC_ID in it.unlockedCosmeticIds },
+        ),
     )
 
     val insignias: List<ProfileInsigniaDef> = listOf(
@@ -1353,6 +1365,18 @@ object ProfileCatalog {
             accentColor = Color(0xFFFF6B6B),
             emblemStyle = InsigniaEmblemStyle.DRAGON_ECLIPSE,
             isUnlocked = { BattleTowerCatalog.EXPERT_HIDDEN_ZORD_REWARD_COSMETIC in it.unlockedCosmeticIds },
+        ),
+        ProfileInsigniaDef(
+            id = MachineMoonBaseEnvironmentalCatalog.ZEO_CRYSTAL_INSIGNIA_ID,
+            name = "Zeo Crystal Medallion",
+            subtitle = "Ancient gilded Zeo medallion bearing the five harmonic sub-crystal glyphs around the central star",
+            sourceLabel = "MACHINE MOON BASE",
+            unlockHint = "Awaken the Floor 6 Hidden Zeo Resonance Vault after placing all 6 Machine Weapons and defeating King Mondo",
+            primaryColor = MorphinGold,
+            secondaryColor = Color(0xFFB45309),
+            accentColor = Color(0xFFFFF59D),
+            emblemStyle = InsigniaEmblemStyle.ZEO_CRYSTAL_MEDALLION,
+            isUnlocked = { MachineMoonBaseEnvironmentalCatalog.ZEO_CRYSTAL_INSIGNIA_ID in it.unlockedCosmeticIds },
         ),
         // ── MASTER SANCTUARY LEVEL 60 INSIGNIAS ──
         ProfileInsigniaDef(

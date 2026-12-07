@@ -253,7 +253,7 @@ private fun EventsHubHeroBanner(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                    .aspectRatio(16f / 4.5f),
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_pixel_events_banner),
@@ -267,9 +267,9 @@ private fun EventsHubHeroBanner(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.58f),
-                                    0.42f to Color.Transparent,
-                                    1.0f to ObsidianVoid.copy(alpha = 0.94f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
+                                    0.32f to Color.Transparent,
+                                    1.0f to ObsidianVoid.copy(alpha = 0.95f),
                                 ),
                             ),
                         ),
@@ -279,7 +279,7 @@ private fun EventsHubHeroBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -289,21 +289,22 @@ private fun EventsHubHeroBanner(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.AutoAwesome,
                                 contentDescription = null,
                                 tint = MorphinGold,
-                                modifier = Modifier.size(13.dp),
+                                modifier = Modifier.size(11.dp),
                             )
                             Text(
                                 text = "COMMAND CENTER EVENTS CONSOLE",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MorphinGold,
                                 fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.sp,
                             )
                         }
                     }
@@ -318,7 +319,8 @@ private fun EventsHubHeroBanner(
                             style = MaterialTheme.typography.labelSmall,
                             color = CyberCyan,
                             fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 9.sp,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -327,19 +329,25 @@ private fun EventsHubHeroBanner(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     Text(
                         text = "CHARACTER UNLOCK EVENTS",
-                        style = MaterialTheme.typography.headlineSmall,
+                        fontFamily = PixelifySansFamily,
+                        fontSize = 15.sp,
                         color = TextPrimary,
                         fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "Limited-run Ranger trials ending in a guaranteed base-rank unlock",
                         style = MaterialTheme.typography.bodySmall,
+                        fontSize = 10.5.sp,
                         color = MetallicSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -350,15 +358,15 @@ private fun EventsHubHeroBanner(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.AutoAwesome,
                         contentDescription = null,
                         tint = MorphinGold,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(14.dp),
                     )
                     Text(
                         text = "EVENT RULE: Clear a campaign's final boss stage to recruit the Base Character (Lv. 1 • 1★) & permanently unlock its Post-Event Crystal Farm.",
@@ -893,11 +901,11 @@ fun ZordEventCampaignCard(
             .testTag("zord_event_campaign_card_${event.id}"),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Custom 16:9 Zord Event Hero Banner
+            // 1. Custom Zord Event Hero Banner (Shrunk 1/4 vertically: 16:6.75)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                    .aspectRatio(16f / 6.75f),
             ) {
                 Image(
                     painter = painterResource(id = event.bannerRes),
@@ -911,9 +919,9 @@ fun ZordEventCampaignCard(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
-                                    0.38f to Color.Transparent,
-                                    0.62f to ObsidianVoid.copy(alpha = 0.35f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
+                                    0.30f to Color.Transparent,
+                                    0.55f to ObsidianVoid.copy(alpha = 0.35f),
                                     1.0f to ObsidianVoid.copy(alpha = 0.96f),
                                 ),
                             ),
@@ -925,7 +933,7 @@ fun ZordEventCampaignCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -935,53 +943,32 @@ fun ZordEventCampaignCard(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.AutoAwesome,
                                 contentDescription = null,
                                 tint = ObsidianVoid,
-                                modifier = Modifier.size(13.dp),
+                                modifier = Modifier.size(12.dp),
                             )
                             Text(
                                 text = event.eventBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ObsidianVoid,
                                 fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
                             )
                         }
                     }
 
-                    Surface(
-                        color = ObsidianVoid.copy(alpha = 0.84f),
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
-                        shape = RoundedCornerShape(8.dp),
-                        onClick = { expanded = !expanded },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("zord_event_campaign_toggle_${event.id}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = if (expanded) "HIDE" else "OPEN",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Icon(
-                                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (expanded) "Collapse zord event" else "Expand zord event",
-                                tint = CyberCyan,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
+                    BannerOpenToggleButton(
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                        testTag = "zord_event_campaign_toggle_${event.id}",
+                        contentDescription = if (expanded) "Collapse zord event" else "Expand zord event",
+                    )
                 }
 
                 // Bottom Overlay: Featured Sprite Icon + Event Title + Direct Unlock Status Pill + Star Progress
@@ -989,9 +976,9 @@ fun ZordEventCampaignCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (zordDef != null) {
                         ZordPixelPortraitThumbnail(
@@ -999,20 +986,21 @@ fun ZordEventCampaignCard(
                             zordName = zordDef.name,
                             primaryColor = zordDef.color,
                             accentColor = event.accentColor,
-                            size = 56.dp,
+                            size = 46.dp,
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Text(
                             text = campaign.title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            fontSize = 14.sp,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1026,15 +1014,15 @@ fun ZordEventCampaignCard(
                                 modifier = Modifier.weight(1f, fill = false),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(
                                         imageVector = if (isZordUnlocked) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
                                         contentDescription = null,
                                         tint = if (isZordUnlocked) SuccessGreen else MorphinGold,
-                                        modifier = Modifier.size(13.dp),
+                                        modifier = Modifier.size(12.dp),
                                     )
                                     Text(
                                         text = if (isZordUnlocked) {
@@ -1045,6 +1033,7 @@ fun ZordEventCampaignCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isZordUnlocked) SuccessGreen else MorphinGold,
                                         fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 9.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -1063,7 +1052,8 @@ fun ZordEventCampaignCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CyberCyan,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 9.sp,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                 )
                             }
                         }

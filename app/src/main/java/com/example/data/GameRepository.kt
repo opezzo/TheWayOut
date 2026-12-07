@@ -60,6 +60,7 @@ import com.example.model.CodexRewardSection
 import com.example.model.CombatCodexEngine
 import com.example.model.ZordCombinationCatalog
 import com.example.model.ZordComponentCatalog
+import com.example.model.ZordDeploymentPolicy
 import com.example.model.ZordMasteryCatalog
 import com.example.model.ZordMaterialCatalog
 import com.example.model.ZordMaterialId
@@ -755,17 +756,42 @@ class GameRepository(
 
     override suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
-        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(3)
+        val cleaned = multiZordIds.filter { it.isNotBlank() }.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
         val path = "users/$uid"
         return try {
+            val userRef = db.collection("users").document(uid)
+            val snap = userRef.get().await()
+            val currentProfile = snap.toObject(PlayerProfile::class.java) ?: PlayerProfile()
+            val activeSlot = currentProfile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
+            var baseMap = currentProfile.savedFormations
+            if (activeSlot != 0 && "0" !in baseMap) {
+                val slot0 = SavedFormationManager.buildFromActiveProfile(currentProfile, emptyList(), emptyList(), slotIndex = 0)
+                baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
+            }
+            val existingSlot = baseMap[activeSlot.toString()]?.let { SavedFormationManager.decode(it) }
+                ?: SavedFormationManager.buildFromActiveProfile(currentProfile, emptyList(), emptyList(), slotIndex = activeSlot)
+            val primaryZord = cleaned.firstOrNull() ?: existingSlot.activeZordId.ifBlank { currentProfile.activeZordId.ifBlank { "zord_dino_megazord" } }
+            val nextCombined = if (primaryZord.startsWith("combo_")) primaryZord else existingSlot.activeCombinedZordId.takeIf { it == primaryZord }.orEmpty()
+            val updatedSlot = existingSlot.copy(
+                slotIndex = activeSlot,
+                activeZordId = if (primaryZord.startsWith("combo_")) existingSlot.activeZordId.ifBlank { "zord_dino_megazord" } else primaryZord,
+                activeCombinedZordId = nextCombined,
+                multiZordIds = cleaned.ifEmpty { listOf(primaryZord) },
+            )
+            val nextSavedMap = SavedFormationManager.upsertSlot(baseMap, updatedSlot)
+
             val updates = mutableMapOf<String, Any>(
                 "multiZordIds" to cleaned,
+                "savedFormations" to nextSavedMap,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             cleaned.firstOrNull()?.let { primary ->
-                updates["activeZordId"] = primary
+                updates["activeZordId"] = if (primary.startsWith("combo_")) updatedSlot.activeZordId else primary
+                if (primary.startsWith("combo_")) {
+                    updates["activeCombinedZordId"] = primary
+                }
             }
-            db.collection("users").document(uid).update(updates).await()
+            userRef.update(updates).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -851,6 +877,7 @@ class GameRepository(
             var updatedClaimedActRewards: List<String>? = null
             var updatedCompletedActChallenges: List<String>? = null
             var actUnlockRangerId: String? = null
+            var actUnlockZordId: String? = null
 
             if (isBattleVictory && !missionId.isNullOrBlank() && starsEarned > 0 && !isDailyFarm) {
                 val isEarthPrimeMission = EarthPrimeCampaignCatalog.isActMissionId(missionId)
@@ -952,9 +979,14 @@ class GameRepository(
                             bonusCrystals += pkg.morphinCrystals
                             bonusKeys += pkg.supplyKeys
                             bonusCores += pkg.upgradeCores
-                            actUnlockRangerId = pkg.permanentRangerId
-                            val rangerTitle = GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
-                            val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $rangerTitle & Unrestricted Replay unlocked!"
+                            actUnlockRangerId = pkg.permanentRangerId.takeIf { it.isNotBlank() }
+                            actUnlockZordId = pkg.permanentZordId?.takeIf { it.isNotBlank() }
+                            val unlockLabel = when {
+                                !pkg.permanentZordId.isNullOrBlank() -> GameCatalog.getZord(pkg.permanentZordId)?.name ?: "Featured Megazord"
+                                pkg.permanentRangerId.isNotBlank() -> GameCatalog.getRanger(pkg.permanentRangerId)?.name ?: "Featured Ranger"
+                                else -> "Act Reward"
+                            }
+                            val actBanner = "${actDef.actNumeral} COMPLETE! Permanent $unlockLabel & Unrestricted Replay unlocked!"
                             masteryMessage = if (masteryMessage.isNullOrBlank()) actBanner else "$actBanner • $masteryMessage"
                         }
                     }
@@ -1335,6 +1367,43 @@ class GameRepository(
                                 "stars" to 1L,
                                 "prestigeLevel" to 0L,
                                 "weaponRank" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (!actUnlockZordId.isNullOrBlank()) {
+                val actZordRef = userRef.collection("zords").document(actUnlockZordId)
+                val actZordSnap = actZordRef.get().await()
+                val alreadyUnlocked = actZordSnap.exists() && (actZordSnap.getBoolean("unlocked") == true)
+                if (!alreadyUnlocked) {
+                    if (actZordSnap.exists()) {
+                        batch.update(
+                            actZordRef,
+                            mapOf(
+                                "unlocked" to true,
+                                "level" to max(actZordSnap.getLong("level") ?: 1L, 1L),
+                                "stars" to max(actZordSnap.getLong("stars") ?: 1L, 1L),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        batch.set(
+                            actZordRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to actUnlockZordId,
+                                "unlocked" to true,
+                                "shards" to 0L,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "reactorTier" to 1L,
+                                "chassisTier" to 1L,
+                                "passiveRanks" to emptyMap<String, Long>(),
                                 "createdAt" to FieldValue.serverTimestamp(),
                                 "updatedAt" to FieldValue.serverTimestamp(),
                             ),
@@ -1738,7 +1807,7 @@ class GameRepository(
         val newWins = if (victory) profile.pvpWins + 1L else profile.pvpWins
         val coinsReward = if (victory) 240L else 90L
         val crystalsReward = if (victory) 25L else 5L
-        val passXpGain = if (victory) 80L else 35L
+        val passXpGain = if (victory) 35L else 15L
 
         val userRef = db.collection("users").document(uid)
         val logRef = userRef.collection("pvp_logs").document()
@@ -1754,7 +1823,10 @@ class GameRepository(
             pvpUserUpdates.putAll(buildActivePassXpUpdates(profile, passXpGain.toInt()))
             pvpUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.PVP_MATCH to 1L)))
             if (victory) {
-                com.example.model.TerraVentureCatalog.applyMasterXp(profile, 80L)?.let { mOut ->
+                com.example.model.TerraVentureCatalog.applyMasterXp(
+                    profile,
+                    com.example.model.TerraVentureCatalog.PVP_VICTORY_MASTER_XP,
+                )?.let { mOut ->
                     pvpUserUpdates["masterLevels"] = mOut.newLevelsMap
                     pvpUserUpdates["masterXp"] = mOut.newXpMap
                     pvpUserUpdates["completedMasterIds"] = mOut.newCompletedIds
@@ -1853,7 +1925,7 @@ class GameRepository(
                 "gridCreds" to profile.gridCreds + gridCreds,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            podUserUpdates.putAll(buildActivePassXpUpdates(profile, if (isMegaPod) 45 else 20))
+            podUserUpdates.putAll(buildActivePassXpUpdates(profile, if (isMegaPod) 18 else 8))
             podUserUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
             batch.update(userRef, podUserUpdates)
 
@@ -2240,7 +2312,7 @@ class GameRepository(
                 "colorGems" to nextGems,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            userUpdates.putAll(buildActivePassXpUpdates(profile, if (useCrystals) 50 else 25))
+            userUpdates.putAll(buildActivePassXpUpdates(profile, if (useCrystals) 20 else 10))
             userUpdates.putAll(buildDailyProgressUpdate(profile, mapOf(DailyMissionCategory.HANGAR_ACTION to 1L)))
             batch.update(userRef, userUpdates)
             batch.commit().await()
@@ -3741,8 +3813,10 @@ class GameRepository(
                 activePassUpdates["passXpByTrack"] = existingMap
             }
             userUpdates.putAll(activePassUpdates)
-            val towerMasterXp = 100L + (usedModifierIds.size * 25L) +
-                (if (hiddenZordTriggered && hiddenZordDefeated) 150L else 0L)
+            val towerMasterXp = com.example.model.TerraVentureCatalog.towerMasterXpReward(
+                modifierCount = usedModifierIds.size,
+                hiddenZordDefeated = hiddenZordTriggered && hiddenZordDefeated,
+            )
             com.example.model.TerraVentureCatalog.applyMasterXp(profile, towerMasterXp)?.let { mOut ->
                 userUpdates["masterLevels"] = mOut.newLevelsMap
                 userUpdates["masterXp"] = mOut.newXpMap
@@ -4225,7 +4299,7 @@ class GameRepository(
 
             val rewardCoins = if (bossDefeatedNow) 450L else 180L
             val rewardAlloys = if (bossDefeatedNow) 5L else 2L
-            val rewardPassXp = if (bossDefeatedNow) 120L else 60L
+            val rewardPassXp = if (bossDefeatedNow) 50L else 25L
 
             val batch = db.batch()
             val raidUserUpdates = mutableMapOf<String, Any>(
@@ -4307,7 +4381,7 @@ class GameRepository(
         val powerContribution = if (useAlloy) 250L else 100L
         val coinCost = if (useAlloy) 0L else 150L
         val alloyCost = if (useAlloy) 1L else 0L
-        val passXpReward = if (useAlloy) 40L else 20L
+        val passXpReward = if (useAlloy) 18L else 8L
 
         if (useAlloy && profile.zordAlloys < alloyCost) {
             return Result.failure(IllegalStateException("Need at least 1 Zord Alloy to supercharge the Clan Zord!"))
@@ -4402,6 +4476,7 @@ class GameRepository(
         activeZordId: String,
         activeCombinedZordId: String,
         switchToSlot: Boolean,
+        multiZordIds: List<String>,
     ): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val clampedSlot = slotIndex.coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
@@ -4415,18 +4490,38 @@ class GameRepository(
         }
         val normalized = TacticalGridEngine.normalizeFormation(cleanSquad, formation)
         var baseMap = profile.savedFormations
+        val currentActiveSlot = profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
         if (clampedSlot != 0 && "0" !in baseMap) {
             val slot0 = SavedFormationManager.buildFromActiveProfile(profile, ownedRangers, ownedZords, slotIndex = 0)
             baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
         }
+        if (clampedSlot != currentActiveSlot && currentActiveSlot.toString() !in baseMap) {
+            val activeSnapshot = SavedFormationManager.buildFromActiveProfile(profile, ownedRangers, ownedZords, slotIndex = currentActiveSlot)
+            baseMap = SavedFormationManager.upsertSlot(baseMap, activeSnapshot)
+        }
+        val existingSlot = baseMap[clampedSlot.toString()]?.let { SavedFormationManager.decode(it) }
+        val resolvedPrimaryZord = activeZordId.ifBlank { profile.activeZordId.ifBlank { "zord_dino_megazord" } }
+        val resolvedMultiZords = multiZordIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+            .ifEmpty {
+                existingSlot?.multiZordIds?.filter { it.isNotBlank() }?.distinct()?.take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+                    ?: if (clampedSlot == currentActiveSlot && profile.multiZordIds.isNotEmpty()) {
+                        profile.multiZordIds.filter { it.isNotBlank() }.distinct().take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+                    } else {
+                        listOf(activeCombinedZordId.ifBlank { resolvedPrimaryZord })
+                    }
+            }
         val updatedSlot = SavedFormationManager.recomputeSlotTelemetry(
             SavedFormationSlot(
                 slotIndex = clampedSlot,
                 name = name.trim().ifBlank { SavedFormationManager.defaultSlotName(clampedSlot) }.take(24),
                 squadIds = cleanSquad,
                 squadFormation = normalized,
-                activeZordId = activeZordId.ifBlank { profile.activeZordId.ifBlank { "zord_dino_megazord" } },
+                activeZordId = resolvedPrimaryZord,
                 activeCombinedZordId = activeCombinedZordId,
+                multiZordIds = resolvedMultiZords,
                 equippedWeapons = cleanSquad.associateWith { SignatureWeaponCatalog.weaponFor(it).id },
             ),
             ownedRangers,
@@ -4445,6 +4540,7 @@ class GameRepository(
                 updates["squadFormation"] = updatedSlot.squadFormation
                 updates["activeZordId"] = updatedSlot.activeZordId
                 updates["activeCombinedZordId"] = updatedSlot.activeCombinedZordId
+                updates["multiZordIds"] = updatedSlot.multiZordIds
             }
             userRef.update(updates).await()
             Result.success(Unit)
@@ -4464,10 +4560,15 @@ class GameRepository(
     ): Result<Unit> {
         val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
         val clampedSlot = slotIndex.coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
+        val previousSlot = profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
         var baseMap = profile.savedFormations
         if ("0" !in baseMap) {
             val slot0 = SavedFormationManager.buildFromActiveProfile(profile, ownedRangers, ownedZords, slotIndex = 0)
             baseMap = SavedFormationManager.upsertSlot(baseMap, slot0)
+        }
+        if (previousSlot != clampedSlot && previousSlot.toString() !in baseMap) {
+            val prevSnapshot = SavedFormationManager.buildFromActiveProfile(profile, ownedRangers, ownedZords, slotIndex = previousSlot)
+            baseMap = SavedFormationManager.upsertSlot(baseMap, prevSnapshot)
         }
         val allSlots = SavedFormationManager.loadAllSlots(
             profile.copy(savedFormations = baseMap),
@@ -4475,11 +4576,13 @@ class GameRepository(
             ownedZords,
         )
         val target = allSlots[clampedSlot]
+        val targetMultiZords = SavedFormationManager.resolveEffectiveMultiZordIds(target, ownedZords)
         val userRef = db.collection("users").document(uid)
         return try {
             val updates = mutableMapOf<String, Any>(
                 "activeFormationSlot" to clampedSlot.toLong(),
                 "savedFormations" to baseMap,
+                "multiZordIds" to targetMultiZords,
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
             if (target.squadIds.isNotEmpty()) {
@@ -4491,6 +4594,9 @@ class GameRepository(
                 updates["squadIds"] = target.squadIds
                 updates["squadFormation"] = target.squadFormation
                 updates["activeZordId"] = safeZordId
+                updates["activeCombinedZordId"] = target.activeCombinedZordId
+            } else {
+                updates["activeZordId"] = target.activeZordId.ifBlank { profile.activeZordId }
                 updates["activeCombinedZordId"] = target.activeCombinedZordId
             }
             userRef.update(updates).await()
@@ -5858,7 +5964,7 @@ class GameRepository(
                 specOpsUpdates["claimedDailyMissionIds"] = emptyList<String>()
                 specOpsUpdates["dailyCrystalTrialRuns"] = emptyMap<String, Long>()
             }
-            val specOpsMasterXp = 120L + difficulty.ordinal * 40L
+            val specOpsMasterXp = com.example.model.TerraVentureCatalog.specOpsMasterXpReward(difficulty.ordinal)
             com.example.model.TerraVentureCatalog.applyMasterXp(profile, specOpsMasterXp)?.let { mOut ->
                 specOpsUpdates["masterLevels"] = mOut.newLevelsMap
                 specOpsUpdates["masterXp"] = mOut.newXpMap
@@ -6921,6 +7027,7 @@ class GameRepository(
                         "gridDungeonWeekKey" to nextProfile.gridDungeonWeekKey,
                         "gridDungeonShopPurchases" to nextProfile.gridDungeonShopPurchases,
                         "gridDungeonWeeklyMondoClearWeek" to nextProfile.gridDungeonWeeklyMondoClearWeek,
+                        "gridDungeonJournalEntries" to nextProfile.gridDungeonJournalEntries,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 )
@@ -7265,11 +7372,450 @@ class GameRepository(
                         "gridDungeonDiscoveredSecrets" to nextProfile.gridDungeonDiscoveredSecrets,
                         "gridDungeonShopPurchases" to nextProfile.gridDungeonShopPurchases,
                         "gridDungeonWeeklyMondoClearWeek" to nextProfile.gridDungeonWeeklyMondoClearWeek,
+                        "gridDungeonJournalEntries" to nextProfile.gridDungeonJournalEntries,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 )
             }.await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    private fun buildGridDungeonFoundationUpdateMap(nextProfile: PlayerProfile): Map<String, Any> = mapOf(
+        "gridDungeonExploredRooms" to nextProfile.gridDungeonExploredRooms,
+        "gridDungeonWeeklyClearedRooms" to nextProfile.gridDungeonWeeklyClearedRooms,
+        "gridDungeonWeekKey" to nextProfile.gridDungeonWeekKey,
+        "gridDungeonWeeklyItems" to nextProfile.gridDungeonWeeklyItems,
+        "gridDungeonSolvedPuzzles" to nextProfile.gridDungeonSolvedPuzzles,
+        "gridDungeonDiscoveredPuzzles" to nextProfile.gridDungeonDiscoveredPuzzles,
+        "gridDungeonPermanentItems" to nextProfile.gridDungeonPermanentItems,
+        "gridDungeonDiscoveredSecrets" to nextProfile.gridDungeonDiscoveredSecrets,
+        "gridDungeonShopPurchases" to nextProfile.gridDungeonShopPurchases,
+        "gridDungeonWeeklyMondoClearWeek" to nextProfile.gridDungeonWeeklyMondoClearWeek,
+        "gridDungeonJournalEntries" to nextProfile.gridDungeonJournalEntries,
+        "updatedAt" to FieldValue.serverTimestamp(),
+    )
+
+    override suspend fun activateGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        roomId: String,
+        weekKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val msg = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val (nextProfile, message) = com.example.model.GridDungeonFoundationEngine.computeCheckpointActivationMutation(
+                    profile = live,
+                    roomId = roomId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+                message
+            }.await()
+            Result.success(msg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun fastTravelGridDungeonCheckpoint(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        targetRoomId: String,
+        weekKey: String,
+    ): Result<com.example.model.GridRoomDef> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val target = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val (nextProfile, targetRoom) = com.example.model.GridDungeonFoundationEngine.computeCheckpointFastTravelMutation(
+                    profile = live,
+                    fromFloor = fromFloor,
+                    targetRoomId = targetRoomId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+                targetRoom
+            }.await()
+            Result.success(target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun completeGridDungeonCheckpointRecovery(
+        profile: PlayerProfile,
+        roomId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<Map<String, Int>> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val hpMap = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val (nextProfile, resultingHp) = com.example.model.GridDungeonFoundationEngine.computeCheckpointRecoveryCompletionMutation(
+                    profile = live,
+                    roomId = roomId,
+                    squadMaxHpByRangerId = squadMaxHpByRangerId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+                resultingHp
+            }.await()
+            Result.success(hpMap)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun persistGridDungeonRangerHp(
+        profile: PlayerProfile,
+        rangerHpById: Map<String, Int>,
+        rangerMaxHpById: Map<String, Int>,
+        weekKey: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val nextProfile = com.example.model.GridDungeonFoundationEngine.computePersistRangerHpMutation(
+                    profile = live,
+                    rangerHpById = rangerHpById,
+                    rangerMaxHpById = rangerMaxHpById,
+                    weekKey = weekKey,
+                )
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun recordGridDungeonRoomEnvironmentChange(
+        profile: PlayerProfile,
+        roomId: String,
+        kind: com.example.model.DungeonRoomStateChangeKind,
+        objectId: String,
+        weekKey: String,
+    ): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val nextProfile = com.example.model.GridDungeonFoundationEngine.recordRoomEnvironmentStateMutation(
+                    profile = live,
+                    roomId = roomId,
+                    kind = kind,
+                    objectId = objectId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+            }.await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun discoverGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        connectionId: String,
+        weekKey: String,
+    ): Result<String> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val msg = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val (nextProfile, message) = com.example.model.GridDungeonFoundationEngine.computeCrossFloorDiscoveryMutation(
+                    profile = live,
+                    connectionId = connectionId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+                message
+            }.await()
+            Result.success(msg)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun traverseGridDungeonCrossFloorConnection(
+        profile: PlayerProfile,
+        fromFloor: Int,
+        connectionId: String,
+        weekKey: String,
+    ): Result<com.example.model.GridRoomDef> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val target = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val (nextProfile, targetRoom) = com.example.model.GridDungeonFoundationEngine.computeCrossFloorTraversalMutation(
+                    profile = live,
+                    fromFloor = fromFloor,
+                    connectionId = connectionId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonFoundationUpdateMap(nextProfile))
+                targetRoom
+            }.await()
+            Result.success(target)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    private fun buildGridDungeonEnvironmentalUpdateMap(nextProfile: PlayerProfile): Map<String, Any> =
+        buildGridDungeonFoundationUpdateMap(nextProfile) + mapOf(
+            "powerCoins" to nextProfile.powerCoins,
+            "gridDungeonCredits" to nextProfile.gridDungeonCredits,
+            "zordMaterials" to nextProfile.zordMaterials,
+            "supplyKeys" to nextProfile.supplyKeys,
+            "unlockedCosmeticIds" to nextProfile.unlockedCosmeticIds,
+            "unlockedMachineWeaponIds" to nextProfile.unlockedMachineWeaponIds,
+        )
+
+    override suspend fun executeGridDungeonEnvInteraction(
+        profile: PlayerProfile,
+        ownedRangers: Map<String, OwnedRanger>,
+        objectId: String,
+        methodId: String,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.EnvObjectInteractionResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.executeEnvironmentObjectInteraction(
+                    profile = live,
+                    ownedRangers = ownedRangers,
+                    objectId = objectId,
+                    methodId = methodId,
+                    squadMaxHpByRangerId = squadMaxHpByRangerId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                result
+            }.await()
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun submitGridDungeonOptionalPuzzleStep(
+        profile: PlayerProfile,
+        puzzleId: String,
+        stepIndex: Int,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.OptionalPuzzleAttemptResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.submitOptionalSidePuzzleStep(
+                    profile = live,
+                    puzzleId = puzzleId,
+                    stepIndex = stepIndex,
+                    squadMaxHpByRangerId = squadMaxHpByRangerId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                result
+            }.await()
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun submitGridDungeonCipherCode(
+        profile: PlayerProfile,
+        consoleId: String,
+        enteredDigits: List<Int>,
+        squadMaxHpByRangerId: Map<String, Int>,
+        weekKey: String,
+    ): Result<com.example.model.CipherSubmitResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        val zeoGoldRef = userRef.collection("rangers")
+            .document(com.example.model.MachineMoonBaseEnvironmentalCatalog.ZEO_GOLD_RANGER_ID)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val zeoSnap = tx.get(zeoGoldRef)
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.submitCipherConsoleCode(
+                    profile = live,
+                    consoleId = consoleId,
+                    enteredDigits = enteredDigits,
+                    squadMaxHpByRangerId = squadMaxHpByRangerId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                if (result.zeoGoldShardsGranted > 0L) {
+                    if (zeoSnap.exists()) {
+                        tx.update(
+                            zeoGoldRef,
+                            mapOf(
+                                "shards" to FieldValue.increment(result.zeoGoldShardsGranted),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    } else {
+                        tx.set(
+                            zeoGoldRef,
+                            mapOf(
+                                "userId" to uid,
+                                "rangerId" to com.example.model.MachineMoonBaseEnvironmentalCatalog.ZEO_GOLD_RANGER_ID,
+                                "unlocked" to false,
+                                "shards" to result.zeoGoldShardsGranted,
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "prestigeLevel" to 0L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
+                        )
+                    }
+                }
+                result
+            }.await()
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun placeGridDungeonWeaponPedestal(
+        profile: PlayerProfile,
+        pedestalId: String,
+        weekKey: String,
+    ): Result<com.example.model.PedestalPlacementResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.placeWeaponOnPedestal(
+                    profile = live,
+                    pedestalId = pedestalId,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                result
+            }.await()
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimGridDungeonZeoCrystalAura(
+        profile: PlayerProfile,
+        weekKey: String,
+    ): Result<com.example.model.ZeoSanctumClaimResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalPedestalAura(
+                    profile = live,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                result
+            }.await()
+            Result.success(res)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, userRef.path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun claimGridDungeonZeoSanctumChest(
+        profile: PlayerProfile,
+        weekKey: String,
+    ): Result<com.example.model.ZeoSanctumClaimResult> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val userRef = db.collection("users").document(uid)
+        return try {
+            val res = db.runTransaction { tx ->
+                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                    ?: throw IllegalStateException("Profile not found")
+                val result = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalSanctumChest(
+                    profile = live,
+                    weekKey = weekKey,
+                ).getOrThrow()
+                tx.update(userRef, buildGridDungeonEnvironmentalUpdateMap(result.updatedProfile))
+                result
+            }.await()
+            Result.success(res)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

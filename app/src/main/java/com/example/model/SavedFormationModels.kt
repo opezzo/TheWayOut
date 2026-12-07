@@ -17,6 +17,7 @@ data class SavedFormationSlot(
     val squadFormation: Map<String, Int> = emptyMap(),
     val activeZordId: String = "zord_dino_megazord",
     val activeCombinedZordId: String = "",
+    val multiZordIds: List<String> = emptyList(),
     val equippedWeapons: Map<String, String> = emptyMap(),
     val cachedTeamPower: Int = 0,
 )
@@ -36,9 +37,48 @@ object SavedFormationManager {
     }
 
     /**
+     * Resolves the effective Multi-Zord trio (up to 3 distinct Zord/Combined IDs) for a formation slot,
+     * falling back cleanly to the slot's primary Zord when no explicit trio has been saved yet.
+     */
+    fun resolveEffectiveMultiZordIds(
+        slot: SavedFormationSlot,
+        ownedZords: List<OwnedZord> = emptyList(),
+    ): List<String> {
+        val raw = slot.multiZordIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .filter { id ->
+                val isBase = GameCatalog.getZord(id) != null
+                val isCombo = ZordCombinationCatalog.getCombination(id) != null
+                val ownedOk = if (ownedZords.isEmpty()) {
+                    isBase || isCombo
+                } else {
+                    val baseUnlocked = ownedZords.any { it.zordId == id && it.unlocked }
+                    val combo = ZordCombinationCatalog.getCombination(id)
+                    val comboUnlocked = combo != null && ZordCombinationCatalog.isCombinationEligible(combo, ownedZords)
+                    baseUnlocked || comboUnlocked
+                }
+                val formationOk = if (isBase && slot.squadIds.isNotEmpty()) {
+                    AuricConquerorRules.isAvailableForFormation(id, slot.squadIds)
+                } else {
+                    true
+                }
+                ownedOk && formationOk
+            }
+            .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+
+        if (raw.isNotEmpty()) return raw
+
+        val fallbackPrimary = slot.activeCombinedZordId.takeIf { it.isNotBlank() }
+            ?: slot.activeZordId.takeIf { it.isNotBlank() }
+            ?: "zord_dino_megazord"
+        return listOf(fallbackPrimary)
+    }
+
+    /**
      * Loads all 3 formation slots from [PlayerProfile.savedFormations].
-     * Slot 0 automatically mirrors the player's existing active squad if not explicitly saved yet,
-     * preserving 100% of existing player setups without resetting anything.
+     * Slot 0 automatically mirrors the player's existing active squad & multi-Zord trio if not
+     * explicitly saved yet, preserving 100% of existing player setups without resetting anything.
      */
     fun loadAllSlots(
         profile: PlayerProfile,
@@ -51,16 +91,20 @@ object SavedFormationManager {
             val slot = when {
                 parsed != null -> parsed.copy(slotIndex = idx)
                 idx == 0 -> buildFromActiveProfile(profile, ownedRangers, ownedZords, slotIndex = 0)
-                else -> SavedFormationSlot(
-                    slotIndex = idx,
-                    name = defaultSlotName(idx),
-                    squadIds = emptyList(),
-                    squadFormation = emptyMap(),
-                    activeZordId = profile.activeZordId,
-                    activeCombinedZordId = "",
-                    equippedWeapons = emptyMap(),
-                    cachedTeamPower = 0,
-                )
+                else -> {
+                    val defaultPrimary = profile.activeZordId.ifBlank { "zord_dino_megazord" }
+                    SavedFormationSlot(
+                        slotIndex = idx,
+                        name = defaultSlotName(idx),
+                        squadIds = emptyList(),
+                        squadFormation = emptyMap(),
+                        activeZordId = defaultPrimary,
+                        activeCombinedZordId = "",
+                        multiZordIds = listOf(defaultPrimary),
+                        equippedWeapons = emptyMap(),
+                        cachedTeamPower = 0,
+                    )
+                }
             }
             recomputeSlotTelemetry(slot, ownedRangers, ownedZords)
         }
@@ -78,13 +122,20 @@ object SavedFormationManager {
         val weapons = cleanSquad.associateWith { rangerId ->
             SignatureWeaponCatalog.weaponFor(rangerId).id
         }
+        val primaryZord = profile.activeZordId.ifBlank { "zord_dino_megazord" }
+        val activeTrio = profile.multiZordIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+            .ifEmpty { listOf(profile.activeCombinedZordId.ifBlank { primaryZord }) }
         val base = SavedFormationSlot(
             slotIndex = slotIndex.coerceIn(0, MAX_FORMATIONS - 1),
             name = name.ifBlank { defaultSlotName(slotIndex) },
             squadIds = cleanSquad,
             squadFormation = normalizedFormation,
-            activeZordId = profile.activeZordId.ifBlank { "zord_dino_megazord" },
+            activeZordId = primaryZord,
             activeCombinedZordId = profile.activeCombinedZordId,
+            multiZordIds = activeTrio,
             equippedWeapons = weapons,
             cachedTeamPower = 0,
         )
@@ -92,8 +143,8 @@ object SavedFormationManager {
     }
 
     /**
-     * Dynamically refreshes equipped weapon IDs and live cumulative Team Power (Rangers + active Zord)
-     * without mutating any other formation slot.
+     * Dynamically refreshes equipped weapon IDs, per-formation Multi-Zord trio, and live cumulative
+     * Team Power (Rangers + active Zord) without mutating any other formation slot.
      */
     fun recomputeSlotTelemetry(
         slot: SavedFormationSlot,
@@ -114,6 +165,13 @@ object SavedFormationManager {
             activeSquadIds = distinctIds,
             ownedZords = ownedZords,
         )
+        val sanitizedMultiZords = resolveEffectiveMultiZordIds(
+            slot = slot.copy(
+                squadIds = distinctIds,
+                activeZordId = sanitizedZordId,
+            ),
+            ownedZords = ownedZords,
+        )
         val teamPower = computeTeamPower(
             squadIds = distinctIds,
             activeZordId = sanitizedZordId,
@@ -125,6 +183,7 @@ object SavedFormationManager {
             squadIds = distinctIds,
             squadFormation = normalizedFormation,
             activeZordId = sanitizedZordId,
+            multiZordIds = sanitizedMultiZords,
             equippedWeapons = weapons,
             cachedTeamPower = teamPower,
         )
@@ -173,11 +232,19 @@ object SavedFormationManager {
     ): Map<String, String> {
         val clampedIndex = updatedSlot.slotIndex.coerceIn(0, MAX_FORMATIONS - 1)
         val cleanSquad = updatedSlot.squadIds.distinct().take(TacticalGridEngine.MAX_SQUAD_SIZE)
+        val cleanMultiZords = updatedSlot.multiZordIds
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(ZordDeploymentPolicy.MAX_MULTI_ZORD_SLOTS)
+            .ifEmpty {
+                listOf(updatedSlot.activeCombinedZordId.ifBlank { updatedSlot.activeZordId.ifBlank { "zord_dino_megazord" } })
+            }
         val sanitized = updatedSlot.copy(
             slotIndex = clampedIndex,
             name = updatedSlot.name.trim().ifBlank { defaultSlotName(clampedIndex) }.take(24),
             squadIds = cleanSquad,
             squadFormation = if (cleanSquad.isEmpty()) emptyMap() else TacticalGridEngine.normalizeFormation(cleanSquad, updatedSlot.squadFormation),
+            multiZordIds = cleanMultiZords,
             equippedWeapons = cleanSquad.associateWith { id ->
                 updatedSlot.equippedWeapons[id] ?: SignatureWeaponCatalog.weaponFor(id).id
             },

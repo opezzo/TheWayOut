@@ -368,16 +368,45 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
     val rangerId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "dairanger_red" -> EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
         EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "lost_galaxy_phoenix" -> EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID
+        EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID, "in_space_yellow" -> EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID
+        EarthPrimeCampaignCatalog.IN_SPACE_PINK_ID, "in_space_pink" -> EarthPrimeCampaignCatalog.IN_SPACE_PINK_ID
+        "in_space_silver" -> "in_space_silver"
         else -> null
     }
     val zordId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID, "zord_red_dragon_thunder" -> EarthPrimeCampaignCatalog.RED_DRAGON_ZORD_ID
-        EarthPrimeCampaignCatalog.CONDOR_ZORD_ID, "zord_condor_galactabeast" -> EarthPrimeCampaignCatalog.CONDOR_ZORD_ID
+        EarthPrimeCampaignCatalog.CONDOR_ZORD_ID, "zord_condor_galactabeast", "zord_condor_galactazord" -> EarthPrimeCampaignCatalog.CONDOR_ZORD_ID
         EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID, "zord_stratoforce_megazord" -> EarthPrimeCampaignCatalog.STRATOFORCE_MEGAZORD_ID
+        EarthPrimeCampaignCatalog.ASTRO_MEGAZORD_ID, "zord_astro_megazord" -> EarthPrimeCampaignCatalog.ASTRO_MEGAZORD_ID
+        "zord_astro_megaship" -> "zord_astro_megaship"
+        "zord_mega_winger" -> "zord_mega_winger"
+        else -> null
+    }
+    val customAssetRes = when (panel.portraitKey) {
+        "civilian_rescue_shuttle" -> R.drawable.img_zord_civilian_rescue_shuttle
+        "dark_fortress_dreadnought" -> R.drawable.img_enemy_dark_fortress_dreadnought
+        "mutated_dreadnought_titan" -> R.drawable.img_enemy_mutated_dreadnought_titan
         else -> null
     }
 
     when {
+        customAssetRes != null -> {
+            Surface(
+                color = CommandDeck,
+                border = BorderStroke(1.8.dp, panel.accentColor),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(68.dp),
+            ) {
+                Image(
+                    painter = painterResource(id = customAssetRes),
+                    contentDescription = panel.speakerName,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(3.dp),
+                )
+            }
+        }
         rangerId != null -> {
             val rDef = remember(rangerId) { GameCatalog.getRanger(rangerId) }
             RangerPortraitThumbnail(
@@ -461,6 +490,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 "kendrix_civilian" -> "KENDRIX"
                 "lost_galaxy_green" -> "LG-GRN"
                 "explosion" -> "BOOM!"
+                "emp_surge" -> "EMP!"
                 "enemy_enforcer", "enemy_boss" -> "HOSTILE"
                 else -> "GRID"
             }
@@ -471,6 +501,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 "kendrix_civilian" -> "SCIENCE OFFICER"
                 "lost_galaxy_green" -> "LOST GALAXY"
                 "explosion" -> "BLAST"
+                "emp_surge" -> "DISRUPTION"
                 else -> "TRANSMISSION"
             }
             val tileColor = when (panel.portraitKey) {
@@ -478,6 +509,7 @@ private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
                 "grid_portal" -> CyberCyan
                 "kendrix_civilian" -> CyberCyan
                 "alpha_5" -> MorphinGold
+                "emp_surge" -> ShadowViolet
                 "explosion", "enemy_enforcer", "enemy_boss" -> RangerCrimson
                 else -> panel.accentColor
             }

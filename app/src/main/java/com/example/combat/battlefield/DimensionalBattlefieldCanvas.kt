@@ -139,6 +139,12 @@ object DimensionalBattlefieldCanvas {
             animPhase = animPhase,
             combatFlash = combatFlash,
         )
+        drawPerspectiveWallMachinery(
+            environment = environment,
+            camera = camera,
+            stageClockSec = stageClockSec,
+            animPhase = animPhase,
+        )
 
         // === LAYER 4 (TACTICAL): LOW-PROFILE FIGHTING-PLANE STANCE MARKERS & UNIT CONTACT SHADOWS ===
         if (!state.inZordPhase) {
@@ -266,6 +272,15 @@ object DimensionalBattlefieldCanvas {
             }
         }
 
+        // Act III environmental storytelling overlays (upper-atmosphere fog, EMP pulse, distinct ship interiors, Grid mutation portal)
+        state.environmentCue?.let { cue ->
+            drawAct3EnvironmentCueOverlay(
+                cue = cue,
+                camera = camera,
+                stageClockSec = stageClockSec,
+            )
+        }
+
         // Subtle foreground stage apron silhouette at bottom edge for MK-style foreground depth framing
         val apronTop = (camera.groundBottomY - h * 0.015f).coerceAtLeast(h * 0.90f)
         drawRect(
@@ -280,6 +295,16 @@ object DimensionalBattlefieldCanvas {
             ),
             topLeft = Offset(0f, apronTop),
             size = Size(w, (h - apronTop).coerceAtLeast(1f)),
+        )
+
+        // Prompt 4 Reusable Game-Wide Foreground Environmental Framing (peripheral edges only —
+        // hanging cables, corner girders, rotating foreground gear silhouettes, ambient warning lights;
+        // strictly outside central combatant band so Rangers, enemies, and HUD stay 100% clear)
+        drawDimensionalForegroundFraming(
+            environment = environment,
+            camera = camera,
+            stageClockSec = stageClockSec,
+            animPhase = animPhase,
         )
 
         // Subtle CRT arcade scanline texture (very light, preserves crisp HD pixel art)
@@ -1009,6 +1034,371 @@ object DimensionalBattlefieldCanvas {
                 radius = radius,
                 center = Offset(x, y),
             )
+        }
+    }
+
+    /**
+     * Reusable three-quarter perspective wall-mounted machinery layer (Layer 3B):
+     * Draws angled diagnostic screens, rotating industrial gears, and vented pipe housings
+     * on the far-left and far-right peripheral flanks (x <= 0.12w and x >= 0.88w) so every
+     * battlefield feels like a deep dimensional CPS-2 arcade stage while keeping the central
+     * fighting lanes 100% unobstructed. Zero per-frame allocations.
+     */
+    private fun DrawScope.drawPerspectiveWallMachinery(
+        environment: BattlefieldEnvironmentSpec,
+        camera: BattlefieldCameraState,
+        stageClockSec: Float,
+        animPhase: Float,
+    ) {
+        val isMechanicalStage = environment.surfaceMaterial == GroundSurfaceMaterial.FOUNDRY_GRATE ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.METAL_DECK ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.CITADEL_OBSIDIAN ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.VAULT_CONDUIT
+        if (!isMechanicalStage) return
+
+        val w = size.width
+        val h = size.height
+        val horizonY = camera.horizonYPx
+        val pxShift = camera.parallaxOffsetXPx * 0.42f
+        val outlineInk = Color(0xFF05070C)
+        val steelBody = Color(0xFF1A2232)
+        val accent = environment.horizonGlowColor
+        val rim = environment.rimLightColor
+
+        // Left & right angled three-quarter mounted telemetry consoles
+        val monitorH = (h * 0.12f).coerceIn(28f, 54f)
+        val monitorW = (w * 0.075f).coerceIn(24f, 44f)
+        val monitorTop = (horizonY - monitorH * 1.18f).coerceAtLeast(h * 0.14f)
+        val flicker = 0.72f + 0.28f * sin(stageClockSec * 5.2f + animPhase * 3.1f).coerceIn(-1f, 1f) * 0.5f
+
+        for (side in -1..1 step 2) {
+            val isLeft = side < 0
+            val outerX = if (isLeft) pxShift * 0.35f else w + pxShift * 0.35f
+            val innerX = if (isLeft) outerX + monitorW else outerX - monitorW
+            val skewY = monitorH * 0.16f
+
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(outerX, monitorTop)
+            scratchBeamPath.lineTo(innerX, monitorTop + skewY)
+            scratchBeamPath.lineTo(innerX, monitorTop + monitorH - skewY)
+            scratchBeamPath.lineTo(outerX, monitorTop + monitorH)
+            scratchBeamPath.close()
+
+            drawPath(path = scratchBeamPath, color = steelBody.copy(alpha = 0.88f))
+            drawPath(path = scratchBeamPath, color = outlineInk, style = Stroke(width = 2.2f))
+
+            // Glowing perspective screen face
+            val screenOuterX = if (isLeft) outerX + 3f else outerX - 3f
+            val screenInnerX = if (isLeft) innerX - 4f else innerX + 4f
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(screenOuterX, monitorTop + 5f)
+            scratchBeamPath.lineTo(screenInnerX, monitorTop + skewY + 4f)
+            scratchBeamPath.lineTo(screenInnerX, monitorTop + monitorH - skewY - 5f)
+            scratchBeamPath.lineTo(screenOuterX, monitorTop + monitorH - 5f)
+            scratchBeamPath.close()
+            drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.24f * flicker))
+            drawPath(path = scratchBeamPath, color = rim.copy(alpha = 0.55f * flicker), style = Stroke(width = 1.2f))
+
+            // Horizontal telemetry scanlines inside the angled screen
+            for (lineIdx in 0..2) {
+                val frac = 0.26f + lineIdx * 0.22f
+                val lyOuter = monitorTop + monitorH * frac
+                val lyInner = (monitorTop + skewY) + (monitorH - skewY * 2f) * frac
+                drawLine(
+                    color = rim.copy(alpha = 0.52f * flicker),
+                    start = Offset(screenOuterX, lyOuter),
+                    end = Offset(screenInnerX, lyInner),
+                    strokeWidth = 1.3f,
+                )
+            }
+
+            // Rotating partial gear tucked into the flanking bulkhead beside each console
+            val gearCenter = Offset(
+                x = if (isLeft) outerX + monitorW * 0.25f else outerX - monitorW * 0.25f,
+                y = monitorTop + monitorH + monitorW * 0.34f,
+            )
+            drawGearSilhouette(
+                center = gearCenter,
+                radius = monitorW * 0.52f,
+                teeth = 8,
+                angleRad = stageClockSec * (if (isLeft) 0.55f else -0.55f),
+                fillColor = Color(0xFF141B29).copy(alpha = 0.72f),
+                rimColor = accent.copy(alpha = 0.38f),
+                outlineColor = outlineInk,
+            )
+        }
+    }
+
+    /**
+     * Reusable game-wide Foreground Environmental Framing Layer (Layer 5B):
+     * Adds subtle peripheral framing elements (corner overhead girders, softly swaying hanging cables,
+     * lower corner riveted pipe/gear accents, and peripheral warning lights) strictly along the
+     * outer edges so every Ranger Saga battlefield gains arcade diorama depth without ever
+     * covering fighters, effects, or HUD widgets.
+     */
+    private fun DrawScope.drawDimensionalForegroundFraming(
+        environment: BattlefieldEnvironmentSpec,
+        camera: BattlefieldCameraState,
+        stageClockSec: Float,
+        animPhase: Float,
+    ) {
+        val w = size.width
+        val h = size.height
+        val fgShift = camera.parallaxOffsetXPx * 1.35f
+        val outlineInk = Color(0xFF05070C)
+        val fgDark = Color(0xFF080C15)
+        val accent = environment.horizonGlowColor
+        val isIndustrial = environment.surfaceMaterial == GroundSurfaceMaterial.FOUNDRY_GRATE ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.METAL_DECK ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.CITADEL_OBSIDIAN ||
+            environment.surfaceMaterial == GroundSurfaceMaterial.VAULT_CONDUIT
+
+        // Top corner diagonal overhead framing trusses (strictly top 8% & outer 12% corners)
+        val cornerW = w * 0.11f
+        val cornerH = h * 0.085f
+        for (side in -1..1 step 2) {
+            val isLeft = side < 0
+            val edgeX = if (isLeft) fgShift * 0.25f else w + fgShift * 0.25f
+            val tipX = if (isLeft) edgeX + cornerW else edgeX - cornerW
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(edgeX, 0f)
+            scratchBeamPath.lineTo(tipX, 0f)
+            scratchBeamPath.lineTo(edgeX, cornerH)
+            scratchBeamPath.close()
+            drawPath(path = scratchBeamPath, color = fgDark.copy(alpha = 0.72f))
+            drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.90f), style = Stroke(width = 2.0f))
+
+            // Subtle blinking overhead warning diode tucked cleanly in the corner strut
+            val blink = 0.35f + 0.65f * ((sin(stageClockSec * 3.0f + if (isLeft) 0f else 1.57f) + 1f) * 0.5f)
+            val beaconX = if (isLeft) edgeX + cornerW * 0.26f else edgeX - cornerW * 0.26f
+            val beaconY = cornerH * 0.32f
+            drawCircle(
+                color = accent.copy(alpha = 0.26f * blink),
+                radius = 7f,
+                center = Offset(beaconX, beaconY),
+            )
+            drawCircle(
+                color = accent.copy(alpha = 0.85f * blink),
+                radius = 2.4f,
+                center = Offset(beaconX, beaconY),
+            )
+        }
+
+        if (isIndustrial) {
+            // Softly swaying foreground hanging cables tucked into top-left and top-right margins
+            val sway = sin(stageClockSec * 1.15f) * 3.5f
+            val leftStart = Offset(w * 0.02f + fgShift * 0.2f, 0f)
+            val leftEnd = Offset(w * 0.13f + fgShift * 0.2f, 0f)
+            val leftDip = Offset(w * 0.075f + fgShift * 0.2f + sway, h * 0.075f)
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(leftStart.x, leftStart.y)
+            scratchBeamPath.quadraticBezierTo(leftDip.x, leftDip.y, leftEnd.x, leftEnd.y)
+            drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.75f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+            drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.24f), style = Stroke(width = 1.1f, cap = StrokeCap.Round))
+
+            val rightStart = Offset(w * 0.87f + fgShift * 0.2f, 0f)
+            val rightEnd = Offset(w * 0.98f + fgShift * 0.2f, 0f)
+            val rightDip = Offset(w * 0.925f + fgShift * 0.2f - sway, h * 0.070f)
+            scratchBeamPath.reset()
+            scratchBeamPath.moveTo(rightStart.x, rightStart.y)
+            scratchBeamPath.quadraticBezierTo(rightDip.x, rightDip.y, rightEnd.x, rightEnd.y)
+            drawPath(path = scratchBeamPath, color = outlineInk.copy(alpha = 0.75f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+            drawPath(path = scratchBeamPath, color = accent.copy(alpha = 0.24f), style = Stroke(width = 1.1f, cap = StrokeCap.Round))
+
+            // Bottom corner foreground rotating gear silhouettes nestled into the lower apron edge
+            val fgGearR = (w * 0.048f).coerceIn(16f, 28f)
+            drawGearSilhouette(
+                center = Offset(fgGearR * 0.25f + fgShift * 0.3f, h - fgGearR * 0.15f),
+                radius = fgGearR,
+                teeth = 10,
+                angleRad = -stageClockSec * 0.42f,
+                fillColor = fgDark.copy(alpha = 0.86f),
+                rimColor = accent.copy(alpha = 0.34f + animPhase * 0.12f),
+                outlineColor = outlineInk,
+            )
+            drawGearSilhouette(
+                center = Offset(w - fgGearR * 0.25f + fgShift * 0.3f, h - fgGearR * 0.15f),
+                radius = fgGearR,
+                teeth = 10,
+                angleRad = stageClockSec * 0.42f,
+                fillColor = fgDark.copy(alpha = 0.86f),
+                rimColor = accent.copy(alpha = 0.34f + animPhase * 0.12f),
+                outlineColor = outlineInk,
+            )
+        }
+    }
+
+    private fun DrawScope.drawGearSilhouette(
+        center: Offset,
+        radius: Float,
+        teeth: Int,
+        angleRad: Float,
+        fillColor: Color,
+        rimColor: Color,
+        outlineColor: Color,
+    ) {
+        val innerR = radius * 0.74f
+        val step = (2.0 * PI / teeth).toFloat()
+        scratchBeamPath.reset()
+        for (i in 0 until teeth) {
+            val a0 = angleRad + i * step
+            val a1 = a0 + step * 0.28f
+            val a2 = a0 + step * 0.52f
+            val a3 = a0 + step * 0.80f
+            val p0 = Offset(center.x + cos(a0) * innerR, center.y + sin(a0) * innerR)
+            val p1 = Offset(center.x + cos(a1) * radius, center.y + sin(a1) * radius)
+            val p2 = Offset(center.x + cos(a2) * radius, center.y + sin(a2) * radius)
+            val p3 = Offset(center.x + cos(a3) * innerR, center.y + sin(a3) * innerR)
+            if (i == 0) scratchBeamPath.moveTo(p0.x, p0.y) else scratchBeamPath.lineTo(p0.x, p0.y)
+            scratchBeamPath.lineTo(p1.x, p1.y)
+            scratchBeamPath.lineTo(p2.x, p2.y)
+            scratchBeamPath.lineTo(p3.x, p3.y)
+        }
+        scratchBeamPath.close()
+        drawPath(path = scratchBeamPath, color = fillColor)
+        drawPath(path = scratchBeamPath, color = outlineColor, style = Stroke(width = 2.0f))
+        drawCircle(color = rimColor, radius = radius * 0.36f, center = center, style = Stroke(width = 1.6f))
+    }
+
+    /**
+     * Zero-allocation atmospheric and dramatic event overlays for Act III missions:
+     * - ACT3_UPPER_ATMOSPHERE: Drifting sunlit high-altitude cloud & fog ribbons
+     * - ACT3_EMP_DISABLE: Sweeping Dark Fortress EMP disruption wave rings & static bars
+     * - ACT3_ASTRO_INTERIOR: Crisp cyan Astro Megaship tactical bridge framing & alert pulses
+     * - ACT3_SHUTTLE_INTERIOR: Warm amber Terra Venture Civilian Shuttle rescue bay lighting
+     * - ACT3_GRID_MUTATION: Overhead Morphin Grid Portal rift vortex & crackling mutation arcs
+     */
+    private fun DrawScope.drawAct3EnvironmentCueOverlay(
+        cue: String,
+        camera: BattlefieldCameraState,
+        stageClockSec: Float,
+    ) {
+        val w = size.width
+        val h = size.height
+        val horizonY = camera.horizonYPx
+        when (cue) {
+            "ACT3_UPPER_ATMOSPHERE" -> {
+                for (i in 0..3) {
+                    val drift = ((stageClockSec * (26f + i * 11f) + i * w * 0.33f) % (w * 1.4f)) - w * 0.2f
+                    val bandY = horizonY * (0.72f + i * 0.14f)
+                    val bandW = w * (0.42f + (i % 2) * 0.16f)
+                    val bandH = h * (0.09f + (i % 2) * 0.04f)
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x36E0F2FE),
+                                Color(0x187DD3FC),
+                                Color.Transparent,
+                            ),
+                            center = Offset(drift + bandW * 0.5f, bandY),
+                            radius = bandW * 0.55f,
+                        ),
+                        topLeft = Offset(drift, bandY - bandH * 0.5f),
+                        size = Size(bandW, bandH),
+                    )
+                }
+            }
+            "ACT3_EMP_DISABLE" -> {
+                val pulseCycle = (stageClockSec * 0.55f) % 1f
+                val pulseRadius = w * (0.12f + pulseCycle * 0.78f)
+                val pulseAlpha = ((1f - pulseCycle) * 0.44f).coerceIn(0f, 0.44f)
+                val empOrigin = Offset(w * 0.76f, horizonY * 0.62f)
+                drawCircle(
+                    color = Color(0xFFA855F7).copy(alpha = pulseAlpha),
+                    radius = pulseRadius,
+                    center = empOrigin,
+                    style = Stroke(width = 3.2f),
+                )
+                drawCircle(
+                    color = Color(0xFFEF4444).copy(alpha = pulseAlpha * 0.72f),
+                    radius = (pulseRadius * 0.72f).coerceAtLeast(8f),
+                    center = empOrigin,
+                    style = Stroke(width = 2.0f),
+                )
+                // Horizontal EMP scanline flicker across affected vessels
+                val flicker = (0.08f + 0.06f * sin(stageClockSec * 14f)).coerceIn(0.02f, 0.14f)
+                for (i in 0..4) {
+                    val y = h * (0.18f + i * 0.15f) + sin(stageClockSec * 9f + i) * 6f
+                    drawLine(
+                        color = Color(0xFFC084FC).copy(alpha = flicker),
+                        start = Offset(0f, y),
+                        end = Offset(w, y),
+                        strokeWidth = 1.6f,
+                    )
+                }
+            }
+            "ACT3_ASTRO_INTERIOR" -> {
+                val alertAlpha = (0.10f + 0.08f * sin(stageClockSec * 3.8f)).coerceIn(0.03f, 0.18f)
+                drawLine(
+                    color = CyberCyan.copy(alpha = alertAlpha * 2.2f),
+                    start = Offset(0f, h * 0.04f),
+                    end = Offset(w, h * 0.04f),
+                    strokeWidth = 3f,
+                )
+                drawLine(
+                    color = CyberCyan.copy(alpha = alertAlpha * 1.5f),
+                    start = Offset(0f, horizonY),
+                    end = Offset(w, horizonY),
+                    strokeWidth = 1.8f,
+                )
+            }
+            "ACT3_SHUTTLE_INTERIOR" -> {
+                val beaconAlpha = (0.10f + 0.09f * sin(stageClockSec * 4.5f)).coerceIn(0.03f, 0.19f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            MorphinGold.copy(alpha = beaconAlpha),
+                            Color.Transparent,
+                        ),
+                        startY = 0f,
+                        endY = h * 0.24f,
+                    ),
+                    topLeft = Offset.Zero,
+                    size = Size(w, h * 0.24f),
+                )
+                drawLine(
+                    color = Color(0xFFF59E0B).copy(alpha = beaconAlpha * 2.0f),
+                    start = Offset(0f, h * 0.045f),
+                    end = Offset(w, h * 0.045f),
+                    strokeWidth = 3f,
+                )
+            }
+            "ACT3_GRID_MUTATION" -> {
+                val portalCenter = Offset(w * 0.72f, horizonY * 0.34f)
+                val breathe = 1f + 0.10f * sin(stageClockSec * 3.4f)
+                val outerR = w * 0.16f * breathe
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x66EF4444),
+                            Color(0x4DA855F7),
+                            Color.Transparent,
+                        ),
+                        center = portalCenter,
+                        radius = outerR,
+                    ),
+                    radius = outerR,
+                    center = portalCenter,
+                )
+                drawCircle(
+                    color = Color(0xFFF43F5E).copy(alpha = 0.55f),
+                    radius = outerR * 0.56f,
+                    center = portalCenter,
+                    style = Stroke(width = 2.4f),
+                )
+                // Crackling mutation conduits descending from the Grid Portal toward the wreckage/colossus
+                for (i in 0..2) {
+                    val jitterX = sin(stageClockSec * 12f + i * 2.1f) * w * 0.03f
+                    val targetX = portalCenter.x + (i - 1) * w * 0.06f + jitterX
+                    drawLine(
+                        color = if (i == 1) Color(0xCCF43F5E) else Color(0x99A855F7),
+                        start = portalCenter,
+                        end = Offset(targetX, horizonY * 1.04f),
+                        strokeWidth = if (i == 1) 2.6f else 1.8f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
         }
     }
 }

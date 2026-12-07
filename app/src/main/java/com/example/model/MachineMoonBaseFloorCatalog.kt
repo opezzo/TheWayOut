@@ -119,7 +119,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 1: SECTOR 1 — LUNAR CRATER & PERIMETER FOUNDRY
     // ============================================================================================
-    val floor1: GridFloorDef = GridFloorDef(
+    private val baseFloor1: GridFloorDef = GridFloorDef(
         floorIndex = 1,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 1 • Lunar Perimeter Foundry",
@@ -483,7 +483,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 2: SECTOR 2 — COG PRODUCTION & POWER GRID
     // ============================================================================================
-    val floor2: GridFloorDef = GridFloorDef(
+    private val baseFloor2: GridFloorDef = GridFloorDef(
         floorIndex = 2,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 2 • Cog Assembly & Power Conduits",
@@ -819,7 +819,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 3: SECTOR 3 — ROYAL COURTYARD & CYBER-ARTILLERY
     // ============================================================================================
-    val floor3: GridFloorDef = GridFloorDef(
+    private val baseFloor3: GridFloorDef = GridFloorDef(
         floorIndex = 3,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 3 • Royal Courtyard & Artillery",
@@ -1147,7 +1147,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 4: SECTOR 4 — MACHINE ARENA & COLOSSUS WORKS
     // ============================================================================================
-    val floor4: GridFloorDef = GridFloorDef(
+    private val baseFloor4: GridFloorDef = GridFloorDef(
         floorIndex = 4,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 4 • Machine Arena & Colossus Works",
@@ -1486,7 +1486,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 5: SECTOR 5 — IMPERIAL ANTECHAMBER & DEFENSE SPIRE
     // ============================================================================================
-    val floor5: GridFloorDef = GridFloorDef(
+    private val baseFloor5: GridFloorDef = GridFloorDef(
         floorIndex = 5,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 5 • Imperial Antechamber & Spire",
@@ -1787,7 +1787,7 @@ object MachineMoonBaseFloorCatalog {
     // ============================================================================================
     // FLOOR 6: SECTOR 6 — IMPERIAL THRONE ROOM: KING MONDO'S SANCTUM
     // ============================================================================================
-    val floor6: GridFloorDef = GridFloorDef(
+    private val baseFloor6: GridFloorDef = GridFloorDef(
         floorIndex = 6,
         dungeonId = GridDungeonId.MACHINE_MOON_BASE,
         name = "Floor 6 • King Mondo's Throne Room",
@@ -2082,6 +2082,13 @@ object MachineMoonBaseFloorCatalog {
             ),
         ),
     )
+
+    val floor1: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor1(baseFloor1)
+    val floor2: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor2(baseFloor2)
+    val floor3: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor3(baseFloor3)
+    val floor4: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor4(baseFloor4)
+    val floor5: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor5(baseFloor5)
+    val floor6: GridFloorDef = MachineMoonBaseFoundationLayout.enhanceFloor6(baseFloor6)
 
     val floors: List<GridFloorDef> = listOf(floor1, floor2, floor3, floor4, floor5, floor6)
 

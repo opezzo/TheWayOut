@@ -325,7 +325,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_king_mondo,
                 resName = "hd_sheet_mmb_king_mondo",
-                md5 = "2ad11ef850206c4864342b078392b2d0",
+                md5 = "623f7f2a13e6ba1e0041543f78fa62a0",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
@@ -340,7 +340,7 @@ object HdMachineMoonBaseEnemyPackages {
     private val giantMondoAtlas = HdAtlasSheetMeta(
         drawableRes = R.drawable.hd_sheet_mmb_giant_king_mondo,
         resourceName = "hd_sheet_mmb_giant_king_mondo",
-        md5Hash = "291407e836f56ebe4c5f2edf2abef670",
+        md5Hash = "7c0402257c8917a4f4104bcf80159dba",
         atlasWidthPx = 1536,
         atlasHeightPx = 1536,
         cellWidthPx = 384,
@@ -915,6 +915,193 @@ object HdMachineMoonBaseEnemyPackages {
         sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_artillery_option_b.png",
     )
 
+    // =========================================================================
+    // PROMPT 4 — COMPLETE MACHINE MOON BASE COG, SPECIALIST & MINI-BOSS PACKAGES
+    // =========================================================================
+
+    val basicCogPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "basic_cog",
+        entityClass = HdEntityClass.ENEMY,
+        displayName = "Machine Empire Basic Cog",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 0.96f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_basic_cog",
+                md5 = "528ca6b96f17db7a5353b33695523400",
+            ),
+            weight = HdMotionWeightProfile.AGILE_MARTIAL,
+            telegraphCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,
+            specialCue = HdVfxCueType.ZORD_ATTACK_FLASH,
+            mechanicCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,
+            includeBossStates = false,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val cogTechnicianPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "cog_technician",
+        entityClass = HdEntityClass.ENEMY,
+        variantId = "role_technician",
+        displayName = "Machine Empire Technician Cog",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 0.96f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_cog_technician",
+                md5 = "04d511d0e79022345a44a159dcc3a83b",
+            ),
+            weight = HdMotionWeightProfile.AGILE_MARTIAL,
+            telegraphCue = HdVfxCueType.ENV_STEAM_VENT,
+            specialCue = HdVfxCueType.ENV_CAPACITOR_ARC,
+            mechanicCue = HdVfxCueType.ENV_CAPACITOR_ARC,
+            includeBossStates = false,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val cogOperatorPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "cog_operator",
+        entityClass = HdEntityClass.ENEMY,
+        variantId = "role_operator",
+        displayName = "Machine Empire Operator Cog",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 0.96f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_cog_operator",
+                md5 = "d8d6a2597a3fe6d79b93bd2f79269f3c",
+            ),
+            weight = HdMotionWeightProfile.AGILE_MARTIAL,
+            telegraphCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,
+            specialCue = HdVfxCueType.ENEMY_SHIELD_TETHER,
+            mechanicCue = HdVfxCueType.ENEMY_SHIELD_TETHER,
+            includeBossStates = false,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val cogCommanderPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "cog_commander",
+        entityClass = HdEntityClass.ENEMY,
+        variantId = "role_commander",
+        displayName = "Machine Empire Commander Cog",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 1.00f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_cog_commander",
+                md5 = "caa27b057da96531b2a298a76569e3cc",
+            ),
+            weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
+            telegraphCue = HdVfxCueType.ENV_CAPACITOR_ARC,
+            specialCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            mechanicCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            includeBossStates = false,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val royalMachineGuardPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "royal_machine_guard",
+        entityClass = HdEntityClass.ENEMY,
+        variantId = "floor6_royal_guard",
+        displayName = "Royal Machine Guard",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 1.06f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_royal_guard",
+                md5 = "6fe13cbd58426b47c93fd8166fe001d0",
+            ),
+            weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
+            telegraphCue = HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
+            specialCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            mechanicCue = HdVfxCueType.ENEMY_SHIELD_TETHER,
+            includeBossStates = true,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val giantCogSoldierPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "giant_cog_soldier",
+        entityClass = HdEntityClass.BOSS,
+        variantId = "miniboss_giant_cog",
+        displayName = "Giant Cog Soldier",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 1.15f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_giant_cog",
+                md5 = "6023237a81d1d56cb53170fc7cd35e45",
+            ),
+            weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
+            telegraphCue = HdVfxCueType.ENV_STEAM_VENT,
+            specialCue = HdVfxCueType.ZORD_MECHANICAL_IMPACT,
+            mechanicCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            includeBossStates = true,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val goldenCogSoldierPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "golden_cog_soldier",
+        entityClass = HdEntityClass.BOSS,
+        variantId = "miniboss_golden_cog",
+        displayName = "Golden Cog Soldier",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 1.06f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_golden_cog",
+                md5 = "3c81c24b6351909a5fbfa9b0d18121f7",
+            ),
+            weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
+            telegraphCue = HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
+            specialCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            mechanicCue = HdVfxCueType.ENV_CAPACITOR_ARC,
+            includeBossStates = true,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
+    val necromancerCogSoldierPackage: HdCharacterAnimPackage = HdCharacterAnimPackage(
+        entityId = "necromancer_cog_soldier",
+        entityClass = HdEntityClass.BOSS,
+        variantId = "miniboss_necromancer_cog",
+        displayName = "Necromancer Cog Soldier",
+        pivot = HdPivotPoint(normalizedX = 0.50f, normalizedY = 0.922f, groundAlignY = 0.922f, referenceScale = 1.06f),
+        defaultIdleStateKey = HdEnemyAnimState.IDLE.stateKey,
+        defaultCombatIdleStateKey = HdEnemyAnimState.ALERT_READY.stateKey,
+        sequences = standardEnemyAndBossSequences(
+            atlas = atlas24(
+                resId = R.drawable.hd_sheet_mmb_bomb_cog,
+                resName = "hd_sheet_mmb_necromancer_cog",
+                md5 = "69a20f943c4b0f8f2b7a55232df117ff",
+            ),
+            weight = HdMotionWeightProfile.AGILE_MARTIAL,
+            telegraphCue = HdVfxCueType.ENEMY_SHIELD_TETHER,
+            specialCue = HdVfxCueType.BOSS_PHASE_SURGE,
+            mechanicCue = HdVfxCueType.ENV_CAPACITOR_ARC,
+            includeBossStates = true,
+        ),
+        sourceMastersDirectory = "drawable-nodpi/img_enemy_mmb_cog_option_b.png",
+    )
+
     val wave2Packages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         "king_mondo" to kingMondoPackage,
         "giant_king_mondo" to giantKingMondoPackage,
@@ -933,8 +1120,20 @@ object HdMachineMoonBaseEnemyPackages {
         "machine_artillery" to machineArtilleryPackage,
     )
 
+    val wave4CogAndMiniBossPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
+        "basic_cog" to basicCogPackage,
+        "cog_technician" to cogTechnicianPackage,
+        "cog_operator" to cogOperatorPackage,
+        "cog_commander" to cogCommanderPackage,
+        "royal_machine_guard" to royalMachineGuardPackage,
+        "giant_cog_soldier" to giantCogSoldierPackage,
+        "golden_cog_soldier" to goldenCogSoldierPackage,
+        "necromancer_cog_soldier" to necromancerCogSoldierPackage,
+    )
+
     val allWave2And3Packages: Map<String, HdCharacterAnimPackage> = linkedMapOf<String, HdCharacterAnimPackage>().apply {
         putAll(wave2Packages)
         putAll(wave3Packages)
+        putAll(wave4CogAndMiniBossPackages)
     }
 }

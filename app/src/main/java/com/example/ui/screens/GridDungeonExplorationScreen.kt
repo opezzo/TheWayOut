@@ -177,6 +177,18 @@ fun GridDungeonExplorationScreen(
     onTriggerScannerPing: (floorIndex: Int, onComplete: (String?) -> Unit) -> Unit = { _, cb -> cb(null) },
     onRechargeScanner: (floorIndex: Int, roomId: String, onComplete: (String?) -> Unit) -> Unit = { _, _, cb -> cb(null) },
     onAscendGridFloor: (fromFloor: Int, toFloor: Int, onComplete: (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(true) },
+    onActivateCheckpoint: (roomId: String, onComplete: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) },
+    onFastTravelCheckpoint: (fromFloor: Int, targetRoomId: String, onResult: (GridRoomDef?) -> Unit) -> Unit = { _, _, cb -> cb(null) },
+    onCompleteCheckpointRecovery: (roomId: String, squadMaxHpByRangerId: Map<String, Int>, onComplete: (Boolean) -> Unit) -> Unit = { _, _, cb -> cb(true) },
+    onDiscoverCrossFloorConnection: (connectionId: String, onComplete: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) },
+    onTraverseCrossFloorConnection: (fromFloor: Int, connectionId: String, onResult: (GridRoomDef?) -> Unit) -> Unit = { _, _, cb -> cb(null) },
+    onRecordRoomEnvironmentChange: (roomId: String, kind: com.example.model.DungeonRoomStateChangeKind, objectId: String) -> Unit = { _, _, _ -> },
+    onExecuteEnvInteraction: (objectId: String, methodId: String, squadMaxHpByRangerId: Map<String, Int>, onResult: (com.example.model.EnvObjectInteractionResult?) -> Unit) -> Unit = { _, _, _, cb -> cb(null) },
+    onSubmitOptionalPuzzleStep: (puzzleId: String, stepIndex: Int, squadMaxHpByRangerId: Map<String, Int>, onResult: (com.example.model.OptionalPuzzleAttemptResult?) -> Unit) -> Unit = { _, _, _, cb -> cb(null) },
+    onSubmitCipherCode: (consoleId: String, enteredDigits: List<Int>, squadMaxHpByRangerId: Map<String, Int>, onResult: (com.example.model.CipherSubmitResult?) -> Unit) -> Unit = { _, _, _, cb -> cb(null) },
+    onPlaceWeaponPedestal: (pedestalId: String, onResult: (com.example.model.PedestalPlacementResult?) -> Unit) -> Unit = { _, cb -> cb(null) },
+    onClaimZeoCrystalAura: (onResult: (com.example.model.ZeoSanctumClaimResult?) -> Unit) -> Unit = { cb -> cb(null) },
+    onClaimZeoSanctumChest: (onResult: (com.example.model.ZeoSanctumClaimResult?) -> Unit) -> Unit = { cb -> cb(null) },
     onEquipWeapon: (rangerId: String, weaponId: String) -> Unit,
     onSelectPassive: (rangerId: String, weaponId: String, passiveId: String) -> Unit,
     onSelectChallengeWeaponPerks: (weaponId: String, perkIds: List<String>) -> Unit = { _, _ -> },
@@ -213,12 +225,41 @@ fun GridDungeonExplorationScreen(
     var showWeaponsItemsModal by remember { mutableStateOf(false) }
     var showGridShopModal by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+    var showCheckpointFastTravelDialog by remember { mutableStateOf(false) }
+    var showDungeonJournalDialog by remember { mutableStateOf(false) }
+
+    // Prompt 2 Environmental Gameplay dialog & scenery selection state
+    var selectedSceneryKey by remember(currentFloorNumber, currentCoordId) { mutableStateOf<String?>(null) }
+    var inspectedEnvObject by remember { mutableStateOf<com.example.model.DungeonInteractiveObjectDef?>(null) }
+    var interactingEnvObject by remember { mutableStateOf<com.example.model.DungeonInteractiveObjectDef?>(null) }
+    var activePedestalDialog by remember { mutableStateOf<Pair<com.example.model.WeaponPedestalDef, Boolean>?>(null) }
+    var activeCipherConsole by remember { mutableStateOf<com.example.model.ZeoCipherConsoleDef?>(null) }
+    var lastCipherResult by remember { mutableStateOf<com.example.model.CipherSubmitResult?>(null) }
+    var activeOptionalPuzzle by remember { mutableStateOf<com.example.model.OptionalSidePuzzleDef?>(null) }
+    var optionalPuzzleFeedback by remember { mutableStateOf<String?>(null) }
+    var showZeoSanctumDialog by remember { mutableStateOf(false) }
+    var localEnvProfileOverlay by remember(normalizedProfile, currentIsoWeek) {
+        mutableStateOf<com.example.model.PlayerProfile?>(null)
+    }
 
     var activePuzzle by remember { mutableStateOf<GridPuzzleDef?>(null) }
     var activePuzzleRoom by remember { mutableStateOf<GridRoomDef?>(null) }
     var lockBlockedPrompt by remember { mutableStateOf<GridLockRequirement?>(null) }
     var mapNoticeText by remember { mutableStateOf<String?>(null) }
     var roomNoticeText by remember { mutableStateOf<String?>(null) }
+
+    // Reusable 4-Level Living Graphic Novel presentation state & anti-repetition session tracker
+    val graphicNovelTracker = remember(dungeon.id.id, currentIsoWeek) {
+        com.example.ui.components.LivingGraphicNovelSessionTracker()
+    }
+    var activeGraphicNovel by remember {
+        mutableStateOf<com.example.ui.components.LivingGraphicNovelPresentation?>(null)
+    }
+
+    // Mandatory 30-second uninterrupted checkpoint recovery session (NEVER auto-initiated on room entry or fast travel)
+    var recoverySession by remember { mutableStateOf(com.example.model.CheckpointRecoverySession()) }
+    var roomEntryGeneration by remember { mutableIntStateOf(0) }
+    var lastAutoCombatKey by remember { mutableStateOf<String?>(null) }
 
     // Optimistic local overlays synced immediately alongside repository persistence
     var localExploredRoomIds by remember { mutableStateOf(normalizedProfile.gridDungeonExploredRooms.toSet()) }
@@ -231,6 +272,10 @@ fun GridDungeonExplorationScreen(
     var localDiscoveredSecretIds by remember {
         mutableStateOf(normalizedProfile.gridDungeonDiscoveredSecrets.toSet())
     }
+    var localActivatedCheckpointRoomIds by remember(currentIsoWeek) { mutableStateOf(emptySet<String>()) }
+    var localConsumedRecoveryRoomIds by remember(currentIsoWeek) { mutableStateOf(emptySet<String>()) }
+    var localDiscoveredCrossFloorIds by remember(currentIsoWeek) { mutableStateOf(emptySet<String>()) }
+    var localRangerHpOverrides by remember(currentIsoWeek) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var localReachedFloors by remember(currentIsoWeek) {
         mutableStateOf(
             com.example.model.GridDungeonProgressionEngine.reachedFastTravelFloors(normalizedProfile, currentIsoWeek) +
@@ -289,18 +334,36 @@ fun GridDungeonExplorationScreen(
     }
     val effectiveProfile = remember(
         normalizedProfile,
+        localEnvProfileOverlay,
         effectiveExploredRooms,
         effectiveSolvedPuzzles,
         effectiveDiscoveredPuzzles,
         effectiveDiscoveredSecrets,
+        localActivatedCheckpointRoomIds,
+        localConsumedRecoveryRoomIds,
+        localDiscoveredCrossFloorIds,
+        localRangerHpOverrides,
         localReachedFloors,
         localScannerUsedFloors,
         localScannerRechargedFloors,
         currentIsoWeek,
     ) {
-        val nextCleared = normalizedProfile.gridDungeonWeeklyClearedRooms.toMutableMap()
+        val baseProfile = localEnvProfileOverlay ?: normalizedProfile
+        val nextCleared = baseProfile.gridDungeonWeeklyClearedRooms.toMutableMap()
         localReachedFloors.forEach { fIdx ->
             if (fIdx in 2..6) nextCleared["cp_floor:$fIdx"] = currentIsoWeek
+        }
+        localActivatedCheckpointRoomIds.forEach { cpRoomId ->
+            nextCleared["${com.example.model.GridDungeonFoundationEngine.KEY_PREFIX_CHECKPOINT_ACTIVE}$cpRoomId"] = currentIsoWeek
+        }
+        localConsumedRecoveryRoomIds.forEach { cpRoomId ->
+            nextCleared["${com.example.model.GridDungeonFoundationEngine.KEY_PREFIX_CHECKPOINT_RECOVERY}$cpRoomId"] = currentIsoWeek
+        }
+        localDiscoveredCrossFloorIds.forEach { linkId ->
+            nextCleared["${com.example.model.GridDungeonFoundationEngine.KEY_PREFIX_CROSS_FLOOR_DISCOVERED}$linkId"] = currentIsoWeek
+        }
+        localRangerHpOverrides.forEach { (hpKey, hpVal) ->
+            nextCleared[hpKey] = hpVal
         }
         localScannerRechargedFloors.forEach { fIdx ->
             nextCleared.remove("scan_used:$fIdx")
@@ -315,11 +378,11 @@ fun GridDungeonExplorationScreen(
             com.example.model.GridDungeonProgressionEngine.PUZZLE_TOOL_BY_PUZZLE_ID[it]
         }
         val mergedWeeklyItems = (
-            normalizedProfile.gridDungeonWeeklyItems.map {
+            baseProfile.gridDungeonWeeklyItems.map {
                 com.example.model.GridDungeonProgressionEngine.normalizeLegacyItemId(it)
             } + solvedToolIds
             ).distinct()
-        normalizedProfile.copy(
+        baseProfile.copy(
             gridDungeonExploredRooms = effectiveExploredRooms.toList(),
             gridDungeonSolvedPuzzles = effectiveSolvedPuzzles.toList(),
             gridDungeonDiscoveredPuzzles = effectiveDiscoveredPuzzles.toList(),
@@ -335,8 +398,14 @@ fun GridDungeonExplorationScreen(
             weekKey = currentIsoWeek,
         )
     }
-    val reachedFastTravelFloors = remember(effectiveProfile, currentIsoWeek) {
-        com.example.model.GridDungeonProgressionEngine.reachedFastTravelFloors(effectiveProfile, currentIsoWeek)
+    val activatedCheckpointRoomIds = remember(effectiveProfile, currentIsoWeek) {
+        com.example.model.GridDungeonFoundationEngine.activatedCheckpointRoomIds(effectiveProfile, currentIsoWeek)
+    }
+    val activatedCheckpoints = remember(effectiveProfile, currentIsoWeek) {
+        com.example.model.GridDungeonFoundationEngine.activatedCheckpointsForFastTravel(effectiveProfile, currentIsoWeek)
+    }
+    val discoveredCrossFloorIds = remember(effectiveProfile, currentIsoWeek) {
+        com.example.model.GridDungeonFoundationEngine.discoveredCrossFloorConnectionIds(effectiveProfile, currentIsoWeek)
     }
 
     val floor: GridFloorDef = remember(currentFloorNumber) {
@@ -344,6 +413,22 @@ fun GridDungeonExplorationScreen(
     }
     val currentRoom: GridRoomDef = remember(floor, currentCoordId) {
         floor.roomAt(currentCoordId) ?: floor.roomAt(floor.entryCoordId) ?: floor.rooms.values.first()
+    }
+    val explorationSquadUnits = remember(effectiveProfile, data.rangers, currentIsoWeek) {
+        resolveExplorationSquadUnits(effectiveProfile, data.rangers, currentIsoWeek)
+    }
+    val explorationStageState = remember(currentRoom, effectiveProfile, data.rangers, currentIsoWeek) {
+        buildExplorationStageBattleState(currentRoom, effectiveProfile, data.rangers, currentIsoWeek)
+    }
+
+    // Clear optimistic HP overrides once repository snapshot catches up after combat
+    LaunchedEffect(normalizedProfile.gridDungeonWeeklyClearedRooms) {
+        val persistedHpKeys = normalizedProfile.gridDungeonWeeklyClearedRooms.filterKeys {
+            it.startsWith(com.example.model.GridDungeonFoundationEngine.KEY_PREFIX_RANGER_HP)
+        }
+        if (persistedHpKeys.isNotEmpty() && localRangerHpOverrides.isNotEmpty()) {
+            localRangerHpOverrides = emptyMap()
+        }
     }
 
     // Ensure initial room is marked explored on mount when not combat locked
@@ -356,9 +441,114 @@ fun GridDungeonExplorationScreen(
                 emptyList(),
                 emptyList(),
                 emptyList(),
-                "${currentRoom.floorIndex}:${currentRoom.coordLabel}",
+                null,
                 false,
             )
+        }
+    }
+
+    // Mandatory 30-second uninterrupted checkpoint recovery countdown
+    LaunchedEffect(
+        recoverySession.phase,
+        recoverySession.roomId,
+        recoverySession.remainingSeconds,
+        currentRoom.id,
+        isCombatLocked,
+    ) {
+        if (recoverySession.phase == com.example.model.CheckpointRecoveryPhase.IN_PROGRESS) {
+            if (recoverySession.roomId != currentRoom.id || isCombatLocked) {
+                recoverySession = com.example.model.GridDungeonFoundationEngine.cancelRecoverySessionOnRoomExit(recoverySession)
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(1000L)
+            val ticked = com.example.model.GridDungeonFoundationEngine.tickRecoverySession(recoverySession)
+            if (ticked.phase == com.example.model.CheckpointRecoveryPhase.COMPLETED) {
+                val targetCpRoomId = recoverySession.roomId ?: currentRoom.id
+                val squadMaxHp = explorationSquadUnits.associate { it.id to it.maxHp }
+                val res = com.example.model.GridDungeonFoundationEngine.computeCheckpointRecoveryCompletionMutation(
+                    profile = effectiveProfile,
+                    roomId = targetCpRoomId,
+                    squadMaxHpByRangerId = squadMaxHp,
+                    isCombatActive = isCombatLocked,
+                    weekKey = currentIsoWeek,
+                )
+                res.onSuccess { (updated, _) ->
+                    localConsumedRecoveryRoomIds = localConsumedRecoveryRoomIds + targetCpRoomId
+                    localRangerHpOverrides = updated.gridDungeonWeeklyClearedRooms.filterKeys {
+                        it.startsWith(com.example.model.GridDungeonFoundationEngine.KEY_PREFIX_RANGER_HP)
+                    }
+                    roomNoticeText = "Checkpoint Recovery Complete! Living Rangers +25% Max HP • Defeated Rangers Revived at 50% HP."
+                    onCompleteCheckpointRecovery(targetCpRoomId, squadMaxHp) { }
+                }.onFailure { err ->
+                    roomNoticeText = err.localizedMessage ?: "Checkpoint recovery unavailable."
+                }
+                recoverySession = com.example.model.CheckpointRecoverySession()
+            } else {
+                recoverySession = ticked
+            }
+        }
+    }
+
+    // Automatic combat initiation when entering an uncleared ordinary combat room (Boss rooms excluded!)
+    LaunchedEffect(currentRoom.id, roomEntryGeneration, isCombatLocked, isRoomInstanceMode) {
+        if (!isCombatLocked && isRoomInstanceMode && roomEntryGeneration > 0) {
+            // Trigger Level 4 Boss Confrontation or Level 2 Mini-Boss reveal strictly on first navigation into uncleared room
+            val isBossRoomCleared = currentRoom.id in effectiveClearedRooms
+            if (currentRoom.isBossRoom && !isBossRoomCleared) {
+                val intro = com.example.model.MachineMoonBaseStoryPresentationCatalog.bossConfrontationSequence(currentFloorNumber)
+                graphicNovelTracker.acquireIfEligible(intro)?.let { activeGraphicNovel = it }
+            } else if (!isBossRoomCleared) {
+                val miniBoss = com.example.combat.OptionalMiniBossSignatureId.entries.firstOrNull {
+                    it.roomId == currentRoom.id
+                }
+                if (miniBoss != null) {
+                    val intro = com.example.model.MachineMoonBaseStoryPresentationCatalog.optionalMiniBossIntro(miniBoss)
+                    graphicNovelTracker.acquireIfEligible(intro)?.let { activeGraphicNovel = it }
+                }
+            }
+
+            val shouldStart = com.example.model.GridDungeonFoundationEngine.shouldAutoStartCombatOnRoomEntry(
+                profile = effectiveProfile,
+                room = currentRoom,
+                weekKey = currentIsoWeek,
+            )
+            val entryKey = "${currentRoom.id}#$roomEntryGeneration"
+            val baseMission = currentRoom.mission
+            if (shouldStart && baseMission != null && entryKey != lastAutoCombatKey) {
+                if (explorationSquadUnits.any { it.isAlive }) {
+                    lastAutoCombatKey = entryKey
+                    onLaunchRoomBattle(currentFloorNumber, currentRoom, baseMission, false)
+                } else {
+                    roomNoticeText = "All Rangers are downed (0 HP)! Return to an activated Checkpoint and complete a 30s Team Recovery."
+                }
+            }
+        }
+    }
+
+    // Trigger Level 3 / Level 4 Boss Victory reveal once when a floor boss transitions from uncleared -> cleared
+    var knownClearedBossRooms by remember(dungeon.id.id, currentIsoWeek) {
+        mutableStateOf(
+            MachineMoonBaseFloorCatalog.floors
+                .mapNotNull { fl -> fl.rooms.values.firstOrNull { it.isBossRoom }?.id }
+                .filter { it in effectiveClearedRooms }
+                .toSet(),
+        )
+    }
+    LaunchedEffect(effectiveClearedRooms, isCombatLocked) {
+        if (isCombatLocked) return@LaunchedEffect
+        val newlyClearedBossFloor = MachineMoonBaseFloorCatalog.floors.firstOrNull { fl ->
+            val bossId = fl.rooms.values.firstOrNull { it.isBossRoom }?.id
+            bossId != null && bossId in effectiveClearedRooms && bossId !in knownClearedBossRooms
+        }
+        if (newlyClearedBossFloor != null) {
+            val bossId = newlyClearedBossFloor.rooms.values.first { it.isBossRoom }.id
+            knownClearedBossRooms = knownClearedBossRooms + bossId
+            val reveal = if (newlyClearedBossFloor.floorIndex >= 6) {
+                com.example.model.MachineMoonBaseStoryPresentationCatalog.kingMondoDefeatFinale()
+            } else {
+                com.example.model.MachineMoonBaseStoryPresentationCatalog.floorBossVictoryReveal(newlyClearedBossFloor.floorIndex)
+            }
+            graphicNovelTracker.acquireIfEligible(reveal)?.let { activeGraphicNovel = it }
         }
     }
 
@@ -376,12 +566,19 @@ fun GridDungeonExplorationScreen(
             mapNoticeText = msg
             roomNoticeText = msg
         } else {
+            // Leaving a checkpoint room before 30 uninterrupted seconds ALWAYS cancels and resets recovery!
+            if (recoverySession.phase == com.example.model.CheckpointRecoveryPhase.IN_PROGRESS &&
+                destRoom.id != recoverySession.roomId
+            ) {
+                recoverySession = com.example.model.GridDungeonFoundationEngine.cancelRecoverySessionOnRoomExit(recoverySession)
+            }
             mapNoticeText = null
             roomNoticeText = null
             coroutineScope.launch {
                 transitionAlpha.animateTo(1f, animationSpec = tween(durationMillis = 120))
                 currentFloorNumber = targetFloor
                 currentCoordId = targetCoord
+                roomEntryGeneration++
                 onUpdateLocation(targetFloor, targetCoord)
                 if (openRoomMode) {
                     isRoomInstanceMode = true
@@ -408,6 +605,40 @@ fun GridDungeonExplorationScreen(
                     false,
                 )
                 transitionAlpha.animateTo(0f, animationSpec = tween(durationMillis = 160))
+            }
+        }
+    }
+
+    val performCheckpointFastTravel: (GridRoomDef) -> Unit = { targetCpRoom ->
+        if (isCombatLocked) {
+            val msg = "Checkpoint fast travel is locked during active combat."
+            mapNoticeText = msg
+            roomNoticeText = msg
+        } else {
+            val decision = com.example.model.GridDungeonFoundationEngine.canFastTravelToCheckpoint(
+                profile = effectiveProfile,
+                targetRoomId = targetCpRoom.id,
+                isCombatActive = isCombatLocked,
+                weekKey = currentIsoWeek,
+            )
+            when (decision) {
+                is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Allowed -> {
+                    val departingFloor = currentFloorNumber
+                    if (recoverySession.phase == com.example.model.CheckpointRecoveryPhase.IN_PROGRESS) {
+                        recoverySession = com.example.model.GridDungeonFoundationEngine.cancelRecoverySessionOnRoomExit(recoverySession)
+                    }
+                    onFastTravelCheckpoint(departingFloor, targetCpRoom.id) { resolvedTarget ->
+                        val dest = resolvedTarget ?: targetCpRoom
+                        mapZoomScale = 1f
+                        mapPanX = 0f
+                        mapPanY = 0f
+                        navigateWithFade(dest.floorIndex, dest.coordLabel, dest, isRoomInstanceMode)
+                    }
+                }
+                is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Blocked -> {
+                    mapNoticeText = decision.reason
+                    roomNoticeText = decision.reason
+                }
             }
         }
     }
@@ -678,49 +909,48 @@ fun GridDungeonExplorationScreen(
                 ) {
                     MachineMoonBaseFloorCatalog.floors.forEach { f ->
                         val isSelected = f.floorIndex == currentFloorNumber
-                        val isReached = f.floorIndex in reachedFastTravelFloors
+                        val floorCheckpoints = activatedCheckpoints.filter { it.floorIndex == f.floorIndex }
+                        val hasActivatedCheckpoint = floorCheckpoints.isNotEmpty()
                         val bossClearedThisWeek = com.example.model.GridDungeonProgressionEngine
                             .isFloorBossClearedThisWeek(effectiveProfile, f.floorIndex, currentIsoWeek)
                         val sectorStateLabel = when {
                             isSelected -> "ACTIVE"
-                            isReached -> "REACHED"
-                            else -> "LOCKED"
+                            hasActivatedCheckpoint -> "CHECKPOINT ACTIVE"
+                            else -> "NO CHECKPOINT"
                         }
                         Surface(
                             onClick = {
                                 if (f.floorIndex != currentFloorNumber) {
-                                    when (
-                                        val decision = com.example.model.GridDungeonProgressionEngine.canFastTravelToFloor(
-                                            profile = effectiveProfile,
-                                            targetFloor = f.floorIndex,
-                                            isCombatActive = isCombatLocked,
-                                            weekKey = currentIsoWeek,
-                                        )
-                                    ) {
-                                        is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Allowed -> {
-                                            mapZoomScale = 1f
-                                            mapPanX = 0f
-                                            mapPanY = 0f
-                                            val entryRoom = f.roomAt(f.entryCoordId) ?: f.rooms.values.first()
-                                            navigateWithFade(f.floorIndex, entryRoom.coordLabel, entryRoom, isRoomInstanceMode)
+                                    when {
+                                        isCombatLocked -> {
+                                            val msg = "Floor travel is locked during active combat."
+                                            mapNoticeText = msg
+                                            roomNoticeText = msg
                                         }
-                                        is com.example.model.GridDungeonProgressionEngine.FloorTransitionDecision.Blocked -> {
-                                            mapNoticeText = decision.reason
-                                            roomNoticeText = decision.reason
+                                        floorCheckpoints.isEmpty() -> {
+                                            val msg = "Activate a Checkpoint on Sector ${f.floorIndex} during this weekly run to fast-travel there."
+                                            mapNoticeText = msg
+                                            roomNoticeText = msg
+                                        }
+                                        floorCheckpoints.size == 1 -> {
+                                            performCheckpointFastTravel(floorCheckpoints.first())
+                                        }
+                                        else -> {
+                                            showCheckpointFastTravelDialog = true
                                         }
                                     }
                                 }
                             },
                             color = when {
                                 isSelected -> MorphinGold.copy(alpha = 0.24f)
-                                !isReached || isCombatLocked -> ObsidianVoid.copy(alpha = 0.75f)
+                                !hasActivatedCheckpoint || isCombatLocked -> ObsidianVoid.copy(alpha = 0.75f)
                                 else -> ObsidianVoid
                             },
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.dp,
                                 color = when {
                                     isSelected -> MorphinGold
-                                    !isReached -> RangerCrimson.copy(alpha = 0.55f)
+                                    !hasActivatedCheckpoint -> RangerCrimson.copy(alpha = 0.55f)
                                     bossClearedThisWeek -> SuccessGreen.copy(alpha = 0.8f)
                                     else -> CyberCyan.copy(alpha = 0.65f)
                                 },
@@ -735,7 +965,7 @@ fun GridDungeonExplorationScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (!isReached) {
+                                if (!hasActivatedCheckpoint && !isSelected) {
                                     Icon(
                                         imageVector = Icons.Filled.Lock,
                                         contentDescription = "Sector ${f.floorIndex}: $sectorStateLabel",
@@ -749,7 +979,7 @@ fun GridDungeonExplorationScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = when {
                                         isSelected -> MorphinGold
-                                        !isReached -> TextSecondary
+                                        !hasActivatedCheckpoint -> TextSecondary
                                         else -> TextPrimary
                                     },
                                 )
@@ -780,10 +1010,17 @@ fun GridDungeonExplorationScreen(
                                     weekKey = currentIsoWeek,
                                 )
                                 pingRes.onSuccess { (updated, msg) ->
+                                    val newlyFoundSecretIds = updated.gridDungeonDiscoveredSecrets.toSet() - effectiveDiscoveredSecrets
                                     localDiscoveredSecretIds = localDiscoveredSecretIds + updated.gridDungeonDiscoveredSecrets
                                     localScannerUsedFloors = localScannerUsedFloors + currentFloorNumber
                                     mapNoticeText = msg
                                     roomNoticeText = msg
+                                    newlyFoundSecretIds.firstOrNull()?.let { secretId ->
+                                        val secretName = floor.rooms.values.firstOrNull { it.id == secretId }?.name ?: "Hidden Chamber"
+                                        val banner = com.example.model.MachineMoonBaseStoryPresentationCatalog
+                                            .secretDiscoveryBanner(secretName, currentFloorNumber)
+                                        graphicNovelTracker.acquireIfEligible(banner)?.let { activeGraphicNovel = it }
+                                    }
                                     onTriggerScannerPing(currentFloorNumber) { }
                                 }.onFailure { err ->
                                     val msg = err.localizedMessage ?: "Grid Scanner unavailable."
@@ -860,6 +1097,66 @@ fun GridDungeonExplorationScreen(
                             )
                         }
                     }
+
+                    // Legitimate Checkpoint Fast Travel Button (available whenever >=1 checkpoint activated this week)
+                    Surface(
+                        onClick = {
+                            if (isCombatLocked) {
+                                val msg = "Checkpoint fast travel is locked during active combat."
+                                mapNoticeText = msg
+                                roomNoticeText = msg
+                            } else {
+                                showCheckpointFastTravelDialog = true
+                            }
+                        },
+                        color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold.copy(alpha = 0.18f) else ObsidianVoid,
+                        border = BorderStroke(
+                            1.dp,
+                            if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else BorderSteel,
+                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_top_checkpoint_fast_travel"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Bolt,
+                                contentDescription = "Checkpoint Fast Travel",
+                                tint = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "TRAVEL (${activatedCheckpoints.size})",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
+                            )
+                        }
+                    }
+
+                    // Permanent Dungeon Journal Button (spoiler-free discovery log)
+                    Surface(
+                        onClick = { showDungeonJournalDialog = true },
+                        color = ObsidianVoid,
+                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("btn_open_dungeon_journal"),
+                    ) {
+                        Text(
+                            text = "JOURNAL",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = CyberCyan,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+                        )
+                    }
                 }
             }
 
@@ -891,6 +1188,8 @@ fun GridDungeonExplorationScreen(
                     currentCoordId = currentCoordId,
                     exploredRoomIds = effectiveExploredRooms,
                     discoveredSecretIds = effectiveDiscoveredSecrets,
+                    activatedCheckpointIds = activatedCheckpointRoomIds,
+                    discoveredCrossFloorIds = discoveredCrossFloorIds,
                     clearedRoomIds = effectiveClearedRooms,
                     claimedRoomIds = effectiveClaimedRooms,
                     solvedPuzzleIds = effectiveSolvedPuzzles,
@@ -905,15 +1204,15 @@ fun GridDungeonExplorationScreen(
                     showLegendOverlay = showLegendOverlay,
                     mapNoticeText = mapNoticeText,
                     onTransform = { zoomDelta, panDeltaX, panDeltaY ->
-                        val maxPan = (maxOf(floor.gridWidth, floor.gridHeight) * 84f).coerceAtLeast(360f)
-                        mapZoomScale = (mapZoomScale * zoomDelta).coerceIn(0.55f, 2.3f)
+                        val maxPan = (maxOf(floor.effectiveGridWidth, floor.effectiveGridHeight) * 64f).coerceAtLeast(480f)
+                        mapZoomScale = (mapZoomScale * zoomDelta).coerceIn(0.45f, 2.3f)
                         mapPanX = (mapPanX + panDeltaX).coerceIn(-maxPan, maxPan)
                         mapPanY = (mapPanY + panDeltaY).coerceIn(-maxPan, maxPan)
                     },
                     onZoomIn = { mapZoomScale = (mapZoomScale + 0.25f).coerceAtMost(2.3f) },
-                    onZoomOut = { mapZoomScale = (mapZoomScale - 0.25f).coerceAtLeast(0.55f) },
+                    onZoomOut = { mapZoomScale = (mapZoomScale - 0.25f).coerceAtLeast(0.45f) },
                     onRecenter = {
-                        mapZoomScale = if (floor.gridWidth > 5 || floor.gridHeight > 5) 0.85f else 1f
+                        mapZoomScale = 0.85f
                         mapPanX = 0f
                         mapPanY = 0f
                         mapNoticeText = null
@@ -932,41 +1231,39 @@ fun GridDungeonExplorationScreen(
                         if (cellRoom == null || state == GridRoomState.INACCESSIBLE) {
                             return@InteractiveDungeonMapView
                         }
-                        if (state == GridRoomState.UNDISCOVERED) {
-                            // Verify cell is adjacent to either current room or an already-explored neighbor
-                            val isAdjacentToCurrent =
-                                abs(cellRoom.coordinate.col - currentRoom.coordinate.col) +
-                                    abs(cellRoom.coordinate.row - currentRoom.coordinate.row) == 1
-                            val hasExploredNeighbor = cellRoom.connections.any { dir ->
-                                val nCoord = GridCoordinate(
-                                    cellRoom.coordinate.col + dir.dx,
-                                    cellRoom.coordinate.row + dir.dy,
-                                )
-                                val neighbor = floor.roomAt(nCoord.id)
-                                neighbor != null && (
-                                    neighbor.id in effectiveExploredRooms ||
-                                        neighbor.coordLabel == floor.entryCoordId
-                                    )
-                            }
-                            if (isAdjacentToCurrent || hasExploredNeighbor) {
-                                attemptEnterRoom(floor, cellRoom, true)
-                            } else {
-                                mapNoticeText = "Reach an adjacent explored corridor before infiltrating $coordId."
-                            }
-                        } else {
-                            attemptEnterRoom(floor, cellRoom, true)
+                        if (coordId == currentCoordId) {
+                            isRoomInstanceMode = true
+                            isMapFullscreen = false
+                            return@InteractiveDungeonMapView
                         }
+                        // 1. Legitimate physical corridor navigation ONLY between directly connected adjacent rooms
+                        val physicalDir = com.example.model.GridDungeonFoundationEngine.isPhysicallyAdjacentConnected(
+                            fromRoom = currentRoom,
+                            toRoom = cellRoom,
+                        )
+                        if (physicalDir != null) {
+                            attemptEnterRoom(floor, cellRoom, true)
+                            return@InteractiveDungeonMapView
+                        }
+                        // 2. Legitimate checkpoint fast travel ONLY if the tapped cell is an activated checkpoint
+                        if (cellRoom.hasCheckpoint && cellRoom.id in activatedCheckpointRoomIds) {
+                            performCheckpointFastTravel(cellRoom)
+                            return@InteractiveDungeonMapView
+                        }
+                        // 3. NO arbitrary room teleportation!
+                        mapNoticeText = "Normal navigation follows physically connected corridors. Use an activated Checkpoint for fast travel."
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
                 )
             } else {
-                // Playable Room Instance View + Fixed Bottom Tactical Info & LEFT-UP-DOWN-RIGHT Controls
+                // Playable Room Instance View (Battlefield Presentation + Checkpoints + Cross-Floor + Directional Controls)
                 PlayableRoomInstanceContent(
                     floor = floor,
                     room = currentRoom,
-                    isRoomExplored = true,
+                    explorationStageState = explorationStageState,
+                    explorationSquadUnits = explorationSquadUnits,
                     isRoomCleared = currentRoom.id in effectiveClearedRooms ||
                         (currentRoom.puzzle?.id in effectiveSolvedPuzzles) ||
                         (currentRoom.id in effectiveClaimedRooms),
@@ -980,6 +1277,14 @@ fun GridDungeonExplorationScreen(
                                 )
                         ),
                     isBossDefeatedThisWeek = currentRoom.id in effectiveClearedRooms,
+                    isCheckpointActivated = currentRoom.id in activatedCheckpointRoomIds,
+                    isCheckpointRecoveryConsumed = com.example.model.GridDungeonFoundationEngine.isCheckpointRecoveryConsumed(
+                        effectiveProfile,
+                        currentRoom.id,
+                        currentIsoWeek,
+                    ),
+                    recoverySession = recoverySession,
+                    activatedCheckpointsCount = activatedCheckpoints.size,
                     heldItemIds = allHeldItemIds,
                     discoveredSecretIds = effectiveDiscoveredSecrets,
                     effectiveProfile = effectiveProfile,
@@ -987,6 +1292,108 @@ fun GridDungeonExplorationScreen(
                     currentIsoWeek = currentIsoWeek,
                     isInActiveBattleOverlay = isInActiveBattleOverlay,
                     isCombatLocked = isCombatLocked,
+                    selectedSceneryKey = selectedSceneryKey,
+                    onSelectScenery = { key -> selectedSceneryKey = key },
+                    onOpenEnvObjectInteraction = { obj ->
+                        if (!isCombatLocked) interactingEnvObject = obj
+                    },
+                    onInspectEnvObject = { obj ->
+                        if (!isCombatLocked) inspectedEnvObject = obj
+                    },
+                    onOpenPedestal = { ped ->
+                        if (!isCombatLocked) activePedestalDialog = ped to false
+                    },
+                    onInspectPedestal = { ped ->
+                        if (!isCombatLocked) activePedestalDialog = ped to true
+                    },
+                    onOpenCipherConsole = { console ->
+                        if (!isCombatLocked) {
+                            lastCipherResult = null
+                            activeCipherConsole = console
+                        }
+                    },
+                    onOpenOptionalPuzzle = { optPuz ->
+                        if (!isCombatLocked) {
+                            optionalPuzzleFeedback = null
+                            activeOptionalPuzzle = optPuz
+                        }
+                    },
+                    onOpenZeoSanctum = {
+                        if (!isCombatLocked) showZeoSanctumDialog = true
+                    },
+                    onActivateCheckpoint = { cpRoom ->
+                        val res = com.example.model.GridDungeonFoundationEngine.computeCheckpointActivationMutation(
+                            profile = effectiveProfile,
+                            roomId = cpRoom.id,
+                            isCombatActive = isCombatLocked,
+                            weekKey = currentIsoWeek,
+                        )
+                        res.onSuccess { (_, msg) ->
+                            localActivatedCheckpointRoomIds = localActivatedCheckpointRoomIds + cpRoom.id
+                            roomNoticeText = msg
+                            onActivateCheckpoint(cpRoom.id) { }
+                        }.onFailure { err ->
+                            roomNoticeText = err.localizedMessage ?: "Unable to activate checkpoint."
+                        }
+                    },
+                    onInitiateCheckpointRecovery = { cpRoom ->
+                        val sessionRes = com.example.model.GridDungeonFoundationEngine.initiateRecoverySession(
+                            profile = effectiveProfile,
+                            roomId = cpRoom.id,
+                            isCombatActive = isCombatLocked,
+                            weekKey = currentIsoWeek,
+                        )
+                        sessionRes.onSuccess { started ->
+                            recoverySession = started
+                            roomNoticeText = "Recovery initiated — remain in ${cpRoom.checkpointDef?.title ?: cpRoom.name} for 30 uninterrupted seconds."
+                        }.onFailure { err ->
+                            roomNoticeText = err.localizedMessage ?: "Checkpoint recovery unavailable."
+                        }
+                    },
+                    onCancelCheckpointRecovery = {
+                        recoverySession = com.example.model.GridDungeonFoundationEngine.cancelRecoverySessionOnRoomExit(recoverySession)
+                        roomNoticeText = "Checkpoint recovery cancelled. Countdown reset to 30 seconds."
+                    },
+                    onOpenCheckpointFastTravel = {
+                        if (!isCombatLocked) showCheckpointFastTravelDialog = true
+                    },
+                    onDiscoverCrossFloorLink = { link ->
+                        val res = com.example.model.GridDungeonFoundationEngine.computeCrossFloorDiscoveryMutation(
+                            profile = effectiveProfile,
+                            connectionId = link.id,
+                            isCombatActive = isCombatLocked,
+                            weekKey = currentIsoWeek,
+                        )
+                        res.onSuccess { (_, msg) ->
+                            localDiscoveredCrossFloorIds = localDiscoveredCrossFloorIds + link.id
+                            roomNoticeText = msg
+                            onDiscoverCrossFloorConnection(link.id) { }
+                        }.onFailure { err ->
+                            roomNoticeText = err.localizedMessage ?: "Could not reveal passage."
+                        }
+                    },
+                    onTraverseCrossFloorLink = { link ->
+                        val res = com.example.model.GridDungeonFoundationEngine.computeCrossFloorTraversalMutation(
+                            profile = effectiveProfile,
+                            fromFloor = currentFloorNumber,
+                            connectionId = link.id,
+                            isCombatActive = isCombatLocked,
+                            weekKey = currentIsoWeek,
+                        )
+                        res.onSuccess { (_, destRoom) ->
+                            val departingFloor = currentFloorNumber
+                            onTraverseCrossFloorConnection(departingFloor, link.id) { target ->
+                                val resolved = target ?: destRoom
+                                localReachedFloors = localReachedFloors + resolved.floorIndex
+                                mapZoomScale = 1f
+                                mapPanX = 0f
+                                mapPanY = 0f
+                                navigateWithFade(resolved.floorIndex, resolved.coordLabel, resolved, true)
+                            }
+                        }.onFailure { err ->
+                            roomNoticeText = err.localizedMessage ?: "Cross-floor passage is sealed."
+                        }
+                    },
                     onOpenPuzzle = { puzzle ->
                         if (isCombatLocked) {
                             roomNoticeText = "Puzzle terminals are locked during active Grid Dungeon combat."
@@ -1077,6 +1484,8 @@ fun GridDungeonExplorationScreen(
                     onLaunchBattle = { room ->
                         if (isCombatLocked) {
                             roomNoticeText = "Resolve the active Grid Dungeon battle first."
+                        } else if (explorationSquadUnits.none { it.isAlive }) {
+                            roomNoticeText = "All Rangers are downed (0 HP)! Recover at an activated Checkpoint before engaging combat."
                         } else {
                             val baseMission = room.mission ?: return@PlayableRoomInstanceContent
                             val isFirstClear = room.bossDef != null &&
@@ -1114,9 +1523,248 @@ fun GridDungeonExplorationScreen(
                     .background(Color.Black.copy(alpha = transitionAlpha.value.coerceIn(0f, 1f))),
             )
         }
+
+        // Reusable 4-Level Living Graphic Novel Presentation Layer (non-blocking L1 / skippable L2-L4)
+        com.example.ui.components.LivingGraphicNovelOverlay(
+            presentation = activeGraphicNovel,
+            onDismiss = { activeGraphicNovel = null },
+        )
     }
 
     // --- Interactive Popups inside Exploration Instance ---
+
+    val ownedRangerMap = remember(data.rangers) { data.rangers.associateBy { it.rangerId } }
+    val squadMaxHpMap = remember(explorationSquadUnits) {
+        explorationSquadUnits.associate { it.id to it.maxHp }
+    }
+
+    if (inspectedEnvObject != null && !isCombatLocked) {
+        val obj = inspectedEnvObject!!
+        val report = remember(obj.id, effectiveProfile, ownedRangerMap, currentIsoWeek) {
+            com.example.model.MachineMoonBaseEnvironmentEngine.inspectEnvironmentObject(
+                profile = effectiveProfile,
+                ownedRangers = ownedRangerMap,
+                objectId = obj.id,
+                weekKey = currentIsoWeek,
+            ).getOrNull()
+        }
+        if (report != null) {
+            com.example.ui.components.EnvObjectInspectionDialog(
+                report = report,
+                onInteractNow = {
+                    inspectedEnvObject = null
+                    interactingEnvObject = obj
+                },
+                onDismiss = { inspectedEnvObject = null },
+            )
+        }
+    }
+
+    if (interactingEnvObject != null && !isCombatLocked) {
+        val obj = interactingEnvObject!!
+        val report = remember(obj.id, effectiveProfile, ownedRangerMap, currentIsoWeek) {
+            com.example.model.MachineMoonBaseEnvironmentEngine.inspectEnvironmentObject(
+                profile = effectiveProfile,
+                ownedRangers = ownedRangerMap,
+                objectId = obj.id,
+                weekKey = currentIsoWeek,
+            ).getOrNull()
+        }
+        if (report != null) {
+            com.example.ui.components.EnvObjectInteractionDialog(
+                report = report,
+                onSelectMethod = { methodId ->
+                    val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.executeEnvironmentObjectInteraction(
+                        profile = effectiveProfile,
+                        ownedRangers = ownedRangerMap,
+                        objectId = obj.id,
+                        methodId = methodId,
+                        isCombatActive = isCombatLocked,
+                        squadMaxHpByRangerId = squadMaxHpMap,
+                        weekKey = currentIsoWeek,
+                    )
+                    localRes.onSuccess { res ->
+                        localEnvProfileOverlay = res.updatedProfile
+                        roomNoticeText = "${res.feedbackTitle}: ${res.feedbackMessage}"
+                        onExecuteEnvInteraction(obj.id, methodId, squadMaxHpMap) { remoteRes ->
+                            if (remoteRes != null) {
+                                localEnvProfileOverlay = remoteRes.updatedProfile
+                            }
+                        }
+                        interactingEnvObject = null
+                    }.onFailure { err ->
+                        roomNoticeText = err.localizedMessage ?: "Interaction failed."
+                    }
+                },
+                onDismiss = { interactingEnvObject = null },
+            )
+        }
+    }
+
+    if (activeOptionalPuzzle != null && !isCombatLocked) {
+        val optPuz = activeOptionalPuzzle!!
+        com.example.ui.components.OptionalSidePuzzleDialog(
+            puzzle = optPuz,
+            profile = effectiveProfile,
+            weekKey = currentIsoWeek,
+            feedbackBanner = optionalPuzzleFeedback,
+            onSelectStep = { stepIdx ->
+                val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.submitOptionalSidePuzzleStep(
+                    profile = effectiveProfile,
+                    puzzleId = optPuz.id,
+                    stepIndex = stepIdx,
+                    isCombatActive = isCombatLocked,
+                    squadMaxHpByRangerId = squadMaxHpMap,
+                    weekKey = currentIsoWeek,
+                )
+                localRes.onSuccess { res ->
+                    localEnvProfileOverlay = res.updatedProfile
+                    optionalPuzzleFeedback = "${res.feedbackTitle}: ${res.feedbackMessage}"
+                    roomNoticeText = res.feedbackMessage
+                    onSubmitOptionalPuzzleStep(optPuz.id, stepIdx, squadMaxHpMap) { remoteRes ->
+                        if (remoteRes != null) {
+                            localEnvProfileOverlay = remoteRes.updatedProfile
+                        }
+                    }
+                }.onFailure { err ->
+                    optionalPuzzleFeedback = err.localizedMessage ?: "Optional puzzle locked."
+                }
+            },
+            onDismiss = {
+                activeOptionalPuzzle = null
+                optionalPuzzleFeedback = null
+            },
+        )
+    }
+
+    if (activeCipherConsole != null && !isCombatLocked) {
+        val console = activeCipherConsole!!
+        com.example.ui.components.ZeoCipherConsoleDialog(
+            console = console,
+            profile = effectiveProfile,
+            weekKey = currentIsoWeek,
+            lastResult = lastCipherResult,
+            onSubmitCode = { digits ->
+                val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.submitCipherConsoleCode(
+                    profile = effectiveProfile,
+                    consoleId = console.id,
+                    enteredDigits = digits,
+                    isCombatActive = isCombatLocked,
+                    squadMaxHpByRangerId = squadMaxHpMap,
+                    weekKey = currentIsoWeek,
+                )
+                localRes.onSuccess { res ->
+                    localEnvProfileOverlay = res.updatedProfile
+                    lastCipherResult = res
+                    roomNoticeText = res.feedbackMessage
+                    onSubmitCipherCode(console.id, digits, squadMaxHpMap) { remoteRes ->
+                        if (remoteRes != null) {
+                            localEnvProfileOverlay = remoteRes.updatedProfile
+                            lastCipherResult = remoteRes
+                        }
+                    }
+                }.onFailure { err ->
+                    roomNoticeText = err.localizedMessage ?: "Cipher input error."
+                }
+            },
+            onDismiss = {
+                activeCipherConsole = null
+                lastCipherResult = null
+            },
+        )
+    }
+
+    if (activePedestalDialog != null && !isCombatLocked) {
+        val (pedestal, inspectOnly) = activePedestalDialog!!
+        com.example.ui.components.WeaponPedestalDialog(
+            pedestal = pedestal,
+            profile = effectiveProfile,
+            weekKey = currentIsoWeek,
+            inspectOnly = inspectOnly,
+            onPlaceWeapon = {
+                val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.placeWeaponOnPedestal(
+                    profile = effectiveProfile,
+                    pedestalId = pedestal.id,
+                    isCombatActive = isCombatLocked,
+                    weekKey = currentIsoWeek,
+                )
+                localRes.onSuccess { res ->
+                    localEnvProfileOverlay = res.updatedProfile
+                    roomNoticeText = res.feedbackMessage
+                    val activatedCount = com.example.model.MachineMoonBaseEnvironmentEngine
+                        .placedPedestalFloorIndices(res.updatedProfile, currentIsoWeek)
+                        .size
+                    val reveal = com.example.model.MachineMoonBaseStoryPresentationCatalog
+                        .weaponPedestalActivatedReveal(pedestal, activatedCount)
+                    graphicNovelTracker.acquireIfEligible(reveal)?.let { activeGraphicNovel = it }
+                    onPlaceWeaponPedestal(pedestal.id) { remoteRes ->
+                        if (remoteRes != null) {
+                            localEnvProfileOverlay = remoteRes.updatedProfile
+                        }
+                    }
+                    activePedestalDialog = null
+                }.onFailure { err ->
+                    roomNoticeText = err.localizedMessage ?: "Cannot place weapon on pedestal."
+                }
+            },
+            onDismiss = { activePedestalDialog = null },
+        )
+    }
+
+    if (showZeoSanctumDialog && !isCombatLocked) {
+        val sanctumStatus = remember(effectiveProfile, currentIsoWeek) {
+            com.example.model.MachineMoonBaseEnvironmentEngine.evaluateZeoCrystalUnlockStatus(
+                profile = effectiveProfile,
+                weekKey = currentIsoWeek,
+            )
+        }
+        com.example.ui.components.ZeoCrystalSanctumDialog(
+            status = sanctumStatus,
+            onClaimAura = {
+                val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalPedestalAura(
+                    profile = effectiveProfile,
+                    isCombatActive = isCombatLocked,
+                    weekKey = currentIsoWeek,
+                )
+                localRes.onSuccess { res ->
+                    localEnvProfileOverlay = res.updatedProfile
+                    roomNoticeText = res.feedbackMessage
+                    val reveal = com.example.model.MachineMoonBaseStoryPresentationCatalog.zeoCrystalAuraUnlockedReveal()
+                    graphicNovelTracker.acquireIfEligible(reveal)?.let { activeGraphicNovel = it }
+                    showZeoSanctumDialog = false
+                    onClaimZeoCrystalAura { remoteRes ->
+                        if (remoteRes != null) localEnvProfileOverlay = remoteRes.updatedProfile
+                    }
+                }.onFailure { err ->
+                    roomNoticeText = err.localizedMessage ?: "Zeo Crystal Pedestal remains sealed."
+                }
+            },
+            onClaimSanctumChest = {
+                val localRes = com.example.model.MachineMoonBaseEnvironmentEngine.claimZeoCrystalSanctumChest(
+                    profile = effectiveProfile,
+                    isCombatActive = isCombatLocked,
+                    weekKey = currentIsoWeek,
+                )
+                localRes.onSuccess { res ->
+                    localEnvProfileOverlay = res.updatedProfile
+                    roomNoticeText = res.feedbackMessage
+                    onClaimZeoSanctumChest { remoteRes ->
+                        if (remoteRes != null) localEnvProfileOverlay = remoteRes.updatedProfile
+                    }
+                }.onFailure { err ->
+                    roomNoticeText = err.localizedMessage ?: "Sanctum chest unavailable."
+                }
+            },
+            onDismiss = { showZeoSanctumDialog = false },
+        )
+    }
+
+    if (showDungeonJournalDialog) {
+        com.example.ui.components.GridDungeonJournalDialog(
+            profile = effectiveProfile,
+            onDismiss = { showDungeonJournalDialog = false },
+        )
+    }
 
     if (activePuzzle != null && activePuzzleRoom != null) {
         val puz = activePuzzle!!
@@ -1302,6 +1950,20 @@ fun GridDungeonExplorationScreen(
             containerColor = CommandDeck,
         )
     }
+
+    if (showCheckpointFastTravelDialog) {
+        CheckpointFastTravelDialog(
+            currentRoomId = currentRoom.id,
+            activatedCheckpoints = activatedCheckpoints,
+            profile = effectiveProfile,
+            weekKey = currentIsoWeek,
+            onSelectCheckpoint = { targetCp ->
+                showCheckpointFastTravelDialog = false
+                performCheckpointFastTravel(targetCp)
+            },
+            onDismiss = { showCheckpointFastTravelDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -1311,6 +1973,8 @@ private fun InteractiveDungeonMapView(
     currentCoordId: String,
     exploredRoomIds: Set<String>,
     discoveredSecretIds: Set<String>,
+    activatedCheckpointIds: Set<String>,
+    discoveredCrossFloorIds: Set<String>,
     clearedRoomIds: Set<String>,
     claimedRoomIds: Set<String>,
     solvedPuzzleIds: Set<String>,
@@ -1335,6 +1999,14 @@ private fun InteractiveDungeonMapView(
     modifier: Modifier = Modifier,
 ) {
     val activeRoom = floor.roomAt(currentCoordId)
+    val visibleCols = remember(floor) {
+        ((floor.rooms.values.maxOfOrNull { it.coordinate.col } ?: 5) + 2)
+            .coerceIn(8, floor.effectiveGridWidth)
+    }
+    val visibleRows = remember(floor) {
+        ((floor.rooms.values.maxOfOrNull { it.coordinate.row } ?: 5) + 2)
+            .coerceIn(7, floor.effectiveGridHeight)
+    }
 
     Column(
         modifier = modifier
@@ -1366,7 +2038,7 @@ private fun InteractiveDungeonMapView(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "${floor.gridWidth}×${floor.gridHeight} ${floor.mapShape.label} • Zoom ${(zoomScale * 100).roundToInt()}% • Drag/Pinch to explore",
+                        text = "${floor.effectiveGridWidth}×${floor.effectiveGridHeight} Expandable Grid • ${floor.departmentIdentity.ifBlank { floor.mapShape.label }} • Zoom ${(zoomScale * 100).roundToInt()}%",
                         fontSize = 9.5.sp,
                         color = TextSecondary,
                         maxLines = 1,
@@ -1438,10 +2110,10 @@ private fun InteractiveDungeonMapView(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            // Transformable Coordinate Matrix (supports both 4x4 compact grids and expanded 6x6–10x10 varied maps)
-            val isExpandedGrid = floor.gridWidth > 4 || floor.gridHeight > 4
-            val tileSizeDp = if (isExpandedGrid) 54.dp else 0.dp
-            val matrixWidthDp = if (isExpandedGrid) (24.dp + (tileSizeDp + 6.dp) * floor.gridWidth) else 0.dp
+            // Transformable Expandable Coordinate Matrix (20x20 baseline, sparse department footprints, progressive discovery)
+            val isExpandedGrid = visibleCols > 4 || visibleRows > 4
+            val tileSizeDp = if (isExpandedGrid) 52.dp else 0.dp
+            val matrixWidthDp = if (isExpandedGrid) (24.dp + (tileSizeDp + 6.dp) * visibleCols) else 0.dp
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -1458,25 +2130,25 @@ private fun InteractiveDungeonMapView(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Column Coordinate Headers (A, B, C, ...)
+                // Column Coordinate Headers (A..Z, AA.. expandable)
                 Row(
                     modifier = if (isExpandedGrid) Modifier.width(matrixWidthDp) else Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Spacer(modifier = Modifier.width(18.dp))
-                    for (col in 0 until floor.gridWidth) {
+                    for (col in 0 until visibleCols) {
                         Text(
-                            text = "${('A'.code + col).toChar()}",
+                            text = GridCoordinate.columnLabel(col),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = MorphinGold.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center,
                             modifier = if (isExpandedGrid) Modifier.width(tileSizeDp) else Modifier.weight(1f),
                         )
                     }
                 }
 
-                for (row in 0 until floor.gridHeight) {
+                for (row in 0 until visibleRows) {
                     Row(
                         modifier = if (isExpandedGrid) Modifier.width(matrixWidthDp) else Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1486,11 +2158,11 @@ private fun InteractiveDungeonMapView(
                             text = "${row + 1}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MorphinGold,
+                            color = MorphinGold.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.width(18.dp),
                         )
-                        for (col in 0 until floor.gridWidth) {
+                        for (col in 0 until visibleCols) {
                             val coordId = GridCoordinate(col, row).id
                             val cellRoom = floor.roomAt(coordId)
                             val isCurrent = coordId == currentCoordId
@@ -1507,7 +2179,7 @@ private fun InteractiveDungeonMapView(
                                 else -> {
                                     val isCombatDone = cellRoom.category.isCombat && cellRoom.id in clearedRoomIds
                                     val isPuzzleDone = cellRoom.puzzle != null && cellRoom.puzzle.id in solvedPuzzleIds
-                                    val isCacheDone = (cellRoom.category == GridRoomCategory.TREASURE || cellRoom.category == GridRoomCategory.SECRET) &&
+                                    val isCacheDone = cellRoom.category == GridRoomCategory.SECRET &&
                                         cellRoom.id in claimedRoomIds
                                     val isPassiveCleared = (cellRoom.category == GridRoomCategory.EXPLORATION ||
                                         cellRoom.category == GridRoomCategory.FLOOR_TRANSITION ||
@@ -1532,13 +2204,41 @@ private fun InteractiveDungeonMapView(
                                 cellRoom.id in discoveredSecretIds &&
                                 !isExplored
                             val isCellLocked = cellRoom != null &&
-                                !isConcealedAndHidden &&
+                                isExplored &&
                                 com.example.model.GridDungeonProgressionEngine.isRoomLockedForUi(
                                     profile = effectiveProfile,
                                     room = cellRoom,
                                     temporaryRunItemIds = temporaryRunItemIds,
                                     weekKey = currentIsoWeek,
                                 )
+                            // Checkpoint marker appears on the Grid Map ONLY after player activates it!
+                            val isActivatedCheckpoint = cellRoom != null &&
+                                cellRoom.hasCheckpoint &&
+                                cellRoom.id in activatedCheckpointIds
+                            // Discovered visible corridor connections (concealed secret exits stay hidden until discovered!)
+                            val visibleConnections: Set<GridDirection> = if (cellRoom != null && isExplored) {
+                                cellRoom.connections.filter { dir ->
+                                    val nCoord = GridCoordinate(col + dir.dx, row + dir.dy)
+                                    val neighbor = floor.roomAt(nCoord.id)
+                                    neighbor != null && (!neighbor.isConcealed || neighbor.id in discoveredSecretIds)
+                                }.toSet()
+                            } else {
+                                emptySet()
+                            }
+                            val secretConnections: Set<GridDirection> = if (cellRoom != null && isExplored) {
+                                visibleConnections.filter { dir ->
+                                    val nCoord = GridCoordinate(col + dir.dx, row + dir.dy)
+                                    val neighbor = floor.roomAt(nCoord.id)
+                                    neighbor != null && neighbor.isConcealed && neighbor.id in discoveredSecretIds
+                                }.toSet()
+                            } else {
+                                emptySet()
+                            }
+                            val hasVisibleCrossFloorLink = cellRoom != null &&
+                                isExplored &&
+                                cellRoom.crossFloorConnections.any { link ->
+                                    !link.isConcealed || link.id in discoveredCrossFloorIds
+                                }
 
                             CoordinateGridTile(
                                 coordId = coordId,
@@ -1547,6 +2247,10 @@ private fun InteractiveDungeonMapView(
                                 isCurrent = isCurrent,
                                 isLocked = isCellLocked,
                                 isRevealedSecret = isRevealedSecret,
+                                isActivatedCheckpoint = isActivatedCheckpoint,
+                                visibleConnections = visibleConnections,
+                                secretConnections = secretConnections,
+                                hasVisibleCrossFloorLink = hasVisibleCrossFloorLink,
                                 onClick = { onCellSelected(coordId, cellRoom, cellState) },
                                 modifier = if (isExpandedGrid) Modifier.width(tileSizeDp) else Modifier.weight(1f),
                             )
@@ -1621,10 +2325,10 @@ private fun InteractiveDungeonMapView(
                                     .clickable { onToggleLegend() },
                             )
                         }
-                        LegendSwatchRow(Color(0xFF2563EB).copy(alpha = 0.55f), "Blue: Visited (Incomplete)")
+                        LegendSwatchRow(Color(0xFF2563EB).copy(alpha = 0.55f), "Blue: Discovered Room")
                         LegendSwatchRow(SuccessGreen.copy(alpha = 0.50f), "Green: Cleared Sector")
-                        LegendSwatchRow(Color(0xFF333945), "Gray: Undiscovered (?)")
-                        LegendSwatchRow(Color(0xFF000000), "Black: Inaccessible Wall")
+                        LegendSwatchRow(Color(0xFF0A0D14), "Faint Outline: Unexplored")
+                        LegendSwatchRow(MorphinGold.copy(alpha = 0.55f), "Gold Bar: Secret / Activated CP")
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1635,7 +2339,7 @@ private fun InteractiveDungeonMapView(
                                 tint = MorphinGold,
                                 modifier = Modifier.size(12.dp),
                             )
-                            Text("Star/Check: Fully Explored", fontSize = 9.5.sp, color = TextPrimary)
+                            Text("CP Badge: Activated Checkpoint", fontSize = 9.5.sp, color = TextPrimary)
                         }
                     }
                 }
@@ -1704,32 +2408,42 @@ private fun CoordinateGridTile(
     isCurrent: Boolean,
     isLocked: Boolean,
     isRevealedSecret: Boolean = false,
+    isActivatedCheckpoint: Boolean = false,
+    visibleConnections: Set<GridDirection> = emptySet(),
+    secretConnections: Set<GridDirection> = emptySet(),
+    hasVisibleCrossFloorLink: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Progressive Discovery: Unexplored rooms AND empty spaces render identically as empty, faint grid outlines
+    // with ZERO names, icons, puzzle info, encounter info, or secret spoilers!
+    val isUnexploredOutline = state == GridRoomState.INACCESSIBLE ||
+        (state == GridRoomState.UNDISCOVERED && !isRevealedSecret)
+
+    val cpAccent = room?.checkpointDef?.let { Color(it.accentColorHex) } ?: MorphinGold
+
     val bgColor = when {
-        state == GridRoomState.INACCESSIBLE -> Color(0xFF000000)
-        isRevealedSecret -> CyberCyan.copy(alpha = 0.22f)
-        state == GridRoomState.UNDISCOVERED -> Color(0xFF333945)
+        isUnexploredOutline -> Color.Transparent
+        isRevealedSecret -> CyberCyan.copy(alpha = 0.18f)
         state == GridRoomState.VISITED_UNCLEARED -> Color(0xFF2563EB).copy(alpha = 0.42f)
         else -> SuccessGreen.copy(alpha = 0.34f)
     }
 
     val borderColor = when {
         isCurrent -> MorphinGold
-        state == GridRoomState.INACCESSIBLE -> Color(0xFF1F2937)
+        isUnexploredOutline -> Color(0xFF334155).copy(alpha = 0.32f)
+        isActivatedCheckpoint -> cpAccent
         isRevealedSecret -> MorphinGold
-        state == GridRoomState.UNDISCOVERED -> Color(0xFF6B7280)
         state == GridRoomState.VISITED_UNCLEARED -> RangerBlue
         state == GridRoomState.CLEARED || state == GridRoomState.FULLY_EXPLORED -> SuccessGreen
         else -> BorderSteel
     }
 
-    // NEVER disclose room category, boss icon, or room name when UNDISCOVERED or INACCESSIBLE
+    // NEVER disclose room category, boss icon, or room name when unexplored or concealed
     val accessibleDesc = when {
-        state == GridRoomState.INACCESSIBLE -> "Inaccessible coordinate $coordId"
-        isRevealedSecret -> "Revealed secret chamber $coordId"
-        state == GridRoomState.UNDISCOVERED -> "Undiscovered room $coordId"
+        isUnexploredOutline -> "Unexplored grid space $coordId"
+        isRevealedSecret -> "Discovered secret chamber $coordId"
+        isActivatedCheckpoint -> "Activated checkpoint ${room?.checkpointDef?.title ?: coordId}"
         else -> "Room $coordId ${room?.name ?: ""}"
     }
 
@@ -1739,7 +2453,16 @@ private fun CoordinateGridTile(
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
-            .border(width = if (isCurrent) 2.2.dp else 1.2.dp, color = borderColor, shape = RoundedCornerShape(8.dp))
+            .border(
+                width = when {
+                    isCurrent -> 2.2.dp
+                    isUnexploredOutline -> 0.8.dp
+                    isActivatedCheckpoint -> 1.8.dp
+                    else -> 1.2.dp
+                },
+                color = borderColor,
+                shape = RoundedCornerShape(8.dp),
+            )
             .then(
                 if (state != GridRoomState.INACCESSIBLE) {
                     Modifier.clickable(onClickLabel = accessibleDesc, onClick = onClick)
@@ -1747,23 +2470,47 @@ private fun CoordinateGridTile(
                     Modifier
                 },
             )
-            .padding(4.dp)
             .testTag("grid_cell_$coordId"),
     ) {
-        if (state != GridRoomState.INACCESSIBLE) {
-            Text(
-                text = coordId,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (isCurrent || isRevealedSecret) MorphinGold else TextPrimary.copy(alpha = 0.85f),
-                modifier = Modifier.align(Alignment.TopStart),
-            )
+        // Discovered physical corridor & secret connection edge markers
+        if (!isUnexploredOutline && visibleConnections.isNotEmpty()) {
+            visibleConnections.forEach { dir ->
+                val connColor = if (dir in secretConnections) MorphinGold else CyberCyan.copy(alpha = 0.9f)
+                val align = when (dir) {
+                    GridDirection.NORTH -> Alignment.TopCenter
+                    GridDirection.SOUTH -> Alignment.BottomCenter
+                    GridDirection.WEST -> Alignment.CenterStart
+                    GridDirection.EAST -> Alignment.CenterEnd
+                }
+                val isHorizontal = dir == GridDirection.NORTH || dir == GridDirection.SOUTH
+                Box(
+                    modifier = Modifier
+                        .align(align)
+                        .width(if (isHorizontal) 14.dp else 4.dp)
+                        .height(if (isHorizontal) 4.dp else 14.dp)
+                        .background(connColor, RoundedCornerShape(2.dp)),
+                )
+            }
         }
 
-        when (state) {
-            GridRoomState.INACCESSIBLE -> Unit
-            GridRoomState.UNDISCOVERED -> {
-                if (isRevealedSecret) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+        ) {
+            if (!isUnexploredOutline) {
+                Text(
+                    text = coordId,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isCurrent || isRevealedSecret) MorphinGold else TextPrimary.copy(alpha = 0.85f),
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+            }
+
+            when {
+                isUnexploredOutline -> Unit // Empty faint grid outline ONLY!
+                isRevealedSecret -> {
                     Icon(
                         imageVector = if (isLocked) Icons.Filled.Lock else Icons.Filled.Star,
                         contentDescription = if (isLocked) "Locked Secret $coordId" else "Secret Revealed $coordId",
@@ -1772,86 +2519,101 @@ private fun CoordinateGridTile(
                             .size(16.dp)
                             .align(Alignment.Center),
                     )
-                } else {
-                    Text(
-                        text = "?",
-                        fontFamily = PixelifySansFamily,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFFD1D5DB),
-                        modifier = Modifier.align(Alignment.Center),
-                    )
                 }
-            }
-            GridRoomState.VISITED_UNCLEARED,
-            GridRoomState.CLEARED,
-            GridRoomState.FULLY_EXPLORED -> {
-                if (state == GridRoomState.FULLY_EXPLORED) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = "Fully explored",
-                        tint = MorphinGold,
-                        modifier = Modifier
-                            .size(12.dp)
-                            .align(Alignment.TopEnd),
-                    )
-                } else if (state == GridRoomState.CLEARED) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = "Cleared",
-                        tint = SuccessGreen,
-                        modifier = Modifier
-                            .size(12.dp)
-                            .align(Alignment.TopEnd),
-                    )
-                }
-
-                // Center Room Type Glyph ONLY after discovery
-                val centerIcon: ImageVector? = when {
-                    isLocked -> Icons.Filled.Lock
-                    room?.category == GridRoomCategory.FINAL_BOSS ||
-                        room?.category == GridRoomCategory.MAJOR_BOSS ||
-                        room?.category == GridRoomCategory.MINOR_BOSS -> Icons.Filled.Warning
-                    room?.category == GridRoomCategory.STANDARD_COMBAT ||
-                        room?.category == GridRoomCategory.ELITE_COMBAT -> Icons.Filled.SportsMma
-                    room?.category == GridRoomCategory.PUZZLE -> Icons.Filled.Build
-                    room?.category == GridRoomCategory.TREASURE ||
-                        room?.category == GridRoomCategory.SECRET -> Icons.Filled.ShoppingBag
-                    room?.category == GridRoomCategory.FLOOR_TRANSITION -> Icons.Filled.ArrowUpward
-                    else -> Icons.Filled.Explore
-                }
-                val centerTint = when {
-                    isLocked -> RangerCrimson
-                    room?.category == GridRoomCategory.FINAL_BOSS ||
-                        room?.category == GridRoomCategory.MAJOR_BOSS -> MorphinGold
-                    room?.category?.isCombat == true -> RangerCrimson
-                    room?.category == GridRoomCategory.PUZZLE -> CyberCyan
-                    else -> TextPrimary
-                }
-                if (centerIcon != null) {
-                    Icon(
-                        imageVector = centerIcon,
-                        contentDescription = room?.category?.title ?: "Room",
-                        tint = centerTint,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .align(Alignment.Center),
-                    )
-                }
-
-                if (isCurrent) {
-                    Surface(
-                        color = MorphinGold,
-                        shape = RoundedCornerShape(4.dp),
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    ) {
+                else -> {
+                    // Activated Checkpoint marker appears ONLY after activation!
+                    if (isActivatedCheckpoint) {
+                        Surface(
+                            color = cpAccent,
+                            shape = RoundedCornerShape(3.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .testTag("grid_checkpoint_marker_$coordId"),
+                        ) {
+                            Text(
+                                text = room?.checkpointDef?.emblemGlyph ?: "CP",
+                                fontSize = 6.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ObsidianVoid,
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp),
+                            )
+                        }
+                    } else if (hasVisibleCrossFloorLink) {
                         Text(
-                            text = "SQUAD",
-                            fontSize = 7.sp,
+                            text = "↕",
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ObsidianVoid,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            color = CyberCyan,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .testTag("grid_crossfloor_marker_$coordId"),
                         )
+                    } else if (state == GridRoomState.FULLY_EXPLORED) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = "Fully explored",
+                            tint = MorphinGold,
+                            modifier = Modifier
+                                .size(11.dp)
+                                .align(Alignment.TopEnd),
+                        )
+                    } else if (state == GridRoomState.CLEARED) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "Cleared",
+                            tint = SuccessGreen,
+                            modifier = Modifier
+                                .size(11.dp)
+                                .align(Alignment.TopEnd),
+                        )
+                    }
+
+                    // Center Room Type Glyph ONLY after discovery
+                    val centerIcon: ImageVector? = when {
+                        isLocked -> Icons.Filled.Lock
+                        room?.category == GridRoomCategory.FINAL_BOSS ||
+                            room?.category == GridRoomCategory.MAJOR_BOSS ||
+                            room?.category == GridRoomCategory.MINOR_BOSS -> Icons.Filled.Warning
+                        room?.category == GridRoomCategory.STANDARD_COMBAT ||
+                            room?.category == GridRoomCategory.ELITE_COMBAT -> Icons.Filled.SportsMma
+                        room?.category == GridRoomCategory.PUZZLE -> Icons.Filled.Build
+                        room?.category == GridRoomCategory.SECRET -> Icons.Filled.ShoppingBag
+                        room?.category == GridRoomCategory.FLOOR_TRANSITION -> Icons.Filled.ArrowUpward
+                        else -> Icons.Filled.Explore
+                    }
+                    val centerTint = when {
+                        isLocked -> RangerCrimson
+                        room?.category == GridRoomCategory.FINAL_BOSS ||
+                            room?.category == GridRoomCategory.MAJOR_BOSS -> MorphinGold
+                        room?.category?.isCombat == true -> RangerCrimson
+                        room?.category == GridRoomCategory.PUZZLE -> CyberCyan
+                        else -> TextPrimary
+                    }
+                    if (centerIcon != null) {
+                        Icon(
+                            imageVector = centerIcon,
+                            contentDescription = room?.category?.title ?: "Room",
+                            tint = centerTint,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .align(Alignment.Center),
+                        )
+                    }
+
+                    if (isCurrent) {
+                        Surface(
+                            color = MorphinGold,
+                            shape = RoundedCornerShape(4.dp),
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) {
+                            Text(
+                                text = "SQUAD",
+                                fontSize = 6.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ObsidianVoid,
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1863,12 +2625,17 @@ private fun CoordinateGridTile(
 private fun PlayableRoomInstanceContent(
     floor: GridFloorDef,
     room: GridRoomDef,
-    isRoomExplored: Boolean,
+    explorationStageState: com.example.combat.BattleState,
+    explorationSquadUnits: List<com.example.combat.CombatUnit>,
     isRoomCleared: Boolean,
     isCacheClaimed: Boolean,
     isPuzzleSolved: Boolean,
     isBossTriggered: Boolean,
     isBossDefeatedThisWeek: Boolean,
+    isCheckpointActivated: Boolean,
+    isCheckpointRecoveryConsumed: Boolean,
+    recoverySession: com.example.model.CheckpointRecoverySession,
+    activatedCheckpointsCount: Int,
     heldItemIds: Set<String>,
     discoveredSecretIds: Set<String>,
     effectiveProfile: com.example.model.PlayerProfile,
@@ -1876,6 +2643,21 @@ private fun PlayableRoomInstanceContent(
     currentIsoWeek: String,
     isInActiveBattleOverlay: Boolean,
     isCombatLocked: Boolean,
+    selectedSceneryKey: String? = null,
+    onSelectScenery: (String) -> Unit = {},
+    onOpenEnvObjectInteraction: (com.example.model.DungeonInteractiveObjectDef) -> Unit = {},
+    onInspectEnvObject: (com.example.model.DungeonInteractiveObjectDef) -> Unit = {},
+    onOpenPedestal: (com.example.model.WeaponPedestalDef) -> Unit = {},
+    onInspectPedestal: (com.example.model.WeaponPedestalDef) -> Unit = {},
+    onOpenCipherConsole: (com.example.model.ZeoCipherConsoleDef) -> Unit = {},
+    onOpenOptionalPuzzle: (com.example.model.OptionalSidePuzzleDef) -> Unit = {},
+    onOpenZeoSanctum: () -> Unit = {},
+    onActivateCheckpoint: (GridRoomDef) -> Unit,
+    onInitiateCheckpointRecovery: (GridRoomDef) -> Unit,
+    onCancelCheckpointRecovery: () -> Unit,
+    onOpenCheckpointFastTravel: () -> Unit,
+    onDiscoverCrossFloorLink: (com.example.model.CrossFloorConnectionDef) -> Unit,
+    onTraverseCrossFloorLink: (com.example.model.CrossFloorConnectionDef) -> Unit,
     onOpenPuzzle: (GridPuzzleDef) -> Unit,
     onClaimCache: (GridRoomDef) -> Unit,
     onInvestigateSecretClue: (String) -> Unit,
@@ -1896,12 +2678,14 @@ private fun PlayableRoomInstanceContent(
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Room Environmental Backdrop Card
+            // Room Battlefield Presentation Card (reuses Ranger Saga CombatStageCanvas in Exploration Mode:
+            // Rangers stand in normal battle positions; zero walking/movement; room environment is primary subject)
             Card(
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(
                     width = 1.5.dp,
                     color = when {
+                        room.hasCheckpoint && room.checkpointDef != null -> Color(room.checkpointDef.accentColorHex)
                         room.bossTriggerCondition != null && !isBossTriggered -> MorphinGold
                         room.category.isCombat -> RangerCrimson
                         else -> CyberCyan
@@ -1914,38 +2698,50 @@ private fun PlayableRoomInstanceContent(
                     .testTag("room_backdrop_card_${room.id}"),
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(id = room.backdropResId),
-                        contentDescription = "${room.environmentTag} backdrop",
-                        contentScale = ContentScale.Crop,
+                    com.example.combat.CombatStageCanvas(
+                        state = explorationStageState,
+                        onSelectEnemy = {},
+                        isExplorationMode = true,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (room.backdropTintHex != 0L) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(room.backdropTintHex)),
-                        )
-                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        ObsidianVoid.copy(alpha = 0.65f),
+                                        ObsidianVoid.copy(alpha = 0.62f),
                                         Color.Transparent,
-                                        ObsidianVoid.copy(alpha = 0.88f),
+                                        Color.Transparent,
+                                        ObsidianVoid.copy(alpha = 0.82f),
                                     ),
                                 ),
                             ),
+                    )
+
+                    // Prompt 2 Natural Scenery Interactive Overlay (two-tap + tap-and-hold, golden pedestal lighting & monitors)
+                    com.example.ui.components.RoomEnvironmentSceneryOverlay(
+                        roomId = room.id,
+                        profile = effectiveProfile,
+                        isCombatLocked = isCombatLocked,
+                        selectedSceneryKey = selectedSceneryKey,
+                        weekKey = currentIsoWeek,
+                        onSelectScenery = onSelectScenery,
+                        onOpenEnvObjectInteraction = onOpenEnvObjectInteraction,
+                        onInspectEnvObject = onInspectEnvObject,
+                        onOpenPedestal = onOpenPedestal,
+                        onInspectPedestal = onInspectPedestal,
+                        onOpenCipherConsole = onOpenCipherConsole,
+                        onOpenOptionalPuzzle = onOpenOptionalPuzzle,
+                        onOpenZeoSanctum = onOpenZeoSanctum,
+                        modifier = Modifier.fillMaxSize(),
                     )
 
                     Row(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(10.dp),
+                            .padding(8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1954,28 +2750,47 @@ private fun PlayableRoomInstanceContent(
                             border = BorderStroke(1.dp, CyberCyan),
                             shape = RoundedCornerShape(6.dp),
                         ) {
+                            val typeTag = room.exclusiveRoomType?.uppercase() ?: room.environmentTag.uppercase()
                             Text(
-                                text = "[${room.coordLabel}] • ${room.environmentTag.uppercase()}",
-                                fontSize = 9.5.sp,
+                                text = "[${room.coordLabel}] • $typeTag",
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = CyberCyan,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            if (room.isCheckpoint) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (room.isOptionalBranch) {
                                 Surface(
                                     color = ObsidianVoid.copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, MorphinGold),
+                                    border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.8f)),
                                     shape = RoundedCornerShape(6.dp),
                                 ) {
                                     Text(
-                                        text = "CHECKPOINT",
-                                        fontSize = 8.5.sp,
+                                        text = if (room.isMiniBossRoom) "OPTIONAL MINI-BOSS" else "OPTIONAL BRANCH",
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MorphinGold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        color = CyberCyan,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                            if (room.hasCheckpoint) {
+                                val cpAccent = room.checkpointDef?.let { Color(it.accentColorHex) } ?: MorphinGold
+                                Surface(
+                                    color = ObsidianVoid.copy(alpha = 0.85f),
+                                    border = BorderStroke(1.dp, cpAccent),
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = if (isCheckpointActivated) "CP ACTIVE" else "CHECKPOINT",
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = cpAccent,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
                                     )
                                 }
                             }
@@ -1987,10 +2802,10 @@ private fun PlayableRoomInstanceContent(
                                 ) {
                                     Text(
                                         text = "CLEARED",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = SuccessGreen,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
                                     )
                                 }
                             }
@@ -2000,18 +2815,18 @@ private fun PlayableRoomInstanceContent(
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(12.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Text(
                             text = room.name,
                             fontFamily = PixelifySansFamily,
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
                         )
                         Text(
                             text = "${room.subtitle} • ${room.category.title}",
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = MorphinGold,
                         )
@@ -2019,82 +2834,34 @@ private fun PlayableRoomInstanceContent(
                 }
             }
 
-            // Environmental Mechanisms / Objects Overview (Breakable Panels, Turrets, Switches, Hazards)
-            if (room.environmentalObjects.isNotEmpty()) {
-                Card(
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = SteelSurface),
-                    border = BorderStroke(1.dp, BorderSteel),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Text(
-                            text = "ENVIRONMENTAL STRUCTURES & MECHANISMS",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
-                        )
-                        room.environmentalObjects.forEach { env ->
-                            val badgeColor = when (env.kind) {
-                                DungeonEnvObjectKind.CEILING_TURRET -> RangerCrimson
-                                DungeonEnvObjectKind.BREAKABLE_PANEL -> MorphinGold
-                                DungeonEnvObjectKind.ENV_SWITCH -> CyberCyan
-                                DungeonEnvObjectKind.HAZARD_VENT -> Color(0xFFF97316)
-                            }
-                            Surface(
-                                color = ObsidianVoid,
-                                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.6f)),
-                                shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Surface(
-                                        color = badgeColor.copy(alpha = 0.18f),
-                                        shape = RoundedCornerShape(4.dp),
-                                    ) {
-                                        Text(
-                                            text = env.kind.label.uppercase(),
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = badgeColor,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = env.name,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = TextPrimary,
-                                        )
-                                        Text(
-                                            text = env.effectSummary.ifBlank { env.description },
-                                            fontSize = 9.5.sp,
-                                            color = TextSecondary,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            // Persistent Squad HP Strip (shows exact live persistent Ranger HP across battles & rooms)
+            SquadPersistentHpStrip(allies = explorationSquadUnits)
+
+            // Distinct Checkpoint Station Card (NEVER shown during active combat!)
+            if (!isCombatLocked && room.hasCheckpoint && room.checkpointDef != null) {
+                CheckpointStationCard(
+                    room = room,
+                    checkpointDef = room.checkpointDef,
+                    isActivated = isCheckpointActivated,
+                    isRecoveryConsumed = isCheckpointRecoveryConsumed,
+                    recoverySession = recoverySession,
+                    activatedCheckpointsCount = activatedCheckpointsCount,
+                    isCombatLocked = isCombatLocked,
+                    onActivateCheckpoint = { onActivateCheckpoint(room) },
+                    onInitiateRecovery = { onInitiateCheckpointRecovery(room) },
+                    onCancelRecovery = onCancelCheckpointRecovery,
+                    onOpenFastTravel = onOpenCheckpointFastTravel,
+                )
             }
 
             // Room-Type Specific Gameplay Module
             // (Empty exploration & puzzle rooms NEVER render combat controls)
 
-            // Environmental Clue Investigation Card (when an adjacent concealed secret room exists)
+            // Environmental Clue Investigation Card (hidden during active combat)
             val roomClue = remember(room.id) {
                 com.example.model.GridSecretClueCatalog.clueForSourceRoom(room.id)
             }
-            if (roomClue != null) {
+            if (!isCombatLocked && roomClue != null) {
                 val isSecretDiscovered = roomClue.secretRoomId in discoveredSecretIds
                 Card(
                     shape = RoundedCornerShape(10.dp),
@@ -2144,7 +2911,7 @@ private fun PlayableRoomInstanceContent(
                 }
             }
 
-            if (room.puzzle != null) {
+            if (!isCombatLocked && room.puzzle != null) {
                 val puz = room.puzzle
                 Card(
                     shape = RoundedCornerShape(10.dp),
@@ -2203,7 +2970,7 @@ private fun PlayableRoomInstanceContent(
                 }
             }
 
-            if (room.category == GridRoomCategory.TREASURE || room.category == GridRoomCategory.SECRET) {
+            if (!isCombatLocked && room.category == GridRoomCategory.SECRET) {
                 val rwd = room.rewards
                 Card(
                     shape = RoundedCornerShape(10.dp),
@@ -2254,7 +3021,7 @@ private fun PlayableRoomInstanceContent(
                 }
             }
 
-            if (room.isFloorExit && room.targetFloorIndex != null) {
+            if (!isCombatLocked && room.isFloorExit && room.targetFloorIndex != null) {
                 val transitionDecision = com.example.model.GridDungeonProgressionEngine.validateFloorTransition(
                     profile = effectiveProfile,
                     fromFloor = floor.floorIndex,
@@ -2411,6 +3178,97 @@ private fun PlayableRoomInstanceContent(
                     }
                 }
             }
+
+            // Secondary Environmental Context: Cross-Floor Connections, Exits & Mechanisms (hidden during active combat)
+            if (!isCombatLocked) {
+                if (room.crossFloorConnections.isNotEmpty()) {
+                    CrossFloorConnectionsCard(
+                        room = room,
+                        profile = effectiveProfile,
+                        temporaryRunItemIds = temporaryRunItemIds,
+                        weekKey = currentIsoWeek,
+                        isCombatLocked = isCombatLocked,
+                        onDiscoverLink = onDiscoverCrossFloorLink,
+                        onTraverseLink = onTraverseCrossFloorLink,
+                    )
+                }
+
+                RoomExitsEnvironmentalStrip(
+                    floor = floor,
+                    room = room,
+                    discoveredSecretIds = discoveredSecretIds,
+                    effectiveProfile = effectiveProfile,
+                    temporaryRunItemIds = temporaryRunItemIds,
+                    weekKey = currentIsoWeek,
+                )
+
+                if (room.environmentalObjects.isNotEmpty()) {
+                    Card(
+                        shape = RoundedCornerShape(10.dp),
+                        colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                        border = BorderStroke(1.dp, BorderSteel),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Text(
+                                text = "ENVIRONMENTAL STRUCTURES & MECHANISMS",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CyberCyan,
+                            )
+                            room.environmentalObjects.forEach { env ->
+                                val badgeColor = when (env.kind) {
+                                    DungeonEnvObjectKind.CEILING_TURRET -> RangerCrimson
+                                    DungeonEnvObjectKind.BREAKABLE_PANEL -> MorphinGold
+                                    DungeonEnvObjectKind.ENV_SWITCH -> CyberCyan
+                                    DungeonEnvObjectKind.HAZARD_VENT -> Color(0xFFF97316)
+                                }
+                                Surface(
+                                    color = ObsidianVoid,
+                                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.6f)),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Surface(
+                                            color = badgeColor.copy(alpha = 0.18f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        ) {
+                                            Text(
+                                                text = env.kind.label.uppercase(),
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = badgeColor,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = env.name,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextPrimary,
+                                            )
+                                            Text(
+                                                text = env.effectSummary.ifBlank { env.description },
+                                                fontSize = 9.5.sp,
+                                                color = TextSecondary,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Fixed Bottom Section: Tactical Information Panel directly above LEFT — UP — DOWN — RIGHT controls
@@ -2528,100 +3386,103 @@ private fun PlayableRoomInstanceContent(
                     }
                 }
 
-                // Exact Order: LEFT — UP — DOWN — RIGHT
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("room_directional_controls_row"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val navOrder = listOf(
-                        Triple(GridDirection.WEST, "LEFT", Icons.AutoMirrored.Filled.ArrowBack) to "dir_left",
-                        Triple(GridDirection.NORTH, "UP", Icons.Filled.ArrowUpward) to "dir_up",
-                        Triple(GridDirection.SOUTH, "DOWN", Icons.Filled.ArrowDownward) to "dir_down",
-                        Triple(GridDirection.EAST, "RIGHT", Icons.AutoMirrored.Filled.ArrowForward) to "dir_right",
-                    )
-                    navOrder.forEach { (dirSpec, tagName) ->
-                        val (dir, label, icon) = dirSpec
-                        val neighborCoord = GridCoordinate(
-                            room.coordinate.col + dir.dx,
-                            room.coordinate.row + dir.dy,
+                // Hide directional navigation bar completely during active combat!
+                if (!isCombatLocked) {
+                    // Exact Order: LEFT — UP — DOWN — RIGHT
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("room_directional_controls_row"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val navOrder = listOf(
+                            Triple(GridDirection.WEST, "LEFT", Icons.AutoMirrored.Filled.ArrowBack) to "dir_left",
+                            Triple(GridDirection.NORTH, "UP", Icons.Filled.ArrowUpward) to "dir_up",
+                            Triple(GridDirection.SOUTH, "DOWN", Icons.Filled.ArrowDownward) to "dir_down",
+                            Triple(GridDirection.EAST, "RIGHT", Icons.AutoMirrored.Filled.ArrowForward) to "dir_right",
                         )
-                        val rawNeighborRoom = if (dir in room.connections) floor.roomAt(neighborCoord.id) else null
-                        val isConcealedAndHidden = rawNeighborRoom != null &&
-                            rawNeighborRoom.isConcealed &&
-                            rawNeighborRoom.id !in discoveredSecretIds
-                        val neighborRoom = if (isConcealedAndHidden) null else rawNeighborRoom
-                        val canMove = !isCombatLocked && neighborRoom != null
-                        val isNeighborLocked = neighborRoom != null &&
-                            com.example.model.GridDungeonProgressionEngine.isRoomLockedForUi(
-                                profile = effectiveProfile,
-                                room = neighborRoom,
-                                temporaryRunItemIds = temporaryRunItemIds,
-                                weekKey = currentIsoWeek,
+                        navOrder.forEach { (dirSpec, tagName) ->
+                            val (dir, label, icon) = dirSpec
+                            val neighborCoord = GridCoordinate(
+                                room.coordinate.col + dir.dx,
+                                room.coordinate.row + dir.dy,
                             )
+                            val rawNeighborRoom = if (dir in room.connections) floor.roomAt(neighborCoord.id) else null
+                            val isConcealedAndHidden = rawNeighborRoom != null &&
+                                rawNeighborRoom.isConcealed &&
+                                rawNeighborRoom.id !in discoveredSecretIds
+                            val neighborRoom = if (isConcealedAndHidden) null else rawNeighborRoom
+                            val canMove = neighborRoom != null
+                            val isNeighborLocked = neighborRoom != null &&
+                                com.example.model.GridDungeonProgressionEngine.isRoomLockedForUi(
+                                    profile = effectiveProfile,
+                                    room = neighborRoom,
+                                    temporaryRunItemIds = temporaryRunItemIds,
+                                    weekKey = currentIsoWeek,
+                                )
 
-                        Button(
-                            onClick = { onNavigateDirection(dir) },
-                            enabled = canMove,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = when {
-                                    !canMove -> ObsidianVoid
-                                    isNeighborLocked -> RangerCrimson.copy(alpha = 0.25f)
-                                    else -> SteelSurface
-                                },
-                                disabledContainerColor = ObsidianVoid.copy(alpha = 0.45f),
-                            ),
-                            border = BorderStroke(
-                                width = 1.dp,
-                                color = when {
-                                    !canMove -> BorderSteel.copy(alpha = 0.35f)
-                                    isNeighborLocked -> RangerCrimson
-                                    else -> CyberCyan
-                                },
-                            ),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag(tagName),
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+                            Button(
+                                onClick = { onNavigateDirection(dir) },
+                                enabled = canMove,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = when {
+                                        !canMove -> ObsidianVoid
+                                        isNeighborLocked -> RangerCrimson.copy(alpha = 0.25f)
+                                        else -> SteelSurface
+                                    },
+                                    disabledContainerColor = ObsidianVoid.copy(alpha = 0.45f),
+                                ),
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = when {
+                                        !canMove -> BorderSteel.copy(alpha = 0.35f)
+                                        isNeighborLocked -> RangerCrimson
+                                        else -> CyberCyan
+                                    },
+                                ),
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag(tagName),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Icon(
-                                        imageVector = if (isNeighborLocked) Icons.Filled.Lock else icon,
-                                        contentDescription = label,
-                                        tint = when {
-                                            !canMove -> TextSecondary.copy(alpha = 0.35f)
-                                            isNeighborLocked -> RangerCrimson
-                                            else -> CyberCyan
-                                        },
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Text(
-                                        text = label,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = when {
-                                            !canMove -> TextSecondary.copy(alpha = 0.35f)
-                                            isNeighborLocked -> RangerCrimson
-                                            else -> TextPrimary
-                                        },
-                                    )
-                                }
-                                if (neighborRoom != null) {
-                                    Text(
-                                        text = "[${neighborRoom.coordLabel}]",
-                                        fontSize = 8.sp,
-                                        color = MorphinGold,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isNeighborLocked) Icons.Filled.Lock else icon,
+                                            contentDescription = label,
+                                            tint = when {
+                                                !canMove -> TextSecondary.copy(alpha = 0.35f)
+                                                isNeighborLocked -> RangerCrimson
+                                                else -> CyberCyan
+                                            },
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Text(
+                                            text = label,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = when {
+                                                !canMove -> TextSecondary.copy(alpha = 0.35f)
+                                                isNeighborLocked -> RangerCrimson
+                                                else -> TextPrimary
+                                            },
+                                        )
+                                    }
+                                    if (neighborRoom != null) {
+                                        Text(
+                                            text = "[${neighborRoom.coordLabel}]",
+                                            fontSize = 8.sp,
+                                            color = MorphinGold,
+                                        )
+                                    }
                                 }
                             }
                         }

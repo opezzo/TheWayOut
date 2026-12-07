@@ -97,8 +97,59 @@ import com.example.ui.theme.TextSecondary
 import com.example.viewmodel.GameDashboardData
 
 /**
+ * Standardized compact OPEN/HIDE toggle button used universally across all
+ * Character Event, Zord Event, and Earth Prime Act banners.
+ *
+ * Provides a rock-solid, uniform 74dp x 34dp visual footprint with centered alignment
+ * and M3 48dp accessibility touch target support.
+ */
+@Composable
+fun BannerOpenToggleButton(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    Surface(
+        color = ObsidianVoid.copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.8f)),
+        shape = RoundedCornerShape(8.dp),
+        onClick = onToggle,
+        modifier = modifier
+            .testTag(testTag)
+            .size(width = 74.dp, height = 34.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = if (expanded) "HIDE" else "OPEN",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CyberCyan,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = contentDescription
+                        ?: if (expanded) "Collapse banner" else "Expand banner",
+                    tint = CyberCyan,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
  * Reusable showcase card for any Character Unlock Event Campaign hosted inside the Events tab.
- * Renders the campaign's custom 16:9 hero banner, base-character unlock status (Lv. 1 • 1★
+ * Renders the campaign's custom hero banner, base-character unlock status (Lv. 1 • 1★
  * without upgrades), featured Ranger dossier, sequential trial stages, and star milestone chests.
  */
 @Composable
@@ -166,11 +217,11 @@ fun CharacterEventCampaignCard(
             .testTag("character_event_card_${event.id}"),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Custom 16:9 Character Event Hero Banner
+            // 1. Custom Character Event Hero Banner (Shrunk 1/4 vertically: 16:6.75)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
+                    .aspectRatio(16f / 6.75f),
             ) {
                 Image(
                     painter = painterResource(id = event.bannerRes),
@@ -184,9 +235,9 @@ fun CharacterEventCampaignCard(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
-                                    0.38f to Color.Transparent,
-                                    0.62f to ObsidianVoid.copy(alpha = 0.35f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
+                                    0.30f to Color.Transparent,
+                                    0.55f to ObsidianVoid.copy(alpha = 0.35f),
                                     1.0f to ObsidianVoid.copy(alpha = 0.96f),
                                 ),
                             ),
@@ -198,7 +249,7 @@ fun CharacterEventCampaignCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -208,53 +259,32 @@ fun CharacterEventCampaignCard(
                         shape = RoundedCornerShape(8.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.RocketLaunch,
                                 contentDescription = null,
                                 tint = TextPrimary,
-                                modifier = Modifier.size(13.dp),
+                                modifier = Modifier.size(12.dp),
                             )
                             Text(
                                 text = event.eventBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
                             )
                         }
                     }
 
-                    Surface(
-                        color = ObsidianVoid.copy(alpha = 0.84f),
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
-                        shape = RoundedCornerShape(8.dp),
-                        onClick = { expanded = !expanded },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("event_campaign_toggle_${event.id}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = if (expanded) "HIDE" else "OPEN",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Icon(
-                                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (expanded) "Collapse character event" else "Expand character event",
-                                tint = CyberCyan,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
+                    BannerOpenToggleButton(
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                        testTag = "event_campaign_toggle_${event.id}",
+                        contentDescription = if (expanded) "Collapse character event" else "Expand character event",
+                    )
                 }
 
                 // Bottom Overlay: Featured Sprite Icon + Event Title + Base Unlock Status Pill + Star Progress
@@ -262,30 +292,31 @@ fun CharacterEventCampaignCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (featuredRanger != null) {
                         RangerPortraitThumbnail(
                             rangerId = featuredRanger.id,
                             rangerName = featuredRanger.name,
                             accentColor = event.accentColor,
-                            size = 56.dp,
+                            size = 46.dp,
                             suitFormId = data.profile.equippedSuits[featuredRanger.id],
                         )
                     }
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Text(
                             text = campaign.title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             color = TextPrimary,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            fontSize = 14.sp,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -299,15 +330,15 @@ fun CharacterEventCampaignCard(
                                 modifier = Modifier.weight(1f, fill = false),
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Icon(
                                         imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
                                         contentDescription = null,
                                         tint = if (isUnlocked) SuccessGreen else MorphinGold,
-                                        modifier = Modifier.size(13.dp),
+                                        modifier = Modifier.size(12.dp),
                                     )
                                     Text(
                                         text = if (isUnlocked) {
@@ -318,6 +349,7 @@ fun CharacterEventCampaignCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (isUnlocked) SuccessGreen else MorphinGold,
                                         fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 9.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -336,7 +368,8 @@ fun CharacterEventCampaignCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = CyberCyan,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    fontSize = 9.sp,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                 )
                             }
                         }

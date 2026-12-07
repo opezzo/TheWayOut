@@ -29,6 +29,8 @@ class PixelEnemyFactionEffectInstance(
     var scale: Float = 1.0f,
     val totalDuration: Float = 0.68f,
     var motifStyle: String = "faction_ritas_armada",
+    val enemyCodexKey: String? = null,
+    val abilityName: String? = null,
 ) : PixelVfxEffectInstance {
     override val layer: PixelVfxLayer =
         if (pattern == VfxRenderPattern.ENEMY_FACTION_BEAM) PixelVfxLayer.PROJECTILE_BEAM
@@ -103,6 +105,73 @@ class PixelEnemyFactionEffectInstance(
                     thicknessPx = if (enemyTier == EnemyVisualTier.BOSS) 2 else 1,
                     outline = true,
                 )
+            }
+
+            // Per-villain secondary geometric motif overlay when codexKey/abilityName is present
+            if (!enemyCodexKey.isNullOrBlank() || !abilityName.isNullOrBlank()) {
+                renderIndividualVillainOverlay(buffer, origin, target, localP, fade, s, ink, white)
+            }
+        }
+    }
+
+    private fun renderIndividualVillainOverlay(
+        buffer: PixelVfxBuffer,
+        strikeOrigin: Offset,
+        target: Offset,
+        p: Float,
+        fade: Float,
+        s: Float,
+        ink: Int,
+        white: Int,
+    ) {
+        val key = enemyCodexKey?.lowercase().orEmpty()
+        val move = abilityName?.lowercase().orEmpty()
+        when {
+            "pirantis" in key || "sonic" in move || "flute" in move -> {
+                // Cascading concentric cyan sonic soundwave rings from caster to target
+                for (wave in 0 until 3) {
+                    val wt = ((p * 1.4f) - wave * 0.18f).coerceIn(0f, 1f)
+                    if (wt <= 0f) continue
+                    val wx = strikeOrigin.x + (target.x - strikeOrigin.x) * wt
+                    val wy = strikeOrigin.y + (target.y - strikeOrigin.y) * wt
+                    PixelVfxDrawingPrimitives.drawRing(buffer, Offset(wx, wy), (7f + wt * 11f) * s, secondaryColor, fade * (1f - wt * 0.5f), steps = 16, thicknessPx = 2, outline = true)
+                }
+            }
+            "eye_guy" in key || "optic" in move -> {
+                // Floating orbital eye starburst around target
+                PixelVfxDrawingPrimitives.drawRing(buffer, Offset(strikeOrigin.x, strikeOrigin.y - 6f * s), 8f * s, primaryColor, fade * 0.9f, steps = 14, thicknessPx = 2, outline = true)
+                PixelVfxDrawingPrimitives.outlineBlock(buffer, strikeOrigin.x, strikeOrigin.y - 6f * s, 2, secondaryColor, ink, fade)
+            }
+            "scorpina" in key || "boomerang" in move -> {
+                // Spinning crescent boomerang trail in flight
+                val bt = (p / 0.72f).coerceIn(0f, 1f)
+                val bx = strikeOrigin.x + (target.x - strikeOrigin.x) * bt
+                val by = strikeOrigin.y + (target.y - strikeOrigin.y) * bt - sin(bt * PI).toFloat() * 18f * s
+                PixelVfxDrawingPrimitives.drawPolygon(buffer, Offset(bx, by), 10f * s, 3, primaryColor, fade, rotationRad = bt * 14f, thicknessPx = 2, outline = true)
+            }
+            "archer" in key || "slayer" in key || "arrow" in move || "snipe" in move -> {
+                // Piercing energy arrow flight
+                val at = (p / 0.65f).coerceIn(0f, 1f)
+                val ax = strikeOrigin.x + (target.x - strikeOrigin.x) * at
+                val ay = strikeOrigin.y + (target.y - strikeOrigin.y) * at
+                val tx = strikeOrigin.x + (target.x - strikeOrigin.x) * (at - 0.16f).coerceAtLeast(0f)
+                val ty = strikeOrigin.y + (target.y - strikeOrigin.y) * (at - 0.16f).coerceAtLeast(0f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, ax, ay, (3f * s).roundToInt().coerceIn(2, 6), ink, fade * 0.85f)
+                PixelVfxDrawingPrimitives.blendThickLine(buffer, tx, ty, ax, ay, 2, primaryColor, fade)
+                PixelVfxDrawingPrimitives.outlineBlock(buffer, ax, ay, 2, white, ink, fade)
+            }
+            "saliguana" in key || "flame" in move || "breath" in move || "serpentera" in key -> {
+                // Ember breath sparks cascading along stream
+                for (i in 0 until 5) {
+                    val t = (p * 0.95f - i * 0.08f).coerceIn(0f, 1f)
+                    val ex = strikeOrigin.x + (target.x - strikeOrigin.x) * t
+                    val ey = strikeOrigin.y + (target.y - strikeOrigin.y) * t + sin((t * 10f + i).toDouble()).toFloat() * 7f * s
+                    PixelVfxDrawingPrimitives.outlineBlock(buffer, ex, ey, if (i % 2 == 0) 2 else 1, primaryColor, ink, fade * 0.9f)
+                }
+            }
+            "mondo" in key || "machina" in key || "cog" in key || "gasket" in key || "sprocket" in key || "klank" in key -> {
+                // Orbiting gear cogs around impact point
+                PixelVfxDrawingPrimitives.drawPolygon(buffer, target, (10f + p * 12f) * s, 6, primaryColor, fade * 0.88f, rotationRad = -p * 4.2f, thicknessPx = 2, outline = true)
             }
         }
     }
@@ -304,6 +373,8 @@ class PixelBossPhaseEffectInstance(
     val isBackgroundPass: Boolean = false,
     val totalDuration: Float = 1.04f,
     var motifStyle: String = "faction_zedds_empire_boss",
+    val enemyCodexKey: String? = null,
+    val abilityName: String? = null,
 ) : PixelVfxEffectInstance {
     override val layer: PixelVfxLayer =
         if (isBackgroundPass) PixelVfxLayer.BEHIND_UNIT else PixelVfxLayer.ATTACK_PATTERN

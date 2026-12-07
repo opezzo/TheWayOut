@@ -136,7 +136,7 @@ fun LazyListScope.earthPrimeActContent(
 }
 
 @Composable
-private fun EarthPrimeActDropdownCard(
+internal fun EarthPrimeActDropdownCard(
     act: CampaignActDef,
     profile: PlayerProfile,
     onLaunchActMission: (ActMissionDef, StoryDifficulty) -> Unit,
@@ -168,11 +168,11 @@ private fun EarthPrimeActDropdownCard(
             .testTag("earth_prime_act_hero_${act.id}"),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 1. Clickable Act Banner Header with OPEN / HIDE Dropdown Toggle (Events Tab Style)
+            // 1. Clickable Act Banner Header with OPEN / HIDE Dropdown Toggle (Shrunk 1/4 vertically: 16:6.375)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 8.5f),
+                    .aspectRatio(16f / 6.375f),
             ) {
                 Image(
                     painter = painterResource(id = act.posterRes),
@@ -186,9 +186,9 @@ private fun EarthPrimeActDropdownCard(
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to ObsidianVoid.copy(alpha = 0.62f),
-                                    0.38f to Color.Transparent,
-                                    0.62f to ObsidianVoid.copy(alpha = 0.38f),
+                                    0.0f to ObsidianVoid.copy(alpha = 0.65f),
+                                    0.30f to Color.Transparent,
+                                    0.55f to ObsidianVoid.copy(alpha = 0.35f),
                                     1.0f to ObsidianVoid.copy(alpha = 0.96f),
                                 ),
                             ),
@@ -200,7 +200,7 @@ private fun EarthPrimeActDropdownCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -215,7 +215,7 @@ private fun EarthPrimeActDropdownCard(
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -223,11 +223,11 @@ private fun EarthPrimeActDropdownCard(
                                     imageVector = Icons.Filled.AutoAwesome,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(13.dp),
+                                    modifier = Modifier.size(12.dp),
                                 )
                                 Text(
                                     text = "${act.actNumeral} • EARTH PRIME",
-                                    fontSize = 9.5.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                 )
@@ -240,10 +240,10 @@ private fun EarthPrimeActDropdownCard(
                         ) {
                             Text(
                                 text = if (storyCompleted) "STORY COMPLETE" else "PROGRESS $completedMissions/${act.missionCount}",
-                                fontSize = 9.5.sp,
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (storyCompleted) SuccessGreen else MorphinGold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -252,34 +252,12 @@ private fun EarthPrimeActDropdownCard(
 
                     Spacer(modifier = Modifier.width(6.dp))
 
-                    Surface(
-                        color = ObsidianVoid.copy(alpha = 0.86f),
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.75f)),
-                        shape = RoundedCornerShape(8.dp),
-                        onClick = { expanded = !expanded },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("earth_prime_act_toggle_${act.id}"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            Text(
-                                text = if (expanded) "HIDE" else "OPEN",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Icon(
-                                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                                contentDescription = if (expanded) "Collapse ${act.title}" else "Expand ${act.title}",
-                                tint = CyberCyan,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
+                    BannerOpenToggleButton(
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                        testTag = "earth_prime_act_toggle_${act.id}",
+                        contentDescription = if (expanded) "Collapse ${act.title}" else "Expand ${act.title}",
+                    )
                 }
 
                 // Bottom Overlay: Title, Subtitle, Unlock Status Pill & Star Meter Pill
@@ -287,13 +265,13 @@ private fun EarthPrimeActDropdownCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomStart)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
                         text = act.title.uppercase(),
                         fontFamily = PixelifySansFamily,
-                        fontSize = 16.sp,
+                        fontSize = 14.sp,
                         color = MorphinGold,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
@@ -302,6 +280,7 @@ private fun EarthPrimeActDropdownCard(
                     Text(
                         text = act.subtitle,
                         style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.5.sp,
                         color = CyberCyan,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -319,28 +298,38 @@ private fun EarthPrimeActDropdownCard(
                             modifier = Modifier.weight(1f, fill = false),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Icon(
                                     imageVector = if (storyCompleted) Icons.Filled.CheckCircle else Icons.Filled.AutoAwesome,
                                     contentDescription = null,
                                     tint = if (storyCompleted) SuccessGreen else MorphinGold,
-                                    modifier = Modifier.size(13.dp),
+                                    modifier = Modifier.size(12.dp),
                                 )
-                                val permanentRangerName = remember(act.completionPackage.permanentRangerId) {
-                                    GameCatalog.getRanger(act.completionPackage.permanentRangerId)?.name?.uppercase() ?: "FEATURED RANGER"
+                                val permanentUnlockName = remember(
+                                    act.completionPackage.permanentRangerId,
+                                    act.completionPackage.permanentZordId,
+                                ) {
+                                    when {
+                                        !act.completionPackage.permanentZordId.isNullOrBlank() ->
+                                            GameCatalog.getZord(act.completionPackage.permanentZordId)?.name?.uppercase() ?: "ASTRO MEGAZORD"
+                                        act.completionPackage.permanentRangerId.isNotBlank() ->
+                                            GameCatalog.getRanger(act.completionPackage.permanentRangerId)?.name?.uppercase() ?: "FEATURED RANGER"
+                                        else -> "ACT REWARD"
+                                    }
                                 }
                                 Text(
                                     text = if (storyCompleted) {
-                                        "$permanentRangerName & REPLAY UNLOCKED"
+                                        "$permanentUnlockName & REPLAY UNLOCKED"
                                     } else {
-                                        "CLEAR ${act.missions.lastOrNull()?.missionCode ?: "FINAL"} • UNLOCK $permanentRangerName"
+                                        "CLEAR ${act.missions.lastOrNull()?.missionCode ?: "FINAL"} • UNLOCK $permanentUnlockName"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (storyCompleted) SuccessGreen else MorphinGold,
                                     fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 9.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -359,7 +348,8 @@ private fun EarthPrimeActDropdownCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = CyberCyan,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 9.sp,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             )
                         }
                     }

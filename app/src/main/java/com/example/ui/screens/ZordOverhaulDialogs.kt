@@ -1285,6 +1285,13 @@ internal fun ZordCombinationsAndSquadronDialog(
         val selectedUnlocked = selectedOwned?.unlocked == true
         val isSelectedInSquadron = selectedDef.id in activeSquadronIds
 
+        val activeSlotIdx = data.profile.activeFormationSlot.toInt().coerceIn(0, com.example.model.SavedFormationManager.MAX_FORMATIONS - 1)
+        val activeSlotName = remember(data.profile.savedFormations, activeSlotIdx) {
+            data.profile.savedFormations[activeSlotIdx.toString()]
+                ?.let { com.example.model.SavedFormationManager.decode(it)?.name }
+                ?: com.example.model.SavedFormationManager.defaultSlotName(activeSlotIdx)
+        }
+
         Surface(
             color = SteelSurface,
             border = BorderStroke(1.2.dp, CyberCyan.copy(alpha = 0.72f)),
@@ -1304,13 +1311,13 @@ internal fun ZordCombinationsAndSquadronDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "MULTI-ZORD SQUADRON (${activeSquadronIds.size}/3)",
+                            text = "FORMATION ${activeSlotIdx + 1} (${activeSlotName.uppercase()}) • TRIO (${activeSquadronIds.size}/3)",
                             style = MaterialTheme.typography.labelLarge,
                             color = MorphinGold,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = "Deploy up to 3 machines in Multi-Zord battles.",
+                            text = "Synced exclusively to Team Formation ${activeSlotIdx + 1}. Formations 1–3 each save their own trio.",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextSecondary,
                         )

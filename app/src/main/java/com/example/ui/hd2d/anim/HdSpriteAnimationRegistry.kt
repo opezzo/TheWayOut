@@ -314,6 +314,7 @@ object HdSpriteAnimationRegistry {
         codexKey: String = "",
         machineRole: com.example.combat.MachineEnemyRole = com.example.combat.MachineEnemyRole.NONE,
         isGiant: Boolean = false,
+        cogRole: com.example.combat.CogSpecialistRole = com.example.combat.CogSpecialistRole.BASIC,
     ): HdCharacterAnimPackage? {
         val combined = "$enemyId $codexKey $enemyName".lowercase()
         val canonicalId = when {
@@ -326,10 +327,18 @@ object HdSpriteAnimationRegistry {
             "orbus_solo" in combined || enemyId.equals("orbus", ignoreCase = true) -> "orbus_solo"
             "klank_solo" in combined || (enemyId.equals("klank", ignoreCase = true) && "orbus" !in combined) -> "klank_solo"
             "klank" in combined || "orbus" in combined -> "klank_orbus"
+            "necromancer" in combined -> "necromancer_cog_soldier"
+            "golden_cog" in combined || "golden cog" in combined -> "golden_cog_soldier"
+            "giant_cog" in combined || "giant cog" in combined -> "giant_cog_soldier"
+            "royal_machine_guard" in combined || "royal machine guard" in combined || "royal guard" in combined || "praetorian" in combined || "crown_automaton" in combined -> "royal_machine_guard"
             "bomb" in combined || "saboteur" in combined || machineRole == com.example.combat.MachineEnemyRole.SABOTEUR_BOMB_COG -> "bomb_cog"
             "conduit" in combined || "drone" in combined || machineRole == com.example.combat.MachineEnemyRole.CONDUIT_SUPPORT_DRONE -> "conduit_drone"
             "artillery" in combined || "bombardier" in combined || "marksman" in combined || "sniper" in combined ||
                 machineRole == com.example.combat.MachineEnemyRole.ARTILLERY_MARKSMAN -> "machine_artillery"
+            cogRole == com.example.combat.CogSpecialistRole.TECHNICIAN || "technician" in combined || "repair" in combined -> "cog_technician"
+            cogRole == com.example.combat.CogSpecialistRole.OPERATOR || "operator" in combined || "sensor" in combined || "prism" in combined -> "cog_operator"
+            cogRole == com.example.combat.CogSpecialistRole.COMMANDER || "commander" in combined || "electrical" in combined || "surge" in combined || "enforcer" in combined -> "cog_commander"
+            "cog" in combined || "targeting" in combined || "machine" in combined || "sentinel" in combined || "automaton" in combined -> "basic_cog"
             else -> null
         } ?: return null
 

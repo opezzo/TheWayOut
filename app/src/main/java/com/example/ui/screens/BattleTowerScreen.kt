@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
+import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
 import com.example.model.PlayerProfile
 import com.example.model.SeasonPassTrackId
@@ -381,6 +382,21 @@ private fun towerBladeStyle(
             bodyBottomColor = Color(0xFF040A14),
             hasAlertDot = hasClaimablePass,
         )
+        BattleTowerId.ASTRO_SPACE_SPIRE -> {
+            val unlocked = BattleTowerCatalog.isTowerUnlocked(tower, profile)
+            EarthPrimeBladeStyle(
+                tagSuffix = tower.key,
+                verticalTabLabel = "ASTRO T8",
+                headerTitle = tower.title,
+                headerBadge = if (unlocked) "100 FL • CP EVERY 10" else "LOCKED • CLEAR ACT III",
+                accentColor = Color(0xFFF472B6),
+                secondaryAccent = MorphinGold,
+                bodyTopColor = Color(0xFF2B133B),
+                bodyMidColor = Color(0xFF170B26),
+                bodyBottomColor = Color(0xFF090514),
+                hasAlertDot = unlocked && hasClaimablePass,
+            )
+        }
     }
 }
 
@@ -727,7 +743,10 @@ private fun TowerSinglePageBladeContent(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = when {
-                    !isTowerUnlocked -> "LOCKED • COMPLETE CAMPAIGN ACT II TO UNLOCK"
+                    !isTowerUnlocked -> when (tower.requiredCompletedActId) {
+                        EarthPrimeCampaignCatalog.ACT_3_ID -> "LOCKED • COMPLETE CAMPAIGN ACT III TO UNLOCK"
+                        else -> "LOCKED • COMPLETE CAMPAIGN ACT II TO UNLOCK"
+                    }
                     tower == BattleTowerId.EXPERT_LORD_ZEDD && snapshot.currentFloor == 50 ->
                         "CHALLENGE LORD ZEDD • FLOOR 50"
                     else ->

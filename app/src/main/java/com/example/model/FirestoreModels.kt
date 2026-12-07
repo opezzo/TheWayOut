@@ -120,6 +120,7 @@ data class PlayerProfile(
     val gridDungeonWeeklyItems: List<String> = emptyList(),
     val gridDungeonPermanentItems: List<String> = emptyList(),
     val gridDungeonDiscoveredSecrets: List<String> = emptyList(),
+    val gridDungeonJournalEntries: List<String> = emptyList(),
     val gridDungeonWeeklyClearedRooms: Map<String, String> = emptyMap(),
     val gridDungeonWeekKey: String = "",
     val completedTutorialIds: List<String> = emptyList(),

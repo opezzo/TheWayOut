@@ -1099,7 +1099,7 @@ object PixelCombatLiveIntegration {
             }
 
             VfxRenderPattern.STAFF_SHOCK_SWING -> {
-                // 1. Wide horizontal elliptical staff rotation sweep around target
+                // 1. Wide horizontal elliptical staff rotation sweep around target (clean sweep, no S-wrap)
                 val rx = 38f * s
                 val ry = 13f * s
                 val steps = 22
@@ -2594,6 +2594,18 @@ object PixelCombatLiveIntegration {
         val lowerAura = auraId.lowercase()
         val lowerMotif = motifStyle.lowercase()
 
+        // Dedicated Zeo Crystal Aura: six hollow swirling Zeo symbols orbiting the Ranger
+        if (lowerAura == "vfx_zeo_crystal_aura") {
+            renderZeoCrystalSixSymbolSwirl(
+                buffer = buffer,
+                cx = cx,
+                cy = cy,
+                phase = phase,
+                scale = scale,
+            )
+            return
+        }
+
         val isDigitalGrid = particleShape == com.example.combat.vfx.VfxParticleShape.HEX_SHARD ||
             lowerMotif.contains("spd") || lowerMotif.contains("zeo") || lowerMotif.contains("auric") ||
             lowerAura.contains("grid") || lowerAura.contains("prism") || lowerAura.contains("cyber")
@@ -2673,6 +2685,117 @@ object PixelCombatLiveIntegration {
             PixelVfxRasterizer.dot(buffer, emberX, emberY, primaryColor, emberAlpha)
             if (isDigitalGrid) {
                 PixelVfxRasterizer.dot(buffer, emberX + 2f, emberY, secondaryColor, emberAlpha * 0.75f)
+            }
+        }
+    }
+
+    /**
+     * Renders the equipped Zeo Crystal Aura (`vfx_zeo_crystal_aura`):
+     * Six luminous hollow Zeo symbols (Pink horizontal oval, Yellow twin stacked bars,
+     * Blue triangle, Green rectangle, Red five-point star, and Gold Zeo 王 glyph)
+     * swirling continuously in harmonic orbit around the Ranger.
+     */
+    private fun renderZeoCrystalSixSymbolSwirl(
+        buffer: PixelVfxBuffer,
+        cx: Float,
+        cy: Float,
+        phase: Float,
+        scale: Float,
+    ) {
+        val pink = PixelVfxBuffer.argb(245, 236, 72, 153)
+        val yellow = PixelVfxBuffer.argb(245, 250, 204, 21)
+        val blue = PixelVfxBuffer.argb(245, 59, 130, 246)
+        val green = PixelVfxBuffer.argb(245, 34, 197, 94)
+        val red = PixelVfxBuffer.argb(245, 239, 68, 68)
+        val gold = PixelVfxBuffer.argb(255, 245, 198, 68)
+
+        // Subtle golden harmonic orbit ring beneath the Ranger
+        val orbitRx = 31f * scale
+        val orbitRy = 22f * scale
+        for (i in 0 until 24) {
+            val theta = i * (2.0 * PI / 24.0) + phase * 2.0 * PI
+            val rx = cx + (cos(theta) * orbitRx).toFloat()
+            val ry = (cy - 2f * scale) + (sin(theta) * orbitRy).toFloat()
+            PixelVfxRasterizer.dot(buffer, rx, ry, gold, 0.28f)
+        }
+
+        val symSize = (5.2f * scale).coerceAtLeast(3.5f)
+        for (idx in 0 until 6) {
+            val angle = idx * (2.0 * PI / 6.0) + phase * 2.0 * PI
+            val sx = cx + (cos(angle) * orbitRx).toFloat()
+            val sy = (cy - 3f * scale) + (sin(angle) * orbitRy).toFloat()
+
+            when (idx) {
+                0 -> {
+                    // 1. Pink hollow horizontal oval
+                    val rx = symSize * 1.15f
+                    val ry = symSize * 0.68f
+                    for (s in 0 until 14) {
+                        val a = s * (2.0 * PI / 14.0)
+                        PixelVfxRasterizer.dot(
+                            buffer,
+                            sx + (cos(a) * rx).toFloat(),
+                            sy + (sin(a) * ry).toFloat(),
+                            pink,
+                            0.95f,
+                        )
+                    }
+                }
+                1 -> {
+                    // 2. Yellow two hollow stacked horizontal rounded bars
+                    val w = symSize * 1.05f
+                    val barH = symSize * 0.34f
+                    val gap = symSize * 0.50f
+                    listOf(sy - gap, sy + gap).forEach { by ->
+                        PixelVfxRasterizer.line(buffer, sx - w, by - barH, sx + w, by - barH, yellow)
+                        PixelVfxRasterizer.line(buffer, sx - w, by + barH, sx + w, by + barH, yellow)
+                        PixelVfxRasterizer.line(buffer, sx - w, by - barH, sx - w, by + barH, yellow)
+                        PixelVfxRasterizer.line(buffer, sx + w, by - barH, sx + w, by + barH, yellow)
+                    }
+                }
+                2 -> {
+                    // 3. Blue hollow triangle
+                    val topX = sx
+                    val topY = sy - symSize
+                    val blX = sx - symSize * 1.05f
+                    val blY = sy + symSize * 0.85f
+                    val brX = sx + symSize * 1.05f
+                    val brY = sy + symSize * 0.85f
+                    PixelVfxRasterizer.line(buffer, topX, topY, brX, brY, blue)
+                    PixelVfxRasterizer.line(buffer, brX, brY, blX, blY, blue)
+                    PixelVfxRasterizer.line(buffer, blX, blY, topX, topY, blue)
+                }
+                3 -> {
+                    // 4. Green hollow horizontal rectangle
+                    val hw = symSize * 1.1f
+                    val hh = symSize * 0.72f
+                    PixelVfxRasterizer.line(buffer, sx - hw, sy - hh, sx + hw, sy - hh, green)
+                    PixelVfxRasterizer.line(buffer, sx + hw, sy - hh, sx + hw, sy + hh, green)
+                    PixelVfxRasterizer.line(buffer, sx + hw, sy + hh, sx - hw, sy + hh, green)
+                    PixelVfxRasterizer.line(buffer, sx - hw, sy + hh, sx - hw, sy - hh, green)
+                }
+                4 -> {
+                    // 5. Red hollow five-point star
+                    val pts = Array(10) { p ->
+                        val r = if (p % 2 == 0) symSize * 1.15f else symSize * 0.48f
+                        val a = (-90.0 + p * 36.0) * PI / 180.0
+                        Offset(sx + (cos(a) * r).toFloat(), sy + (sin(a) * r).toFloat())
+                    }
+                    for (p in 0 until 10) {
+                        val a = pts[p]
+                        val b = pts[(p + 1) % 10]
+                        PixelVfxRasterizer.line(buffer, a.x, a.y, b.x, b.y, red)
+                    }
+                }
+                else -> {
+                    // 6. Gold hollow Zeo 王 ("King") symbol outline
+                    val w = symSize * 0.95f
+                    val h = symSize * 0.95f
+                    PixelVfxRasterizer.line(buffer, sx - w, sy - h, sx + w, sy - h, gold)
+                    PixelVfxRasterizer.line(buffer, sx - w * 0.75f, sy, sx + w * 0.75f, sy, gold)
+                    PixelVfxRasterizer.line(buffer, sx - w, sy + h, sx + w, sy + h, gold)
+                    PixelVfxRasterizer.line(buffer, sx, sy - h, sx, sy + h, gold)
+                }
             }
         }
     }

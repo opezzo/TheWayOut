@@ -205,12 +205,136 @@ enum class GridDirection(val dx: Int, val dy: Int, val label: String) {
 }
 
 data class GridCoordinate(
-    val col: Int, // 0 = A, 1 = B, 2 = C, 3 = D, etc.
+    val col: Int, // 0 = A, 1 = B, ..., 25 = Z, 26 = AA, etc. (expandable with no hard maximum)
     val row: Int, // 0 = 1, 1 = 2, 2 = 3, etc.
 ) {
-    val id: String get() = "${('A'.code + col).toChar()}${row + 1}"
+    val id: String get() = "${columnLabel(col)}${row + 1}"
 
     override fun toString(): String = id
+
+    companion object {
+        const val DEFAULT_PLANNING_GRID_SIZE: Int = 20
+
+        /**
+         * Encodes any non-negative column index into base-26 spreadsheet labels (A..Z, AA..AZ, BA..),
+         * supporting expandable dungeon grids well beyond the 20x20 planning baseline.
+         */
+        fun columnLabel(col: Int): String {
+            if (col < 0) return "A"
+            val sb = StringBuilder()
+            var n = col
+            while (true) {
+                val rem = n % 26
+                sb.append(('A'.code + rem).toChar())
+                n = (n / 26) - 1
+                if (n < 0) break
+            }
+            return sb.reverse().toString()
+        }
+
+        fun fromId(coordId: String): GridCoordinate? {
+            val trimmed = coordId.trim().uppercase()
+            if (trimmed.length < 2) return null
+            val firstDigit = trimmed.indexOfFirst { it.isDigit() }
+            if (firstDigit <= 0) return null
+            val letters = trimmed.substring(0, firstDigit)
+            val rowNum = trimmed.substring(firstDigit).toIntOrNull() ?: return null
+            if (rowNum <= 0 || letters.any { it !in 'A'..'Z' }) return null
+            var col = 0
+            letters.forEach { ch ->
+                col = col * 26 + (ch - 'A' + 1)
+            }
+            return GridCoordinate(col = col - 1, row = rowNum - 1)
+        }
+    }
+}
+
+enum class CheckpointRouteType(val label: String) {
+    MAIN_ROUTE("Main Route"),
+    OPTIONAL_BRANCH("Optional Branch"),
+    SECRET_ROUTE("Secret Route"),
+}
+
+enum class CheckpointVisualStyle(val label: String) {
+    LUNAR_BEACON_PYLON("Lunar Beacon Pylon"),
+    SMELTING_FORGE_RELAY("Smelting Forge Relay"),
+    CRATER_PERIMETER_BUNKER("Crater Perimeter Bunker"),
+    SLAG_VENT_ALCOVE("Slag Vent Alcove"),
+    ASSEMBLY_DYNAMO_NODE("Assembly Dynamo Node"),
+    CONVEYOR_CONTROL_HUB("Conveyor Control Hub"),
+    CONDUIT_SUB_STATION("Conduit Sub-Station"),
+    PROTOTYPE_DOCK_TERMINAL("Prototype Dock Terminal"),
+    COURTYARD_PRISM_SPIRE("Courtyard Prism Spire"),
+    ARTILLERY_MUNITIONS_BAY("Artillery Munitions Bay"),
+    ORBITAL_RADAR_BEACON("Orbital Radar Beacon"),
+    GLADIATOR_PORTCULLIS_BRAZIER("Gladiator Brazier Gate"),
+    COLOSSEUM_CAPACITOR_RING("Colosseum Capacitor Ring"),
+    SUB_ARENA_MAINTENANCE_POD("Sub-Arena Maintenance Pod"),
+    GILDED_COG_OBELISK("Gilded Cog Obelisk"),
+    SPIRE_TELEMETRY_DOME("Spire Telemetry Dome"),
+    SPIRE_OBSERVATORY_POD("Spire Observatory Pod"),
+    SUBSPACE_RELAY_SHRINE("Subspace Relay Shrine"),
+    IMPERIAL_PROMENADE_SIGIL("Imperial Promenade Sigil"),
+    DAMOCLES_THRONE_SANCTUARY("Damocles Sanctuary"),
+    SUPER_ZEO_HARMONIC_ALTAR("Super Zeo Harmonic Altar"),
+}
+
+data class DungeonCheckpointDef(
+    val id: String,
+    val visualId: String,
+    val title: String,
+    val routeType: CheckpointRouteType,
+    val visualStyle: CheckpointVisualStyle,
+    val visualMotif: String,
+    val accentColorHex: Long,
+    val emblemGlyph: String,
+)
+
+enum class CrossFloorConnectionKind(val label: String) {
+    SECTOR_LIFT("Sector Transit Lift"),
+    HIDDEN_SERVICE_SHAFT("Hidden Service Shaft"),
+    PRESSURIZED_CHUTE("Pressurized Maintenance Chute"),
+    IMPERIAL_TELELIFT("Imperial Spire Tele-Lift"),
+}
+
+data class CrossFloorConnectionDef(
+    val id: String,
+    val targetFloorIndex: Int,
+    val targetCoordId: String,
+    val label: String,
+    val kind: CrossFloorConnectionKind,
+    val isConcealed: Boolean = false,
+    val requiresFloorBossCleared: Boolean = false,
+    val requiredKeyItemId: String? = null,
+    val discoveryHint: String = "",
+)
+
+enum class DungeonRoomStateChangeKind(val keyPrefix: String, val label: String) {
+    MECHANISM_ACTIVATED("mech:", "Activated Mechanism"),
+    MACHINERY_DESTROYED("destroyed:", "Destroyed Machinery"),
+    MACHINERY_REPAIRED("repaired:", "Repaired Machinery"),
+    DOOR_OPENED("door_open:", "Opened Door / Passage"),
+    ENVIRONMENTAL_CHANGE("env_change:", "Environmental Change"),
+}
+
+enum class CheckpointRecoveryPhase {
+    IDLE,
+    IN_PROGRESS,
+    COMPLETED,
+    CANCELLED,
+}
+
+data class CheckpointRecoverySession(
+    val roomId: String? = null,
+    val phase: CheckpointRecoveryPhase = CheckpointRecoveryPhase.IDLE,
+    val remainingSeconds: Int = CHECKPOINT_RECOVERY_DURATION_SECONDS,
+    val totalSeconds: Int = CHECKPOINT_RECOVERY_DURATION_SECONDS,
+) {
+    companion object {
+        const val CHECKPOINT_RECOVERY_DURATION_SECONDS: Int = 30
+        const val LIVING_RANGER_HEAL_PCT: Float = 0.25f
+        const val DEFEATED_RANGER_REVIVE_PCT: Float = 0.50f
+    }
 }
 
 data class GridLockRequirement(
@@ -314,11 +438,31 @@ data class GridRoomDef(
     val backdropTintHex: Long = 0x00000000L,
     val environmentTag: String = "Machine Moon Base Interior",
     val isCheckpoint: Boolean = false,
+    val checkpointDef: DungeonCheckpointDef? = null,
+    val crossFloorConnections: List<CrossFloorConnectionDef> = emptyList(),
+    val exclusiveRoomType: String? = null,
+    val isOptionalBranch: Boolean = false,
+    val isMiniBossRoom: Boolean = false,
+    val isAmbientConnectiveRoom: Boolean = false,
+    val environmentalLandmarks: List<String> = emptyList(),
     val environmentalObjects: List<DungeonRoomEnvObjectDef> = emptyList(),
     val bossTriggerCondition: DungeonBossTriggerDef? = null,
     val requiredMechanicTags: List<String> = emptyList(),
 ) {
     val coordLabel: String get() = coordinate.id
+
+    val hasCheckpoint: Boolean get() = isCheckpoint || checkpointDef != null
+
+    val isBossRoom: Boolean
+        get() = bossDef != null ||
+            category == GridRoomCategory.MINOR_BOSS ||
+            category == GridRoomCategory.MAJOR_BOSS ||
+            category == GridRoomCategory.FINAL_BOSS
+
+    val isOrdinaryCombatRoom: Boolean
+        get() = (category == GridRoomCategory.STANDARD_COMBAT || category == GridRoomCategory.ELITE_COMBAT) &&
+            !isBossRoom &&
+            mission != null
 }
 
 enum class DungeonMapShape(val label: String) {
@@ -335,20 +479,40 @@ data class GridFloorDef(
     val name: String,
     val sectorName: String,
     val loreSummary: String,
-    val gridWidth: Int,
-    val gridHeight: Int,
+    val gridWidth: Int = GridCoordinate.DEFAULT_PLANNING_GRID_SIZE,
+    val gridHeight: Int = GridCoordinate.DEFAULT_PLANNING_GRID_SIZE,
     val rooms: Map<String, GridRoomDef>, // Keyed by coordinate ID e.g. "A1"
     val entryCoordId: String,
     val exitCoordId: String,
     val primaryBossDef: GridDungeonBossDef? = null,
     val mapShape: DungeonMapShape = DungeonMapShape.RECTANGULAR,
+    val departmentIdentity: String = "",
+    val exclusiveRoomTypes: List<String> = emptyList(),
 ) {
+    val effectiveGridWidth: Int
+        get() = maxOf(gridWidth, (rooms.values.maxOfOrNull { it.coordinate.col + 1 } ?: 1))
+
+    val effectiveGridHeight: Int
+        get() = maxOf(gridHeight, (rooms.values.maxOfOrNull { it.coordinate.row + 1 } ?: 1))
+
     fun roomAt(coordId: String): GridRoomDef? = rooms[coordId]
 
     fun roomAt(col: Int, row: Int): GridRoomDef? {
         val coord = GridCoordinate(col, row)
         return rooms[coord.id]
     }
+
+    fun checkpointRooms(): List<GridRoomDef> = rooms.values.filter { it.hasCheckpoint }
+
+    fun optionalBranchRooms(): List<GridRoomDef> = rooms.values.filter { it.isOptionalBranch }
+
+    fun crossFloorLinks(): List<Pair<GridRoomDef, CrossFloorConnectionDef>> =
+        rooms.values.flatMap { room -> room.crossFloorConnections.map { link -> room to link } }
+
+    fun layoutFingerprint(): String =
+        rooms.values
+            .sortedWith(compareBy({ it.coordinate.row }, { it.coordinate.col }))
+            .joinToString("|") { "${it.coordLabel}:${it.connections.sortedBy { d -> d.name }.joinToString(",") { d -> d.name.first().toString() }}" }
 }
 
 // ============================================================================================

@@ -1918,6 +1918,8 @@ object HdPixelVfxCanvasRenderer {
                             isBackgroundPass = true,
                             totalDuration = inst.durationMs / 1000f,
                             motifStyle = resolvedIdentity.motifStyle,
+                            enemyCodexKey = inst.identity.enemyCodexKey,
+                            abilityName = inst.identity.abilityName,
                         )
                     }
                     VfxRenderPattern.GROUND_DUST_SLAM -> {
@@ -2895,6 +2897,8 @@ object HdPixelVfxCanvasRenderer {
                             scale = scale,
                             totalDuration = inst.durationMs / 1000f,
                             motifStyle = identity.motifStyle,
+                            enemyCodexKey = inst.identity.enemyCodexKey,
+                            abilityName = inst.identity.abilityName,
                         )
                     }
                     VfxRenderPattern.BOSS_PHASE_AURA -> {
@@ -2922,6 +2926,8 @@ object HdPixelVfxCanvasRenderer {
                                 isBackgroundPass = false,
                                 totalDuration = inst.durationMs / 1000f,
                                 motifStyle = identity.motifStyle,
+                                enemyCodexKey = inst.identity.enemyCodexKey,
+                                abilityName = inst.identity.abilityName,
                             )
                         }
                     }

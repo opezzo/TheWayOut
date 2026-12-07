@@ -443,7 +443,7 @@ object StoryDifficultyEngine {
             StoryDifficulty.EXPERT -> 1
             StoryDifficulty.NIGHTMARE -> 1
         }
-        val passXp = (baseMission.rewardPassXp * (1f + (m - 1f) * 0.65f)).roundToInt()
+        val passXp = (baseMission.rewardPassXp * (1f + (m - 1f) * 0.35f)).roundToInt()
         val alloys = (baseMission.rewardAlloys * m).roundToInt().coerceAtLeast(baseMission.rewardAlloys)
         val cores = (baseMission.rewardCores * m).roundToInt().coerceAtLeast(baseMission.rewardCores)
         val shards = baseMission.rewardShardAmount + when (difficulty) {

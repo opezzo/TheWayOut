@@ -89,6 +89,17 @@ enum class BattleTowerId(
         difficultyLabel = "OVERDRIVE",
         accentColor = Color(0xFF2563EB),
         featuredRangerId = "overdrive_blue",
+    ),
+    ASTRO_SPACE_SPIRE(
+        key = "astro_space_spire",
+        title = "Tower 8: Astro Starlight Spire",
+        subtitle = "100 Floors • Checkpoints Every 10 Floors • In Space Yellow (Rank 150) & In Space Pink (Rank 200)",
+        maxFloor = 100,
+        checkpointInterval = 10,
+        difficultyLabel = "ASTRO",
+        accentColor = Color(0xFFF472B6),
+        featuredRangerId = "in_space_pink",
+        requiredCompletedActId = EarthPrimeCampaignCatalog.ACT_3_ID,
     );
 
     companion object {
@@ -286,6 +297,8 @@ object BattleTowerCatalog {
         "${BattleTowerId.AQUITAR_BLACK_ABYSS.key}_highest" to "0",
         "${BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE.key}_current" to "1",
         "${BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE.key}_highest" to "0",
+        "${BattleTowerId.ASTRO_SPACE_SPIRE.key}_current" to "1",
+        "${BattleTowerId.ASTRO_SPACE_SPIRE.key}_highest" to "0",
     )
 
     val milestones: List<TowerMilestoneDef> = listOf(
@@ -429,6 +442,49 @@ object BattleTowerCatalog {
             shardAmount = 50,
             morphinCrystals = 210,
         ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.ASTRO_SPACE_SPIRE,
+            floor = 25,
+            milestoneKey = "tower_astro_space_f25",
+            title = "Astro Spire Floor 25: Starlight Slinger Vanguard",
+            rewardLabel = "30 In Space Yellow Ranger Shards + 2,500 Coins + 6 X-A Alloys",
+            shardRangerId = "in_space_yellow",
+            shardAmount = 30,
+            coins = 2500,
+            xazordAlloys = 6,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.ASTRO_SPACE_SPIRE,
+            floor = 50,
+            milestoneKey = "tower_astro_space_f50",
+            title = "Astro Spire Floor 50: Satellite Stunner & Starlight Forge",
+            rewardLabel = "50 Large Solar Crystals + 3,800 Coins + 8 X-A Alloys",
+            gemColor = GemColor.YELLOW,
+            gemTier = GemTier.LARGE,
+            gemAmount = 50,
+            coins = 3800,
+            xazordAlloys = 8,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.ASTRO_SPACE_SPIRE,
+            floor = 75,
+            milestoneKey = "tower_astro_space_f75",
+            title = "Astro Spire Floor 75: Ashley Starlight Reserve",
+            rewardLabel = "50 In Space Yellow Ranger Shards + 180 Morphin Crystals",
+            shardRangerId = "in_space_yellow",
+            shardAmount = 50,
+            morphinCrystals = 180,
+        ),
+        TowerMilestoneDef(
+            towerId = BattleTowerId.ASTRO_SPACE_SPIRE,
+            floor = 100,
+            milestoneKey = "tower_astro_space_f100",
+            title = "Astro Spire Floor 100: Cassie Cosmic Constellation Ascension",
+            rewardLabel = "50 In Space Pink Ranger Shards + 240 Morphin Crystals",
+            shardRangerId = "in_space_pink",
+            shardAmount = 50,
+            morphinCrystals = 240,
+        ),
     )
 
     fun milestoneFor(towerId: BattleTowerId, floor: Int): TowerMilestoneDef? =
@@ -458,6 +514,7 @@ object BattleTowerCatalog {
             BattleTowerId.AQUITAR_RED_SPIRE -> 1.18f + clampedFloor * 0.026f
             BattleTowerId.AQUITAR_BLACK_ABYSS -> 1.20f + clampedFloor * 0.027f
             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> 1.21f + clampedFloor * 0.027f
+            BattleTowerId.ASTRO_SPACE_SPIRE -> 1.28f + clampedFloor * 0.029f
         }
 
         val isFinalBossFloor = clampedFloor == towerId.maxFloor
@@ -508,6 +565,7 @@ object BattleTowerCatalog {
                     BattleTowerId.AQUITAR_RED_SPIRE -> "aquitar_red_"
                     BattleTowerId.AQUITAR_BLACK_ABYSS -> "aquitar_black_"
                     BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "overdrive_"
+                    BattleTowerId.ASTRO_SPACE_SPIRE -> "astro_space_"
                 }
                 val leadName = when {
                     isFinalBossFloor && towerId == BattleTowerId.STANDARD -> "Dai Shi Phantom General"
@@ -516,12 +574,14 @@ object BattleTowerCatalog {
                     isFinalBossFloor && towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Emperor Hydro-Hog Prime"
                     isFinalBossFloor && towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Master Vile Abyssal Overlord"
                     isFinalBossFloor && towerId == BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "Moltor & Flurious Dual Overlords"
+                    isFinalBossFloor && towerId == BattleTowerId.ASTRO_SPACE_SPIRE -> "Astronema & Ecliptor Starlight Apex"
                     isMiniBoss && towerId == BattleTowerId.STANDARD -> "Camille Warden"
                     isMiniBoss && towerId == BattleTowerId.ADVANCED -> "General Klank Mk-X"
                     isMiniBoss && towerId == BattleTowerId.GALAXY_STRATOFORCE -> "Villamax Vanguard"
                     isMiniBoss && towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Professor Longnose Warden"
                     isMiniBoss && towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Slotsky Trench Commander"
                     isMiniBoss && towerId == BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "Kamdor Shadow Master"
+                    isMiniBoss && towerId == BattleTowerId.ASTRO_SPACE_SPIRE -> "Darkonda Dread Commander"
                     isMiniBoss -> "Rito Revolto Commander"
                     towerId == BattleTowerId.STANDARD -> "Rinshi Sentinel"
                     towerId == BattleTowerId.ADVANCED -> "Cog Enforcer"
@@ -529,6 +589,7 @@ object BattleTowerCatalog {
                     towerId == BattleTowerId.AQUITAR_RED_SPIRE -> "Barbaric Simon Raider"
                     towerId == BattleTowerId.AQUITAR_BLACK_ABYSS -> "Bratboy Trench Vanguard"
                     towerId == BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> "Lava Lizard Sentinel"
+                    towerId == BattleTowerId.ASTRO_SPACE_SPIRE -> "Quantron Orbital Raider"
                     else -> "Z-Putty Vanguard"
                 }
                 val unitCount = when {
@@ -578,6 +639,7 @@ object BattleTowerCatalog {
             BattleTowerId.AQUITAR_RED_SPIRE -> 660f
             BattleTowerId.AQUITAR_BLACK_ABYSS -> 670f
             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> 675f
+            BattleTowerId.ASTRO_SPACE_SPIRE -> 710f
         }
         val recLevel = when (towerId) {
             BattleTowerId.STANDARD -> (6 + clampedFloor * 0.45f).roundToInt()
@@ -587,6 +649,7 @@ object BattleTowerCatalog {
             BattleTowerId.AQUITAR_RED_SPIRE -> (20 + clampedFloor * 0.62f).roundToInt()
             BattleTowerId.AQUITAR_BLACK_ABYSS -> (20 + clampedFloor * 0.62f).roundToInt()
             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> (20 + clampedFloor * 0.63f).roundToInt()
+            BattleTowerId.ASTRO_SPACE_SPIRE -> (24 + clampedFloor * 0.68f).roundToInt()
         }.coerceIn(1, 100)
 
         return MissionDef(
@@ -649,7 +712,7 @@ object BattleTowerCatalog {
         val isBossFloor = clamped % 10 == 0 || clamped == towerId.maxFloor
 
         val baseCoins = ((140 + clamped * 16) * (if (towerId == BattleTowerId.EXPERT_LORD_ZEDD) 1.55f else 1.0f) * modMult).roundToInt()
-        val basePassXp = (45 + clamped / 2 + if (isBossFloor) 35 else 0)
+        val basePassXp = (20 + clamped / 4 + if (isBossFloor) 16 else 0)
         val baseCores = if (isBossFloor) 3 else if (clamped % 5 == 0) 2 else 1
 
         var coins = baseCoins
@@ -666,6 +729,11 @@ object BattleTowerCatalog {
             BattleTowerId.AQUITAR_RED_SPIRE -> if (clamped % 5 == 0) GemColor.RED else null
             BattleTowerId.AQUITAR_BLACK_ABYSS -> if (clamped % 5 == 0) GemColor.BLACK else null
             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> if (clamped % 5 == 0) GemColor.BLUE else null
+            BattleTowerId.ASTRO_SPACE_SPIRE -> when {
+                clamped % 10 == 0 -> GemColor.RED
+                clamped % 5 == 0 -> GemColor.YELLOW
+                else -> null
+            }
         }
         var gemTier: GemTier? = when (towerId) {
             BattleTowerId.STANDARD -> if (clamped >= 60) GemTier.MEDIUM else GemTier.SMALL
@@ -679,6 +747,7 @@ object BattleTowerCatalog {
             BattleTowerId.AQUITAR_RED_SPIRE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
             BattleTowerId.AQUITAR_BLACK_ABYSS -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
             BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
+            BattleTowerId.ASTRO_SPACE_SPIRE -> if (clamped >= 50) GemTier.LARGE else GemTier.MEDIUM
         }
         var gemAmount = when (towerId) {
             BattleTowerId.EXPERT_LORD_ZEDD -> if (clamped == 50) 4 else 2
@@ -766,6 +835,7 @@ object BattleTowerCatalog {
         val aqRed = snapshotFor(profile, BattleTowerId.AQUITAR_RED_SPIRE)
         val aqBlk = snapshotFor(profile, BattleTowerId.AQUITAR_BLACK_ABYSS)
         val overdrive = snapshotFor(profile, BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE)
+        val astro = snapshotFor(profile, BattleTowerId.ASTRO_SPACE_SPIRE)
         return std.highestFloor * 100L +
             adv.highestFloor * 140L +
             exp.highestFloor * 260L +
@@ -773,7 +843,8 @@ object BattleTowerCatalog {
             aqRed.highestFloor * 150L +
             aqBlk.highestFloor * 150L +
             overdrive.highestFloor * 160L +
-            (std.clearCount + adv.clearCount + gal.clearCount + aqRed.clearCount + aqBlk.clearCount + overdrive.clearCount) * 600L +
+            astro.highestFloor * 170L +
+            (std.clearCount + adv.clearCount + gal.clearCount + aqRed.clearCount + aqBlk.clearCount + overdrive.clearCount + astro.clearCount) * 600L +
             exp.clearCount * 1500L +
             (profile.combatStats["tower_hidden_zord_clears"] ?: 0L) * 2000L
     }

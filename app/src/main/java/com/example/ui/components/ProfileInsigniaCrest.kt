@@ -535,5 +535,47 @@ private fun DrawScope.drawInsigniaEmblem(
                 cap = StrokeCap.Round,
             )
         }
+
+        InsigniaEmblemStyle.ZEO_CRYSTAL_MEDALLION -> {
+            // Circular gold medallion disc with diagonal X-ribs, central ring + 5-point star,
+            // top inverted triangle, right square, bottom double horizontal bars, left oval.
+            drawCircle(color = primary.copy(alpha = 0.28f), radius = r * 0.96f, center = Offset(cx, cy))
+            drawCircle(color = primary, radius = r * 0.96f, center = Offset(cx, cy), style = Stroke(width = (r * 0.12f).coerceAtLeast(1.8f)))
+            val diag = r * 0.68f
+            val innerR = r * 0.42f
+            drawLine(color = primary, start = Offset(cx - diag, cy - diag), end = Offset(cx - innerR * 0.7f, cy - innerR * 0.7f), strokeWidth = (r * 0.10f).coerceAtLeast(1.4f))
+            drawLine(color = primary, start = Offset(cx + diag, cy - diag), end = Offset(cx + innerR * 0.7f, cy - innerR * 0.7f), strokeWidth = (r * 0.10f).coerceAtLeast(1.4f))
+            drawLine(color = primary, start = Offset(cx - diag, cy + diag), end = Offset(cx - innerR * 0.7f, cy + innerR * 0.7f), strokeWidth = (r * 0.10f).coerceAtLeast(1.4f))
+            drawLine(color = primary, start = Offset(cx + diag, cy + diag), end = Offset(cx + innerR * 0.7f, cy + innerR * 0.7f), strokeWidth = (r * 0.10f).coerceAtLeast(1.4f))
+            drawCircle(color = ObsidianVoid.copy(alpha = 0.65f), radius = innerR, center = Offset(cx, cy))
+            drawCircle(color = primary, radius = innerR, center = Offset(cx, cy), style = Stroke(width = (r * 0.09f).coerceAtLeast(1.3f)))
+            // Central 5-point star
+            val star = Path().apply {
+                for (i in 0 until 10) {
+                    val rad = if (i % 2 == 0) innerR * 0.76f else innerR * 0.34f
+                    val ang = (-90.0 + i * 36.0) * PI / 180.0
+                    val sx = cx + (rad * cos(ang)).toFloat()
+                    val sy = cy + (rad * sin(ang)).toFloat()
+                    if (i == 0) moveTo(sx, sy) else lineTo(sx, sy)
+                }
+                close()
+            }
+            drawPath(star, color = accent)
+            // Top inverted triangle
+            val tri = Path().apply {
+                moveTo(cx - r * 0.18f, cy - r * 0.78f)
+                lineTo(cx + r * 0.18f, cy - r * 0.78f)
+                lineTo(cx, cy - r * 0.50f)
+                close()
+            }
+            drawPath(tri, color = accent, style = Stroke(width = 1.3f))
+            // Right square
+            drawRect(color = accent, topLeft = Offset(cx + r * 0.52f, cy - r * 0.15f), size = Size(r * 0.28f, r * 0.28f), style = Stroke(width = 1.3f))
+            // Bottom stacked double horizontal bars (=)
+            drawRoundRect(color = accent, topLeft = Offset(cx - r * 0.18f, cy + r * 0.54f), size = Size(r * 0.36f, r * 0.09f), cornerRadius = CornerRadius(2f, 2f))
+            drawRoundRect(color = accent, topLeft = Offset(cx - r * 0.18f, cy + r * 0.68f), size = Size(r * 0.36f, r * 0.09f), cornerRadius = CornerRadius(2f, 2f))
+            // Left oval/circle
+            drawCircle(color = accent, radius = r * 0.15f, center = Offset(cx - r * 0.66f, cy), style = Stroke(width = 1.3f))
+        }
     }
 }

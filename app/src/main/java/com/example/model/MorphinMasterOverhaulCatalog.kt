@@ -166,13 +166,14 @@ object MorphinMasterOverhaulCatalog {
         )
 
         return seeds.map { seed ->
+            val balancedXp = (((seed.xp * 55L) / 100L) / 10L) * 10L
             MasterChallengeDef(
                 id = "${prefix}_${seed.key}",
                 masterId = master,
                 title = seed.title,
                 description = seed.descriptionTemplate.format(seed.target),
                 targetCount = seed.target,
-                xpAward = seed.xp,
+                xpAward = balancedXp.coerceAtLeast(100L),
                 theme = seed.theme,
                 cadence = MasterChallengeCadence.PERMANENT,
                 rewardCoins = seed.coins,

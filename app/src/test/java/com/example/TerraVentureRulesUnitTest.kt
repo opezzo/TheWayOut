@@ -139,7 +139,7 @@ class TerraVentureRulesUnitTest {
             assertEquals("Expected 2 daily challenges for ${master.id}", 2, dailyChallenges.size)
             assertEquals("Expected 2 weekly challenges for ${master.id}", 2, weeklyChallenges.size)
             assertEquals("Expected 50 permanent challenges for ${master.id}", 50, permanentChallenges.size)
-            assertTrue("Permanent challenges for ${master.id} must provide substantial long-term XP", permanentChallenges.sumOf { it.xpAward } >= 100_000L)
+            assertTrue("Permanent challenges for ${master.id} must provide substantial long-term XP", permanentChallenges.sumOf { it.xpAward } >= 50_000L)
 
             val branches = TerraVentureCatalog.focusBranches[master].orEmpty()
             assertEquals(3, branches.size)
@@ -234,7 +234,7 @@ class TerraVentureRulesUnitTest {
         )
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
         assertEquals(1L, profile.masterLevels[MasterId.MASTER_KAKU.id])
-        assertEquals(175L, profile.masterXp[MasterId.MASTER_KAKU.id])
+        assertEquals(80L, profile.masterXp[MasterId.MASTER_KAKU.id])
 
         // Incomplete permanent & daily challenges MUST be rejected until legitimately satisfied
         val kakuPermanentChallenges = TerraVentureCatalog.permanentChallengesFor(MasterId.MASTER_KAKU)
@@ -315,7 +315,7 @@ class TerraVentureRulesUnitTest {
         }
         val levelAfterChallenges = profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L
         val xpAfterChallenges = profile.masterXp[MasterId.MASTER_KAKU.id] ?: 0L
-        assertTrue("50 permanent challenges should advance past Lv.60 (actual=$levelAfterChallenges)", levelAfterChallenges >= 60L)
+        assertTrue("50 permanent challenges should advance deliberately past Lv.35 (actual=$levelAfterChallenges)", levelAfterChallenges >= 35L)
 
         assertTrue(repo.completeMasterChallenge(profile, MasterId.MASTER_KAKU.id, kakuPermanentChallenges.first().id).isFailure)
         profile = repo.observeProfile(com.example.data.OfflineGameRepository.OFFLINE_USER_ID).first()!!
@@ -330,7 +330,7 @@ class TerraVentureRulesUnitTest {
 
         // Push up to Lv.100 via Tower Expert clears
         var idx = 0
-        while ((profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L) < 100L && idx < 450) {
+        while ((profile.masterLevels[MasterId.MASTER_KAKU.id] ?: 1L) < 100L && idx < 1400) {
             assertTrue(
                 repo.recordBattleTowerOutcome(
                     profile = profile,

@@ -118,6 +118,14 @@ data class DungeonBattleEnvObject(
     val cooldownTurns: Int = 0,
     val intentSummary: String = "",
     val targetAllyId: String? = null,
+    // === Machine Moon Base Prompt 3 Turret & Security Lifecycle Fields ===
+    val turretState: TurretLifecycleState = TurretLifecycleState.IDLE,
+    val chargeProgress: Int = 0,
+    val chargeRequiredTurns: Int = 2,
+    val barrelAimAngleDeg: Float = 155f,
+    val linkedFacilitySystemId: String? = null,
+    val isRepairableByTechnician: Boolean = false,
+    val isPermanentlyDestroyed: Boolean = false,
 ) {
     val isDestroyed: Boolean get() = hp <= 0
     val isActiveHazard: Boolean get() = !isDestroyed && !isDisabled && cooldownTurns <= 0
@@ -127,6 +135,7 @@ data class DungeonBattleEnvObject(
             else -> !isDestroyed && !isDisabled
         }
     val hpFraction: Float get() = if (maxHp <= 0) 0f else (hp.toFloat() / maxHp.toFloat()).coerceIn(0f, 1f)
+    val chargeFraction: Float get() = if (chargeRequiredTurns <= 0) 0f else (chargeProgress.toFloat() / chargeRequiredTurns.toFloat()).coerceIn(0f, 1f)
 }
 
 data class ActiveStatus(
@@ -244,6 +253,9 @@ data class CombatUnit(
     val markedByEnemyId: String? = null,
     val overclockPlatingTurns: Int = 0,
     val enemyAnimCue: EnemyAnimStateCue = EnemyAnimStateCue.ALERT_READY,
+    // === Machine Moon Base Prompt 3 Specialist Cog Role & Universal Boss Invulnerability ===
+    val cogRole: CogSpecialistRole = CogSpecialistRole.BASIC,
+    val isBossInvulnerable: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
     val isExposed: Boolean get() = exposedTurnsRemaining > 0
@@ -435,6 +447,9 @@ data class BattleResultSummary(
     val endlessWavesCleared: Int = 0,
     val endlessPerksChosen: List<String> = emptyList(),
     val earnedMachineMoonBaseTriumphIds: List<String> = emptyList(),
+    val postBattleRangerHp: Map<String, Int> = emptyMap(),
+    val postBattleRangerMaxHp: Map<String, Int> = emptyMap(),
+    val weeklySecurityPersistKeys: Set<String> = emptySet(),
 )
 
 data class ProtectedAllyUnit(
@@ -531,6 +546,7 @@ data class BattleState(
     // === Grid Dungeon Extended Battlefield State ===
     @param:DrawableRes val customBackdropResId: Int? = null,
     val customBackdropTintHex: Long = 0L,
+    val environmentCue: String? = null,
     val dungeonEnvObjects: List<DungeonBattleEnvObject> = emptyList(),
     val selectedEnvObjectId: String? = null,
     val dungeonFloorNumber: Int = 0,
@@ -561,6 +577,17 @@ data class BattleState(
     val blackTigerTransformActive: Boolean = false,
     val combatSpeedMultiplier: Int = 1,
     val livingEnvState: com.example.combat.battlefield.living.LivingEnvironmentRuntimeState? = null,
+    // === Machine Moon Base Prompt 3 Enemies, Security, Hazards, Boss Damage-Phase & Anim Hooks ===
+    val machineBossState: MachineBossCombatState? = null,
+    val reinforcementState: EncounterReinforcementState = EncounterReinforcementState(),
+    val roomCombatHazard: RoomCombatHazardState? = null,
+    val commanderDirectiveTargetAllyId: String? = null,
+    val rangerThreatScores: Map<String, Int> = emptyMap(),
+    val prompt3AnimEvents: List<Prompt3AnimEventRecord> = emptyList(),
+    val weeklySecurityPersistKeys: Set<String> = emptySet(),
+    // === Machine Moon Base Prompt 4 Presentation Flags (Read-Only Room Lighting) ===
+    val isPedestalActivatedRoom: Boolean = false,
+    val isZeoCrystalSanctumRoom: Boolean = false,
 ) {
     val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
     val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive

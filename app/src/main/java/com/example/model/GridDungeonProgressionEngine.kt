@@ -20,6 +20,8 @@ object GridDungeonProgressionEngine {
         "M6_D2",
         "M6_E2",
         "M6_D3",
+        "M6_F1",
+        "M6_F2",
     )
 
     const val FLOOR_5_STRICT_PUZZLE_ROOM_ID = "M5_C2"
@@ -93,6 +95,13 @@ object GridDungeonProgressionEngine {
         val eliteCombatRooms: Int,
         val isIntegrityValid: Boolean,
         val issues: List<String>,
+        val emptyTreasureRooms: Int = 0,
+        val checkpointCount: Int = 0,
+        val uniqueCheckpointVisualIds: Int = 0,
+        val crossFloorConnectionCount: Int = 0,
+        val distinctFloorLayoutCount: Int = 0,
+        val optionalBranchRoomCount: Int = 0,
+        val miniBossRoomCount: Int = 0,
     )
 
     fun auditMachineMoonBaseCatalog(): CatalogAuditReport {
@@ -105,11 +114,15 @@ object GridDungeonProgressionEngine {
         if (floors.size != 6) {
             issues += "Expected 6 floors, found ${floors.size}"
         }
-        if (allRooms.size != 74) {
-            issues += "Expected 74 total rooms, found ${allRooms.size}"
+        if (allRooms.size < 74) {
+            issues += "Expected at least 74 total rooms, found ${allRooms.size}"
         }
         if (uniqueIds.size != allRooms.size) {
             issues += "Duplicate room IDs found (${allRooms.size - uniqueIds.size} duplicate(s))"
+        }
+        val emptyTreasureRooms = allRooms.count { it.category == GridRoomCategory.TREASURE }
+        if (emptyTreasureRooms > 0) {
+            issues += "Found $emptyTreasureRooms empty chest-only TREASURE room(s); all empty chest-only rooms must be eliminated"
         }
         val bossRooms = allRooms.filter {
             it.category == GridRoomCategory.MINOR_BOSS ||
@@ -117,9 +130,35 @@ object GridDungeonProgressionEngine {
                 it.category == GridRoomCategory.FINAL_BOSS
         }
         if (bossRooms.size != 6) {
-            issues += "Expected 6 boss rooms, found ${bossRooms.size}"
+            issues += "Expected 6 main boss rooms, found ${bossRooms.size}"
         }
+
+        val allCheckpoints = allRooms.filter { it.hasCheckpoint }
+        val cpIds = allCheckpoints.mapNotNull { it.checkpointDef?.id }.toSet()
+        val cpVisualIds = allCheckpoints.mapNotNull { it.checkpointDef?.visualId }.toSet()
+        val cpVisualStyles = allCheckpoints.mapNotNull { it.checkpointDef?.visualStyle }.toSet()
+        if (allCheckpoints.any { it.checkpointDef == null }) {
+            issues += "One or more checkpoint rooms lack a unique DungeonCheckpointDef"
+        }
+        if (cpIds.size != allCheckpoints.size) {
+            issues += "Duplicate checkpoint IDs found"
+        }
+        if (cpVisualIds.size != allCheckpoints.size || cpVisualStyles.size != allCheckpoints.size) {
+            issues += "Duplicate checkpoint visual designs found (${allCheckpoints.size} checkpoints, ${cpVisualIds.size} unique visualIds)"
+        }
+
+        val layoutFingerprints = floors.map { it.layoutFingerprint() }.toSet()
+        if (layoutFingerprints.size != floors.size) {
+            issues += "Two or more floors share an identical room arrangement"
+        }
+
+        var crossFloorTotal = 0
         floors.forEach { floor ->
+            if (floor.gridWidth < GridCoordinate.DEFAULT_PLANNING_GRID_SIZE ||
+                floor.gridHeight < GridCoordinate.DEFAULT_PLANNING_GRID_SIZE
+            ) {
+                issues += "Floor ${floor.floorIndex} grid (${floor.gridWidth}x${floor.gridHeight}) below 20x20 planning baseline"
+            }
             if (floor.roomAt(floor.entryCoordId) == null) {
                 issues += "Floor ${floor.floorIndex} missing entryCoordId ${floor.entryCoordId}"
             }
@@ -132,10 +171,48 @@ object GridDungeonProgressionEngine {
             floor.rooms.values.forEach { room ->
                 room.connections.forEach { dir ->
                     val targetCoord = GridCoordinate(room.coordinate.col + dir.dx, room.coordinate.row + dir.dy)
-                    if (floor.roomAt(targetCoord.id) == null) {
+                    val neighbor = floor.roomAt(targetCoord.id)
+                    if (neighbor == null) {
                         issues += "Room ${room.id} has dangling connection $dir -> ${targetCoord.id}"
+                    } else if (dir.opposite !in neighbor.connections) {
+                        issues += "Room ${room.id} connection $dir -> ${neighbor.id} is not reciprocal"
                     }
                 }
+                room.crossFloorConnections.forEach { link ->
+                    crossFloorTotal++
+                    val targetFloor = floors.find { it.floorIndex == link.targetFloorIndex }
+                    if (targetFloor == null || targetFloor.roomAt(link.targetCoordId) == null) {
+                        issues += "Room ${room.id} has invalid cross-floor connection ${link.id} -> F${link.targetFloorIndex}:${link.targetCoordId}"
+                    }
+                }
+            }
+            // Verify optional branches never obstruct the main route from entry to boss/exit
+            val mainRouteReachable = mutableSetOf<String>()
+            val queue = ArrayDeque<String>()
+            floor.roomAt(floor.entryCoordId)?.let { entry ->
+                if (!entry.isOptionalBranch) {
+                    mainRouteReachable += entry.coordLabel
+                    queue += entry.coordLabel
+                }
+            }
+            while (queue.isNotEmpty()) {
+                val curCoord = queue.removeFirst()
+                val curRoom = floor.roomAt(curCoord) ?: continue
+                curRoom.connections.forEach { dir ->
+                    val nextCoord = GridCoordinate(curRoom.coordinate.col + dir.dx, curRoom.coordinate.row + dir.dy).id
+                    val nextRoom = floor.roomAt(nextCoord)
+                    if (nextRoom != null && !nextRoom.isOptionalBranch && nextCoord !in mainRouteReachable) {
+                        mainRouteReachable += nextCoord
+                        queue += nextCoord
+                    }
+                }
+            }
+            val bossCoord = floor.rooms.values.firstOrNull { it.bossDef != null }?.coordLabel
+            if (bossCoord != null && bossCoord !in mainRouteReachable) {
+                issues += "Floor ${floor.floorIndex} boss room [$bossCoord] is obstructed by an optional branch"
+            }
+            if (floor.exitCoordId !in mainRouteReachable) {
+                issues += "Floor ${floor.floorIndex} exit room [${floor.exitCoordId}] is obstructed by an optional branch"
             }
         }
 
@@ -151,6 +228,13 @@ object GridDungeonProgressionEngine {
             eliteCombatRooms = allRooms.count { it.category == GridRoomCategory.ELITE_COMBAT },
             isIntegrityValid = issues.isEmpty(),
             issues = issues,
+            emptyTreasureRooms = emptyTreasureRooms,
+            checkpointCount = allCheckpoints.size,
+            uniqueCheckpointVisualIds = cpVisualIds.size,
+            crossFloorConnectionCount = crossFloorTotal,
+            distinctFloorLayoutCount = layoutFingerprints.size,
+            optionalBranchRoomCount = allRooms.count { it.isOptionalBranch },
+            miniBossRoomCount = allRooms.count { it.isMiniBossRoom },
         )
     }
 
@@ -538,6 +622,7 @@ object GridDungeonProgressionEngine {
         }
         val updated = reset.copy(
             gridDungeonDiscoveredSecrets = (reset.gridDungeonDiscoveredSecrets + secretRoomId).distinct(),
+            gridDungeonJournalEntries = (reset.gridDungeonJournalEntries + "${GridDungeonFoundationEngine.JOURNAL_PREFIX_SECRET}$secretRoomId").distinct(),
         )
         val clue = GridSecretClueCatalog.clueForSecretRoom(secretRoomId)
         val msg = clue?.discoveryLog ?: "Discovered concealed chamber $secretRoomId!"
@@ -640,12 +725,16 @@ object GridDungeonProgressionEngine {
         val entryRoom = targetFloor.roomAt(targetFloor.entryCoordId) ?: targetFloor.rooms.values.first()
         val nextExplored = (reset.gridDungeonExploredRooms + entryRoom.id).distinct()
         val nextCleared = reset.gridDungeonWeeklyClearedRooms.toMutableMap()
+        // Reset ALL ordinary combat encounters on the departed floor together (bosses never reset)
+        GridDungeonFoundationEngine.resetOrdinaryCombatOnDepartedFloor(nextCleared, fromFloor)
         nextCleared["cp_floor:$toFloor"] = weekKey
         nextCleared["_checkpoint"] = "$toFloor:${entryRoom.coordLabel}"
+        val nextJournal = (reset.gridDungeonJournalEntries + "${GridDungeonFoundationEngine.JOURNAL_PREFIX_ROOM}${entryRoom.id}").distinct()
         return Result.success(
             reset.copy(
                 gridDungeonExploredRooms = nextExplored,
                 gridDungeonWeeklyClearedRooms = nextCleared,
+                gridDungeonJournalEntries = nextJournal,
             ),
         )
     }
@@ -782,12 +871,19 @@ object GridDungeonProgressionEngine {
             it.startsWith("gshop_weapon_")
         }
         val nextMondoWeek = if (profile.gridDungeonWeeklyMondoClearWeek == weekKey) weekKey else ""
+        // Preserve permanent discoveries & Dungeon Journal records while resetting all weekly progression
+        val preservedJournal = (
+            profile.gridDungeonJournalEntries +
+                profile.gridDungeonDiscoveredSecrets.map { "${GridDungeonFoundationEngine.JOURNAL_PREFIX_SECRET}$it" }
+            ).distinct()
         return profile.copy(
             gridDungeonWeekKey = weekKey,
+            gridDungeonExploredRooms = emptyList(),
             gridDungeonWeeklyItems = emptyList(),
             gridDungeonSolvedPuzzles = emptyList(),
             gridDungeonDiscoveredPuzzles = mergedDiscoveredPuzzles,
             gridDungeonPermanentItems = mergedPermanent,
+            gridDungeonJournalEntries = preservedJournal,
             gridDungeonWeeklyClearedRooms = emptyMap(),
             gridDungeonShopPurchases = preservedWeaponPurchases,
             gridDungeonWeeklyMondoClearWeek = nextMondoWeek,
@@ -822,7 +918,11 @@ object GridDungeonProgressionEngine {
         val nextDiscoveredSecrets = (reset.gridDungeonDiscoveredSecrets + validSecretIds).distinct()
         val nextClearedMap = reset.gridDungeonWeeklyClearedRooms.toMutableMap()
         weeklyClearedRoomIds.forEach { rId ->
-            nextClearedMap["room:$rId"] = weekKey
+            if (rId.contains(":")) {
+                nextClearedMap[rId] = weekKey
+            } else {
+                nextClearedMap["room:$rId"] = weekKey
+            }
         }
         solvedPuzzleIds.forEach { pId ->
             nextClearedMap["puzzle:$pId"] = weekKey
@@ -854,12 +954,18 @@ object GridDungeonProgressionEngine {
                 }
             }
         }
+        val nextJournal = (
+            reset.gridDungeonJournalEntries +
+                exploredRoomIds.map { "${GridDungeonFoundationEngine.JOURNAL_PREFIX_ROOM}$it" } +
+                validSecretIds.map { "${GridDungeonFoundationEngine.JOURNAL_PREFIX_SECRET}$it" }
+            ).distinct()
         return reset.copy(
             gridDungeonExploredRooms = nextExplored,
             gridDungeonSolvedPuzzles = nextPuzzles,
             gridDungeonDiscoveredPuzzles = nextDiscoveredPuzzles,
             gridDungeonWeeklyItems = nextWeeklyItems,
             gridDungeonDiscoveredSecrets = nextDiscoveredSecrets,
+            gridDungeonJournalEntries = nextJournal,
             gridDungeonWeeklyClearedRooms = nextClearedMap,
         )
     }

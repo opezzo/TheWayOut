@@ -235,6 +235,98 @@ object BattlefieldEnvironmentRegistry {
         parallaxIntensity = 0.92f,
     )
 
+    val MOON_F2_POWER_WORKSHOP = BattlefieldEnvironmentSpec(
+        id = "env_moon_f2_power_workshop",
+        displayName = "Machine Moon Power & Toy Workshop",
+        backdropResId = R.drawable.img_dungeon_moon_foundry,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on Floor 2 Power Relay & Clockwork Workshop stage with copper dynamo coils, yellow-gold power routing buses, rotating clockwork gears, and assembly gantries.",
+        horizonFractionStandard = 0.58f,
+        horizonFractionColossal = 0.52f,
+        skyZenithColor = Color(0xFF100C08),
+        horizonGlowColor = Color(0xFFFACC15),
+        ambientFogColor = Color(0xFF241B0D),
+        rimLightColor = Color(0xFFFDE047),
+        groundNearColor = Color(0xFF100F12),
+        groundFarColor = Color(0xFF231F1A),
+        groundGridAccent = Color(0xFFFACC15),
+        lightShaftColor = Color(0xFFFACC15),
+        lightShaftAlpha = 0.15f,
+        surfaceMaterial = GroundSurfaceMaterial.FOUNDRY_GRATE,
+        landmarkKind = MidgroundLandmarkKind.FOUNDRY_SMELTERS,
+        atmosphereKind = AtmosphereParticleKind.SPARK_EMBER,
+        parallaxIntensity = 0.94f,
+    )
+
+    val MOON_F3_TARGETING_GALLERY = BattlefieldEnvironmentSpec(
+        id = "env_moon_f3_targeting_gallery",
+        displayName = "Machine Moon Orbital Targeting Gallery",
+        backdropResId = R.drawable.img_dungeon_moon_throne_sanctum,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on Floor 3 Orbital Targeting Gallery stage with cobalt prism columns, angled telemetry consoles, overhead turret rail gantries, and lunar Earthrise viewport.",
+        horizonFractionStandard = 0.57f,
+        horizonFractionColossal = 0.51f,
+        skyZenithColor = Color(0xFF060B18),
+        horizonGlowColor = Color(0xFF38BDF8),
+        ambientFogColor = Color(0xFF0D1D36),
+        rimLightColor = Color(0xFF60A5FA),
+        groundNearColor = Color(0xFF0A101D),
+        groundFarColor = Color(0xFF15243D),
+        groundGridAccent = Color(0xFF38BDF8),
+        lightShaftColor = Color(0xFF38BDF8),
+        lightShaftAlpha = 0.15f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.TOWER_PYLONS,
+        atmosphereKind = AtmosphereParticleKind.STAR_SHIMMER,
+        parallaxIntensity = 0.96f,
+    )
+
+    val MOON_F4_VOLTAGE_ARENA = BattlefieldEnvironmentSpec(
+        id = "env_moon_f4_voltage_arena",
+        displayName = "Machine Moon High-Voltage Surge Arena",
+        backdropResId = R.drawable.img_dungeon_moon_foundry,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on Floor 4 High-Voltage Proving Grounds stage with emerald Tesla capacitor pylons, crackling overload coils, industrial gear catwalks, and bolted steel deck.",
+        horizonFractionStandard = 0.58f,
+        horizonFractionColossal = 0.52f,
+        skyZenithColor = Color(0xFF06120D),
+        horizonGlowColor = Color(0xFF22C55E),
+        ambientFogColor = Color(0xFF0E2A1C),
+        rimLightColor = Color(0xFF4ADE80),
+        groundNearColor = Color(0xFF0B1211),
+        groundFarColor = Color(0xFF162721),
+        groundGridAccent = Color(0xFF22C55E),
+        lightShaftColor = Color(0xFF4ADE80),
+        lightShaftAlpha = 0.16f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.REACTOR_CONDUITS,
+        atmosphereKind = AtmosphereParticleKind.ENERGY_STATIC,
+        parallaxIntensity = 0.95f,
+    )
+
+    val MOON_F5_OPTICAL_SPIRE = BattlefieldEnvironmentSpec(
+        id = "env_moon_f5_optical_spire",
+        displayName = "Machine Moon Royal Optical Sync Spire",
+        backdropResId = R.drawable.img_dungeon_moon_throne_sanctum,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Straight-on Floor 5 Queen Machina Royal Command Deck with crimson optical-frequency prisms, gilded cog arch, angled sensor consoles, and imperial lunar skyline.",
+        horizonFractionStandard = 0.57f,
+        horizonFractionColossal = 0.51f,
+        skyZenithColor = Color(0xFF140710),
+        horizonGlowColor = Color(0xFFEF4444),
+        ambientFogColor = Color(0xFF2B0E1D),
+        rimLightColor = Color(0xFFF59E0B),
+        groundNearColor = Color(0xFF110A12),
+        groundFarColor = Color(0xFF251220),
+        groundGridAccent = Color(0xFFEF4444),
+        lightShaftColor = Color(0xFFF59E0B),
+        lightShaftAlpha = 0.16f,
+        surfaceMaterial = GroundSurfaceMaterial.CITADEL_OBSIDIAN,
+        landmarkKind = MidgroundLandmarkKind.THRONE_MONOLITHS,
+        atmosphereKind = AtmosphereParticleKind.ENERGY_STATIC,
+        parallaxIntensity = 0.94f,
+    )
+
     val MOON_BASE_APPROACH = BattlefieldEnvironmentSpec(
         id = "env_moon_base_approach",
         displayName = "Machine Moon Exterior Catwalk",
@@ -419,6 +511,98 @@ object BattlefieldEnvironmentRegistry {
         parallaxIntensity = 0.90f,
     )
 
+    val ACT3_UPPER_ATMOSPHERE = BattlefieldEnvironmentSpec(
+        id = "env_act3_upper_atmosphere",
+        displayName = "Upper Atmosphere Cloud Deck",
+        backdropResId = R.drawable.img_bg_act3_upper_atmosphere,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "High-altitude upper-atmosphere engagement above Earth's cloud deck with sunlit atmospheric fog, bright cyan planetary horizon, and twilight sky.",
+        horizonFractionStandard = 0.56f,
+        horizonFractionColossal = 0.50f,
+        skyZenithColor = Color(0xFF040A1A),
+        horizonGlowColor = Color(0xFF38BDF8),
+        ambientFogColor = Color(0xFF1D4ED8),
+        rimLightColor = Color(0xFFBAE6FD),
+        groundNearColor = Color(0xFF0C1E35),
+        groundFarColor = Color(0xFF1E3A5F),
+        groundGridAccent = Color(0xFF7DD3FC),
+        lightShaftColor = Color(0xFFE0F2FE),
+        lightShaftAlpha = 0.17f,
+        surfaceMaterial = GroundSurfaceMaterial.COSMIC_SAND,
+        landmarkKind = MidgroundLandmarkKind.COSMIC_STARS_RINGS,
+        atmosphereKind = AtmosphereParticleKind.SEA_MIST,
+        parallaxIntensity = 1.08f,
+    )
+
+    val ACT3_DEEP_SPACE_TRANSIT = BattlefieldEnvironmentSpec(
+        id = "env_act3_deep_space_transit",
+        displayName = "Terra Venture Deep Space Corridor",
+        backdropResId = R.drawable.img_bg_act3_deep_space_transit,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Open deep-space transit corridor beyond Earth's atmosphere with indigo starfield nebula and Terra Venture shining on the distant horizon.",
+        horizonFractionStandard = 0.55f,
+        horizonFractionColossal = 0.49f,
+        skyZenithColor = Color(0xFF040614),
+        horizonGlowColor = Color(0xFF6366F1),
+        ambientFogColor = Color(0xFF131336),
+        rimLightColor = Color(0xFF38BDF8),
+        groundNearColor = Color(0xFF080C1C),
+        groundFarColor = Color(0xFF161D3B),
+        groundGridAccent = Color(0xFF38BDF8),
+        lightShaftColor = Color(0xFF67E8F9),
+        lightShaftAlpha = 0.14f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.COSMIC_STARS_RINGS,
+        atmosphereKind = AtmosphereParticleKind.STAR_SHIMMER,
+        parallaxIntensity = 1.06f,
+    )
+
+    val ACT3_ASTRO_MEGASHIP_INTERIOR = BattlefieldEnvironmentSpec(
+        id = "env_act3_astro_megaship_interior",
+        displayName = "Astro Megaship Command Bridge",
+        backdropResId = R.drawable.img_pixel_command_backdrop,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Distinct Astro Megaship interior defense deck with cyan holo-consoles, tactical bulkheads, and In Space defensive emergency lighting.",
+        horizonFractionStandard = 0.58f,
+        horizonFractionColossal = 0.52f,
+        skyZenithColor = Color(0xFF050E1D),
+        horizonGlowColor = Color(0xFF06B6D4),
+        ambientFogColor = Color(0xFF0B253A),
+        rimLightColor = Color(0xFF67E8F9),
+        groundNearColor = Color(0xFF091423),
+        groundFarColor = Color(0xFF132C47),
+        groundGridAccent = Color(0xFF22D3EE),
+        lightShaftColor = Color(0xFF38BDF8),
+        lightShaftAlpha = 0.16f,
+        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        landmarkKind = MidgroundLandmarkKind.TOWER_PYLONS,
+        atmosphereKind = AtmosphereParticleKind.ENERGY_STATIC,
+        parallaxIntensity = 0.88f,
+    )
+
+    val ACT3_CIVILIAN_SHUTTLE_INTERIOR = BattlefieldEnvironmentSpec(
+        id = "env_act3_civilian_shuttle_interior",
+        displayName = "Terra Venture Rescue Shuttle Cabin",
+        backdropResId = R.drawable.img_expedition_bg_subcraft_vault,
+        classification = BattlefieldReworkClassification.ADAPT,
+        classificationSummary = "Distinct Civilian Rescue Shuttle interior defense bay with warm amber emergency bulkheads, passenger shelter ribs, and pressurized cabin vents.",
+        horizonFractionStandard = 0.58f,
+        horizonFractionColossal = 0.52f,
+        skyZenithColor = Color(0xFF140D07),
+        horizonGlowColor = Color(0xFFF59E0B),
+        ambientFogColor = Color(0xFF2B1C0E),
+        rimLightColor = Color(0xFFFBBF24),
+        groundNearColor = Color(0xFF151210),
+        groundFarColor = Color(0xFF2B2219),
+        groundGridAccent = Color(0xFFF59E0B),
+        lightShaftColor = Color(0xFFFCD34D),
+        lightShaftAlpha = 0.15f,
+        surfaceMaterial = GroundSurfaceMaterial.VAULT_CONDUIT,
+        landmarkKind = MidgroundLandmarkKind.SUBCRAFT_BULKHEADS,
+        atmosphereKind = AtmosphereParticleKind.STEAM_PLUME,
+        parallaxIntensity = 0.86f,
+    )
+
     /**
      * Complete ordered inventory of every existing battlefield environment in the codebase.
      */
@@ -428,6 +612,10 @@ object BattlefieldEnvironmentRegistry {
         TOWER_ADVANCED_ABYSS,
         TOWER_EXPERT_ZEDD_CITADEL,
         MOON_FOUNDRY_DECK,
+        MOON_F2_POWER_WORKSHOP,
+        MOON_F3_TARGETING_GALLERY,
+        MOON_F4_VOLTAGE_ARENA,
+        MOON_F5_OPTICAL_SPIRE,
         MOON_THRONE_SANCTUM,
         MOON_BASE_APPROACH,
         ANGEL_GROVE_HIGHWAY,
@@ -437,6 +625,10 @@ object BattlefieldEnvironmentRegistry {
         STARLIGHT_DUNES,
         COASTAL_WIND_CLIFFS,
         SUBCRAFT_VAULT,
+        ACT3_UPPER_ATMOSPHERE,
+        ACT3_DEEP_SPACE_TRANSIT,
+        ACT3_ASTRO_MEGASHIP_INTERIOR,
+        ACT3_CIVILIAN_SHUTTLE_INTERIOR,
     )
 
     private val byDrawableRes: Map<Int, BattlefieldEnvironmentSpec> =
@@ -453,12 +645,20 @@ object BattlefieldEnvironmentRegistry {
     /**
      * Resolves the authoritative battlefield environment for any active [BattleState].
      * Priority:
-     * 1. Explicit [BattleState.customBackdropResId] (e.g., Grid Dungeon room backdrops or curated overrides)
-     * 2. Mode-specific authentic environment (Battle Tower spires, Endless Arena, Clan Raid, PvP)
-     * 3. Thematic mission/operation title matching against existing environment collection
-     * 4. Iconic Angel Grove Neon Plaza fallback
+     * 1. Explicit Act III / curated [BattleState.environmentCue]
+     * 2. Explicit [BattleState.customBackdropResId] (e.g., Grid Dungeon room backdrops or curated overrides)
+     * 3. Mode-specific authentic environment (Battle Tower spires, Endless Arena, Clan Raid, PvP)
+     * 4. Thematic mission/operation title matching against existing environment collection
+     * 5. Iconic Angel Grove Neon Plaza fallback
      */
     fun resolveForBattleState(state: BattleState): BattlefieldEnvironmentSpec {
+        when (state.environmentCue) {
+            "ACT3_UPPER_ATMOSPHERE" -> return ACT3_UPPER_ATMOSPHERE
+            "ACT3_OPEN_SPACE", "ACT3_EMP_DISABLE", "ACT3_GRID_MUTATION" -> return ACT3_DEEP_SPACE_TRANSIT
+            "ACT3_ASTRO_INTERIOR" -> return ACT3_ASTRO_MEGASHIP_INTERIOR
+            "ACT3_SHUTTLE_INTERIOR" -> return ACT3_CIVILIAN_SHUTTLE_INTERIOR
+        }
+
         val explicitRes = state.customBackdropResId
         if (explicitRes != null) {
             return specForDrawableRes(explicitRes)
@@ -470,6 +670,7 @@ object BattlefieldEnvironmentRegistry {
                 BattleTowerId.ADVANCED, BattleTowerId.AQUITAR_BLACK_ABYSS -> TOWER_ADVANCED_ABYSS
                 BattleTowerId.EXPERT_LORD_ZEDD -> TOWER_EXPERT_ZEDD_CITADEL
                 BattleTowerId.GALAXY_STRATOFORCE, BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> STARLIGHT_DUNES
+                BattleTowerId.ASTRO_SPACE_SPIRE -> ACT3_DEEP_SPACE_TRANSIT
                 null -> TOWER_STANDARD_SPIRE
             }
         }
@@ -492,7 +693,7 @@ object BattlefieldEnvironmentRegistry {
         val lowerTitle = state.title.lowercase()
         return when {
             lowerTitle.contains("zedd") || lowerTitle.contains("citadel") || lowerTitle.contains("palace") ||
-                lowerTitle.contains("dark fortress") || lowerTitle.contains("drakkon") -> TOWER_EXPERT_ZEDD_CITADEL
+                lowerTitle.contains("drakkon") -> TOWER_EXPERT_ZEDD_CITADEL
             lowerTitle.contains("throne") || lowerTitle.contains("sanctum") || lowerTitle.contains("emperor") -> MOON_THRONE_SANCTUM
             lowerTitle.contains("moon") || lowerTitle.contains("machine empire") -> MOON_FOUNDRY_DECK
             lowerTitle.contains("turbo") || lowerTitle.contains("speedway") || lowerTitle.contains("race") -> TURBO_SPEEDWAY
