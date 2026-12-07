@@ -1493,10 +1493,15 @@ private fun ExpeditionPassTabContent(
     val claimedSet = remember(data.profile.claimedExpeditionPassLevels) {
         data.profile.claimedExpeditionPassLevels.toSet()
     }
-    val visibleLevels = remember(selectedBucket, claimableOnly, snapshot.currentLevel, claimedSet) {
+    val ledgerSet = remember(data.profile.claimedRewardLedger) {
+        data.profile.claimedRewardLedger.toSet()
+    }
+    val visibleLevels = remember(selectedBucket, claimableOnly, snapshot.currentLevel, claimedSet, ledgerSet) {
         if (claimableOnly) {
             ExpeditionPassCatalog.allLevels.filter { lvl ->
-                lvl.level <= snapshot.currentLevel && ExpeditionPassCatalog.levelClaimKey(lvl.level) !in claimedSet
+                val isClaimed = ExpeditionPassCatalog.levelClaimKey(lvl.level) in claimedSet ||
+                    com.example.model.SecureRewardClaimEngine.expeditionPassLevelClaimId(lvl.level) in ledgerSet
+                lvl.level <= snapshot.currentLevel && !isClaimed
             }
         } else {
             val start = selectedBucket * 50 + 1
@@ -1714,7 +1719,8 @@ private fun ExpeditionPassTabContent(
 
         items(visibleLevels, key = { it.level }) { levelDef ->
             val isUnlocked = snapshot.currentLevel >= levelDef.level
-            val isClaimed = ExpeditionPassCatalog.levelClaimKey(levelDef.level) in claimedSet
+            val isClaimed = ExpeditionPassCatalog.levelClaimKey(levelDef.level) in claimedSet ||
+                com.example.model.SecureRewardClaimEngine.expeditionPassLevelClaimId(levelDef.level) in ledgerSet
             ExpeditionPassLevelRow(
                 levelDef = levelDef,
                 isUnlocked = isUnlocked,

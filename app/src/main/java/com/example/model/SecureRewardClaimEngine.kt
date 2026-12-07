@@ -10,7 +10,7 @@ package com.example.model
  */
 object SecureRewardClaimEngine {
 
-    const val CURRENT_INTEGRITY_VERSION: Long = 2L
+    const val CURRENT_INTEGRITY_VERSION: Long = 3L
 
     /**
      * Hard safety ceiling for a single Expedition's Pass XP grant so corrupted
@@ -171,16 +171,67 @@ object SecureRewardClaimEngine {
      * wiping legitimate earned progression, currencies, Rangers, Zords, or unlocks.
      *
      * Specifically:
-     * 1. Clamps negative XP / balances to 0.
-     * 2. Deduplicates claim lists and backfills deterministic ledger IDs for all
+     * 1. Clamps negative XP / balances to 0, and detects the zero-play 500-level
+     *    Expedition Pass exploit (where a profile claimed all 500 pass levels or
+     *    accumulated impossible Expedition Pass XP without ever playing an expedition).
+     * 2. Removes impossible claim flags in `claimedExpeditionPassLevels` AND strips
+     *    corresponding un-earned `exp_pass:lvl:*` / `exp_pass:prestige:*` entries
+     *    from `claimedRewardLedger` so future legitimate level-ups can be collected.
+     * 3. Sanitizes `activeExpeditions` to drop unknown/orphaned expedition keys,
+     *    unparseable payloads, duplicate Ranger/Zord locks, or future-skewed timestamps
+     *    that would otherwise block deploying Rangers or collecting rewards.
+     * 4. Deduplicates claim lists and backfills deterministic ledger IDs for all
      *    legitimately claimed rewards so they can never be re-claimed.
-     * 3. Removes impossible claim flags for levels strictly above the player's
-     *    authoritative earned level (e.g., from a previous client bug) without
-     *    modifying earned balances or legitimate unlocked items.
      */
-    fun repairProfileIntegrity(profile: PlayerProfile): PlayerProfile {
-        val safeExpXp = profile.expeditionPassXp.coerceAtLeast(0L)
-        val snap = ExpeditionPassCatalog.computeSnapshot(profile.copy(expeditionPassXp = safeExpXp))
+    fun repairProfileIntegrity(
+        profile: PlayerProfile,
+        nowMs: Long = System.currentTimeMillis(),
+    ): PlayerProfile {
+        val countCompletions = profile.completedExpeditionCounts.values
+            .filter { it > 0L }
+            .sum()
+        val statCompletions = (profile.expeditionStats[ExpeditionCatalog.STAT_TOTAL_COMPLETED] ?: 0L)
+            .coerceAtLeast(0L)
+        val totalCompletedExpeditions = maxOf(countCompletions, statCompletions)
+
+        val rawExpXp = profile.expeditionPassXp.coerceAtLeast(0L)
+        val rawClaimedLevels = profile.claimedExpeditionPassLevels
+            .mapNotNull { it.removePrefix("EP_").toIntOrNull() }
+        val ledgerClaimedLevels = profile.claimedRewardLedger
+            .mapNotNull { id ->
+                if (id.startsWith("exp_pass:lvl:")) id.removePrefix("exp_pass:lvl:").toIntOrNull() else null
+            }
+        val highestClaimedLevel = (rawClaimedLevels + ledgerClaimedLevels).maxOrNull() ?: 0
+
+        // Detect if the profile was hit by the zero-play full-pass exploit (e.g. never completed
+        // an expedition, yet has pass levels claimed and/or pass XP inflated to Lv. 500).
+        val zeroPlayExploitDetected = totalCompletedExpeditions == 0L && (
+            rawClaimedLevels.size >= 50 ||
+                ledgerClaimedLevels.size >= 50 ||
+                highestClaimedLevel >= ExpeditionPassCatalog.MAX_LEVEL ||
+                rawExpXp >= ExpeditionPassCatalog.cumulativeXpForLevel(ExpeditionPassCatalog.MAX_LEVEL)
+            )
+
+        val safeExpXp = if (zeroPlayExploitDetected) {
+            0L
+        } else if (
+            totalCompletedExpeditions > 0L &&
+            rawExpXp > totalCompletedExpeditions * MAX_SINGLE_EXPEDITION_PASS_XP &&
+            (highestClaimedLevel >= ExpeditionPassCatalog.MAX_LEVEL || rawClaimedLevels.size > totalCompletedExpeditions * 15)
+        ) {
+            // Clamps impossible exploit-inflated XP back to the legitimate ceiling for completed runs
+            (totalCompletedExpeditions * MAX_SINGLE_EXPEDITION_PASS_XP).coerceAtLeast(0L)
+        } else {
+            rawExpXp
+        }
+
+        val snap = ExpeditionPassCatalog.computeSnapshot(
+            profile.copy(
+                expeditionPassXp = safeExpXp,
+                claimedExpeditionPassLevels = emptyList(),
+                claimedRewardLedger = emptyList(),
+            ),
+        )
 
         val validExpClaimKeys = profile.claimedExpeditionPassLevels
             .distinct()
@@ -188,14 +239,38 @@ object SecureRewardClaimEngine {
                 val lvl = key.removePrefix("EP_").toIntOrNull()
                 lvl != null && lvl in 1..snap.currentLevel
             }
+        val validExpClaimLevelSet = validExpClaimKeys
+            .mapNotNull { it.removePrefix("EP_").toIntOrNull() }
+            .toSet()
+
+        val safePrestigeClaimed = if (snap.isPrestigeUnlocked) {
+            (profile.expeditionStats["prestige_claimed"] ?: 0L)
+                .coerceIn(0L, snap.prestigeCompletedCycles.toLong())
+        } else {
+            0L
+        }
+
+        // Strip any un-earned exp_pass:lvl:* or exp_pass:prestige:* from claimedRewardLedger
+        // so that when the player legitimately levels up their pass, they are NEVER blocked
+        // from collecting rewards by leftover ledger entries from the previous bug.
+        val cleanedExistingLedger = profile.claimedRewardLedger.filter { entry ->
+            when {
+                entry.startsWith("exp_pass:lvl:") -> {
+                    val lvl = entry.removePrefix("exp_pass:lvl:").toIntOrNull()
+                    lvl != null && lvl in 1..snap.currentLevel && lvl in validExpClaimLevelSet
+                }
+                entry.startsWith("exp_pass:prestige:") -> {
+                    val cycle = entry.removePrefix("exp_pass:prestige:").toIntOrNull()
+                    cycle != null && snap.isPrestigeUnlocked && cycle in 1..safePrestigeClaimed.toInt()
+                }
+                else -> true
+            }
+        }
 
         val backfillLedger = mutableListOf<String>()
-        validExpClaimKeys.forEach { key ->
-            val lvl = key.removePrefix("EP_").toIntOrNull()
-            if (lvl != null) backfillLedger += expeditionPassLevelClaimId(lvl)
+        validExpClaimLevelSet.forEach { lvl ->
+            backfillLedger += expeditionPassLevelClaimId(lvl)
         }
-        val safePrestigeClaimed = (profile.expeditionStats["prestige_claimed"] ?: 0L)
-            .coerceIn(0L, snap.prestigeCompletedCycles.toLong())
         for (cycle in 1..safePrestigeClaimed.toInt()) {
             backfillLedger += expeditionPassPrestigeClaimId(cycle)
         }
@@ -217,7 +292,13 @@ object SecureRewardClaimEngine {
             nextStats["prestige_claimed"] = safePrestigeClaimed
         }
 
-        val mergedLedger = appendToLedger(profile.claimedRewardLedger, backfillLedger)
+        val mergedLedger = appendToLedger(cleanedExistingLedger, backfillLedger)
+        val sanitizedActive = sanitizeActiveExpeditions(
+            rawActive = profile.activeExpeditions,
+            isPrestigeUnlocked = snap.isPrestigeUnlocked,
+            zeroPlayExploitDetected = zeroPlayExploitDetected,
+            nowMs = nowMs,
+        )
         val permanentSpecOpsAssignments = if (profile.specOpsMissionWeaponAssignments.isEmpty()) {
             SpecialOpsWeaponCatalog.defaultPermanentAssignments()
         } else {
@@ -225,6 +306,18 @@ object SecureRewardClaimEngine {
         }
 
         return profile.copy(
+            powerCoins = profile.powerCoins.coerceAtLeast(0L),
+            morphinCrystals = profile.morphinCrystals.coerceAtLeast(0L),
+            supplyKeys = profile.supplyKeys.coerceAtLeast(0L),
+            upgradeCores = profile.upgradeCores.coerceAtLeast(0L),
+            zordAlloys = profile.zordAlloys.coerceAtLeast(0L),
+            gridCreds = profile.gridCreds.coerceAtLeast(0L),
+            expeditionGems = profile.expeditionGems.coerceAtLeast(0L),
+            specOpsCrystals = profile.specOpsCrystals.coerceAtLeast(0L),
+            gridDungeonCredits = profile.gridDungeonCredits.coerceAtLeast(0L),
+            passXp = profile.passXp.coerceAtLeast(0L),
+            multiZordIds = profile.multiZordIds.filter { it.isNotBlank() }.distinct().take(3),
+            activeExpeditions = sanitizedActive,
             expeditionPassXp = safeExpXp,
             claimedExpeditionPassLevels = validExpClaimKeys,
             expeditionStats = nextStats,
@@ -232,5 +325,68 @@ object SecureRewardClaimEngine {
             specOpsMissionWeaponAssignments = permanentSpecOpsAssignments,
             rewardIntegrityRepairedVersion = CURRENT_INTEGRITY_VERSION,
         )
+    }
+
+    /**
+     * Cleans `activeExpeditions` so corrupted, orphaned, legacy 5-part, duplicate-ranger,
+     * or exploit-locked hidden-prestige deployments can never permanently trap a player's Rangers
+     * as busy or prevent deploying/claiming expeditions.
+     */
+    fun sanitizeActiveExpeditions(
+        rawActive: Map<String, String>,
+        isPrestigeUnlocked: Boolean,
+        zeroPlayExploitDetected: Boolean = false,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Map<String, String> {
+        if (rawActive.isEmpty()) return emptyMap()
+        val seenRangers = mutableSetOf<String>()
+        val seenZords = mutableSetOf<String>()
+        val result = LinkedHashMap<String, String>()
+
+        for ((expKey, rawPayload) in rawActive) {
+            val def = ExpeditionCatalog.getExpedition(expKey) ?: continue
+            val decoded = ExpeditionEngine.decodeDeployment(rawPayload, fallbackExpeditionId = def.id) ?: continue
+            if (decoded.rangerId.isBlank() || GameCatalog.getRanger(decoded.rangerId) == null) continue
+            val isFutureSkewed = decoded.startedAtMs <= 0L || decoded.startedAtMs > nowMs + 60_000L
+            if (def.isHiddenPrestige && !isPrestigeUnlocked && (zeroPlayExploitDetected || isFutureSkewed)) {
+                // Free the Ranger from an un-earned hidden prestige slot caused by the zero-play exploit
+                continue
+            }
+            if (!seenRangers.add(decoded.rangerId)) continue
+
+            val cleanZordId = decoded.zordId.trim().takeIf { zId ->
+                zId.isNotBlank() && GameCatalog.getZord(zId) != null && seenZords.add(zId)
+            }.orEmpty()
+
+            val safeStartedAt = if (isFutureSkewed) {
+                // Recover from zero or future-skewed clock timestamps so timers never freeze forever
+                (nowMs - decoded.durationMs.coerceAtLeast(1_000L)).coerceAtLeast(1_000L)
+            } else {
+                decoded.startedAtMs
+            }
+
+            val normalized = ExpeditionEngine.normalizeDeployment(
+                decoded.copy(
+                    expeditionId = def.id,
+                    zordId = cleanZordId,
+                    startedAtMs = safeStartedAt,
+                ),
+                fallbackExpeditionId = def.id,
+            )
+            // Preserve the exact original string if already canonical, otherwise store normalized JSON
+            result[def.id] = if (
+                normalized.expeditionId == decoded.expeditionId &&
+                normalized.zordId == decoded.zordId &&
+                normalized.startedAtMs == decoded.startedAtMs &&
+                normalized.difficultyKey == decoded.difficultyKey &&
+                normalized.durationMs == decoded.durationMs &&
+                rawPayload.trim().startsWith("{")
+            ) {
+                rawPayload
+            } else {
+                ExpeditionEngine.encodeDeployment(normalized)
+            }
+        }
+        return result
     }
 }

@@ -2989,7 +2989,7 @@ object OverhaulPipelineCatalog {
             approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (In Space Dark Fortress Flagship w/ Twin EMP Disruption Spires & Crimson Reactors)",
             spriteDrawableRes = R.drawable.img_enemy_dark_fortress_dreadnought,
             sourceArtifactFile = "act3/img_enemy_dark_fortress_dreadnought.png",
-            sourceMd5 = "act3_dark_fortress_dreadnought_v1",
+            sourceMd5 = "5cc37585720c09843e7836d6cef36b12",
         ),
         "mutated_dreadnought_titan" to ApprovedEnemyArtworkSpec(
             enemyKey = "mutated_dreadnought_titan",
@@ -2997,7 +2997,7 @@ object OverhaulPipelineCatalog {
             approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (Grid-Portal Mutated Dreadnought Wreckage Colossus w/ Magma-Violet Rift Core)",
             spriteDrawableRes = R.drawable.img_enemy_mutated_dreadnought_titan,
             sourceArtifactFile = "act3/img_enemy_mutated_dreadnought_titan.png",
-            sourceMd5 = "act3_mutated_dreadnought_titan_v1",
+            sourceMd5 = "131d10132e4752bb105fbfb0403b3faf",
         ),
         "civilian_rescue_shuttle" to ApprovedEnemyArtworkSpec(
             enemyKey = "civilian_rescue_shuttle",
@@ -3005,7 +3005,7 @@ object OverhaulPipelineCatalog {
             approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (Terra Venture Rescue Transport Shuttle)",
             spriteDrawableRes = R.drawable.img_zord_civilian_rescue_shuttle,
             sourceArtifactFile = "act3/img_zord_civilian_rescue_shuttle.png",
-            sourceMd5 = "act3_civilian_rescue_shuttle_v1",
+            sourceMd5 = "c801fafd16af0f0617bb9aea258817b1",
         ),
     )
 

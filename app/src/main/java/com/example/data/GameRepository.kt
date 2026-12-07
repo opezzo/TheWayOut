@@ -452,24 +452,60 @@ class GameRepository(
                 }
                 val existingProfile = existing.toObject(PlayerProfile::class.java)
                 val currentGridWeek = com.example.model.GridDungeonShopCatalog.currentIsoWeekKey()
-                if (existingProfile != null && existingProfile.gridDungeonWeekKey != currentGridWeek) {
-                    val resetProfile = com.example.model.GridDungeonProgressionEngine.applyWeeklyResetIfNeeded(
-                        profile = existingProfile,
-                        weekKey = currentGridWeek,
-                    )
-                    userRef.update(
-                        mapOf(
-                            "gridDungeonWeekKey" to resetProfile.gridDungeonWeekKey,
-                            "gridDungeonWeeklyItems" to resetProfile.gridDungeonWeeklyItems,
-                            "gridDungeonSolvedPuzzles" to resetProfile.gridDungeonSolvedPuzzles,
-                            "gridDungeonPermanentItems" to resetProfile.gridDungeonPermanentItems,
-                            "gridDungeonDiscoveredSecrets" to resetProfile.gridDungeonDiscoveredSecrets,
-                            "gridDungeonWeeklyClearedRooms" to resetProfile.gridDungeonWeeklyClearedRooms,
-                            "gridDungeonShopPurchases" to resetProfile.gridDungeonShopPurchases,
-                            "gridDungeonWeeklyMondoClearWeek" to resetProfile.gridDungeonWeeklyMondoClearWeek,
+                if (existingProfile != null) {
+                    val repairedProfile = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(existingProfile)
+                    val resetProfile = if (repairedProfile.gridDungeonWeekKey != currentGridWeek) {
+                        com.example.model.GridDungeonProgressionEngine.applyWeeklyResetIfNeeded(
+                            profile = repairedProfile,
+                            weekKey = currentGridWeek,
+                        )
+                    } else {
+                        repairedProfile
+                    }
+                    val needsIntegrityWrite =
+                        existingProfile.rewardIntegrityRepairedVersion < com.example.model.SecureRewardClaimEngine.CURRENT_INTEGRITY_VERSION ||
+                        repairedProfile.expeditionPassXp != existingProfile.expeditionPassXp ||
+                        repairedProfile.claimedExpeditionPassLevels != existingProfile.claimedExpeditionPassLevels ||
+                        repairedProfile.claimedRewardLedger != existingProfile.claimedRewardLedger ||
+                        repairedProfile.activeExpeditions != existingProfile.activeExpeditions ||
+                        repairedProfile.expeditionStats != existingProfile.expeditionStats ||
+                        repairedProfile.specOpsMissionWeaponAssignments != existingProfile.specOpsMissionWeaponAssignments ||
+                        repairedProfile.multiZordIds != existingProfile.multiZordIds
+                    val needsGridWeekWrite = existingProfile.gridDungeonWeekKey != currentGridWeek
+                    if (needsIntegrityWrite || needsGridWeekWrite) {
+                        val updates = mutableMapOf<String, Any>(
+                            "powerCoins" to resetProfile.powerCoins,
+                            "morphinCrystals" to resetProfile.morphinCrystals,
+                            "supplyKeys" to resetProfile.supplyKeys,
+                            "upgradeCores" to resetProfile.upgradeCores,
+                            "zordAlloys" to resetProfile.zordAlloys,
+                            "gridCreds" to resetProfile.gridCreds,
+                            "expeditionGems" to resetProfile.expeditionGems,
+                            "specOpsCrystals" to resetProfile.specOpsCrystals,
+                            "gridDungeonCredits" to resetProfile.gridDungeonCredits,
+                            "passXp" to resetProfile.passXp,
+                            "multiZordIds" to resetProfile.multiZordIds,
+                            "activeExpeditions" to resetProfile.activeExpeditions,
+                            "expeditionPassXp" to resetProfile.expeditionPassXp,
+                            "claimedExpeditionPassLevels" to resetProfile.claimedExpeditionPassLevels,
+                            "expeditionStats" to resetProfile.expeditionStats,
+                            "claimedRewardLedger" to resetProfile.claimedRewardLedger,
+                            "specOpsMissionWeaponAssignments" to resetProfile.specOpsMissionWeaponAssignments,
+                            "rewardIntegrityRepairedVersion" to resetProfile.rewardIntegrityRepairedVersion,
                             "updatedAt" to FieldValue.serverTimestamp(),
-                        ),
-                    ).await()
+                        )
+                        if (needsGridWeekWrite) {
+                            updates["gridDungeonWeekKey"] = resetProfile.gridDungeonWeekKey
+                            updates["gridDungeonWeeklyItems"] = resetProfile.gridDungeonWeeklyItems
+                            updates["gridDungeonSolvedPuzzles"] = resetProfile.gridDungeonSolvedPuzzles
+                            updates["gridDungeonPermanentItems"] = resetProfile.gridDungeonPermanentItems
+                            updates["gridDungeonDiscoveredSecrets"] = resetProfile.gridDungeonDiscoveredSecrets
+                            updates["gridDungeonWeeklyClearedRooms"] = resetProfile.gridDungeonWeeklyClearedRooms
+                            updates["gridDungeonShopPurchases"] = resetProfile.gridDungeonShopPurchases
+                            updates["gridDungeonWeeklyMondoClearWeek"] = resetProfile.gridDungeonWeeklyMondoClearWeek
+                        }
+                        userRef.update(updates).await()
+                    }
                 }
                 return Result.success(Unit)
             }
@@ -4636,8 +4672,9 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         return try {
             val deployed = db.runTransaction { tx ->
-                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val live = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive, nowMs)
                 if (!ExpeditionCatalog.isExpeditionUnlocked(def, live)) {
                     val challenge = ExpeditionCatalog.challengeFor(def.unlockChallengeId)
                     val reason = if (def.isHiddenPrestige) {
@@ -4669,13 +4706,18 @@ class GameRepository(
                 val nextActive = live.activeExpeditions.toMutableMap().apply {
                     this[def.id] = ExpeditionEngine.encodeDeployment(deployment)
                 }
-                tx.update(
-                    userRef,
-                    mapOf(
-                        "activeExpeditions" to nextActive,
-                        "updatedAt" to FieldValue.serverTimestamp(),
-                    ),
+                val deployUpdates = mutableMapOf<String, Any>(
+                    "activeExpeditions" to nextActive,
+                    "updatedAt" to FieldValue.serverTimestamp(),
                 )
+                if (live != rawLive) {
+                    deployUpdates["expeditionPassXp"] = live.expeditionPassXp
+                    deployUpdates["claimedExpeditionPassLevels"] = live.claimedExpeditionPassLevels
+                    deployUpdates["claimedRewardLedger"] = live.claimedRewardLedger
+                    deployUpdates["expeditionStats"] = live.expeditionStats
+                    deployUpdates["rewardIntegrityRepairedVersion"] = live.rewardIntegrityRepairedVersion
+                }
+                tx.update(userRef, deployUpdates)
                 deployment
             }.await()
             Result.success(deployed)
@@ -4703,8 +4745,9 @@ class GameRepository(
         return try {
             var recoveredDuplicateReason: String? = null
             val reportOrNull = db.runTransaction { tx ->
-                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val live = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive, nowMs)
                 val rSnap = firstClearRangerRef?.let { tx.get(it) }
                 val deployment = ExpeditionEngine.activeDeploymentFor(live, expeditionId)
                     ?: throw IllegalStateException("No active deployment found for ${def.title}!")
@@ -4721,6 +4764,10 @@ class GameRepository(
                         userRef,
                         mapOf(
                             "activeExpeditions" to cleanedActive,
+                            "claimedExpeditionPassLevels" to live.claimedExpeditionPassLevels,
+                            "claimedRewardLedger" to live.claimedRewardLedger,
+                            "expeditionPassXp" to live.expeditionPassXp,
+                            "rewardIntegrityRepairedVersion" to live.rewardIntegrityRepairedVersion,
                             "updatedAt" to FieldValue.serverTimestamp(),
                         ),
                     )
@@ -4802,10 +4849,12 @@ class GameRepository(
                     "activeExpeditions" to nextActive,
                     "completedExpeditionCounts" to nextCounts,
                     "expeditionPassXp" to nextPassXp,
+                    "claimedExpeditionPassLevels" to live.claimedExpeditionPassLevels,
                     "expeditionStats" to nextStats,
                     "expeditionBestStars" to nextBestStars,
                     "expeditionBestScores" to nextBestScores,
                     "claimedRewardLedger" to SecureRewardClaimEngine.appendToLedger(live.claimedRewardLedger, listOf(deployClaimKey)),
+                    "rewardIntegrityRepairedVersion" to live.rewardIntegrityRepairedVersion,
                     "dailyResetKey" to todayKey,
                     "dailyProgress" to nextDailyProgress,
                     "combatStats" to nextCombatStats,
@@ -4918,10 +4967,11 @@ class GameRepository(
             .distinct()
         return try {
             val resultMsg = db.runTransaction { tx ->
-                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val live = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive, nowMs)
                 val readyEntries = live.activeExpeditions.entries.mapNotNull { (expKey, raw) ->
-                    val decoded = ExpeditionEngine.decodeDeployment(raw)
+                    val decoded = ExpeditionEngine.decodeDeployment(raw, fallbackExpeditionId = expKey)
                     if (decoded == null) {
                         Triple(expKey, null as ActiveExpeditionDeployment?, true)
                     } else if (decoded.isReady(nowMs)) {
@@ -4935,8 +4985,8 @@ class GameRepository(
                 }
 
                 // Read any potentially relevant first-clear ranger docs BEFORE any transaction writes
-                val neededRangerIds = readyEntries.mapNotNull { (_, dep, _) ->
-                    val def = dep?.let { ExpeditionCatalog.getExpedition(it.expeditionId) }
+                val neededRangerIds = readyEntries.mapNotNull { (expKey, dep, _) ->
+                    val def = dep?.let { ExpeditionCatalog.getExpedition(it.expeditionId.ifBlank { expKey }) }
                     val fcId = def?.guaranteedFirstClearRangerId?.takeIf { it.isNotBlank() }
                     if (fcId != null && (live.completedExpeditionCounts[def.id] ?: 0L) == 0L && fcId in candidateFirstClearIds) {
                         fcId
@@ -4973,7 +5023,7 @@ class GameRepository(
                         cleanedStaleCount += 1
                         return@forEach
                     }
-                    val def = ExpeditionCatalog.getExpedition(deployment.expeditionId)
+                    val def = ExpeditionCatalog.getExpedition(deployment.expeditionId.ifBlank { expKey })
                     if (def == null) {
                         nextActive.remove(expKey)
                         cleanedStaleCount += 1
@@ -5055,6 +5105,10 @@ class GameRepository(
                         userRef,
                         mapOf(
                             "activeExpeditions" to nextActive,
+                            "claimedExpeditionPassLevels" to live.claimedExpeditionPassLevels,
+                            "claimedRewardLedger" to live.claimedRewardLedger,
+                            "expeditionPassXp" to live.expeditionPassXp,
+                            "rewardIntegrityRepairedVersion" to live.rewardIntegrityRepairedVersion,
                             "updatedAt" to FieldValue.serverTimestamp(),
                         ),
                     )
@@ -5084,10 +5138,12 @@ class GameRepository(
                     "activeExpeditions" to nextActive,
                     "completedExpeditionCounts" to nextCounts,
                     "expeditionPassXp" to live.expeditionPassXp + totalPassXp,
+                    "claimedExpeditionPassLevels" to live.claimedExpeditionPassLevels,
                     "expeditionStats" to nextStats,
                     "expeditionBestStars" to nextBestStars,
                     "expeditionBestScores" to nextBestScores,
                     "claimedRewardLedger" to SecureRewardClaimEngine.appendToLedger(live.claimedRewardLedger, newlyClaimedLedgerKeys),
+                    "rewardIntegrityRepairedVersion" to live.rewardIntegrityRepairedVersion,
                     "dailyResetKey" to todayKey,
                     "dailyProgress" to nextDailyProgress,
                     "combatStats" to nextCombatStats,
@@ -5170,9 +5226,10 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         return try {
             db.runTransaction { tx ->
-                val live = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
-                if (expeditionId !in live.activeExpeditions) {
+                val live = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive)
+                if (expeditionId !in rawLive.activeExpeditions && expeditionId !in live.activeExpeditions) {
                     throw IllegalStateException("No active deployment to recall.")
                 }
                 val nextActive = live.activeExpeditions.toMutableMap().apply { remove(expeditionId) }
@@ -5180,6 +5237,7 @@ class GameRepository(
                     userRef,
                     mapOf(
                         "activeExpeditions" to nextActive,
+                        "rewardIntegrityRepairedVersion" to live.rewardIntegrityRepairedVersion,
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 )
@@ -5204,8 +5262,9 @@ class GameRepository(
         return try {
             val resultMsg = db.runTransaction { tx ->
                 val snap = tx.get(userRef)
-                val liveProfile = snap.toObject(PlayerProfile::class.java)
+                val rawLive = snap.toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val liveProfile = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive)
                 val validation = com.example.model.SecureRewardClaimEngine.validateExpeditionPassLevelClaim(liveProfile, level)
                 val claimId = when (validation) {
                     is com.example.model.SecureRewardClaimEngine.ClaimValidationResult.Eligible -> validation.claimId
@@ -5236,8 +5295,10 @@ class GameRepository(
                 tx.update(
                     userRef,
                     mapOf(
+                        "expeditionPassXp" to liveProfile.expeditionPassXp,
                         "claimedExpeditionPassLevels" to (liveProfile.claimedExpeditionPassLevels + key).distinct(),
                         "claimedRewardLedger" to com.example.model.SecureRewardClaimEngine.appendToLedger(liveProfile.claimedRewardLedger, listOf(claimId)),
+                        "rewardIntegrityRepairedVersion" to liveProfile.rewardIntegrityRepairedVersion,
                         "expeditionGems" to liveProfile.expeditionGems + levelDef.expeditionGems.toLong(),
                         "powerCoins" to liveProfile.powerCoins + levelDef.powerCoins.toLong(),
                         "morphinCrystals" to liveProfile.morphinCrystals + levelDef.morphinCrystals.toLong(),
@@ -5268,8 +5329,9 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         return try {
             val resultMsg = db.runTransaction { tx ->
-                val liveProfile = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val liveProfile = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive)
                 val validation = com.example.model.SecureRewardClaimEngine.validateExpeditionPassPrestigeClaim(liveProfile)
                 val claimId = when (validation) {
                     is com.example.model.SecureRewardClaimEngine.ClaimValidationResult.Eligible -> validation.claimId
@@ -5287,7 +5349,10 @@ class GameRepository(
                 tx.update(
                     userRef,
                     mapOf(
+                        "expeditionPassXp" to liveProfile.expeditionPassXp,
+                        "claimedExpeditionPassLevels" to liveProfile.claimedExpeditionPassLevels,
                         "claimedRewardLedger" to com.example.model.SecureRewardClaimEngine.appendToLedger(liveProfile.claimedRewardLedger, listOf(claimId)),
+                        "rewardIntegrityRepairedVersion" to liveProfile.rewardIntegrityRepairedVersion,
                         "expeditionGems" to liveProfile.expeditionGems + ExpeditionPassCatalog.PRESTIGE_REWARD_EXPEDITION_GEMS.toLong(),
                         "morphinCrystals" to liveProfile.morphinCrystals + ExpeditionPassCatalog.PRESTIGE_REWARD_CRYSTALS.toLong(),
                         "powerCoins" to liveProfile.powerCoins + ExpeditionPassCatalog.PRESTIGE_REWARD_COINS.toLong(),
@@ -5314,8 +5379,9 @@ class GameRepository(
         val userRef = db.collection("users").document(uid)
         return try {
             val resultMsg = db.runTransaction { tx ->
-                val liveProfile = tx.get(userRef).toObject(PlayerProfile::class.java)
+                val rawLive = tx.get(userRef).toObject(PlayerProfile::class.java)
                     ?: throw IllegalStateException("Profile not found")
+                val liveProfile = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(rawLive)
                 val passSnap = ExpeditionPassCatalog.computeSnapshot(liveProfile)
                 val addedClaimIds = mutableListOf<String>()
                 val claimableLevels = (1..passSnap.currentLevel)
@@ -5383,8 +5449,10 @@ class GameRepository(
                 tx.update(
                     userRef,
                     mapOf(
+                        "expeditionPassXp" to liveProfile.expeditionPassXp,
                         "claimedExpeditionPassLevels" to (liveProfile.claimedExpeditionPassLevels + addedKeys).distinct(),
                         "claimedRewardLedger" to com.example.model.SecureRewardClaimEngine.appendToLedger(liveProfile.claimedRewardLedger, addedClaimIds),
+                        "rewardIntegrityRepairedVersion" to liveProfile.rewardIntegrityRepairedVersion,
                         "expeditionGems" to liveProfile.expeditionGems + expGemsDelta,
                         "powerCoins" to liveProfile.powerCoins + coinsDelta,
                         "morphinCrystals" to liveProfile.morphinCrystals + crystalsDelta,

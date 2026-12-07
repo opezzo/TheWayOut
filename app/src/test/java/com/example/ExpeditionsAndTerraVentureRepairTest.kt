@@ -8,11 +8,13 @@ import com.example.model.ActiveExpeditionDeployment
 import com.example.model.ExpeditionCatalog
 import com.example.model.ExpeditionDifficulty
 import com.example.model.ExpeditionEngine
+import com.example.model.ExpeditionPassCatalog
 import com.example.model.MasterChallengeCadence
 import com.example.model.MasterId
 import com.example.model.OwnedRanger
 import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
+import com.example.model.SecureRewardClaimEngine
 import com.example.model.SpecialOpsDifficulty
 import com.example.model.TerraVentureCatalog
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -558,5 +560,108 @@ class ExpeditionsAndTerraVentureRepairTest {
 
         // Legacy capstone still rejected because Zordon is not 100% completed
         assertTrue(repo.claimMasterReward(afterDup, MasterId.ZORDON.id, legacyReward.id).isFailure)
+    }
+
+    @Test
+    fun expedition_zeroPlayFullPassExploitAutoRepairsAndRestoresDeployAndPassClaim() = runTest {
+        val storage = InMemoryOfflineStorage()
+        var repo = OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+
+        val uid = OfflineGameRepository.OFFLINE_USER_ID
+        val rangers = repo.observeOwnedRangers(uid).first()
+        val zords = repo.observeOwnedZords(uid).first()
+        val unlockedRangers = rangers.filter { it.unlocked }
+        assertTrue("Expected at least 2 unlocked starter rangers", unlockedRangers.size >= 2)
+        val rangerA = unlockedRangers[0]
+        val rangerB = unlockedRangers[1]
+
+        // Simulate a profile corrupted by the zero-play full-pass exploit:
+        // - 0 completed expeditions
+        // - expeditionPassXp inflated to Lv. 500 (151,800 XP)
+        // - EP_1..EP_500 in claimedExpeditionPassLevels
+        // - exp_pass:lvl:1..500 and exp_pass:prestige:1..3 in claimedRewardLedger
+        // - starter Rangers trapped in orphaned ("exp_removed_legacy") and un-earned hidden prestige ("exp_turbo_prestige_phantom") activeExpeditions slots
+        val all500ClaimKeys = (1..ExpeditionPassCatalog.MAX_LEVEL).map { JsonPrimitive("EP_$it") }
+        val pollutedLedger = buildList {
+            add(JsonPrimitive("tower:milestone:ZEOTOWER_F1"))
+            for (lvl in 1..ExpeditionPassCatalog.MAX_LEVEL) {
+                add(JsonPrimitive(SecureRewardClaimEngine.expeditionPassLevelClaimId(lvl)))
+            }
+            for (c in 1..3) {
+                add(JsonPrimitive(SecureRewardClaimEngine.expeditionPassPrestigeClaimId(c)))
+            }
+        }
+        val futureStartMs = 9_999_999_999_999L
+        patchProfile(
+            storage,
+            mapOf(
+                "completedExpeditionCounts" to JsonObject(emptyMap()),
+                "expeditionStats" to JsonObject(mapOf("prestige_claimed" to JsonPrimitive(3L))),
+                "expeditionPassXp" to JsonPrimitive(ExpeditionPassCatalog.totalXpForMaxLevel + 6_000L),
+                "claimedExpeditionPassLevels" to kotlinx.serialization.json.JsonArray(all500ClaimKeys),
+                "claimedRewardLedger" to kotlinx.serialization.json.JsonArray(pollutedLedger),
+                "activeExpeditions" to JsonObject(
+                    mapOf(
+                        "exp_removed_legacy" to JsonPrimitive("standard|${rangerA.rangerId}||1000|900000"),
+                        "exp_turbo_prestige_phantom" to JsonPrimitive("overdrive|${rangerB.rangerId}||$futureStartMs|28800000"),
+                    ),
+                ),
+                "rewardIntegrityRepairedVersion" to JsonPrimitive(2L),
+            ),
+        )
+
+        // Reload repository: reconcileCatalogAdditions + repairProfileIntegrity must auto-heal the profile
+        repo = OfflineGameRepository(storage)
+        assertTrue(repo.ensurePlayerInitialized().isSuccess)
+
+        var repairedProfile = repo.observeProfile(uid).first()!!
+        assertEquals("Zero-play exploit pass XP must be reset to 0", 0L, repairedProfile.expeditionPassXp)
+        assertTrue("Zero-play exploit claimed levels must be cleared", repairedProfile.claimedExpeditionPassLevels.isEmpty())
+        assertTrue(
+            "Un-earned exp_pass:lvl:* ledger keys must be stripped so future level-ups remain claimable",
+            repairedProfile.claimedRewardLedger.none { it.startsWith("exp_pass:lvl:") || it.startsWith("exp_pass:prestige:") },
+        )
+        assertTrue(
+            "Non-expedition ledger keys must be preserved",
+            "tower:milestone:ZEOTOWER_F1" in repairedProfile.claimedRewardLedger,
+        )
+        assertTrue("Orphaned and un-earned hidden prestige slots must be cleared", repairedProfile.activeExpeditions.isEmpty())
+        assertTrue("Rangers must no longer be locked as busy", ExpeditionEngine.busyRangerIds(repairedProfile).isEmpty())
+
+        // Player can now deploy Rangers normally
+        val t0 = 5_000_000L
+        val deployRes = repo.deployExpedition(
+            profile = repairedProfile,
+            ownedRangers = rangers,
+            ownedZords = zords,
+            expeditionId = "exp_grid_recon",
+            difficulty = ExpeditionDifficulty.OVERDRIVE,
+            rangerId = rangerA.rangerId,
+            zordId = null,
+            nowMs = t0,
+        )
+        assertTrue("Player must be able to deploy Ranger after repair: ${deployRes.exceptionOrNull()?.message}", deployRes.isSuccess)
+
+        // Advance past timer and claim expedition rewards
+        repairedProfile = repo.observeProfile(uid).first()!!
+        val readyAt = t0 + ExpeditionDifficulty.OVERDRIVE.durationSeconds * 1000L + 1_000L
+        val claimExpRes = repo.claimExpedition(
+            profile = repairedProfile,
+            ownedRangers = rangers,
+            ownedZords = zords,
+            expeditionId = "exp_grid_recon",
+            nowMs = readyAt,
+        )
+        assertTrue("Player must be able to collect Expedition rewards: ${claimExpRes.exceptionOrNull()?.message}", claimExpRes.isSuccess)
+
+        // Verify Pass XP increased and Level 1 is now claimable AND succeeds when claimed
+        repairedProfile = repo.observeProfile(uid).first()!!
+        val passSnap = ExpeditionPassCatalog.computeSnapshot(repairedProfile)
+        assertTrue("Pass level must advance to at least 1 after completing expedition (xp=${repairedProfile.expeditionPassXp})", passSnap.currentLevel >= 1)
+        assertTrue("Claimable base level count must be >= 1", passSnap.claimableBaseLevelCount >= 1)
+
+        val claimPassLv1 = repo.claimExpeditionPassLevel(repairedProfile, 1)
+        assertTrue("Player must be able to collect Pass Lv. 1 reward: ${claimPassLv1.exceptionOrNull()?.message}", claimPassLv1.isSuccess)
     }
 }

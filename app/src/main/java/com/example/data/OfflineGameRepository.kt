@@ -530,11 +530,51 @@ class OfflineGameRepository(
         }
         val gridResetProfile = applyWeeklyGridDungeonResetIfNeeded(updatedProfile)
         val needsGridReset = gridResetProfile != updatedProfile
-        if (missingRangers.isEmpty() && missingZords.isEmpty() && !needsMasterOverhaulReset && !needsGridReset) return existing
+        val integrityProfile = applyIntegrityRepairIfNeeded(gridResetProfile)
+        val needsIntegrityRepair = integrityProfile != gridResetProfile
+        if (missingRangers.isEmpty() && missingZords.isEmpty() && !needsMasterOverhaulReset && !needsGridReset && !needsIntegrityRepair) return existing
         return existing.copy(
-            profile = gridResetProfile,
+            profile = integrityProfile,
             rangers = existing.rangers + missingRangers,
             zords = existing.zords + missingZords,
+        )
+    }
+
+    private fun applyIntegrityRepairIfNeeded(
+        dto: OfflineProfileDto,
+        nowMs: Long = System.currentTimeMillis(),
+    ): OfflineProfileDto {
+        val domain = dto.toDomain()
+        val repaired = com.example.model.SecureRewardClaimEngine.repairProfileIntegrity(domain, nowMs)
+        val needsRepair =
+            dto.rewardIntegrityRepairedVersion < com.example.model.SecureRewardClaimEngine.CURRENT_INTEGRITY_VERSION ||
+            repaired.expeditionPassXp != dto.expeditionPassXp ||
+            repaired.claimedExpeditionPassLevels != dto.claimedExpeditionPassLevels ||
+            repaired.claimedRewardLedger != dto.claimedRewardLedger ||
+            repaired.activeExpeditions != dto.activeExpeditions ||
+            repaired.expeditionStats != dto.expeditionStats ||
+            repaired.specOpsMissionWeaponAssignments != dto.specOpsMissionWeaponAssignments ||
+            repaired.multiZordIds != dto.multiZordIds
+        if (!needsRepair) return dto
+        return dto.copy(
+            powerCoins = repaired.powerCoins,
+            morphinCrystals = repaired.morphinCrystals,
+            supplyKeys = repaired.supplyKeys,
+            upgradeCores = repaired.upgradeCores,
+            zordAlloys = repaired.zordAlloys,
+            gridCreds = repaired.gridCreds,
+            expeditionGems = repaired.expeditionGems,
+            specOpsCrystals = repaired.specOpsCrystals,
+            gridDungeonCredits = repaired.gridDungeonCredits,
+            passXp = repaired.passXp,
+            multiZordIds = repaired.multiZordIds,
+            activeExpeditions = repaired.activeExpeditions,
+            expeditionPassXp = repaired.expeditionPassXp,
+            claimedExpeditionPassLevels = repaired.claimedExpeditionPassLevels,
+            expeditionStats = repaired.expeditionStats,
+            claimedRewardLedger = repaired.claimedRewardLedger,
+            specOpsMissionWeaponAssignments = repaired.specOpsMissionWeaponAssignments,
+            rewardIntegrityRepairedVersion = repaired.rewardIntegrityRepairedVersion,
         )
     }
 
@@ -3496,7 +3536,7 @@ class OfflineGameRepository(
     ): Result<ActiveExpeditionDeployment> = mutateSnapshot { snap ->
         val def = ExpeditionCatalog.getExpedition(expeditionId)
             ?: throw IllegalArgumentException("Unknown Expedition")
-        val p = snap.profile
+        val p = applyIntegrityRepairIfNeeded(snap.profile, nowMs)
         val domainProfile = p.toDomain()
         if (!ExpeditionCatalog.isExpeditionUnlocked(def, domainProfile)) {
             val challenge = ExpeditionCatalog.challengeFor(def.unlockChallengeId)
@@ -3556,7 +3596,7 @@ class OfflineGameRepository(
         val txResult = mutateSnapshot { snap ->
             val def = ExpeditionCatalog.getExpedition(expeditionId)
                 ?: throw IllegalArgumentException("Unknown Expedition")
-            val p = snap.profile
+            val p = applyIntegrityRepairIfNeeded(snap.profile, nowMs)
             val domainProfile = p.toDomain()
             val deployment = ExpeditionEngine.activeDeploymentFor(domainProfile, expeditionId)
                 ?: throw IllegalStateException("No active deployment found for ${def.title}!")
@@ -3726,10 +3766,10 @@ class OfflineGameRepository(
         ownedZords: List<OwnedZord>,
         nowMs: Long,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
+        val p = applyIntegrityRepairIfNeeded(snap.profile, nowMs)
         val domainProfile = p.toDomain()
         val readyEntries = p.activeExpeditions.entries.mapNotNull { (expKey, raw) ->
-            val decoded = ExpeditionEngine.decodeDeployment(raw)
+            val decoded = ExpeditionEngine.decodeDeployment(raw, fallbackExpeditionId = expKey)
             if (decoded == null) {
                 Triple(expKey, null as ActiveExpeditionDeployment?, true)
             } else if (decoded.isReady(nowMs)) {
@@ -3769,7 +3809,7 @@ class OfflineGameRepository(
                 cleanedStaleCount += 1
                 return@forEach
             }
-            val def = ExpeditionCatalog.getExpedition(deployment.expeditionId)
+            val def = ExpeditionCatalog.getExpedition(deployment.expeditionId.ifBlank { expKey })
             if (def == null) {
                 nextActive.remove(expKey)
                 cleanedStaleCount += 1
@@ -3911,8 +3951,8 @@ class OfflineGameRepository(
         profile: PlayerProfile,
         expeditionId: String,
     ): Result<Unit> = mutateSnapshot { snap ->
-        val p = snap.profile
-        if (expeditionId !in p.activeExpeditions) {
+        val p = applyIntegrityRepairIfNeeded(snap.profile)
+        if (expeditionId !in snap.profile.activeExpeditions && expeditionId !in p.activeExpeditions) {
             throw IllegalStateException("No active deployment to recall.")
         }
         val nextActive = p.activeExpeditions.toMutableMap().apply { remove(expeditionId) }
@@ -3925,7 +3965,7 @@ class OfflineGameRepository(
     ): Result<String> = mutateSnapshot { snap ->
         val levelDef = ExpeditionPassCatalog.getLevel(level)
             ?: throw IllegalArgumentException("Invalid Expedition Pass level $level")
-        val p = snap.profile
+        val p = applyIntegrityRepairIfNeeded(snap.profile)
         val domain = p.toDomain()
         val validation = com.example.model.SecureRewardClaimEngine.validateExpeditionPassLevelClaim(domain, level)
         val claimId = when (validation) {
@@ -3979,7 +4019,7 @@ class OfflineGameRepository(
     override suspend fun claimExpeditionPassPrestige(
         profile: PlayerProfile,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
+        val p = applyIntegrityRepairIfNeeded(snap.profile)
         val domain = p.toDomain()
         val validation = com.example.model.SecureRewardClaimEngine.validateExpeditionPassPrestigeClaim(domain)
         val claimId = when (validation) {
@@ -4010,7 +4050,7 @@ class OfflineGameRepository(
     override suspend fun claimAllExpeditionPassRewards(
         profile: PlayerProfile,
     ): Result<String> = mutateSnapshot { snap ->
-        val p = snap.profile
+        val p = applyIntegrityRepairIfNeeded(snap.profile)
         val domain = p.toDomain()
         val passSnap = ExpeditionPassCatalog.computeSnapshot(domain)
         val addedClaimIds = mutableListOf<String>()

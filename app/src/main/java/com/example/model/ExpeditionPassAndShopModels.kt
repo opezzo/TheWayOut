@@ -141,13 +141,22 @@ object ExpeditionPassCatalog {
         }
 
         val claimedSet = profile.claimedExpeditionPassLevels.toSet()
+        val ledgerSet = profile.claimedRewardLedger.toSet()
         var claimableBase = 0
         for (lvl in 1..currentLevel) {
-            if (levelClaimKey(lvl) !in claimedSet) claimableBase++
+            val isClaimed = levelClaimKey(lvl) in claimedSet ||
+                SecureRewardClaimEngine.expeditionPassLevelClaimId(lvl) in ledgerSet
+            if (!isClaimed) claimableBase++
         }
 
         val prestigeClaimed = (profile.expeditionStats["prestige_claimed"] ?: 0L).toInt().coerceAtLeast(0)
-        val claimablePrestige = (prestigeCycles - prestigeClaimed).coerceAtLeast(0)
+        var claimablePrestige = 0
+        for (offset in 1..(prestigeCycles - prestigeClaimed).coerceAtLeast(0)) {
+            val cycleIdx = prestigeClaimed + offset
+            if (SecureRewardClaimEngine.expeditionPassPrestigeClaimId(cycleIdx) !in ledgerSet) {
+                claimablePrestige++
+            }
+        }
 
         return ExpeditionPassSnapshot(
             totalXp = totalXp,

@@ -881,7 +881,7 @@ object ExpeditionCatalog {
     fun visibleExpeditions(profile: PlayerProfile): List<ExpeditionDef> {
         val prestigeUnlocked = ExpeditionPassCatalog.isPrestigeUnlocked(profile)
         return allExpeditions.filter { def ->
-            !def.isHiddenPrestige || prestigeUnlocked
+            !def.isHiddenPrestige || prestigeUnlocked || def.id in profile.activeExpeditions
         }
     }
 
@@ -911,20 +911,31 @@ object ExpeditionEngine {
     }
 
     /**
-     * Normalizes legacy saved deployment records (e.g. removed "master" difficulty)
-     * without altering startedAtMs, durationMs, or assigned Ranger/Zord.
+     * Normalizes legacy saved deployment records (e.g. removed "master" difficulty,
+     * 5-part pipe records with blank expeditionId, or corrupted negative/excessive durations)
+     * without altering startedAtMs or assigned Ranger/Zord.
      */
-    fun normalizeDeployment(deployment: ActiveExpeditionDeployment): ActiveExpeditionDeployment {
+    fun normalizeDeployment(
+        deployment: ActiveExpeditionDeployment,
+        fallbackExpeditionId: String = "",
+    ): ActiveExpeditionDeployment {
         val normalizedDifficulty = ExpeditionDifficulty.normalizeKey(deployment.difficultyKey)
-        val safeDuration = if (deployment.durationMs > 0L) {
+        val maxDurationMs = ExpeditionDifficulty.OVERDRIVE.durationSeconds * 1000L * 2L
+        val safeDuration = if (deployment.durationMs in 1L..maxDurationMs) {
             deployment.durationMs
         } else {
             ExpeditionDifficulty.fromKey(normalizedDifficulty).durationSeconds * 1000L
         }
-        return if (deployment.difficultyKey == normalizedDifficulty && deployment.durationMs == safeDuration) {
+        val safeExpId = deployment.expeditionId.ifBlank { fallbackExpeditionId }
+        return if (
+            deployment.difficultyKey == normalizedDifficulty &&
+            deployment.durationMs == safeDuration &&
+            deployment.expeditionId == safeExpId
+        ) {
             deployment
         } else {
             deployment.copy(
+                expeditionId = safeExpId,
                 difficultyKey = normalizedDifficulty,
                 durationMs = safeDuration,
             )
@@ -934,14 +945,18 @@ object ExpeditionEngine {
     fun encodeDeployment(deployment: ActiveExpeditionDeployment): String =
         json.encodeToString(normalizeDeployment(deployment))
 
-    fun decodeDeployment(raw: String): ActiveExpeditionDeployment? = runCatching {
+    fun decodeDeployment(raw: String, fallbackExpeditionId: String = ""): ActiveExpeditionDeployment? = runCatching {
         val trimmed = raw.trim()
         if (trimmed.startsWith("{")) {
-            normalizeDeployment(json.decodeFromString<ActiveExpeditionDeployment>(trimmed))
+            normalizeDeployment(
+                deployment = json.decodeFromString<ActiveExpeditionDeployment>(trimmed),
+                fallbackExpeditionId = fallbackExpeditionId,
+            )
         } else if (trimmed.contains("|")) {
             val parts = trimmed.split("|")
             val dep = when (parts.size) {
                 5 -> ActiveExpeditionDeployment(
+                    expeditionId = fallbackExpeditionId,
                     difficultyKey = parts[0],
                     rangerId = parts[1],
                     zordId = parts[2],
@@ -949,7 +964,7 @@ object ExpeditionEngine {
                     durationMs = parts[4].toLongOrNull() ?: 0L,
                 )
                 6 -> ActiveExpeditionDeployment(
-                    expeditionId = parts[0],
+                    expeditionId = parts[0].ifBlank { fallbackExpeditionId },
                     rangerId = parts[1],
                     zordId = parts[2],
                     difficultyKey = parts[3],
@@ -958,17 +973,26 @@ object ExpeditionEngine {
                 )
                 else -> json.decodeFromString<ActiveExpeditionDeployment>(trimmed)
             }
-            normalizeDeployment(dep)
+            normalizeDeployment(dep, fallbackExpeditionId = fallbackExpeditionId)
         } else {
-            normalizeDeployment(json.decodeFromString<ActiveExpeditionDeployment>(trimmed))
+            normalizeDeployment(
+                deployment = json.decodeFromString<ActiveExpeditionDeployment>(trimmed),
+                fallbackExpeditionId = fallbackExpeditionId,
+            )
         }
     }.getOrNull()
 
     fun activeDeployments(profile: PlayerProfile): List<ActiveExpeditionDeployment> =
-        profile.activeExpeditions.values.mapNotNull { decodeDeployment(it) }
+        profile.activeExpeditions.entries.mapNotNull { (expKey, raw) ->
+            if (ExpeditionCatalog.getExpedition(expKey) == null) {
+                null
+            } else {
+                decodeDeployment(raw, fallbackExpeditionId = expKey)
+            }
+        }
 
     fun activeDeploymentFor(profile: PlayerProfile, expeditionId: String): ActiveExpeditionDeployment? =
-        profile.activeExpeditions[expeditionId]?.let { decodeDeployment(it) }
+        profile.activeExpeditions[expeditionId]?.let { decodeDeployment(it, fallbackExpeditionId = expeditionId) }
 
     fun busyRangerIds(profile: PlayerProfile, excludeExpeditionId: String? = null): Set<String> =
         activeDeployments(profile)
