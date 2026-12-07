@@ -2694,7 +2694,7 @@ private fun PlayableRoomInstanceContent(
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(175.dp)
+                    .height(285.dp)
                     .testTag("room_backdrop_card_${room.id}"),
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {

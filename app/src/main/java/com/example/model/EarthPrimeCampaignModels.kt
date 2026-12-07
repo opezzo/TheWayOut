@@ -64,9 +64,8 @@ enum class CampaignZordDeployOption(
     val shortLabel: String,
     val description: String,
 ) {
-    EQUIPPED_ZORD("EQUIPPED ZORD", "Deploy Equipped Zord (Zord Missions & In-Battle Zord Support)"),
-    DIRECT_ZORD_COMBAT("PILOT ZORD", "Fight Mission Directly in Equipped Zord"),
-    STORY_OR_STANDARD("STORY / RANGERS", "Standard Story Trial Zord / Ranger-Only Loadout"),
+    STORY_OR_STANDARD("STORY ZORD", "Pilot Story Zord"),
+    EQUIPPED_ZORD("MY ZORD", "Pilot Equipped Zord"),
 }
 
 /**
@@ -1874,8 +1873,9 @@ object EarthPrimeCampaignCatalog {
 
     fun isMissionCleared(profile: PlayerProfile, missionId: String): Boolean {
         if ((profile.missionStars[missionId] ?: 0L) >= 1L) return true
+        if (StoryDifficulty.entries.any { diff -> earnedStarsForMission(profile, missionId, diff) >= 1 }) return true
         return StoryDifficulty.entries.any { diff ->
-            earnedStarsForMission(profile, missionId, diff) >= 1
+            StoryDifficultyEngine.clearKey(missionId, diff) in profile.missionDifficultyClears
         }
     }
 
@@ -1898,17 +1898,26 @@ object EarthPrimeCampaignCatalog {
     fun isUnrestrictedReplayUnlocked(profile: PlayerProfile, actId: String): Boolean =
         isActStoryCompleted(profile, actId)
 
+    fun isMissionReplayUnlocked(profile: PlayerProfile, mission: ActMissionDef): Boolean =
+        isMissionCleared(profile, mission.id) || isUnrestrictedReplayUnlocked(profile, mission.actId)
+
+    fun canChooseZordOptionForMission(profile: PlayerProfile, mission: ActMissionDef): Boolean =
+        mission.hasZordGameplay &&
+            isEquippedZordUnlockedForCampaign(profile) &&
+            isMissionReplayUnlocked(profile, mission)
+
     /**
-     * Enforces featured story Ranger trial during first playthrough (prior to Act completion).
-     * Once the Act story is completed, Unrestricted Replay allows any owned Rangers/Zords.
+     * Enforces featured story Ranger trial during first playthrough (prior to clearing the mission
+     * or completing the Act story). Once a mission has a completion, the player can deploy their own team.
      */
     fun requiresForcedTrialRanger(profile: PlayerProfile, mission: ActMissionDef): Boolean =
         (mission.forcedTrialRangerId != null || mission.forcedTrialRangerIds.isNotEmpty()) &&
-            !isUnrestrictedReplayUnlocked(profile, mission.actId)
+            !isMissionReplayUnlocked(profile, mission)
 
     /**
-     * Story Zord lock applies ONLY before initial completion of Mission 1-8 (or when the
-     * player explicitly chooses STORY_OR_STANDARD after unlocking Equipped Zord).
+     * Enforces featured Story Zord until the mission has at least one completion (or the Act is cleared).
+     * Once the mission is cleared and Equipped Zord is unlocked, the player can toggle between
+     * STORY_OR_STANDARD ("STORY ZORD") and EQUIPPED_ZORD ("MY ZORD").
      */
     fun requiresForcedStoryZord(
         profile: PlayerProfile,
@@ -1917,10 +1926,8 @@ object EarthPrimeCampaignCatalog {
     ): Boolean {
         val hasForcedZord = mission.forcedStoryZordId != null || mission.forcedStoryZordIds.isNotEmpty()
         if (!hasForcedZord) return false
-        if (isEquippedZordUnlockedForCampaign(profile)) {
-            return selectedOption == CampaignZordDeployOption.STORY_OR_STANDARD
-        }
-        return !isUnrestrictedReplayUnlocked(profile, mission.actId)
+        if (!isMissionReplayUnlocked(profile, mission)) return true
+        return selectedOption == CampaignZordDeployOption.STORY_OR_STANDARD
     }
 
     fun isMissionUnlocked(profile: PlayerProfile, mission: ActMissionDef): Boolean {

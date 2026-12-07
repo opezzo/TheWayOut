@@ -939,8 +939,7 @@ private fun EarthPrimeActMissionCard(
                 }
             }
 
-            val equippedZordUnlocked = EarthPrimeCampaignCatalog.isEquippedZordUnlockedForCampaign(profile)
-            if (equippedZordUnlocked && isUnlocked && mission.hasZordGameplay) {
+            if (isUnlocked && EarthPrimeCampaignCatalog.canChooseZordOptionForMission(profile, mission)) {
                 val activeZordOption = EarthPrimeCampaignCatalog.zordOptionForMission(mission.id)
                 val equippedZordLabel = remember(profile.activeZordId, profile.multiZordIds, mission.allowMultiZordDeployment) {
                     if (mission.allowMultiZordDeployment && profile.multiZordIds.isNotEmpty()) {
@@ -950,77 +949,55 @@ private fun EarthPrimeActMissionCard(
                         GameCatalog.getZord(profile.activeZordId)?.name ?: "Dino Megazord"
                     }
                 }
-                val availableOptions = remember(mission.id) {
-                    if (mission.protectedAlly != null) {
-                        listOf(
-                            com.example.model.CampaignZordDeployOption.EQUIPPED_ZORD,
-                            com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD,
-                        )
-                    } else {
-                        com.example.model.CampaignZordDeployOption.entries
-                    }
-                }
                 Surface(
                     color = SteelSurface,
-                    border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.65f)),
-                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, DragonEmerald.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("campaign_zord_option_box_${mission.id}"),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Text(
+                            text = "ZORD: ${equippedZordLabel.uppercase()}",
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = DragonEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 6.dp),
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = "EQUIPPED ZORD: ${equippedZordLabel.uppercase()}",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = DragonEmerald,
-                            )
-                            Text(
-                                text = if (mission.isStoryZordMission) "ZORD MISSION" else "CAMPAIGN ZORD OPTION",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MorphinGold,
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            availableOptions.forEach { opt ->
+                            com.example.model.CampaignZordDeployOption.entries.forEach { opt ->
                                 val isOptSelected = activeZordOption == opt
-                                val optLabel = when {
-                                    mission.isStoryZordMission && opt == com.example.model.CampaignZordDeployOption.EQUIPPED_ZORD -> "USE EQUIPPED"
-                                    mission.isStoryZordMission && opt == com.example.model.CampaignZordDeployOption.DIRECT_ZORD_COMBAT -> "PILOT EQUIPPED"
-                                    mission.isStoryZordMission && opt == com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD -> "STORY ZORD"
-                                    else -> opt.shortLabel
-                                }
                                 Surface(
                                     onClick = { EarthPrimeCampaignCatalog.setZordOptionForMission(mission.id, opt) },
-                                    color = if (isOptSelected) DragonEmerald.copy(alpha = 0.22f) else ObsidianVoid,
+                                    color = if (isOptSelected) DragonEmerald.copy(alpha = 0.24f) else ObsidianVoid,
                                     border = BorderStroke(
                                         1.dp,
                                         if (isOptSelected) DragonEmerald else BorderSteel,
                                     ),
-                                    shape = RoundedCornerShape(6.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("zord_opt_${mission.id}_${opt.name.lowercase()}"),
+                                    shape = RoundedCornerShape(5.dp),
+                                    modifier = Modifier.testTag("zord_opt_${mission.id}_${opt.name.lowercase()}"),
                                 ) {
                                     Text(
-                                        text = optLabel,
-                                        fontSize = 8.5.sp,
+                                        text = opt.shortLabel,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = if (isOptSelected) DragonEmerald else TextSecondary,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                     )
                                 }
                             }

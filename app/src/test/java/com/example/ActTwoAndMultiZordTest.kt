@@ -266,7 +266,14 @@ class ActTwoAndMultiZordTest {
         val act1M8 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_1_M8)!!
         val act2M10 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M10)!!
         assertFalse(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM8Profile, act1M8))
-        assertFalse(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM8Profile, act2M10))
+        // Uncompleted missions lock you into the story Zord until that mission is cleared:
+        assertTrue(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM8Profile, act2M10))
+        val postM10Profile = postM8Profile.copy(
+            missionStars = postM8Profile.missionStars + (
+                EarthPrimeCampaignCatalog.ACT_2_M10 to 1L
+            ),
+        )
+        assertFalse(EarthPrimeCampaignCatalog.requiresForcedStoryZord(postM10Profile, act2M10))
 
         val ownedZords = listOf(
             OwnedZord("zord_max_solarzord", level = 20, unlocked = true),

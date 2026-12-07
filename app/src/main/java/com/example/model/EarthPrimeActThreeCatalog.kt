@@ -181,6 +181,8 @@ object EarthPrimeActThreeCatalog {
             recommendedLevel = 29,
             targetTurns = 6,
             isStoryZordMission = true,
+            isRescueMission = true,
+            protectedAlly = act3ProtectedCivilianShuttle,
             forcedTrialRangerIds = listOf(IN_SPACE_YELLOW_ID, IN_SPACE_PINK_ID),
             forcedStoryZordId = ASTRO_MEGASHIP_ZORD_ID,
             customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,

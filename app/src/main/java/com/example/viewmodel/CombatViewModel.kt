@@ -787,10 +787,7 @@ class CombatViewModel : ViewModel() {
         val activeCombo = synergy.primaryCombo
         val diffTag = if (difficulty != StoryDifficulty.NORMAL) " [${difficulty.label.uppercase()}]" else ""
 
-        val forceDirectZordCombat = canUseEquippedZord &&
-            (actMission == null || actMission.hasZordGameplay) &&
-            selectedZordOption == com.example.model.CampaignZordDeployOption.DIRECT_ZORD_COMBAT &&
-            resolvedMission.protectedAlly == null
+        val forceDirectZordCombat = false
         val synthesizedGiantBoss = resolvedMission.giantBoss ?: if (forceDirectZordCombat) {
             val leadEnemy = resolvedMission.enemies.maxByOrNull { it.hp }
             EnemyTemplate(

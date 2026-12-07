@@ -492,14 +492,14 @@ object PixelVfxAssetCompositionResolver {
             VfxRenderPattern.STAFF_SHOCK_SWING -> {
                 layers.add(
                     PixelVfxCompositeLayerSpec(
-                        assetKey = if (isMysticForce) PixelVfxAssetLibrary.MORPH_GRID else PixelVfxAssetLibrary.SWORD_SLASH,
+                        assetKey = if (isMysticForce) PixelVfxAssetLibrary.MORPH_GRID else PixelVfxAssetLibrary.HIT_SPARKS,
                         pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
                         anchorMode = CompositeAnchorMode.TARGET_CENTER,
                         startProgress = 0.16f,
                         endProgress = 0.82f,
-                        scaleX = 1.30f * scale,
-                        scaleY = 1.30f * scale,
-                        alpha = 0.96f,
+                        scaleX = 1.25f * scale,
+                        scaleY = 1.25f * scale,
+                        alpha = 0.92f,
                         recolorStrength = 0.84f,
                     ),
                 )

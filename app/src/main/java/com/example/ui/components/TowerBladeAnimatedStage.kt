@@ -202,6 +202,8 @@ fun TowerBladeAnimatedWindow(
     onOpenMilestones: () -> Unit,
     onOpenModifiers: () -> Unit,
     modifier: Modifier = Modifier,
+    companionShowcaseRanger: RangerDef? = null,
+    companionShowcaseSuitFormId: String? = null,
 ) {
     val transition = rememberInfiniteTransition(label = "tower_window_${tower.key}")
     val parallax by transition.animateFloat(
@@ -299,11 +301,11 @@ fun TowerBladeAnimatedWindow(
                 BattleTowerId.AQUITAR_RED_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
                 BattleTowerId.AQUITAR_BLACK_ABYSS -> drawWolfPagodaVfx(fxPhase, pulse)
                 BattleTowerId.OVERDRIVE_BLUE_GYRO_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
-                BattleTowerId.ASTRO_SPACE_SPIRE -> drawGalaxyStratoforceVfx(fxPhase, pulse)
+                BattleTowerId.ASTRO_SPACE_SPIRE -> drawAstroStarlightDuoVfx(fxPhase, pulse)
             }
         }
 
-        // Layer 4: Live Foreground Stage (Animated Featured Ranger / Challenger + Active Zord Pod)
+        // Layer 4: Live Foreground Stage (Animated Featured Ranger / Duo Showcase + Active Zord Pod)
         Row(
             modifier = Modifier
                 .matchParentSize()
@@ -311,29 +313,80 @@ fun TowerBladeAnimatedWindow(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Left/Center-Left: Live Animated Option B Ranger Showcase
+            // Left/Center-Left: Live Animated Option B Ranger Showcase (or Duo Showcase when companionShowcaseRanger != null)
             Box(
                 modifier = Modifier
-                    .weight(1.1f)
+                    .weight(if (companionShowcaseRanger != null) 1.35f else 1.1f)
                     .fillMaxHeight(),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                Hd2dRangerSpritePreview(
-                    rangerId = showcaseRanger.id,
-                    rangerName = showcaseRanger.name,
-                    fallbackDef = showcaseRanger,
-                    suitFormId = showcaseSuitFormId,
-                    animCategory = RangerAnimCategory.IDLE,
-                    interactiveTapFlourish = true,
-                    showPedestal = true,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                if (companionShowcaseRanger != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("tower_duo_ranger_showcase_${tower.key}"),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Hd2dRangerSpritePreview(
+                                rangerId = showcaseRanger.id,
+                                rangerName = showcaseRanger.name,
+                                fallbackDef = showcaseRanger,
+                                suitFormId = showcaseSuitFormId,
+                                animCategory = RangerAnimCategory.IDLE,
+                                interactiveTapFlourish = true,
+                                showPedestal = true,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("tower_showcase_ranger_${showcaseRanger.id}"),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) {
+                            Hd2dRangerSpritePreview(
+                                rangerId = companionShowcaseRanger.id,
+                                rangerName = companionShowcaseRanger.name,
+                                fallbackDef = companionShowcaseRanger,
+                                suitFormId = companionShowcaseSuitFormId,
+                                animCategory = RangerAnimCategory.IDLE,
+                                interactiveTapFlourish = true,
+                                showPedestal = true,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("tower_showcase_ranger_${companionShowcaseRanger.id}"),
+                            )
+                        }
+                    }
+                } else {
+                    Hd2dRangerSpritePreview(
+                        rangerId = showcaseRanger.id,
+                        rangerName = showcaseRanger.name,
+                        fallbackDef = showcaseRanger,
+                        suitFormId = showcaseSuitFormId,
+                        animCategory = RangerAnimCategory.IDLE,
+                        interactiveTapFlourish = true,
+                        showPedestal = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("tower_showcase_ranger_${showcaseRanger.id}"),
+                    )
+                }
             }
 
             // Right Stage Column: Tower Lore Callout + Active Zord Readiness Hologram
             Column(
                 modifier = Modifier
-                    .weight(0.95f)
+                    .weight(if (companionShowcaseRanger != null) 0.85f else 0.95f)
                     .fillMaxHeight()
                     .padding(start = 6.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
@@ -645,7 +698,11 @@ fun TowerBladeAnimatedWindow(
                         )
                     }
                     Text(
-                        text = showcaseRanger.name.uppercase(),
+                        text = if (companionShowcaseRanger != null) {
+                            "${showcaseRanger.name.uppercase()} & ${companionShowcaseRanger.name.uppercase()}"
+                        } else {
+                            showcaseRanger.name.uppercase()
+                        },
                         fontSize = 7.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = TextSecondary,
@@ -866,3 +923,52 @@ private fun DrawScope.drawGalaxyStratoforceVfx(phase: Float, pulse: Float) {
         drawCircle(color = col.copy(alpha = a), radius = if (i % 2 == 0) 3.2f else 2.1f, center = Offset(x, y))
     }
 }
+
+private fun DrawScope.drawAstroStarlightDuoVfx(phase: Float, pulse: Float) {
+    val w = size.width
+    val h = size.height
+    val astroPink = Color(0xFFF472B6)
+
+    // Twin Astro Starlight auras behind In Space Pink Ranger (left) and In Space Yellow Ranger (next to her)
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                astroPink.copy(alpha = 0.32f * pulse),
+                CyberCyan.copy(alpha = 0.14f * pulse),
+                Color.Transparent,
+            ),
+            center = Offset(w * 0.19f, h * 0.54f),
+            radius = h * 0.38f,
+        ),
+        radius = h * 0.38f,
+        center = Offset(w * 0.19f, h * 0.54f),
+    )
+
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                MorphinGold.copy(alpha = 0.32f * pulse),
+                astroPink.copy(alpha = 0.14f * pulse),
+                Color.Transparent,
+            ),
+            center = Offset(w * 0.42f, h * 0.54f),
+            radius = h * 0.38f,
+        ),
+        radius = h * 0.38f,
+        center = Offset(w * 0.42f, h * 0.54f),
+    )
+
+    for (i in 0 until 9) {
+        val t = (phase + i * 0.11f) % 1f
+        val x = w * (0.07f + i * 0.105f) + sin((t * 2f * PI + i).toDouble()).toFloat() * 8f
+        val y = h * (0.84f - t * 0.68f)
+        val a = sin(t * PI).toFloat().coerceIn(0f, 1f) * 0.78f
+        val col = when (i % 3) {
+            0 -> astroPink
+            1 -> MorphinGold
+            else -> CyberCyan
+        }
+        drawCircle(color = col.copy(alpha = a), radius = if (i % 2 == 0) 3.2f else 2.1f, center = Offset(x, y))
+    }
+}
+

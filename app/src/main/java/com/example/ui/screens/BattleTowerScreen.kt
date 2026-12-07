@@ -449,6 +449,12 @@ private fun TowerSinglePageBladeContent(
     val showcaseSuitFormId = remember(showcaseRanger.id, profile.equippedSuits) {
         profile.equippedSuits[showcaseRanger.id]
     }
+    val companionShowcaseRanger = remember(tower) {
+        tower.companionFeaturedRangerId?.let { GameCatalog.getRanger(it) }
+    }
+    val companionShowcaseSuitFormId = remember(companionShowcaseRanger?.id, profile.equippedSuits) {
+        companionShowcaseRanger?.id?.let { profile.equippedSuits[it] }
+    }
     val activeCombo = remember(profile.activeCombinedZordId, profile.activeZordId, data.zords) {
         val candidateId = profile.activeCombinedZordId.ifBlank { profile.activeZordId }
         ZordCombinationCatalog.getCombination(candidateId)
@@ -491,6 +497,8 @@ private fun TowerSinglePageBladeContent(
                 selectedModifierIds = selectedModifierIds,
                 onOpenMilestones = onOpenMilestones,
                 onOpenModifiers = onOpenModifiers,
+                companionShowcaseRanger = companionShowcaseRanger,
+                companionShowcaseSuitFormId = companionShowcaseSuitFormId,
             )
 
             // 2. Floor Reward Projection Strip

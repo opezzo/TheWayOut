@@ -121,47 +121,57 @@ object DimensionalBattlefieldCanvas {
             }
         }
 
-        // === LAYER 4 (BASE): STRAIGHT-ON FIGHTING-PLANE FLOOR DECK & ARCHITECTURAL CURB ===
-        drawStraightOnFightingFloor(
-            environment = environment,
-            camera = camera,
-            state = state,
-            stageClockSec = stageClockSec,
-            combatFlash = combatFlash,
-            activeGlowColor = activeGlowColor,
-        )
-
-        // === LAYER 3: NEAR-STAGE ARCHITECTURAL FRAMING & DESTRUCTION DEBRIS ===
-        drawNearStageFraming(
-            environment = environment,
-            camera = camera,
-            state = state,
-            animPhase = animPhase,
-            combatFlash = combatFlash,
-        )
-        drawPerspectiveWallMachinery(
-            environment = environment,
-            camera = camera,
-            stageClockSec = stageClockSec,
-            animPhase = animPhase,
-        )
-
-        // === LAYER 4 (TACTICAL): LOW-PROFILE FIGHTING-PLANE STANCE MARKERS & UNIT CONTACT SHADOWS ===
-        if (!state.inZordPhase) {
-            drawStraightOnTacticalStanceMarkers(
-                camera = camera,
-                state = state,
-                baseSpriteScale = baseSpriteScale,
+        if (environment.isZeroGravitySpaceOrSky) {
+            drawZeroGravitySpaceAndSkyContinuum(
                 environment = environment,
-                animPhase = animPhase,
+                camera = camera,
+                stageClockSec = stageClockSec,
+                combatFlash = combatFlash,
+                activeGlowColor = activeGlowColor,
             )
         } else {
-            drawColossalFightingZoneBand(
-                camera = camera,
+            // === LAYER 4 (BASE): STRAIGHT-ON FIGHTING-PLANE FLOOR DECK & ARCHITECTURAL CURB ===
+            drawStraightOnFightingFloor(
                 environment = environment,
-                animPhase = animPhase,
-                destructionLevel = state.arenaDestructionLevel,
+                camera = camera,
+                state = state,
+                stageClockSec = stageClockSec,
+                combatFlash = combatFlash,
+                activeGlowColor = activeGlowColor,
             )
+
+            // === LAYER 3: NEAR-STAGE ARCHITECTURAL FRAMING & DESTRUCTION DEBRIS ===
+            drawNearStageFraming(
+                environment = environment,
+                camera = camera,
+                state = state,
+                animPhase = animPhase,
+                combatFlash = combatFlash,
+            )
+            drawPerspectiveWallMachinery(
+                environment = environment,
+                camera = camera,
+                stageClockSec = stageClockSec,
+                animPhase = animPhase,
+            )
+
+            // === LAYER 4 (TACTICAL): LOW-PROFILE FIGHTING-PLANE STANCE MARKERS & UNIT CONTACT SHADOWS ===
+            if (!state.inZordPhase) {
+                drawStraightOnTacticalStanceMarkers(
+                    camera = camera,
+                    state = state,
+                    baseSpriteScale = baseSpriteScale,
+                    environment = environment,
+                    animPhase = animPhase,
+                )
+            } else {
+                drawColossalFightingZoneBand(
+                    camera = camera,
+                    environment = environment,
+                    animPhase = animPhase,
+                    destructionLevel = state.arenaDestructionLevel,
+                )
+            }
         }
 
         if (livingController != null && livingRuntimeState != null) {
@@ -176,26 +186,166 @@ object DimensionalBattlefieldCanvas {
         }
 
         // Grounded multi-layered contact shadows & rim reflections anchoring every fighter onto the floor
+        // (or zero-gravity thruster aura in open space/atmosphere scenes)
         state.allies.forEachIndexed { idx, unit ->
             if (unit.isAlive && idx in allyPlacements.indices) {
-                drawUnitGroundedShadow(
-                    placement = allyPlacements[idx],
-                    rimColor = environment.rimLightColor,
-                    unitAccent = unit.primaryColor,
-                    isColossal = state.inZordPhase || unit.isZord || unit.isMegazord,
-                )
+                if (environment.isZeroGravitySpaceOrSky) {
+                    drawUnitZeroGravityThrusterAura(
+                        placement = allyPlacements[idx],
+                        rimColor = environment.rimLightColor,
+                        unitAccent = unit.primaryColor,
+                        stageClockSec = stageClockSec,
+                        seedIndex = idx,
+                    )
+                } else {
+                    drawUnitGroundedShadow(
+                        placement = allyPlacements[idx],
+                        rimColor = environment.rimLightColor,
+                        unitAccent = unit.primaryColor,
+                        isColossal = state.inZordPhase || unit.isZord || unit.isMegazord,
+                    )
+                }
             }
         }
         state.enemies.forEachIndexed { idx, unit ->
             if (unit.isAlive && idx in enemyPlacements.indices) {
-                drawUnitGroundedShadow(
-                    placement = enemyPlacements[idx],
-                    rimColor = environment.rimLightColor,
-                    unitAccent = unit.primaryColor,
-                    isColossal = state.inZordPhase || unit.isGiant,
-                )
+                if (environment.isZeroGravitySpaceOrSky) {
+                    drawUnitZeroGravityThrusterAura(
+                        placement = enemyPlacements[idx],
+                        rimColor = environment.rimLightColor,
+                        unitAccent = unit.primaryColor,
+                        stageClockSec = stageClockSec,
+                        seedIndex = idx + 10,
+                    )
+                } else {
+                    drawUnitGroundedShadow(
+                        placement = enemyPlacements[idx],
+                        rimColor = environment.rimLightColor,
+                        unitAccent = unit.primaryColor,
+                        isColossal = state.inZordPhase || unit.isGiant,
+                    )
+                }
             }
         }
+    }
+
+    private fun DrawScope.drawZeroGravitySpaceAndSkyContinuum(
+        environment: BattlefieldEnvironmentSpec,
+        camera: BattlefieldCameraState,
+        stageClockSec: Float,
+        combatFlash: Float,
+        activeGlowColor: Color,
+    ) {
+        val w = size.width
+        val h = size.height
+        val horizonY = camera.horizonYPx
+        val isUpperAtmosphere = environment.id == "env_act3_upper_atmosphere"
+
+        // Translucent atmospheric/deep-space depth veil so the full-bleed space/sky artwork
+        // shows right through the lower stage without any flat floor, parapet curb, or pavement grid.
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    environment.ambientFogColor.copy(alpha = if (isUpperAtmosphere) 0.16f else 0.18f),
+                    environment.skyZenithColor.copy(alpha = if (isUpperAtmosphere) 0.28f else 0.34f),
+                ),
+                startY = horizonY * 0.85f,
+                endY = h,
+            ),
+            topLeft = Offset(0f, horizonY * 0.85f),
+            size = Size(w, (h - horizonY * 0.85f).coerceAtLeast(1f)),
+        )
+
+        if (isUpperAtmosphere) {
+            // Drifting stratospheric cloud wisps & upper-atmosphere slipstream streaks below the ships
+            for (i in 0 until 7) {
+                val drift = ((stageClockSec * (0.045f + (i % 3) * 0.018f) + i * 0.17f) % 1.25f) - 0.12f
+                val cx = w * (1.05f - drift)
+                val cy = horizonY + (h - horizonY) * (0.18f + (i * 0.12f) % 0.72f)
+                val cloudW = w * (0.24f + (i % 3) * 0.09f)
+                val cloudH = h * (0.042f + (i % 2) * 0.018f)
+                drawOval(
+                    color = environment.rimLightColor.copy(alpha = 0.11f + (i % 3) * 0.03f),
+                    topLeft = Offset(cx - cloudW * 0.5f, cy - cloudH * 0.5f),
+                    size = Size(cloudW, cloudH),
+                )
+            }
+            for (s in 0 until 10) {
+                val slip = ((stageClockSec * 0.55f + s * 0.13f) % 1f)
+                val sx = w * (1f - slip)
+                val sy = h * (0.34f + (s * 0.062f) % 0.58f)
+                val streakLen = w * (0.07f + (s % 3) * 0.03f)
+                drawLine(
+                    color = Color.White.copy(alpha = 0.16f),
+                    start = Offset(sx, sy),
+                    end = Offset(sx + streakLen, sy),
+                    strokeWidth = 1.6f,
+                )
+            }
+        } else {
+            // Deep-space nebula glow & starfield continuing seamlessly across the lower half of the screen
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        environment.horizonGlowColor.copy(alpha = 0.18f + combatFlash * 0.08f),
+                        environment.ambientFogColor.copy(alpha = 0.09f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.48f, h * 0.74f),
+                    radius = w * 0.52f,
+                ),
+                topLeft = Offset(0f, horizonY),
+                size = Size(w, (h - horizonY).coerceAtLeast(1f)),
+            )
+        }
+
+        // Foreground & lower-stage starfield so deep space / upper stratosphere feels open and three-dimensional
+        val starCount = if (isUpperAtmosphere) 16 else 34
+        for (i in 0 until starCount) {
+            val seed = (i * 97 + 31) % 100
+            val driftX = (stageClockSec * (0.018f + (i % 4) * 0.009f)) % 1f
+            val sx = ((seed / 100f) - driftX + 1f) % 1f * w
+            val sy = horizonY * 0.65f + ((i * 53 + 19) % 100) / 100f * (h - horizonY * 0.65f)
+            val twinkle = 0.35f + 0.65f * kotlin.math.abs(sin((stageClockSec * 1.9f + i * 0.7f).toDouble())).toFloat()
+            val starRadius = if (i % 6 == 0) 2.2f else 1.35f
+            val starColor = when {
+                i % 5 == 0 -> environment.rimLightColor
+                i % 3 == 0 -> activeGlowColor
+                else -> Color.White
+            }
+            drawCircle(
+                color = starColor.copy(alpha = (if (isUpperAtmosphere) 0.42f else 0.78f) * twinkle),
+                radius = starRadius,
+                center = Offset(sx, sy),
+            )
+        }
+    }
+
+    private fun DrawScope.drawUnitZeroGravityThrusterAura(
+        placement: ProjectedCombatantPlacement,
+        rimColor: Color,
+        unitAccent: Color,
+        stageClockSec: Float,
+        seedIndex: Int,
+    ) {
+        val pulse = 0.82f + 0.18f * sin((stageClockSec * 4.2f + seedIndex * 1.3f).toDouble()).toFloat()
+        val rx = placement.shadowRadiusX * 0.88f * pulse
+        val ry = placement.shadowRadiusY * 0.72f * pulse
+        val center = Offset(placement.footAnchor.x, placement.footAnchor.y - ry * 0.35f)
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    rimColor.copy(alpha = 0.26f * pulse),
+                    unitAccent.copy(alpha = 0.12f * pulse),
+                    Color.Transparent,
+                ),
+                center = center,
+                radius = rx.coerceAtLeast(12f),
+            ),
+            topLeft = Offset(center.x - rx, center.y - ry),
+            size = Size(rx * 2f, ry * 2f),
+        )
     }
 
     /**
@@ -281,31 +431,33 @@ object DimensionalBattlefieldCanvas {
             )
         }
 
-        // Subtle foreground stage apron silhouette at bottom edge for MK-style foreground depth framing
-        val apronTop = (camera.groundBottomY - h * 0.015f).coerceAtLeast(h * 0.90f)
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    Color(0xFF03050B).copy(alpha = 0.58f),
-                    Color(0xFF020408).copy(alpha = 0.84f),
+        if (!environment.isZeroGravitySpaceOrSky) {
+            // Subtle foreground stage apron silhouette at bottom edge for MK-style foreground depth framing
+            val apronTop = (camera.groundBottomY - h * 0.015f).coerceAtLeast(h * 0.90f)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color(0xFF03050B).copy(alpha = 0.58f),
+                        Color(0xFF020408).copy(alpha = 0.84f),
+                    ),
+                    startY = apronTop,
+                    endY = h,
                 ),
-                startY = apronTop,
-                endY = h,
-            ),
-            topLeft = Offset(0f, apronTop),
-            size = Size(w, (h - apronTop).coerceAtLeast(1f)),
-        )
+                topLeft = Offset(0f, apronTop),
+                size = Size(w, (h - apronTop).coerceAtLeast(1f)),
+            )
 
-        // Prompt 4 Reusable Game-Wide Foreground Environmental Framing (peripheral edges only —
-        // hanging cables, corner girders, rotating foreground gear silhouettes, ambient warning lights;
-        // strictly outside central combatant band so Rangers, enemies, and HUD stay 100% clear)
-        drawDimensionalForegroundFraming(
-            environment = environment,
-            camera = camera,
-            stageClockSec = stageClockSec,
-            animPhase = animPhase,
-        )
+            // Prompt 4 Reusable Game-Wide Foreground Environmental Framing (peripheral edges only —
+            // hanging cables, corner girders, rotating foreground gear silhouettes, ambient warning lights;
+            // strictly outside central combatant band so Rangers, enemies, and HUD stay 100% clear)
+            drawDimensionalForegroundFraming(
+                environment = environment,
+                camera = camera,
+                stageClockSec = stageClockSec,
+                animPhase = animPhase,
+            )
+        }
 
         // Subtle CRT arcade scanline texture (very light, preserves crisp HD pixel art)
         var sy = 0f

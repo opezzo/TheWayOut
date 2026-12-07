@@ -1492,7 +1492,54 @@ object ZordCombatReworkCatalog {
         finDesc = "Unfolds full golden solar arrays in Warrior Mode to unleash a blinding orbital beam annihilation!",
     )
 
+    private val astroMegashipProfile: ZordCombatProfile = individual(
+        zordId = "zord_astro_megaship",
+        missingReason = "Starship Carrier Mode: focuses on Twin Laser Turrets, Deflector Hull Shielding, and Hyper-Warp Ion Broadside without humanoid Saber melee.",
+        move1 = ZordCombatMoveDef(
+            actionKey = "primary",
+            name = "Twin Laser Turret Salvo",
+            role = ZordMoveSlotRole.STANDARD,
+            classification = ZordMoveClassification.QUICK,
+            damageCategory = DamageCategory.RANGED,
+            energyCost = 0,
+            baseEnergyGain = 24,
+            multiplier = 1.32f,
+            armorPiercePct = 0.14f,
+            description = "Sweeping dorsal twin-turret laser barrage during a high-speed flyby (+24 EN).",
+        ),
+        move2 = ZordCombatMoveDef(
+            actionKey = "secondary",
+            name = "Deflector Hull Overcharge",
+            role = ZordMoveSlotRole.DEFENSE,
+            classification = ZordMoveClassification.GUARD,
+            damageCategory = DamageCategory.SPECIAL_GRID,
+            energyCost = 18,
+            baseEnergyGain = 8,
+            multiplier = 1.66f,
+            shieldPercent = 0.25f,
+            stabilizesComponent = true,
+            description = "Reinforces the Astro Megaship's energy shields while firing broadside pulse blasts (+25% Shield).",
+        ),
+        move3 = ZordCombatMoveDef(
+            actionKey = "signature",
+            name = "Hyper-Warp Ion Broadside!",
+            role = ZordMoveSlotRole.SIGNATURE,
+            classification = ZordMoveClassification.HEAVY,
+            damageCategory = DamageCategory.SPECIAL_GRID,
+            energyCost = 40,
+            baseEnergyGain = 0,
+            multiplier = 2.38f,
+            inflictsBurn = true,
+            breaksGuard = true,
+            armorPiercePct = 0.20f,
+            description = "Fires the Astro Megaship's full dorsal & bow ion batteries in a blinding hyper-warp barrage!",
+        ),
+    )
+
     fun profileFor(zordId: String, formId: String? = null): ZordCombatProfile {
+        if (zordId == "zord_astro_megaship") {
+            return astroMegashipProfile
+        }
         if (zordId == "zord_tor_shuttle" && (formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true))) {
             return torBattleModeProfile
         }
@@ -1874,6 +1921,12 @@ object ZordComponentCatalog {
             comp("zord_astro_megazord", "astro_shield", "Winged Astro Shield", "Orbital Guard", "Delta-winged hull shield plating deflecting heavy starship impacts.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 82, 9, 14, 0),
             comp("zord_astro_megazord", "shuttle_head", "NASADA Shuttle Dock Crest", "Command Bridge", "Orbital shuttle visor & bridge sensors accelerating target lock.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 44, 15, 7, 3),
             comp("zord_astro_megazord", "megaship_thrusters", "Astro Megaship Ion Core", "Hyperspace Drive", "Hyper-speed starship thrusters powering 120-cap Megazord transformations.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 64, 16, 8, 2),
+        ),
+        "zord_astro_megaship" to listOf(
+            comp("zord_astro_megaship", "dorsal_turrets", "Dorsal Twin Laser Turrets", "Orbital Battery", "Twin cobalt-gold starship laser turrets sweeping enemy interceptors.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 34, 21, 5, 2),
+            comp("zord_astro_megaship", "deflector_hull", "Deflector Hull Plating", "Escort Shield", "Reinforced orbital hull and forward deflector arrays shielding escorted shuttles.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 84, 9, 15, 0),
+            comp("zord_astro_megaship", "deca_bridge", "D.E.C.A. Command Bridge Sensors", "Deep-Space Radar", "Automated starship targeting and atmospheric guidance telemetry.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 44, 15, 7, 3),
+            comp("zord_astro_megaship", "hyper_warp_core", "Hyper-Warp Ion Thrusters", "Hyperspace Drive", "High-output KO-35 / NASADA starship engines built for atmospheric ascent and deep space.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.X_A, ZordMaterialId.Z, 64, 16, 8, 2),
         ),
         "zord_mega_winger" to listOf(
             comp("zord_mega_winger", "winger_cannon", "Winger Cannon Array", "Orbital Rifle", "Twin-barrel silver-crimson cannon firing KO-35 hyper-plasma bolts.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.Z, ZordMaterialId.X, 34, 22, 5, 2),

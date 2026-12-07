@@ -1099,60 +1099,45 @@ object PixelCombatLiveIntegration {
             }
 
             VfxRenderPattern.STAFF_SHOCK_SWING -> {
-                // 1. Wide horizontal elliptical staff rotation sweep around target (clean sweep, no S-wrap)
-                val rx = 38f * s
-                val ry = 13f * s
-                val steps = 22
-                val visibleSteps = (steps * sweepP).toInt().coerceIn(3, steps)
-                var lastTipX = cx
-                var lastTipY = cy
-                for (i in 0 until visibleSteps) {
-                    val frac = i.toFloat() / (steps - 1).coerceAtLeast(1)
-                    val theta = (-PI * 0.85 + frac * PI * 1.45).toFloat()
-                    val sx = cx + cos(theta.toDouble()).toFloat() * rx * dirX
-                    val sy = cy + sin(theta.toDouble()).toFloat() * ry
-                    PixelVfxRasterizer.dot(buffer, sx, sy - 1f, darkOutline)
-                    PixelVfxRasterizer.dot(buffer, sx, sy + 1f, darkOutline)
-                    PixelVfxRasterizer.dot(buffer, sx, sy, if (i % 2 == 0) primaryColor else secondaryColor)
-                    lastTipX = sx
-                    lastTipY = sy
+                // Pure concentric 360-degree kinetic shockwave rings and radial impact sparks (no bo-staff bar or sweep)
+                val shockP = sweepP.coerceIn(0f, 1f)
+                val ring1R = (10f + shockP * 26f) * s
+                val ring2R = (5f + shockP * 16f) * s
+                val ring3R = (2f + shockP * 9f) * s
+                val ringAlpha = (1f - shockP * 0.55f).coerceIn(0.30f, 1f)
+                val ringSteps = 24
+                for (rIdx in 0 until ringSteps) {
+                    val a = rIdx * (2.0 * PI / ringSteps)
+                    val r1x = cx + (cos(a) * ring1R).toFloat()
+                    val r1y = cy + (sin(a) * ring1R).toFloat()
+                    PixelVfxRasterizer.dot(buffer, r1x, r1y - 1f, darkOutline, ringAlpha * 0.85f)
+                    PixelVfxRasterizer.dot(buffer, r1x, r1y, if (rIdx % 2 == 0) primaryColor else secondaryColor, ringAlpha)
+
+                    val r2x = cx + (cos(a) * ring2R).toFloat()
+                    val r2y = cy + (sin(a) * ring2R).toFloat()
+                    PixelVfxRasterizer.dot(buffer, r2x, r2y, whiteCore, ringAlpha * 0.92f)
+
+                    if (rIdx % 2 == 0) {
+                        val r3x = cx + (cos(a) * ring3R).toFloat()
+                        val r3y = cy + (sin(a) * ring3R).toFloat()
+                        PixelVfxRasterizer.dot(buffer, r3x, r3y, secondaryColor, ringAlpha)
+                    }
                 }
-                // Staff axis bar connecting center to active swinging staff tip
-                PixelVfxRasterizer.line(buffer, cx - (lastTipX - cx) * 0.45f, cy - (lastTipY - cy) * 0.45f, lastTipX, lastTipY, secondaryColor)
-
-                // 2. Concentric 360-degree kinetic shockwave rings radiating from staff impact center
-                if (sweepP >= 0.22f) {
-                    val shockP = ((sweepP - 0.22f) / 0.78f).coerceIn(0f, 1f)
-                    val ring1R = (8f + shockP * 24f) * s
-                    val ring2R = (4f + shockP * 14f) * s
-                    val ringAlpha = (1f - shockP * 0.65f).coerceIn(0.25f, 1f)
-                    val ringSteps = 20
-                    for (rIdx in 0 until ringSteps) {
-                        val a = rIdx * (2.0 * PI / ringSteps)
-                        val r1x = cx + (cos(a) * ring1R).toFloat()
-                        val r1y = cy + (sin(a) * ring1R).toFloat()
-                        PixelVfxRasterizer.dot(buffer, r1x, r1y, primaryColor, ringAlpha)
-
-                        val r2x = cx + (cos(a) * ring2R).toFloat()
-                        val r2y = cy + (sin(a) * ring2R).toFloat()
-                        PixelVfxRasterizer.dot(buffer, r2x, r2y, whiteCore, ringAlpha * 0.9f)
-                    }
-                    // Harmonic shock nodes on outer ring
-                    for (n in 0 until 4) {
-                        val na = n * (PI / 2.0) + shockP * 1.6
-                        val nx = cx + (cos(na) * ring1R).toFloat()
-                        val ny = cy + (sin(na) * ring1R).toFloat()
-                        drawAuraMotifParticle(
-                            buffer = buffer,
-                            x = nx,
-                            y = ny,
-                            color = secondaryColor,
-                            outlineColor = darkOutline,
-                            shape = particleShape,
-                            phase = sweepP,
-                            alpha = ringAlpha,
-                        )
-                    }
+                // Harmonic kinetic impact nodes around the expanding shock rings
+                for (n in 0 until 6) {
+                    val na = n * (PI / 3.0) + shockP * 1.4
+                    val nx = cx + (cos(na) * ring1R).toFloat()
+                    val ny = cy + (sin(na) * ring1R).toFloat()
+                    drawAuraMotifParticle(
+                        buffer = buffer,
+                        x = nx,
+                        y = ny,
+                        color = secondaryColor,
+                        outlineColor = darkOutline,
+                        shape = particleShape,
+                        phase = sweepP,
+                        alpha = ringAlpha,
+                    )
                 }
             }
 
@@ -1665,7 +1650,7 @@ object PixelCombatLiveIntegration {
             }
 
             effectiveFamily == VfxWeaponFamily.STAFF -> {
-                // Rotating mystic crest ring + 4 cardinal rune pillars
+                // Rotating mystic crest ring (no vertical bo-staff line)
                 val ringR = burstRadius * 0.85f
                 val segs = 12
                 for (i in 0 until segs) {
@@ -1677,7 +1662,6 @@ object PixelCombatLiveIntegration {
                     val y1 = cy + (sin(a1) * ringR).toFloat()
                     PixelVfxRasterizer.line(buffer, x0, y0, x1, y1, if (i % 2 == 0) primaryColor else secondaryColor)
                 }
-                PixelVfxRasterizer.line(buffer, cx, cy - burstRadius * 1.05f, cx, cy + burstRadius * 0.55f, whiteCore)
             }
 
             effectiveFamily == VfxWeaponFamily.AXE -> {

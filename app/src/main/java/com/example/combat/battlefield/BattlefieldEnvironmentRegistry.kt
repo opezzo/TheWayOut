@@ -88,6 +88,7 @@ data class BattlefieldEnvironmentSpec(
     val landmarkKind: MidgroundLandmarkKind,
     val atmosphereKind: AtmosphereParticleKind,
     val parallaxIntensity: Float = 1.0f,
+    val isZeroGravitySpaceOrSky: Boolean = false,
 )
 
 /**
@@ -532,6 +533,7 @@ object BattlefieldEnvironmentRegistry {
         landmarkKind = MidgroundLandmarkKind.COSMIC_STARS_RINGS,
         atmosphereKind = AtmosphereParticleKind.SEA_MIST,
         parallaxIntensity = 1.08f,
+        isZeroGravitySpaceOrSky = true,
     )
 
     val ACT3_DEEP_SPACE_TRANSIT = BattlefieldEnvironmentSpec(
@@ -551,10 +553,11 @@ object BattlefieldEnvironmentRegistry {
         groundGridAccent = Color(0xFF38BDF8),
         lightShaftColor = Color(0xFF67E8F9),
         lightShaftAlpha = 0.14f,
-        surfaceMaterial = GroundSurfaceMaterial.METAL_DECK,
+        surfaceMaterial = GroundSurfaceMaterial.COSMIC_SAND,
         landmarkKind = MidgroundLandmarkKind.COSMIC_STARS_RINGS,
         atmosphereKind = AtmosphereParticleKind.STAR_SHIMMER,
         parallaxIntensity = 1.06f,
+        isZeroGravitySpaceOrSky = true,
     )
 
     val ACT3_ASTRO_MEGASHIP_INTERIOR = BattlefieldEnvironmentSpec(

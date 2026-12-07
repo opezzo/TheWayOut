@@ -935,7 +935,10 @@ fun CombatStageCanvas(
                 val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in hitStartP..hitEndP)
                 val recoil = if (isHit) -w * (if (unit.isBracing) 0.012f else 0.025f) else 0f
                 val heavyDrop = if (unit.isZord && unit.isBracing) h * 0.016f else 0f
-                Offset(base.x + stepForward + lunge + recoil, base.y + heavyDrop)
+                val spaceHoverBob = if (activeEnvironment.isZeroGravitySpaceOrSky) {
+                    sin((stageClockSec * 2.1f + idx * 1.3f).toDouble()).toFloat() * (h * 0.012f)
+                } else 0f
+                Offset(base.x + stepForward + lunge + recoil, base.y + heavyDrop + spaceHoverBob)
             }
 
             val liveEnemyPositions = state.enemies.mapIndexed { idx, unit ->
@@ -961,7 +964,10 @@ fun CombatStageCanvas(
                 val isHit = vfx != null && unit.id in vfx.targetIds && (isHitStopped || p in hitStartP..hitEndP)
                 val recoil = if (isHit) w * (if (unit.isStaggered) 0.042f else 0.028f) else 0f
                 val staggerJitter = if (unit.isStaggered) sin(idlePulse * PI * 4f).toFloat() * 4f else 0f
-                Offset(base.x + stepForward + lunge + recoil + staggerJitter, base.y)
+                val spaceHoverBob = if (activeEnvironment.isZeroGravitySpaceOrSky) {
+                    sin((stageClockSec * 1.9f + idx * 1.7f + 1.1f).toDouble()).toFloat() * (h * 0.012f)
+                } else 0f
+                Offset(base.x + stepForward + lunge + recoil + staggerJitter, base.y + spaceHoverBob)
             }
 
             // 1. LAYER 1 (FLOOR LAYER — UNDERNEATH ALL SPRITES):
@@ -1041,8 +1047,15 @@ fun CombatStageCanvas(
             @Suppress("UNUSED_VARIABLE")
             val frameObserver = vfxFrameTickState.longValue
             val activeManagedVfx = vfxManager.activeInstances()
-            val protectedAllyAnchor = if (!state.inZordPhase && state.protectedAlly != null) {
-                Offset(w * 0.22f, h * 0.78f)
+            val protectedAllyAnchor = if (state.protectedAlly != null) {
+                val shuttleBob = if (activeEnvironment.isZeroGravitySpaceOrSky) {
+                    sin((stageClockSec * 2.4f + 0.8f).toDouble()).toFloat() * (h * 0.011f)
+                } else 0f
+                if (state.inZordPhase) {
+                    Offset(w * 0.15f, h * 0.72f + shuttleBob)
+                } else {
+                    Offset(w * 0.22f, h * 0.78f + shuttleBob)
+                }
             } else {
                 null
             }
@@ -1163,24 +1176,40 @@ fun CombatStageCanvas(
                 }
             }.sortedBy { it.y }
 
-            if (!state.inZordPhase && state.protectedAlly != null && protectedAllyAnchor != null) {
+            if (state.protectedAlly != null && protectedAllyAnchor != null) {
                 val guarded = state.protectedAlly
                 val guardedHit = guarded.isHit ||
                     (vfx != null && guarded.id in vfx.targetIds && (isHitStopped || p in 0.20f..0.76f))
                 val padW = w * 0.16f
                 val padH = h * 0.085f
                 val padColor = if (guarded.hpFraction <= 0.35f) DangerRed else DragonEmerald
-                drawOval(
-                    color = padColor.copy(alpha = 0.24f),
-                    topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
-                    size = Size(padW, padH),
-                )
-                drawOval(
-                    color = padColor.copy(alpha = 0.72f),
-                    topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
-                    size = Size(padW, padH),
-                    style = Stroke(width = 2.2f),
-                )
+                if (!activeEnvironment.isZeroGravitySpaceOrSky) {
+                    drawOval(
+                        color = padColor.copy(alpha = 0.24f),
+                        topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
+                        size = Size(padW, padH),
+                    )
+                    drawOval(
+                        color = padColor.copy(alpha = 0.72f),
+                        topLeft = Offset(protectedAllyAnchor.x - padW * 0.5f, protectedAllyAnchor.y + 22f * baseSpriteScale - padH * 0.45f),
+                        size = Size(padW, padH),
+                        style = Stroke(width = 2.2f),
+                    )
+                } else {
+                    drawOval(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                CyberCyan.copy(alpha = 0.28f),
+                                padColor.copy(alpha = 0.12f),
+                                Color.Transparent,
+                            ),
+                            center = protectedAllyAnchor,
+                            radius = padW * 0.55f,
+                        ),
+                        topLeft = Offset(protectedAllyAnchor.x - padW * 0.55f, protectedAllyAnchor.y - padH * 0.5f),
+                        size = Size(padW * 1.1f, padH),
+                    )
+                }
                 val downedBitmap = ApprovedRangerBitmapStore.loadDrawable(guarded.downedSpriteRes)
                 val spriteSpan = 86f * baseSpriteScale
                 val recoilX = if (guardedHit) -6f else 0f
@@ -1968,7 +1997,7 @@ fun CombatStageCanvas(
             )
         }
 
-        if (!state.inZordPhase && state.protectedAlly != null) {
+        if (state.protectedAlly != null) {
             val guarded = state.protectedAlly
             val hudColor = pokemonStyleHpColor(guarded.hpFraction)
             Surface(
@@ -2038,24 +2067,25 @@ fun CombatStageCanvas(
 
         var inspectedSkyStatus by remember { mutableStateOf<ActiveStatus?>(null) }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            TacticalStageSkyTelemetryBar(
-                ally = displayedAlly,
-                allyIsSupportTarget = activeHasSingleAllySupport &&
-                    displayedAlly?.id == state.allies.getOrNull(state.selectedAllyTargetIndex)?.id,
-                enemy = displayedEnemy,
-                activeAttackerProfile = activeAllyProfile,
-                isEnemyTurn = !state.isPlayerTurn,
-                inZordPhase = state.inZordPhase,
-                onInspectStatus = { inspectedSkyStatus = it },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (!isExplorationMode) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                TacticalStageSkyTelemetryBar(
+                    ally = displayedAlly,
+                    allyIsSupportTarget = activeHasSingleAllySupport &&
+                        displayedAlly?.id == state.allies.getOrNull(state.selectedAllyTargetIndex)?.id,
+                    enemy = displayedEnemy,
+                    activeAttackerProfile = activeAllyProfile,
+                    isEnemyTurn = !state.isPlayerTurn,
+                    inZordPhase = state.inZordPhase,
+                    onInspectStatus = { inspectedSkyStatus = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             if (state.inZordPhase && state.lastZordClash != null) {
                 val clash = state.lastZordClash
                 Surface(
@@ -2096,6 +2126,7 @@ fun CombatStageCanvas(
                         )
                     }
                 }
+            }
             }
         }
 

@@ -4363,10 +4363,59 @@ object GameCatalog {
      */
     val storyCampaignTemplates: List<RangerDef> = emptyList()
 
+    /**
+     * Dedicated campaign story Zord templates (such as the Astro Megaship piloted by In Space
+     * Yellow & Pink in Act III before docking into the Astro Megazord) resolved by [getZord]
+     * without altering the 34-entry [zords] collection roster.
+     */
+    val storyZordTemplates: List<ZordDef> = listOf(
+        ZordDef(
+            id = "zord_astro_megaship",
+            name = "Astro Megaship",
+            season = RangerSeason.IN_SPACE,
+            color = Color(0xFF1D4ED8),
+            accentColor = Color(0xFF38BDF8),
+            role = "Orbital Command Starship",
+            baseHp = 3580,
+            baseAtk = 350,
+            baseDef = 194,
+            unlockShards = 25,
+            physicalStrike = ZordSkill(
+                name = "Twin Laser Turret Salvo",
+                type = ZordAttackType.PHYSICAL_STRIKE,
+                chargeCost = 0,
+                chargeGain = 28,
+                multiplier = 1.16f,
+                breaksGuard = true,
+                description = "Sweeping dorsal twin-turret laser barrage during a high-speed flyby (+28 Charge).",
+            ),
+            beamCannon = ZordSkill(
+                name = "Deflector Hull Overcharge",
+                type = ZordAttackType.BEAM_CANNON,
+                chargeCost = 40,
+                chargeGain = 0,
+                multiplier = 1.92f,
+                inflictsBurn = true,
+                description = "Reinforces the Astro Megaship's energy shields while firing broadside pulse blasts.",
+            ),
+            finisher = ZordSkill(
+                name = "Hyper-Warp Ion Broadside!",
+                type = ZordAttackType.MEGAZORD_FINISHER,
+                chargeCost = 100,
+                chargeGain = 0,
+                multiplier = 3.50f,
+                breaksGuard = true,
+                inflictsBurn = true,
+                description = "Fires the Astro Megaship's full dorsal & bow ion batteries in a blinding hyper-warp barrage!",
+            ),
+        ),
+    )
+
     fun getRanger(id: String): RangerDef? = rangers.find { it.id == id }
     fun getRangerOrStoryTemplate(id: String): RangerDef? =
         rangers.find { it.id == id } ?: storyCampaignTemplates.find { it.id == id }
-    fun getZord(id: String): ZordDef? = zords.find { it.id == id }
+    fun getZord(id: String): ZordDef? =
+        zords.find { it.id == id } ?: storyZordTemplates.find { it.id == id }
 
     fun findActiveCombos(squadIds: List<String>): List<ComboAttackDef> {
         return TeamSynergyEngine.evaluateSquad(squadIds).unlockedCombos

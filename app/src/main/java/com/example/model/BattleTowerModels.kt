@@ -18,6 +18,7 @@ enum class BattleTowerId(
     val accentColor: Color,
     val featuredRangerId: String?,
     val requiredCompletedActId: String? = null,
+    val companionFeaturedRangerId: String? = null,
 ) {
     STANDARD(
         key = "standard",
@@ -100,6 +101,7 @@ enum class BattleTowerId(
         accentColor = Color(0xFFF472B6),
         featuredRangerId = "in_space_pink",
         requiredCompletedActId = EarthPrimeCampaignCatalog.ACT_3_ID,
+        companionFeaturedRangerId = "in_space_yellow",
     );
 
     companion object {

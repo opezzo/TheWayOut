@@ -252,6 +252,82 @@ class ConsolidatedUpdateAndActThreeTest {
         assertTrue(act3.missions.any { it.environmentCue == "ACT3_EMP_DISABLE" })
         assertTrue(act3.missions.any { it.environmentCue == "ACT3_GRID_MUTATION" })
         assertTrue(act3.missions.last().forcedStoryZordIds.containsAll(listOf("zord_astro_megazord", "zord_mega_winger")))
+
+        // Zero-gravity space & upper-atmosphere battlefields do not render a flat floor
+        assertTrue( envUpper.isZeroGravitySpaceOrSky)
+        assertTrue(envSpace.isZeroGravitySpaceOrSky)
+
+        // Astro Megaship resolves from GameCatalog.getZord (never falls back to Dino Megazord)
+        val astroMegaship = GameCatalog.getZord(EarthPrimeActThreeCatalog.ASTRO_MEGASHIP_ZORD_ID)
+        assertNotNull("Astro Megaship must resolve in GameCatalog.getZord", astroMegaship)
+        assertEquals("Astro Megaship", astroMegaship!!.name)
+
+        // Both upper-atmosphere missions (3-1 and 3-2) escort the Civilian Rescue Shuttle with In Space Yellow & Pink piloting the Astro Megaship
+        val m31 = act3.missions[0]
+        val m32 = act3.missions[1]
+        assertEquals(listOf("in_space_yellow", "in_space_pink"), m31.forcedTrialRangerIds)
+        assertEquals(listOf("in_space_yellow", "in_space_pink"), m32.forcedTrialRangerIds)
+        assertEquals(EarthPrimeActThreeCatalog.ASTRO_MEGASHIP_ZORD_ID, m31.forcedStoryZordId)
+        assertEquals(EarthPrimeActThreeCatalog.ASTRO_MEGASHIP_ZORD_ID, m32.forcedStoryZordId)
+        assertEquals(EarthPrimeActThreeCatalog.act3ProtectedCivilianShuttle.id, m31.protectedAlly?.id)
+        assertEquals(EarthPrimeActThreeCatalog.act3ProtectedCivilianShuttle.id, m32.protectedAlly?.id)
+
+        // Campaign Zord selection across all acts has strictly 2 options (STORY ZORD and MY ZORD)
+        assertEquals(
+            listOf(
+                com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD,
+                com.example.model.CampaignZordDeployOption.EQUIPPED_ZORD,
+            ),
+            com.example.model.CampaignZordDeployOption.entries.toList(),
+        )
+
+        // First-clear lock: Even when a player has beaten Act 1 & Act 2, uncompleted Act 3 missions
+        // MUST lock the player into the story characters and story Zord until that mission is completed!
+        val playerEnteringAct3 = PlayerProfile(
+            completedCampaignActs = listOf(EarthPrimeCampaignCatalog.ACT_1_ID, EarthPrimeCampaignCatalog.ACT_2_ID),
+            activeZordId = "zord_dino_megazord",
+            missionStars = mapOf(
+                com.example.model.PerformanceRatingConfig.storyRecordKey(
+                    EarthPrimeCampaignCatalog.ACT_1_M8,
+                    com.example.model.StoryDifficulty.NORMAL,
+                ) to 3L,
+            ),
+        )
+        assertTrue(EarthPrimeCampaignCatalog.requiresForcedTrialRanger(playerEnteringAct3, m31))
+        assertTrue(EarthPrimeCampaignCatalog.requiresForcedStoryZord(playerEnteringAct3, m31))
+        assertFalse(EarthPrimeCampaignCatalog.canChooseZordOptionForMission(playerEnteringAct3, m31))
+
+        val deployedFirstClear = com.example.model.ZordDeploymentPolicy.resolveDeployedZordIds(
+            mission = m31.toMissionDef(),
+            profile = playerEnteringAct3,
+            ownedZords = listOf(com.example.model.OwnedZord("zord_dino_megazord", level = 20, unlocked = true)),
+            fallbackActiveZordId = "zord_dino_megazord",
+            enforceStoryZord = EarthPrimeCampaignCatalog.requiresForcedStoryZord(playerEnteringAct3, m31),
+        )
+        assertEquals(listOf(EarthPrimeActThreeCatalog.ASTRO_MEGASHIP_ZORD_ID), deployedFirstClear)
+
+        // Once Mission 3-1 has a completion, the player unlocks using their own equipped team & Zord on 3-1
+        val playerClearedM31 = playerEnteringAct3.copy(
+            missionStars = playerEnteringAct3.missionStars + (
+                m31.id to 1L
+            ),
+        )
+        assertFalse(EarthPrimeCampaignCatalog.requiresForcedTrialRanger(playerClearedM31, m31))
+        assertTrue(EarthPrimeCampaignCatalog.canChooseZordOptionForMission(playerClearedM31, m31))
+        assertFalse(
+            EarthPrimeCampaignCatalog.requiresForcedStoryZord(
+                playerClearedM31,
+                m31,
+                com.example.model.CampaignZordDeployOption.EQUIPPED_ZORD,
+            ),
+        )
+        assertTrue(
+            EarthPrimeCampaignCatalog.requiresForcedStoryZord(
+                playerClearedM31,
+                m31,
+                com.example.model.CampaignZordDeployOption.STORY_OR_STANDARD,
+            ),
+        )
     }
 
     // -------------------------------------------------------------------------
