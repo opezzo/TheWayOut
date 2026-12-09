@@ -355,12 +355,18 @@ class UnifiedBattlefieldAndAssetVfxAuditRobolectricTest {
         val baseScale = BattlefieldCameraAndProjection.computeBaseSpriteScale(1080f, 760f, isCrowdedGrid = false)
         val colossalScale = BattlefieldCameraAndProjection.computeColossalSpriteScale(1080f, 760f, isMultiZordGrid = true)
         val zords = BattlefieldCameraAndProjection.projectUnits(multiZordState.allies, true, multiZordState, cam, baseScale, colossalScale)
+        val giantEnemies = BattlefieldCameraAndProjection.projectUnits(multiZordState.enemies, false, multiZordState, cam, baseScale, colossalScale)
         assertEquals(3, zords.size)
-        zords.forEach { z ->
+        assertEquals(2, giantEnemies.size)
+        (zords + giantEnemies).forEach { z ->
             assertTrue(z.anchor.y > cam.horizonYPx)
             assertTrue(z.footAnchor.y <= cam.groundBottomY + 0.5f)
         }
-        assertTrue("Multi-Zord slots 0 and 1 must be cleanly separated", hypot(zords[0].anchor.x - zords[1].anchor.x, zords[0].anchor.y - zords[1].anchor.y) > 90f)
+        assertTrue("Multi-Zord slots 0 and 1 must be generously separated", hypot(zords[0].anchor.x - zords[1].anchor.x, zords[0].anchor.y - zords[1].anchor.y) > 180f)
+        assertTrue("Multi-Zord slots 1 and 2 must be generously separated", hypot(zords[1].anchor.x - zords[2].anchor.x, zords[1].anchor.y - zords[2].anchor.y) > 180f)
+        assertTrue("Multi-Zord slots 0 and 2 must be generously separated", hypot(zords[0].anchor.x - zords[2].anchor.x, zords[0].anchor.y - zords[2].anchor.y) > 150f)
+        assertTrue("Multi-Zord enemy giants must be generously separated", hypot(giantEnemies[0].anchor.x - giantEnemies[1].anchor.x, giantEnemies[0].anchor.y - giantEnemies[1].anchor.y) > 180f)
+        assertTrue("Front Zord vs Front Giant must keep wide center clash lane", giantEnemies[0].anchor.x - zords[0].anchor.x >= 1080f * 0.35f)
     }
 
     // =========================================================================

@@ -71,26 +71,53 @@ object ZordDeploymentPolicy {
         val escortHp = (primaryBoss.hp * 0.64f).roundToInt().coerceAtLeast(1000)
         val escortAtk = (primaryBoss.atk * 0.78f).roundToInt().coerceAtLeast(80)
         val escortDef = (primaryBoss.def * 0.85f).roundToInt().coerceAtLeast(50)
-        val vanguard = primaryBoss.copy(
-            id = "${primaryBoss.id}_vanguard",
-            name = "${primaryBoss.name} Vanguard",
-            isGiant = true,
-            hp = escortHp,
-            atk = escortAtk,
-            def = escortDef,
-            spd = (primaryBoss.spd + 4).coerceAtMost(135),
-            tier = OpponentTier.GIANT_BOSS,
-        )
-        val siege = primaryBoss.copy(
-            id = "${primaryBoss.id}_siege",
-            name = "${primaryBoss.name} Siege Unit",
-            isGiant = true,
-            hp = escortHp,
-            atk = escortAtk,
-            def = escortDef,
-            spd = (primaryBoss.spd - 3).coerceAtLeast(62),
-            tier = OpponentTier.GIANT_BOSS,
-        )
+        val isMondo = primaryBoss.id == "giant_king_mondo"
+        val vanguard = if (isMondo) {
+            primaryBoss.copy(
+                id = "mmb_giant_gold_cog_titan",
+                name = "Giant Gold Cog Colossus",
+                isGiant = true,
+                hp = escortHp,
+                atk = escortAtk,
+                def = escortDef,
+                spd = (primaryBoss.spd + 4).coerceAtMost(135),
+                tier = OpponentTier.MINOR,
+            )
+        } else {
+            primaryBoss.copy(
+                id = "${primaryBoss.id}_vanguard",
+                name = "${primaryBoss.name} Vanguard",
+                isGiant = true,
+                hp = escortHp,
+                atk = escortAtk,
+                def = escortDef,
+                spd = (primaryBoss.spd + 4).coerceAtMost(135),
+                tier = OpponentTier.GIANT_BOSS,
+            )
+        }
+        val siege = if (isMondo) {
+            primaryBoss.copy(
+                id = "mmb_giant_royal_cog_titan",
+                name = "Giant Royal Guard Colossus",
+                isGiant = true,
+                hp = escortHp,
+                atk = escortAtk,
+                def = escortDef,
+                spd = (primaryBoss.spd - 3).coerceAtLeast(62),
+                tier = OpponentTier.MINOR,
+            )
+        } else {
+            primaryBoss.copy(
+                id = "${primaryBoss.id}_siege",
+                name = "${primaryBoss.name} Siege Unit",
+                isGiant = true,
+                hp = escortHp,
+                atk = escortAtk,
+                def = escortDef,
+                spd = (primaryBoss.spd - 3).coerceAtLeast(62),
+                tier = OpponentTier.GIANT_BOSS,
+            )
+        }
         return listOf(primaryBoss, vanguard, siege).take(unitCount)
     }
 }

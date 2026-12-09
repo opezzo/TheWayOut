@@ -1009,6 +1009,153 @@ object GridDungeonCatalog {
 
     fun bossByMissionId(missionId: String): GridDungeonBossDef? = bosses.find { it.missionId == missionId }
 
+    private fun assistingMobsForBoss(boss: GridDungeonBossDef): List<EnemyTemplate> = when (boss.orderIndex) {
+        1 -> listOf(
+            EnemyTemplate(
+                id = "mmb_f1_guard_cog",
+                name = "Machine Empire Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 920,
+                atk = 122,
+                def = 58,
+                spd = 98,
+                color = Color(0xFF9BA6B5),
+            ),
+            EnemyTemplate(
+                id = "mmb_f1_technician_cog",
+                name = "Foundry Technician Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 880,
+                atk = 112,
+                def = 60,
+                spd = 100,
+                color = Color(0xFFF472B6),
+            ),
+        )
+        2 -> listOf(
+            EnemyTemplate(
+                id = "mmb_f2_saboteur_cog",
+                name = "Saboteur Bomb Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1040,
+                atk = 136,
+                def = 64,
+                spd = 102,
+                color = Color(0xFFFACC15),
+            ),
+            EnemyTemplate(
+                id = "mmb_f2_operator_cog",
+                name = "Power-System Operator Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1020,
+                atk = 128,
+                def = 66,
+                spd = 104,
+                color = Color(0xFF9BA6B5),
+            ),
+        )
+        3 -> listOf(
+            EnemyTemplate(
+                id = "mmb_f3_targeting_cog",
+                name = "Targeting Specialist Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1160,
+                atk = 148,
+                def = 70,
+                spd = 106,
+                color = Color(0xFF3B82F6),
+            ),
+            EnemyTemplate(
+                id = "mmb_f3_vanguard_cog",
+                name = "Machine Empire Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1220,
+                atk = 140,
+                def = 74,
+                spd = 103,
+                color = Color(0xFF9BA6B5),
+            ),
+        )
+        4 -> listOf(
+            EnemyTemplate(
+                id = "mmb_f4_volt_cog",
+                name = "Volt-Striker Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1280,
+                atk = 160,
+                def = 76,
+                spd = 110,
+                color = Color(0xFF22C55E),
+            ),
+            EnemyTemplate(
+                id = "mmb_f4_conduit_drone_cog",
+                name = "Conduit Support Drone",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1180,
+                atk = 138,
+                def = 78,
+                spd = 108,
+                color = Color(0xFF10B981),
+            ),
+        )
+        5 -> listOf(
+            EnemyTemplate(
+                id = "mmb_f5_optic_operator_cog",
+                name = "Optic Sensor Operator Cog",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1360,
+                atk = 164,
+                def = 82,
+                spd = 112,
+                color = Color(0xFFEF4444),
+            ),
+            EnemyTemplate(
+                id = "mmb_f5_conduit_drone_cog",
+                name = "Conduit Support Drone",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1320,
+                atk = 152,
+                def = 84,
+                spd = 110,
+                color = Color(0xFFF97316),
+            ),
+        )
+        else -> listOf(
+            EnemyTemplate(
+                id = "mmb_f6_royal_guard_cog",
+                name = "Royal Machine Guard",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1540,
+                atk = 178,
+                def = 92,
+                spd = 114,
+                color = Color(0xFFF59E0B),
+            ),
+            EnemyTemplate(
+                id = "mmb_f6_citadel_technician_cog",
+                name = "Royal Citadel Technician",
+                tier = OpponentTier.MINOR,
+                isGiant = false,
+                hp = 1380,
+                atk = 156,
+                def = 86,
+                spd = 110,
+                color = Color(0xFFEAB308),
+            ),
+        )
+    }
+
     fun buildMissionForBoss(boss: GridDungeonBossDef): MissionDef = MissionDef(
         id = boss.missionId,
         title = "Moon Base: ${boss.name}",
@@ -1017,18 +1164,7 @@ object GridDungeonCatalog {
         isZordMission = false,
         recommendedPower = boss.recommendedPower,
         recommendedLevel = 20 + boss.orderIndex * 4,
-        enemies = listOf(
-            EnemyTemplate(
-                id = "${boss.id}_cog_guard",
-                name = "Machine Empire Cog Guard",
-                tier = OpponentTier.MINOR,
-                isGiant = false,
-                hp = 950 + boss.orderIndex * 160,
-                atk = 115 + boss.orderIndex * 14,
-                def = 55 + boss.orderIndex * 8,
-                spd = 98 + boss.orderIndex * 3,
-                color = Color(0xFF9BA6B5),
-            ),
+        enemies = assistingMobsForBoss(boss) + listOf(
             EnemyTemplate(
                 id = boss.id,
                 name = boss.name,
@@ -1350,7 +1486,7 @@ object GridDungeonShopCatalog {
         ),
         GridDungeonShopOfferDef(
             id = "gshop_mat_xazord_crystals",
-            title = "XAZord Rank Crystals ×12",
+            title = "Zord Alloys ×12",
             subtitle = "High-Purity Zord Rank 1–100 & Passive Tier Catalyst",
             category = GridDungeonShopCategory.HIGH_END_MATERIALS,
             rewardType = GridDungeonShopRewardType.XAZORD_CRYSTALS,
@@ -1361,7 +1497,7 @@ object GridDungeonShopCatalog {
         ),
         GridDungeonShopOfferDef(
             id = "gshop_mat_zord_xa_alloy",
-            title = "X-A Apex Zord Alloy ×8",
+            title = "Apex Zord Alloy ×8",
             subtitle = "Lunar-Forged High-End Zord Component & Reactor Alloy",
             category = GridDungeonShopCategory.HIGH_END_MATERIALS,
             rewardType = GridDungeonShopRewardType.ZORD_MATERIAL_XA,

@@ -134,7 +134,7 @@ fun DailyMissionsQuickStrip(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Rotating Pass XP + Cores & XAZord • Resets in $resetCountdown",
+                        text = "Rotating Pass XP + Cores & Zord Alloys • Resets in $resetCountdown",
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
                         color = TextSecondary,
@@ -388,7 +388,7 @@ private fun DailyBonusCrateCard(
             )
 
             Text(
-                text = "Crate Loot: +${crate.passXpReward} Pass XP • +${crate.upgradeCoresReward} Cores • +${crate.zordAlloysReward} XAZord • +${crate.supplyKeysReward} Key • +${crate.powerCoinsReward} Coins",
+                text = "Crate Loot: +${crate.passXpReward} Pass XP • +${crate.upgradeCoresReward} Cores • +${crate.zordAlloysReward} Zord Alloys • +${crate.supplyKeysReward} Key • +${crate.powerCoinsReward} Coins",
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 10.sp,
                 color = DragonEmerald,

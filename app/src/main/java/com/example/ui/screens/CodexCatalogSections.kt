@@ -1448,6 +1448,12 @@ private fun resolveRangerUnlockSource(rangerId: String): String {
 }
 
 private fun resolveZordUnlockSource(zordId: String): String {
+    if (zordId == com.example.model.CarrierZordCatalog.PYRAMIDAS_ID) {
+        return "Machine Moon Base Grid Dungeon • King Mondo (Challenge Mode Only)"
+    }
+    if (zordId == com.example.model.CarrierZordCatalog.ARTILLATRON_ID) {
+        return "Turbo Command Hangar & Turbo Expeditions"
+    }
     if (zordId == "zord_super_zeo_megazord") {
         return "Machine Moon Base Grid Dungeon • King Mondo Vault"
     }

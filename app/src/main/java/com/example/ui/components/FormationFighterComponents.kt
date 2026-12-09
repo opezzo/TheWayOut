@@ -750,6 +750,7 @@ fun FormationZordMenuDialog(
     selectedMultiZordIds: List<String> = emptyList(),
     formationSlotTitle: String = "Active Formation",
     onToggleMultiZord: ((String) -> Unit)? = null,
+    conflictMessage: String? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -809,6 +810,25 @@ fun FormationZordMenuDialog(
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Filled.Close, contentDescription = "Close Zord menu", tint = TextSecondary)
+                    }
+                }
+
+                if (!conflictMessage.isNullOrBlank()) {
+                    Surface(
+                        color = RangerCrimson.copy(alpha = 0.22f),
+                        border = BorderStroke(1.3.dp, RangerCrimson),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("formation_zord_conflict_banner"),
+                    ) {
+                        Text(
+                            text = conflictMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(10.dp),
+                        )
                     }
                 }
 

@@ -700,6 +700,11 @@ fun FormationGridEditor(
 
     // Menu Modal 2: Zord, Combined Zord & Per-Formation Multi-Zord Trio Selection
     if (showZordMenu) {
+        val carrierConfigs = remember(profile.carrierConfigurations) {
+            com.example.model.CarrierZordCatalog.loadAllConfigurations(profile.carrierConfigurations)
+        }
+        var zordConflictWarning by remember(editingSlotIndex, showZordMenu) { mutableStateOf<String?>(null) }
+        val teamLabel = draftName.trim().ifBlank { currentSavedSlot.name }
         FormationZordMenuDialog(
             unlockedZords = unlockedZords,
             eligibleCombinations = eligibleCombinations,
@@ -708,18 +713,43 @@ fun FormationGridEditor(
             selectedZordId = draftZordId,
             selectedCombinedZordId = draftCombinedZordId,
             selectedMultiZordIds = draftMultiZordIds,
-            formationSlotTitle = "Formation ${editingSlotIndex + 1} (${draftName.trim().ifBlank { currentSavedSlot.name }})",
+            formationSlotTitle = "Formation ${editingSlotIndex + 1} ($teamLabel)",
             activeSquadIds = draftSquadIds,
+            conflictMessage = zordConflictWarning,
             onSelectZord = { id ->
                 if (AuricConquerorRules.isAvailableForFormation(id, draftSquadIds)) {
-                    draftZordId = id
-                    draftCombinedZordId = ""
-                    draftMultiZordIds = (listOf(id) + draftMultiZordIds.filterNot { it == id }).take(3)
+                    val candidateMulti = (listOf(id) + draftMultiZordIds.filterNot { it == id }).take(3)
+                    val validation = com.example.model.CarrierConflictValidator.validateTeamZordLineup(
+                        teamName = teamLabel,
+                        slotIndex = editingSlotIndex,
+                        lineupZordIds = candidateMulti,
+                        carrierConfigs = carrierConfigs,
+                    )
+                    if (!validation.isValid) {
+                        zordConflictWarning = validation.primaryMessage
+                    } else {
+                        zordConflictWarning = null
+                        draftZordId = id
+                        draftCombinedZordId = ""
+                        draftMultiZordIds = candidateMulti
+                    }
                 }
             },
             onSelectCombinedZord = { comboId ->
-                draftCombinedZordId = comboId
-                draftMultiZordIds = (listOf(comboId) + draftMultiZordIds.filterNot { it == comboId }).take(3)
+                val candidateMulti = (listOf(comboId) + draftMultiZordIds.filterNot { it == comboId }).take(3)
+                val validation = com.example.model.CarrierConflictValidator.validateTeamZordLineup(
+                    teamName = teamLabel,
+                    slotIndex = editingSlotIndex,
+                    lineupZordIds = candidateMulti,
+                    carrierConfigs = carrierConfigs,
+                )
+                if (!validation.isValid) {
+                    zordConflictWarning = validation.primaryMessage
+                } else {
+                    zordConflictWarning = null
+                    draftCombinedZordId = comboId
+                    draftMultiZordIds = candidateMulti
+                }
             },
             onToggleMultiZord = { id ->
                 val updated = if (id in draftMultiZordIds) {
@@ -729,13 +759,24 @@ fun FormationGridEditor(
                 } else {
                     draftMultiZordIds.dropLast(1) + id
                 }
-                draftMultiZordIds = updated
-                updated.firstOrNull()?.let { primary ->
-                    if (primary.startsWith("combo_")) {
-                        draftCombinedZordId = primary
-                    } else {
-                        draftZordId = primary
-                        draftCombinedZordId = ""
+                val validation = com.example.model.CarrierConflictValidator.validateTeamZordLineup(
+                    teamName = teamLabel,
+                    slotIndex = editingSlotIndex,
+                    lineupZordIds = updated,
+                    carrierConfigs = carrierConfigs,
+                )
+                if (!validation.isValid) {
+                    zordConflictWarning = validation.primaryMessage
+                } else {
+                    zordConflictWarning = null
+                    draftMultiZordIds = updated
+                    updated.firstOrNull()?.let { primary ->
+                        if (primary.startsWith("combo_")) {
+                            draftCombinedZordId = primary
+                        } else {
+                            draftZordId = primary
+                            draftCombinedZordId = ""
+                        }
                     }
                 }
             },

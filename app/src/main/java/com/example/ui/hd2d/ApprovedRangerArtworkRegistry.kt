@@ -824,6 +824,21 @@ object ApprovedRangerArtworkRegistry {
             sourceMd5 = "17c76dda1fb9686fbc9aaa55761d57a1",
             helmetBustDrawableRes = R.drawable.img_helmet_time_force_pink_option_b,
         ),
+        "ranger_phantom" to ApprovedRangerArtworkSpec(
+            rangerId = "ranger_phantom",
+            weaponId = "wpn_phantom",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Phantom Ranger, Obsidian Black Eltarian Tactical Armor, Silver X-Harness, Crimson Power Ruby & Turbo Navigator Blaster)",
+            spriteDrawableRes = R.drawable.img_ranger_phantom_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_phantom_option_b,
+            helmetSrcOffset = IntOffset(300, 32),
+            helmetSrcSize = IntSize(465, 465),
+            spriteWidthPx = 1024,
+            spriteHeightPx = 1024,
+            status = RangerArtworkApprovalStatus.APPROVED_LOCKED,
+            sourceArtifactFile = "phantom_ranger_v1/rgba/p01_phantom_ranger_base.png",
+            sourceMd5 = "f310fe14f04561b01bfaa7575cb71342",
+            helmetBustDrawableRes = R.drawable.img_helmet_phantom_option_b,
+        ),
     )
 
     /**
@@ -956,6 +971,7 @@ object ApprovedRangerArtworkRegistry {
         R.drawable.img_ranger_ninja_red_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.4995f),
         R.drawable.img_ranger_ninja_yellow_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
         R.drawable.img_ranger_overdrive_blue_option_b to OpaqueSpriteBounds(0.9248f, 0.9648f, 0.4995f),
+        R.drawable.img_ranger_phantom_option_b to OpaqueSpriteBounds(0.9404f, 0.9756f, 0.4854f),
         R.drawable.img_ranger_ranger_titanium_option_b to OpaqueSpriteBounds(0.9004f, 0.9502f, 0.4995f),
         R.drawable.img_ranger_ranger_turtle_option_b to OpaqueSpriteBounds(0.9258f, 0.9756f, 0.4849f),
         R.drawable.img_ranger_spd_blue_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
@@ -975,6 +991,7 @@ object ApprovedRangerArtworkRegistry {
         R.drawable.img_suit_mystic_gold_ancient_mystic_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.4995f),
         R.drawable.img_suit_mystic_red_battlizer_option_b to OpaqueSpriteBounds(0.9297f, 0.9648f, 0.5000f),
         R.drawable.img_suit_overdrive_blue_battlizer_option_b to OpaqueSpriteBounds(0.9111f, 0.9648f, 0.4995f),
+        R.drawable.img_suit_phantom_invisible_option_b to OpaqueSpriteBounds(0.9404f, 0.9756f, 0.4854f),
         R.drawable.img_suit_time_force_pink_vector_cycle_option_b to OpaqueSpriteBounds(0.9219f, 0.9648f, 0.5000f),
         R.drawable.img_suit_suit_dino_black_super_option_b to OpaqueSpriteBounds(0.9658f, 0.9854f, 0.4697f),
         R.drawable.img_suit_suit_dino_red_super_option_b to OpaqueSpriteBounds(0.9551f, 0.9746f, 0.4600f),
@@ -1025,6 +1042,7 @@ object ApprovedRangerArtworkRegistry {
         R.drawable.img_helmet_ninja_red_option_b to OpaqueHelmetBounds(0.7539f, 0.8438f, 0.5020f, 0.5000f),
         R.drawable.img_helmet_ninja_yellow_option_b to OpaqueHelmetBounds(0.7656f, 0.8438f, 0.5039f, 0.5000f),
         R.drawable.img_helmet_overdrive_blue_option_b to OpaqueHelmetBounds(0.8008f, 0.8359f, 0.4980f, 0.5000f),
+        R.drawable.img_helmet_phantom_option_b to OpaqueHelmetBounds(0.7907f, 0.8593f, 0.5102f, 0.5111f),
         R.drawable.img_helmet_ranger_titanium_option_b to OpaqueHelmetBounds(0.6914f, 0.7813f, 0.4980f, 0.5000f),
         R.drawable.img_helmet_ranger_turtle_option_b to OpaqueHelmetBounds(0.8242f, 0.8438f, 0.5020f, 0.5000f),
         R.drawable.img_helmet_spd_blue_option_b to OpaqueHelmetBounds(0.7930f, 0.8438f, 0.5020f, 0.5000f),
@@ -1495,6 +1513,27 @@ object OverhaulPipelineCatalog {
                 "Transparent RGBA & enclosed loop integrity verified",
             ),
         ),
+        "suit_phantom_invisible" to SuitFormArtworkSpec(
+            suitFormId = "suit_phantom_invisible",
+            rangerId = "ranger_phantom",
+            suitName = "Phantom Optical Cloak (Invisible Form)",
+            phase = OverhaulPhase.PHASE_2_ALTERNATE_SUITS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_suit_phantom_invisible_option_b.png",
+            queuedWeaponAssetFile = "img_weapon_phantom_option_b.png",
+            spriteDrawableRes = R.drawable.img_suit_phantom_invisible_option_b,
+            weaponDrawableRes = R.drawable.img_weapon_phantom_option_b,
+            helmetBustDrawableRes = R.drawable.img_helmet_phantom_option_b,
+            helmetSrcOffset = IntOffset(300, 32),
+            helmetSrcSize = IntSize(465, 465),
+            sourceArtifactFile = "phantom_ranger_v1/rgba/p02_phantom_ranger_invisible.png",
+            sourceMd5 = "1df64182199116bef378e38a96242248",
+            upgradesAppliedNow = listOf(
+                "Locked 1024x1024 Option B 1:1 pose-locked crystal-translucent Invisible Form PNG (36%-50% optical glass alpha, crisp steel outlines & glowing crimson Power Ruby core)",
+                "Triggered dynamically in battle by Phantom Optical Cloak / Eltarian Stealth Shroud moves and native Mode Change",
+                "Transparent RGBA & enclosed negative-space loop integrity verified",
+            ),
+        ),
     )
 
     /**
@@ -1902,6 +1941,240 @@ object OverhaulPipelineCatalog {
                 baseReferenceSpanPx = 148f,
                 displayScaleMultiplier = 1.12f,
                 verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_tor_shuttle:max_carrier" to ZordArtworkSpec(
+            zordId = "zord_tor_shuttle",
+            formId = "max_carrier",
+            title = "Tor the Shuttlezord (Max Carrier — White Tigerzord)",
+            visualForm = ZordVisualForm.DINOSAUR,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_tor_max_white_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_tor_max_white_tiger_option_b,
+            signatureVfxProfile = "MAX CARRIER • Front-Opening Emerald Turtle Shell Housing Approved White Tigerzord",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c17_tor_max_white_tiger.png",
+            sourceMd5 = "dcc053886debe47f6cac25d6f8c9876e",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 152f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_tor_shuttle:max_carrier_black_tiger" to ZordArtworkSpec(
+            zordId = "zord_tor_shuttle",
+            formId = "max_carrier_black_tiger",
+            title = "Tor the Shuttlezord (Max Carrier — Secret Black Tigerzord)",
+            visualForm = ZordVisualForm.DINOSAUR,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_tor_max_black_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_tor_max_black_tiger_option_b,
+            signatureVfxProfile = "MAX CARRIER • Front-Opening Emerald Turtle Shell Housing Secret Black Tigerzord",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c18_tor_max_black_tiger.png",
+            sourceMd5 = "42e7e28f140ca5a35bd2d430cf40dd8c",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 152f,
+                displayScaleMultiplier = 1.12f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_tor_shuttle:max_carrier_empty" to ZordArtworkSpec(
+            zordId = "zord_tor_shuttle",
+            formId = "max_carrier_empty",
+            title = "Tor the Shuttlezord (Carrier Mode — Deployed Support)",
+            visualForm = ZordVisualForm.DINOSAUR,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_tor_shuttle_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_tor_shuttle_option_b,
+            signatureVfxProfile = "CARRIER FORTRESS • Armored Emerald Shell Providing Support Fire While Deployed",
+            sourceArtifactFile = "gallery/zords/zord_tor_shuttle/option_b.png",
+            sourceMd5 = "008756591e37cfe19cb86a10ca29c9b9",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.08f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_artillatron" to ZordArtworkSpec(
+            zordId = "zord_artillatron",
+            formId = "carrier",
+            title = "Artillatron (Vehicle Carrier Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_artillatron_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_artillatron_carrier_option_b,
+            signatureVfxProfile = "TURBO CARRIER • Articulated Heavy Armored Convoy & Twin Rear Cannon Turret",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c12_artillatron_vehicle.png",
+            sourceMd5 = "2d0ce1acae24abc2e92ceb320d976ac4",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 154f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_artillatron:carrier" to ZordArtworkSpec(
+            zordId = "zord_artillatron",
+            formId = "carrier",
+            title = "Artillatron (Vehicle Carrier Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_artillatron_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_artillatron_carrier_option_b,
+            signatureVfxProfile = "TURBO CARRIER • Articulated Heavy Armored Convoy & Twin Rear Cannon Turret",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c12_artillatron_vehicle.png",
+            sourceMd5 = "2d0ce1acae24abc2e92ceb320d976ac4",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 154f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_artillatron:warrior" to ZordArtworkSpec(
+            zordId = "zord_artillatron",
+            formId = "warrior",
+            title = "Artillatron (Warrior Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_artillatron_warrior_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_artillatron_warrior_option_b,
+            signatureVfxProfile = "TURBO CARRIER WARRIOR • Upright Fortress Chassis, 3/5 & 4/2 Doors Matching Vehicle Mode, Blaster & Gatling Arms",
+            sourceArtifactFile = "artillatron_v9/rgba/c13_artillatron_combat_v10.png",
+            sourceMd5 = "999e22d65c75759891698fe8f9338937",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 154f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_artillatron:max_carrier" to ZordArtworkSpec(
+            zordId = "zord_artillatron",
+            formId = "max_carrier",
+            title = "Artillatron (Max Carrier — Turbo Convoy)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_artillatron_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_artillatron_carrier_option_b,
+            signatureVfxProfile = "MAX CARRIER • Armored Turbo Convoy Carrying Full 5-Zord Formation",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c12_artillatron_vehicle.png",
+            sourceMd5 = "2d0ce1acae24abc2e92ceb320d976ac4",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 154f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_artillatron:max_carrier_empty" to ZordArtworkSpec(
+            zordId = "zord_artillatron",
+            formId = "max_carrier_empty",
+            title = "Artillatron (Carrier Mode — Deployed Support)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_artillatron_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_artillatron_carrier_option_b,
+            signatureVfxProfile = "TURBO CARRIER • Armored Convoy Providing Artillery Support While Deployed",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c12_artillatron_vehicle.png",
+            sourceMd5 = "2d0ce1acae24abc2e92ceb320d976ac4",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 154f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_pyramidas" to ZordArtworkSpec(
+            zordId = "zord_pyramidas",
+            formId = "carrier",
+            title = "Pyramidas (Pyramid Carrier Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_pyramidas_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_pyramidas_carrier_option_b,
+            signatureVfxProfile = "ZEO CARRIER • Ancient Golden Pyramid Vessel with Crimson Apex Emblem",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c07_pyramidas_carrier.png",
+            sourceMd5 = "d45db779501c3f12fe87e507cd7c15e7",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 156f,
+                displayScaleMultiplier = 1.16f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_pyramidas:carrier" to ZordArtworkSpec(
+            zordId = "zord_pyramidas",
+            formId = "carrier",
+            title = "Pyramidas (Pyramid Carrier Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_pyramidas_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_pyramidas_carrier_option_b,
+            signatureVfxProfile = "ZEO CARRIER • Ancient Golden Pyramid Vessel with Crimson Apex Emblem",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c07_pyramidas_carrier.png",
+            sourceMd5 = "d45db779501c3f12fe87e507cd7c15e7",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 156f,
+                displayScaleMultiplier = 1.16f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_pyramidas:warrior" to ZordArtworkSpec(
+            zordId = "zord_pyramidas",
+            formId = "warrior",
+            title = "Pyramidas (Warrior Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_pyramidas_warrior_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_pyramidas_warrior_option_b,
+            signatureVfxProfile = "ZEO CARRIER WARRIOR • Colossal Golden Pyramid Titan with Twin Gold Arm Blasters",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c08_pyramidas_warrior.png",
+            sourceMd5 = "a850480df485292cc8215310d1ad53ab",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 158f,
+                displayScaleMultiplier = 1.18f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_pyramidas:max_carrier" to ZordArtworkSpec(
+            zordId = "zord_pyramidas",
+            formId = "max_carrier",
+            title = "Pyramidas (Max Carrier Mode)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_pyramidas_max_zeo_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_pyramidas_max_zeo_option_b,
+            signatureVfxProfile = "MAX CARRIER • Unfolded Golden Pyramidas Carrier Chassis with 5 Zeo Zords Mounted",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c09_pyramidas_max_carrier.png",
+            sourceMd5 = "b749d02e92384476a85a2274a9599d4f",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 160f,
+                displayScaleMultiplier = 1.20f,
+                verticalAnchorOffsetFactor = -0.05f,
+            ),
+        ),
+        "zord_pyramidas:max_carrier_empty" to ZordArtworkSpec(
+            zordId = "zord_pyramidas",
+            formId = "max_carrier_empty",
+            title = "Pyramidas (Pyramid Carrier Mode — Deployed Support)",
+            visualForm = ZordVisualForm.VEHICLE,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_pyramidas_carrier_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_pyramidas_carrier_option_b,
+            signatureVfxProfile = "ZEO CARRIER • Golden Pyramid Vessel Providing Support Fire While Deployed",
+            sourceArtifactFile = "carrier_rework_v6/rgba/c07_pyramidas_carrier.png",
+            sourceMd5 = "d45db779501c3f12fe87e507cd7c15e7",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 156f,
+                displayScaleMultiplier = 1.16f,
+                verticalAnchorOffsetFactor = -0.05f,
             ),
         ),
         "zord_robo_racer" to ZordArtworkSpec(
@@ -2570,6 +2843,114 @@ object OverhaulPipelineCatalog {
                 verticalAnchorOffsetFactor = -0.06f,
             ),
         ),
+        "zord_white_tiger_megazord" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "tiger",
+            title = "White Tigerzord (Tiger Mode)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_white_tiger_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_white_tiger_tiger_option_b,
+            signatureVfxProfile = "WHITE TIGERZORD (TIGER MODE) • Photo-Locked Right-Facing Won Tiger, Flat Gold Crown, 3 Crimson Cheek Slits, Red Mouth Fireball Orb, Calligraphic Shoulder Towers & Curved Striped Golden Sword Tail",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/tiger_option_b.png",
+            sourceMd5 = "07775e6b325e19efe20c8c39ec649921",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_white_tiger_megazord:tiger" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "tiger",
+            title = "White Tigerzord (Tiger Mode)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_white_tiger_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_white_tiger_tiger_option_b,
+            signatureVfxProfile = "WHITE TIGERZORD (TIGER MODE) • Photo-Locked Right-Facing Won Tiger, Flat Gold Crown, 3 Crimson Cheek Slits, Red Mouth Fireball Orb, Calligraphic Shoulder Towers & Curved Striped Golden Sword Tail",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/tiger_option_b.png",
+            sourceMd5 = "07775e6b325e19efe20c8c39ec649921",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.14f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_white_tiger_megazord:warrior" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "warrior",
+            title = "White Tigerzord (Warrior Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_white_tiger_warrior_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_white_tiger_warrior_option_b,
+            signatureVfxProfile = "WHITE TIGERZORD (WARRIOR MODE) • Right-Facing 3/4 Stance Wielding Curved Striped Golden Sword, Smooth Gold-Crested Dome Helm, Chest Tiger Fireball Orb & Calligraphic Shoulder Towers",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/warrior_option_b.png",
+            sourceMd5 = "4bc4bfdfc24b9669bc71b9117bd292c6",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.18f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
+        "zord_white_tiger_megazord:black_tiger_megazord" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "black_tiger_megazord",
+            title = "Black Tigerzord (Tiger Mode)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_black_tiger_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_black_tiger_tiger_option_b,
+            signatureVfxProfile = "BLACK TIGERZORD (TIGER MODE) • 1-to-1 Pixel-Locked Secret Obsidian-Gold-Crimson Recolor of Right-Facing Photo-Locked White Tigerzord Tiger Mode",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/black_tiger_option_b.png",
+            sourceMd5 = "3cf8ab5e665a419996ff18948cb16ac9",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.15f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_white_tiger_megazord:black_tiger_tiger" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "black_tiger_tiger",
+            title = "Black Tigerzord (Tiger Mode)",
+            visualForm = ZordVisualForm.ANIMAL,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_black_tiger_tiger_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_black_tiger_tiger_option_b,
+            signatureVfxProfile = "BLACK TIGERZORD (TIGER MODE) • 1-to-1 Pixel-Locked Secret Obsidian-Gold-Crimson Recolor of Right-Facing Photo-Locked White Tigerzord Tiger Mode",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/black_tiger_option_b.png",
+            sourceMd5 = "3cf8ab5e665a419996ff18948cb16ac9",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 144f,
+                displayScaleMultiplier = 1.15f,
+                verticalAnchorOffsetFactor = -0.04f,
+            ),
+        ),
+        "zord_white_tiger_megazord:black_tiger_warrior" to ZordArtworkSpec(
+            zordId = "zord_white_tiger_megazord",
+            formId = "black_tiger_warrior",
+            title = "Black Tigerzord (Warrior Mode)",
+            visualForm = ZordVisualForm.COMBINED_MEGAZORD,
+            phase = OverhaulPhase.PHASE_3_ZORDS_AND_MEGAZORDS,
+            stage = OverhaulAssetStage.APPROVED_LOCKED_PNG,
+            queuedAssetFile = "img_zord_black_tiger_warrior_option_b.png",
+            spriteDrawableRes = R.drawable.img_zord_black_tiger_warrior_option_b,
+            signatureVfxProfile = "BLACK TIGERZORD (WARRIOR MODE) • 1-to-1 Pixel-Locked Secret Obsidian-Gold-Crimson Recolor of Right-Facing White Tigerzord Warrior Mode Wielding Black Tiger Saba Blade",
+            sourceArtifactFile = "gallery/zords/zord_white_tiger_megazord/black_warrior_option_b.png",
+            sourceMd5 = "0763b78cc0444945d7ffb35b99a391d3",
+            scaleRule = ZordScaleRule(
+                baseReferenceSpanPx = 148f,
+                displayScaleMultiplier = 1.19f,
+                verticalAnchorOffsetFactor = -0.06f,
+            ),
+        ),
     )
 
     fun baseRangerEntries(): List<BaseRangerPipelineEntry> =
@@ -3007,27 +3388,283 @@ object OverhaulPipelineCatalog {
             sourceArtifactFile = "act3/img_zord_civilian_rescue_shuttle.png",
             sourceMd5 = "c801fafd16af0f0617bb9aea258817b1",
         ),
+        "lord_drakkon" to ApprovedEnemyArtworkSpec(
+            enemyKey = "lord_drakkon",
+            displayName = "Lord Drakkon",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Shattered Grid Lord Drakkon, White-Black-Emerald Suit, Gold Dragon Shield & Saba-Dragon Saber)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_lord_drakkon_option_b,
+            sourceArtifactFile = "gallery/batch4_drakkon/drakkon_lord_drakkon_candidate.png",
+            sourceMd5 = "547f74e04c98cccfa1b08190bea4c4f8",
+        ),
+        "ranger_slayer" to ApprovedEnemyArtworkSpec(
+            enemyKey = "ranger_slayer",
+            displayName = "Ranger Slayer",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Shattered Grid Ranger Slayer, Dark Pterodactyl Armor, Torn Cape & Bow of Darkness)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_ranger_slayer_option_b,
+            sourceArtifactFile = "gallery/batch4_drakkon/drakkon_ranger_slayer_candidate.png",
+            sourceMd5 = "8d4869be3efc2a423d440df14d3c1738",
+        ),
+        "psycho_red" to ApprovedEnemyArtworkSpec(
+            enemyKey = "psycho_red",
+            displayName = "Psycho Red",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Psycho Red Biomechanical Exoskeleton, Yellow V-Visor & Psycho Sword)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_psycho_red_option_b,
+            sourceArtifactFile = "gallery/batch4_drakkon/drakkon_psycho_red_candidate.png",
+            sourceMd5 = "eac6390934c34be69af0c44482cc8990",
+        ),
+        "ranger_sentry" to ApprovedEnemyArtworkSpec(
+            enemyKey = "ranger_sentry",
+            displayName = "Ranger Sentry",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Shattered Grid Mastodon Sentry Trooper, Black Tactical Armor, White Visor & Energy Carbine)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_ranger_sentry_option_b,
+            sourceArtifactFile = "gallery/batch4_drakkon/drakkon_ranger_sentry_candidate.png",
+            sourceMd5 = "38dcbe7bd9ae01709fed4250b099df24",
+        ),
+        "finster_5" to ApprovedEnemyArtworkSpec(
+            enemyKey = "finster_5",
+            displayName = "Finster-5",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Shattered Grid Cybernetic Chemist Finster-5, Brass Armor, Violet Eye Visor & Grid Synthesis Injector)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_finster_5_option_b,
+            sourceArtifactFile = "gallery/batch4_drakkon/drakkon_finster_5_candidate.png",
+            sourceMd5 = "9c3ee437dcd839c9597ac9cffeb6c8c7",
+        ),
+        // === LOST GALAXY SCORPION STINGER & IN SPACE VELOCIFIGHTER (BATCH 5 APPROVED) ===
+        "villamax" to ApprovedEnemyArtworkSpec(
+            enemyKey = "villamax",
+            displayName = "Villamax",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Villamax, Burgundy Samurai-Knight Armor, Gold Trimmed Helmet & Straight Metallic Broadsword)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_villamax_option_b,
+            sourceArtifactFile = "gallery/batch5_galaxy_space/galaxy_villamax_candidate.png",
+            sourceMd5 = "5e32480d5ee380148c04d888d72c4383",
+        ),
+        "stingwinger" to ApprovedEnemyArtworkSpec(
+            enemyKey = "stingwinger",
+            displayName = "Stingwinger",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Stingwinger Drone, Forest-Green Insectoid Carapace, Red Compound Visor Eyes & Translucent Stinger Wings)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_stingwinger_option_b,
+            sourceArtifactFile = "gallery/batch5_galaxy_space/galaxy_stingwinger_candidate.png",
+            sourceMd5 = "7b77ef8e15dab323b600553360096aa0",
+        ),
+        "treacheron" to ApprovedEnemyArtworkSpec(
+            enemyKey = "treacheron",
+            displayName = "Treacheron",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy General Treacheron, Ivory Horned Shark-Samurai Helm, Slate Armor, Crimson Manta Cape & Blue Katana)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_treacheron_option_b,
+            sourceArtifactFile = "gallery/batch5_galaxy_space/galaxy_treacheron_candidate.png",
+            sourceMd5 = "635d3576a1264d65cc1c017c7deda2e7",
+        ),
+        "deviot" to ApprovedEnemyArtworkSpec(
+            enemyKey = "deviot",
+            displayName = "Deviot",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Deviot, Crimson Crowned Cybernetic Faceplate, White Elizabethan Ruff & Slate-Gold Torso Armor)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_deviot_option_b,
+            sourceArtifactFile = "gallery/batch5_galaxy_space/galaxy_deviot_candidate.png",
+            sourceMd5 = "be6ffef07a9411dc700740577c4cb6be",
+        ),
+        "velocifighter" to ApprovedEnemyArtworkSpec(
+            enemyKey = "velocifighter",
+            displayName = "Velocifighter Raider",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (In Space Velocifighter Starfighter, Sleek Gunmetal-Black Delta-Wing Hull, Crimson Cockpit Slit & Wingtip Cannons)",
+            spriteDrawableRes = R.drawable.img_enemy_space_velocifighter_option_b,
+            sourceArtifactFile = "gallery/batch5_galaxy_space/space_velocifighter_candidate.png",
+            sourceMd5 = "7d6e4a2e85b5ef5c95a2635d5c6f7289",
+        ),
+        // === CLASSIC BOSSES & GENERALS (MMPR S3 / TURBO / IN SPACE / LOST GALAXY — BATCH 6 APPROVED) ===
+        "elgar" to ApprovedEnemyArtworkSpec(
+            enemyKey = "elgar",
+            displayName = "Elgar",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Turbo/In Space Elgar, Pointed Cone Skull, Blue Nose, Gold-Ribbed Pauldrons, Crimson-Gold-Green Vest & Curved Dagger Sword)",
+            spriteDrawableRes = R.drawable.img_enemy_space_elgar_option_b,
+            sourceArtifactFile = "gallery/batch6_classics/space_elgar_candidate.png",
+            sourceMd5 = "9b21ba69dc175ce3e387fef34ad40595",
+        ),
+        "furio" to ApprovedEnemyArtworkSpec(
+            enemyKey = "furio",
+            displayName = "Furio",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy General Furio, Golden Dome Crest, Magma Lava-Orange Cyber Armor & Volcanic Quake Sword)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_furio_option_b,
+            sourceArtifactFile = "gallery/batch6_classics/galaxy_furio_candidate.png",
+            sourceMd5 = "edc900d2f847fbabec5440dbf30d1a3f",
+        ),
+        "rito_revolto" to ApprovedEnemyArtworkSpec(
+            enemyKey = "rito_revolto",
+            displayName = "Rito Revolto",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR S3 Rito Revolto, Split Camo-Soldier & Bare Bone Skeleton Motif, Skull Belt & Bone Broadsword)",
+            spriteDrawableRes = R.drawable.img_enemy_mmpr_rito_revolto_option_b,
+            sourceArtifactFile = "gallery/batch6_classics/mmpr_rito_revolto_candidate.png",
+            sourceMd5 = "ff85940840b49b92047556725b00045e",
+        ),
+        "master_vile" to ApprovedEnemyArtworkSpec(
+            enemyKey = "master_vile",
+            displayName = "Master Vile",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (MMPR S3 Master Vile, Horned Skeletal Oni Warlord, Collar Serpents, Tattered Cape & Gold Bone Staff)",
+            spriteDrawableRes = R.drawable.img_enemy_mmpr_master_vile_option_b,
+            sourceArtifactFile = "gallery/batch6_classics/mmpr_master_vile_candidate.png",
+            sourceMd5 = "987672168d4efedb4457d46f42407ddd",
+        ),
+        "serpentera" to ApprovedEnemyArtworkSpec(
+            enemyKey = "serpentera",
+            displayName = "Serpentera Dreadnought",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (MMPR Serpentera, Wingless Olive-Green & Gold Eastern Mechanical Dragon w/ Silver Belly & Twin Golden Horns)",
+            spriteDrawableRes = R.drawable.img_enemy_mmpr_serpentera_option_b,
+            sourceArtifactFile = "gallery/batch6_classics/mmpr_serpentera_candidate.png",
+            sourceMd5 = "bf06482e2bccea63056dd64f20dc254a",
+        ),
+        // === CODEX TITANS & TOWER GENERALS (BATCH 7 APPROVED) ===
+        "cyclopsis" to ApprovedEnemyArtworkSpec(
+            enemyKey = "cyclopsis",
+            displayName = "Cyclopsis Dreadnought",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (MMPR War Zord Cyclopsis, Dark Gunmetal & Gold-Red Industrial Armor, Central Cyclops Eye & Forearm Blades)",
+            spriteDrawableRes = R.drawable.img_enemy_mmpr_cyclopsis_option_b,
+            sourceArtifactFile = "gallery/batch7_titans/mmpr_cyclopsis_candidate.png",
+            sourceMd5 = "5fec30d63cdf658330013f4776964fc0",
+        ),
+        "omni_titan" to ApprovedEnemyArtworkSpec(
+            enemyKey = "omni_titan",
+            displayName = "Omni-Magnificence Titan",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (S.P.D. Omni the Magnificence, Exposed Alien Brain Dome w/ Eye-Stalk, Biomechanical Chest Face, Crusher Claw & Tentacle Club)",
+            spriteDrawableRes = R.drawable.img_enemy_troobian_omni_titan_option_b,
+            sourceArtifactFile = "gallery/batch7_titans/troobian_omni_titan_candidate.png",
+            sourceMd5 = "0728a2ab1446b81684ba737ed9439e5b",
+        ),
+        "grid_colossus" to ApprovedEnemyArtworkSpec(
+            enemyKey = "grid_colossus",
+            displayName = "Grid Colossus Mk-X",
+            approvedOptionLabel = "Option B — Classic 90s Arcade HD Pixel Art (Shattered Grid Black Dragon / Grid Colossus Mk-X, Matte-Black Crimson-Gold Armor, Emerald Chaos Core & Drill Tail)",
+            spriteDrawableRes = R.drawable.img_enemy_drakkon_grid_colossus_option_b,
+            sourceArtifactFile = "gallery/batch7_titans/drakkon_grid_colossus_candidate.png",
+            sourceMd5 = "b82935448107c976e85e70d14e105b07",
+        ),
+        "dai_shi_general" to ApprovedEnemyArtworkSpec(
+            enemyKey = "dai_shi_general",
+            displayName = "Dai Shi Phantom General",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Jungle Fury Dai Shi Black Lion Armor, Gold Lion Helmet & Chest Crest, Mane, 3-Horn Guards & Zocato Claws)",
+            spriteDrawableRes = R.drawable.img_enemy_jungle_dai_shi_option_b,
+            sourceArtifactFile = "gallery/batch7_titans/jungle_dai_shi_candidate.png",
+            sourceMd5 = "5592f079f9954ca8cffc3c8a700afaa4",
+        ),
+        "general_zurgane" to ApprovedEnemyArtworkSpec(
+            enemyKey = "general_zurgane",
+            displayName = "General Zurgane",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm General Zurgane, Black-Gold-Crimson Kabuto Armor, Featureless Steel Faceplate, Katana & Samurai Shield)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_zurgane_option_b,
+            sourceArtifactFile = "gallery/batch7_titans/ninja_zurgane_candidate.png",
+            sourceMd5 = "3174c8ca822c4ca36a1d1cbff4140c0a",
+        ),
+        // === LOST GALAXY / IN SPACE OVERLORDS & EARTH PRIME CODEX COMPLETION (BATCH 8 APPROVED) ===
+        "scorpius" to ApprovedEnemyArtworkSpec(
+            enemyKey = "scorpius",
+            displayName = "Scorpius",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Lost Galaxy Scorpius, Pinkish-Tan Multi-Eyed Arachnid Face, Spotted Beetle Crown, Chitinous Bronze-Maroon Armor, Stinger Staff & Writhing Lower Tentacles)",
+            spriteDrawableRes = R.drawable.img_enemy_galaxy_scorpius_option_b,
+            sourceArtifactFile = "gallery/batch8_codex_overlords/galaxy_scorpius_candidate.png",
+            sourceMd5 = "7f5fc169c1b7c86a200ecda6084edd01",
+        ),
+        "dark_specter" to ApprovedEnemyArtworkSpec(
+            enemyKey = "dark_specter",
+            displayName = "Dark Specter",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (In Space Grand Monarch of Evil Dark Specter, Charred Obsidian Rock Skin, Molten Lava Fissures, Sweeping Demonic Horns, Tattered Demon Wings & Magma Claws)",
+            spriteDrawableRes = R.drawable.img_enemy_space_dark_specter_option_b,
+            sourceArtifactFile = "gallery/batch8_codex_overlords/space_dark_specter_candidate.png",
+            sourceMd5 = "47cf59e005047ac8d3d743342865f3ee",
+        ),
+        "dread_general_vexor" to ApprovedEnemyArtworkSpec(
+            enemyKey = "dread_general_vexor",
+            displayName = "Dread General Vexor",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Earth Prime Act I Boss Dread General Vexor, Horned Obsidian-Crimson Helm, Cracked Gold Rift Crest, Plum Mantle & Rift Cleaver Greatsword)",
+            spriteDrawableRes = R.drawable.img_enemy_prime_dread_general_vexor_option_b,
+            sourceArtifactFile = "gallery/batch8_codex_overlords/prime_dread_general_vexor_candidate.png",
+            sourceMd5 = "e1d80d19edc46dc16162b750cb4c08d1",
+        ),
+        "archon_malakor" to ApprovedEnemyArtworkSpec(
+            enemyKey = "archon_malakor",
+            displayName = "Archon Malakor",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Earth Prime Act II Boss Archon Malakor, Crescent Eclipse Horns, Shadow-Violet & Silver Sorcerer Armor, Cyan Eclipse Ring & Void Singularity Lance)",
+            spriteDrawableRes = R.drawable.img_enemy_prime_archon_malakor_option_b,
+            sourceArtifactFile = "gallery/batch8_codex_overlords/prime_archon_malakor_candidate.png",
+            sourceMd5 = "f924097cee787ad86164ff1b13c08015",
+        ),
+        "grid_anomaly_guardian" to ApprovedEnemyArtworkSpec(
+            enemyKey = "grid_anomaly_guardian",
+            displayName = "Grid Anomaly Guardian",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Earth Prime & Battle Tower Grid Anomaly Guardian, Gunmetal-Slate Construct Helm, Diamond Cyan-Violet Rift Core, Prism Buckler & Rift Disruptor Glaive)",
+            spriteDrawableRes = R.drawable.img_enemy_prime_grid_anomaly_guardian_option_b,
+            sourceArtifactFile = "gallery/batch8_codex_overlords/prime_grid_anomaly_guardian_candidate.png",
+            sourceMd5 = "4ba8c41519806bcaefd8712fe5275d5c",
+        ),
+        // === NINJA STORM / LOTHOR'S ARMADA (BATCH 9 APPROVED) ===
+        "kelzak" to ApprovedEnemyArtworkSpec(
+            enemyKey = "kelzak",
+            displayName = "Kelzak Shinobi",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm Kelzak, Black Hooded Shinobi Suit w/ Vertical Red Centipede Mask Emblem, Gray Fur Collar & Dual Red-Black Tonfas)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_kelzak_option_b,
+            sourceArtifactFile = "gallery/batch9_ninja_storm/ninja_kelzak_candidate.png",
+            sourceMd5 = "792f57a928d1ae5d406b2d0c10fe1423",
+        ),
+        "choobo" to ApprovedEnemyArtworkSpec(
+            enemyKey = "choobo",
+            displayName = "General Choobo",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm General Choobo, Conical Sugegasa Hat, Green Alien Head w/ Gray Goatee, Bronze-Brown Armor & Red-White Striped Bo Staff)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_choobo_option_b,
+            sourceArtifactFile = "gallery/batch9_ninja_storm/ninja_choobo_candidate.png",
+            sourceMd5 = "817e1e0c631b12f505a9d974e611c9cf",
+        ),
+        "motodrone" to ApprovedEnemyArtworkSpec(
+            enemyKey = "motodrone",
+            displayName = "Motodrone",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm Motodrone, Gunmetal & Hazard-Yellow Motorcycle Cyborg, Shoulder Tires, Horned Visor & Wheel Polearm)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_motodrone_option_b,
+            sourceArtifactFile = "gallery/batch9_ninja_storm/ninja_motodrone_candidate.png",
+            sourceMd5 = "bf7d4a9d7ec29594cf247ca9f50adf5a",
+        ),
+        "vexacus" to ApprovedEnemyArtworkSpec(
+            enemyKey = "vexacus",
+            displayName = "Vexacus",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm Vexacus, Black-Bone-Silver Shark-Jaw Helmet Armor w/ Dorsal Fins, Curved Katana & Fan-Chakram)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_vexacus_option_b,
+            sourceArtifactFile = "gallery/batch9_ninja_storm/ninja_vexacus_candidate.png",
+            sourceMd5 = "ec25aa6091dd20267aed46378957e102",
+        ),
+        "lothor" to ApprovedEnemyArtworkSpec(
+            enemyKey = "lothor",
+            displayName = "Lothor",
+            approvedOptionLabel = "Option B — Classic 90s Arcade Chibi (Ninja Storm Dark Ninja Master Lothor, Silver-Veined Horned Oni Mask w/ Topknot, Crimson-Black Vest w/ Sun Crest & Dark Energy)",
+            spriteDrawableRes = R.drawable.img_enemy_ninja_lothor_option_b,
+            sourceArtifactFile = "gallery/batch9_ninja_storm/ninja_lothor_candidate.png",
+            sourceMd5 = "68b2d4c4b8fd3a1c754b8ed478c90539",
+        ),
     )
 
     fun resolveForEnemy(enemyKey: String, enemyName: String): ApprovedEnemyArtworkSpec? {
         val id = enemyKey.lowercase()
         val name = enemyName.lowercase()
         val isZPutty = id.contains("zputty") || name.contains("z-putty") || name.contains("z putty")
+        val isNonBossCog = !id.startsWith("boss_") && id != "giant_king_mondo" &&
+            (id.contains("_cog") || id.contains("cog_") || id.startsWith("mmb_"))
         val canonicalKey = when {
             id.contains("mutated_dreadnought") || id.contains("dreadnought_colossus") ||
                 name.contains("mutated dreadnought") || name.contains("dreadnought colossus") ||
                 name.contains("grid-mutated") -> "mutated_dreadnought_titan"
-            id.contains("dark_fortress") || id.contains("dreadnought") || id.contains("velocifighter") ||
+            id.contains("serpentera") || name.contains("serpentera") -> "serpentera"
+            id.contains("cyclopsis") || name.contains("cyclopsis") -> "cyclopsis"
+            id.contains("grid_colossus") || id.contains("drakkon_titan") || name.contains("grid colossus") -> "grid_colossus"
+            id.contains("omni_titan") || id.contains("omni_colossus") ||
+                name.contains("omni-magnificence") || name.contains("omni-colossus") -> "omni_titan"
+            id.contains("velocifighter") || name.contains("velocifighter") ||
+                (id.contains("flotilla") && !id.contains("flotilla_flag")) ||
+                name.contains("flotilla fighter") -> "velocifighter"
+            id.contains("dark_fortress") || id.contains("dreadnought") ||
+                id.contains("patrol_cruiser") || id.contains("flotilla_flag") ||
                 name.contains("dark fortress") || name.contains("dreadnought") ||
-                name.contains("velocifighter") -> "dark_fortress_dreadnought"
+                name.contains("patrol cruiser") || name.contains("destroyer flotilla") -> "dark_fortress_dreadnought"
             id.contains("civilian_rescue_shuttle") || name.contains("civilian rescue shuttle") -> "civilian_rescue_shuttle"
-            id.contains("giant_king_mondo") || name.contains("giant king mondo") || name.contains("giant mondo") -> "giant_king_mondo"
-            id.contains("mondo") || name.contains("mondo") -> "king_mondo"
-            id.contains("machina") || name.contains("machina") -> "queen_machina"
-            id.contains("gasket") || name.contains("gasket") -> "prince_gasket"
-            id.contains("archerina") || name.contains("archerina") -> "princess_archerina"
-            id.contains("sprocket") || name.contains("sprocket") -> "prince_sprocket"
-            id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus") -> "klank_orbus"
+            !isNonBossCog && (id.contains("giant_king_mondo") || name.contains("giant king mondo") || name.contains("giant mondo")) -> "giant_king_mondo"
+            !isNonBossCog && (id.contains("mondo") || name.contains("mondo")) -> "king_mondo"
+            !isNonBossCog && (id.contains("machina") || name.contains("machina")) -> "queen_machina"
+            !isNonBossCog && (id.contains("gasket") || name.contains("gasket")) -> "prince_gasket"
+            !isNonBossCog && (id.contains("archerina") || name.contains("archerina")) -> "princess_archerina"
+            !isNonBossCog && (id.contains("sprocket") || name.contains("sprocket")) -> "prince_sprocket"
+            !isNonBossCog && (id.contains("klank") || id.contains("orbus") || name.contains("klank") || name.contains("orbus")) -> "klank_orbus"
             id.contains("bomb_cog") || id.contains("saboteur") || name.contains("bomb cog") || name.contains("saboteur") -> "bomb_cog"
             id.contains("tyrannodrone") || name.contains("tyrannodrone") -> "tyrannodrone"
             id.contains("conduit") || id.contains("drone") && !id.contains("moto") || name.contains("conduit") || name.contains("support drone") -> "conduit_drone"
@@ -3040,6 +3677,21 @@ object OverhaulPipelineCatalog {
                 id.contains("cog_") ||
                 name.contains("cog ") ||
                 name.endsWith(" cog") -> "machine_cog"
+            id.contains("ranger_slayer") || id.contains("slayer") || name.contains("ranger slayer") -> "ranger_slayer"
+            id.contains("psycho_red") || name.contains("psycho red") -> "psycho_red"
+            id.contains("ranger_sentry") ||
+                id.contains("sentry_") ||
+                id.contains("drakkon_guard") ||
+                name.contains("ranger sentry") ||
+                name.contains("mastodon sentry") ||
+                name.contains("black dragon guard") ||
+                (id.contains("sentry") && !id.contains("cog") && !id.contains("falcon") && !name.contains("sky sentry")) -> "ranger_sentry"
+            id.contains("finster") || name.contains("finster") -> "finster_5"
+            !id.contains("titan") &&
+                !id.contains("colossus") &&
+                !id.contains("guard") &&
+                !id.contains("sentry") &&
+                (id.contains("drakkon") || name.contains("lord drakkon")) -> "lord_drakkon"
             id.contains("zedd") || name.contains("lord zedd") || name.contains("zedd") -> "lord_zedd"
             isZPutty -> "zputty_patroller"
             id.contains("scorpina") || name.contains("scorpina") -> "scorpina"
@@ -3061,11 +3713,50 @@ object OverhaulPipelineCatalog {
             id.contains("astronema") || name.contains("astronema") -> "astronema"
             id.contains("quantron") || name.contains("quantron") -> "quantron"
             id.contains("trakeena") || name.contains("trakeena") -> "trakeena"
+            id.contains("villamax") || name.contains("villamax") -> "villamax"
+            id.contains("treacheron") || name.contains("treacheron") -> "treacheron"
+            id.contains("deviot") || name.contains("deviot") -> "deviot"
+            (id.contains("sting") || name.contains("stingwing")) &&
+                !id.contains("giant_stinger") &&
+                !name.contains("stinger sky-dreadnought") -> "stingwinger"
             id.contains("blue_krybot") || id.contains("blue_head") || name.contains("blue-head") || name.contains("blue head") -> "blue_head_krybot"
             id.contains("orange_krybot") || id.contains("orange_head") || name.contains("orange-head") || name.contains("orange head") -> "orange_head_krybot"
             id.contains("krybot") || name.contains("krybot") -> "krybot_trooper"
             id.contains("morgana") || name.contains("morgana") -> "morgana"
             id.contains("gruumm") || id.contains("grumm") || name.contains("gruumm") -> "emperor_gruumm"
+            id.contains("elgar") || name.contains("elgar") -> "elgar"
+            id.contains("furio") || name.contains("furio") || name.contains("radster") -> "furio"
+            id.contains("_rito") || id.startsWith("rito") ||
+                name.contains("rito revolto") || name.contains("rito sky") ||
+                name.contains("rito shadow") || name.contains("rito bone") -> "rito_revolto"
+            id.contains("master_vile") || id.contains("boss_vile") ||
+                id == "vile" || name.contains("master vile") -> "master_vile"
+            id.contains("dai_shi") || id.contains("daishi") || name.contains("dai shi") -> "dai_shi_general"
+            id.contains("zurgane") || name.contains("zurgane") -> "general_zurgane"
+            id.contains("kelzak") || name.contains("kelzak") ||
+                id == "spec_choobo_guard" ||
+                name.contains("shadow guard escort") ||
+                name.contains("abyssal shadow blade") -> "kelzak"
+            id.contains("choobo") || name.contains("choobo") -> "choobo"
+            id.contains("motodrone") || name.contains("motodrone") -> "motodrone"
+            id.contains("vexacus") || name.contains("vexacus") -> "vexacus"
+            id.contains("lothor") || name.contains("lothor") -> "lothor"
+            id.contains("scorpius") || name.contains("scorpius") -> "scorpius"
+            id.contains("dark_specter") || id.contains("darkspecter") || id.contains("maligore") ||
+                name.contains("dark specter") || name.contains("maligore") -> "dark_specter"
+            id.contains("vexor") || id.contains("ep_major_foe") || name.contains("vexor") -> "dread_general_vexor"
+            id.contains("malakor") || name.contains("malakor") -> "archon_malakor"
+            id.contains("grid_anomaly") ||
+                id.startsWith("ep_") ||
+                id.startsWith("ep2_") ||
+                id.startsWith("rd_") ||
+                id.startsWith("rdf_") ||
+                name.contains("grid anomaly") ||
+                name.contains("rift ") ||
+                name.contains("void shock") ||
+                name.contains("void assault") ||
+                name.contains("abyssal enforcer") ||
+                name.contains("abyssal executioner") -> "grid_anomaly_guardian"
             else -> null
         } ?: return null
         return approvedEnemiesByKey[canonicalKey]?.takeIf {

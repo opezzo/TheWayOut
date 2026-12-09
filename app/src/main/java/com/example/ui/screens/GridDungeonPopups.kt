@@ -1083,6 +1083,7 @@ fun WeeklyProgressPanel(
                     Triple("Super Zeo Zord IV (Green • Rectangle)", "Prince Gasket / King Mondo", "zord_super_zeo_4"),
                     Triple("Super Zeo Zord V (Red • Star)", "Queen Machina / King Mondo", "zord_super_zeo_5"),
                     Triple("Super Zeo Megazord (Combined 5-Zord)", "King Mondo First Clear & Level 100 Unlock", "zord_super_zeo_megazord"),
+                    Triple("Pyramidas Carrier Zord (40 Gems)", "King Mondo (Challenge Mode Only)", com.example.model.CarrierZordCatalog.PYRAMIDAS_ID),
                 )
                 crystals.forEach { (name, source, zid) ->
                     val ownedZord = zordById[zid]
@@ -1396,7 +1397,7 @@ fun DungeonInventoryPanel(
 
                     if (specOpsDef != null) {
                         val badgeText = if (specOpsDef.isSoloArenaExclusive) {
-                            "SOLO SPEC OPS ARENA EXCLUSIVE • AUTO-TRANSFORMS WHITE TIGER MEGAZORD INTO BLACK TIGER MEGAZORD • NO MMB PASSIVE"
+                            "SOLO SPEC OPS ARENA EXCLUSIVE • RARE BLACK-OPS SABER • NO MMB PASSIVE"
                         } else {
                             "SPECIAL OPS BLACK-OPS EDITION • MASTER MISSION / ENDLESS ARENA DROP • NO MMB PASSIVE"
                         }

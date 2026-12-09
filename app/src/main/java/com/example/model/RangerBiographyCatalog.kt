@@ -114,6 +114,16 @@ object RangerBiographyCatalog {
             synopsis = "Son of Captain Mitchell and brother to Dana, Ryan stole the experimental Titanium Morpher after being raised by Diabolico before reclaiming his humanity. Wielding the dual-mode Titanium Laser and commanding the Max Solarzord, he strikes with relentless solar power.",
         ),
         RangerBiographyDef(
+            rangerId = "ranger_phantom",
+            civilianName = "Unknown (Eltarian Guardian)",
+            rangerIdentity = "Phantom Ranger (Stealth Sentinel of Eltar)",
+            rangerColor = "Obsidian Black & Crimson Ruby",
+            seasonOfOrigin = "Power Rangers Turbo / Power Rangers in Space",
+            originalDebut = "The Phantom Phenomenon (1997)",
+            seriesOrigin = "Power Rangers: Turbo (Super Sentai: Gekisou Sentai Carranger — VRV Master)",
+            synopsis = "A mysterious armored warrior from Eltar whose true identity remains unknown, the Phantom Ranger aids the Turbo and Space Rangers with optical invisibility, the Turbo Navigator blaster, and his chest-mounted Power Ruby. He commands the colossal Artillatron carrier Zord and delivered the Rescue Zords in Angel Grove's darkest hour.",
+        ),
+        RangerBiographyDef(
             rangerId = "dairanger_red",
             civilianName = "Ryo of the Heavenly Fire Star",
             rangerIdentity = "RyuRanger (Dairanger Red)",

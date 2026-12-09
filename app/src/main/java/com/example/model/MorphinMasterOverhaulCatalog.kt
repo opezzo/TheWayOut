@@ -430,7 +430,7 @@ object MorphinMasterOverhaulCatalog {
                 masterId = master,
                 requiredLevel = 70,
                 title = "${master.masterName} Vanguard Alloy & Key Vault",
-                subtitle = "Lv. 70 Milestone: +15,000 Power Coins, +85 Grid Creds, +32 Zord Alloys, +5 Supply Keys, Zord Materials X/Y/Z/X_A ×12.",
+                subtitle = "Lv. 70 Milestone: +15,000 Power Coins, +85 Grid Creds, +32 Zord Alloys, +5 Supply Keys, Zord Materials X/Y/Z & Zord Alloy ×12.",
                 category = MasterRewardCategory.RESOURCE_CACHE,
                 powerCoins = 15000L,
                 gridCreds = 85L,

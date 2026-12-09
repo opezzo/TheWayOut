@@ -741,11 +741,13 @@ fun CombatStageCanvas(
                         animPhase = idlePulseState.value,
                         vfxProgress = vfxProgress.value,
                     )
-                    val backdropScale = 1.07f * liveCamera.cameraZoom
+                    val backdropScale = 1.015f * liveCamera.cameraZoom
+                    val maxBleedX = stageWidthPx * ((backdropScale - 1f) * 0.48f).coerceAtLeast(0f)
+                    val maxBleedY = stageHeightPx * ((backdropScale - 1f) * 0.48f).coerceAtLeast(0f)
                     scaleX = backdropScale
                     scaleY = backdropScale
-                    translationX = liveCamera.parallaxOffsetXPx * 0.45f
-                    translationY = liveCamera.parallaxOffsetYPx * 0.45f
+                    translationX = (liveCamera.parallaxOffsetXPx * 0.45f).coerceIn(-maxBleedX, maxBleedX)
+                    translationY = (liveCamera.parallaxOffsetYPx * 0.45f).coerceIn(-maxBleedY, maxBleedY)
                 }
                 .testTag("battlefield_backdrop_${activeEnvironment.id}"),
         )
@@ -1051,10 +1053,10 @@ fun CombatStageCanvas(
                 val shuttleBob = if (activeEnvironment.isZeroGravitySpaceOrSky) {
                     sin((stageClockSec * 2.4f + 0.8f).toDouble()).toFloat() * (h * 0.011f)
                 } else 0f
-                if (state.inZordPhase) {
-                    Offset(w * 0.15f, h * 0.72f + shuttleBob)
+                if (state.inZordPhase || activeEnvironment.isZeroGravitySpaceOrSky) {
+                    Offset(w * 0.10f, h * 0.44f + shuttleBob)
                 } else {
-                    Offset(w * 0.22f, h * 0.78f + shuttleBob)
+                    Offset(w * 0.11f, h * 0.52f + shuttleBob)
                 }
             } else {
                 null
@@ -1841,9 +1843,10 @@ fun CombatStageCanvas(
         // Transparent Direct Tap-to-Select + Press-and-Hold-to-Inspect Hitboxes over ALL Living Allies
         // (including single Megazords/Zords so EVERY combatant supports press-and-hold inspection!)
         val allyTapSizeDp = when {
-            state.inZordPhase && state.allies.size <= 1 -> 124.dp
-            isCrowdedGrid -> 68.dp
-            else -> 94.dp
+            state.inZordPhase && state.allies.size <= 1 -> 110.dp
+            isCrowdedGrid -> 62.dp
+            isMultiZordGrid -> 78.dp
+            else -> 82.dp
         }
         val allyTapBoxPx = with(density) { allyTapSizeDp.toPx() }
         if (!isExplorationMode) {
@@ -1898,10 +1901,10 @@ fun CombatStageCanvas(
         }
 
         val enemyTapSizeDp = when {
-            state.inZordPhase && state.enemies.size <= 1 -> 124.dp
-            isCrowdedGrid -> 70.dp
-            isMultiZordGrid -> 88.dp
-            else -> 98.dp
+            state.inZordPhase && state.enemies.size <= 1 -> 110.dp
+            isCrowdedGrid -> 64.dp
+            isMultiZordGrid -> 78.dp
+            else -> 86.dp
         }
         val enemyTapBoxPx = with(density) { enemyTapSizeDp.toPx() }
         state.enemies.forEachIndexed { idx, unit ->

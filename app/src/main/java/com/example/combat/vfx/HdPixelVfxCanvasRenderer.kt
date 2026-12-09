@@ -9,7 +9,9 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntSize
+import com.example.R
 import com.example.combat.CombatUnit
+import com.example.ui.hd2d.drawApprovedPixelAsset
 import kotlin.math.roundToInt
 
 /**
@@ -703,6 +705,18 @@ object HdPixelVfxCanvasRenderer {
 
                 VfxRenderPattern.ENERGY_BEAM_CANNON -> {
                     val effectiveScale = dynamicScale * resolvedIdentity.scaleMultiplier
+                    val isPowerRubyBeam = inst.identity.gridPowerStyle == com.example.model.GridPowerVfxStyle.POWER_RUBY_BEAM ||
+                        (inst.attackerId == "ranger_phantom" && inst.identity.abilityName?.contains("Power Ruby", ignoreCase = true) == true)
+                    val beamOrigin = if (isPowerRubyBeam) {
+                        Offset(
+                            x = origin.x + facingSign * scaledMetrics.baseUnitSpanPx * 0.25f * casterScale,
+                            y = origin.y - scaledMetrics.baseUnitSpanPx * 0.03f * casterScale,
+                        )
+                    } else {
+                        weaponTip
+                    }
+                    val beamPrimary = if (isPowerRubyBeam) Color(0xFFDC2626) else primary
+                    val beamSecondary = if (isPowerRubyBeam) Color(0xFFFCA5A5) else secondary
                     targets.forEachIndexed { idx, target ->
                         val targetId = inst.targetIds.getOrElse(idx) { "t$idx" }
                         val compositeKey = buildPilotInstanceKey(
@@ -712,10 +726,10 @@ object HdPixelVfxCanvasRenderer {
                         )
                         renderPersistentPilotEffectOrFallback(
                             inst = inst,
-                            origin = weaponTip,
+                            origin = beamOrigin,
                             target = target,
-                            primary = primary,
-                            secondary = secondary,
+                            primary = beamPrimary,
+                            secondary = beamSecondary,
                             progress = p,
                             targets = listOf(target),
                             compositeKey = compositeKey,
@@ -1264,6 +1278,58 @@ object HdPixelVfxCanvasRenderer {
         // Single composited foreground PixelVfxEngine pass per frame using cached reusable foregroundBuffer
         flushForegroundPixelVfxPass(vStageW, vStageH, stageW, stageH)
         activeVfxDownsample = 1
+
+        // Crisp full-resolution pixel-art prop overlay: Phantom Ranger detaches his Power Ruby
+        // in front of his chest/hand to charge and fire the Power Ruby Beam!
+        instances.forEach { inst ->
+            val isPowerRubyBeam = inst.identity.gridPowerStyle == com.example.model.GridPowerVfxStyle.POWER_RUBY_BEAM ||
+                (inst.attackerId == "ranger_phantom" && inst.identity.abilityName?.contains("Power Ruby", ignoreCase = true) == true)
+            if (isPowerRubyBeam) {
+                val rubyBitmap = com.example.ui.hd2d.ApprovedRangerBitmapStore.loadDrawable(
+                    R.drawable.img_prop_phantom_power_ruby_option_b,
+                )
+                if (rubyBitmap != null) {
+                    val fullOrigin = resolveAnchor(inst.attackerId) ?: Offset(size.width * 0.28f, size.height * 0.56f)
+                    val fullTargets = resolveTargetOffsets(inst, resolveAnchor, stageCenter)
+                    val fullFacing = if ((fullTargets.firstOrNull()?.x ?: stageCenter.x) >= fullOrigin.x) 1f else -1f
+                    val fullCasterScale = metrics.resolveUnitScale(inst.attackerId).coerceIn(0.75f, 2.0f)
+                    val p = inst.progress.coerceIn(0f, 1f)
+                    val extendFrac = when {
+                        p < 0.20f -> (p / 0.20f).coerceIn(0f, 1f)
+                        p > 0.84f -> (1f - (p - 0.84f) / 0.16f).coerceIn(0f, 1f)
+                        else -> 1f
+                    }
+                    val rubyCenter = Offset(
+                        x = fullOrigin.x + fullFacing * metrics.baseUnitSpanPx * (0.08f + 0.17f * extendFrac) * fullCasterScale,
+                        y = fullOrigin.y - metrics.baseUnitSpanPx * 0.03f * fullCasterScale,
+                    )
+                    val pulse = 1f + 0.10f * kotlin.math.sin(p * 28f)
+                    val propSizePx = (metrics.baseUnitSpanPx * 0.34f * fullCasterScale * (0.62f + 0.38f * extendFrac) * pulse)
+                        .coerceIn(22f, 110f)
+                    val propAlpha = extendFrac.coerceIn(0f, 1f)
+                    if (propAlpha > 0.02f) {
+                        drawCircle(
+                            color = Color(0xFFDC2626).copy(alpha = 0.34f * propAlpha),
+                            radius = propSizePx * 0.68f,
+                            center = rubyCenter,
+                        )
+                        drawCircle(
+                            color = Color(0xFFFCA5A5).copy(alpha = 0.42f * propAlpha),
+                            radius = propSizePx * 0.42f,
+                            center = rubyCenter,
+                        )
+                        drawApprovedPixelAsset(
+                            bitmap = rubyBitmap,
+                            centerX = rubyCenter.x,
+                            centerY = rubyCenter.y,
+                            drawWidthPx = propSizePx,
+                            drawHeightPx = propSizePx,
+                            alpha = propAlpha,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     fun DrawScope.drawSustainedStatusIndicatorsPass(
@@ -3151,7 +3217,11 @@ object HdPixelVfxCanvasRenderer {
             secondaryColor = unit.accentColor,
             isZord = isZordLike,
             isMegazord = unit.isMegazord,
-            zordOrMegazordId = if (isZordLike || unit.isMegazord) unit.id else null,
+            zordOrMegazordId = when {
+                unit.isBlackTigerMegazord -> "zord_black_tiger_megazord"
+                isZordLike || unit.isMegazord -> unit.id
+                else -> null
+            },
         )
         val cosmetic = com.example.model.ProfileCatalog.getCosmetic(auraId)
         return com.example.combat.vfx.pixel.VfxVisualIdentityResolver.resolveForPersistentAura(

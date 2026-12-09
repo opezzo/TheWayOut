@@ -477,6 +477,10 @@ object VfxVisualIdentityResolver {
         "zord_dino_megazord" to VfxVisualIdentityProfile("megazord_dino", MorphinGold, RangerCrimson, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
         "zord_dragonzord_battle_mode" to VfxVisualIdentityProfile("megazord_dragonzord_battle", DragonEmerald, MorphinGold, Color.White, VfxParticleShape.JAGGED_BOLT, customScaleMultiplier = 1.24f),
         "zord_white_tiger_megazord" to VfxVisualIdentityProfile("megazord_white_tiger", Color(0xFFF8FAFC), MorphinGold, CyberCyan, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
+        "zord_black_tiger_megazord" to VfxVisualIdentityProfile("megazord_black_tiger", Color(0xFFDC143C), MorphinGold, Color(0xFF7C3AED), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.28f),
+        "black_tiger_megazord" to VfxVisualIdentityProfile("megazord_black_tiger", Color(0xFFDC143C), MorphinGold, Color(0xFF7C3AED), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.28f),
+        "black_tiger_tiger" to VfxVisualIdentityProfile("megazord_black_tiger", Color(0xFFDC143C), MorphinGold, Color(0xFF7C3AED), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.26f),
+        "black_tiger_warrior" to VfxVisualIdentityProfile("megazord_black_tiger", Color(0xFFDC143C), MorphinGold, Color(0xFF7C3AED), VfxParticleShape.SHADOW_WISP, customScaleMultiplier = 1.30f),
         "zord_shogun_megazord" to VfxVisualIdentityProfile("megazord_shogun", RangerCrimson, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.26f),
         "zord_astro_megazord" to VfxVisualIdentityProfile("megazord_astro", RangerBlue, CyberCyan, Color.White, VfxParticleShape.STAR_CROSS, customScaleMultiplier = 1.24f),
         "zord_thundersaurus" to VfxVisualIdentityProfile("megazord_thundersaurus", DangerRed, MorphinGold, Color.White, VfxParticleShape.FLAME_TONGUE, customScaleMultiplier = 1.25f),
@@ -594,6 +598,15 @@ object VfxVisualIdentityResolver {
                     glowColor = Color(0xFFD1FAE5),
                     particleShape = VfxParticleShape.STAR_CROSS,
                     customScaleMultiplier = 1.16f,
+                )
+            form == "suit_phantom_invisible" ->
+                VfxVisualIdentityProfile(
+                    profileId = "mode_phantom_invisible",
+                    primaryColor = Color(0xFFDC2626),
+                    secondaryColor = Color(0xFF93C5FD),
+                    glowColor = Color(0xFFFCA5A5),
+                    particleShape = VfxParticleShape.HEX_SHARD,
+                    customScaleMultiplier = 1.14f,
                 )
             form.contains("battlizer") ->
                 VfxVisualIdentityProfile(

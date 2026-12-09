@@ -17,7 +17,7 @@ object RangerMoveCatalog {
         "mmpr_green", "mystic_green", "spd_green", "ninja_green", "turbo_green", "ranger_turtle", "lost_galaxy_green" -> GemColor.GREEN
         "mmpr_blue", "spd_blue", "in_space_blue", "ninja_blue", "ninja_navy", "mmpr_ninjor", "mystic_blue", "alien_blue", "turbo_blue", "turbo_blue_centurion", "lost_galaxy_phoenix" -> GemColor.BLUE
         "dino_yellow", "ninja_yellow", "alien_yellow", "turbo_yellow", "in_space_yellow" -> GemColor.YELLOW
-        "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple" -> GemColor.BLACK
+        "dino_black", "spd_shadow", "in_space_black", "alien_black", "jungle_purple", "ranger_phantom" -> GemColor.BLACK
         "mystic_gold", "mmpr_white", "dino_white", "in_space_silver", "alien_white", "zeo_gold", "ranger_titanium" -> GemColor.GOLD
         else -> GemColor.YELLOW
     }
@@ -113,7 +113,7 @@ object RangerMoveCatalog {
         rangerId.startsWith("alien_") -> RangerSeason.ALIEN
         rangerId.startsWith("jungle_") -> RangerSeason.JUNGLE_FURY
         rangerId.startsWith("zeo_") -> RangerSeason.ZEO
-        rangerId.startsWith("turbo_") -> RangerSeason.TURBO
+        rangerId.startsWith("turbo_") || rangerId == "ranger_phantom" -> RangerSeason.TURBO
         rangerId == "ranger_titanium" -> RangerSeason.LIGHTSPEED_RESCUE
         rangerId.startsWith("time_force_") -> RangerSeason.TIME_FORCE
         else -> RangerSeason.MMPR
@@ -703,6 +703,19 @@ object RangerMoveCatalog {
                 vfxStyle = GridPowerVfxStyle.CENTURION_DECREE, statusEffect = StatusEffectType.WEAKEN, statusDuration = 2,
                 enemyEpDrain = 20, teamBuffStatus = StatusEffectType.SHIELD, teamBuffDuration = 2,
                 description = "Grid Power: 3-hit orbital siren lockdown draining 20 enemy EP, weakening all foes (2t), and raising squad Grid Shield (2t)."),
+        ),
+
+        "ranger_phantom" to listOf(
+            coreMove("ranger_phantom", 0, "Turbo Navigator Shot", MoveStyle.RANGED, MoveRange.RANGED_ANY, 0, 22, 1.06f, hitCount = 2,
+                critBonusPct = 12,
+                description = "2-hit precision Turbo Navigator blaster volley targeting any enemy (+22 EP, +12% Crit)."),
+            coreMove("ranger_phantom", 1, "Phantom Optical Cloak", MoveStyle.RANGED, MoveRange.RANGED_ANY, 20, 0, 1.44f, hitCount = 2,
+                statusEffect = StatusEffectType.EVASION_UP, statusDuration = 2, armorIgnorePct = 0.25f, critBonusPct = 25,
+                description = "Engages Eltarian optical invisibility for 2 turns (shifts into Translucent Form with massive Evasion + ATK Up) while ambushing a target through 25% armor."),
+            gridPower("ranger_phantom", "Power Ruby Beam", MoveStyle.RANGED, MoveRange.ALL_ENEMIES, 35, 2.34f, hitCount = 4,
+                vfxStyle = GridPowerVfxStyle.POWER_RUBY_BEAM, statusEffect = StatusEffectType.BURN, statusDuration = 2,
+                armorIgnorePct = 0.28f, critBonusPct = 18,
+                description = "Grid Power: Draws out the Power Ruby from his chest harness to fire a scorching crimson crystal laser beam across all enemies (28% Armor Ignore, Burn 2t)."),
         ),
 
         "ranger_turtle" to listOf(

@@ -93,7 +93,7 @@ fun TacticalAdvisorSheet(
             appendLine("Keep answers concise (4-6 plain-text bullet points, no markdown headings or code blocks).")
             appendLine("Commander: ${data.profile.callsign}, Lv.${data.profile.level}")
             appendLine("Squad Formation: ${squadNames.joinToString("; ")}")
-            appendLine("Active Zord: $activeZordName (Zord Mats X=${data.profile.zordMaterials["x"] ?: 0}, Y=${data.profile.zordMaterials["y"] ?: 0}, Z=${data.profile.zordMaterials["z"] ?: 0}, X-A=${data.profile.zordAlloys})")
+            appendLine("Active Zord: $activeZordName (Zord Mats X=${data.profile.zordMaterials["x"] ?: 0}, Y=${data.profile.zordMaterials["y"] ?: 0}, Z=${data.profile.zordMaterials["z"] ?: 0}, Zord Alloy=${data.profile.zordAlloys})")
             appendLine("Active Battle Tower Focus: ${selectedTowerId.title}, Floor ${towerSnap.currentFloor}/${selectedTowerId.maxFloor}, Modifiers: $modsText")
         }
     }
@@ -159,7 +159,7 @@ fun TacticalAdvisorSheet(
                     "Terra Venture & Masters" to "Explain Terra Venture Master commitment, passive-only Focus Trees, and how to unlock Master Kaku's Turtle Ranger and Tor the Shuttle Zord.",
                     "Squad & 6v6 Grid" to "Audit my current 6v6 formation, color/team synergies, and suggest front/back slot adjustments.",
                     "Battle Tower Plan" to "Recommend tactics for my active Battle Tower floor and whether to lock 3 modifiers on Expert Floor 50.",
-                    "Zord & Material Strategy" to "Advise how to prioritize Zord Material X, Y, Z, and X-A Alloys for maximum Zord combat power.",
+                    "Zord & Material Strategy" to "Advise how to prioritize Zord Material X, Y, Z, and Zord Alloys for maximum Zord combat power.",
                     "Support & Team Affixes" to "Explain how to pair Support Buff/Debuff moves with same-team affixes in tough boss waves.",
                 ).forEach { (chipLabel, prompt) ->
                     AssistChip(

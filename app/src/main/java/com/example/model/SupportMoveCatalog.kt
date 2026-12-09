@@ -1012,5 +1012,23 @@ object SupportAffixEngine {
             supportAffixes = defaultBuffAffixes(RangerSeason.TIME_FORCE),
             description = "Synchronizes the squad's Chrono Morphers: cleanses debuffs, heals 14% HP, grants +10 EP, and raises Evasion Up (2t).",
         ),
+        "ranger_phantom" to RangerMoveDef(
+            id = "ranger_phantom_m4",
+            slotIndex = 4,
+            name = "Eltarian Stealth Shroud",
+            style = MoveStyle.SUPPORT,
+            range = MoveRange.ALLY_ALL,
+            epCost = 18,
+            epGain = 12,
+            multiplier = 0.0f,
+            unlockStars = 1,
+            statusEffect = StatusEffectType.EVASION_UP,
+            statusDuration = 2,
+            healTeamPercent = 0.14f,
+            teamEpBonus = 12,
+            supportKind = SupportKind.ALLY_BUFF,
+            supportAffixes = defaultBuffAffixes(RangerSeason.TURBO),
+            description = "Projects Eltarian optical stealth across the squad, shifting Phantom Ranger into Translucent Invisible Form (2t) while healing 14% HP, restoring +12 EP, and raising Evasion Up (2t).",
+        ),
     )
 }

@@ -1547,7 +1547,7 @@ object MachineMoonBaseFloorCatalog {
                 category = GridRoomCategory.TREASURE,
                 name = "Queen Machina's Reliquary",
                 subtitle = "Imperial Treasury",
-                description = "A velvet-lined golden chest containing high-purity XAZord crystals and royal machine credits.",
+                description = "A velvet-lined golden chest containing high-purity Zord Alloys and royal machine credits.",
                 connections = setOf(GridDirection.WEST, GridDirection.SOUTH),
                 rewards = GridRoomRewardDef(
                     gridCredits = 60L,

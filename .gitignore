@@ -29,5 +29,8 @@ upload_certificate.pem
 *-debug.log
 firebase-debug.log
 *.class
+tmp/
+src/assets/images/
+public/assets/aistudio/
 
 

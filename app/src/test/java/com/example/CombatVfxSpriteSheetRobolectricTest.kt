@@ -40,7 +40,7 @@ class CombatVfxSpriteSheetRobolectricTest {
         VfxSpriteSheetStore.clearCache()
 
         val coreBundledNames = setOf(
-            "vfx_sheet_hit_spark", "vfx_sheet_crit_impact", "vfx_sheet_ground_slam",
+            "vfx_sheet_hit_spark", "vfx_sheet_ground_slam",
             "vfx_sheet_sword_slash", "vfx_sheet_dagger_flurry", "vfx_sheet_heavy_cleave",
             "vfx_sheet_spear_thrust", "vfx_sheet_energy_bolt", "vfx_sheet_energy_sphere",
             "vfx_sheet_energy_beam", "vfx_sheet_elem_fire", "vfx_sheet_elem_lightning",
@@ -55,7 +55,7 @@ class CombatVfxSpriteSheetRobolectricTest {
             .filter { it.spriteSheet.drawableResName in coreBundledNames }
             .distinctBy { it.spriteSheet.drawableResName }
 
-        assertEquals(28, wiredByResName.size)
+        assertEquals(27, wiredByResName.size)
 
         val opts = BitmapFactory.Options().apply { inScaled = false }
         wiredByResName.forEach { spec ->

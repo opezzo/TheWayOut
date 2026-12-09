@@ -39,6 +39,7 @@ data class SpecOpsExclusiveWeaponDef(
     val weaponAbility: WeaponActiveAbilityDef,
     val ultimate: RangerUltimateDef,
     val uniqueVfxId: String,
+    val originalWeaponDrawableRes: Int = resolveOriginalWeaponRes(id, rangerId),
 ) {
     /**
      * Strict architectural guarantee: Spec Ops weapons & Black Saba NEVER receive
@@ -81,7 +82,7 @@ data class SpecOpsExclusiveWeaponDef(
                 "Special Ops Master Exclusive • Black-Ops Tactical"
             },
             attachmentSummary = visualSummary,
-            spriteResId = R.drawable.img_weapon_machine_spd_shadow_option_b,
+            spriteResId = originalWeaponDrawableRes,
             primaryColor = Color(0xFF141821), // Sleek Black-Ops obsidian metallic body
             accentColor = accentColor,
             baseAtkBonus = attackBonus,
@@ -96,6 +97,36 @@ data class SpecOpsExclusiveWeaponDef(
             replacementUltimate = ultimate,
             shopCreditCost = 0L,
         )
+    }
+
+    companion object {
+        fun resolveOriginalWeaponRes(weaponId: String, rangerId: String): Int {
+            return if (weaponId == SpecialOpsWeaponCatalog.BLACK_SABA_ID || rangerId == "mmpr_white") {
+                R.drawable.img_weapon_suit_white_tiger_saba_option_b
+            } else {
+                when (rangerId) {
+                    "ninja_green" -> R.drawable.img_weapon_ninja_green_option_b
+                    "mmpr_red" -> R.drawable.img_weapon_mmpr_red_option_b
+                    "spd_red" -> R.drawable.img_weapon_spd_red_option_b
+                    "ninja_red" -> R.drawable.img_weapon_ninja_red_option_b
+                    "ninja_navy" -> R.drawable.img_weapon_ninja_navy_option_b
+                    "ninja_crimson" -> R.drawable.img_weapon_ninja_crimson_option_b
+                    "in_space_red" -> R.drawable.img_weapon_in_space_red_option_b
+                    "dino_red" -> R.drawable.img_weapon_dino_red_option_b
+                    "mystic_red" -> R.drawable.img_weapon_mystic_red_option_b
+                    "mystic_gold" -> R.drawable.img_weapon_mystic_gold_option_b
+                    "dino_black" -> R.drawable.img_weapon_dino_black_option_b
+                    "in_space_silver" -> R.drawable.img_weapon_in_space_silver_option_b
+                    "mmpr_green" -> R.drawable.img_weapon_mmpr_green_option_b
+                    "alien_white" -> R.drawable.img_weapon_alien_white_option_b
+                    "spd_shadow" -> R.drawable.img_weapon_spd_shadow_option_b
+                    "zeo_gold" -> R.drawable.img_weapon_zeo_gold_option_b
+                    "turbo_red" -> R.drawable.img_weapon_turbo_red_option_b
+                    "lost_galaxy_green" -> R.drawable.img_weapon_lost_galaxy_green_option_b
+                    else -> R.drawable.img_weapon_mmpr_red_option_b
+                }
+            }
+        }
     }
 }
 
@@ -120,7 +151,31 @@ object SpecialOpsWeaponCatalog {
     const val WHITE_TIGER_RANGER_ID: String = "mmpr_white"
     const val WHITE_TIGER_MEGAZORD_ID: String = "zord_white_tiger_megazord"
     const val BLACK_TIGER_MEGAZORD_FORM_ID: String = "black_tiger_megazord"
+    const val BLACK_TIGER_TIGER_FORM_ID: String = "black_tiger_tiger"
+    const val BLACK_TIGER_WARRIOR_FORM_ID: String = "black_tiger_warrior"
     const val MASTER_MISSION_DROP_CHANCE: Float = 0.18f
+
+    fun isBlackTigerFormId(formId: String?): Boolean =
+        formId.equals(BLACK_TIGER_MEGAZORD_FORM_ID, ignoreCase = true) ||
+            formId.equals(BLACK_TIGER_TIGER_FORM_ID, ignoreCase = true) ||
+            formId.equals(BLACK_TIGER_WARRIOR_FORM_ID, ignoreCase = true)
+
+    fun isBlackTigerWarriorFormId(formId: String?): Boolean =
+        formId.equals(BLACK_TIGER_WARRIOR_FORM_ID, ignoreCase = true)
+
+    fun resolveBlackTigerFormId(baseFormId: String?): String =
+        if (baseFormId.equals("warrior", ignoreCase = true) || isBlackTigerWarriorFormId(baseFormId)) {
+            BLACK_TIGER_WARRIOR_FORM_ID
+        } else {
+            BLACK_TIGER_MEGAZORD_FORM_ID
+        }
+
+    fun toggleBlackTigerFormId(currentFormId: String?): String =
+        if (isBlackTigerWarriorFormId(currentFormId)) {
+            BLACK_TIGER_MEGAZORD_FORM_ID
+        } else {
+            BLACK_TIGER_WARRIOR_FORM_ID
+        }
 
     private fun specWeapon(
         id: String,
@@ -711,7 +766,7 @@ object SpecialOpsWeaponCatalog {
         name = "Black Saba",
         originalWeapon = "Saba",
         profile = SpecOpsTacticalProfile.TACTICAL_SABER_LONG,
-        visualSummary = "Slightly longer, sleek black metallic tactical rendition of White Ranger's Saba with reinforced carbon fuller, crimson-gold tiger optics, and eclipse plasma edge. Automatically transforms White Tiger Megazord into Black Tiger Megazord.",
+        visualSummary = "Slightly longer, sleek black metallic tactical rendition of White Ranger's Saba with reinforced carbon fuller, crimson-gold tiger optics, and eclipse plasma edge.",
         accent = Color(0xFFF59E0B),
         secondary = Color(0xFFEF4444),
         abilityName = "Shadow Tiger Rend",
@@ -821,7 +876,7 @@ object SpecialOpsWeaponCatalog {
             profile = profile,
         )
         if (equippedWeaponId != BLACK_SABA_ID) return false
-        val whiteInSquad = WHITE_TIGER_RANGER_ID in squadIds || squadIds.isEmpty()
+        val whiteInSquad = WHITE_TIGER_RANGER_ID in squadIds
         return whiteInSquad
     }
 }

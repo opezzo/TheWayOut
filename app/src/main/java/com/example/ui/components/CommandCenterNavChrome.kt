@@ -572,7 +572,7 @@ private fun ExpandableResourceDrawer(
             Triple(CanonicalResourceKind.POWER_COINS, "COINS", inventory.currencyBalance(CurrencyType.POWER_COINS).toString()),
             Triple(CanonicalResourceKind.MORPHIN_CRYSTALS, "CRYSTALS", inventory.currencyBalance(CurrencyType.MORPHIN_CRYSTALS).toString()),
             Triple(CanonicalResourceKind.SUPPLY_KEYS, "KEYS", inventory.currencyBalance(CurrencyType.SUPPLY_KEYS).toString()),
-            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "X-A ALLOY", inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString()),
+            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "ZORD ALLOY", inventory.currencyBalance(CurrencyType.ZORD_ALLOYS).toString()),
             Triple(CanonicalResourceKind.ZORD_MAT_X, "MAT X", (profile.zordMaterials["x"] ?: 0L).toString()),
             Triple(CanonicalResourceKind.ZORD_MAT_Y, "MAT Y", (profile.zordMaterials["y"] ?: 0L).toString()),
             Triple(CanonicalResourceKind.ZORD_MAT_Z, "MAT Z", (profile.zordMaterials["z"] ?: 0L).toString()),

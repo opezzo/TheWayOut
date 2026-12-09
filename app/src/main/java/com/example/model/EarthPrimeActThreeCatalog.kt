@@ -42,10 +42,11 @@ object EarthPrimeActThreeCatalog {
     const val ACT_3_M4 = "act3_m4_stratoforce_condor_clash"
     const val ACT_3_M5 = "act3_m5_dark_fortress_emp"
     const val ACT_3_M6 = "act3_m6_astro_megaship_defense"
-    const val ACT_3_M7 = "act3_m7_civilian_shuttle_defense"
-    const val ACT_3_M8 = "act3_m8_mega_winger_arrival"
-    const val ACT_3_M9 = "act3_m9_grid_portal_mutation"
-    const val ACT_3_M10 = "act3_m10_mutated_colossus_finale"
+    const val ACT_3_M7 = "act3_m7_mega_winger_arrival"
+    const val ACT_3_M8 = "act3_m8_grid_portal_mutation"
+    const val ACT_3_M9 = "act3_m9_mutated_colossus_finale"
+    @Deprecated("Act III now concludes on Mission 3-9", ReplaceWith("ACT_3_M9"))
+    const val ACT_3_M10 = ACT_3_M9
 
     const val CHALLENGE_ACT3_SHUTTLE_ESCORT = "chal_act3_shuttle_escort"
     const val CHALLENGE_ACT3_BOARDING_DEFENSE = "chal_act3_boarding_defense"
@@ -55,8 +56,8 @@ object EarthPrimeActThreeCatalog {
 
     val act3ProtectedCivilianShuttle = ProtectedAllyDef(
         id = "protected_civilian_rescue_shuttle",
-        name = "Civilian Rescue Shuttle",
-        title = "Terra Venture Evacuation Transport",
+        name = "Shuttle",
+        title = "Civilian Rescue Transport",
         maxHp = 2400,
         downedSpriteRes = R.drawable.img_zord_civilian_rescue_shuttle,
         accentColor = CyberCyan,
@@ -66,8 +67,8 @@ object EarthPrimeActThreeCatalog {
 
     val act3ProtectedShuttleCivilians = ProtectedAllyDef(
         id = "protected_shuttle_civilians",
-        name = "Master Kaku & Civilians",
-        title = "Evacuee Shelter Bay",
+        name = "Shuttle",
+        title = "Civilian Evacuee Shelter Bay",
         maxHp = 1550,
         downedSpriteRes = R.drawable.img_mentor_master_kaku_option_b,
         accentColor = MorphinGold,
@@ -83,7 +84,7 @@ object EarthPrimeActThreeCatalog {
             missionCode = "3-1",
             missionIndex = 0,
             title = "Ascent Through the Clouds",
-            subtitle = "Escort the Terra Venture civilian rescue shuttle through Earth Prime's upper atmosphere as the Astro Megaship arrives to intercept In Space raiders!",
+            subtitle = "Escort the Terra Venture civilian rescue shuttle through Earth Prime's upper atmosphere as the Astro Megaship intercepts a Velocifighter Raider in the cloud deck!",
             storyBeatLabel = "BEAT 1–2 • UPPER ATMOSPHERE ESCORT",
             recommendedPower = 1560,
             recommendedLevel = 28,
@@ -98,13 +99,13 @@ object EarthPrimeActThreeCatalog {
             opponents = emptyList(),
             giantBoss = CampaignOpponentDef(
                 id = "act3_velocifighter_lead",
-                name = "Velocifighter Interceptor Wing",
+                name = "Velocifighter Raider",
                 tier = OpponentTier.GIANT_BOSS,
                 faction = "United Alliance of Evil",
-                hp = 3100,
-                atk = 210,
-                def = 112,
-                spd = 104,
+                hp = 2600,
+                atk = 190,
+                def = 95,
+                spd = 120,
                 color = ShadowViolet,
             ),
             introScene = ComicSceneDef(
@@ -175,7 +176,7 @@ object EarthPrimeActThreeCatalog {
             missionCode = "3-2",
             missionIndex = 1,
             title = "Breaking the Stratosphere",
-            subtitle = "Punch through the final upper-atmosphere blockade as the cloud fog thins and Earth Prime's horizon gives way to the starfield!",
+            subtitle = "Punch through the upper-atmosphere blockade against a pair of Velocifighter Raiders as the cloud fog thins and Earth Prime's horizon gives way to the starfield!",
             storyBeatLabel = "BEAT 2 • STRATOSPHERE BREAKOUT",
             recommendedPower = 1620,
             recommendedLevel = 29,
@@ -187,16 +188,28 @@ object EarthPrimeActThreeCatalog {
             forcedStoryZordId = ASTRO_MEGASHIP_ZORD_ID,
             customBackdropResId = R.drawable.img_bg_act3_upper_atmosphere,
             environmentCue = "ACT3_UPPER_ATMOSPHERE",
-            opponents = emptyList(),
+            opponents = listOf(
+                CampaignOpponentDef(
+                    id = "act3_velocifighter_wing_b",
+                    name = "Velocifighter Raider Beta",
+                    tier = OpponentTier.MAJOR,
+                    faction = "United Alliance of Evil",
+                    hp = 2400,
+                    atk = 185,
+                    def = 92,
+                    spd = 124,
+                    color = ShadowViolet,
+                ),
+            ),
             giantBoss = CampaignOpponentDef(
-                id = "act3_velocifighter_squadron",
-                name = "Dark Velocifighter Squadron",
+                id = "act3_velocifighter_wing_a",
+                name = "Velocifighter Raider Alpha",
                 tier = OpponentTier.GIANT_BOSS,
                 faction = "United Alliance of Evil",
-                hp = 3350,
-                atk = 220,
-                def = 118,
-                spd = 106,
+                hp = 2850,
+                atk = 205,
+                def = 105,
+                spd = 122,
                 color = RangerCrimson,
             ),
             introScene = ComicSceneDef(
@@ -208,7 +221,7 @@ object EarthPrimeActThreeCatalog {
                         speakerName = "Cassie Chan",
                         speakerRole = "In Space Pink Ranger",
                         portraitKey = IN_SPACE_PINK_ID,
-                        dialogue = "Atmospheric fog is clearing—I can see the stars ahead! One more Velocifighter wing is trying to pin us in the upper atmosphere!",
+                        dialogue = "Atmospheric fog is clearing—I can see the stars ahead! A pair of Velocifighter Raiders are trying to pin us in the upper atmosphere!",
                         captionNarration = "THE SUNLIT CLOUD DECK RECEDES BELOW AS THE CONVOY ACCELERATES TOWARD ORBIT",
                         accentColor = Color(0xFFF472B6),
                     ),
@@ -236,7 +249,7 @@ object EarthPrimeActThreeCatalog {
             missionCode = "3-3",
             missionIndex = 2,
             title = "Deep Space Ambush",
-            subtitle = "The clouds dissolve into deep outer space—only for In Space enemy patrol cruisers to ambush the Terra Venture transit corridor!",
+            subtitle = "The clouds dissolve into deep outer space—a Quantron Patrol Cruiser and two Velocifighter escorts ambush the Terra Venture transit corridor!",
             storyBeatLabel = "BEAT 3 • OPEN SPACE TRANSIT",
             recommendedPower = 1690,
             recommendedLevel = 30,
@@ -246,7 +259,30 @@ object EarthPrimeActThreeCatalog {
             forcedStoryZordId = ASTRO_MEGASHIP_ZORD_ID,
             customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
             environmentCue = "ACT3_OPEN_SPACE",
-            opponents = emptyList(),
+            opponents = listOf(
+                CampaignOpponentDef(
+                    id = "act3_velocifighter_escort_1",
+                    name = "Velocifighter Escort Alpha",
+                    tier = OpponentTier.MAJOR,
+                    faction = "United Alliance of Evil",
+                    hp = 1950,
+                    atk = 180,
+                    def = 90,
+                    spd = 125,
+                    color = ShadowViolet,
+                ),
+                CampaignOpponentDef(
+                    id = "act3_velocifighter_escort_2",
+                    name = "Velocifighter Escort Beta",
+                    tier = OpponentTier.MAJOR,
+                    faction = "United Alliance of Evil",
+                    hp = 1950,
+                    atk = 180,
+                    def = 90,
+                    spd = 125,
+                    color = ShadowViolet,
+                ),
+            ),
             giantBoss = CampaignOpponentDef(
                 id = "act3_quantron_patrol_cruiser",
                 name = "Quantron Patrol Cruiser",
@@ -276,7 +312,7 @@ object EarthPrimeActThreeCatalog {
                         speakerName = "Ashley Hammond",
                         speakerRole = "In Space Yellow Ranger",
                         portraitKey = IN_SPACE_YELLOW_ID,
-                        dialogue = "Sensors are lighting up! A Quantron Patrol Cruiser and Velocifighter escorts just dropped out of stealth across our vector!",
+                        dialogue = "Sensors are lighting up! A Quantron Patrol Cruiser and two Velocifighter escorts just dropped out of stealth across our vector!",
                         accentColor = MorphinGold,
                     ),
                 ),
@@ -289,14 +325,14 @@ object EarthPrimeActThreeCatalog {
             rewardCores = 6,
         ),
 
-        // MISSION 3-4: Beat 4 — Multi-Zord Space Battle (Stratoforce Megazord + Condor Galactazord)
+        // MISSION 3-4: Beat 4 — Multi-Zord Space Battle (Astro Megaship + Stratoforce + Condor)
         ActMissionDef(
             id = ACT_3_M4,
             actId = ACT_3_ID,
             missionCode = "3-4",
             missionIndex = 3,
             title = "Wings Over the Void",
-            subtitle = "Deploy Stratoforce Megazord and Condor Galactazord together in open-space Multi-Zord formation to shatter the enemy cruiser flotilla!",
+            subtitle = "Deploy the Astro Megaship, Stratoforce Megazord, and Condor Galactazord in open-space Multi-Zord formation to shatter the enemy cruiser flotilla!",
             storyBeatLabel = "BEAT 4 • MULTI-ZORD SPACE BATTLE",
             recommendedPower = 1760,
             recommendedLevel = 31,
@@ -304,17 +340,42 @@ object EarthPrimeActThreeCatalog {
             isStoryZordMission = true,
             allowMultiZordDeployment = true,
             forcedTrialRangerIds = listOf(
+                IN_SPACE_YELLOW_ID,
                 EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
                 EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
             ),
-            forcedStoryZordId = EarthPrimeCampaignCatalog.STRATOFORCE_ZORD_ID,
+            forcedStoryZordId = ASTRO_MEGASHIP_ZORD_ID,
             forcedStoryZordIds = listOf(
+                ASTRO_MEGASHIP_ZORD_ID,
                 EarthPrimeCampaignCatalog.STRATOFORCE_ZORD_ID,
                 EarthPrimeCampaignCatalog.CONDOR_ZORD_ID,
             ),
             customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
             environmentCue = "ACT3_OPEN_SPACE",
-            opponents = emptyList(),
+            opponents = listOf(
+                CampaignOpponentDef(
+                    id = "act3_velocifighter_flotilla_1",
+                    name = "Flotilla Fighter Vanguard",
+                    tier = OpponentTier.MAJOR,
+                    faction = "United Alliance of Evil",
+                    hp = 2100,
+                    atk = 190,
+                    def = 95,
+                    spd = 125,
+                    color = CyberCyan,
+                ),
+                CampaignOpponentDef(
+                    id = "act3_velocifighter_flotilla_2",
+                    name = "Flotilla Fighter Interceptor",
+                    tier = OpponentTier.MAJOR,
+                    faction = "United Alliance of Evil",
+                    hp = 2100,
+                    atk = 190,
+                    def = 95,
+                    spd = 125,
+                    color = CyberCyan,
+                ),
+            ),
             giantBoss = CampaignOpponentDef(
                 id = "act3_in_space_flotilla_flag",
                 name = "Quantron Destroyer Flotilla",
@@ -463,19 +524,27 @@ object EarthPrimeActThreeCatalog {
             rewardCores = 7,
         ),
 
-        // MISSION 3-6: Beat 6A — Boarding Defense #1: Astro Megaship Interior (In Space Yellow + Pink)
+        // MISSION 3-6: Beat 6 — Combined Boarding Defense: Astro Megaship Bridge & Civilian Shuttle Cabin
         ActMissionDef(
             id = ACT_3_M6,
             actId = ACT_3_ID,
             missionCode = "3-6",
             missionIndex = 5,
-            title = "Breach on the Astro Megaship",
-            subtitle = "Inside the darkened Astro Megaship bridge, In Space Yellow and In Space Pink fight off Quantron boarding squads to bring the ship's systems back online!",
-            storyBeatLabel = "BEAT 6A • ASTRO MEGASHIP INTERIOR",
-            recommendedPower = 1880,
+            title = "Twin Hull Breach",
+            subtitle = "Quantron boarding pods breach both vessels! Clear the Astro Megaship bridge with In Space Pink and Yellow before coordinating via tactical radio with Dairanger Red, Damon, and Kendrix to protect the civilian rescue shuttle!",
+            storyBeatLabel = "BEAT 6 • COMBINED BOARDING DEFENSE",
+            recommendedPower = 1920,
             recommendedLevel = 33,
-            targetTurns = 6,
-            forcedTrialRangerIds = listOf(IN_SPACE_YELLOW_ID, IN_SPACE_PINK_ID),
+            targetTurns = 7,
+            isRescueMission = true,
+            protectedAlly = act3ProtectedShuttleCivilians,
+            forcedTrialRangerIds = listOf(
+                IN_SPACE_YELLOW_ID,
+                IN_SPACE_PINK_ID,
+                EarthPrimeCampaignCatalog.DAIRANGER_RED_ID,
+                EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
+                EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
+            ),
             customBackdropResId = R.drawable.img_pixel_command_backdrop,
             environmentCue = "ACT3_ASTRO_INTERIOR",
             opponents = listOf(
@@ -485,8 +554,8 @@ object EarthPrimeActThreeCatalog {
             ),
             introScene = ComicSceneDef(
                 id = "scene_act3_m6_intro",
-                title = "Act III • Issue #6: Defend the Bridge",
-                locationLabel = "ASTRO MEGASHIP • COMMAND BRIDGE INTERIOR",
+                title = "Act III • Issue #6: Dual Hull Crisis",
+                locationLabel = "ASTRO MEGASHIP • COMMAND BRIDGE",
                 panels = listOf(
                     ComicPanelDef(
                         speakerName = "Ashley Hammond",
@@ -507,92 +576,15 @@ object EarthPrimeActThreeCatalog {
             ),
             outroScene = ComicSceneDef(
                 id = "scene_act3_m6_outro",
-                title = "Core Reboot Initiated",
-                locationLabel = "ASTRO MEGASHIP • COMMAND BRIDGE INTERIOR",
-                panels = listOf(
-                    ComicPanelDef(
-                        speakerName = "Ashley Hammond",
-                        speakerRole = "In Space Yellow Ranger",
-                        portraitKey = IN_SPACE_YELLOW_ID,
-                        dialogue = "Bridge clear! Reactor reboot is climbing—hold on, Rescue Shuttle, we're routing every spare spark back into our engines!",
-                        accentColor = MorphinGold,
-                    ),
-                ),
-            ),
-            rewardCoins = 860,
-            rewardCrystals = 92,
-            rewardKeys = 2,
-            rewardPassXp = 84,
-            rewardAlloys = 10,
-            rewardCores = 7,
-        ),
-
-        // MISSION 3-7: Beat 6B — Boarding Defense #2: Civilian Rescue Shuttle Interior (Dairanger Red + LG Green + LG Phoenix)
-        ActMissionDef(
-            id = ACT_3_M7,
-            actId = ACT_3_ID,
-            missionCode = "3-7",
-            missionIndex = 6,
-            title = "Stand Inside the Rescue Shuttle",
-            subtitle = "Inside the Civilian Rescue Shuttle's amber shelter cabin, Dairanger Red, Lost Galaxy Green, and Lost Galaxy Phoenix protect Master Kaku and the civilians from boarders!",
-            storyBeatLabel = "BEAT 6B • CIVILIAN SHUTTLE INTERIOR",
-            recommendedPower = 1940,
-            recommendedLevel = 34,
-            targetTurns = 7,
-            isRescueMission = true,
-            protectedAlly = act3ProtectedShuttleCivilians,
-            forcedTrialRangerIds = listOf(
-                EarthPrimeCampaignCatalog.DAIRANGER_RED_ID,
-                EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
-                EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
-            ),
-            customBackdropResId = R.drawable.img_expedition_bg_subcraft_vault,
-            environmentCue = "ACT3_SHUTTLE_INTERIOR",
-            opponents = listOf(
-                CampaignOpponentDef("act3_shuttle_q1", "Quantron Airlock Breacher", OpponentTier.MINOR, "United Alliance of Evil", 1280, 180, 86, 116, Color(0xFF475569)),
-                CampaignOpponentDef("act3_shuttle_q2", "Quantron Shock Guard", OpponentTier.MAJOR, "United Alliance of Evil", 1620, 198, 92, 118, MorphinGold),
-                CampaignOpponentDef("act3_shuttle_boss", "Darkonda Boarding Captain", OpponentTier.BOSS, "United Alliance of Evil", 2280, 220, 100, 122, RangerCrimson),
-            ),
-            introScene = ComicSceneDef(
-                id = "scene_act3_m7_intro",
-                title = "Act III • Issue #7: Hold the Cabin",
-                locationLabel = "CIVILIAN RESCUE SHUTTLE • PASSENGER SHELTER BAY",
-                panels = listOf(
-                    ComicPanelDef(
-                        speakerName = "Master Kaku",
-                        speakerRole = "Passenger Shelter Bay",
-                        portraitKey = "master_kaku",
-                        dialogue = "Stay behind the forward bulkheads, everyone! The airlock seal has been cut—Rangers, guard the cabin!",
-                        captionNarration = "CIVILIAN SHUTTLE INTERIOR — WARM AMBER RESCUE BULKHEADS & SHELTER CORRIDOR",
-                        accentColor = MorphinGold,
-                    ),
-                    ComicPanelDef(
-                        speakerName = "Dairanger Red",
-                        speakerRole = "RyuRanger",
-                        portraitKey = EarthPrimeCampaignCatalog.DAIRANGER_RED_ID,
-                        dialogue = "Not one step past this bulkhead! Damon, Kendrix—keep the civilians safe while we throw these boarders back out the airlock!",
-                        accentColor = RangerCrimson,
-                    ),
-                    ComicPanelDef(
-                        speakerName = "Kendrix Morgan",
-                        speakerRole = "Lost Galaxy Phoenix Ranger",
-                        portraitKey = EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID,
-                        dialogue = "We brought these families off Earth Prime—and we're getting every last one of them to Terra Venture alive!",
-                        accentColor = RangerCrimson,
-                    ),
-                ),
-            ),
-            outroScene = ComicSceneDef(
-                id = "scene_act3_m7_outro",
-                title = "Airlock Sealed — Dreadnought Closing!",
+                title = "Hulls Secured — Dreadnought Closing!",
                 locationLabel = "CIVILIAN RESCUE SHUTTLE • VIEWPORT",
                 panels = listOf(
                     ComicPanelDef(
-                        speakerName = "Damon Henderson",
-                        speakerRole = "Lost Galaxy Green Ranger",
-                        portraitKey = EarthPrimeCampaignCatalog.LOST_GALAXY_GREEN_ID,
-                        dialogue = "Last boarder is down and the airlock is sealed! Wait—look through the viewport! The Dark Fortress Dreadnought is lining up its main cannon while our ships are still rebooting!",
-                        accentColor = DragonEmerald,
+                        speakerName = "Dairanger Red & Damon",
+                        speakerRole = "Rescue Shuttle Defenders",
+                        portraitKey = EarthPrimeCampaignCatalog.DAIRANGER_RED_ID,
+                        dialogue = "Bridge and passenger cabins secured! The airlocks are sealed and the evacuees are safe—hold on, look through the viewport! The Dark Fortress Dreadnought is lining up its main cannon!",
+                        accentColor = RangerCrimson,
                     ),
                 ),
             ),
@@ -604,17 +596,17 @@ object EarthPrimeActThreeCatalog {
             rewardCores = 7,
         ),
 
-        // MISSION 3-8: Beat 7 — In Space Silver Surprise Entrance Piloting Mega Winger
+        // MISSION 3-7: Beat 7 — In Space Silver Surprise Entrance Piloting Mega Winger
         ActMissionDef(
-            id = ACT_3_M8,
+            id = ACT_3_M7,
             actId = ACT_3_ID,
-            missionCode = "3-8",
-            missionIndex = 7,
+            missionCode = "3-7",
+            missionIndex = 6,
             title = "Silver Wing in the Void",
             subtitle = "In Space Silver streaks into the sector piloting the Mega Winger! Break the Dark Fortress Dreadnought's cannon lock and shatter the enemy flagship!",
             storyBeatLabel = "BEAT 7 • MEGA WINGER ARRIVAL",
             recommendedPower = 2000,
-            recommendedLevel = 35,
+            recommendedLevel = 34,
             targetTurns = 7,
             isStoryZordMission = true,
             forcedTrialRangerId = IN_SPACE_SILVER_ID,
@@ -634,8 +626,8 @@ object EarthPrimeActThreeCatalog {
                 color = ShadowViolet,
             ),
             introScene = ComicSceneDef(
-                id = "scene_act3_m8_intro",
-                title = "Act III • Issue #8: Silver Flash!",
+                id = "scene_act3_m7_intro",
+                title = "Act III • Issue #7: Silver Flash!",
                 locationLabel = "DEEP SPACE • DREADNOUGHT FIRING LINE",
                 panels = listOf(
                     ComicPanelDef(
@@ -656,7 +648,7 @@ object EarthPrimeActThreeCatalog {
                 ),
             ),
             outroScene = ComicSceneDef(
-                id = "scene_act3_m8_outro",
+                id = "scene_act3_m7_outro",
                 title = "Dreadnought Shattered!",
                 locationLabel = "DEEP SPACE • DEBRIS FIELD",
                 panels = listOf(
@@ -679,17 +671,17 @@ object EarthPrimeActThreeCatalog {
             rewardCores = 8,
         ),
 
-        // MISSION 3-9: Beat 8 — Grid Portal Mutation over Dreadnought Wreckage
+        // MISSION 3-8: Beat 8 — Grid Portal Mutation over Dreadnought Wreckage
         ActMissionDef(
-            id = ACT_3_M9,
+            id = ACT_3_M8,
             actId = ACT_3_ID,
-            missionCode = "3-9",
-            missionIndex = 8,
+            missionCode = "3-8",
+            missionIndex = 7,
             title = "Rift of the Shattered Hull",
             subtitle = "A Morphin Grid Portal mutates the Dreadnought's wreckage into a gigantic war-colossus! Hold the mutated vanguard with Mega Winger while the Astro Megaship completes reboot!",
             storyBeatLabel = "BEAT 8 • GRID PORTAL MUTATION",
             recommendedPower = 2070,
-            recommendedLevel = 36,
+            recommendedLevel = 35,
             targetTurns = 7,
             isStoryZordMission = true,
             forcedTrialRangerId = IN_SPACE_SILVER_ID,
@@ -709,8 +701,8 @@ object EarthPrimeActThreeCatalog {
                 color = RangerCrimson,
             ),
             introScene = ComicSceneDef(
-                id = "scene_act3_m9_intro",
-                title = "Act III • Issue #9: Wreckage Reborn",
+                id = "scene_act3_m8_intro",
+                title = "Act III • Issue #8: Wreckage Reborn",
                 locationLabel = "DEEP SPACE • GRID PORTAL EPICENTER",
                 panels = listOf(
                     ComicPanelDef(
@@ -732,16 +724,16 @@ object EarthPrimeActThreeCatalog {
                 ),
             ),
             outroScene = ComicSceneDef(
-                id = "scene_act3_m9_outro",
-                title = "Astro Megazord Online!",
+                id = "scene_act3_m8_outro",
+                title = "Astro Megaship Ready to Transform!",
                 locationLabel = "DEEP SPACE • GRID PORTAL EPICENTER",
                 panels = listOf(
                     ComicPanelDef(
                         speakerName = "Ashley & Cassie",
-                        speakerRole = "In Space Yellow & Pink • Astro Megazord",
-                        portraitKey = ASTRO_MEGAZORD_ID,
-                        dialogue = "Astro Megaship reboot at 100%! Shuttle docking sequence complete—ASTRO MEGAZORD, ONLINE! Zhane, let's finish this thing together!",
-                        captionNarration = "RESTORED ASTRO MEGAZORD LOCKS INTO MULTI-ZORD FORMATION WITH MEGA WINGER!",
+                        speakerRole = "In Space Yellow & Pink • Astro Megaship",
+                        portraitKey = ASTRO_MEGASHIP_ZORD_ID,
+                        dialogue = "Astro Megaship reboot at 100%! All thrusters online with full transformation ready—Zhane, let's finish this together!",
+                        captionNarration = "RESTORED ASTRO MEGASHIP PREPARES TO FORM ASTRO MEGAZORD ALONGSIDE MEGA WINGER!",
                         accentColor = RangerBlue,
                     ),
                 ),
@@ -754,24 +746,24 @@ object EarthPrimeActThreeCatalog {
             rewardCores = 8,
         ),
 
-        // MISSION 3-10: Beat 9 & Beat 10 — Final Multi-Zord Climax (Astro Megazord + Mega Winger) & Conclusion
+        // MISSION 3-9: Beat 9 & Beat 10 — Final Multi-Zord Climax & Act Conclusion
         ActMissionDef(
-            id = ACT_3_M10,
+            id = ACT_3_M9,
             actId = ACT_3_ID,
-            missionCode = "3-10",
-            missionIndex = 9,
+            missionCode = "3-9",
+            missionIndex = 8,
             title = "Voyage to Terra Venture",
-            subtitle = "Command the restored Astro Megazord and Mega Winger in a climactic Multi-Zord battle to destroy the Grid-Mutated Dreadnought Colossus and permanently unlock Astro Megazord!",
-            storyBeatLabel = "BEAT 9–10 • ACT III FINALE",
+            subtitle = "Command the Astro Megaship (with Mode Change to Astro Megazord) and Mega Winger in the climactic Multi-Zord battle to destroy the Grid-Mutated Dreadnought Colossus and permanently unlock Astro Megazord!",
+            storyBeatLabel = "BEAT 9 • ACT III FINALE",
             recommendedPower = 2150,
-            recommendedLevel = 38,
+            recommendedLevel = 36,
             targetTurns = 8,
             isActFinale = true,
             isStoryZordMission = true,
             allowMultiZordDeployment = true,
             forcedTrialRangerIds = listOf(IN_SPACE_YELLOW_ID, IN_SPACE_PINK_ID, IN_SPACE_SILVER_ID),
-            forcedStoryZordId = ASTRO_MEGAZORD_ID,
-            forcedStoryZordIds = listOf(ASTRO_MEGAZORD_ID, MEGA_WINGER_ZORD_ID),
+            forcedStoryZordId = ASTRO_MEGASHIP_ZORD_ID,
+            forcedStoryZordIds = listOf(ASTRO_MEGASHIP_ZORD_ID, MEGA_WINGER_ZORD_ID),
             customBackdropResId = R.drawable.img_bg_act3_deep_space_transit,
             environmentCue = "ACT3_GRID_MUTATION",
             opponents = emptyList(),
@@ -787,16 +779,16 @@ object EarthPrimeActThreeCatalog {
                 color = ShadowViolet,
             ),
             introScene = ComicSceneDef(
-                id = "scene_act3_m10_intro",
-                title = "Act III • Issue #10: Titans of the Starfield",
+                id = "scene_act3_m9_intro",
+                title = "Act III • Issue #9: Titans of the Starfield",
                 locationLabel = "DEEP SPACE • TERRA VENTURE APPROACH",
                 panels = listOf(
                     ComicPanelDef(
                         speakerName = "Alpha 5",
                         speakerRole = "Morphin Grid Guide",
                         portraitKey = "alpha_5",
-                        dialogue = "Ai-yi-yi! The Astro Megazord is back online alongside Mega Winger! Unleash their Multi-Zord synergy to shatter that Grid-Mutated Dreadnought Colossus!",
-                        captionNarration = "FINAL MULTI-ZORD SHOWDOWN — ASTRO MEGAZORD & MEGA WINGER DEPLOYED!",
+                        dialogue = "Ai-yi-yi! The Astro Megaship is back online alongside Mega Winger! Activate Mode Change to transform into the Astro Megazord and shatter that Grid-Mutated Dreadnought Colossus!",
+                        captionNarration = "FINAL MULTI-ZORD SHOWDOWN — ASTRO MEGASHIP & MEGA WINGER DEPLOYED!",
                         accentColor = MorphinGold,
                         isAlpha5Guide = true,
                     ),
@@ -804,13 +796,13 @@ object EarthPrimeActThreeCatalog {
                         speakerName = "Ashley, Cassie & Zhane",
                         speakerRole = "In Space Squadron",
                         portraitKey = ASTRO_MEGAZORD_ID,
-                        dialogue = "Astro Megazord Saber and Mega Winger Cannon—full power! Clear the way to Terra Venture!",
+                        dialogue = "Astro Megaship Ion Cannon, Megazord Saber, and Mega Winger Blasters—full power! Clear the way to Terra Venture!",
                         accentColor = CyberCyan,
                     ),
                 ),
             ),
             outroScene = ComicSceneDef(
-                id = "scene_act3_m10_outro",
+                id = "scene_act3_m9_outro",
                 title = "Act III Finale: Course Set for Terra Venture",
                 locationLabel = "DEEP SPACE • TERRA VENTURE HORIZON",
                 panels = listOf(
@@ -879,34 +871,34 @@ object EarthPrimeActThreeCatalog {
         ActChallengeDef(
             id = CHALLENGE_ACT3_BOARDING_DEFENSE,
             actId = ACT_3_ID,
-            title = "Twin Hull Defenders",
-            description = "Repel enemy boarders in both Mission 3-6 (Astro Megaship) and Mission 3-7 (Civilian Shuttle).",
+            title = "Twin Hull Defender",
+            description = "Repel enemy boarders in Mission 3-6 (Twin Hull Breach).",
             category = ActChallengeCategory.ACT_SPECIFIC,
             rewardCoins = 650,
             rewardCrystals = 65,
             rewardCores = 5,
             isCompleted = { profile ->
-                listOf(ACT_3_M6, ACT_3_M7).all { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
+                EarthPrimeCampaignCatalog.isMissionCleared(profile, ACT_3_M6)
             },
             progressLabel = { profile ->
-                val done = listOf(ACT_3_M6, ACT_3_M7).count { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
-                "$done / 2 Boarding Defenses"
+                val done = if (EarthPrimeCampaignCatalog.isMissionCleared(profile, ACT_3_M6)) 1 else 0
+                "$done / 1 Boarding Defense"
             },
         ),
         ActChallengeDef(
             id = CHALLENGE_ACT3_MULTI_ZORD_SPACE,
             actId = ACT_3_ID,
             title = "Starfield Armada Commander",
-            description = "Win both Act III Multi-Zord space battles (3-4 Wings Over the Void & 3-10 Voyage to Terra Venture).",
+            description = "Win both Act III Multi-Zord space battles (3-4 Wings Over the Void & 3-9 Voyage to Terra Venture).",
             category = ActChallengeCategory.COMBAT,
             rewardCoins = 750,
             rewardCrystals = 80,
             rewardCores = 6,
             isCompleted = { profile ->
-                listOf(ACT_3_M4, ACT_3_M10).all { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
+                listOf(ACT_3_M4, ACT_3_M9).all { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
             },
             progressLabel = { profile ->
-                val done = listOf(ACT_3_M4, ACT_3_M10).count { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
+                val done = listOf(ACT_3_M4, ACT_3_M9).count { EarthPrimeCampaignCatalog.isMissionCleared(profile, it) }
                 "$done / 2 Multi-Zord Battles"
             },
         ),

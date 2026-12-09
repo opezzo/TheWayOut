@@ -92,6 +92,18 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
         ZordVisualForm.DINOSAUR
     }
 
+    "zord_artillatron" -> if (formId.equals("warrior", ignoreCase = true) || formId.equals("battle", ignoreCase = true)) {
+        ZordVisualForm.COMBINED_MEGAZORD
+    } else {
+        ZordVisualForm.VEHICLE
+    }
+
+    "zord_pyramidas" -> if (formId.equals("warrior", ignoreCase = true)) {
+        ZordVisualForm.COMBINED_MEGAZORD
+    } else {
+        ZordVisualForm.VEHICLE
+    }
+
     "zord_max_solarzord" -> if (formId.equals("warrior", ignoreCase = true) || formId.equals("battle", ignoreCase = true)) {
         ZordVisualForm.COMBINED_MEGAZORD
     } else {
@@ -149,12 +161,20 @@ fun zordVisualFormFor(zordId: String, formId: String = ""): ZordVisualForm = whe
     "zord_super_zeo_5",
     -> ZordVisualForm.HUMANOID_MECHA
 
+    "zord_white_tiger_megazord" -> if (
+        formId.equals("warrior", ignoreCase = true) ||
+        com.example.model.SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(formId)
+    ) {
+        ZordVisualForm.COMBINED_MEGAZORD
+    } else {
+        ZordVisualForm.ANIMAL
+    }
+
     "zord_dino_megazord",
     "zord_dragonzord_battle_mode",
     "zord_thundersaurus",
     "zord_delta_squad",
     "zord_shogun_megazord",
-    "zord_white_tiger_megazord",
     "zord_turbo_megazord",
     "zord_super_zeo_megazord",
     "zord_auric_giant",
@@ -360,7 +380,7 @@ fun DrawScope.drawHd2dZordSprite(
                 isAttacking = isAttacking,
                 idleWave = idleWave,
                 s = s,
-                isBlackForm = formId.equals("black_tiger_megazord", ignoreCase = true),
+                isBlackForm = com.example.model.SpecialOpsWeaponCatalog.isBlackTigerFormId(formId),
             )
             "combo_shogun_megafalconzord" -> drawShogunMegazordSprite(c, isHit, isAttacking, idleWave, s, withFalcon = true)
             "combo_ninja_thunder_megazord" -> drawThunderNinjaMegazordSprite(c, isHit, isAttacking, idleWave, s)

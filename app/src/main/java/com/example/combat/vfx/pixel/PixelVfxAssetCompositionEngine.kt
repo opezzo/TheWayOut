@@ -289,6 +289,32 @@ object PixelVfxAssetCompositionResolver {
             )?.let { return it }
         }
 
+        // 0d2. BLACK TIGERZORD (SECRET VARIANT — TIGER & WARRIOR MODE) SYNCHRONIZED CHOREOGRAPHY:
+        //      Obsidian-crimson shadow claws, Black Saba eclipse greatsword arcs, crimson rocket barrages,
+        //      shadow-hole aegis counters, and devastating obsidian-gold eclipse finishers.
+        val isBlackTigerZord = id.zordOrMegazordId == "zord_black_tiger_megazord" ||
+            com.example.model.SpecialOpsWeaponCatalog.isBlackTigerFormId(id.suitFormId)
+        if (isBlackTigerZord) {
+            resolveBlackTigerSynchronizedRecipe(
+                inst = inst,
+                isWarriorMode = com.example.model.SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(id.suitFormId),
+                formTier = formTier,
+            )?.let { return it }
+        }
+
+        // 0d3. WHITE TIGERZORD (TIGER & WARRIOR MODE) SYNCHRONIZED CHOREOGRAPHY:
+        //      White-gold feline pounces, Golden Tiger Sword slashes, roaring chest fireballs & sonic cannons,
+        //      and radiant golden-white Saba finishers.
+        val isWhiteTigerZord = !isBlackTigerZord &&
+            (id.zordOrMegazordId == "zord_white_tiger_megazord" || id.unitId == "zord_white_tiger_megazord")
+        if (isWhiteTigerZord) {
+            resolveWhiteTigerSynchronizedRecipe(
+                inst = inst,
+                isWarriorMode = id.suitFormId.equals("warrior", ignoreCase = true),
+                formTier = formTier,
+            )?.let { return it }
+        }
+
         // 0e. ALL-VILLAIN LORE-FAITHFUL REWORK (100% Exclusively New Villain VFX Assets):
         //     Never reuses Ranger, Group A/B/C/D, or Alpha Effect sheets — routes every villain attack,
         //     Zord assault, and Boss Phase Shift into tailored 16-frame villain assets matched to unit & move.
@@ -3424,6 +3450,412 @@ object PixelVfxAssetCompositionResolver {
             includeSpriteFusionPowerUp = false,
             includeSpriteFusionHolyLight = false,
             includeSpriteFusionShieldDome = false,
+            includeSpriteFlashCue = useFlashCue,
+        )
+    }
+
+    private fun resolveBlackTigerSynchronizedRecipe(
+        inst: ActiveVfxInstance,
+        isWarriorMode: Boolean,
+        formTier: VfxFormTier,
+    ): PixelVfxAssetCompositionRecipe? {
+        val pattern = inst.spec.pattern
+        val moveName = "${inst.identity.abilityName.orEmpty()} ${inst.spec.id} ${inst.spec.displayName}".lowercase()
+        val layers = mutableListOf<PixelVfxCompositeLayerSpec>()
+        val scale = 1.24f
+        var useFlashCue = false
+        var useShieldDome = false
+        val moveTag: String
+
+        when {
+            pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
+                moveName.contains("aegis") || moveName.contains("ward") || moveName.contains("guard") -> {
+                moveTag = if (isWarriorMode) "dark_saba_ward" else "nightstalker_aegis"
+                useShieldDome = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_BLACK_HOLE,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.92f,
+                        scaleX = 1.72f * scale,
+                        scaleY = 1.72f * scale,
+                        spinSpeedDeg = -140f,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.55f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.08f,
+                        endProgress = 0.96f,
+                        scaleX = 1.68f * scale,
+                        scaleY = 1.68f * scale,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.MEGAZORD_FINISHER_BEAM ||
+                moveName.contains("cataclysm") || moveName.contains("oblivion") || moveName.contains("finisher") -> {
+                moveTag = if (isWarriorMode) "shadow_cataclysm" else "oblivion_roar"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_BLACK_HOLE,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.58f,
+                        scaleX = 2.05f * scale,
+                        scaleY = 2.05f * scale,
+                        spinSpeedDeg = -180f,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ALPHA,
+                        recolorStrength = 0.45f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP else PixelVfxAssetLibrary.SF_LIGHTNING,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.BEAM_SPAN,
+                        startProgress = 0.16f,
+                        endProgress = 0.80f,
+                        scaleX = 2.15f * scale,
+                        scaleY = 1.85f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.86f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_VORTEX,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.30f,
+                        endProgress = 0.94f,
+                        scaleX = 1.92f * scale,
+                        scaleY = 1.92f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.72f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.42f,
+                        endProgress = 1.00f,
+                        scaleX = 2.08f * scale,
+                        scaleY = 2.08f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.68f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
+                pattern == VfxRenderPattern.BLASTER_BARRAGE ||
+                moveName.contains("rocket") || moveName.contains("barrage") || moveName.contains("orb") || moveName.contains("salvo") -> {
+                moveTag = if (isWarriorMode) "abyssal_orb_barrage" else "eclipse_rocket_salvo"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_CHARGE,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.36f,
+                        scaleX = 1.52f * scale,
+                        scaleY = 1.52f * scale,
+                        alpha = 0.92f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GD_FIRE_RING else PixelVfxAssetLibrary.MISSILE_BARRAGE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.PROJECTILE_TRAVEL,
+                        startProgress = 0.14f,
+                        endProgress = 0.68f,
+                        scaleX = 1.78f * scale,
+                        scaleY = 1.58f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_ELECTRIC_RING,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.44f,
+                        endProgress = 0.96f,
+                        scaleX = 1.72f * scale,
+                        scaleY = 1.72f * scale,
+                        alpha = 0.95f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.76f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+            }
+
+            else -> {
+                moveTag = if (isWarriorMode) "black_saba_cleave" else "obsidian_fang_ambush"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP else PixelVfxAssetLibrary.GA_BEAST_CLAW,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.08f,
+                        endProgress = 0.76f,
+                        scaleX = 1.86f * scale,
+                        scaleY = 1.74f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.84f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_BLOOD_IMPACT,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.30f,
+                        endProgress = 0.94f,
+                        scaleX = 1.62f * scale,
+                        scaleY = 1.62f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+            }
+        }
+
+        return PixelVfxAssetCompositionRecipe(
+            recipeId = "recipe_zord_black_tiger_${moveTag}_sync",
+            formTier = formTier,
+            layers = layers,
+            hasMysticCastingCircle = false,
+            includeSpriteFusionPowerUp = false,
+            includeSpriteFusionHolyLight = false,
+            includeSpriteFusionShieldDome = useShieldDome,
+            includeSpriteFlashCue = useFlashCue,
+        )
+    }
+
+    private fun resolveWhiteTigerSynchronizedRecipe(
+        inst: ActiveVfxInstance,
+        isWarriorMode: Boolean,
+        formTier: VfxFormTier,
+    ): PixelVfxAssetCompositionRecipe? {
+        val pattern = inst.spec.pattern
+        val moveName = "${inst.identity.abilityName.orEmpty()} ${inst.spec.id} ${inst.spec.displayName}".lowercase()
+        val layers = mutableListOf<PixelVfxCompositeLayerSpec>()
+        val scale = 1.22f
+        var useFlashCue = false
+        var useHolyLight = false
+        var useShieldDome = false
+        val moveTag: String
+
+        when {
+            pattern == VfxRenderPattern.DEFENSE_HEX_SHIELD ||
+                moveName.contains("guard") || moveName.contains("parry") -> {
+                moveTag = if (isWarriorMode) "saba_crest_parry" else "white_light_guard"
+                useShieldDome = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_HOLY_LIGHT,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.92f,
+                        scaleX = 1.66f * scale,
+                        scaleY = 1.66f * scale,
+                        alpha = 0.94f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.72f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GA_FORCE_FIELD_DOME,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.08f,
+                        endProgress = 0.96f,
+                        scaleX = 1.62f * scale,
+                        scaleY = 1.62f * scale,
+                        alpha = 0.88f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.MEGAZORD_FINISHER_BEAM ||
+                moveName.contains("nova") || moveName.contains("barrage") || moveName.contains("finisher") -> {
+                moveTag = if (isWarriorMode) "phoenix_tiger_nova" else "white_thunder_roar"
+                useFlashCue = true
+                useHolyLight = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.SF_HOLY_LIGHT,
+                        pass = CompositeLayerPass.BACKGROUND_BEHIND_UNIT,
+                        anchorMode = CompositeAnchorMode.CASTER_ORIGIN,
+                        startProgress = 0.00f,
+                        endProgress = 0.56f,
+                        scaleX = 1.95f * scale,
+                        scaleY = 1.95f * scale,
+                        alpha = 0.95f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.65f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP else PixelVfxAssetLibrary.SF_LIGHTNING,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.BEAM_SPAN,
+                        startProgress = 0.16f,
+                        endProgress = 0.82f,
+                        scaleX = 2.08f * scale,
+                        scaleY = 1.80f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.80f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_STAR_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.40f,
+                        endProgress = 1.00f,
+                        scaleX = 2.04f * scale,
+                        scaleY = 2.04f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.62f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+            }
+
+            pattern == VfxRenderPattern.ENERGY_BEAM_CANNON ||
+                pattern == VfxRenderPattern.BLASTER_BARRAGE ||
+                moveName.contains("fireball") || moveName.contains("cannon") || moveName.contains("sonic") -> {
+                moveTag = if (isWarriorMode) "chest_fireball_cannon" else "sonic_roar_cannon"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GD_FIRE_RING else PixelVfxAssetLibrary.ZORD_CANNON,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.PROJECTILE_TRAVEL,
+                        startProgress = 0.12f,
+                        endProgress = 0.72f,
+                        scaleX = 1.76f * scale,
+                        scaleY = 1.62f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.70f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_EXPLOSION,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.44f,
+                        endProgress = 0.96f,
+                        scaleX = 1.74f * scale,
+                        scaleY = 1.74f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.64f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+            }
+
+            else -> {
+                moveTag = if (isWarriorMode) "golden_tiger_sword" else "white_tiger_pounce"
+                useFlashCue = true
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = if (isWarriorMode) PixelVfxAssetLibrary.GA_GREATSWORD_SWEEP else PixelVfxAssetLibrary.GA_BEAST_CLAW,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.08f,
+                        endProgress = 0.78f,
+                        scaleX = 1.82f * scale,
+                        scaleY = 1.72f * scale,
+                        alpha = 0.98f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.78f,
+                        paletteRole = CompositePaletteRole.GOLD_ACCENT,
+                    ),
+                )
+                layers.add(
+                    PixelVfxCompositeLayerSpec(
+                        assetKey = PixelVfxAssetLibrary.GD_IMPACT_WHITE,
+                        pass = CompositeLayerPass.FOREGROUND_IN_FRONT,
+                        anchorMode = CompositeAnchorMode.TARGET_CENTER,
+                        startProgress = 0.30f,
+                        endProgress = 0.92f,
+                        scaleX = 1.60f * scale,
+                        scaleY = 1.60f * scale,
+                        alpha = 0.96f,
+                        blend = PixelVfxSpriteBlend.ADDITIVE,
+                        recolorStrength = 0.40f,
+                        paletteRole = CompositePaletteRole.PRIMARY,
+                    ),
+                )
+            }
+        }
+
+        return PixelVfxAssetCompositionRecipe(
+            recipeId = "recipe_zord_white_tiger_${moveTag}_sync",
+            formTier = formTier,
+            layers = layers,
+            hasMysticCastingCircle = false,
+            includeSpriteFusionPowerUp = false,
+            includeSpriteFusionHolyLight = useHolyLight,
+            includeSpriteFusionShieldDome = useShieldDome,
             includeSpriteFlashCue = useFlashCue,
         )
     }

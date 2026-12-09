@@ -1337,9 +1337,14 @@ object CombatCodexCatalog {
     fun normalizeCodexKey(enemyId: String, enemyName: String): String {
         val id = enemyId.lowercase()
         val name = enemyName.lowercase()
+        val isExplicitNonBossCog = !id.startsWith("boss_") &&
+            id != "giant_king_mondo" &&
+            (id.contains("cog") || id.contains("conduit_drone") || id.contains("saboteur") || id.contains("royal_guard"))
         return when {
             id.contains("giant_goldar") || name.contains("giant goldar") -> "giant_goldar_titan"
             id.contains("goldar") || name.contains("goldar") -> "goldar"
+            isExplicitNonBossCog && (id.contains("shock_overseer") || name.contains("shock overseer")) -> "shock_overseer"
+            isExplicitNonBossCog -> "machine_cog"
             id.contains("giant_king_mondo") || name.contains("giant king mondo") -> "giant_king_mondo"
             id.contains("king_mondo") || id.contains("mondo") || name.contains("king mondo") -> "king_mondo"
             id.contains("machina") || name.contains("machina") -> "queen_machina"

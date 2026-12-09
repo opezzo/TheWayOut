@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +108,7 @@ object Hd2dSignatureWeaponRegistry {
         // Terra Venture Master Council Chosen
         "ranger_turtle" to Hd2dWeaponStyle.HERMES_SHIELD,
         "ranger_titanium" to Hd2dWeaponStyle.TITANIUM_LASER,
+        "ranger_phantom" to Hd2dWeaponStyle.DRIVE_DEFENDER,
         // Earth Prime Campaign Act I — Dairanger Red
         "dairanger_red" to Hd2dWeaponStyle.STAR_SWORD_DAIREN_ROD,
         // Operation Overdrive
@@ -230,12 +232,43 @@ fun Hd2dSignatureWeaponSprite(
             }
 
             if (specOpsWeapon != null) {
-                drawSpecOpsTacticalWeaponSprite(
-                    spec = specOpsWeapon,
-                    topLeft = origin,
-                    sizePx = side,
-                    pulse = pulse,
-                )
+                val originalRes = specOpsWeapon.originalWeaponDrawableRes
+                val approvedWeaponBitmap = ApprovedRangerBitmapStore.loadDrawable(originalRes)
+                    ?: approvedWeaponSpec?.weaponDrawableRes?.let { ApprovedRangerBitmapStore.loadDrawable(it) }
+                if (approvedWeaponBitmap != null) {
+                    val weaponScaleMultiplier = if (specOpsWeapon.rangerId == "mmpr_green" || specOpsWeapon.id == "weapon_specops_mmpr_green") {
+                        1.45f
+                    } else {
+                        0.96f
+                    }
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.28f + 0.12f * pulse),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = side * 0.48f,
+                        ),
+                        radius = side * 0.48f,
+                        center = center,
+                    )
+                    drawApprovedPixelAsset(
+                        bitmap = approvedWeaponBitmap,
+                        centerX = center.x,
+                        centerY = center.y,
+                        drawWidthPx = side * weaponScaleMultiplier,
+                        drawHeightPx = side * weaponScaleMultiplier,
+                        colorFilter = specOpsBlackWeaponColorFilter,
+                    )
+                } else {
+                    drawSpecOpsTacticalWeaponSprite(
+                        spec = specOpsWeapon,
+                        topLeft = origin,
+                        sizePx = side,
+                        pulse = pulse,
+                    )
+                }
             } else {
                 val weaponDrawableRes = if (alternateWeaponId == "wpn_time_force_pink_v5") {
                     com.example.R.drawable.img_weapon_time_force_pink_v5_option_b
@@ -321,6 +354,17 @@ fun Hd2dSignatureWeaponSprite(
         }
     }
 }
+
+private val specOpsBlackWeaponColorFilter: ColorFilter = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            0.08f, 0.08f, 0.08f, 0f, 0.05f,
+            0.08f, 0.08f, 0.08f, 0f, 0.06f,
+            0.09f, 0.09f, 0.09f, 0f, 0.08f,
+            0f,    0f,    0f,    1f, 0f,
+        )
+    )
+)
 
 private fun DrawScope.drawSpecOpsTacticalWeaponSprite(
     spec: com.example.model.SpecOpsExclusiveWeaponDef,

@@ -732,40 +732,6 @@ object PixelUltimateCinematicBackdropRenderer {
     }
 }
 
-/**
- * PixelVfxEngine starburst cross-glint renderer for [com.example.combat.CombatHitStopFlashOverlay].
- */
-object PixelHitStopFlashRenderer {
-    fun renderCrossGlint(
-        buffer: PixelVfxBuffer,
-        cx: Float,
-        cy: Float,
-        safeSpan: Float,
-        flashColorArgb: Int,
-    ) {
-        buffer.clear(0)
-        val armHalf = (safeSpan * 0.16f).coerceIn(16f, 110f)
-        val ink = PixelVfxDrawingPrimitives.INK_OUTLINE_ARGB
-        val white = PixelVfxDrawingPrimitives.WHITE_CORE_ARGB
-        val stepPx = (safeSpan / 110f).coerceIn(1f, 4f)
-
-        // Primary diagonal cross-glint
-        val steps = 12
-        for (s in -steps..steps) {
-            val frac = s.toFloat() / steps
-            val taperRadius = if (abs(s) <= 3) 2 else if (abs(s) <= 7) 1 else 0
-            val hx = cx + frac * armHalf
-            val hy = cy + frac * armHalf * 0.34f
-            val col = if (abs(s) <= 3) white else GOLD_ARGB
-            PixelVfxDrawingPrimitives.outlineBlock(buffer, hx, hy, taperRadius.coerceAtLeast(1), col, ink, if (abs(s) <= 3) 0.94f else 0.88f)
-        }
-        // Subtle vertical glint needle for crisp anime/SNES hit-stop punch
-        val vertHalf = armHalf * 0.42f
-        PixelVfxDrawingPrimitives.blendThickLine(buffer, cx, cy - vertHalf, cx, cy + vertHalf, 3, ink, 0.72f)
-        PixelVfxDrawingPrimitives.blendThickLine(buffer, cx, cy - vertHalf, cx, cy + vertHalf, 1, flashColorArgb, 0.85f)
-        PixelVfxDrawingPrimitives.drawRing(buffer, Offset(cx, cy), (stepPx * 5f).coerceAtLeast(6f), white, 0.72f, steps = 16, thicknessPx = 1, outline = false)
-    }
-}
 
 /**
  * VFX 01/13 — Ground Fracture, Dust Slam, Blunt Crush & Aftermath Smoke/Embers

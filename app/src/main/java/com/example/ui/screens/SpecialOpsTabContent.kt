@@ -408,9 +408,9 @@ fun SpecialOpsTabContent(
                             "Qualifying milestones roll percentage drops from the general Special Ops Weapon Collection PLUS an independent Solo-Only Black Saba roll!",
                         ),
                         exclusiveNote = if (ownsBlackSaba) {
-                            "BLACK SABA OWNED! Equip on White Tiger MMPR Ranger to automatically transform White Tiger Megazord into Black Tiger Megazord."
+                            "BLACK SABA OWNED! Equip this Black-Ops tactical saber on White Tiger MMPR Ranger from the Arsenal."
                         } else {
-                            "SOLO ARENA EXCLUSIVE DROP: Black Saba (extended black-metallic Saba) drops ONLY here on its own percentage chance — automatically unlocks Black Tiger Megazord transformation when equipped on White Tiger MMPR Ranger!"
+                            "SOLO ARENA EXCLUSIVE DROP: Black Saba (extended black-metallic Saba) drops ONLY here on its own percentage chance!"
                         },
                         onLaunch = { onLaunchEndlessArena(EndlessArenaKind.SOLO) },
                     )
@@ -1549,13 +1549,6 @@ private fun SpecialOpsPrefixWeaponInspectionCard(
                         fontWeight = FontWeight.ExtraBold,
                         color = if (weapon.isSoloArenaExclusive) MorphinGold else DragonEmerald,
                     )
-                    if (weapon.isSoloArenaExclusive) {
-                        Text(
-                            text = "MEGAZORD SYNERGY: Equipping Black Saba on White Tiger MMPR Ranger automatically transforms White Tiger Megazord into Black Tiger Megazord.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextPrimary,
-                        )
-                    }
                 }
             }
         }

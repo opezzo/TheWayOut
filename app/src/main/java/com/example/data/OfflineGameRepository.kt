@@ -7,6 +7,7 @@ import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.CampaignCatalog
+import com.example.model.CarrierZordCatalog
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
@@ -36,9 +37,12 @@ import com.example.model.PlayerProfile
 import com.example.model.ProfileCatalog
 import com.example.model.PvpLog
 import com.example.model.PvpProfile
+import com.example.model.PyramidasAcquisitionPolicy
+import com.example.model.PyramidasDropSource
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
 import com.example.model.RangerStarAndPrestigeCatalog
+import com.example.model.SavedCarrierConfiguration
 import com.example.model.SavedFormationManager
 import com.example.model.SavedFormationSlot
 import com.example.model.SeasonPassTrackId
@@ -180,6 +184,7 @@ private data class OfflineProfileDto(
     val raidAttacksToday: Long = 0L,
     val activeFormationSlot: Long = 0L,
     val savedFormations: Map<String, String> = emptyMap(),
+    val carrierConfigurations: Map<String, String> = emptyMap(),
     val expeditionGems: Long = 0L,
     val activeExpeditions: Map<String, String> = emptyMap(),
     val completedExpeditionCounts: Map<String, Long> = emptyMap(),
@@ -788,6 +793,11 @@ class OfflineGameRepository(
         }
     }
 
+    override suspend fun saveCarrierConfiguration(config: SavedCarrierConfiguration): Result<Unit> = mutateSnapshot { snap ->
+        val nextConfigs = CarrierZordCatalog.upsertConfiguration(snap.profile.carrierConfigurations, config)
+        snap.copy(profile = snap.profile.copy(carrierConfigurations = nextConfigs)) to Unit
+    }
+
     override suspend fun recordBattleRewards(
         profile: PlayerProfile,
         coinsDelta: Int,
@@ -1322,7 +1332,7 @@ class OfflineGameRepository(
                 if (totalCoins > 0L) add("+$totalCoins Coins")
                 if (totalCrystals > 0L) add("+$totalCrystals Crystals")
                 if (totalKeys > 0L) add("+$totalKeys Keys")
-                if (totalAlloys > 0L) add("+$totalAlloys XAZord")
+                if (totalAlloys > 0L) add("+$totalAlloys Zord Alloys")
                 if (totalShards > 0) add("+$totalShards Shards")
             }
             snap.copy(
@@ -1630,7 +1640,7 @@ class OfflineGameRepository(
             rewardItems += GameRepository.LootRewardItem("UPGRADE_CORES", "Upgrade Cores", "+$cores", "UNCOMMON")
         }
         if (alloys > 0) {
-            rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+            rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "Zord Alloys", "+$alloys", "UNCOMMON")
         }
         if (gridCreds > 0) {
             rewardItems += GameRepository.LootRewardItem("GRID_CREDS", "Grid Creds", "+$gridCreds", "RARE")
@@ -1804,7 +1814,7 @@ class OfflineGameRepository(
 
         if ("XAZORD_CRYSTALS" in selectedCategories) {
             alloys = if (useCrystals) (3..5).random() else (1..2).random()
-            rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+            rewardItems += GameRepository.LootRewardItem("XAZORD_CRYSTALS", "Zord Alloys", "+$alloys", "UNCOMMON")
         }
 
         if ("GRID_CREDS" in selectedCategories) {
@@ -2411,7 +2421,7 @@ class OfflineGameRepository(
                     throw IllegalStateException("Zord is locked or already at MAX Rank ${ZordMasteryCatalog.MAX_ZORD_RANK}!")
                 }
                 if (p.zordAlloys < cost.xazordCrystals || p.powerCoins < cost.powerCoins) {
-                    throw IllegalStateException("Need ${cost.xazordCrystals} XAZord Crystals & ${cost.powerCoins} Coins")
+                    throw IllegalStateException("Need ${cost.xazordCrystals} Zord Alloys & ${cost.powerCoins} Coins")
                 }
                 val nextZords = updateOrAddZord(snap.zords, current.zordId) { it.copy(level = it.level + 1L) }
                 val nextProfile = applyDailyIncrements(
@@ -2571,7 +2581,7 @@ class OfflineGameRepository(
         val cost = ZordMasteryCatalog.passiveUpgradeXazordCost(currentTier)
             ?: throw IllegalStateException("${passiveDef.name} is already at MAX Tier ${ZordMasteryCatalog.MAX_PASSIVE_TIER}!")
         if (p.zordAlloys < cost) {
-            throw IllegalStateException("Need $cost XAZord Crystals to enhance ${passiveDef.name} (have ${p.zordAlloys}).")
+            throw IllegalStateException("Need $cost Zord Alloys to enhance ${passiveDef.name} (have ${p.zordAlloys}).")
         }
         val nextTier = currentTier + 1
         val nextZords = updateOrAddZord(snap.zords, current.zordId) { z ->
@@ -4272,6 +4282,7 @@ class OfflineGameRepository(
         raidAttacksToday = raidAttacksToday,
         activeFormationSlot = activeFormationSlot,
         savedFormations = savedFormations,
+        carrierConfigurations = carrierConfigurations,
         expeditionGems = expeditionGems,
         activeExpeditions = activeExpeditions,
         completedExpeditionCounts = completedExpeditionCounts,
@@ -5495,12 +5506,42 @@ class OfflineGameRepository(
             droppedChallengeWeaponId = droppedChallengeWeaponId,
             weekKey = weekKey,
         ).getOrThrow()
-        val nextZords = snap.zords.map { z ->
-            val added = rewards.zordCrystalsEarned[z.zordId] ?: 0
+        val validatedZordRewards = rewards.zordCrystalsEarned.filter { (zordId, shards) ->
+            if (shards <= 0) return@filter false
+            if (zordId == PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID) {
+                PyramidasAcquisitionPolicy.isEligibleForPyramidasGemDrop(
+                    source = PyramidasDropSource.GRID_DUNGEON_BOSS,
+                    bossId = bossId,
+                    isChallengeMode = true,
+                )
+            } else {
+                true
+            }
+        }
+        val existingIds = snap.zords.map { it.zordId }.toSet()
+        val updatedExisting = snap.zords.map { z ->
+            val added = validatedZordRewards[z.zordId] ?: 0
             if (added > 0) z.copy(shards = z.shards + added) else z
         }
+        val pyramidasBonus = validatedZordRewards[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] ?: 0
+        val nextZords = if (pyramidasBonus > 0 && PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID !in existingIds) {
+            updatedExisting + OfflineZordDto(
+                zordId = PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID,
+                unlocked = false,
+                shards = pyramidasBonus.toLong(),
+                level = 1L,
+                stars = 1L,
+            )
+        } else {
+            updatedExisting
+        }
         val nextP = snap.profile.applyGridDungeonDomainUpdate(nextDomain)
-        snap.copy(profile = nextP, zords = nextZords) to msg
+        val finalMsg = if (pyramidasBonus > 0) {
+            "$msg • +$pyramidasBonus ${PyramidasAcquisitionPolicy.PYRAMIDAS_GEM_NAME}s!"
+        } else {
+            msg
+        }
+        snap.copy(profile = nextP, zords = nextZords) to finalMsg
     }
 
     override suspend fun claimMachineMoonBaseTriumph(

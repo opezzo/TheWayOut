@@ -28,7 +28,6 @@ import com.example.combat.vfx.VfxRenderPattern
 import com.example.combat.vfx.VfxSpriteSheetStore
 import com.example.combat.vfx.VfxStatusGlyph
 import com.example.combat.vfx.pixel.PixelElementalBurstEffectInstance
-import com.example.combat.vfx.pixel.PixelHitStopFlashRenderer
 import com.example.combat.vfx.pixel.PixelStatusGlyphEffectInstance
 import com.example.combat.vfx.pixel.PixelUltimateCinematicBackdropRenderer
 import com.example.combat.vfx.pixel.PixelUltimateFinisherEffectInstance
@@ -433,17 +432,6 @@ class Phase3dAdvancedVfxMigrationRobolectricTest {
             assertTrue("Ultimate backdrop for $style must render pixels", countNonZeroPixels(backdropBuf) > 100)
         }
         assertTrue("Ultimate styles should produce distinct visual geometry", ultPixelCounts.toSet().size >= 5)
-
-        // Verify Hit-Stop Glint Renderer
-        val glintBuf = PixelVfxBuffer(160, 90)
-        PixelHitStopFlashRenderer.renderCrossGlint(
-            buffer = glintBuf,
-            cx = 105f,
-            cy = 45f,
-            safeSpan = 90f,
-            flashColorArgb = PixelVfxBuffer.argb(255, 255, 213, 79),
-        )
-        assertTrue("Hit-stop cross glint must populate crisp ink+gold pixels", countNonZeroInBox(glintBuf, 105, 45, 36) > 35)
     }
 
     @Test

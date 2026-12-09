@@ -556,7 +556,7 @@ fun GridDungeonExplorationScreen(
     val transitionAlpha = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
-    var mapZoomScale by remember { mutableFloatStateOf(1f) }
+    var mapZoomScale by remember { mutableFloatStateOf(0.85f) }
     var mapPanX by remember { mutableFloatStateOf(0f) }
     var mapPanY by remember { mutableFloatStateOf(0f) }
 
@@ -676,6 +676,14 @@ fun GridDungeonExplorationScreen(
         }
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val dungeonZoomedOutDensity = remember(baseDensity) {
+        androidx.compose.ui.unit.Density(
+            density = baseDensity.density * com.example.combat.battlefield.BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR,
+            fontScale = baseDensity.fontScale,
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -683,6 +691,10 @@ fun GridDungeonExplorationScreen(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("grid_dungeon_exploration_screen"),
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides dungeonZoomedOutDensity,
+        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 1. Top Tactical Dungeon Header
             Surface(
@@ -1529,6 +1541,8 @@ fun GridDungeonExplorationScreen(
             presentation = activeGraphicNovel,
             onDismiss = { activeGraphicNovel = null },
         )
+        }
+        }
     }
 
     // --- Interactive Popups inside Exploration Instance ---
@@ -2694,7 +2708,7 @@ private fun PlayableRoomInstanceContent(
                 colors = CardDefaults.cardColors(containerColor = SteelSurface),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(285.dp)
+                    .height(340.dp)
                     .testTag("room_backdrop_card_${room.id}"),
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {

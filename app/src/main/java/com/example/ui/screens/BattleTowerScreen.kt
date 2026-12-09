@@ -544,7 +544,7 @@ private fun TowerSinglePageBladeContent(
                         TowerRewardChip(kind = CanonicalResourceKind.ZORD_MAT_Z, text = "+${floorPreviewRewards.materialZ}Z")
                     }
                     if (floorPreviewRewards.xazordAlloys > 0) {
-                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_ALLOY_XA, text = "+${floorPreviewRewards.xazordAlloys} X-A")
+                        TowerRewardChip(kind = CanonicalResourceKind.ZORD_ALLOY_XA, text = "+${floorPreviewRewards.xazordAlloys} Zord Alloy")
                     }
                     if (floorPreviewRewards.gridCreds > 0) {
                         TowerRewardChip(kind = CanonicalResourceKind.GRID_CREDS, text = "+${floorPreviewRewards.gridCreds}")

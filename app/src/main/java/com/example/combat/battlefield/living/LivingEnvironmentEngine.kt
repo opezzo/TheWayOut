@@ -1067,6 +1067,7 @@ object EnvHazardResolver {
         scaledDamage: Int,
         def: EnvHazardDef,
     ): CombatUnit {
+        if (!unit.isAlly && unit.isBossInvulnerable) return unit
         val mitigatedStatus = def.counterplay.mitigatedByStatus
         val hasMitigation = mitigatedStatus != null &&
             (unit.statuses.any { it.type == mitigatedStatus } || (mitigatedStatus == StatusEffectType.SHIELD && unit.barrierShieldHp > 0))

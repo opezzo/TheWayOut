@@ -577,7 +577,7 @@ internal fun ZordUpgradesDialog(
                                             kind = CanonicalResourceCatalog.fromZordMaterial(mat),
                                             ownedAmount = preview.ownedMaterials[mat] ?: 0L,
                                             requiredAmount = req,
-                                            labelOverride = "${mat.label} (${mat.code})",
+                                            labelOverride = if (mat.label == mat.code) mat.label else "${mat.label} (${mat.code})",
                                         )
                                     }
                                 }
@@ -676,7 +676,7 @@ internal fun ZordUpgradesDialog(
                                 }
                                 Text(
                                     text = if (kind == ZordUpgradeKind.RANK_UP) {
-                                        "Current Level: $currentZordLevel / ${ZordMasteryCatalog.MAX_ZORD_RANK} • Advance Zord Rank using X-A Alloys & Power Coins"
+                                        "Current Level: $currentZordLevel / ${ZordMasteryCatalog.MAX_ZORD_RANK} • Advance Zord Rank using Zord Alloys & Power Coins"
                                     } else {
                                         kind.subtitle
                                     },
@@ -710,7 +710,7 @@ internal fun ZordUpgradesDialog(
                                         kind = CanonicalResourceCatalog.fromZordMaterial(mat),
                                         ownedAmount = preview.ownedMaterials[mat] ?: 0L,
                                         requiredAmount = req,
-                                        labelOverride = "${mat.label} (${mat.code})",
+                                        labelOverride = if (mat.label == mat.code) mat.label else "${mat.label} (${mat.code})",
                                     )
                                 }
                             }

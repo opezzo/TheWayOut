@@ -2,6 +2,7 @@ package com.example.combat.vfx
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.combat.BattleState
@@ -201,7 +202,14 @@ object CombatVfxEventBridge {
             vfx.kind != VfxKind.COMBO &&
             vfx.kind != VfxKind.GRID_POWER
 
+        val isBlackTigerAttacker = (attacker != null &&
+            (attacker.isBlackTigerMegazord || com.example.model.SpecialOpsWeaponCatalog.isBlackTigerFormId(attacker.zordFormId))) ||
+            (isZord && attacker?.isAlly != false && state.isBlackTigerMegazordActive &&
+                (attacker?.id == com.example.model.SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID ||
+                    state.activeZordId == com.example.model.SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID))
+
         val resolvedZordOrMegazordId = when {
+            isBlackTigerAttacker -> "zord_black_tiger_megazord"
             attacker != null && (attacker.isZord || attacker.isMegazord) -> attacker.id
             attacker?.isAlly != false && (isZord || isMegazord) ->
                 state.activeZordId.takeIf { it.isNotBlank() } ?: vfx.attackerId.takeIf { it.isNotBlank() }
@@ -238,7 +246,8 @@ object CombatVfxEventBridge {
             participatingUnitIds = comboParticipants,
             equippedAlternateWeaponId = resolvedAltWeaponId,
             preferResolvedWeaponPalette = preferResolvedWeaponPalette,
-            suitFormId = attacker?.suitFormId?.takeIf { it.isNotBlank() },
+            suitFormId = attacker?.zordFormId?.takeIf { (isZord || isMegazord) && it.isNotBlank() }
+                ?: attacker?.suitFormId?.takeIf { it.isNotBlank() },
             enemyCodexKey = codexKey.takeIf { it.isNotBlank() },
         )
     }
@@ -258,18 +267,21 @@ object CombatVfxEventBridge {
 
         // 1. Zord Summoning transition (VFX 08)
         if (!prevInZordPhase && currentState.inZordPhase) {
-            val zordId = currentState.allies.firstOrNull()?.id ?: currentState.activeZordId
+            val leadZord = currentState.allies.firstOrNull()
+            val zordId = leadZord?.id ?: currentState.activeZordId
+            val isBlackTigerSummon = leadZord?.isBlackTigerMegazord == true || currentState.isBlackTigerMegazordActive
             events.add(
                 CombatVfxEvent(
                     eventId = syntheticEventCounter.getAndIncrement(),
                     eventType = CombatVfxEventType.ZORD_SUMMONED,
                     attackerId = zordId,
                     targetIds = listOf(zordId),
-                    primaryColor = MorphinGold,
-                    secondaryColor = RangerCrimson,
+                    primaryColor = if (isBlackTigerSummon) Color(0xFFDC143C) else MorphinGold,
+                    secondaryColor = if (isBlackTigerSummon) MorphinGold else RangerCrimson,
                     isZord = true,
-                    isMegazord = currentState.allies.firstOrNull()?.isMegazord == true,
-                    zordOrMegazordId = currentState.activeZordId,
+                    isMegazord = leadZord?.isMegazord == true,
+                    zordOrMegazordId = if (isBlackTigerSummon) "zord_black_tiger_megazord" else currentState.activeZordId,
+                    suitFormId = leadZord?.zordFormId?.takeIf { it.isNotBlank() },
                 ),
             )
         }

@@ -140,31 +140,60 @@ data class ArchetypeProfile(
     val primaryPositive: CombatStatType? = null,
     val secondaryPositive: CombatStatType? = null,
 ) {
+    /** Detailed diagnostic message describing why this profile is invalid, or null if fully valid. */
+    val validationError: String? = computeValidationError(primary, secondary, primaryPositive, secondaryPositive)
+
+    /** Returns true if this archetype profile conforms to all design constraints. */
+    val isValid: Boolean get() = validationError == null
+
+    /**
+     * Explicit validation returning [Result.success] for valid profiles,
+     * or [Result.failure] with diagnostic details for malformed profiles.
+     */
+    fun validate(): Result<ArchetypeProfile> {
+        return if (isValid) {
+            Result.success(this)
+        } else {
+            Result.failure(IllegalArgumentException(validationError))
+        }
+    }
+
     init {
-        // Validation bypassed to prevent any cold-start or offline initialization crash
+        if (validationError != null) {
+            logArchetypeError("Malformed ArchetypeProfile definition: $validationError")
+        }
     }
 
     val isDual: Boolean get() = secondary != null
 
     val priority: CombatArchetype get() = primary
 
-    /** Exact positive stat alignments active for this unit (always 2 stats). */
+    /**
+     * Exact positive stat alignments active for this unit (always 2 stats).
+     * Rejects malformed profiles with a descriptive error instead of silently substituting defaults.
+     */
     val effectivePositiveAlignments: List<CombatStatType>
-        get() = if (secondary != null) {
-            listOf(
-                primaryPositive ?: primary.positiveAlignment1,
-                secondaryPositive ?: secondary.positiveAlignment1,
-            )
-        } else {
-            primary.positiveAlignments
+        get() {
+            check(isValid) { "Cannot compute positive alignments for malformed ArchetypeProfile: $validationError" }
+            return if (secondary != null) {
+                listOf(primaryPositive!!, secondaryPositive!!)
+            } else {
+                primary.positiveAlignments
+            }
         }
 
-    /** Exact negative stat alignments active for this unit (1 for single, 2 for dual). */
+    /**
+     * Exact negative stat alignments active for this unit (1 for single, 2 for dual).
+     * Rejects malformed profiles with a descriptive error instead of silently substituting defaults.
+     */
     val effectiveNegativeAlignments: List<CombatStatType>
-        get() = if (secondary != null) {
-            listOf(primary.negativeAlignment, secondary.negativeAlignment)
-        } else {
-            listOf(primary.negativeAlignment)
+        get() {
+            check(isValid) { "Cannot compute negative alignments for malformed ArchetypeProfile: $validationError" }
+            return if (secondary != null) {
+                listOf(primary.negativeAlignment, secondary.negativeAlignment)
+            } else {
+                listOf(primary.negativeAlignment)
+            }
         }
 
     /**
@@ -231,6 +260,44 @@ data class ArchetypeProfile(
         const val SINGLE_NEGATIVE_PCT: Float = -0.08f
         const val DUAL_POSITIVE_PCT: Float = 0.09f
         const val DUAL_NEGATIVE_PCT: Float = -0.07f
+
+        private fun logArchetypeError(message: String) {
+            try {
+                android.util.Log.e("ArchetypeProfile", message)
+            } catch (_: Throwable) {
+                System.err.println("[ArchetypeProfile ERROR] $message")
+            }
+        }
+
+        fun computeValidationError(
+            primary: CombatArchetype,
+            secondary: CombatArchetype?,
+            primaryPositive: CombatStatType?,
+            secondaryPositive: CombatStatType?,
+        ): String? {
+            if (secondary != null) {
+                if (primary == secondary) {
+                    return "Dual-archetype primary and secondary cannot be identical: $primary"
+                }
+                if (primaryPositive == null) {
+                    return "Dual-archetype [${primary.displayName} / ${secondary.displayName}] missing primary positive alignment"
+                }
+                if (secondaryPositive == null) {
+                    return "Dual-archetype [${primary.displayName} / ${secondary.displayName}] missing secondary positive alignment"
+                }
+                if (primaryPositive !in primary.positiveAlignments) {
+                    return "Primary positive alignment $primaryPositive is invalid for ${primary.displayName}; must be one of ${primary.positiveAlignments}"
+                }
+                if (secondaryPositive !in secondary.positiveAlignments) {
+                    return "Secondary positive alignment $secondaryPositive is invalid for ${secondary.displayName}; must be one of ${secondary.positiveAlignments}"
+                }
+            } else {
+                if (primaryPositive != null || secondaryPositive != null) {
+                    return "Single-archetype ${primary.displayName} cannot specify custom positive stat alignments; it automatically receives all positive alignments ${primary.positiveAlignments}"
+                }
+            }
+            return null
+        }
     }
 }
 
@@ -675,6 +742,13 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
+        // Zordon Chosen: Phantom Ranger -> Infiltrator/Marksman (+Speed & +Ranged Attack)
+        "ranger_phantom" to ArchetypeProfile(
+            primary = CombatArchetype.INFILTRATOR,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.SPEED,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
         // Earth Prime Act I Hero: Dairanger Red -> Vanguard/Infiltrator (+Attack & +Speed)
         "dairanger_red" to ArchetypeProfile(
             primary = CombatArchetype.VANGUARD,
@@ -885,6 +959,20 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.HP,
         ),
+        // Artillatron: Sentinel/Marksman -> +Defense (Armored Turbo Carrier Bays) & +Ranged Attack (Six-Barrel Rotary Gatling)
+        "zord_artillatron" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.MARKSMAN,
+            primaryPositive = CombatStatType.DEFENSE,
+            secondaryPositive = CombatStatType.RANGED_ATTACK,
+        ),
+        // Pyramidas: Sentinel/Conduit -> +HP (Colossal Golden Pyramid) & +Special Attack (Zeo Lightning Storm)
+        "zord_pyramidas" to ArchetypeProfile(
+            primary = CombatArchetype.SENTINEL,
+            secondary = CombatArchetype.CONDUIT,
+            primaryPositive = CombatStatType.HP,
+            secondaryPositive = CombatStatType.SPECIAL_ATTACK,
+        ),
         // Max Solarzord: Marksman/Conduit -> +Ranged Attack (Orbital solar cannons) & +Special Attack (Solar collector overdrive)
         "zord_max_solarzord" to ArchetypeProfile(
             primary = CombatArchetype.MARKSMAN,
@@ -906,11 +994,12 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.ATTACK,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
+        // Astro Megaship: Marksman/Sentinel -> +Ranged Attack (dorsal twin blasters) & +Defense (deflector hull plating & escort shields)
         "zord_astro_megaship" to ArchetypeProfile(
             primary = CombatArchetype.MARKSMAN,
             secondary = CombatArchetype.SENTINEL,
             primaryPositive = CombatStatType.RANGED_ATTACK,
-            secondaryPositive = CombatStatType.RANGED_DEFENSE,
+            secondaryPositive = CombatStatType.DEFENSE,
         ),
         // Mega Winger: Marksman/Infiltrator -> +Ranged Attack (Winger Cannon) & +Speed (Supersonic Ship Mode)
         "zord_mega_winger" to ArchetypeProfile(
@@ -1069,4 +1158,24 @@ object ArchetypeCatalog {
 
     fun isSpecialPhaseBoss(enemyId: String, enemyName: String = ""): Boolean =
         phaseTransitionsForBoss(enemyId, enemyName).isNotEmpty()
+
+    /**
+     * Audits all defined profiles across Rangers, Zords, combinations, and boss transitions.
+     * Returns a list of diagnostic error messages, which is empty if all definitions are valid.
+     */
+    fun validateAll(): List<String> {
+        val errors = mutableListOf<String>()
+        rangerProfiles.forEach { (id, profile) ->
+            profile.validationError?.let { errors.add("Ranger [$id]: $it") }
+        }
+        zordProfiles.forEach { (id, profile) ->
+            profile.validationError?.let { errors.add("Zord [$id]: $it") }
+        }
+        specialBossTransitions.forEach { (id, transitions) ->
+            transitions.forEachIndexed { idx, t ->
+                t.newProfile.validationError?.let { errors.add("Boss [$id phase $idx]: $it") }
+            }
+        }
+        return errors
+    }
 }

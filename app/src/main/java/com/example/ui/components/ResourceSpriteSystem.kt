@@ -69,7 +69,7 @@ enum class CanonicalResourceKind(
     EXPEDITION_GEMS("Expedition Gems", "Exp Gems", ArcadeNeonCyan),
     SUPPLY_KEYS("Supply Vault Keys", "Keys", ArcadeNeonMagenta),
     UPGRADE_CORES("Upgrade Cores", "Cores", DragonEmerald),
-    ZORD_ALLOY_XA("X-A Crystal Alloy", "X-A Alloy", MorphinGold),
+    ZORD_ALLOY_XA("Zord Alloy", "Zord Alloy", MorphinGold),
     ZORD_MAT_X("Zord Material X", "Mat X", CyberCyan),
     ZORD_MAT_Y("Zord Material Y", "Mat Y", DragonEmerald),
     ZORD_MAT_Z("Zord Material Z", "Mat Z", ShadowViolet),

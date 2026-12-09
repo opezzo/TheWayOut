@@ -380,9 +380,9 @@ class MasterCampaignOverhaulTest {
         val redDragonTx = ZordTransformationCatalog.specFor(redDragon.id)!!
         assertEquals(listOf("dragon", "robot"), redDragonTx.forms.map { it.formId })
 
-        // 2. Exactly the 10 audited alternate-form Zords support in-combat Mode Change
+        // 2. Exactly the 11 audited alternate-form Zords support in-combat Mode Change
         assertEquals(
-            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord", "zord_solaris_titan", "zord_mega_winger"),
+            setOf("zord_red_dragon_thunder", "zord_robo_racer", "zord_samurai_star", "zord_tor_shuttle", "zord_astro_megazord", "zord_condor_galactazord", "zord_stratoforce_megazord", "zord_max_solarzord", "zord_solaris_titan", "zord_mega_winger", "zord_white_tiger_megazord"),
             ZordModeChangeCatalog.specsByZordId.keys,
         )
 
@@ -446,6 +446,102 @@ class MasterCampaignOverhaulTest {
     }
 
     @Test
+    fun allGalactabeastsBeginBattlesInBeastFormUniquely() = runTest {
+        assertEquals(
+            setOf("zord_condor_galactazord", "zord_stratoforce_megazord"),
+            ZordTransformationCatalog.galactabeastZordIds,
+        )
+        assertEquals("beast", ZordTransformationCatalog.battleStartFormIdFor("zord_condor_galactazord", "zord"))
+        assertEquals("beast", ZordTransformationCatalog.battleStartFormIdFor("zord_stratoforce_megazord", "megazord"))
+        assertEquals("beast", ZordTransformationCatalog.battleStartFormIdFor("zord_stratoforce_megazord", "aircraft"))
+        assertEquals("dragon", ZordTransformationCatalog.battleStartFormIdFor("zord_red_dragon_thunder", "dragon"))
+        assertEquals("robot", ZordTransformationCatalog.battleStartFormIdFor("zord_red_dragon_thunder", "robot"))
+        assertEquals("megaship", ZordTransformationCatalog.battleStartFormIdFor("zord_astro_megazord", "megaship"))
+
+        val vm = CombatViewModel()
+        val stateField = CombatViewModel::class.java.getDeclaredField("_battleState").apply { isAccessible = true }
+        val m8 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_1_M8)!!.toMissionDef()
+
+        // 1. Condor Galactabeast starts in "beast" even when Hangar & mission selection specify "zord"
+        vm.startMissionBattle(
+            mission = m8.copy(forcedStoryZordId = "zord_condor_galactazord", forcedStoryZordFormId = "zord"),
+            profile = PlayerProfile(activeZordId = "zord_condor_galactazord"),
+            ownedRangers = emptyList(),
+            ownedZords = listOf(OwnedZord("zord_condor_galactazord", unlocked = true, level = 20L, stars = 3L, selectedFormId = "zord")),
+            difficulty = StoryDifficulty.NORMAL,
+        )
+        @Suppress("UNCHECKED_CAST")
+        val stateFlow = stateField.get(vm) as MutableStateFlow<BattleState?>
+        val condorStart = stateFlow.value!!.allies.first()
+        assertEquals("beast", condorStart.zordFormId)
+        assertFalse("Galactabeast must start battle with isModeChanged=false in Beast Form", condorStart.isModeChanged)
+        assertEquals(
+            listOf("Golden Wing Swoop", "Galactic Condor Talon Shred", "Emerald Sky Tempest"),
+            condorStart.zordMoves.map { it.name },
+        )
+
+        stateFlow.value = stateFlow.value!!.copy(allies = listOf(condorStart.copy(modeChangeCharge = 100)))
+        vm.performModeChange()
+        advanceUntilIdle()
+        val condorTransformed = vm.battleState.value!!.allies.first()
+        assertEquals("zord", condorTransformed.zordFormId)
+        assertTrue(condorTransformed.isModeChanged)
+
+        // 2. Stratoforce (Phoenix Galactabeast) starts in "beast" even when selectedFormId is "megazord" or "aircraft"
+        listOf("megazord", "aircraft").forEach { hangarForm ->
+            vm.startMissionBattle(
+                mission = m8.copy(forcedStoryZordId = "zord_stratoforce_megazord", forcedStoryZordFormId = hangarForm),
+                profile = PlayerProfile(activeZordId = "zord_stratoforce_megazord"),
+                ownedRangers = emptyList(),
+                ownedZords = listOf(OwnedZord("zord_stratoforce_megazord", unlocked = true, level = 20L, stars = 3L, selectedFormId = hangarForm)),
+                difficulty = StoryDifficulty.NORMAL,
+            )
+            val stratoStart = vm.battleState.value!!.allies.first()
+            assertEquals("beast", stratoStart.zordFormId)
+            assertFalse("Phoenix Galactabeast must start battle with isModeChanged=false", stratoStart.isModeChanged)
+            assertFalse("Phoenix Galactabeast 3-move form is not a 4-move Megazord deck yet", stratoStart.isMegazord)
+            assertEquals(80, stratoStart.maxEp)
+            assertEquals(
+                listOf("Sapphire Wing Gale", "Solar Chest Furnace Beam", "Phoenix Galactabeast Supernova!"),
+                stratoStart.zordMoves.map { it.name },
+            )
+
+            stateFlow.value = vm.battleState.value!!.copy(allies = listOf(stratoStart.copy(modeChangeCharge = 100)))
+            vm.performModeChange()
+            advanceUntilIdle()
+            val stratoMegazord = vm.battleState.value!!.allies.first()
+            assertEquals("megazord", stratoMegazord.zordFormId)
+            assertTrue(stratoMegazord.isModeChanged)
+            assertTrue(stratoMegazord.isMegazord)
+            assertEquals(120, stratoMegazord.maxEp)
+            assertEquals(4, stratoMegazord.zordMoves.size)
+        }
+
+        // 3. Multi-Zord ACT_2_M10: Condor & Stratoforce start in "beast", while Red Dragon keeps non-beast "dragon"
+        val m10 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M10)!!.toMissionDef()
+        val multiProfile = PlayerProfile(
+            activeZordId = "zord_condor_galactazord",
+            multiZordIds = listOf("zord_condor_galactazord", "zord_red_dragon_thunder", "zord_stratoforce_megazord"),
+        )
+        val multiOwned = listOf(
+            OwnedZord("zord_condor_galactazord", unlocked = true, level = 20L, stars = 3L, selectedFormId = "zord"),
+            OwnedZord("zord_red_dragon_thunder", unlocked = true, level = 20L, stars = 3L, selectedFormId = "dragon"),
+            OwnedZord("zord_stratoforce_megazord", unlocked = true, level = 20L, stars = 3L, selectedFormId = "megazord"),
+        )
+        vm.startMissionBattle(
+            mission = m10,
+            profile = multiProfile,
+            ownedRangers = emptyList(),
+            ownedZords = multiOwned,
+            difficulty = StoryDifficulty.NORMAL,
+        )
+        val deployedById = vm.battleState.value!!.allies.associateBy { it.id }
+        assertEquals("beast", deployedById.getValue("zord_condor_galactazord").zordFormId)
+        assertEquals("dragon", deployedById.getValue("zord_red_dragon_thunder").zordFormId)
+        assertEquals("beast", deployedById.getValue("zord_stratoforce_megazord").zordFormId)
+    }
+
+    @Test
     fun captainMitchellMasterSanctuaryUnlocksMaxSolarzordAndTitaniumRangerEndToEnd() = runTest {
         assertEquals(PairingStatus.CONFIRMED, MasterId.CAPTAIN_MITCHELL.pairingStatus)
         val mitchellRewards = TerraVentureCatalog.rewardsByMaster[MasterId.CAPTAIN_MITCHELL].orEmpty()
@@ -489,7 +585,7 @@ class MasterCampaignOverhaulTest {
         assertTrue(repo.completeMasterChallenge(profile, MasterId.CAPTAIN_MITCHELL.id, firstMitchellChallenge.id).isFailure)
 
         var safety = 0
-        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 700) {
+        while (((profile.masterLevels[MasterId.CAPTAIN_MITCHELL.id] ?: 0L).toInt() < 100) && safety < 1250) {
             assertTrue(
                 repo.recordBattleTowerOutcome(
                     profile = profile,

@@ -1027,6 +1027,22 @@ object Hd2dRangerRegistry {
                 visorGlint = Color(0xFFF9A8D4),
             ),
         ),
+        "ranger_phantom" to Hd2dRangerVisualSpec(
+            rangerId = "ranger_phantom",
+            helmetStyle = Hd2dHelmetStyle.TITANIUM_VISOR,
+            chestStyle = Hd2dChestStyle.SOLARIS_PLATE,
+            capeStyle = Hd2dCapeStyle.NONE,
+            weaponStyle = Hd2dWeaponStyle.DRIVE_DEFENDER,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF1A1F2B),
+                trimColor = Color(0xFFCBD5E1),
+                visorColor = Color(0xFF05070C),
+                weaponGlow = Color(0xFFDC2626),
+                bloomAccent = Color(0xFFDC2626),
+            ).copy(
+                visorGlint = Color(0xFFEF4444),
+            ),
+        ),
     )
 
     /**
@@ -1680,6 +1696,22 @@ object Hd2dRangerRegistry {
                 highlight = Color(0xFFFBCFE8),
                 trimHighlight = Color.White,
                 visorGlint = Color(0xFFF9A8D4),
+            ),
+        )
+        "suit_phantom_invisible" -> base.copy(
+            suitFormId = suitFormId,
+            isMetallic = true,
+            hasSovereignAura = true,
+            palette = buildHd2dPalette(
+                baseSuit = Color(0xFF64748B),
+                trimColor = Color(0xFFBAE6FD),
+                visorColor = Color(0xFF334155),
+                weaponGlow = Color(0xFFDC2626),
+                bloomAccent = Color(0xFF93C5FD),
+            ).copy(
+                highlight = Color(0xFFE0F2FE),
+                trimHighlight = Color.White,
+                visorGlint = Color(0xFFDC2626),
             ),
         )
         else -> base

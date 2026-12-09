@@ -239,6 +239,8 @@ data class CombatUnit(
     val modeChangeCharge: Int = 0,
     val isModeChanged: Boolean = false,
     val modeChangeUnlocked: Boolean = true,
+    /** Remaining turns for Phantom Ranger's Optical Cloak (translucent invisible sprite + stealth evasion). */
+    val phantomCloakTurns: Int = 0,
     val isTrialStoryUnit: Boolean = false,
     val equippedAlternateWeaponId: String = "",
     val isBlackTigerMegazord: Boolean = false,
@@ -256,6 +258,16 @@ data class CombatUnit(
     // === Machine Moon Base Prompt 3 Specialist Cog Role & Universal Boss Invulnerability ===
     val cogRole: CogSpecialistRole = CogSpecialistRole.BASIC,
     val isBossInvulnerable: Boolean = false,
+    // === Carrier Zord Max Carrier Battle Runtime State ===
+    val isCarrierZord: Boolean = false,
+    val carrierDeploymentMeter: Int = 0,
+    val carrierFormationBonusApplied: Boolean = false,
+    val carrierFormationBonusTitle: String = "",
+    val carrierHasCompleteFormation: Boolean = false,
+    val carrierDeployableZordId: String? = null,
+    val carrierDeployedChildUnitId: String? = null,
+    val deployedFromCarrierId: String? = null,
+    val carrierRetreatAvailable: Boolean = false,
 ) {
     val isAlive: Boolean get() = hp > 0
     val isExposed: Boolean get() = exposedTurnsRemaining > 0
@@ -588,7 +600,9 @@ data class BattleState(
     // === Machine Moon Base Prompt 4 Presentation Flags (Read-Only Room Lighting) ===
     val isPedestalActivatedRoom: Boolean = false,
     val isZeoCrystalSanctumRoom: Boolean = false,
+    // === Carrier Zord Battle Runtime Telemetry ===
+    val carrierAssistedUltUsedCount: Int = 0,
 ) {
     val activeMasterDebuffName: String get() = activeMasterDebuff?.title.orEmpty()
-    val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive
+    val isBlackTigerMegazordActive: Boolean get() = blackTigerTransformActive || allies.any { it.isBlackTigerMegazord }
 }

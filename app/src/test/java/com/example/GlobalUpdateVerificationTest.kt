@@ -507,6 +507,17 @@ class GlobalUpdateVerificationTest {
         assertEquals(CanonicalResourceKind.ZORD_MAT_Y, CanonicalResourceCatalog.fromZordMaterial(ZordMaterialId.Y))
         assertEquals(CanonicalResourceKind.ZORD_MAT_Z, CanonicalResourceCatalog.fromZordMaterial(ZordMaterialId.Z))
         assertEquals(CanonicalResourceKind.ZORD_ALLOY_XA, CanonicalResourceCatalog.fromZordMaterial(ZordMaterialId.X_A))
+        assertEquals("Zord Alloy", ZordMaterialId.X_A.label)
+        assertEquals("Zord Alloy", ZordMaterialId.X_A.code)
+        assertEquals("Zord Alloy", CanonicalResourceKind.ZORD_ALLOY_XA.displayName)
+        assertEquals("Zord Alloy", CanonicalResourceKind.ZORD_ALLOY_XA.shortName)
+        assertTrue(com.example.model.MaterialFarmingCatalog.materialEvents.none {
+            it.title.contains("X-A", ignoreCase = true) ||
+                it.subtitle.contains("X-A", ignoreCase = true) ||
+                it.rewardSummary.contains("X-A", ignoreCase = true)
+        })
+        assertEquals("Zord Alloy Quarry", com.example.model.MaterialFarmingCatalog.materialEvents.first { it.id == "mat_farm_xazord_crystals" }.title)
+        assertEquals("Zord Alloys", com.example.model.CredResourceExchangeCatalog.allOffers.first { it.id == "cred_ex_zord_alloys" }.title)
         assertEquals(CanonicalResourceKind.GRID_CREDS, CanonicalResourceCatalog.fromRewardVisualKind(RewardCardVisualKind.GRID_CREDS))
         assertEquals(CanonicalResourceKind.COLOR_CRYSTAL, CanonicalResourceCatalog.fromRewardVisualKind(RewardCardVisualKind.COLOR_CRYSTAL))
         assertEquals(GemColor.RED.accent, CanonicalResourceCatalog.accentFor(RewardCardVisualKind.COLOR_CRYSTAL, GemColor.RED))

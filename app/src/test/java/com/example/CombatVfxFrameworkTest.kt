@@ -426,14 +426,13 @@ class CombatVfxFrameworkTest {
     }
 
     @Test
-    fun spriteSheet_wiringCoversAll28BundledSheetsWithValidGrids() {
+    fun spriteSheet_wiringCoversAll27BundledSheetsWithValidGrids() {
         val wiredSpecs = CombatVfxRegistry.builtInSpecs.filter { !it.spriteSheet.drawableResName.isNullOrBlank() }
         assertTrue("Expected at least 35 registry specs wired to sprite sheets", wiredSpecs.size >= 35)
 
         val wiredResNames = wiredSpecs.mapNotNull { it.spriteSheet.drawableResName }.toSet()
         val expectedSheets = setOf(
             "vfx_sheet_hit_spark",
-            "vfx_sheet_crit_impact",
             "vfx_sheet_ground_slam",
             "vfx_sheet_sword_slash",
             "vfx_sheet_dagger_flurry",

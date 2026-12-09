@@ -351,7 +351,7 @@ object BattleTowerCatalog {
             floor = 50,
             milestoneKey = "tower_expert_f50_first",
             title = "Expert Floor 50 First Clear: Lord Zedd Defeated",
-            rewardLabel = "450 Morphin Crystals + 300 Grid Creds + 5 X / 5 Y / 5 Z / 10 X-A Alloys",
+            rewardLabel = "450 Morphin Crystals + 300 Grid Creds + 5 X / 5 Y / 5 Z / 10 Zord Alloys",
             morphinCrystals = 450,
             gridCreds = 300,
             materialX = 5,
@@ -364,7 +364,7 @@ object BattleTowerCatalog {
             floor = 50,
             milestoneKey = "tower_galaxy_f50",
             title = "Galaxy Floor 50: Stratoforce Forge Cache",
-            rewardLabel = "50 Phoenix Weapon Materials (50 Large Crimson Crystals) + 3,500 Coins + 8 X-A Alloys",
+            rewardLabel = "50 Phoenix Weapon Materials (50 Large Crimson Crystals) + 3,500 Coins + 8 Zord Alloys",
             gemColor = GemColor.RED,
             gemTier = GemTier.LARGE,
             gemAmount = 50,
@@ -449,7 +449,7 @@ object BattleTowerCatalog {
             floor = 25,
             milestoneKey = "tower_astro_space_f25",
             title = "Astro Spire Floor 25: Starlight Slinger Vanguard",
-            rewardLabel = "30 In Space Yellow Ranger Shards + 2,500 Coins + 6 X-A Alloys",
+            rewardLabel = "30 In Space Yellow Ranger Shards + 2,500 Coins + 6 Zord Alloys",
             shardRangerId = "in_space_yellow",
             shardAmount = 30,
             coins = 2500,
@@ -460,7 +460,7 @@ object BattleTowerCatalog {
             floor = 50,
             milestoneKey = "tower_astro_space_f50",
             title = "Astro Spire Floor 50: Satellite Stunner & Starlight Forge",
-            rewardLabel = "50 Large Solar Crystals + 3,800 Coins + 8 X-A Alloys",
+            rewardLabel = "50 Large Solar Crystals + 3,800 Coins + 8 Zord Alloys",
             gemColor = GemColor.YELLOW,
             gemTier = GemTier.LARGE,
             gemAmount = 50,
@@ -793,7 +793,7 @@ object BattleTowerCatalog {
                 summaryParts += "FIRST CLEAR: ${m.title}"
             }
         } else if (towerId == BattleTowerId.EXPERT_LORD_ZEDD && clamped == 50) {
-            summaryParts += "Repeat Expert Clear: Medium+ Color Crystals & X/Y/Z/X-A Materials"
+            summaryParts += "Repeat Expert Clear: Medium+ Color Crystals & X/Y/Z/Zord Alloy Materials"
         }
 
         if (hiddenZordCleared && towerId == BattleTowerId.EXPERT_LORD_ZEDD && clamped == 50) {

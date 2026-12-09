@@ -167,6 +167,9 @@ object DimensionalBattlefieldCanvas {
             } else {
                 drawColossalFightingZoneBand(
                     camera = camera,
+                    state = state,
+                    allyPlacements = allyPlacements,
+                    enemyPlacements = enemyPlacements,
                     environment = environment,
                     animPhase = animPhase,
                     destructionLevel = state.arenaDestructionLevel,
@@ -801,6 +804,43 @@ object DimensionalBattlefieldCanvas {
         val h = size.height
         val horizonY = camera.horizonYPx
         val vpX = camera.vanishingPointX
+
+        if (environment.isZeroGravitySpaceOrSky) {
+            // In zero-gravity deep space or high-altitude clouds, warships and Megazords float weightlessly.
+            // Omit terrestrial ground slabs, parapet curbs, asphalt lines, and slab seams.
+            val spaceFadeTop = horizonY * 0.90f
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        environment.ambientFogColor.copy(alpha = 0.06f),
+                        environment.groundFarColor.copy(alpha = 0.16f),
+                        environment.groundNearColor.copy(alpha = 0.28f),
+                    ),
+                    startY = spaceFadeTop,
+                    endY = h,
+                ),
+                topLeft = Offset(0f, spaceFadeTop),
+                size = Size(w, h - spaceFadeTop),
+            )
+            // Weightless floating clash zone aurora pool
+            val pulseShift = sin(stageClockSec * 1.4f) * w * 0.02f
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        activeGlowColor.copy(alpha = 0.14f + combatFlash * 0.18f),
+                        environment.horizonGlowColor.copy(alpha = 0.05f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(vpX + pulseShift, h * 0.65f),
+                    radius = w * 0.45f,
+                ),
+                topLeft = Offset(vpX + pulseShift - w * 0.45f, h * 0.52f),
+                size = Size(w * 0.90f, h * 0.26f),
+            )
+            return
+        }
+
         val groundH = (h - horizonY).coerceAtLeast(1f)
         val curbHeight = (groundH * 0.065f).coerceIn(5f, 14f)
 
@@ -1016,8 +1056,9 @@ object DimensionalBattlefieldCanvas {
                 camera = camera,
                 baseSpriteScale = baseSpriteScale,
             )
-            val aPadW = w * 0.118f * allyProj.perspectiveScale
-            val aPadH = h * 0.028f * allyProj.perspectiveScale
+            val padZoom = BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR
+            val aPadW = w * 0.118f * allyProj.perspectiveScale * padZoom
+            val aPadH = h * 0.028f * allyProj.perspectiveScale * padZoom
             val aOccupied = state.allies.any { it.isAlive && it.gridSlot == slot }
             val aColor = if (isFront) DragonEmerald else CyberCyan
             if (aOccupied) {
@@ -1040,8 +1081,8 @@ object DimensionalBattlefieldCanvas {
                 camera = camera,
                 baseSpriteScale = baseSpriteScale,
             )
-            val ePadW = w * 0.118f * enemyProj.perspectiveScale
-            val ePadH = h * 0.028f * enemyProj.perspectiveScale
+            val ePadW = w * 0.118f * enemyProj.perspectiveScale * padZoom
+            val ePadH = h * 0.028f * enemyProj.perspectiveScale * padZoom
             val eOccupied = state.enemies.any { it.isAlive && it.gridSlot == slot }
             val eColor = if (isFront) RangerCrimson else environment.groundGridAccent
             if (eOccupied) {
@@ -1062,15 +1103,19 @@ object DimensionalBattlefieldCanvas {
 
     private fun DrawScope.drawColossalFightingZoneBand(
         camera: BattlefieldCameraState,
+        state: BattleState,
+        allyPlacements: List<ProjectedCombatantPlacement>,
+        enemyPlacements: List<ProjectedCombatantPlacement>,
         environment: BattlefieldEnvironmentSpec,
         animPhase: Float,
         destructionLevel: Int,
     ) {
         val w = camera.stageWidthPx
         val h = camera.stageHeightPx
-        val ringW = w * 0.86f
-        val ringH = h * 0.11f
-        val center = Offset(w * 0.50f, camera.horizonYPx + camera.groundPlaneHeightPx * 0.62f)
+        val isMultiZord = state.allies.size > 1 || state.enemies.size > 1
+        val ringW = w * (if (isMultiZord) 0.91f else 0.86f)
+        val ringH = h * (if (isMultiZord) 0.135f else 0.11f)
+        val center = Offset(w * 0.50f, camera.horizonYPx + camera.groundPlaneHeightPx * 0.60f)
         drawOval(
             color = environment.horizonGlowColor.copy(alpha = 0.08f + animPhase * 0.03f),
             topLeft = Offset(center.x - ringW / 2f, center.y - ringH / 2f),
@@ -1082,6 +1127,45 @@ object DimensionalBattlefieldCanvas {
             size = Size(ringW, ringH),
             style = Stroke(width = 1.8f),
         )
+        if (isMultiZord) {
+            val padZoom = BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR
+            allyPlacements.forEachIndexed { idx, p ->
+                val alive = state.allies.getOrNull(idx)?.isAlive == true
+                if (alive) {
+                    val pw = w * 0.165f * p.perspectiveScale * padZoom
+                    val ph = h * 0.036f * p.perspectiveScale * padZoom
+                    drawOval(
+                        color = CyberCyan.copy(alpha = 0.12f + animPhase * 0.03f),
+                        topLeft = Offset(p.footAnchor.x - pw / 2f, p.footAnchor.y - ph * 0.50f),
+                        size = Size(pw, ph),
+                    )
+                    drawOval(
+                        color = MorphinGold.copy(alpha = 0.42f),
+                        topLeft = Offset(p.footAnchor.x - pw / 2f, p.footAnchor.y - ph * 0.50f),
+                        size = Size(pw, ph),
+                        style = Stroke(width = 1.3f),
+                    )
+                }
+            }
+            enemyPlacements.forEachIndexed { idx, p ->
+                val alive = state.enemies.getOrNull(idx)?.isAlive == true
+                if (alive) {
+                    val pw = w * 0.165f * p.perspectiveScale * padZoom
+                    val ph = h * 0.036f * p.perspectiveScale * padZoom
+                    drawOval(
+                        color = RangerCrimson.copy(alpha = 0.12f + animPhase * 0.03f),
+                        topLeft = Offset(p.footAnchor.x - pw / 2f, p.footAnchor.y - ph * 0.50f),
+                        size = Size(pw, ph),
+                    )
+                    drawOval(
+                        color = RangerCrimson.copy(alpha = 0.44f),
+                        topLeft = Offset(p.footAnchor.x - pw / 2f, p.footAnchor.y - ph * 0.50f),
+                        size = Size(pw, ph),
+                        style = Stroke(width = 1.3f),
+                    )
+                }
+            }
+        }
     }
 
     private fun DrawScope.drawUnitGroundedShadow(
@@ -1430,16 +1514,18 @@ object DimensionalBattlefieldCanvas {
         val horizonY = camera.horizonYPx
         when (cue) {
             "ACT3_UPPER_ATMOSPHERE" -> {
-                for (i in 0..3) {
-                    val drift = ((stageClockSec * (26f + i * 11f) + i * w * 0.33f) % (w * 1.4f)) - w * 0.2f
-                    val bandY = horizonY * (0.72f + i * 0.14f)
-                    val bandW = w * (0.42f + (i % 2) * 0.16f)
-                    val bandH = h * (0.09f + (i % 2) * 0.04f)
+                // High-altitude rolling cloud banks and volumetric atmospheric fog
+                for (i in 0..5) {
+                    val drift = ((stageClockSec * (18f + i * 8f) + i * w * 0.22f) % (w * 1.5f)) - w * 0.25f
+                    val bandY = h * (0.35f + (i % 3) * 0.18f)
+                    val bandW = w * (0.50f + (i % 2) * 0.22f)
+                    val bandH = h * (0.12f + (i % 2) * 0.06f)
                     drawOval(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x36E0F2FE),
-                                Color(0x187DD3FC),
+                                Color(0x44E0F2FE),
+                                Color(0x227DD3FC),
+                                Color(0x1038BDF8),
                                 Color.Transparent,
                             ),
                             center = Offset(drift + bandW * 0.5f, bandY),
@@ -1449,6 +1535,23 @@ object DimensionalBattlefieldCanvas {
                         size = Size(bandW, bandH),
                     )
                 }
+                // Low-altitude horizon fog layer blanketing the lower fighting plane
+                val lowFogY = h * 0.62f
+                val lowFogDrift = sin(stageClockSec * 0.8f) * (w * 0.05f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0x24BAE6FD),
+                            Color(0x38E0F2FE),
+                            Color(0x1538BDF8),
+                        ),
+                        startY = lowFogY,
+                        endY = h,
+                    ),
+                    topLeft = Offset(0f, lowFogY),
+                    size = Size(w, h - lowFogY),
+                )
             }
             "ACT3_EMP_DISABLE" -> {
                 val pulseCycle = (stageClockSec * 0.55f) % 1f

@@ -519,6 +519,9 @@ object WeaponOverhaulCatalog {
         WeaponActiveAbilityDef("wa_time_force_pink", "time_force_pink", "Chrono Sabers: Dual Clock Slash", 5, 3, 14, MoveStyle.MELEE, MoveRange.MELEE_PIERCE, 1.74f, 3,
             statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 2, armorIgnorePct = 0.20f,
             description = "3-hit twin Chrono Saber cross-cut piercing 20% DEF, breaking lane armor (2t), and lifting squad Evasion Up (2t)."),
+        WeaponActiveAbilityDef("wa_ranger_phantom", "ranger_phantom", "Turbo Navigator Lock-On", 5, 3, 15, MoveStyle.RANGED, MoveRange.RANGED_ROW, 1.78f, 3,
+            statusEffect = StatusEffectType.ARMOR_BREAK, statusDuration = 2, armorIgnorePct = 0.24f,
+            description = "Locks enemy signatures with the Turbo Navigator scanner and unleashes a 3-hit piercing burst fracturing row armor (2t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultWeaponAbility(rangerId: String): WeaponActiveAbilityDef =
@@ -970,6 +973,12 @@ object WeaponOverhaulCatalog {
             teamBuffStatus = StatusEffectType.EVASION_UP, teamBuffDuration = 3, armorIgnorePct = 0.28f, critBonusPct = 26,
             primaryColor = Color(0xFFEC4899), secondaryColor = CyberCyan,
             description = "Connects both Chrono Sabers hilt-to-hilt inside a colossal Time Force clock face, executing 5 temporal slashes that shatter all foes (Stun 1t) and grant Evasion Up (3t)."),
+        RangerUltimateDef("ult_ranger_phantom", "ranger_phantom", "Power Ruby Overdrive Beam!",
+            "POWER RUBY — FULL RESONANCE!", UltimateRole.FINISHER, UltimateCinematicStyle.SOLAR_BEAM_ASCENSION,
+            MoveRange.ALL_ENEMIES, 3.38f, 5, StatusEffectType.BURN, 3,
+            armorIgnorePct = 0.32f, critBonusPct = 26,
+            primaryColor = RangerCrimson, secondaryColor = Color(0xFFE2E8F0),
+            description = "Draws the brilliant-cut Power Ruby from his chest harness and channels a catastrophic 5-hit crimson energy beam across all foes, piercing 32% DEF (+26% Crit) and scorching with Burn (3t)."),
     ).associateBy { it.rangerId }
 
     private fun defaultUltimate(rangerId: String): RangerUltimateDef =

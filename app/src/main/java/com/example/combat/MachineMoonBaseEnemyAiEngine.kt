@@ -237,7 +237,8 @@ object MachineMoonBaseEnemyAiEngine {
         return enemies.mapIndexed { idx, enemy ->
             val isBoss = enemy.enemyTier == OpponentTier.BOSS ||
                 enemy.enemyTier == OpponentTier.GIANT_BOSS ||
-                enemy.id.startsWith("boss_machine_")
+                (enemy.id.startsWith("boss_machine_") && !enemy.id.contains("cog")) ||
+                enemy.id == "giant_king_mondo"
             if (isBoss) {
                 enemy.copy(cogRole = CogSpecialistRole.COMMANDER)
             } else if ("miniboss" in enemy.id.lowercase()) {

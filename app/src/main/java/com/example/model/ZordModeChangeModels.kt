@@ -44,6 +44,11 @@ data class ZordModeChangeSpec(
     val secondaryAlternateMoves: List<ZordCombatMoveDef> = emptyList(),
 ) {
     fun nextFormId(currentFormId: String): String {
+        if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID &&
+            SpecialOpsWeaponCatalog.isBlackTigerFormId(currentFormId)
+        ) {
+            return SpecialOpsWeaponCatalog.toggleBlackTigerFormId(currentFormId)
+        }
         val hasThird = !secondaryAlternateFormId.isNullOrBlank()
         if (hasThird) {
             return when {
@@ -61,6 +66,11 @@ data class ZordModeChangeSpec(
 
     fun targetFormName(currentFormId: String): String {
         val next = nextFormId(currentFormId)
+        if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID &&
+            SpecialOpsWeaponCatalog.isBlackTigerFormId(next)
+        ) {
+            return if (SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(next)) "Warrior Mode" else "Tiger Mode"
+        }
         return when {
             next.equals(alternateFormId, ignoreCase = true) -> alternateFormName
             secondaryAlternateFormId != null && next.equals(secondaryAlternateFormId, ignoreCase = true) ->
@@ -69,12 +79,23 @@ data class ZordModeChangeSpec(
         }
     }
 
-    fun calloutForTarget(targetFormId: String): Pair<String, String> = when {
-        targetFormId.equals(alternateFormId, ignoreCase = true) ->
-            transformationTitle to transformationCallout
-        secondaryAlternateFormId != null && targetFormId.equals(secondaryAlternateFormId, ignoreCase = true) ->
-            (secondaryTransformationTitle ?: transformationTitle) to (secondaryTransformationCallout ?: transformationCallout)
-        else -> reverseTransformationTitle to reverseTransformationCallout
+    fun calloutForTarget(targetFormId: String): Pair<String, String> {
+        if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID &&
+            SpecialOpsWeaponCatalog.isBlackTigerFormId(targetFormId)
+        ) {
+            return if (SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(targetFormId)) {
+                "BLACK TIGER WARRIOR MODE!" to "Black Tigerzord — Awaken Dark Warrior Mode!"
+            } else {
+                "BLACK TIGER MODE!" to "Black Tigerzord — Shift to Shadow Beast Mode!"
+            }
+        }
+        return when {
+            targetFormId.equals(alternateFormId, ignoreCase = true) ->
+                transformationTitle to transformationCallout
+            secondaryAlternateFormId != null && targetFormId.equals(secondaryAlternateFormId, ignoreCase = true) ->
+                (secondaryTransformationTitle ?: transformationTitle) to (secondaryTransformationCallout ?: transformationCallout)
+            else -> reverseTransformationTitle to reverseTransformationCallout
+        }
     }
 }
 
@@ -302,6 +323,42 @@ object ZordModeChangeCatalog {
             instantBarrierPctMaxHp = 0.20f,
             instantEnRestore = 25,
             alternateMoves = ZordCombatReworkCatalog.profileFor("zord_tor_shuttle", "battle").moves,
+        ),
+        ZordModeChangeSpec(
+            zordId = "zord_artillatron",
+            baseFormId = "carrier",
+            baseFormName = "Artillatron Carrier Mode",
+            alternateFormId = "warrior",
+            alternateFormName = "Artillatron Warrior Mode",
+            shortBadgeLabel = "WARRIOR MODE",
+            transformationTitle = "ARTILLATRON WARRIOR MODE!",
+            transformationCallout = "Artillatron — Elevate Chassis into Warrior Mode!",
+            reverseTransformationTitle = "ARTILLATRON CARRIER MODE!",
+            reverseTransformationCallout = "Artillatron — Shift to Heavy Convoy Carrier Mode!",
+            primaryAuraColor = Color(0xFFEAB308),
+            secondaryAuraColor = RangerCrimson,
+            instantBarrierPctMaxHp = 0.16f,
+            instantEnRestore = 20,
+            allowBidirectionalSwap = true,
+            alternateMoves = ZordCombatReworkCatalog.profileFor("zord_artillatron", "warrior").moves,
+        ),
+        ZordModeChangeSpec(
+            zordId = "zord_pyramidas",
+            baseFormId = "carrier",
+            baseFormName = "Pyramidas Pyramid Mode",
+            alternateFormId = "warrior",
+            alternateFormName = "Pyramidas Warrior Mode",
+            shortBadgeLabel = "WARRIOR MODE",
+            transformationTitle = "PYRAMIDAS WARRIOR MODE!",
+            transformationCallout = "Pyramidas — Rise into Golden Pyramid Warrior Mode!",
+            reverseTransformationTitle = "PYRAMIDAS CARRIER MODE!",
+            reverseTransformationCallout = "Pyramidas — Shift to Ancient Pyramid Carrier Mode!",
+            primaryAuraColor = MorphinGold,
+            secondaryAuraColor = CyberCyan,
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 22,
+            allowBidirectionalSwap = true,
+            alternateMoves = ZordCombatReworkCatalog.profileFor("zord_pyramidas", "warrior").moves,
         ),
         ZordModeChangeSpec(
             zordId = "zord_max_solarzord",
@@ -655,6 +712,28 @@ object ZordModeChangeCatalog {
                 ),
             ),
         ),
+
+        // =====================================================================
+        // 11. WHITE TIGERZORD: TIGER MODE <-> WARRIOR MODE
+        // =====================================================================
+        ZordModeChangeSpec(
+            zordId = "zord_white_tiger_megazord",
+            baseFormId = "tiger",
+            baseFormName = "Tiger Mode",
+            alternateFormId = "warrior",
+            alternateFormName = "Warrior Mode",
+            shortBadgeLabel = "WARRIOR MODE",
+            transformationTitle = "WHITE TIGER WARRIOR MODE!",
+            transformationCallout = "White Tigerzord — Transform to Warrior Mode!",
+            reverseTransformationTitle = "WHITE TIGER MODE!",
+            reverseTransformationCallout = "White Tigerzord — Shift to Thunder Tiger Mode!",
+            primaryAuraColor = Color(0xFFF8FAFC),
+            secondaryAuraColor = MorphinGold,
+            instantBarrierPctMaxHp = 0.18f,
+            instantEnRestore = 24,
+            allowBidirectionalSwap = true,
+            alternateMoves = emptyList(), // Routed via ZordCombatReworkCatalog.profileFor(zordId, activeFormId)
+        ),
     ).associateBy { it.zordId }
 
     val auditedSingleFormZordIds: Set<String> = setOf(
@@ -680,17 +759,22 @@ object ZordModeChangeCatalog {
     val allSpecs: List<ZordModeChangeSpec>
         get() = specsByZordId.values.toList()
 
-    fun specFor(zordId: String): ZordModeChangeSpec? = specsByZordId[zordId]
+    fun specFor(zordId: String): ZordModeChangeSpec? =
+        specsByZordId[zordId] ?: if (zordId == "zord_astro_megaship") specsByZordId["zord_astro_megazord"] else null
 
-    fun hasModeChange(zordId: String): Boolean = specsByZordId.containsKey(zordId)
+    fun hasModeChange(zordId: String): Boolean =
+        specsByZordId.containsKey(zordId) || zordId == "zord_astro_megaship"
 
     /**
      * Resolves the active move list for a Zord in combat, honoring its active form.
      */
     fun movesForActiveForm(zordId: String, activeFormId: String?): List<ZordCombatMoveDef>? {
-        val spec = specsByZordId[zordId] ?: return null
+        if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID) {
+            return ZordCombatReworkCatalog.profileFor(zordId, activeFormId).moves
+        }
+        val spec = specFor(zordId) ?: return null
         return when {
-            activeFormId.equals(spec.alternateFormId, ignoreCase = true) -> spec.alternateMoves
+            activeFormId.equals(spec.alternateFormId, ignoreCase = true) && spec.alternateMoves.isNotEmpty() -> spec.alternateMoves
             spec.secondaryAlternateFormId != null &&
                 activeFormId.equals(spec.secondaryAlternateFormId, ignoreCase = true) &&
                 spec.secondaryAlternateMoves.isNotEmpty() -> spec.secondaryAlternateMoves

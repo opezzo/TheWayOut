@@ -378,9 +378,10 @@ class BattlefieldVfxPacingRefinementRobolectricTest {
         val nonCrowdedScale = BattlefieldCameraAndProjection.computeBaseSpriteScale(1080f, 760f, isCrowdedGrid = false)
         val colossalScale = BattlefieldCameraAndProjection.computeColossalSpriteScale(1080f, 760f, isMultiZordGrid = false)
 
-        assertTrue("Heroic 6v6 base scale on 1080x760 should be >= 2.0f (was $baseScale)", baseScale >= 2.0f)
+        assertEquals(0.85f, BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR, 0.001f)
+        assertTrue("Zoomed-out 6v6 base scale on 1080x760 should be >= 1.70f (was $baseScale)", baseScale >= 1.70f)
         assertTrue("Small-squad scale should exceed crowded 6v6 scale", nonCrowdedScale > baseScale)
-        assertTrue("Colossal scale should strongly exceed standard scale (was $colossalScale)", colossalScale >= 2.8f)
+        assertTrue("Zoomed-out colossal scale should strongly exceed standard scale (was $colossalScale)", colossalScale >= 2.35f)
 
         val allies = BattlefieldCameraAndProjection.projectUnits(state.allies, true, state, idleCam, baseScale, colossalScale)
         val enemies = BattlefieldCameraAndProjection.projectUnits(state.enemies, false, state, idleCam, baseScale, colossalScale)

@@ -820,6 +820,42 @@ object ZordCombatReworkCatalog {
                 description = "Unleashes a thunderous synchronized artillery salvo from Tor's twin lateral cannons and cranial horn laser!",
             ),
         ),
+        megazord(
+            zordId = "zord_artillatron",
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Artillery Pincer Crush",
+            physMult = 1.26f,
+            physDesc = "Slams Artillatron's heavy left claw and armored six-wheel axles into giant foes (+Energy by Clash).",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Rotary Gatling Salvo",
+            specMult = 2.18f,
+            specDesc = "Unleashes a rapid six-barrel rotary gatling and bay-turret storm that pierces armor and inflicts Burn.",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Armored Bay Bulkhead Lock",
+            defDesc = "Seals all numbered Turbo hangar bays behind reinforced armor plating (+24% Shield & stabilizes systems).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Artillatron Heavy Convoy Barrage!",
+            finMult = 3.55f,
+            finDesc = "Unlocks all turret batteries and fires a devastating Turbo artillery barrage across the skyline!",
+        ),
+        megazord(
+            zordId = "zord_pyramidas",
+            physClass = ZordMoveClassification.HEAVY,
+            physName = "Golden Pyramid Crush",
+            physMult = 1.32f,
+            physDesc = "Channels ancient golden Zeo mass into a crushing titan slam (+Energy by Clash).",
+            specClass = ZordMoveClassification.QUICK,
+            specName = "Crimson Prism Zeo Beam",
+            specMult = 2.28f,
+            specDesc = "Fires blinding crimson-gold Zeo lightning from Pyramidas's central chest prism (Burn & Pierce).",
+            defClass = ZordMoveClassification.GUARD,
+            defName = "Ancient Pyramid Aegis",
+            defDesc = "Projects an impenetrable golden Zeo pyramid barrier (+26% Shield & cools reactor systems).",
+            finClass = ZordMoveClassification.HEAVY,
+            finName = "Pyramidas Golden Lightning Storm!",
+            finMult = 3.72f,
+            finDesc = "Summons a colossal golden Zeo lightning maelstrom that obliterates giant defenses!",
+        ),
         individual(
             zordId = "zord_max_solarzord",
             missingReason = "Lacks Guard in Space Shuttle Mode: supersonic orbital shuttle chassis prioritizes high-velocity strafing and solar beam barrages — transform into Warrior Mode for full 4-move Megazord combat rules!",
@@ -1120,20 +1156,20 @@ object ZordCombatReworkCatalog {
         megazord(
             zordId = "zord_white_tiger_megazord",
             physClass = ZordMoveClassification.QUICK,
-            physName = "Tiger Saba Fang Slash",
+            physName = "White Tiger Fang Pounce",
             physMult = 1.34f,
-            physDesc = "Supersonic White Tiger saber sweep that breaks Kaiju stance (+Energy by Clash). Automatically shifts visuals to Black Tiger Megazord when MMPR White equips Black Saba.",
+            physDesc = "Supersonic quadruped tiger leap slashing giant armor with golden saber-tail follow-through (+Energy by Clash).",
             specClass = ZordMoveClassification.HEAVY,
-            specName = "Tiger Thunderbolt Roar",
-            specMult = 2.32f,
-            specDesc = "Fires an incandescent golden-white chest roar beam that pierces heavy armor.",
+            specName = "Sonic Tiger Roar Cannon",
+            specMult = 2.30f,
+            specDesc = "Fires twin golden-white sonic shoulder pods and a thunderous roar shockwave that pierces heavy armor.",
             defClass = ZordMoveClassification.GUARD,
             defName = "White Light Crest Guard",
-            defDesc = "Projects an armored Saba energy guard (+25% Shield & primes counter-slash).",
+            defDesc = "Projects an armored golden-white Saba energy guard (+24% Shield & Stabilizes components).",
             finClass = ZordMoveClassification.HEAVY,
-            finName = "Phoenix-Tiger Saba Nova!",
-            finMult = 3.78f,
-            finDesc = "Channels full White Tiger (or Black Tiger) Saba reactor power into a catastrophic finisher!",
+            finName = "White Thunder Roar Barrage!",
+            finMult = 3.74f,
+            finDesc = "Channels full White Tigerzord reactor power into a blinding white-gold thunder roar finisher!",
         ),
         individual(
             zordId = "zord_condor_galactazord",
@@ -1536,8 +1572,260 @@ object ZordCombatReworkCatalog {
         ),
     )
 
+    private val phoenixGalactabeastProfile: ZordCombatProfile = individual(
+        zordId = "zord_stratoforce_megazord",
+        missingReason = "Phoenix Galactabeast Form: channels sapphire wing gales and molten chest furnace beams prior to Stratoforce docking.",
+        move1 = ZordCombatMoveDef(
+            actionKey = "primary",
+            name = "Sapphire Wing Gale",
+            role = ZordMoveSlotRole.STANDARD,
+            classification = ZordMoveClassification.QUICK,
+            damageCategory = DamageCategory.MELEE,
+            energyCost = 0,
+            baseEnergyGain = 22,
+            multiplier = 1.36f,
+            armorPiercePct = 0.16f,
+            description = "Cobalt-cyan feathered wing sweep striking with radiant talons (+22 EN).",
+        ),
+        move2 = ZordCombatMoveDef(
+            actionKey = "secondary",
+            name = "Solar Chest Furnace Beam",
+            role = ZordMoveSlotRole.SPECIAL,
+            classification = ZordMoveClassification.HEAVY,
+            damageCategory = DamageCategory.SPECIAL_GRID,
+            energyCost = 20,
+            baseEnergyGain = 0,
+            multiplier = 1.82f,
+            inflictsBurn = true,
+            breaksGuard = true,
+            description = "Blasts molten orange-gold plasma from the Phoenix chest core (Burn).",
+        ),
+        move3 = ZordCombatMoveDef(
+            actionKey = "signature",
+            name = "Phoenix Galactabeast Supernova!",
+            role = ZordMoveSlotRole.SIGNATURE,
+            classification = ZordMoveClassification.HEAVY,
+            damageCategory = DamageCategory.SPECIAL_GRID,
+            energyCost = 44,
+            baseEnergyGain = 0,
+            multiplier = 2.74f,
+            armorPiercePct = 0.28f,
+            breaksGuard = true,
+            inflictsBurn = true,
+            description = "Engulfs the skyline in blazing azure-orange Phoenix fire!",
+        ),
+    )
+
+    private val stratoforceAircraftProfile: ZordCombatProfile = individual(
+        zordId = "zord_stratoforce_megazord",
+        missingReason = "GigaWing 1–5 Squadron Mode: five separated supersonic strike jets trading barrier defense for star-pattern missile crossfire.",
+        move1 = ZordCombatMoveDef(
+            actionKey = "primary",
+            name = "GigaWing Five-Vector Strafing Run",
+            role = ZordMoveSlotRole.STANDARD,
+            classification = ZordMoveClassification.QUICK,
+            damageCategory = DamageCategory.RANGED,
+            energyCost = 0,
+            baseEnergyGain = 24,
+            multiplier = 1.34f,
+            armorPiercePct = 0.14f,
+            description = "All 5 GigaWing component jets bank in supersonic echelon fire (+24 EN).",
+        ),
+        move2 = ZordCombatMoveDef(
+            actionKey = "secondary",
+            name = "GigaWing 1–5 Missile Convergence",
+            role = ZordMoveSlotRole.SPECIAL,
+            classification = ZordMoveClassification.HEAVY,
+            damageCategory = DamageCategory.RANGED,
+            energyCost = 20,
+            baseEnergyGain = 0,
+            multiplier = 1.78f,
+            inflictsBurn = true,
+            breaksGuard = true,
+            description = "Twin carrier pods and stealth leg jets saturate enemy shields.",
+        ),
+        move3 = ZordCombatMoveDef(
+            actionKey = "signature",
+            name = "Stratoforce Squadron Blitz!",
+            role = ZordMoveSlotRole.SIGNATURE,
+            classification = ZordMoveClassification.QUICK,
+            damageCategory = DamageCategory.SPECIAL_GRID,
+            energyCost = 44,
+            baseEnergyGain = 0,
+            multiplier = 2.64f,
+            armorPiercePct = 0.25f,
+            breaksGuard = true,
+            inflictsBurn = true,
+            description = "All five GigaWing aircraft execute a star-pattern sonic crossfire!",
+        ),
+    )
+
+    private val whiteTigerWarriorProfile: ZordCombatProfile = megazord(
+        zordId = "zord_white_tiger_megazord",
+        physClass = ZordMoveClassification.QUICK,
+        physName = "Golden Tiger Sword Slash",
+        physMult = 1.36f,
+        physDesc = "Upright samurai two-handed Tiger Tail Sword cleave shattering Kaiju stance (+Energy by Clash).",
+        specClass = ZordMoveClassification.HEAVY,
+        specName = "Chest Tiger Fireball Cannon",
+        specMult = 2.34f,
+        specDesc = "Launches seven incandescent crimson-gold fireballs from the roaring chest tiger orb (Burn & Pierce).",
+        defClass = ZordMoveClassification.GUARD,
+        defName = "Saba Samurai Crest Parry",
+        defDesc = "Sweeps the Golden Tiger Sword into an armored samurai barrier (+24% Shield & Stabilize).",
+        finClass = ZordMoveClassification.HEAVY,
+        finName = "Phoenix-Tiger Saba Nova!",
+        finMult = 3.80f,
+        finDesc = "Channels full White Tiger Warrior reactor power into a towering golden-white Saba finisher!",
+    )
+
+    private val blackTigerTigerProfile: ZordCombatProfile = ZordCombatProfile(
+        zordId = "zord_white_tiger_megazord",
+        isMegazord = true,
+        maxEnergy = MEGAZORD_MAX_ENERGY,
+        moves = listOf(
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                name = "Obsidian Fang Ambush",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.PHYSICAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain,
+                multiplier = 1.38f,
+                breaksGuard = true,
+                armorPiercePct = 0.18f,
+                description = "Shadow-veiled Black Tiger blitz tearing through giant armor with gold-edged fangs (+Energy by Clash).",
+                megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                name = "Crimson Eclipse Rocket Salvo",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.RANGED,
+                energyCost = MegazordActionCategory.SPECIAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.SPECIAL_ATTACK.baseEnergyGain,
+                multiplier = 2.38f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.20f,
+                description = "Launches twin crimson shoulder pods laced with shadow-gold lightning that shatter Guard & inflict Burn.",
+                megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                name = "Nightstalker Aegis Stance",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = MegazordActionCategory.DEFENSE.energyCost,
+                baseEnergyGain = MegazordActionCategory.DEFENSE.baseEnergyGain,
+                multiplier = 0.44f,
+                shieldPercent = 0.26f,
+                stabilizesComponent = true,
+                description = "Cloaks the obsidian chassis in crackling shadow-gold plating (+26% Shield & Stabilizes components).",
+                megazordCategory = MegazordActionCategory.DEFENSE,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.FINISHER.actionKey,
+                name = "Eclipse Maw Oblivion Roar!",
+                role = ZordMoveSlotRole.FINISHER,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = MegazordActionCategory.FINISHER.energyCost,
+                baseEnergyGain = MegazordActionCategory.FINISHER.baseEnergyGain,
+                multiplier = 3.86f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.30f,
+                description = "Fires a devastating obsidian-crimson shadow lightning beam from the roaring Black Tiger maw!",
+                megazordCategory = MegazordActionCategory.FINISHER,
+            ),
+        ),
+        missingClassificationReason = null,
+    )
+
+    private val blackTigerWarriorProfile: ZordCombatProfile = ZordCombatProfile(
+        zordId = "zord_white_tiger_megazord",
+        isMegazord = true,
+        maxEnergy = MEGAZORD_MAX_ENERGY,
+        moves = listOf(
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.PHYSICAL_ATTACK.actionKey,
+                name = "Black Saba Crescent Cleave",
+                role = ZordMoveSlotRole.STANDARD,
+                classification = ZordMoveClassification.QUICK,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.PHYSICAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.PHYSICAL_ATTACK.baseEnergyGain,
+                multiplier = 1.40f,
+                breaksGuard = true,
+                armorPiercePct = 0.20f,
+                description = "Sweeping obsidian-and-gold Black Saba greatsword slash carving crimson-violet arcs (+Energy by Clash).",
+                megazordCategory = MegazordActionCategory.PHYSICAL_ATTACK,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.SPECIAL_ATTACK.actionKey,
+                name = "Abyssal Tiger Orb Barrage",
+                role = ZordMoveSlotRole.SPECIAL,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.SPECIAL_GRID,
+                energyCost = MegazordActionCategory.SPECIAL_ATTACK.energyCost,
+                baseEnergyGain = MegazordActionCategory.SPECIAL_ATTACK.baseEnergyGain,
+                multiplier = 2.42f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.22f,
+                description = "Unleashes crimson-violet eclipse fireballs from the roaring obsidian chest tiger orb (Burn & Guard Break).",
+                megazordCategory = MegazordActionCategory.SPECIAL_ATTACK,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.DEFENSE.actionKey,
+                name = "Dark Saba Counter Ward",
+                role = ZordMoveSlotRole.DEFENSE,
+                classification = ZordMoveClassification.GUARD,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.DEFENSE.energyCost,
+                baseEnergyGain = MegazordActionCategory.DEFENSE.baseEnergyGain,
+                multiplier = 0.46f,
+                shieldPercent = 0.26f,
+                stabilizesComponent = true,
+                description = "Angles the serrated Black Saba greatsword into an obsidian-gold counter ward (+26% Shield & Stabilize).",
+                megazordCategory = MegazordActionCategory.DEFENSE,
+            ),
+            ZordCombatMoveDef(
+                actionKey = MegazordActionCategory.FINISHER.actionKey,
+                name = "Black Saba Shadow Cataclysm!",
+                role = ZordMoveSlotRole.FINISHER,
+                classification = ZordMoveClassification.HEAVY,
+                damageCategory = DamageCategory.MELEE,
+                energyCost = MegazordActionCategory.FINISHER.energyCost,
+                baseEnergyGain = MegazordActionCategory.FINISHER.baseEnergyGain,
+                multiplier = 3.92f,
+                inflictsBurn = true,
+                breaksGuard = true,
+                armorPiercePct = 0.32f,
+                description = "Ignites Black Saba with crimson-gold eclipse lightning and cleaves the skyline in a dark-tiger storm!",
+                megazordCategory = MegazordActionCategory.FINISHER,
+            ),
+        ),
+        missingClassificationReason = null,
+    )
+
     fun profileFor(zordId: String, formId: String? = null): ZordCombatProfile {
+        if (zordId == "zord_white_tiger_megazord") {
+            return when {
+                SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(formId) -> blackTigerWarriorProfile
+                SpecialOpsWeaponCatalog.isBlackTigerFormId(formId) -> blackTigerTigerProfile
+                formId.equals("warrior", ignoreCase = true) -> whiteTigerWarriorProfile
+                else -> profiles.getValue("zord_white_tiger_megazord")
+            }
+        }
         if (zordId == "zord_astro_megaship") {
+            if (formId.equals("megazord", ignoreCase = true) || formId.equals("battle", ignoreCase = true)) {
+                return profiles.getValue("zord_astro_megazord")
+            }
             return astroMegashipProfile
         }
         if (zordId == "zord_tor_shuttle" && (formId.equals("battle", ignoreCase = true) || formId.equals("warrior", ignoreCase = true))) {
@@ -1545,6 +1833,10 @@ object ZordCombatReworkCatalog {
         }
         if (zordId == "zord_max_solarzord" && (formId.equals("warrior", ignoreCase = true) || formId.equals("battle", ignoreCase = true))) {
             return maxSolarzordWarriorProfile
+        }
+        if (zordId == "zord_stratoforce_megazord") {
+            if (formId.equals("beast", ignoreCase = true)) return phoenixGalactabeastProfile
+            if (formId.equals("aircraft", ignoreCase = true)) return stratoforceAircraftProfile
         }
         return profiles[zordId] ?: profiles.getValue("zord_dino_megazord")
     }
@@ -1563,18 +1855,19 @@ data class EnemyZordMoveDef(
     val multiplier: Float,
     val inflictsStatus: StatusEffectType? = null,
     val description: String,
+    val isAoe: Boolean = false,
 )
 
 object EnemyZordCombatCatalog {
     private val serpenteraMoves = listOf(
-        EnemyZordMoveDef("serp_tail_sweep", "Zeddian Tail Sweep", ZordMoveClassification.QUICK, 1.00f, null, "Supersonic dragon tail whip sweeping giant targets."),
-        EnemyZordMoveDef("serp_plasma_roar", "Serpentera Dark Breath", ZordMoveClassification.HEAVY, 1.12f, StatusEffectType.BURN, "Colossal crimson plasma beam scorching Megazord armor."),
+        EnemyZordMoveDef("serp_tail_sweep", "Zeddian Tail Sweep", ZordMoveClassification.QUICK, 1.00f, null, "Supersonic dragon tail whip sweeping giant targets.", isAoe = true),
+        EnemyZordMoveDef("serp_plasma_roar", "Serpentera Dark Breath", ZordMoveClassification.HEAVY, 1.12f, StatusEffectType.BURN, "Colossal crimson plasma beam scorching Megazord armor.", isAoe = true),
         EnemyZordMoveDef("serp_scale_bulwark", "Imperial Scale Counter", ZordMoveClassification.GUARD, 0.96f, StatusEffectType.ARMOR_BREAK, "Fortified obsidian scales punishing reckless rushes."),
         EnemyZordMoveDef("serp_eclipse_crush", "Eclipse ClawRend", ZordMoveClassification.HEAVY, 1.14f, StatusEffectType.WEAKEN, "Crushing dragon talon slam disrupting reactor alignment."),
     )
 
     private val goldarGiantMoves = listOf(
-        EnemyZordMoveDef("gold_wing_slash", "Golden Wing Dive", ZordMoveClassification.QUICK, 0.98f, null, "Winged golden blitz across the city skyline."),
+        EnemyZordMoveDef("gold_wing_slash", "Golden Wing Dive", ZordMoveClassification.QUICK, 0.98f, null, "Winged golden blitz across the city skyline.", isAoe = true),
         EnemyZordMoveDef("gold_greatsword", "Colossal Goldar Cleave", ZordMoveClassification.HEAVY, 1.10f, StatusEffectType.ARMOR_BREAK, "Massive downward greatsword strike shattering shields."),
         EnemyZordMoveDef("gold_armor_parry", "Manticore Wing Guard", ZordMoveClassification.GUARD, 0.94f, null, "Defensive golden wing parry countering quick assaults."),
     )
@@ -1583,12 +1876,12 @@ object EnemyZordCombatCatalog {
         EnemyZordMoveDef("cyc_laser_lock", "Cyclops Optic Volley", ZordMoveClassification.QUICK, 1.00f, StatusEffectType.ACCURACY_DOWN, "Rapid target-tracking war machine lasers."),
         EnemyZordMoveDef("cyc_war_slam", "War Zord Siege Crush", ZordMoveClassification.HEAVY, 1.10f, StatusEffectType.BURN, "Heavy armored war-mech shoulder smash."),
         EnemyZordMoveDef("cyc_adaptive_plate", "Adaptive War Shield", ZordMoveClassification.GUARD, 0.96f, null, "Reinforced Cyclopsis plating bracing against blitzes."),
-        EnemyZordMoveDef("cyc_disrupt_pulse", "Overload Shockwave", ZordMoveClassification.QUICK, 1.04f, StatusEffectType.ENERGY_DISRUPTION, "Electromagnetic war pulse interfering with reactors."),
+        EnemyZordMoveDef("cyc_disrupt_pulse", "Overload Shockwave", ZordMoveClassification.QUICK, 1.04f, StatusEffectType.ENERGY_DISRUPTION, "Electromagnetic war pulse interfering with reactors.", isAoe = true),
     )
 
     private val genericKaijuMoves = listOf(
         EnemyZordMoveDef("kaiju_claw_rush", "Feral Kaiju Rush", ZordMoveClassification.QUICK, 0.98f, null, "Sudden monstrous claw swipe."),
-        EnemyZordMoveDef("kaiju_titan_slam", "Seismic Stomp Slam", ZordMoveClassification.HEAVY, 1.08f, StatusEffectType.BURN, "Earth-shaking giant slam shattering static defenses."),
+        EnemyZordMoveDef("kaiju_titan_slam", "Seismic Stomp Slam", ZordMoveClassification.HEAVY, 1.08f, StatusEffectType.BURN, "Earth-shaking giant slam shattering static defenses.", isAoe = true),
         EnemyZordMoveDef("kaiju_carapace_brace", "Spined Carapace Counter", ZordMoveClassification.GUARD, 0.95f, StatusEffectType.WEAKEN, "Bristling defensive stance punishing hurried strikes."),
     )
 
@@ -1791,9 +2084,9 @@ object ZordComponentCatalog {
             comp("zord_white_falcon", "crest", "Ninja Falcon Optics", "Lock-On Crest", "Golden beak & visor sensors accelerating turn response.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Y, 30, 14, 5, 2),
         ),
         "zord_white_tiger_megazord" to listOf(
-            comp("zord_white_tiger_megazord", "tiger_claws", "Saba Fang Gauntlets", "Melee Claws", "Articulated white-gold feline gauntlets shared across White & Black Tiger forms.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.X, ZordMaterialId.X_A, 42, 18, 5, 2),
-            comp("zord_white_tiger_megazord", "tiger_chest", "Tiger Chest Roar Core", "Morphin Reactor", "Golden tiger-head energy emitter amplifying beam output and shared progression.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.Z, ZordMaterialId.Y, 62, 16, 8, 1),
-            comp("zord_white_tiger_megazord", "saba_conduit", "Saba Command Conduit", "Weapon Link", "Direct neural resonance conduit linking White Tiger Megazord with Saba or Black Saba.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Z, 34, 17, 5, 2),
+            comp("zord_white_tiger_megazord", "tiger_claws", "Saba Fang Gauntlets", "Melee Claws", "Articulated white-gold feline gauntlets shared across Tiger and Warrior forms.", ZordComponentVisualCategory.WEAPON_SYSTEM, ZordMaterialId.X, ZordMaterialId.X_A, 42, 18, 5, 2),
+            comp("zord_white_tiger_megazord", "tiger_chest", "Tiger Chest Roar Core", "Morphin Reactor", "Golden tiger-head energy emitter amplifying beam output and combat power.", ZordComponentVisualCategory.ENGINE_REACTOR, ZordMaterialId.Z, ZordMaterialId.Y, 62, 16, 8, 1),
+            comp("zord_white_tiger_megazord", "saba_conduit", "Saba Command Conduit", "Weapon Link", "Direct neural resonance conduit linking White Tigerzord with Saba's command matrix.", ZordComponentVisualCategory.OPTICS_SENSOR, ZordMaterialId.X, ZordMaterialId.Z, 34, 17, 5, 2),
             comp("zord_white_tiger_megazord", "tiger_armor", "Reinforced Tiger Chassis", "Warrior Plating", "Layered ceremonial chest and shoulder armor boosting durability.", ZordComponentVisualCategory.CHASSIS_ARMOR, ZordMaterialId.Y, ZordMaterialId.X_A, 74, 8, 12, 1),
         ),
         "zord_dragonzord" to listOf(

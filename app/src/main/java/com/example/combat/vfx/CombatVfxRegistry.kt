@@ -60,7 +60,6 @@ object CombatVfxRegistry {
      */
     private object VfxSheetRefs {
         val HIT_SPARK = VfxSpriteSheetRef("vfx_sheet_hit_spark", 136, 80, 3, 3, 8, 65, Offset(0.57f, 0.46f))
-        val CRIT_IMPACT = VfxSpriteSheetRef("vfx_sheet_crit_impact", 216, 136, 3, 4, 10, 65, Offset(0.48f, 0.51f))
         val GROUND_SLAM = VfxSpriteSheetRef("vfx_sheet_ground_slam", 288, 208, 3, 4, 10, 75, Offset(0.50f, 0.56f))
         val SWORD_SLASH = VfxSpriteSheetRef("vfx_sheet_sword_slash", 136, 104, 3, 3, 8, 70, Offset(0.47f, 0.50f))
         val DAGGER_FLURRY = VfxSpriteSheetRef("vfx_sheet_dagger_flurry", 164, 108, 3, 4, 10, 65, Offset(0.63f, 0.49f))
@@ -133,7 +132,7 @@ object CombatVfxRegistry {
                 associatedEventOrAbility = "critical_hit_flash",
                 pattern = VfxRenderPattern.MELEE_IMPACT_BURST,
                 isReusableFoundation = true,
-                spriteSheet = VfxSheetRefs.CRIT_IMPACT,
+                spriteSheet = VfxSheetRefs.HIT_SPARK,
                 timing = VfxStageTiming.REACTIVE_BURST,
                 attachment = VfxAttachmentPoint.TARGET_CENTER,
                 primaryLayer = VfxRenderLayer.IMPACT_FLASH,
@@ -423,7 +422,7 @@ object CombatVfxRegistry {
                 VfxWeaponFamily.BLASTER -> VfxSheetRefs.ENERGY_BOLT
                 VfxWeaponFamily.STAFF -> VfxSheetRefs.ENERGY_SPHERE
                 VfxWeaponFamily.COMBINED_WEAPON -> VfxSheetRefs.ENERGY_BEAM
-                VfxWeaponFamily.SIGNATURE_UNIQUE -> VfxSheetRefs.CRIT_IMPACT
+                VfxWeaponFamily.SIGNATURE_UNIQUE -> VfxSheetRefs.HIT_SPARK
             }
             add(
                 VfxEffectSpec(
@@ -684,7 +683,7 @@ object CombatVfxRegistry {
                 associatedEventOrAbility = "weapon_summoning_flash",
                 pattern = VfxRenderPattern.WEAPON_SUMMON_FLASH,
                 isReusableFoundation = true,
-                spriteSheet = VfxSheetRefs.CRIT_IMPACT,
+                spriteSheet = VfxSheetRefs.HIT_SPARK,
                 timing = VfxStageTiming.REACTIVE_BURST,
                 attachment = VfxAttachmentPoint.CASTER_WEAPON_TIP,
                 defaultPrimaryColor = MorphinGold,
@@ -1366,6 +1365,11 @@ object CombatVfxRegistry {
         if (event.vfxKind == VfxKind.WEAPON_ABILITY) {
             return "vfx_weapon_${identity.weaponFamily.name.lowercase()}"
         }
+        if (event.gridPowerStyle == GridPowerVfxStyle.POWER_RUBY_BEAM ||
+            (event.attackerId == "ranger_phantom" && event.abilityName?.contains("Power Ruby", ignoreCase = true) == true)
+        ) {
+            return "vfx_energy_beam_laser"
+        }
         if (event.vfxKind == VfxKind.GRID_POWER) {
             return if (identity.element != VfxElementType.NONE) {
                 "vfx_elem_${identity.element.name.lowercase()}"
@@ -1515,6 +1519,7 @@ object CombatVfxRegistry {
         GridPowerVfxStyle.TURTLE_JADE_FORTRESS,
         GridPowerVfxStyle.SATELLITE_TELEMETRY_NOVA,
         GridPowerVfxStyle.TIME_STRIKE,
+        GridPowerVfxStyle.POWER_RUBY_BEAM,
         -> VfxElementType.NONE
     }
 

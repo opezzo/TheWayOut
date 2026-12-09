@@ -149,6 +149,10 @@ fun RosterScreen(
     onSetZordForm: (OwnedZord, String) -> Unit = { _, _ -> },
     onUpdateMultiZordLoadout: (List<String>) -> Unit = {},
     onEquipZordAura: (String, String) -> Unit = { _, _ -> },
+    onValidateCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> com.example.model.CarrierValidationResult = {
+        com.example.model.CarrierValidationResult(isValid = true)
+    },
+    onSaveCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> Unit = {},
     onOpenSupplyPod: (Boolean) -> Unit,
     onOpenSeasonalPod: (RangerSeason, Boolean) -> Unit = { _, useCrystals -> onOpenSupplyPod(useCrystals) },
     isPurchasingCredExchange: Boolean = false,
@@ -266,6 +270,8 @@ fun RosterScreen(
                     onSetZordForm = onSetZordForm,
                     onUpdateMultiZordLoadout = onUpdateMultiZordLoadout,
                     onEquipZordAura = onEquipZordAura,
+                    onValidateCarrierConfiguration = onValidateCarrierConfiguration,
+                    onSaveCarrierConfiguration = onSaveCarrierConfiguration,
                     sessionState = zordsSession,
                     onUpdateSession = onUpdateZordsSession,
                 )
@@ -1703,6 +1709,10 @@ private fun ZordsHangarList(
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
     onEquipZordAura: (String, String) -> Unit = { _, _ -> },
+    onValidateCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> com.example.model.CarrierValidationResult = {
+        com.example.model.CarrierValidationResult(isValid = true)
+    },
+    onSaveCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> Unit = {},
 ) {
     ZordOverhaulScreen(
         data = data,
@@ -1715,6 +1725,8 @@ private fun ZordsHangarList(
         sessionState = sessionState,
         onUpdateSession = onUpdateSession,
         onEquipZordAura = onEquipZordAura,
+        onValidateCarrierConfiguration = onValidateCarrierConfiguration,
+        onSaveCarrierConfiguration = onSaveCarrierConfiguration,
     )
 }
 

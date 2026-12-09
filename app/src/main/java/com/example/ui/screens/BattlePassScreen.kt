@@ -1628,7 +1628,7 @@ private fun buildRewardChips(rankDef: FreePassRankDef): List<Pair<String, Color>
     if (rankDef.morphinCrystals > 0) chips += "+${rankDef.morphinCrystals} Morphin Crystals" to DragonEmerald
     if (rankDef.supplyKeys > 0) chips += "+${rankDef.supplyKeys} Supply Keys" to RangerCrimson
     if (rankDef.upgradeCores > 0) chips += "+${rankDef.upgradeCores} Upgrade Cores" to MetallicSilver
-    if (rankDef.zordAlloys > 0) chips += "+${rankDef.zordAlloys} X-A Alloys" to MetallicSilver
+    if (rankDef.zordAlloys > 0) chips += "+${rankDef.zordAlloys} Zord Alloys" to MetallicSilver
     if (rankDef.materialX > 0) chips += "+${rankDef.materialX} Zord Mat X" to CyberCyan
     if (rankDef.materialY > 0) chips += "+${rankDef.materialY} Zord Mat Y" to DragonEmerald
     if (rankDef.materialZ > 0) chips += "+${rankDef.materialZ} Zord Mat Z" to MorphinGold

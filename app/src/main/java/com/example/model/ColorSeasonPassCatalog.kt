@@ -616,7 +616,7 @@ object ColorSeasonPassCatalog {
                         rank = rank,
                         requiredXp = requiredXp,
                         title = "3x ${color.label} ${tier.shortLabel} Crystals + Zord Alloys",
-                        subtitle = "${color.label} Energy Resonance • 3 X-A Alloys & Mat X/Y",
+                        subtitle = "${color.label} Energy Resonance • 3 Zord Alloys & Mat X/Y",
                         category = PassRewardCategory.ZORD_MATERIALS,
                         zordAlloys = 3,
                         materialX = 2,

@@ -810,6 +810,20 @@ object RangerAnimationCatalog {
             rhythmScale = 0.96f,
         ),
 
+        // --- TERRA VENTURE ZORDON CHOSEN ---
+        "ranger_phantom" to RangerPersonalityAnimProfile(
+            rangerId = "ranger_phantom",
+            idleStance = RangerIdleStance.HEROIC_GUARD,
+            idleFlourish = RangerIdleFlourish.BLASTER_CHECK,
+            selectionFlourish = RangerSelectionFlourish.TACTICAL_LOCK,
+            movementStyle = RangerMovementStyle.SHINOBI_BLINK,
+            attackPosture = RangerAttackPosture.SNAP_SHOT,
+            victoryPoseVariant = Hd2dVictoryPoseVariant.BLASTER_AIM_HIGH,
+            victoryChoreographyName = "Eltarian Phantom Ruby Salute",
+            energyMotif = RangerEnergyMotif.CYBER_GRID,
+            rhythmScale = 0.92f,
+        ),
+
         // --- EARTH PRIME CAMPAIGN ACT I — DAIRANGER RED ---
         "dairanger_red" to RangerPersonalityAnimProfile(
             rangerId = "dairanger_red",

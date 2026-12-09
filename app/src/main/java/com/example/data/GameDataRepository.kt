@@ -3,6 +3,7 @@ package com.example.data
 import com.example.model.ActiveExpeditionDeployment
 import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerId
+import com.example.model.CarrierZordCatalog
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.CodexRewardSection
@@ -19,7 +20,10 @@ import com.example.model.OwnedZord
 import com.example.model.PlayerProfile
 import com.example.model.PvpLog
 import com.example.model.PvpProfile
+import com.example.model.PyramidasAcquisitionPolicy
+import com.example.model.PyramidasDropSource
 import com.example.model.RangerSeason
+import com.example.model.SavedCarrierConfiguration
 import com.example.model.SeasonPassTrackId
 import com.example.model.SpecialOpsCatalog
 import com.example.model.SpecialOpsDifficulty
@@ -61,6 +65,8 @@ interface GameDataRepository {
     ): Result<Unit>
 
     suspend fun updateMultiZordLoadout(multiZordIds: List<String>): Result<Unit>
+
+    suspend fun saveCarrierConfiguration(config: SavedCarrierConfiguration): Result<Unit>
 
     suspend fun recordBattleRewards(
         profile: PlayerProfile,

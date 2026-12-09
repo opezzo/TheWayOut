@@ -337,7 +337,7 @@ object ExpeditionPassCatalog {
                     cumulativeXpRequired = cumXp,
                     stepXpRequired = stepXp,
                     title = "Zord Alloy & Matrix Crate",
-                    subtitle = "+${2 + level / 150} X-A Alloys • +${1 + level / 200} Zord Material",
+                    subtitle = "+${2 + level / 150} Zord Alloys • +${1 + level / 200} Zord Material",
                     kind = ExpeditionPassRewardKind.PROGRESSION_MATERIALS,
                     accentColor = DragonEmerald,
                     zordAlloys = 2 + level / 150,

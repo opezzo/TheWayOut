@@ -317,19 +317,23 @@ object HdSpriteAnimationRegistry {
         cogRole: com.example.combat.CogSpecialistRole = com.example.combat.CogSpecialistRole.BASIC,
     ): HdCharacterAnimPackage? {
         val combined = "$enemyId $codexKey $enemyName".lowercase()
+        val idLower = enemyId.lowercase()
+        val isNonBossCog = !idLower.startsWith("boss_") &&
+            idLower != "giant_king_mondo" &&
+            (idLower.contains("_cog") || idLower.contains("cog_") || idLower.startsWith("mmb_"))
         val canonicalId = when {
-            (isGiant && ("mondo" in combined)) || "giant_king_mondo" in combined || "giant mondo" in combined -> "giant_king_mondo"
-            "mondo" in combined -> "king_mondo"
-            "machina" in combined -> "queen_machina"
-            "gasket" in combined -> "prince_gasket"
-            "archerina" in combined -> "princess_archerina"
-            "sprocket" in combined -> "prince_sprocket"
-            "orbus_solo" in combined || enemyId.equals("orbus", ignoreCase = true) -> "orbus_solo"
-            "klank_solo" in combined || (enemyId.equals("klank", ignoreCase = true) && "orbus" !in combined) -> "klank_solo"
-            "klank" in combined || "orbus" in combined -> "klank_orbus"
+            !isNonBossCog && ((isGiant && ("mondo" in combined)) || "giant_king_mondo" in combined || "giant mondo" in combined) -> "giant_king_mondo"
+            !isNonBossCog && "mondo" in combined -> "king_mondo"
+            !isNonBossCog && "machina" in combined -> "queen_machina"
+            !isNonBossCog && "gasket" in combined -> "prince_gasket"
+            !isNonBossCog && "archerina" in combined -> "princess_archerina"
+            !isNonBossCog && "sprocket" in combined -> "prince_sprocket"
+            !isNonBossCog && ("orbus_solo" in combined || enemyId.equals("orbus", ignoreCase = true)) -> "orbus_solo"
+            !isNonBossCog && ("klank_solo" in combined || (enemyId.equals("klank", ignoreCase = true) && "orbus" !in combined)) -> "klank_solo"
+            !isNonBossCog && ("klank" in combined || "orbus" in combined) -> "klank_orbus"
             "necromancer" in combined -> "necromancer_cog_soldier"
-            "golden_cog" in combined || "golden cog" in combined -> "golden_cog_soldier"
-            "giant_cog" in combined || "giant cog" in combined -> "giant_cog_soldier"
+            "golden_cog" in combined || "golden cog" in combined || "gold_cog" in combined || "gold cog" in combined -> "golden_cog_soldier"
+            "giant_cog" in combined || "giant cog" in combined || "giant_royal_cog" in combined -> "giant_cog_soldier"
             "royal_machine_guard" in combined || "royal machine guard" in combined || "royal guard" in combined || "praetorian" in combined || "crown_automaton" in combined -> "royal_machine_guard"
             "bomb" in combined || "saboteur" in combined || machineRole == com.example.combat.MachineEnemyRole.SABOTEUR_BOMB_COG -> "bomb_cog"
             "conduit" in combined || "drone" in combined || machineRole == com.example.combat.MachineEnemyRole.CONDUIT_SUPPORT_DRONE -> "conduit_drone"

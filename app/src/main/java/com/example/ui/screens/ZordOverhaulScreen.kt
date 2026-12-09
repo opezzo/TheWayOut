@@ -151,6 +151,10 @@ fun ZordOverhaulScreen(
     sessionState: ZordsUiTempState? = null,
     onUpdateSession: ((ZordsUiTempState) -> ZordsUiTempState) -> Unit = {},
     onEquipZordAura: (String, String) -> Unit = { _, _ -> },
+    onValidateCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> com.example.model.CarrierValidationResult = {
+        com.example.model.CarrierValidationResult(isValid = true)
+    },
+    onSaveCarrierConfiguration: (com.example.model.SavedCarrierConfiguration) -> Unit = {},
 ) {
     val defaultZordId = data.profile.activeZordId.takeIf { GameCatalog.getZord(it) != null }
         ?: GameCatalog.zords.first().id
@@ -165,6 +169,7 @@ fun ZordOverhaulScreen(
     var showPartnershipDialog by rememberSaveable { mutableStateOf(false) }
     var showQuickJumpDialog by rememberSaveable { mutableStateOf(false) }
     var showAuraSelectorDialog by rememberSaveable { mutableStateOf(false) }
+    var showCarrierConfigDialog by rememberSaveable { mutableStateOf(false) }
     var animatingCombinationId by remember { mutableStateOf<String?>(null) }
 
     fun setSelectedZordId(newId: String) {
@@ -947,6 +952,64 @@ fun ZordOverhaulScreen(
                             }
                         }
 
+                        // 4b. Dedicated Carrier Configuration Button (Artillatron, Tor, Pyramidas)
+                        val selectedCarrierSpec = com.example.model.CarrierZordCatalog.specFor(zDef.id)
+                        if (selectedCarrierSpec != null) {
+                            val savedCarrierConfigs = remember(data.profile.carrierConfigurations) {
+                                com.example.model.CarrierZordCatalog.loadAllConfigurations(data.profile.carrierConfigurations)
+                            }
+                            val savedCfg = savedCarrierConfigs[zDef.id]
+                            val assignedBayCount = savedCfg?.assignedZordIds?.size ?: 0
+                            val activeCarrierBonus = com.example.model.CarrierZordCatalog.activeBonusFor(
+                                carrierZordId = zDef.id,
+                                configs = savedCarrierConfigs,
+                                ownedZords = data.zords,
+                            )
+                            Surface(
+                                onClick = { showCarrierConfigDialog = true },
+                                color = selectedCarrierSpec.accentColor.copy(alpha = 0.16f),
+                                border = BorderStroke(1.3.dp, MorphinGold),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("open_carrier_config_${zDef.id}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "CARRIER CONFIGURATION • $assignedBayCount/${selectedCarrierSpec.slots.size} BAYS",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = MorphinGold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = activeCarrierBonus?.let { "${it.title} (${it.summaryText})" }
+                                                ?: "Assign compatible Zords to unlock Max Carrier Mode & ${selectedCarrierSpec.deployableDisplayName}",
+                                            fontSize = 9.sp,
+                                            color = TextPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(
+                                        text = "CONFIGURE →",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = CyberCyan,
+                                    )
+                                }
+                            }
+                        }
+
                         // 5. Primary Bottom Action Row (Equip + Optional Form Toggle, or Unlock/Master Notice)
                         if (zUnlocked) {
                             Row(
@@ -1045,6 +1108,24 @@ fun ZordOverhaulScreen(
                             }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                if (zDef.id == com.example.model.CarrierZordCatalog.PYRAMIDAS_ID) {
+                                    Surface(
+                                        color = MorphinGold.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, MorphinGold),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("pyramidas_exclusive_source_notice"),
+                                    ) {
+                                        Text(
+                                            text = "EXCLUSIVE CHALLENGE DROP: King Mondo (Grid Dungeon — Challenge Mode Only) • $zShards / ${com.example.model.PyramidasAcquisitionPolicy.PYRAMIDAS_UNLOCK_GEMS} Pyramidas Gems",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MorphinGold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
                                 LinearProgressIndicator(
                                     progress = { (zShards.toFloat() / zDef.unlockShards.coerceAtLeast(1)).coerceIn(0f, 1f) },
                                     color = MorphinGold,
@@ -1067,6 +1148,8 @@ fun ZordOverhaulScreen(
                                     Text(
                                         text = if (zShards >= zDef.unlockShards.toLong()) {
                                             "ASSEMBLE ${zDef.name.uppercase()}"
+                                        } else if (zDef.id == com.example.model.CarrierZordCatalog.PYRAMIDAS_ID) {
+                                            "NEED ${zDef.unlockShards - zShards} MORE PYRAMIDAS GEMS"
                                         } else {
                                             "NEED ${zDef.unlockShards - zShards} MORE SHARDS"
                                         },
@@ -1144,6 +1227,21 @@ fun ZordOverhaulScreen(
             onSelectZord = { id -> setSelectedZordId(id) },
             onDismiss = { showQuickJumpDialog = false },
         )
+    }
+
+    if (showCarrierConfigDialog) {
+        val carrierSpec = com.example.model.CarrierZordCatalog.specFor(selectedDef.id)
+        if (carrierSpec != null) {
+            CarrierConfigurationDialog(
+                spec = carrierSpec,
+                data = data,
+                onValidateConfig = onValidateCarrierConfiguration,
+                onSaveConfig = onSaveCarrierConfiguration,
+                onDismiss = { showCarrierConfigDialog = false },
+            )
+        } else {
+            showCarrierConfigDialog = false
+        }
     }
 
     if (showAuraSelectorDialog) {

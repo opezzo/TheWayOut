@@ -44,9 +44,9 @@ enum class ZordMaterialId(
     ),
     X_A(
         key = "x_a",
-        code = "X-A",
-        label = "X-A Crystal Alloy",
-        roleSummary = "Universal XAZord Morphin Alloys used across primary rank & chassis upgrades.",
+        code = "Zord Alloy",
+        label = "Zord Alloy",
+        roleSummary = "Universal Zord Alloys used across primary rank, chassis, and component upgrades.",
         accentColor = MorphinGold,
     ),
 }
@@ -56,9 +56,9 @@ enum class ZordUpgradeKind(
     val label: String,
     val subtitle: String,
 ) {
-    RANK_UP("level", "Rank Ascension", "Advance Zord Rank (1–100) using X-A Alloys & Power Coins"),
+    RANK_UP("level", "Rank Ascension", "Advance Zord Rank (1–100) using Zord Alloys & Power Coins"),
     REACTOR_OVERCLOCK("reactor", "Reactor Overclock", "Boost ATK, Speed & Reactor Charge using Cores, Material X/Y & Coins"),
-    CHASSIS_ARMOR("chassis", "Chassis Reinforcement", "Harden Hull HP & DEF using X-A Alloys, Material Y/Z & Coins"),
+    CHASSIS_ARMOR("chassis", "Chassis Reinforcement", "Harden Hull HP & DEF using Zord Alloys, Material Y/Z & Coins"),
     INFUSE_X("infuse_x", "Kinetic Calibration (X)", "Channel Material X to permanently sharpen ATK & Speed"),
     INFUSE_Y("infuse_y", "Conduit Stabilization (Y)", "Channel Material Y to bolster Hull HP & Armor Plating"),
     INFUSE_Z("infuse_z", "Apex Hyper-Alloy Surge (Z)", "Channel Material Z to amplify all core combat systems"),

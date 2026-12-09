@@ -817,7 +817,7 @@ private fun PostEventCrystalFarmingSubCard(
                 if (m.rewardAlloys > 0) {
                     PostEventRewardPill(
                         kind = CanonicalResourceKind.ZORD_ALLOY_XA,
-                        text = "+${m.rewardAlloys} X-A Alloy",
+                        text = "+${m.rewardAlloys} Zord Alloy",
                     )
                 }
                 if (m.rewardCores > 0) {
@@ -1032,7 +1032,7 @@ private fun SpecialCampaignStageBriefing(
                 ""
             }
             Text(
-                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} X-A Alloy • +${mission.rewardPassXp} Pass XP",
+                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} Zord Alloy • +${mission.rewardPassXp} Pass XP",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isFinalUnlockStage) MorphinGold else DragonEmerald,
                 fontWeight = FontWeight.Bold,

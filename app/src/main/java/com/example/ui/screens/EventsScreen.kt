@@ -466,7 +466,7 @@ private fun MaterialFarmingEventsSection(
         listOf(
             Triple(CanonicalResourceKind.POWER_COINS, "Coins", profile.powerCoins),
             Triple(CanonicalResourceKind.UPGRADE_CORES, "Cores", profile.upgradeCores),
-            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "X-A Alloy", profile.zordAlloys),
+            Triple(CanonicalResourceKind.ZORD_ALLOY_XA, "Zord Alloy", profile.zordAlloys),
             Triple(CanonicalResourceKind.ZORD_MAT_X, "Mat X", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.X)),
             Triple(CanonicalResourceKind.ZORD_MAT_Y, "Mat Y", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Y)),
             Triple(CanonicalResourceKind.ZORD_MAT_Z, "Mat Z", ZordMaterialCatalog.materialBalance(profile, ZordMaterialId.Z)),
@@ -522,7 +522,7 @@ private fun MaterialFarmingEventsSection(
         }
 
         Text(
-            text = "Daily 6v6 tactical operations for Power Coins, Upgrade Cores, X-A Crystal Alloys, Zord Materials (X/Y/Z), Morphin Supply Keys, and Grid Creds.",
+            text = "Daily 6v6 tactical operations for Power Coins, Upgrade Cores, Zord Alloys, Zord Materials (X/Y/Z), Morphin Supply Keys, and Grid Creds.",
             style = MaterialTheme.typography.bodySmall,
             color = TextSecondary,
         )
@@ -1534,7 +1534,7 @@ private fun ZordCampaignStageBriefing(
                 ""
             }
             Text(
-                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} X-A Alloy • +${mission.rewardPassXp} Pass XP",
+                text = "${finalUnlockPrefix}${mission.rewardCoins} Coins • ${mission.rewardCrystals} Crystals • ${mission.rewardKeys} Key • ${mission.rewardAlloys} Zord Alloy • +${mission.rewardPassXp} Pass XP",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isFinalUnlockStage) MorphinGold else DragonEmerald,
                 fontWeight = FontWeight.Bold,
@@ -1736,7 +1736,7 @@ private fun PostEventZordShardFarmingSubCard(
                 if (missionDef.rewardAlloys > 0) {
                     ZordFarmRewardPill(
                         kind = CanonicalResourceKind.ZORD_ALLOY_XA,
-                        text = "+${missionDef.rewardAlloys} X-A Alloy",
+                        text = "+${missionDef.rewardAlloys} Zord Alloy",
                     )
                 }
                 if (missionDef.rewardCores > 0) {

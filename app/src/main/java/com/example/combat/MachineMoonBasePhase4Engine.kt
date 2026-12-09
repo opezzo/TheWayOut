@@ -220,11 +220,16 @@ object MachineMoonBasePhase4Engine {
 
         // Explicit name/id role overrides if present
         when {
-            "vanguard" in lowerId || "vanguard" in lowerName -> if (!isBossUnit) return MachineEnemyRole.FRONTLINE_VANGUARD
-            "controller" in lowerId || "overseer" in lowerId || "controller" in lowerName -> if (!isBossUnit) return MachineEnemyRole.TACTICAL_CONTROLLER
-            "marksman" in lowerId || "sniper" in lowerId || "archer" in lowerId || "marksman" in lowerName -> if (!isBossUnit) return MachineEnemyRole.ARTILLERY_MARKSMAN
-            "saboteur" in lowerId || "bomb" in lowerId || "saboteur" in lowerName -> if (!isBossUnit) return MachineEnemyRole.SABOTEUR_BOMB_COG
-            "conduit" in lowerId || "drone" in lowerId || "tether" in lowerId || "drone" in lowerName -> if (!isBossUnit) return MachineEnemyRole.CONDUIT_SUPPORT_DRONE
+            "vanguard" in lowerId || "guard" in lowerId || "vanguard" in lowerName || "royal machine guard" in lowerName ->
+                if (!isBossUnit) return MachineEnemyRole.FRONTLINE_VANGUARD
+            "controller" in lowerId || "overseer" in lowerId || "operator" in lowerId || "controller" in lowerName || "operator" in lowerName ->
+                if (!isBossUnit) return MachineEnemyRole.TACTICAL_CONTROLLER
+            "marksman" in lowerId || "sniper" in lowerId || "archer" in lowerId || "targeting" in lowerId || "marksman" in lowerName || "targeting" in lowerName ->
+                if (!isBossUnit) return MachineEnemyRole.ARTILLERY_MARKSMAN
+            "saboteur" in lowerId || "bomb" in lowerId || "volt" in lowerId || "saboteur" in lowerName || "volt" in lowerName ->
+                if (!isBossUnit) return MachineEnemyRole.SABOTEUR_BOMB_COG
+            "conduit" in lowerId || "drone" in lowerId || "tether" in lowerId || "technician" in lowerId || "drone" in lowerName || "technician" in lowerName ->
+                if (!isBossUnit) return MachineEnemyRole.CONDUIT_SUPPORT_DRONE
         }
 
         if (isBossUnit) {
@@ -363,7 +368,8 @@ object MachineMoonBasePhase4Engine {
         val roleAssignedEnemies = rawEnemies.mapIndexed { idx, enemy ->
             val isBoss = enemy.enemyTier == com.example.model.OpponentTier.BOSS ||
                 enemy.enemyTier == com.example.model.OpponentTier.GIANT_BOSS ||
-                enemy.id.startsWith("boss_machine_")
+                (enemy.id.startsWith("boss_machine_") && !enemy.id.contains("cog")) ||
+                enemy.id == "giant_king_mondo"
             val role = assignRoleForEnemy(
                 roomId = roomId,
                 floorNumber = floorNumber,
@@ -484,6 +490,8 @@ object MachineMoonBasePhase4Engine {
                     // In M2_D2 only deploy one shared redirectable bomb from the first Saboteur / Sprocket so there isn't duplicate clutter
                     val shouldDeployBomb = !isSprocketPlayroom || activeBombs.isEmpty()
                     val redirectTarget = roleAssignedEnemies.firstOrNull {
+                        it.enemyTier == com.example.model.OpponentTier.BOSS && it.id.contains("sprocket", ignoreCase = true)
+                    } ?: roleAssignedEnemies.firstOrNull {
                         it.id.contains("sprocket", ignoreCase = true)
                     } ?: roleAssignedEnemies.lastOrNull()
                     if (shouldDeployBomb) {
@@ -787,21 +795,30 @@ object MachineMoonBasePhase4Engine {
                     val tIdx = enemies.indexOfFirst { it.id == tetherTargetId && it.isAlive }
                     if (tIdx >= 0) {
                         val tethered = enemies[tIdx]
-                        val backlashDmg = max(95, (tethered.maxHp * 0.14f).roundToInt())
-                        val nextHp = (tethered.hp - backlashDmg).coerceAtLeast(1)
-                        val strippedStatuses = tethered.statuses.filterNot {
-                            it.type == StatusEffectType.SHIELD || it.type == StatusEffectType.DEF_UP
+                        if (tethered.isBossInvulnerable) {
+                            enemies[tIdx] = tethered.copy(
+                                exposedTurnsRemaining = max(tethered.exposedTurnsRemaining, 1),
+                                enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                            )
+                            cues += Phase4CombatEventCue.ENEMY_INTERRUPT_SHATTER
+                            logs += "SHIELD BACKLASH BLOCKED! Defeating ${cur.name} severed tether on ${tethered.name}, but INVULNERABILITY prevented HP & barrier loss (0 DMG)!"
+                        } else {
+                            val backlashDmg = max(95, (tethered.maxHp * 0.14f).roundToInt())
+                            val nextHp = (tethered.hp - backlashDmg).coerceAtLeast(1)
+                            val strippedStatuses = tethered.statuses.filterNot {
+                                it.type == StatusEffectType.SHIELD || it.type == StatusEffectType.DEF_UP
+                            }
+                            val brokenStatuses = StatusEffectEngine.applyStatus(strippedStatuses, StatusEffectType.ARMOR_BREAK, 2)
+                            enemies[tIdx] = tethered.copy(
+                                hp = nextHp,
+                                barrierShieldHp = 0,
+                                statuses = brokenStatuses,
+                                exposedTurnsRemaining = max(tethered.exposedTurnsRemaining, 1),
+                                enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                            )
+                            cues += Phase4CombatEventCue.ENEMY_INTERRUPT_SHATTER
+                            logs += "SHIELD BACKLASH! Defeating ${cur.name} shattered ${tethered.name}'s tether barrier for $backlashDmg backlash DMG + EXPOSED (+25% DMG)!"
                         }
-                        val brokenStatuses = StatusEffectEngine.applyStatus(strippedStatuses, StatusEffectType.ARMOR_BREAK, 2)
-                        enemies[tIdx] = tethered.copy(
-                            hp = nextHp,
-                            barrierShieldHp = 0,
-                            statuses = brokenStatuses,
-                            exposedTurnsRemaining = max(tethered.exposedTurnsRemaining, 1),
-                            enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
-                        )
-                        cues += Phase4CombatEventCue.ENEMY_INTERRUPT_SHATTER
-                        logs += "SHIELD BACKLASH! Defeating ${cur.name} shattered ${tethered.name}'s tether barrier for $backlashDmg backlash DMG + EXPOSED (+25% DMG)!"
                     }
                 }
             } else {
@@ -919,6 +936,8 @@ object MachineMoonBasePhase4Engine {
         } ?: return null
 
         val primaryEnemyTarget = enemies.firstOrNull {
+            it.isAlive && it.enemyTier == com.example.model.OpponentTier.BOSS && it.id.contains("sprocket", ignoreCase = true)
+        } ?: enemies.firstOrNull {
             it.isAlive && (it.id == targetBomb.redirectTargetEnemyId || it.id.contains("sprocket", ignoreCase = true))
         } ?: enemies.firstOrNull { it.isAlive && it.id == targetBomb.ownerEnemyId }
             ?: enemies.firstOrNull { it.isAlive }
@@ -929,30 +948,47 @@ object MachineMoonBasePhase4Engine {
             if (!e.isAlive) {
                 e
             } else if (e.id == primaryEnemyTarget.id) {
-                val blastDmg = max(185, (e.maxHp * 0.22f).roundToInt())
-                dmgMap[e.id] = blastDmg
-                val nextHp = (e.hp - blastDmg).coerceAtLeast(1)
-                var nextStatuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2)
-                nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, StatusEffectType.BURN, 2)
-                e.copy(
-                    hp = nextHp,
-                    barrierShieldHp = 0,
-                    statuses = nextStatuses,
-                    activeIntent = null,
-                    exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
-                    staggerMeter = (e.staggerMeter + 30).coerceAtMost(e.maxStagger),
-                    enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
-                )
+                if (e.isBossInvulnerable) {
+                    dmgMap[e.id] = 0
+                    e.copy(
+                        activeIntent = null,
+                        exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
+                        enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                    )
+                } else {
+                    val blastDmg = max(185, (e.maxHp * 0.22f).roundToInt())
+                    dmgMap[e.id] = blastDmg
+                    val nextHp = (e.hp - blastDmg).coerceAtLeast(1)
+                    var nextStatuses = StatusEffectEngine.applyStatus(e.statuses, StatusEffectType.ARMOR_BREAK, 2)
+                    nextStatuses = StatusEffectEngine.applyStatus(nextStatuses, StatusEffectType.BURN, 2)
+                    e.copy(
+                        hp = nextHp,
+                        barrierShieldHp = 0,
+                        statuses = nextStatuses,
+                        activeIntent = null,
+                        exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
+                        staggerMeter = (e.staggerMeter + 30).coerceAtMost(e.maxStagger),
+                        enemyAnimCue = EnemyAnimStateCue.VULNERABLE_EXPOSED,
+                    )
+                }
             } else {
-                val splashDmg = max(90, (e.maxHp * 0.10f).roundToInt())
-                dmgMap[e.id] = splashDmg
-                val nextHp = (e.hp - splashDmg).coerceAtLeast(1)
-                e.copy(
-                    hp = nextHp,
-                    barrierShieldHp = 0,
-                    exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
-                    activeIntent = if (e.id == targetBomb.ownerEnemyId) null else e.activeIntent,
-                )
+                if (e.isBossInvulnerable) {
+                    dmgMap[e.id] = 0
+                    e.copy(
+                        exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
+                        activeIntent = if (e.id == targetBomb.ownerEnemyId) null else e.activeIntent,
+                    )
+                } else {
+                    val splashDmg = max(90, (e.maxHp * 0.10f).roundToInt())
+                    dmgMap[e.id] = splashDmg
+                    val nextHp = (e.hp - splashDmg).coerceAtLeast(1)
+                    e.copy(
+                        hp = nextHp,
+                        barrierShieldHp = 0,
+                        exposedTurnsRemaining = max(e.exposedTurnsRemaining, 1),
+                        activeIntent = if (e.id == targetBomb.ownerEnemyId) null else e.activeIntent,
+                    )
+                }
             }
         }
         val updatedBombs = activeBombs.map { b ->

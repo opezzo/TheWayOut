@@ -637,7 +637,7 @@ fun TowerBattlePassModal(
                                             TowerPassMiniTag("+${milestone.gridCreds} Grid Creds", MorphinGold, CanonicalResourceKind.GRID_CREDS)
                                         }
                                         if (milestone.xazordAlloys > 0) {
-                                            TowerPassMiniTag("+${milestone.xazordAlloys} X-A Alloy", MorphinGold, CanonicalResourceKind.ZORD_ALLOY_XA)
+                                            TowerPassMiniTag("+${milestone.xazordAlloys} Zord Alloy", MorphinGold, CanonicalResourceKind.ZORD_ALLOY_XA)
                                         }
                                         if (milestone.shardAmount > 0 && !milestone.shardRangerId.isNullOrBlank()) {
                                             val rName = GameCatalog.getRanger(milestone.shardRangerId)?.name ?: "Ranger"

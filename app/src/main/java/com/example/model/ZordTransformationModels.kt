@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
+import com.example.ui.theme.RangerCrimson
+
 
 /**
  * Single selectable form for a transformable single-pilot Zord.
@@ -44,8 +46,9 @@ data class TransformableZordSpec(
     val forms: List<ZordFormDef>,
 ) {
     fun resolveForm(formId: String?): ZordFormDef {
-        if (!formId.isNullOrBlank()) {
-            forms.firstOrNull { it.formId.equals(formId, ignoreCase = true) }?.let { return it }
+        val normalizedId = ZordTransformationCatalog.normalizeFormId(zordId, formId)
+        if (!normalizedId.isNullOrBlank()) {
+            forms.firstOrNull { it.formId.equals(normalizedId, ignoreCase = true) }?.let { return it }
         }
         return forms.firstOrNull { it.formId == defaultFormId } ?: forms.first()
     }
@@ -214,6 +217,58 @@ object ZordTransformationCatalog {
                         defensePct = 0.10f,
                         speedPct = -0.06f,
                     ),
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
+        "zord_artillatron" to TransformableZordSpec(
+            zordId = "zord_artillatron",
+            defaultFormId = "carrier",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "carrier",
+                    displayName = "Artillatron (Carrier Mode)",
+                    shortLabel = "CARRIER MODE",
+                    roleTag = "Turbo Armored Carrier",
+                    description = "Articulated heavy Turbo carrier transport housing numbered garage bays. Mode changes preserve identical base stats.",
+                    accentColor = Color(0xFFEAB308),
+                    additiveStatMods = AdditiveStatModifiers.ZERO,
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "warrior",
+                    displayName = "Artillatron (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "Artillery Carrier Mech",
+                    description = "Upright bipedal Warrior Mode armed with rotary gatling cannon, mechanical claw, and reinforced numbered bay armor.",
+                    accentColor = RangerCrimson,
+                    additiveStatMods = AdditiveStatModifiers.ZERO,
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
+        "zord_pyramidas" to TransformableZordSpec(
+            zordId = "zord_pyramidas",
+            defaultFormId = "carrier",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "carrier",
+                    displayName = "Pyramidas (Carrier Mode)",
+                    shortLabel = "PYRAMID MODE",
+                    roleTag = "Ancient Zeo Carrier",
+                    description = "Colossal golden pyramid vessel of the Gold Zeo Ranger. Mode changes preserve identical base stats.",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers.ZERO,
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "warrior",
+                    displayName = "Pyramidas (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "Golden Pyramid Titan",
+                    description = "Towering golden Warrior Mode channeling cosmic Zeo lightning through its crimson chest prism.",
+                    accentColor = Color(0xFFF59E0B),
+                    additiveStatMods = AdditiveStatModifiers.ZERO,
                     isCombinationCompatibleForm = true,
                 ),
             ),
@@ -451,11 +506,65 @@ object ZordTransformationCatalog {
                 ),
             ),
         ),
+        "zord_white_tiger_megazord" to TransformableZordSpec(
+            zordId = "zord_white_tiger_megazord",
+            defaultFormId = "tiger",
+            forms = listOf(
+                ZordFormDef(
+                    formId = "tiger",
+                    displayName = "White Tigerzord (Tiger Mode)",
+                    shortLabel = "TIGER MODE",
+                    roleTag = "White Thunder Beast",
+                    description = "Agile pearl-white and gold mechanical tiger prowling with twin shoulder sonic cannons, razor fangs, and a golden sword-tail.",
+                    accentColor = Color(0xFFF4F6FA),
+                    additiveStatMods = AdditiveStatModifiers(
+                        speedPct = 0.10f,
+                        rangedAttackPct = 0.08f,
+                        accuracyPct = 0.06f,
+                        defensePct = -0.04f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+                ZordFormDef(
+                    formId = "warrior",
+                    displayName = "White Tigerzord (Warrior Mode)",
+                    shortLabel = "WARRIOR MODE",
+                    roleTag = "Samurai Tiger Titan",
+                    description = "Upright golden-crested samurai warrior wielding the Tiger Tail Sword and firing crimson-gold fireballs from the roaring chest tiger orb.",
+                    accentColor = MorphinGold,
+                    additiveStatMods = AdditiveStatModifiers(
+                        hpPct = 0.07f,
+                        attackPct = 0.11f,
+                        specialAttackPct = 0.09f,
+                        defensePct = 0.08f,
+                        speedPct = -0.05f,
+                    ),
+                    isCombinationCompatibleForm = true,
+                ),
+            ),
+        ),
     )
 
-    fun isTransformable(zordId: String): Boolean = zordId in specsByZordId
+    const val GALACTABEAST_FORM_ID = "beast"
 
-    fun specFor(zordId: String): TransformableZordSpec? = specsByZordId[zordId]
+    val galactabeastZordIds: Set<String> = setOf(
+        "zord_condor_galactazord",
+        "zord_stratoforce_megazord",
+    )
+
+    fun isGalactabeast(zordId: String): Boolean = zordId in galactabeastZordIds
+
+    /**
+     * Canonically, all Galactabeast Zords enter every battle in Beast Form before
+     * mode-changing into their Zord or Megazord forms, regardless of Hangar selection.
+     */
+    fun battleStartFormIdFor(zordId: String, preferredFormId: String?): String? =
+        if (isGalactabeast(zordId)) GALACTABEAST_FORM_ID else preferredFormId
+
+    fun isTransformable(zordId: String): Boolean = zordId in specsByZordId || zordId == "zord_astro_megaship"
+
+    fun specFor(zordId: String): TransformableZordSpec? =
+        specsByZordId[zordId] ?: if (zordId == "zord_astro_megaship") specsByZordId["zord_astro_megazord"] else null
 
     fun activeFormFor(zordId: String, owned: OwnedZord?): ZordFormDef? =
         specFor(zordId)?.resolveForm(owned?.selectedFormId)
@@ -465,6 +574,13 @@ object ZordTransformationCatalog {
 
     fun formModifiersFor(zordId: String, formId: String?): AdditiveStatModifiers =
         specFor(zordId)?.resolveForm(formId)?.additiveStatMods ?: AdditiveStatModifiers.ZERO
+
+    fun normalizeFormId(zordId: String, formId: String?): String? {
+        if (zordId == SpecialOpsWeaponCatalog.WHITE_TIGER_MEGAZORD_ID && SpecialOpsWeaponCatalog.isBlackTigerFormId(formId)) {
+            return if (SpecialOpsWeaponCatalog.isBlackTigerWarriorFormId(formId)) "warrior" else "tiger"
+        }
+        return formId
+    }
 
     fun isValidFormFor(zordId: String, formId: String): Boolean =
         specFor(zordId)?.forms?.any { it.formId.equals(formId, ignoreCase = true) } == true

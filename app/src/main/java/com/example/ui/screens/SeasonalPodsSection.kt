@@ -326,7 +326,7 @@ private fun SeasonalPodCard(
                             PodLootTag("Weapons: ${weaponExamples.joinToString(", ")}", RangerCrimson)
                         }
                         PodLootTag("Crystals: ${pod.crystalColors.joinToString(" • ") { it.label }}", CyberCyan)
-                        PodLootTag("Materials: Cores & X-A Alloys", DragonEmerald)
+                        PodLootTag("Materials: Cores & Zord Alloys", DragonEmerald)
                         PodLootTag("Currencies: Power Coins & Grid Creds", MorphinGold)
                     }
                 }
@@ -535,7 +535,7 @@ fun SeasonalLootOutcomeDialog(
                         resourceKind = CanonicalResourceKind.POWER_COINS,
                         label = "CURRENCY & MATERIALS",
                         value = buildString {
-                            append("+${outcome.bonusCoins} Coins • +${outcome.bonusCores} Cores • +${outcome.bonusAlloys} XAZord")
+                            append("+${outcome.bonusCoins} Coins • +${outcome.bonusCores} Cores • +${outcome.bonusAlloys} Zord Alloys")
                             if (outcome.bonusGridCreds > 0) append(" • +${outcome.bonusGridCreds} Grid Creds")
                         },
                         accent = DragonEmerald,

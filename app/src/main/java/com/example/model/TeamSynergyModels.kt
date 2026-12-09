@@ -2017,6 +2017,7 @@ object ZordSynergyCatalog {
         "zord_mega_winger" to listOf("in_space_silver"),
         "zord_condor_galactazord" to listOf("lost_galaxy_green"),
         "zord_stratoforce_megazord" to listOf("lost_galaxy_phoenix"),
+        "zord_artillatron" to listOf("ranger_phantom"),
     )
 
     fun assignedPilotIds(zordId: String): List<String> = assignedPilotsByZord[zordId].orEmpty()

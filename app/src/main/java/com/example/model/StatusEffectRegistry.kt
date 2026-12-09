@@ -328,42 +328,54 @@ object StatusEffectEngine {
         var drainedEp = 0
         val logs = mutableListOf<String>()
 
-        working.statuses.find { it.type == StatusEffectType.BURN }?.let { burn ->
-            val minFloor = if (working.isGiant || working.isZord) 35 else 24
-            val scaled = (working.maxHp * 0.05f * burn.stacks.coerceAtLeast(1) * burn.effectiveness).roundToInt()
-            val dmg = max(minFloor, scaled).coerceAtMost(working.hp)
-            if (dmg > 0) {
-                working = working.copy(hp = max(0, working.hp - dmg))
-                totalDot += dmg
-                val stackTag = if (burn.stacks > 1) " x${burn.stacks}" else ""
-                logs += "${working.name} took $dmg Burn$stackTag DMG!"
+        val isInvulnerableEnemy = !working.isAlly && working.isBossInvulnerable
+        if (isInvulnerableEnemy) {
+            val hadDot = working.statuses.any {
+                it.type == StatusEffectType.BURN ||
+                    it.type == StatusEffectType.POISON ||
+                    it.type == StatusEffectType.CORRUPTION
             }
-        }
-
-        if (working.isAlive) {
-            working.statuses.find { it.type == StatusEffectType.POISON }?.let { poison ->
-                val minFloor = if (working.isGiant || working.isZord) 40 else 28
-                val scaled = (working.maxHp * 0.06f * poison.stacks.coerceAtLeast(1) * poison.effectiveness).roundToInt()
+            if (hadDot) {
+                logs += "INVULNERABLE! ${working.name} blocked all status DoT damage (0 DMG)!"
+            }
+        } else {
+            working.statuses.find { it.type == StatusEffectType.BURN }?.let { burn ->
+                val minFloor = if (working.isGiant || working.isZord) 35 else 24
+                val scaled = (working.maxHp * 0.05f * burn.stacks.coerceAtLeast(1) * burn.effectiveness).roundToInt()
                 val dmg = max(minFloor, scaled).coerceAtMost(working.hp)
                 if (dmg > 0) {
                     working = working.copy(hp = max(0, working.hp - dmg))
                     totalDot += dmg
-                    val stackTag = if (poison.stacks > 1) " x${poison.stacks}" else ""
-                    logs += "${working.name} took $dmg Poison$stackTag DMG!"
+                    val stackTag = if (burn.stacks > 1) " x${burn.stacks}" else ""
+                    logs += "${working.name} took $dmg Burn$stackTag DMG!"
                 }
             }
-        }
 
-        if (working.isAlive) {
-            working.statuses.find { it.type == StatusEffectType.CORRUPTION }?.let { corrupt ->
-                val minFloor = if (working.isGiant || working.isZord) 30 else 20
-                val scaled = (working.maxHp * 0.04f * corrupt.stacks.coerceAtLeast(1) * corrupt.effectiveness).roundToInt()
-                val dmg = max(minFloor, scaled).coerceAtMost(working.hp)
-                if (dmg > 0) {
-                    working = working.copy(hp = max(0, working.hp - dmg))
-                    totalDot += dmg
-                    val stackTag = if (corrupt.stacks > 1) " x${corrupt.stacks}" else ""
-                    logs += "${working.name} suffered $dmg Corruption$stackTag DMG!"
+            if (working.isAlive) {
+                working.statuses.find { it.type == StatusEffectType.POISON }?.let { poison ->
+                    val minFloor = if (working.isGiant || working.isZord) 40 else 28
+                    val scaled = (working.maxHp * 0.06f * poison.stacks.coerceAtLeast(1) * poison.effectiveness).roundToInt()
+                    val dmg = max(minFloor, scaled).coerceAtMost(working.hp)
+                    if (dmg > 0) {
+                        working = working.copy(hp = max(0, working.hp - dmg))
+                        totalDot += dmg
+                        val stackTag = if (poison.stacks > 1) " x${poison.stacks}" else ""
+                        logs += "${working.name} took $dmg Poison$stackTag DMG!"
+                    }
+                }
+            }
+
+            if (working.isAlive) {
+                working.statuses.find { it.type == StatusEffectType.CORRUPTION }?.let { corrupt ->
+                    val minFloor = if (working.isGiant || working.isZord) 30 else 20
+                    val scaled = (working.maxHp * 0.04f * corrupt.stacks.coerceAtLeast(1) * corrupt.effectiveness).roundToInt()
+                    val dmg = max(minFloor, scaled).coerceAtMost(working.hp)
+                    if (dmg > 0) {
+                        working = working.copy(hp = max(0, working.hp - dmg))
+                        totalDot += dmg
+                        val stackTag = if (corrupt.stacks > 1) " x${corrupt.stacks}" else ""
+                        logs += "${working.name} suffered $dmg Corruption$stackTag DMG!"
+                    }
                 }
             }
         }

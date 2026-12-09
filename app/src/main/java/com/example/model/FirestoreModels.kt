@@ -143,6 +143,8 @@ data class PlayerProfile(
     val specOpsMissionWeaponAssignments: Map<String, String> = emptyMap(),
     val endlessArenaBestWave: Map<String, Long> = emptyMap(),
     val rewardIntegrityRepairedVersion: Long = 0L,
+    // Carrier Zord Universal Saved Configurations (shared across all 3 team formations)
+    val carrierConfigurations: Map<String, String> = emptyMap(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

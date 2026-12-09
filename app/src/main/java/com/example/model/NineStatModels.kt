@@ -723,6 +723,8 @@ object RangerNineStatCatalog {
         "ranger_turtle" to CombatStats(hp = 1135, speed = 96, accuracy = 108, attack = 152, defense = 122, rangedAttack = 118, rangedDefense = 116, specialAttack = 146, specialDefense = 118),
         // Titanium Ranger (Captain Mitchell Protege — Ryan Mitchell): Lightspeed Rescue vanguard wielding Titanium Laser — high ATK/R.ATK/DEF/R.DEF & swift tactical speed.
         "ranger_titanium" to CombatStats(hp = 1120, speed = 108, accuracy = 114, attack = 158, defense = 114, rangedAttack = 160, rangedDefense = 116, specialAttack = 152, specialDefense = 112),
+        // Phantom Ranger (Zordon Protege — Eltar Guardian): Turbo Navigator + Power Ruby stealth infiltrator — elite Speed, Accuracy, Ranged & Special ATK.
+        "ranger_phantom" to CombatStats(hp = 1095, speed = 122, accuracy = 118, attack = 150, defense = 102, rangedAttack = 164, rangedDefense = 110, specialAttack = 166, specialDefense = 114),
         // Dairanger Red (RyuRanger): Heavenly Fire Star martial artist wielding Star Sword & Dairen Rod — high Melee ATK, Speed, and Special Qi output.
         "dairanger_red" to CombatStats(hp = 1090, speed = 114, accuracy = 112, attack = 162, defense = 96, rangedAttack = 128, rangedDefense = 96, specialAttack = 156, specialDefense = 102),
 
@@ -819,6 +821,10 @@ object ZordNineStatCatalog {
         "zord_ninjor_battle_mode" to CombatStats(hp = 3420, speed = 96, accuracy = 108, attack = 352, defense = 186, rangedAttack = 284, rangedDefense = 182, specialAttack = 348, specialDefense = 188),
         // Tor the Shuttle Zord (Master Kaku Exclusive Carrier Zord): Colossal tortoise bastion — supreme HP/DEF/R.DEF fortress with twin shoulder cannons.
         "zord_tor_shuttle" to CombatStats(hp = 3720, speed = 84, accuracy = 104, attack = 312, defense = 212, rangedAttack = 334, rangedDefense = 208, specialAttack = 328, specialDefense = 204),
+        // Artillatron (Turbo Carrier Zord): Heavy articulated Turbo hangar carrier — high HP/DEF/Ranged gatling firepower & artillery claw.
+        "zord_artillatron" to CombatStats(hp = 3780, speed = 88, accuracy = 108, attack = 326, defense = 208, rangedAttack = 352, rangedDefense = 204, specialAttack = 334, specialDefense = 198),
+        // Pyramidas (Zeo Carrier Zord — Challenge Mode King Mondo Exclusive): Colossal golden Zeo carrier — apex HP/DEF/Special ATK lightning core.
+        "zord_pyramidas" to CombatStats(hp = 3960, speed = 90, accuracy = 112, attack = 348, defense = 220, rangedAttack = 358, rangedDefense = 216, specialAttack = 374, specialDefense = 218),
         // Max Solarzord (Captain Mitchell Exclusive Orbital Solar Zord): Dual-mode Space Shuttle <-> Warrior Megazord — elite Speed, Ranged/Special solar beams & armored hull.
         "zord_max_solarzord" to CombatStats(hp = 3620, speed = 108, accuracy = 114, attack = 344, defense = 194, rangedAttack = 360, rangedDefense = 196, specialAttack = 356, specialDefense = 192),
         // Red Dragon Thunder Zord (Transformable Dragon Form <-> Warrior Mode): Agile flame dragon & martial Power Staff mech.

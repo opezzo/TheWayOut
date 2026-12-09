@@ -169,8 +169,7 @@ private fun AppContent() {
     var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
     var isOfflineSession by remember {
         mutableStateOf(
-            firebaseAuth == null ||
-                (firebaseAuth.currentUser == null && SharedPreferencesOfflineStorage.isOfflineSessionActive(context)),
+            firebaseAuth == null || SharedPreferencesOfflineStorage.isOfflineSessionActive(context),
         )
     }
 
@@ -180,9 +179,8 @@ private fun AppContent() {
         } else {
             val listener = FirebaseAuth.AuthStateListener { auth ->
                 currentUser = auth.currentUser
-                if (auth.currentUser != null) {
+                if (auth.currentUser != null && !SharedPreferencesOfflineStorage.isOfflineSessionActive(context)) {
                     isOfflineSession = false
-                    SharedPreferencesOfflineStorage.setOfflineSessionActive(context, false)
                 }
             }
             firebaseAuth.addAuthStateListener(listener)
@@ -594,6 +592,8 @@ private fun RangerSagaShell(
                                             onSetZordForm = viewModel::setZordForm,
                                             onUpdateMultiZordLoadout = viewModel::updateMultiZordLoadout,
                                             onEquipZordAura = viewModel::equipZordAura,
+                                            onValidateCarrierConfiguration = viewModel::validateCarrierConfiguration,
+                                            onSaveCarrierConfiguration = viewModel::saveCarrierConfiguration,
                                             onOpenSupplyPod = viewModel::openSupplyPod,
                                             onOpenSeasonalPod = viewModel::openSeasonalSupplyPod,
                                             isPurchasingCredExchange = isPurchasingCredExchange,
@@ -1218,6 +1218,9 @@ private fun RangerSagaShell(
                 onSeparateFusedZord = { combatViewModel.separateFusedZord(false) },
                 onPerformMultiZordCombo = combatViewModel::performMultiZordCombo,
                 onPerformMultiZordComboById = combatViewModel::performMultiZordComboById,
+                onDeployCarrierZord = combatViewModel::deployCarrierZord,
+                onRetreatCarrierDeployedZord = combatViewModel::retreatCarrierDeployedZord,
+                onPerformCarrierAssistedUltimate = combatViewModel::performCarrierAssistedUltimate,
                 onDismissWeaknessNotification = combatViewModel::dismissWeaknessNotification,
                 onToggleAuto = combatViewModel::toggleAutoBattle,
                 onCycleCombatSpeed = combatViewModel::cycleCombatSpeed,

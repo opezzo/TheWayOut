@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -37,16 +38,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.combat.battlefield.BattlefieldCameraAndProjection
 import com.example.combat.AbilityFrameAnimationPlaceholder
 import com.example.combat.BattleMode
 import com.example.combat.BattleResultOverlay
 import com.example.combat.BattleState
-import com.example.combat.CombatHitStopFlashOverlay
 import com.example.combat.CombatStageCanvas
 import com.example.combat.RangerCommandDeck
 import com.example.combat.TurnQueueEntry
@@ -176,6 +179,9 @@ fun ActiveCombatScreen(
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
     onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
+    onDeployCarrierZord: () -> Unit = {},
+    onRetreatCarrierDeployedZord: () -> Unit = {},
+    onPerformCarrierAssistedUltimate: () -> Unit = {},
     onDismissWeaknessNotification: (Long) -> Unit = {},
     onToggleAuto: () -> Unit,
     onCycleCombatSpeed: () -> Unit = {},
@@ -258,7 +264,7 @@ fun ActiveCombatScreen(
                 val canZordModeChange = zord != null &&
                     zordModeSpec != null &&
                     zord.modeChangeCharge >= zordModeSpec.maxCharge &&
-                    !zord.zordFormId.equals(zordModeSpec.alternateFormId, ignoreCase = true)
+                    !zord.isModeChanged
                 if (canZordModeChange) {
                     onTriggerModeChange()
                 } else if (profile != null) {
@@ -341,16 +347,26 @@ fun ActiveCombatScreen(
         else -> null
     }
 
+    val baseDensity = LocalDensity.current
+    val battleZoomedOutDensity = remember(baseDensity) {
+        Density(
+            density = baseDensity.density * BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR,
+            fontScale = baseDensity.fontScale,
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        CompositionLocalProvider(LocalDensity provides battleZoomedOutDensity) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 800.dp)
                 .align(Alignment.Center)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -654,8 +670,6 @@ fun ActiveCombatScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-
-                CombatHitStopFlashOverlay(impact = impactState)
 
                 val activeWeaknessNotif = com.example.combat.WeaknessNotificationQueue.activeHead(state.weaknessNotifications)
                 val queuedWeaknessCount = state.weaknessNotifications.size
@@ -1098,6 +1112,9 @@ fun ActiveCombatScreen(
                     onSeparateFusedZord = onSeparateFusedZord,
                     onPerformMultiZordCombo = onPerformMultiZordCombo,
                     onPerformMultiZordComboById = onPerformMultiZordComboById,
+                    onDeployCarrierZord = onDeployCarrierZord,
+                    onRetreatCarrierDeployedZord = onRetreatCarrierDeployedZord,
+                    onPerformCarrierAssistedUltimate = onPerformCarrierAssistedUltimate,
                     isMoveTrayCollapsed = isMoveTrayCollapsed,
                     onToggleMoveTrayCollapsed = { isMoveTrayCollapsed = !isMoveTrayCollapsed },
                 )
@@ -1202,6 +1219,8 @@ fun ActiveCombatScreen(
                 isAdvancingTowerFloor = isAdvancingTowerFloor,
                 towerAdvanceError = towerAdvanceError,
             )
+        }
+        }
         }
     }
 }

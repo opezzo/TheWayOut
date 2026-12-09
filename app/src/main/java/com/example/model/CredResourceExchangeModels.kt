@@ -114,7 +114,7 @@ object CredResourceExchangeCatalog {
         // Zord Materials
         CredExchangeOfferDef(
             id = "cred_ex_zord_alloys",
-            title = "Zord X-A Alloys",
+            title = "Zord Alloys",
             subtitle = "Reinforced alloys for Zord chassis & Megazord ranks",
             category = CredExchangeCategory.ZORD_MATERIALS,
             credPricePerUnit = 20L,

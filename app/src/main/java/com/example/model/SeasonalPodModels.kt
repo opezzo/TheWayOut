@@ -101,6 +101,8 @@ object LootPodEligibilityPolicy {
             "zord_stratoforce_megazord",
             "zord_max_solarzord",
             "zord_tor_shuttle",
+            "zord_artillatron",
+            "zord_pyramidas",
             "zord_solaris_titan",
             "zord_super_zeo_1",
             "zord_super_zeo_2",
@@ -138,8 +140,9 @@ object LootPodEligibilityPolicy {
             .filter { isRangerEligibleForLootPods(it.id) }
     }
 
-    /** Catalog Zords eligible for matching Zord Shard drops (excludes Event-exclusive Zords). */
+    /** Catalog Zords eligible for matching Zord Shard drops (excludes Event-exclusive & Pyramidas Challenge-exclusive Zords). */
     fun isZordShardEligibleForLootPods(zordId: String): Boolean {
+        if (!PyramidasAcquisitionPolicy.isAllowedInGeneralZordPool(zordId)) return false
         if (zordId in excludedEventZordIds) return false
         return GameCatalog.getZord(zordId) != null
     }

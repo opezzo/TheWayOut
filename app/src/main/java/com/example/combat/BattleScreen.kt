@@ -242,16 +242,28 @@ fun BattleScreen(
         }
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val battleZoomedOutDensity = remember(baseDensity) {
+        androidx.compose.ui.unit.Density(
+            density = baseDensity.density * com.example.combat.battlefield.BattlefieldCameraAndProjection.BATTLEFIELD_ZOOM_OUT_FACTOR,
+            fontScale = baseDensity.fontScale,
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(ObsidianVoid)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides battleZoomedOutDensity,
+        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp)
+                .widthIn(max = 800.dp)
                 .align(Alignment.Center)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -430,7 +442,6 @@ fun BattleScreen(
                     isHitStopped = impactState.isHitStopped,
                     modifier = Modifier.fillMaxSize(),
                 )
-                CombatHitStopFlashOverlay(impact = impactState)
             }
 
             // Live Combat Log Ticker
@@ -485,6 +496,8 @@ fun BattleScreen(
                 summary = summary,
                 onContinue = onExitBattle,
             )
+        }
+        }
         }
     }
 }
@@ -1342,6 +1355,9 @@ fun ZordCommandDeck(
     onSeparateFusedZord: () -> Unit = {},
     onPerformMultiZordCombo: () -> Unit = {},
     onPerformMultiZordComboById: (String) -> Unit = { onPerformMultiZordCombo() },
+    onDeployCarrierZord: () -> Unit = {},
+    onRetreatCarrierDeployedZord: () -> Unit = {},
+    onPerformCarrierAssistedUltimate: () -> Unit = {},
     isMoveTrayCollapsed: Boolean = false,
     onToggleMoveTrayCollapsed: (() -> Unit)? = null,
 ) {
@@ -1360,6 +1376,7 @@ fun ZordCommandDeck(
     val availableClassifications = activeZord?.allowedClassifications?.takeIf { it.isNotEmpty() }
         ?: profile.availableClassifications
     val moves = activeZord?.zordMoves?.takeIf { it.isNotEmpty() } ?: profile.moves
+    val isMegazordDeck = profile.isMegazord && moves.size >= 4
     val targetBoss = state.enemies.getOrNull(state.selectedTargetIndex)?.takeIf { it.isAlive }
         ?: state.enemies.firstOrNull { it.isAlive }
 
@@ -1489,7 +1506,7 @@ fun ZordCommandDeck(
                                 shape = RoundedCornerShape(6.dp),
                             ) {
                                 Text(
-                                    text = if (profile.isMegazord) "MEGAZORD • 4 MOVES" else "ZORD • 3 MOVES",
+                                    text = if (isMegazordDeck) "MEGAZORD • ${moves.size} MOVES" else "ZORD • ${moves.size} MOVES",
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = CyberCyan,
@@ -1538,7 +1555,7 @@ fun ZordCommandDeck(
                                 "STAGGER ${targetBoss.staggerMeter}/${targetBoss.maxStagger}"
                             }
                         } else {
-                            if (profile.isMegazord) "ALL 3 CLASSES READY" else "2/3 CLASSES READY"
+                            if (availableClassifications.size >= 3) "ALL 3 CLASSES READY" else "${availableClassifications.size}/3 CLASSES READY"
                         }
                         Text(
                             text = staggerText,
@@ -1707,7 +1724,8 @@ fun ZordCommandDeck(
 
             // 4b. Zord Mode Change Bar (Eligible Multi-Form Zords only: 0..100 charge, free-turn transform)
             val zordModeChangeSpec = activeZord?.let { com.example.model.ZordModeChangeCatalog.specFor(it.id) }
-            if (activeZord != null && zordModeChangeSpec != null) {
+            val carrierDeployedLock = activeZord?.isCarrierZord == true && activeZord.carrierDeployedChildUnitId != null
+            if (activeZord != null && zordModeChangeSpec != null && !carrierDeployedLock) {
                 ZordModeChangeCommandBar(
                     spec = zordModeChangeSpec,
                     currentFormId = activeZord.zordFormId,
@@ -1715,6 +1733,179 @@ fun ZordCommandDeck(
                     canAct = canAct,
                     onTriggerModeChange = onTriggerModeChange,
                 )
+            }
+
+            // 4b-ii. Max Carrier Tactical Bar (Deployment Meter, Deploy Approved Zord, Recall, & Carrier-Assisted Ultimate)
+            val carrierSpec = activeZord?.let {
+                when {
+                    it.isCarrierZord -> com.example.model.CarrierZordCatalog.specFor(it.id)
+                    it.deployedFromCarrierId != null -> com.example.model.CarrierZordCatalog.specFor(it.deployedFromCarrierId)
+                    else -> null
+                }
+            }
+            val carrierUltCtx = activeZord?.let { CarrierBattleEngine.activeCarrierUltContext(state.allies, it) }
+            val showCarrierBar = activeZord != null && carrierSpec != null && (
+                activeZord.carrierFormationBonusApplied ||
+                    activeZord.deployedFromCarrierId != null ||
+                    carrierUltCtx != null
+                )
+            if (showCarrierBar && activeZord != null && carrierSpec != null) {
+                val canDeploy = canAct && CarrierBattleEngine.canDeployFromCarrier(activeZord)
+                val canRetreat = canAct && CarrierBattleEngine.canRetreatDeployedZord(state.allies, activeZord)
+                val canCarrierUlt = canAct && CarrierBattleEngine.canExecuteCarrierAssistedUltimate(state.allies, activeZord)
+                val meterProgress = (activeZord.carrierDeploymentMeter / carrierSpec.maxCarrierMeter.toFloat()).coerceIn(0f, 1f)
+                Surface(
+                    color = ObsidianVoid.copy(alpha = 0.88f),
+                    border = BorderStroke(1.2.dp, carrierSpec.accentColor.copy(alpha = 0.85f)),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("carrier_zord_battle_hud"),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = activeZord.carrierFormationBonusTitle.ifBlank { "${carrierSpec.displayName} Max Carrier" }.uppercase(),
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MorphinGold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (activeZord.isCarrierZord && activeZord.carrierHasCompleteFormation && activeZord.carrierDeployedChildUnitId == null) {
+                                Text(
+                                    text = "DEPLOY ${activeZord.carrierDeploymentMeter}%",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (canDeploy) DragonEmerald else CyberCyan,
+                                )
+                            } else if (carrierUltCtx != null) {
+                                Text(
+                                    text = "CARRIER + DEPLOYED ACTIVE",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = DragonEmerald,
+                                )
+                            }
+                        }
+
+                        if (activeZord.isCarrierZord && activeZord.carrierHasCompleteFormation && activeZord.carrierDeployedChildUnitId == null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                LinearProgressIndicator(
+                                    progress = { meterProgress },
+                                    color = if (canDeploy) DragonEmerald else carrierSpec.accentColor,
+                                    trackColor = SteelSurface,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                )
+                                Surface(
+                                    onClick = onDeployCarrierZord,
+                                    enabled = canDeploy,
+                                    color = if (canDeploy) MorphinGold else SteelSurface.copy(alpha = 0.7f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("carrier_deploy_button"),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = "DEPLOY ${carrierSpec.deployableDisplayName.uppercase()}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (canDeploy) ObsidianVoid else TextMuted,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (carrierUltCtx != null || canRetreat) {
+                            val ultDef = carrierSpec.carrierAssistedUltimate
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (carrierUltCtx != null) {
+                                    Surface(
+                                        onClick = onPerformCarrierAssistedUltimate,
+                                        enabled = canCarrierUlt,
+                                        color = if (canCarrierUlt) ultDef.primaryColor else SteelSurface.copy(alpha = 0.7f),
+                                        border = BorderStroke(1.dp, if (canCarrierUlt) MorphinGold else TextMuted.copy(alpha = 0.4f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("carrier_assisted_ultimate_button"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
+                                            Text(
+                                                text = "CARRIER ULT: ${ultDef.name}",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (canCarrierUlt) ObsidianVoid else TextPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "${ultDef.energyCost} EN • AoE Assisted Finisher",
+                                                fontSize = 7.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (canCarrierUlt) ObsidianVoid.copy(alpha = 0.85f) else MorphinGold,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (canRetreat) {
+                                    Surface(
+                                        onClick = onRetreatCarrierDeployedZord,
+                                        enabled = canRetreat,
+                                        color = CommandDeck,
+                                        border = BorderStroke(1.dp, CyberCyan),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("carrier_retreat_button"),
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = "RECALL",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = CyberCyan,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // 4c. Compact Multi-Zord Squadron Selector & Unified Combo / Fusion Bar (<= 3 Units)
@@ -2016,7 +2207,7 @@ fun ZordCommandDeck(
             // 5. Offensive / Command Action Deck:
             //    - Individual Zords: Strictly 3 classified moves (primary, secondary, signature)
             //    - Combined Megazords & Rank-100 Combos: Strictly 4 classified moves (physical, special, defense, finisher)
-            if (!profile.isMegazord) {
+            if (!isMegazordDeck) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2868,8 +3059,15 @@ private fun ZordModeChangeCommandBar(
         label = "zordModeChangeProgress",
     )
     val isReady = charge >= spec.maxCharge
-    val isAlternateActive = currentFormId.equals(spec.alternateFormId, ignoreCase = true)
-    val activeFormLabel = if (isAlternateActive) spec.alternateFormName else spec.baseFormName
+    val isPrimaryAlternateActive = currentFormId.equals(spec.alternateFormId, ignoreCase = true)
+    val isSecondaryAlternateActive = !spec.secondaryAlternateFormId.isNullOrBlank() &&
+        currentFormId.equals(spec.secondaryAlternateFormId, ignoreCase = true)
+    val isAlternateActive = isPrimaryAlternateActive || isSecondaryAlternateActive
+    val activeFormLabel = when {
+        isPrimaryAlternateActive -> spec.alternateFormName
+        isSecondaryAlternateActive -> spec.secondaryAlternateFormName ?: spec.alternateFormName
+        else -> spec.baseFormName
+    }
     val nextFormLabel = spec.targetFormName(currentFormId)
     val infiniteTransition = rememberInfiniteTransition(label = "zordModeChangePulse")
     val pulseScale by infiniteTransition.animateFloat(
@@ -4486,7 +4684,7 @@ fun BattleResultOverlay(
                         }
                         if (summary.keysEarned > 0) RewardLine("Supply Keys", "+${summary.keysEarned}")
                         if (summary.coresEarned > 0) RewardLine("Upgrade Cores", "+${summary.coresEarned}")
-                        if (summary.alloysEarned > 0) RewardLine("X-A Crystal Alloy", "+${summary.alloysEarned}")
+                        if (summary.alloysEarned > 0) RewardLine("Zord Alloy", "+${summary.alloysEarned}")
                         if (summary.materialXEarned > 0 || summary.materialYEarned > 0 || summary.materialZEarned > 0) {
                             val parts = buildList {
                                 if (summary.materialXEarned > 0) add("+${summary.materialXEarned} X")

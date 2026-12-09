@@ -29,6 +29,12 @@ import com.example.model.PvpLog
 import com.example.model.PvpProfile
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
+import com.example.model.SavedCarrierConfiguration
+import com.example.model.CarrierValidationResult
+import com.example.model.CarrierZordCatalog
+import com.example.model.CarrierConflictValidator
+import com.example.model.PyramidasAcquisitionPolicy
+import com.example.model.PyramidasDropSource
 import com.example.model.SavedFormationManager
 import com.example.model.SeasonPassTrackId
 import com.example.model.CodexRewardSection
@@ -253,63 +259,69 @@ class GameViewModel(
         else unwrapFirestoreErrors(repository.observeClanMessages(clanId), "clan_messages")
     }
 
-    val dashboardState: StateFlow<UiState<GameDashboardData>> = combine(
-        profileFlow,
-        rangersFlow,
-        zordsFlow,
-        pvpProfilesFlow,
-        pvpLogsFlow,
-        publicClansFlow,
-        activeClanFlow,
-        clanMessagesFlow,
-        leaderboardEntriesFlow,
-    ) { values ->
-        val profile = values[0] as PlayerProfile?
-        @Suppress("UNCHECKED_CAST")
-        val rangers = values[1] as List<OwnedRanger>
-        @Suppress("UNCHECKED_CAST")
-        val zords = values[2] as List<OwnedZord>
-        @Suppress("UNCHECKED_CAST")
-        val pvpOpponents = (values[3] as List<PvpProfile>).filter { it.userId != currentUserId }
-        @Suppress("UNCHECKED_CAST")
-        val pvpLogs = values[4] as List<PvpLog>
-        @Suppress("UNCHECKED_CAST")
-        val publicClans = values[5] as List<Clan>
-        val activeClan = values[6] as Clan?
-        @Suppress("UNCHECKED_CAST")
-        val clanMessages = values[7] as List<ClanMessage>
-        @Suppress("UNCHECKED_CAST")
-        val rawLeaderboard = values[8] as List<LeaderboardEntry>
+    private val retryTrigger = MutableStateFlow(0)
 
-        if (profile == null) {
-            UiState.Loading
-        } else {
-            val selfEntry = LeaderboardValidator.buildPlayerEntry(profile, rangers)
-            val mergedLeaderboard = (rawLeaderboard.filter { it.userId != profile.userId } + selfEntry)
-            UiState.Success(
-                GameDashboardData(
-                    profile = profile,
-                    rangers = rangers,
-                    zords = zords,
-                    pvpOpponents = pvpOpponents,
-                    pvpLogs = pvpLogs,
-                    publicClans = publicClans,
-                    activeClan = activeClan,
-                    clanMessages = clanMessages,
-                    leaderboardEntries = mergedLeaderboard,
-                    isOfflineMode = repository.isOfflineMode,
-                ),
-            )
-        }
-    }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val root = firestoreError ?: error
-            Log.w(TAG, "Dashboard stream error", root)
-            emit(UiState.Error(root.message ?: "Failed to sync Morphin Grid data"))
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val dashboardState: StateFlow<UiState<GameDashboardData>> = retryTrigger
+        .flatMapLatest {
+            combine(
+                profileFlow,
+                rangersFlow,
+                zordsFlow,
+                pvpProfilesFlow,
+                pvpLogsFlow,
+                publicClansFlow,
+                activeClanFlow,
+                clanMessagesFlow,
+                leaderboardEntriesFlow,
+            ) { values ->
+                val profile = values[0] as PlayerProfile?
+                @Suppress("UNCHECKED_CAST")
+                val rangers = values[1] as List<OwnedRanger>
+                @Suppress("UNCHECKED_CAST")
+                val zords = values[2] as List<OwnedZord>
+                @Suppress("UNCHECKED_CAST")
+                val pvpOpponents = (values[3] as List<PvpProfile>).filter { it.userId != currentUserId }
+                @Suppress("UNCHECKED_CAST")
+                val pvpLogs = values[4] as List<PvpLog>
+                @Suppress("UNCHECKED_CAST")
+                val publicClans = values[5] as List<Clan>
+                val activeClan = values[6] as Clan?
+                @Suppress("UNCHECKED_CAST")
+                val clanMessages = values[7] as List<ClanMessage>
+                @Suppress("UNCHECKED_CAST")
+                val rawLeaderboard = values[8] as List<LeaderboardEntry>
+
+                if (profile == null) {
+                    UiState.Loading
+                } else {
+                    val selfEntry = LeaderboardValidator.buildPlayerEntry(profile, rangers)
+                    val mergedLeaderboard = (rawLeaderboard.filter { it.userId != profile.userId } + selfEntry)
+                    UiState.Success(
+                        GameDashboardData(
+                            profile = profile,
+                            rangers = rangers,
+                            zords = zords,
+                            pvpOpponents = pvpOpponents,
+                            pvpLogs = pvpLogs,
+                            publicClans = publicClans,
+                            activeClan = activeClan,
+                            clanMessages = clanMessages,
+                            leaderboardEntries = mergedLeaderboard,
+                            isOfflineMode = repository.isOfflineMode,
+                        ),
+                    )
+                }
+            }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val root = firestoreError ?: error
+                    Log.w(TAG, "Dashboard stream error", root)
+                    emit(UiState.Error(root.message ?: "Failed to sync Morphin Grid data"))
+                }
         }
         .stateIn(
             scope = viewModelScope,
@@ -333,6 +345,7 @@ class GameViewModel(
         viewModelScope.launch {
             repository.ensurePlayerInitialized()
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Retry failed" }
+            retryTrigger.value += 1
         }
     }
 
@@ -501,6 +514,23 @@ class GameViewModel(
                 ?: "Requires paired Ranger in your active Ranger formation."
             return
         }
+        // Immediate Carrier equipment conflict validation against active team lineup
+        val carrierConfigs = CarrierZordCatalog.loadAllConfigurations(data.profile.carrierConfigurations)
+        val proposedLineup = buildList {
+            add(zordId)
+            data.profile.multiZordIds.drop(1).filter { it.isNotBlank() && it != zordId }.forEach { add(it) }
+        }
+        val activeSlotIdx = data.profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
+        val carrierCheck = CarrierConflictValidator.validateTeamZordLineup(
+            teamName = SavedFormationManager.defaultSlotName(activeSlotIdx),
+            slotIndex = activeSlotIdx,
+            lineupZordIds = proposedLineup,
+            carrierConfigs = carrierConfigs,
+        )
+        if (!carrierCheck.isValid) {
+            _statusBanner.value = carrierCheck.primaryMessage
+            return
+        }
         viewModelScope.launch {
             repository.updateSquadAndZord(data.profile.squadIds, zordId)
                 .onSuccess {
@@ -528,7 +558,19 @@ class GameViewModel(
             _statusBanner.value = "Select at least 1 unlocked Zord or Combined Form for your Multi-Zord Squadron!"
             return
         }
-        val activeSlotNumber = data.profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1) + 1
+        val activeSlotIndex = data.profile.activeFormationSlot.toInt().coerceIn(0, SavedFormationManager.MAX_FORMATIONS - 1)
+        val carrierConfigs = CarrierZordCatalog.loadAllConfigurations(data.profile.carrierConfigurations)
+        val carrierCheck = CarrierConflictValidator.validateTeamZordLineup(
+            teamName = SavedFormationManager.defaultSlotName(activeSlotIndex),
+            slotIndex = activeSlotIndex,
+            lineupZordIds = cleaned,
+            carrierConfigs = carrierConfigs,
+        )
+        if (!carrierCheck.isValid) {
+            _statusBanner.value = carrierCheck.primaryMessage
+            return
+        }
+        val activeSlotNumber = activeSlotIndex + 1
         viewModelScope.launch {
             repository.updateMultiZordLoadout(cleaned)
                 .onSuccess {
@@ -541,6 +583,40 @@ class GameViewModel(
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not update Multi-Zord Squadron" }
         }
+    }
+
+    /**
+     * Validates a proposed Carrier Zord configuration edit against ALL 3 saved team formations.
+     * Blocks saving if any equipped team would have a conflict; never silently mutates any team lineup.
+     */
+    fun validateCarrierConfiguration(proposedConfig: SavedCarrierConfiguration): CarrierValidationResult {
+        val data = (dashboardState.value as? UiState.Success)?.data
+            ?: return CarrierValidationResult(isValid = false)
+        val allSlots = SavedFormationManager.loadAllSlots(data.profile, data.rangers, data.zords)
+        val existingConfigs = CarrierZordCatalog.loadAllConfigurations(data.profile.carrierConfigurations)
+        return CarrierConflictValidator.validateCarrierConfigEditAcrossTeams(
+            proposedConfig = proposedConfig,
+            savedFormations = allSlots,
+            existingConfigs = existingConfigs,
+        )
+    }
+
+    fun saveCarrierConfiguration(proposedConfig: SavedCarrierConfiguration): CarrierValidationResult {
+        val validation = validateCarrierConfiguration(proposedConfig)
+        if (!validation.isValid) {
+            _statusBanner.value = validation.primaryMessage
+            return validation
+        }
+        val spec = CarrierZordCatalog.specFor(proposedConfig.carrierZordId)
+        viewModelScope.launch {
+            repository.saveCarrierConfiguration(proposedConfig)
+                .onSuccess {
+                    val count = proposedConfig.assignedZordIds.size
+                    _statusBanner.value = "${spec?.displayName ?: "Carrier"} configuration saved ($count/${spec?.slots?.size ?: count} bays assigned)!"
+                }
+                .onFailure { _statusBanner.value = it.localizedMessage ?: "Could not save Carrier configuration" }
+        }
+        return validation
     }
 
     fun openSupplyPod(isMegaPod: Boolean) {
@@ -1407,6 +1483,20 @@ class GameViewModel(
         multiZordIds: List<String> = emptyList(),
     ) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
+        val proposedLineup = multiZordIds.filter { it.isNotBlank() }.ifEmpty {
+            listOf(activeCombinedZordId.ifBlank { activeZordId }).filter { it.isNotBlank() }
+        }
+        val carrierConfigs = CarrierZordCatalog.loadAllConfigurations(data.profile.carrierConfigurations)
+        val carrierCheck = CarrierConflictValidator.validateTeamZordLineup(
+            teamName = name.ifBlank { SavedFormationManager.defaultSlotName(slotIndex) },
+            slotIndex = slotIndex,
+            lineupZordIds = proposedLineup,
+            carrierConfigs = carrierConfigs,
+        )
+        if (!carrierCheck.isValid) {
+            _statusBanner.value = carrierCheck.primaryMessage
+            return
+        }
         viewModelScope.launch {
             repository.saveFormationSlot(
                 profile = data.profile,
@@ -1798,12 +1888,28 @@ class GameViewModel(
                                 null
                             }
                             if (baseBundle != null) {
-                                val scaledBundle = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
+                                val scaledBase = com.example.model.GridDungeonChallengeCatalog.scaleChallengeRewardBundle(
                                     base = baseBundle,
                                     isChallengeMode = true,
                                     dungeonId = cfg.dungeonId,
                                     selectedModifierIds = cfg.selectedChallengeModifierIds,
                                 )
+                                // Authoritative exclusive Pyramidas Gem drop roll: ONLY King Mondo in Challenge Mode Grid Dungeon
+                                val pyramidasGemsRolled = PyramidasAcquisitionPolicy.rollPyramidasGems(
+                                    source = PyramidasDropSource.GRID_DUNGEON_BOSS,
+                                    bossId = cfg.bossId,
+                                    isChallengeMode = true,
+                                    dropRoll = kotlin.random.Random.nextFloat(),
+                                    quantityRoll = kotlin.random.Random.nextFloat(),
+                                )
+                                val scaledBundle = if (pyramidasGemsRolled > 0) {
+                                    val mergedCrystals = scaledBase.zordCrystalsEarned.toMutableMap()
+                                    mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] =
+                                        (mergedCrystals[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] ?: 0) + pyramidasGemsRolled
+                                    scaledBase.copy(zordCrystalsEarned = mergedCrystals)
+                                } else {
+                                    scaledBase
+                                }
                                 val droppedChallengeWeapon = com.example.model.GridDungeonChallengeCatalog.rollChallengeWeaponDrop(
                                     dungeonId = cfg.dungeonId,
                                     unlockedWeaponIds = data.profile.unlockedMachineWeaponIds.toSet(),

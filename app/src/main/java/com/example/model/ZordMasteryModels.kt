@@ -892,6 +892,18 @@ object ZordMasteryCatalog {
             ZordPassiveAbilityDef("zp_tor_75", "zord_tor_shuttle", 2, 75, "Twin Shoulder Volley Calibration", "Synchronizes armored shoulder cannons for heavy bombardment (+13% ATK, +13% Finisher).", CyberCyan, baseAtkBonusPct = 0.13f, baseFinisherBonusPct = 0.13f),
             ZordPassiveAbilityDef("zp_tor_100", "zord_tor_shuttle", 3, 100, "Unbreakable Shuttle Fortress", "Peak Warrior Mode tortoise bastion mastery (+18% HP, +14% ATK, +16% DEF, +16% Finisher).", Color(0xFF0F5A38), baseHpBonusPct = 0.18f, baseAtkBonusPct = 0.14f, baseDefBonusPct = 0.16f, baseFinisherBonusPct = 0.16f),
         ),
+        "zord_artillatron" to listOf(
+            ZordPassiveAbilityDef("zp_artillatron_25", "zord_artillatron", 0, 25, "Armored Convoy Axles", "Six-wheel armored carrier chassis absorbs heavy recoil (+11% HP, +11% DEF).", Color(0xFFEAB308), baseHpBonusPct = 0.11f, baseDefBonusPct = 0.11f),
+            ZordPassiveAbilityDef("zp_artillatron_50", "zord_artillatron", 1, 50, "Turbo Hangar Power Bus", "Internal launch bays stabilize energy flow (+6 SPD, +6 Charge/turn, +9% ATK).", RangerCrimson, baseAtkBonusPct = 0.09f, baseSpdBonus = 6, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_artillatron_75", "zord_artillatron", 2, 75, "Six-Barrel Rotary Overclock", "Supercharges rotary gatling and missile pod output (+14% ATK, +14% Finisher).", Color(0xFFEAB308), baseAtkBonusPct = 0.14f, baseFinisherBonusPct = 0.14f),
+            ZordPassiveAbilityDef("zp_artillatron_100", "zord_artillatron", 3, 100, "Supreme Turbo Carrier Command", "Peak Artillatron carrier mastery (+17% HP, +15% ATK, +15% DEF, +17% Finisher).", RangerCrimson, baseHpBonusPct = 0.17f, baseAtkBonusPct = 0.15f, baseDefBonusPct = 0.15f, baseFinisherBonusPct = 0.17f),
+        ),
+        "zord_pyramidas" to listOf(
+            ZordPassiveAbilityDef("zp_pyramidas_25", "zord_pyramidas", 0, 25, "Golden Pyramid Monolith", "Ancient Trey of Triforia golden plating fortifies hull (+12% HP, +12% DEF).", MorphinGold, baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),
+            ZordPassiveAbilityDef("zp_pyramidas_50", "zord_pyramidas", 1, 50, "Gold Zeo Crystal Conduit", "Accelerates carrier energy and lightning tempo (+7 SPD, +6 Charge/turn, +10% ATK).", CyberCyan, baseAtkBonusPct = 0.10f, baseSpdBonus = 7, baseChargePerTurn = 6),
+            ZordPassiveAbilityDef("zp_pyramidas_75", "zord_pyramidas", 2, 75, "Crimson Chest Prism Overdrive", "Amplifies Zeo lightning beams and finisher surges (+15% ATK, +15% Finisher).", RangerCrimson, baseAtkBonusPct = 0.15f, baseFinisherBonusPct = 0.15f),
+            ZordPassiveAbilityDef("zp_pyramidas_100", "zord_pyramidas", 3, 100, "Sovereign Zeo Carrier Apex", "Peak Pyramidas carrier & warrior mastery (+18% HP, +16% ATK, +16% DEF, +18% Finisher).", MorphinGold, baseHpBonusPct = 0.18f, baseAtkBonusPct = 0.16f, baseDefBonusPct = 0.16f, baseFinisherBonusPct = 0.18f),
+        ),
         "zord_max_solarzord" to listOf(
             ZordPassiveAbilityDef("zp_solarzord_25", "zord_max_solarzord", 0, 25, "Orbital Shuttle Booster Array", "Lightspeed rocket thrusters amplify shuttle speed and opening reactor charge (+9 SPD, +6 Charge/turn).", CyberCyan, baseSpdBonus = 9, baseChargePerTurn = 6),
             ZordPassiveAbilityDef("zp_solarzord_50", "zord_max_solarzord", 1, 50, "Gold Solar Collector Wings", "Absorbs ambient photonic energy across twin gold solar panels (+12% HP, +12% DEF).", MorphinGold, baseHpBonusPct = 0.12f, baseDefBonusPct = 0.12f),

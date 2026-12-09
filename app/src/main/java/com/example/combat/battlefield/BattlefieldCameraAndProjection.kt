@@ -60,6 +60,12 @@ data class ProjectedCombatantPlacement(
 object BattlefieldCameraAndProjection {
 
     /**
+     * Global 15% zoom-out factor applied across all Battle UI screens (Ranger, Zord, and Multi-Zord)
+     * and the Grid Dungeon exploration room stage to reveal more of the battlefield and formations.
+     */
+    const val BATTLEFIELD_ZOOM_OUT_FACTOR: Float = 0.85f
+
+    /**
      * Computes the active straight-on fighting-game camera state for the current frame.
      */
     fun computeCamera(
@@ -135,7 +141,8 @@ object BattlefieldCameraAndProjection {
 
     /**
      * Computes responsive base sprite scale for standard Ranger/Enemy battles on the straight-on plane.
-     * Sized heroically for a stage-centric viewport while preserving crisp 6v6 silhouette separation.
+     * Zoomed out by 15% ([BATTLEFIELD_ZOOM_OUT_FACTOR]) so more of the scenic battlefield and 6v6
+     * squad formations remain cleanly visible.
      */
     fun computeBaseSpriteScale(
         stageWidthPx: Float,
@@ -144,15 +151,17 @@ object BattlefieldCameraAndProjection {
     ): Float {
         val gridFitScale = min(stageWidthPx / 326f, stageHeightPx / 246f)
             .coerceIn(1.16f, 2.52f)
-        return if (isCrowdedGrid) {
+        val rawScale = if (isCrowdedGrid) {
             gridFitScale * 0.93f
         } else {
             (gridFitScale * 1.05f).coerceAtMost((stageHeightPx / 218f).coerceAtLeast(1.35f))
         }
+        return rawScale * BATTLEFIELD_ZOOM_OUT_FACTOR
     }
 
     /**
      * Computes responsive colossal sprite scale for Zords, Megazords, and Giant Kaiju.
+     * Zoomed out by 15% ([BATTLEFIELD_ZOOM_OUT_FACTOR]) for both single-Zord and multi-Zord battles.
      */
     fun computeColossalSpriteScale(
         stageWidthPx: Float,
@@ -161,11 +170,12 @@ object BattlefieldCameraAndProjection {
     ): Float {
         val baseColossal = min(stageWidthPx / 238f, stageHeightPx / 192f)
             .coerceIn(1.58f, 3.10f)
-        return if (isMultiZordGrid) {
+        val rawScale = if (isMultiZordGrid) {
             (baseColossal * 0.76f).coerceIn(1.24f, 2.40f)
         } else {
             baseColossal * 0.92f
         }
+        return rawScale * BATTLEFIELD_ZOOM_OUT_FACTOR
     }
 
     /**
@@ -258,7 +268,7 @@ object BattlefieldCameraAndProjection {
             val unitIsColossal = state.inZordPhase || unit.isZord || unit.isMegazord || unit.isGiant
             if (unitIsColossal) {
                 if (units.size <= 1) {
-                    val xFrac = if (isAllySide) 0.255f else 0.745f
+                    val xFrac = if (isAllySide) 0.240f else 0.760f
                     val anchorY = (camera.horizonYPx + floorSpan * (if (isAllySide) 0.44f else 0.41f))
                         .coerceIn(camera.horizonYPx + h * 0.08f, h * 0.76f)
                     val anchor = Offset(w * xFrac, anchorY)
@@ -271,19 +281,21 @@ object BattlefieldCameraAndProjection {
                         footAnchor = Offset(anchor.x, footY),
                         depthFactor = 0.65f,
                         perspectiveScale = pScale,
-                        shadowRadiusX = (w * 0.148f).coerceIn(40f, 96f),
-                        shadowRadiusY = (h * 0.036f).coerceIn(10f, 24f),
+                        shadowRadiusX = (w * 0.148f * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(34f, 84f),
+                        shadowRadiusY = (h * 0.036f * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(8f, 21f),
                         zOrder = anchor.y,
                     )
                 } else {
                     val slot = (if (unit.gridSlot in 0..2) unit.gridSlot else idx).coerceIn(0, 2)
+                    // Spread out multi-Zord & multi-giant stance zones across depth and width
+                    // so every Zord and enemy giant has crisp separation and a wide center clash channel.
                     val (xFrac, floorFrac, depth, pScale) = when (slot) {
-                        0 -> Quad(if (isAllySide) 0.325f else 0.675f, 0.42f, 0.56f, 1.01f)
-                        1 -> Quad(if (isAllySide) 0.155f else 0.845f, 0.20f, 0.24f, 0.92f)
-                        else -> Quad(if (isAllySide) 0.175f else 0.825f, 0.66f, 0.88f, 1.08f)
+                        0 -> Quad(if (isAllySide) 0.310f else 0.690f, 0.43f, 0.56f, 1.01f)
+                        1 -> Quad(if (isAllySide) 0.125f else 0.875f, 0.14f, 0.22f, 0.91f)
+                        else -> Quad(if (isAllySide) 0.165f else 0.835f, 0.74f, 0.90f, 1.08f)
                     }
                     val anchorY = (camera.horizonYPx + floorSpan * floorFrac)
-                        .coerceIn(camera.horizonYPx + h * 0.06f, h * 0.84f)
+                        .coerceIn(camera.horizonYPx + h * 0.05f, h * 0.865f)
                     val anchor = Offset(w * xFrac, anchorY)
                     val footY = (anchor.y + 35f * colossalSpriteScale * pScale).coerceAtMost(camera.groundBottomY)
                     ProjectedCombatantPlacement(
@@ -293,8 +305,8 @@ object BattlefieldCameraAndProjection {
                         footAnchor = Offset(anchor.x, footY),
                         depthFactor = depth,
                         perspectiveScale = pScale,
-                        shadowRadiusX = (w * 0.105f * pScale).coerceIn(28f, 68f),
-                        shadowRadiusY = (h * 0.028f * pScale).coerceIn(8f, 20f),
+                        shadowRadiusX = (w * 0.105f * pScale * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(24f, 58f),
+                        shadowRadiusY = (h * 0.028f * pScale * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(7f, 17f),
                         zOrder = anchor.y,
                     )
                 }
@@ -319,8 +331,8 @@ object BattlefieldCameraAndProjection {
                     depthFactor = slotProj.depthFactor,
                     perspectiveScale = slotProj.perspectiveScale,
                     // Flatter, tighter contact shadow ellipses matching a straight-on eye-level fighting camera
-                    shadowRadiusX = (w * 0.072f * slotProj.perspectiveScale * tierShadowBoost).coerceIn(20f, 52f),
-                    shadowRadiusY = (h * 0.019f * slotProj.perspectiveScale * tierShadowBoost).coerceIn(6f, 14f),
+                    shadowRadiusX = (w * 0.072f * slotProj.perspectiveScale * tierShadowBoost * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(17f, 45f),
+                    shadowRadiusY = (h * 0.019f * slotProj.perspectiveScale * tierShadowBoost * BATTLEFIELD_ZOOM_OUT_FACTOR).coerceIn(5f, 12f),
                     zOrder = slotProj.anchor.y,
                 )
             }

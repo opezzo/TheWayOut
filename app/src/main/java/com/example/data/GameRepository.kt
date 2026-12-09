@@ -7,6 +7,7 @@ import com.example.model.BattlePassCatalog
 import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.CampaignCatalog
+import com.example.model.CarrierZordCatalog
 import com.example.model.Clan
 import com.example.model.ClanMessage
 import com.example.model.ColorCrystalTrialCatalog
@@ -36,9 +37,12 @@ import com.example.model.PlayerProfile
 import com.example.model.ProfileCatalog
 import com.example.model.PvpLog
 import com.example.model.PvpProfile
+import com.example.model.PyramidasAcquisitionPolicy
+import com.example.model.PyramidasDropSource
 import com.example.model.RangerMasteryCatalog
 import com.example.model.RangerSeason
 import com.example.model.RangerStarAndPrestigeCatalog
+import com.example.model.SavedCarrierConfiguration
 import com.example.model.SavedFormationManager
 import com.example.model.SavedFormationSlot
 import com.example.model.SeasonPassTrackId
@@ -828,6 +832,29 @@ class GameRepository(
                 }
             }
             userRef.update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun saveCarrierConfiguration(config: SavedCarrierConfiguration): Result<Unit> {
+        val uid = try { requireUserId() } catch (e: Exception) { return Result.failure(e) }
+        val path = "users/$uid"
+        return try {
+            val userRef = db.collection("users").document(uid)
+            val snap = userRef.get().await()
+            val currentProfile = snap.toObject(PlayerProfile::class.java) ?: PlayerProfile()
+            val nextConfigs = CarrierZordCatalog.upsertConfiguration(currentProfile.carrierConfigurations, config)
+            userRef.update(
+                mapOf(
+                    "carrierConfigurations" to nextConfigs,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -1664,7 +1691,7 @@ class GameRepository(
                 if (totalCoins > 0L) add("+$totalCoins Coins")
                 if (totalCrystals > 0L) add("+$totalCrystals Crystals")
                 if (totalKeys > 0L) add("+$totalKeys Keys")
-                if (totalAlloys > 0L) add("+$totalAlloys XAZord")
+                if (totalAlloys > 0L) add("+$totalAlloys Zord Alloys")
                 if (totalShards > 0) add("+$totalShards Shards")
             }
             Result.success("Claimed ${claimable.size} ${chapter.title} Chest(s): ${parts.joinToString(" • ")}")
@@ -2054,7 +2081,7 @@ class GameRepository(
                 rewardItems += LootRewardItem("UPGRADE_CORES", "Upgrade Cores", "+$cores", "UNCOMMON")
             }
             if (alloys > 0) {
-                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "Zord Alloys", "+$alloys", "UNCOMMON")
             }
             if (gridCreds > 0) {
                 rewardItems += LootRewardItem("GRID_CREDS", "Grid Creds", "+$gridCreds", "RARE")
@@ -2266,7 +2293,7 @@ class GameRepository(
 
             if ("XAZORD_CRYSTALS" in selectedCategories) {
                 alloys = if (useCrystals) (3..5).random() else (1..2).random()
-                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "XAZord Crystals", "+$alloys", "UNCOMMON")
+                rewardItems += LootRewardItem("XAZORD_CRYSTALS", "Zord Alloys", "+$alloys", "UNCOMMON")
             }
 
             if ("GRID_CREDS" in selectedCategories) {
@@ -2719,7 +2746,7 @@ class GameRepository(
                     }
                     if (profile.zordAlloys < cost.xazordCrystals || profile.powerCoins < cost.powerCoins) {
                         return Result.failure(
-                            IllegalStateException("Need ${cost.xazordCrystals} XAZord Crystals & ${cost.powerCoins} Coins"),
+                            IllegalStateException("Need ${cost.xazordCrystals} Zord Alloys & ${cost.powerCoins} Coins"),
                         )
                     }
                     batch.update(
@@ -2932,7 +2959,7 @@ class GameRepository(
                 ?: return Result.failure(IllegalStateException("${passiveDef.name} is already at MAX Tier ${ZordMasteryCatalog.MAX_PASSIVE_TIER}!"))
             if (profile.zordAlloys < cost) {
                 return Result.failure(
-                    IllegalStateException("Need $cost XAZord Crystals to enhance ${passiveDef.name} (have ${profile.zordAlloys})."),
+                    IllegalStateException("Need $cost Zord Alloys to enhance ${passiveDef.name} (have ${profile.zordAlloys})."),
                 )
             }
             val nextTier = currentTier + 1
@@ -8136,7 +8163,19 @@ class GameRepository(
                     droppedChallengeWeaponId = droppedChallengeWeaponId,
                     weekKey = weekKey,
                 ).getOrThrow()
-                val zordSnaps = rewards.zordCrystalsEarned.filterValues { it > 0 }.keys.associateWith { zId ->
+                val validatedZordRewards = rewards.zordCrystalsEarned.filter { (zordId, shards) ->
+                    if (shards <= 0) return@filter false
+                    if (zordId == PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID) {
+                        PyramidasAcquisitionPolicy.isEligibleForPyramidasGemDrop(
+                            source = PyramidasDropSource.GRID_DUNGEON_BOSS,
+                            bossId = bossId,
+                            isChallengeMode = true,
+                        )
+                    } else {
+                        true
+                    }
+                }
+                val zordSnaps = validatedZordRewards.keys.associateWith { zId ->
                     tx.get(userRef.collection("zords").document(zId))
                 }
                 tx.update(
@@ -8162,15 +8201,35 @@ class GameRepository(
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
                 )
-                rewards.zordCrystalsEarned.forEach { (zordId, shards) ->
-                    if (shards > 0 && zordSnaps[zordId]?.exists() == true) {
+                validatedZordRewards.forEach { (zordId, shards) ->
+                    val zRef = userRef.collection("zords").document(zordId)
+                    if (zordSnaps[zordId]?.exists() == true) {
                         tx.update(
-                            userRef.collection("zords").document(zordId),
+                            zRef,
                             mapOf("shards" to FieldValue.increment(shards.toLong()), "updatedAt" to FieldValue.serverTimestamp()),
+                        )
+                    } else if (zordId == PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID) {
+                        tx.set(
+                            zRef,
+                            mapOf(
+                                "userId" to uid,
+                                "zordId" to zordId,
+                                "unlocked" to false,
+                                "shards" to shards.toLong(),
+                                "level" to 1L,
+                                "stars" to 1L,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp(),
+                            ),
                         )
                     }
                 }
-                message
+                val pyramidasBonus = validatedZordRewards[PyramidasAcquisitionPolicy.PYRAMIDAS_ZORD_ID] ?: 0
+                if (pyramidasBonus > 0) {
+                    "$message • +$pyramidasBonus ${PyramidasAcquisitionPolicy.PYRAMIDAS_GEM_NAME}s!"
+                } else {
+                    message
+                }
             }.await()
             Result.success(msg)
         } catch (e: CancellationException) {
