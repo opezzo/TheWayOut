@@ -393,7 +393,14 @@ object CombatVfxEventBridge {
  * seamlessly renders the multi-layer HD pixel-art fallback without interrupting combat.
  */
 object VfxSpriteSheetStore {
-    private val cache = ConcurrentHashMap<String, ImageBitmap>()
+    private const val MAX_CACHE_BYTES = 16 * 1024 * 1024 // 16 MB bounded ceiling
+    private val cacheLock = Any()
+    private val cache = object : android.util.LruCache<String, ImageBitmap>(MAX_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            val bytes = value.width.toLong() * value.height.toLong() * 4L
+            return bytes.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        }
+    }
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
     fun resolve(context: Context?, drawableResName: String?): ImageBitmap? {
@@ -401,7 +408,9 @@ object VfxSpriteSheetStore {
             com.example.combat.vfx.pixel.PixelVfxAssetLibrary.bindContext(context)
         }
         if (context == null || drawableResName.isNullOrBlank()) return null
-        cache[drawableResName]?.let { return it }
+        synchronized(cacheLock) {
+            cache.get(drawableResName)?.let { return it }
+        }
         if (missing.contains(drawableResName)) return null
         return try {
             val resId = context.resources.getIdentifier(drawableResName, "drawable", context.packageName)
@@ -409,9 +418,14 @@ object VfxSpriteSheetStore {
                 missing.add(drawableResName)
                 null
             } else {
-                val bmp = BitmapFactory.decodeResource(context.resources, resId)?.asImageBitmap()
+                val opts = BitmapFactory.Options().apply {
+                    inScaled = false
+                }
+                val bmp = BitmapFactory.decodeResource(context.resources, resId, opts)?.asImageBitmap()
                 if (bmp != null) {
-                    cache[drawableResName] = bmp
+                    synchronized(cacheLock) {
+                        cache.put(drawableResName, bmp)
+                    }
                 } else {
                     missing.add(drawableResName)
                 }
@@ -424,7 +438,9 @@ object VfxSpriteSheetStore {
     }
 
     fun clearCache() {
-        cache.clear()
+        synchronized(cacheLock) {
+            cache.evictAll()
+        }
         missing.clear()
     }
 }

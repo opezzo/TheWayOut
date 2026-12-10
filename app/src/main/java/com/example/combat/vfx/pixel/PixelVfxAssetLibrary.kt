@@ -414,7 +414,14 @@ object PixelVfxAssetLibrary {
 
     @Volatile
     private var appContext: Context? = null
-    private val sheetCache = ConcurrentHashMap<String, PixelVfxSpriteSheet>()
+    private const val MAX_VFX_SHEET_CACHE_BYTES = 16 * 1024 * 1024 // 16 MB bounded ceiling
+    private val sheetCacheLock = Any()
+    private val sheetCache = object : android.util.LruCache<String, PixelVfxSpriteSheet>(MAX_VFX_SHEET_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: PixelVfxSpriteSheet): Int {
+            val bytes = value.bitmap.width.toLong() * value.bitmap.height.toLong() * 4L
+            return bytes.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        }
+    }
     private val failedKeys = ConcurrentHashMap.newKeySet<String>()
 
     /**
@@ -433,7 +440,9 @@ object PixelVfxAssetLibrary {
      * RGBA transparency are preserved faithfully with zero Android density distortion.
      */
     fun getSheet(assetKey: String, contextOverride: Context? = null): PixelVfxSpriteSheet? {
-        sheetCache[assetKey]?.let { return it }
+        synchronized(sheetCacheLock) {
+            sheetCache.get(assetKey)?.let { return it }
+        }
         if (failedKeys.contains(assetKey)) return null
 
         val ctx = contextOverride?.applicationContext ?: contextOverride ?: appContext ?: return null
@@ -457,7 +466,10 @@ object PixelVfxAssetLibrary {
                     rows = rows,
                     assetKey = assetKey,
                 )
-                sheetCache.putIfAbsent(assetKey, sheet) ?: sheet
+                synchronized(sheetCacheLock) {
+                    sheetCache.put(assetKey, sheet)
+                }
+                sheet
             }
         } catch (_: Throwable) {
             failedKeys.add(assetKey)
@@ -470,13 +482,19 @@ object PixelVfxAssetLibrary {
      */
     fun registerTestSheet(assetKey: String, sheet: PixelVfxSpriteSheet) {
         failedKeys.remove(assetKey)
-        sheetCache[assetKey] = sheet
+        synchronized(sheetCacheLock) {
+            sheetCache.put(assetKey, sheet)
+        }
     }
 
-    fun loadedSheetCount(): Int = sheetCache.size
+    fun loadedSheetCount(): Int = synchronized(sheetCacheLock) {
+        sheetCache.snapshot().size
+    }
 
     fun clearCache() {
-        sheetCache.clear()
+        synchronized(sheetCacheLock) {
+            sheetCache.evictAll()
+        }
         failedKeys.clear()
     }
 }

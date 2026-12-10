@@ -966,11 +966,11 @@ object ArchetypeCatalog {
             primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.RANGED_ATTACK,
         ),
-        // Pyramidas: Sentinel/Conduit -> +HP (Colossal Golden Pyramid) & +Special Attack (Zeo Lightning Storm)
+        // Pyramidas: Sentinel/Conduit -> +Defense (Colossal Golden Pyramid) & +Special Attack (Zeo Lightning Storm)
         "zord_pyramidas" to ArchetypeProfile(
             primary = CombatArchetype.SENTINEL,
             secondary = CombatArchetype.CONDUIT,
-            primaryPositive = CombatStatType.HP,
+            primaryPositive = CombatStatType.DEFENSE,
             secondaryPositive = CombatStatType.SPECIAL_ATTACK,
         ),
         // Max Solarzord: Marksman/Conduit -> +Ranged Attack (Orbital solar cannons) & +Special Attack (Solar collector overdrive)

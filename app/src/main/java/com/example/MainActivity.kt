@@ -160,6 +160,17 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            ApprovedRangerBitmapStore.clearCache()
+            com.example.ui.hd2d.anim.HdSpriteAtlasStore.clear()
+            com.example.combat.vfx.pixel.PixelVfxAssetLibrary.clearCache()
+            com.example.combat.vfx.VfxSpriteSheetStore.clearCache()
+        }
+    }
 }
 
 @Composable
@@ -253,9 +264,13 @@ private fun RangerSagaShell(
                 val repo: GameDataRepository = if (isOfflineMode || safeFirebaseAuth(app) == null) {
                     OfflineGameRepository(app)
                 } else {
-                    val databaseId = app.getString(R.string.firestore_database_id)
-                    val db = FirebaseFirestore.getInstance(databaseId)
-                    GameRepository(db)
+                    runCatching {
+                        val databaseId = app.getString(R.string.firestore_database_id)
+                        val db = FirebaseFirestore.getInstance(databaseId)
+                        GameRepository(db)
+                    }.getOrElse {
+                        OfflineGameRepository(app)
+                    }
                 }
                 GameViewModel(repo, currentUserId)
             }
