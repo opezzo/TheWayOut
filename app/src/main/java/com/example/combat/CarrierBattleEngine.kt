@@ -147,7 +147,7 @@ object CarrierBattleEngine {
             .map { it.id }
             .toSet()
 
-        if (deadChildParentIds.isEmpty() && deadCarrierIds.isEmpty()) return allies
+        if (deadChildParentIds.isEmpty() && deadCarrierIds.isEmpty()) return allies.toList()
         return allies.map { unit ->
             when {
                 unit.isCarrierZord && unit.id in deadChildParentIds -> unit.copy(

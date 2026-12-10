@@ -6311,7 +6311,7 @@ class CombatViewModel : ViewModel() {
 
             // Reconcile Carrier parent/child links cleanly if either Carrier or deployed Zord fell
             if (current.inZordPhase) {
-                val reconciled = CarrierBattleEngine.reconcileAfterDefeat(allies)
+                val reconciled = CarrierBattleEngine.reconcileAfterDefeat(allies.toList())
                 allies.clear()
                 allies.addAll(reconciled)
             }

@@ -183,4 +183,29 @@ class CarrierZordSystemTest {
         assertEquals(appliedOnce.maxHp, appliedTwice.maxHp)
         assertEquals(appliedOnce.atk, appliedTwice.atk)
     }
+
+    @Test
+    fun testReconcileAfterDefeatReturnsIndependentCopyWhenAllAlliesAlive() {
+        val unit = com.example.combat.CombatUnit(
+            id = "zord_astro_megaship",
+            name = "Astro Megaship",
+            isAlly = true,
+            isZord = true,
+            isGiant = true,
+            hp = 3580,
+            maxHp = 3580,
+            ep = 24,
+            maxEp = 120,
+            atk = 334,
+            def = 192,
+            spd = 110,
+            primaryColor = Color.Blue,
+            accentColor = Color.Yellow,
+        )
+        val mutableAllies = mutableListOf(unit)
+        val reconciled = CarrierBattleEngine.reconcileAfterDefeat(mutableAllies)
+        mutableAllies.clear()
+        assertEquals(1, reconciled.size)
+        assertEquals("zord_astro_megaship", reconciled.first().id)
+    }
 }
