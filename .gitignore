@@ -33,11 +33,7 @@ tmp/
 src/assets/images/
 public/assets/aistudio/
 
-# TEMPORARY: Staged GitHub push (Batch 3 of 6 — pushing hd_anim m ~40.3 MB)
-app/src/main/res/drawable-nodpi/hd_anim_n*.png
-app/src/main/res/drawable-nodpi/hd_anim_o*.png
-app/src/main/res/drawable-nodpi/hd_anim_r*.png
+# TEMPORARY: Staged GitHub push (Batch 4 of 6 — pushing hd_anim n, o, r, t ~42.5 MB)
 app/src/main/res/drawable-nodpi/hd_anim_s*.png
-app/src/main/res/drawable-nodpi/hd_anim_t*.png
 app/src/main/res/drawable-nodpi/hd_anim_z*.png
 
