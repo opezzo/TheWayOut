@@ -93,18 +93,37 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.roundToInt
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.platform.LocalDensity
+import com.example.model.GridPuzzleDef
+import com.example.model.GridRoomDef
+import com.example.model.MachineMoonBasePhysicalEnvResolver
+import com.example.model.PhysicalObjectBindingKind
+
 /**
- * Natural scenery overlay rendered directly on top of the room stage (`CombatStageCanvas`).
+ * Integrated Physical Battlefield Scenery Overlay rendered directly on top of the room stage
+ * (`CombatStageCanvas` in Exploration Mode).
+ *
+ * Replaces generic floating fixtures with crisp Classic 90s Arcade Chibi HD Pixel Art machinery
+ * anchored to walls, ceilings, and floors (switches, levers, concealed panels, pressure valves,
+ * pipes, steam vents, furnaces, power buses, reactors, wall/ceiling monitors, targeting arrays,
+ * voltage capacitors, optical emitters, weapon pedestals, CRT cipher consoles, and Zeo Sanctum).
  *
  * Discovery & input rules (strictly enforced):
- * - Interactive props blend naturally into room scenery BEFORE selection/inspection:
- *   NO glowing outlines, NO floating markers, NO interactive puzzle icons, NO obvious highlights!
- * - First tap selects & subtly brackets the object.
- * - Second tap on the selected object opens available interaction options.
- * - Tap and hold (`onLongClick`) inspects the object (name, compatible team Rangers, abilities, state).
+ * - Interactive machinery blends naturally into the room architecture BEFORE selection:
+ *   NO glowing outlines, NO floating puzzle icons, NO pre-discovery markers on concealed panels!
+ * - First tap selects the physical object (crisp subtle corner brackets + compact contextual strip).
+ * - Second tap operates the selected physical object directly or opens its focused control panel.
+ * - Tap and hold (`onLongClick`) inspects the physical object (name, compatible Rangers, state).
  * - Completely hidden & disabled when [isCombatLocked] is true.
  * - When a room's Weapon Pedestal has been activated this week, washes the room in warm golden
- *   ambient light and displays the Gold Zeo Ranger symbol (王) on the room's wall monitors.
+ *   ambient light and illuminates the Gold Zeo Ranger symbol (王) directly on the room's wall monitor.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -123,20 +142,66 @@ fun RoomEnvironmentSceneryOverlay(
     onOpenOptionalPuzzle: (OptionalSidePuzzleDef) -> Unit,
     onOpenZeoSanctum: () -> Unit,
     modifier: Modifier = Modifier,
+    room: GridRoomDef? = null,
+    discoveredSecretIds: Set<String> = emptySet(),
+    isPuzzleSolved: Boolean = false,
+    isCheckpointActivated: Boolean = false,
+    onOpenPuzzle: (GridPuzzleDef) -> Unit = {},
+    onInvestigateSecretClue: (String) -> Unit = {},
+    onActivateCheckpoint: (GridRoomDef) -> Unit = {},
 ) {
     val roomObjects = remember(roomId) { MachineMoonBaseEnvironmentalCatalog.objectsInRoom(roomId) }
+    val roomObjectsById = remember(roomObjects) { roomObjects.associateBy { it.id } }
     val roomPedestal = remember(roomId) { MachineMoonBaseEnvironmentalCatalog.pedestalInRoom(roomId) }
     val roomConsole = remember(roomId) { MachineMoonBaseEnvironmentalCatalog.consoleInRoom(roomId) }
     val roomOptionalPuzzle = remember(roomId) { MachineMoonBaseEnvironmentalCatalog.optionalPuzzleInRoom(roomId) }
-    val isSanctumRoom = roomId == MachineMoonBaseEnvironmentalCatalog.ZEO_CRYSTAL_SANCTUM_ROOM_ID
-    val pedestalLit = roomPedestal != null &&
-        MachineMoonBaseEnvironmentEngine.isPedestalActivatedThisWeek(profile, roomPedestal.id, weekKey)
+
+    val floorIndex = room?.floorIndex ?: MachineMoonBasePhysicalEnvResolver.inferFloorFromRoomId(roomId)
+    val stageLayout = remember(
+        roomId,
+        floorIndex,
+        profile,
+        weekKey,
+        room?.id,
+        discoveredSecretIds,
+        isPuzzleSolved,
+        isCheckpointActivated,
+        selectedSceneryKey,
+    ) {
+        MachineMoonBasePhysicalEnvResolver.resolveExplorationRoomLayout(
+            roomId = roomId,
+            floorIndex = floorIndex,
+            profile = profile,
+            weekKey = weekKey,
+            room = room,
+            discoveredSecretIds = discoveredSecretIds,
+            isPuzzleSolved = isPuzzleSolved,
+            isCheckpointActivated = isCheckpointActivated,
+            selectedSceneryKey = selectedSceneryKey,
+        )
+    }
+    val pedestalLit = stageLayout.pedestalLit
+
+    // Single lightweight shared animation clock for all physical machinery on the room stage
+    val transition = rememberInfiniteTransition(label = "mmb_room_physical_env")
+    val animClockSec by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "mmb_room_clock",
+    )
+
+    val density = LocalDensity.current
+    val minTouchPx = with(density) { 48.dp.toPx() }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val stageW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val stageH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
 
-        // Activated Weapon Pedestal room environmental effect: golden lighting + Gold Zeo 王 room monitor
+        // Activated Weapon Pedestal room environmental effect: warm golden ambient wash
         if (pedestalLit) {
             Box(
                 modifier = Modifier
@@ -152,283 +217,177 @@ fun RoomEnvironmentSceneryOverlay(
                     )
                     .testTag("pedestal_room_golden_lighting"),
             )
-            // Room wall monitor displaying the Gold Zeo Ranger symbol (王)
-            Surface(
-                color = ObsidianVoid.copy(alpha = 0.86f),
-                shape = RoundedCornerShape(6.dp),
-                border = BorderStroke(1.2.dp, MorphinGold.copy(alpha = 0.85f)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .testTag("pedestal_room_gold_zeo_monitor"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    GoldZeoSymbolIcon(size = 24.dp, withMedallionFrame = true)
-                    Text(
-                        text = "MONITOR SYNC",
-                        color = MorphinGold,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
+        }
+
+        // Unified Integrated HD Pixel-Art Facility Machinery & Conduit Network Canvas
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("mmb_physical_room_machinery_canvas"),
+        ) {
+            with(MachineMoonBasePhysicalEnvRenderer) {
+                drawPhysicalStageLayout(
+                    layout = stageLayout,
+                    animClockSec = animClockSec,
+                )
             }
         }
 
-        // Strict active-combat rule: ZERO environmental interactions during active combat
+        // Physical wall-monitor Gold Zeo crest semantic anchor (strictly visible ONLY when pedestalLit == true)
+        if (pedestalLit) {
+            val monitorObj = stageLayout.objects.firstOrNull { it.showsGoldZeoCrest && !it.isInteractive }
+            val monitorRect = monitorObj?.resolveHitboxPx(stageW, stageH, minTouchPx)
+            Box(
+                modifier = if (monitorRect != null) {
+                    Modifier
+                        .offset { IntOffset(monitorRect.left.roundToInt(), monitorRect.top.roundToInt()) }
+                        .size(
+                            width = with(density) { monitorRect.width.toDp() },
+                            height = with(density) { monitorRect.height.toDp() },
+                        )
+                } else {
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .size(56.dp)
+                }
+                    .semantics { contentDescription = "Wall Monitor displaying Gold Zeo Ranger Symbol" }
+                    .testTag("pedestal_room_gold_zeo_monitor"),
+            )
+        }
+
+        // Strict active-combat rule: ZERO exploration environmental interactions during active combat
         if (isCombatLocked) return@BoxWithConstraints
 
-        // 1. Blended Environmental Objects (two-tap + tap-and-hold; NO pre-selection glow or marker!)
-        roomObjects.forEach { obj ->
-            val key = "obj:${obj.id}"
-            val isSelected = selectedSceneryKey == key
-            val condition = MachineMoonBaseEnvironmentEngine.getObjectCondition(profile, obj, weekKey)
-            val pxX = (stageW * obj.stageXFraction).roundToInt().coerceIn(28, (stageW - 60f).roundToInt().coerceAtLeast(28))
-            val pxY = (stageH * obj.stageYFraction).roundToInt().coerceIn(28, (stageH - 60f).roundToInt().coerceAtLeast(28))
+        // Exact hitbox-matched interactive overlays aligned directly over every physical object
+        stageLayout.objects
+            .filter { it.isInteractive }
+            .forEach { physObj ->
+                val hitRect = physObj.resolveHitboxPx(stageW, stageH, minTouchPx)
+                val isSelected = physObj.isSelected
+                val key = physObj.bindingKey
 
-            BlendedSceneryFixture(
-                modifier = Modifier
-                    .offset { IntOffset(pxX - 28, pxY - 28) }
-                    .testTag("env_obj_${obj.id}"),
-                isSelected = isSelected,
-                condition = condition,
-                contentDesc = if (isSelected) obj.inspectedName else obj.sceneryLabel,
-                onClick = {
-                    if (isSelected) {
-                        onOpenEnvObjectInteraction(obj)
-                    } else {
-                        onSelectScenery(key)
+                val onSecondTap: () -> Unit = {
+                    when (physObj.bindingKind) {
+                        PhysicalObjectBindingKind.EXPLORATION_OBJECT -> {
+                            physObj.refObjectId?.let { id -> roomObjectsById[id] }?.let(onOpenEnvObjectInteraction)
+                        }
+                        PhysicalObjectBindingKind.WEAPON_PEDESTAL -> {
+                            roomPedestal?.let(onOpenPedestal)
+                        }
+                        PhysicalObjectBindingKind.CIPHER_CONSOLE -> {
+                            roomConsole?.let(onOpenCipherConsole)
+                        }
+                        PhysicalObjectBindingKind.OPTIONAL_PUZZLE -> {
+                            roomOptionalPuzzle?.let(onOpenOptionalPuzzle)
+                        }
+                        PhysicalObjectBindingKind.ZEO_SANCTUM -> onOpenZeoSanctum()
+                        PhysicalObjectBindingKind.CORE_ROOM_PUZZLE -> {
+                            room?.puzzle?.let(onOpenPuzzle)
+                        }
+                        PhysicalObjectBindingKind.CONCEALED_SECRET_PANEL -> {
+                            physObj.refSecretRoomId?.let(onInvestigateSecretClue)
+                        }
+                        PhysicalObjectBindingKind.CHECKPOINT_MONUMENT -> {
+                            room?.let(onActivateCheckpoint)
+                        }
+                        else -> Unit
                     }
-                },
-                onLongClick = {
+                }
+
+                val onHoldInspect: () -> Unit = {
                     onSelectScenery(key)
-                    onInspectEnvObject(obj)
-                },
-            )
-        }
-
-        // 2. Blended Secret Weapon Pedestal (natural scenery silhouette — never telegraphed!)
-        if (roomPedestal != null) {
-            val key = "pedestal:${roomPedestal.id}"
-            val isSelected = selectedSceneryKey == key
-            val pedCond = if (pedestalLit) {
-                EnvObjectVisualCondition.PEDESTAL_RESONATING
-            } else {
-                EnvObjectVisualCondition.PEDESTAL_EMPTY
-            }
-            val pxX = (stageW * roomPedestal.stageXFraction).roundToInt().coerceIn(28, (stageW - 60f).roundToInt().coerceAtLeast(28))
-            val pxY = (stageH * roomPedestal.stageYFraction).roundToInt().coerceIn(28, (stageH - 60f).roundToInt().coerceAtLeast(28))
-
-            BlendedSceneryFixture(
-                modifier = Modifier
-                    .offset { IntOffset(pxX - 28, pxY - 28) }
-                    .testTag("env_pedestal_${roomPedestal.id}"),
-                isSelected = isSelected,
-                condition = pedCond,
-                contentDesc = if (isSelected) roomPedestal.inspectedName else roomPedestal.sceneryLabel,
-                onClick = {
-                    if (isSelected) {
-                        onOpenPedestal(roomPedestal)
-                    } else {
-                        onSelectScenery(key)
+                    when (physObj.bindingKind) {
+                        PhysicalObjectBindingKind.EXPLORATION_OBJECT -> {
+                            physObj.refObjectId?.let { id -> roomObjectsById[id] }?.let(onInspectEnvObject)
+                        }
+                        PhysicalObjectBindingKind.WEAPON_PEDESTAL -> {
+                            roomPedestal?.let(onInspectPedestal)
+                        }
+                        PhysicalObjectBindingKind.CIPHER_CONSOLE -> {
+                            roomConsole?.let(onOpenCipherConsole)
+                        }
+                        PhysicalObjectBindingKind.OPTIONAL_PUZZLE -> {
+                            roomOptionalPuzzle?.let(onOpenOptionalPuzzle)
+                        }
+                        PhysicalObjectBindingKind.ZEO_SANCTUM -> onOpenZeoSanctum()
+                        PhysicalObjectBindingKind.CORE_ROOM_PUZZLE -> {
+                            room?.puzzle?.let(onOpenPuzzle)
+                        }
+                        PhysicalObjectBindingKind.CONCEALED_SECRET_PANEL -> {
+                            physObj.refSecretRoomId?.let(onInvestigateSecretClue)
+                        }
+                        PhysicalObjectBindingKind.CHECKPOINT_MONUMENT -> {
+                            room?.let(onActivateCheckpoint)
+                        }
+                        else -> Unit
                     }
-                },
-                onLongClick = {
-                    onSelectScenery(key)
-                    onInspectPedestal(roomPedestal)
-                },
-            )
-        }
+                }
 
-        // 3. Blended Retro 5-Digit Zeo Cipher Console
-        if (roomConsole != null) {
-            val key = "console:${roomConsole.id}"
-            val isSelected = selectedSceneryKey == key
-            val solved = MachineMoonBaseEnvironmentEngine.isNormalCipherSolvedThisWeek(profile, roomConsole.id, weekKey)
-            val pxX = (stageW * 0.80f).roundToInt().coerceIn(28, (stageW - 60f).roundToInt().coerceAtLeast(28))
-            val pxY = (stageH * 0.44f).roundToInt().coerceIn(28, (stageH - 60f).roundToInt().coerceAtLeast(28))
+                val semanticDesc = if (isSelected || physObj.isDiscovered && !physObj.isHiddenUntilDiscovered) {
+                    if (isSelected) physObj.displayName else physObj.sceneryLabel
+                } else {
+                    physObj.sceneryLabel
+                }
 
-            BlendedSceneryFixture(
-                modifier = Modifier
-                    .offset { IntOffset(pxX - 28, pxY - 28) }
-                    .testTag("env_console_${roomConsole.id}"),
-                isSelected = isSelected,
-                condition = if (solved) EnvObjectVisualCondition.ACTIVE else EnvObjectVisualCondition.INTACT,
-                contentDesc = if (isSelected) roomConsole.consoleTitle else "Wall CRT Terminal",
-                onClick = {
-                    if (isSelected) {
-                        onOpenCipherConsole(roomConsole)
-                    } else {
-                        onSelectScenery(key)
-                    }
-                },
-                onLongClick = {
-                    onSelectScenery(key)
-                    onOpenCipherConsole(roomConsole)
-                },
-            )
-        }
-
-        // 4. Blended Optional 3-Strike Side Puzzle Console
-        if (roomOptionalPuzzle != null) {
-            val key = "opt_puz:${roomOptionalPuzzle.id}"
-            val isSelected = selectedSceneryKey == key
-            val solved = MachineMoonBaseEnvironmentEngine.isOptionalPuzzleSolved(profile, roomOptionalPuzzle.id, weekKey)
-            val locked = MachineMoonBaseEnvironmentEngine.isOptionalPuzzleLockedOut(profile, roomOptionalPuzzle.id, weekKey)
-            val cond = when {
-                solved -> EnvObjectVisualCondition.ACTIVE
-                locked -> EnvObjectVisualCondition.SEALED
-                else -> EnvObjectVisualCondition.INTACT
-            }
-            val pxX = (stageW * 0.22f).roundToInt().coerceIn(28, (stageW - 60f).roundToInt().coerceAtLeast(28))
-            val pxY = (stageH * 0.44f).roundToInt().coerceIn(28, (stageH - 60f).roundToInt().coerceAtLeast(28))
-
-            BlendedSceneryFixture(
-                modifier = Modifier
-                    .offset { IntOffset(pxX - 28, pxY - 28) }
-                    .testTag("env_opt_puz_${roomOptionalPuzzle.id}"),
-                isSelected = isSelected,
-                condition = cond,
-                contentDesc = if (isSelected) roomOptionalPuzzle.title else "Auxiliary Control Relay",
-                onClick = {
-                    if (isSelected) {
-                        onOpenOptionalPuzzle(roomOptionalPuzzle)
-                    } else {
-                        onSelectScenery(key)
-                    }
-                },
-                onLongClick = {
-                    onSelectScenery(key)
-                    onOpenOptionalPuzzle(roomOptionalPuzzle)
-                },
-            )
-        }
-
-        // 5. Floor 6 Hidden Zeo Resonance Vault (M6_D3) Central Sanctum Pedestal
-        if (isSanctumRoom) {
-            val key = "sanctum:M6_D3"
-            val isSelected = selectedSceneryKey == key
-            val status = MachineMoonBaseEnvironmentEngine.evaluateZeoCrystalUnlockStatus(profile, weekKey)
-            val pxX = (stageW * 0.50f).roundToInt().coerceIn(28, (stageW - 60f).roundToInt().coerceAtLeast(28))
-            val pxY = (stageH * 0.48f).roundToInt().coerceIn(28, (stageH - 60f).roundToInt().coerceAtLeast(28))
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(pxX - 30, pxY - 30) }
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (status.isSanctumUnlocked) MorphinGold.copy(alpha = 0.22f)
-                        else Color(0xFF1E242E).copy(alpha = 0.55f),
-                    )
-                    .then(
-                        if (isSelected) Modifier.border(2.dp, MorphinGold, CircleShape)
-                        else Modifier.border(1.dp, Color(0xFF475569).copy(alpha = 0.45f), CircleShape),
-                    )
-                    .combinedClickable(
-                        onClick = {
-                            if (isSelected) onOpenZeoSanctum() else onSelectScenery(key)
-                        },
-                        onLongClick = {
-                            onSelectScenery(key)
-                            onOpenZeoSanctum()
-                        },
-                    )
-                    .semantics { contentDescription = "Zeo Crystal Central Pedestal" }
-                    .testTag("env_zeo_sanctum_pedestal"),
-                contentAlignment = Alignment.Center,
-            ) {
-                ZeoCrystalInsigniaCanvas(size = 42.dp, unlocked = status.isSanctumUnlocked)
-            }
-        }
-    }
-}
-
-/**
- * Low-profile environmental fixture that blends naturally into Machine Moon Base scenery
- * without glowing outlines or puzzle markers prior to selection.
- * After interaction, its muted industrial condition updates (e.g., scorched/destroyed,
- * powered down, active indicator LED, or golden pedestal sheen).
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BlendedSceneryFixture(
-    isSelected: Boolean,
-    condition: EnvObjectVisualCondition,
-    contentDesc: String,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Muted, scenery-integrated steel/bronze tone when unselected (zero pre-inspection glow!)
-    val baseFill = when (condition) {
-        EnvObjectVisualCondition.DESTROYED -> Color(0xFF2B1C1C).copy(alpha = 0.62f)
-        EnvObjectVisualCondition.POWERED_OFF -> Color(0xFF1B2028).copy(alpha = 0.64f)
-        EnvObjectVisualCondition.SEALED -> Color(0xFF281820).copy(alpha = 0.65f)
-        EnvObjectVisualCondition.PEDESTAL_RESONATING -> MorphinGold.copy(alpha = 0.34f)
-        EnvObjectVisualCondition.ACTIVE, EnvObjectVisualCondition.UNLOCKED -> Color(0xFF1F352E).copy(alpha = 0.58f)
-        EnvObjectVisualCondition.REPAIRED -> Color(0xFF243447).copy(alpha = 0.58f)
-        EnvObjectVisualCondition.INTACT, EnvObjectVisualCondition.PEDESTAL_EMPTY -> Color(0xFF222933).copy(alpha = 0.48f)
-    }
-    val borderColor = when {
-        isSelected -> MorphinGold
-        condition == EnvObjectVisualCondition.PEDESTAL_RESONATING -> MorphinGold.copy(alpha = 0.70f)
-        else -> Color(0xFF475569).copy(alpha = 0.30f)
-    }
-
-    Box(
-        modifier = modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(baseFill)
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = borderColor,
-                shape = RoundedCornerShape(8.dp),
-            )
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            )
-            .semantics { contentDescription = contentDesc },
-        contentAlignment = Alignment.Center,
-    ) {
-        // Minimal structural panel silhouette (only subtle condition cues; NO puzzle/interactive markers)
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 22.dp, height = 6.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        when (condition) {
-                            EnvObjectVisualCondition.DESTROYED -> Color(0xFF7F1D1D).copy(alpha = 0.7f)
-                            EnvObjectVisualCondition.ACTIVE, EnvObjectVisualCondition.UNLOCKED -> SuccessGreen.copy(alpha = 0.65f)
-                            EnvObjectVisualCondition.PEDESTAL_RESONATING -> MorphinGold.copy(alpha = 0.85f)
-                            else -> Color(0xFF64748B).copy(alpha = 0.45f)
-                        },
-                    ),
-            )
-            Box(
-                modifier = Modifier
-                    .size(width = 16.dp, height = 10.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFF334155).copy(alpha = 0.55f)),
-            )
-            if (isSelected) {
-                Text(
-                    text = "TAP 2X",
-                    color = MorphinGold,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(hitRect.left.roundToInt(), hitRect.top.roundToInt()) }
+                        .size(
+                            width = with(density) { hitRect.width.toDp() },
+                            height = with(density) { hitRect.height.toDp() },
+                        )
+                        .combinedClickable(
+                            onClick = {
+                                if (isSelected) onSecondTap() else onSelectScenery(key)
+                            },
+                            onLongClick = onHoldInspect,
+                        )
+                        .semantics { contentDescription = semanticDesc }
+                        .then(if (physObj.testTag.isNotBlank()) Modifier.testTag(physObj.testTag) else Modifier),
                 )
+            }
+
+        // Compact diegetic contextual strip shown ONLY after the player selects a physical object
+        val selectedObj = stageLayout.objects.firstOrNull { it.isSelected && it.isInteractive }
+        if (selectedObj != null) {
+            val accent = selectedObj.zeoMechanic?.accentColor ?: MorphinGold
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.90f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.2.dp, accent.copy(alpha = 0.90f)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp, start = 12.dp, end = 12.dp)
+                    .testTag("env_selected_contextual_bar"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    selectedObj.zeoMechanic?.let { zm ->
+                        ZeoSymbolIcon(digit = zm.digit, size = 18.dp, withMedallionFrame = false)
+                    }
+                    Column {
+                        Text(
+                            text = selectedObj.displayName.uppercase(),
+                            color = TextPrimary,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${selectedObj.visualCondition.label} • Tap again to operate • Hold to inspect",
+                            color = accent,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
     }

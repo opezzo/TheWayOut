@@ -87,60 +87,97 @@ fun GoldZeoSymbolIcon(
         val cx = this.size.width * 0.5f
         val cy = this.size.height * 0.5f
         val r = minOf(this.size.width, this.size.height) * 0.46f
+        drawGoldZeoCrestGlyph(
+            cx = cx,
+            cy = cy,
+            radius = r,
+            withMedallionFrame = withMedallionFrame,
+            hollow = hollow,
+        )
+    }
+}
 
-        if (withMedallionFrame) {
-            drawAntiqueZeoMedallionBase(cx, cy, r)
-        }
+/**
+ * Reusable DrawScope helper to render the authentic Zeo Ranger symbol (digits 1–5) directly
+ * onto battlefield monitors, consoles, switches, and boss arena stations.
+ */
+internal fun DrawScope.drawZeoSymbolGlyph(
+    digit: Int,
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    withMedallionFrame: Boolean = true,
+    hollow: Boolean = false,
+) {
+    if (withMedallionFrame) {
+        drawAntiqueZeoMedallionBase(cx, cy, radius)
+    }
+    val symR = if (withMedallionFrame) radius * 0.64f else radius * 0.90f
+    drawZeoShape(digit = digit, cx = cx, cy = cy, r = symR, hollow = hollow)
+}
 
-        val g = if (withMedallionFrame) r * 0.66f else r * 0.88f
-        val goldHighlight = Color(0xFFFDE047)
-        val goldMid = Color(0xFFD4AF37)
-        val obsidianInlay = Color(0xFF14181F)
-        val strokeW = (g * 0.16f).coerceAtLeast(2.0f)
+/**
+ * Reusable DrawScope helper to render the authentic Gold Zeo Ranger symbol (王) directly onto
+ * wall-mounted facility monitors and resonating weapon pedestals.
+ */
+internal fun DrawScope.drawGoldZeoCrestGlyph(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    withMedallionFrame: Boolean = true,
+    hollow: Boolean = false,
+) {
+    if (withMedallionFrame) {
+        drawAntiqueZeoMedallionBase(cx, cy, radius)
+    }
 
-        val kanjiPath = Path().apply {
-            // Top angled-serif bar
-            moveTo(cx - g * 0.78f, cy - g * 0.76f)
-            lineTo(cx + g * 0.78f, cy - g * 0.76f)
-            lineTo(cx + g * 0.60f, cy - g * 0.48f)
-            lineTo(cx + g * 0.15f, cy - g * 0.48f)
-            lineTo(cx + g * 0.15f, cy - g * 0.14f)
-            lineTo(cx + g * 0.62f, cy - g * 0.14f)
-            lineTo(cx + g * 0.52f, cy + g * 0.14f)
-            lineTo(cx + g * 0.15f, cy + g * 0.14f)
-            lineTo(cx + g * 0.15f, cy + g * 0.48f)
-            lineTo(cx + g * 0.60f, cy + g * 0.48f)
-            lineTo(cx + g * 0.78f, cy + g * 0.76f)
-            lineTo(cx - g * 0.78f, cy + g * 0.76f)
-            lineTo(cx - g * 0.60f, cy + g * 0.48f)
-            lineTo(cx - g * 0.15f, cy + g * 0.48f)
-            lineTo(cx - g * 0.15f, cy + g * 0.14f)
-            lineTo(cx - g * 0.52f, cy + g * 0.14f)
-            lineTo(cx - g * 0.62f, cy - g * 0.14f)
-            lineTo(cx - g * 0.15f, cy - g * 0.14f)
-            lineTo(cx - g * 0.15f, cy - g * 0.48f)
-            lineTo(cx - g * 0.60f, cy - g * 0.48f)
-            close()
-        }
+    val g = if (withMedallionFrame) radius * 0.66f else radius * 0.88f
+    val goldHighlight = Color(0xFFFDE047)
+    val goldMid = Color(0xFFD4AF37)
+    val obsidianInlay = Color(0xFF14181F)
+    val strokeW = (g * 0.16f).coerceAtLeast(2.0f)
 
-        if (hollow) {
-            drawPath(
-                path = kanjiPath,
-                color = goldHighlight,
-                style = Stroke(width = (strokeW * 0.65f).coerceAtLeast(1.6f), join = StrokeJoin.Miter),
-            )
-        } else {
-            drawPath(path = kanjiPath, color = obsidianInlay)
-            drawPath(
-                path = kanjiPath,
-                brush = Brush.linearGradient(
-                    colors = listOf(goldHighlight, goldMid, goldHighlight),
-                    start = Offset(cx - g, cy - g),
-                    end = Offset(cx + g, cy + g),
-                ),
-                style = Stroke(width = (strokeW * 0.55f).coerceAtLeast(1.6f), join = StrokeJoin.Miter),
-            )
-        }
+    val kanjiPath = Path().apply {
+        moveTo(cx - g * 0.78f, cy - g * 0.76f)
+        lineTo(cx + g * 0.78f, cy - g * 0.76f)
+        lineTo(cx + g * 0.60f, cy - g * 0.48f)
+        lineTo(cx + g * 0.15f, cy - g * 0.48f)
+        lineTo(cx + g * 0.15f, cy - g * 0.14f)
+        lineTo(cx + g * 0.62f, cy - g * 0.14f)
+        lineTo(cx + g * 0.52f, cy + g * 0.14f)
+        lineTo(cx + g * 0.15f, cy + g * 0.14f)
+        lineTo(cx + g * 0.15f, cy + g * 0.48f)
+        lineTo(cx + g * 0.60f, cy + g * 0.48f)
+        lineTo(cx + g * 0.78f, cy + g * 0.76f)
+        lineTo(cx - g * 0.78f, cy + g * 0.76f)
+        lineTo(cx - g * 0.60f, cy + g * 0.48f)
+        lineTo(cx - g * 0.15f, cy + g * 0.48f)
+        lineTo(cx - g * 0.15f, cy + g * 0.14f)
+        lineTo(cx - g * 0.52f, cy + g * 0.14f)
+        lineTo(cx - g * 0.62f, cy - g * 0.14f)
+        lineTo(cx - g * 0.15f, cy - g * 0.14f)
+        lineTo(cx - g * 0.15f, cy - g * 0.48f)
+        lineTo(cx - g * 0.60f, cy - g * 0.48f)
+        close()
+    }
+
+    if (hollow) {
+        drawPath(
+            path = kanjiPath,
+            color = goldHighlight,
+            style = Stroke(width = (strokeW * 0.65f).coerceAtLeast(1.6f), join = StrokeJoin.Miter),
+        )
+    } else {
+        drawPath(path = kanjiPath, color = obsidianInlay)
+        drawPath(
+            path = kanjiPath,
+            brush = Brush.linearGradient(
+                colors = listOf(goldHighlight, goldMid, goldHighlight),
+                start = Offset(cx - g, cy - g),
+                end = Offset(cx + g, cy + g),
+            ),
+            style = Stroke(width = (strokeW * 0.55f).coerceAtLeast(1.6f), join = StrokeJoin.Miter),
+        )
     }
 }
 
@@ -163,6 +200,17 @@ fun ZeoCrystalInsigniaCanvas(
         val cx = this.size.width * 0.5f
         val cy = this.size.height * 0.5f
         val r = minOf(this.size.width, this.size.height) * 0.47f
+        drawZeoCrystalInsigniaGlyph(cx = cx, cy = cy, radius = r, unlocked = unlocked)
+    }
+}
+
+internal fun DrawScope.drawZeoCrystalInsigniaGlyph(
+    cx: Float,
+    cy: Float,
+    radius: Float,
+    unlocked: Boolean = true,
+) {
+        val r = radius
 
         val goldLight = if (unlocked) Color(0xFFFFF176) else Color(0xFF94A3B8)
         val goldMid = if (unlocked) Color(0xFFD9A326) else Color(0xFF64748B)
@@ -297,7 +345,6 @@ fun ZeoCrystalInsigniaCanvas(
             center = Offset(cx - r * 0.67f, cy),
             style = Stroke(width = 1.4f),
         )
-    }
 }
 
 private fun DrawScope.drawAntiqueZeoMedallionBase(cx: Float, cy: Float, r: Float) {

@@ -156,7 +156,9 @@ object LivingEnvironmentRenderer {
                 when (reactionStyle) {
                     CombatReactionStyle.CITADEL_CRIMSON_LIGHTNING_RESPONSE,
                     CombatReactionStyle.REACTOR_OVERLOAD_ARC,
+                    CombatReactionStyle.MOON_F4_HIGH_VOLTAGE_SURGE,
                     CombatReactionStyle.NEON_TRACK_OVERDRIVE_STROBE,
+                    CombatReactionStyle.ACT3_BRIDGE_ALERT_RIM_PULSE,
                     -> {
                         // Rim edge electric flicker along outer stage frame (keeps center fighters crisp)
                         drawRect(
@@ -173,9 +175,11 @@ object LivingEnvironmentRenderer {
                         )
                     }
                     CombatReactionStyle.FOUNDRY_SPARK_CASCADE,
+                    CombatReactionStyle.MOON_F2_CLOCKWORK_SPARK_BURST,
                     CombatReactionStyle.DESERT_EMBER_ERUPTION,
                     CombatReactionStyle.CANYON_DUST_CLOUD_SURGE,
                     CombatReactionStyle.LUNAR_DUST_SHOCK_RING,
+                    CombatReactionStyle.ACT3_CABIN_PRESSURE_SHUDDER,
                     -> {
                         // Ground-level impact dust/heat glow rising softly from the fighting plane
                         drawRect(
@@ -239,7 +243,11 @@ object LivingEnvironmentRenderer {
             }
             AmbientMotionKind.COMMAND_PYLON_ENERGY_HUM,
             AmbientMotionKind.REACTOR_PLASMA_CONDUIT_PULSE,
+            AmbientMotionKind.MOON_ORBITAL_PRISM_SWEEP,
+            AmbientMotionKind.MOON_TESLA_COIL_DISCHARGE,
+            AmbientMotionKind.MOON_OPTICAL_CRYSTAL_RESONANCE,
             AmbientMotionKind.SANCTUM_IMPERIAL_MONOLITH_HUM,
+            AmbientMotionKind.ASTRO_BRIDGE_HOLO_TELEMETRY,
             -> {
                 val bandY = horizonY * 0.86f
                 drawLine(
@@ -251,7 +259,9 @@ object LivingEnvironmentRenderer {
             }
             AmbientMotionKind.CITADEL_STORM_EMBER_DRIFT,
             AmbientMotionKind.FOUNDRY_SMELTER_HEAT_SHIMMER,
+            AmbientMotionKind.MOON_DYNAMO_CLOCKWORK_HUM,
             AmbientMotionKind.DESERT_FORGE_HEAT_HAZE,
+            AmbientMotionKind.SHUTTLE_CABIN_EMERGENCY_STROBE,
             -> {
                 drawRect(
                     brush = Brush.verticalGradient(
@@ -263,7 +273,9 @@ object LivingEnvironmentRenderer {
                     size = Size(w, horizonY * 0.48f),
                 )
             }
-            AmbientMotionKind.COSMIC_AURORA_STARDRIFT -> {
+            AmbientMotionKind.COSMIC_AURORA_STARDRIFT,
+            AmbientMotionKind.DEEP_SPACE_NEBULA_DRIFT,
+            -> {
                 val drift = sin(clock * 0.35f) * w * 0.08f
                 drawOval(
                     brush = Brush.radialGradient(
@@ -277,6 +289,7 @@ object LivingEnvironmentRenderer {
             }
             AmbientMotionKind.HYDRO_VAULT_BUBBLES_AND_STEAM,
             AmbientMotionKind.COASTAL_SPRAY_AND_LIGHTHOUSE,
+            AmbientMotionKind.UPPER_ATMOSPHERE_CLOUD_SLIPSTREAM,
             -> {
                 for (i in 0..4) {
                     val phase = (clock * 0.28f + i * 0.21f) % 1f
@@ -321,9 +334,12 @@ object LivingEnvironmentRenderer {
             PeriodicEventKind.LUNAR_ORBITAL_SHUTTLE_PASS,
             PeriodicEventKind.HIGHWAY_PATROL_HEADLIGHT_STREAK,
             PeriodicEventKind.SPEEDWAY_TURBO_LAP_FLASH,
+            PeriodicEventKind.ACT3_STRATOSPHERE_JET_STREAM,
             -> {
                 val trackY = horizonY * when (kind) {
-                    PeriodicEventKind.LUNAR_ORBITAL_SHUTTLE_PASS -> 0.28f
+                    PeriodicEventKind.LUNAR_ORBITAL_SHUTTLE_PASS,
+                    PeriodicEventKind.ACT3_STRATOSPHERE_JET_STREAM,
+                    -> 0.28f
                     PeriodicEventKind.ANGEL_GROVE_SKY_TRANSIT_SWEEP -> 0.68f
                     else -> 0.86f
                 }
@@ -341,7 +357,9 @@ object LivingEnvironmentRenderer {
                     cap = StrokeCap.Round,
                 )
             }
-            PeriodicEventKind.ZEDD_LIGHTNING_ARC_DISCHARGE -> {
+            PeriodicEventKind.ZEDD_LIGHTNING_ARC_DISCHARGE,
+            PeriodicEventKind.MOON_F4_TESLA_ARC_SURGE,
+            -> {
                 val boltX = w * 0.50f + parallaxX + sin(progress * 14f) * w * 0.04f
                 val path = Path().apply {
                     moveTo(boltX, 0f)
@@ -365,7 +383,9 @@ object LivingEnvironmentRenderer {
                     cap = StrokeCap.Round,
                 )
             }
-            PeriodicEventKind.STARLIGHT_COMET_TRANSIT -> {
+            PeriodicEventKind.STARLIGHT_COMET_TRANSIT,
+            PeriodicEventKind.ACT3_TERRA_VENTURE_BEACON_PASS,
+            -> {
                 val cx = w * (0.12f + progress * 0.78f) + parallaxX
                 val cy = horizonY * (0.14f + progress * 0.32f)
                 drawLine(
@@ -380,6 +400,10 @@ object LivingEnvironmentRenderer {
             PeriodicEventKind.SUBCRAFT_SONAR_AND_BALLAST_CYCLE,
             PeriodicEventKind.THRONE_BARRIER_HARMONIC_PULSE,
             PeriodicEventKind.SPIRE_GRID_RELAY_SURGE,
+            PeriodicEventKind.MOON_F2_DYNAMO_BUS_PULSE,
+            PeriodicEventKind.MOON_F3_RANGEFINDER_SWEEP,
+            PeriodicEventKind.MOON_F5_OPTICAL_PRISM_SWEEP,
+            PeriodicEventKind.ACT3_MEGASHIP_SHIELD_DIAGNOSTIC,
             -> {
                 val radius = w * (0.10f + progress * 0.44f)
                 drawCircle(

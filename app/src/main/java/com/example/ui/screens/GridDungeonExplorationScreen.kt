@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -914,100 +915,167 @@ fun GridDungeonExplorationScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(SteelSurface.copy(alpha = 0.7f))
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MachineMoonBaseFloorCatalog.floors.forEach { f ->
-                        val isSelected = f.floorIndex == currentFloorNumber
-                        val floorCheckpoints = activatedCheckpoints.filter { it.floorIndex == f.floorIndex }
-                        val hasActivatedCheckpoint = floorCheckpoints.isNotEmpty()
-                        val bossClearedThisWeek = com.example.model.GridDungeonProgressionEngine
-                            .isFloorBossClearedThisWeek(effectiveProfile, f.floorIndex, currentIsoWeek)
-                        val sectorStateLabel = when {
-                            isSelected -> "ACTIVE"
-                            hasActivatedCheckpoint -> "CHECKPOINT ACTIVE"
-                            else -> "NO CHECKPOINT"
-                        }
-                        Surface(
-                            onClick = {
-                                if (f.floorIndex != currentFloorNumber) {
-                                    when {
-                                        isCombatLocked -> {
-                                            val msg = "Floor travel is locked during active combat."
-                                            mapNoticeText = msg
-                                            roomNoticeText = msg
-                                        }
-                                        floorCheckpoints.isEmpty() -> {
-                                            val msg = "Activate a Checkpoint on Sector ${f.floorIndex} during this weekly run to fast-travel there."
-                                            mapNoticeText = msg
-                                            roomNoticeText = msg
-                                        }
-                                        floorCheckpoints.size == 1 -> {
-                                            performCheckpointFastTravel(floorCheckpoints.first())
-                                        }
-                                        else -> {
-                                            showCheckpointFastTravelDialog = true
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MachineMoonBaseFloorCatalog.floors.forEach { f ->
+                            val isSelected = f.floorIndex == currentFloorNumber
+                            val floorCheckpoints = activatedCheckpoints.filter { it.floorIndex == f.floorIndex }
+                            val hasActivatedCheckpoint = floorCheckpoints.isNotEmpty()
+                            val bossClearedThisWeek = com.example.model.GridDungeonProgressionEngine
+                                .isFloorBossClearedThisWeek(effectiveProfile, f.floorIndex, currentIsoWeek)
+                            val sectorStateLabel = when {
+                                isSelected -> "ACTIVE"
+                                hasActivatedCheckpoint -> "CHECKPOINT ACTIVE"
+                                else -> "NO CHECKPOINT"
+                            }
+                            Surface(
+                                onClick = {
+                                    if (f.floorIndex != currentFloorNumber) {
+                                        when {
+                                            isCombatLocked -> {
+                                                val msg = "Floor travel is locked during active combat."
+                                                mapNoticeText = msg
+                                                roomNoticeText = msg
+                                            }
+                                            floorCheckpoints.isEmpty() -> {
+                                                val msg = "Activate a Checkpoint on Sector ${f.floorIndex} during this weekly run to fast-travel there."
+                                                mapNoticeText = msg
+                                                roomNoticeText = msg
+                                            }
+                                            floorCheckpoints.size == 1 -> {
+                                                performCheckpointFastTravel(floorCheckpoints.first())
+                                            }
+                                            else -> {
+                                                showCheckpointFastTravelDialog = true
+                                            }
                                         }
                                     }
+                                },
+                                color = when {
+                                    isSelected -> MorphinGold.copy(alpha = 0.24f)
+                                    !hasActivatedCheckpoint || isCombatLocked -> ObsidianVoid.copy(alpha = 0.75f)
+                                    else -> ObsidianVoid
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = when {
+                                        isSelected -> MorphinGold
+                                        !hasActivatedCheckpoint -> RangerCrimson.copy(alpha = 0.55f)
+                                        bossClearedThisWeek -> SuccessGreen.copy(alpha = 0.8f)
+                                        else -> CyberCyan.copy(alpha = 0.65f)
+                                    },
+                                ),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("floor_selector_${f.floorIndex}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (!hasActivatedCheckpoint && !isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Lock,
+                                            contentDescription = "Sector ${f.floorIndex}: $sectorStateLabel",
+                                            tint = RangerCrimson,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = "SEC ${f.floorIndex}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = when {
+                                            isSelected -> MorphinGold
+                                            !hasActivatedCheckpoint -> TextSecondary
+                                            else -> TextPrimary
+                                        },
+                                    )
+                                    if (bossClearedThisWeek) {
+                                        Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = "Sector ${f.floorIndex} Boss Cleared ($sectorStateLabel)",
+                                            tint = SuccessGreen,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Legitimate Checkpoint Fast Travel Button (available whenever >=1 checkpoint activated this week)
+                        Surface(
+                            onClick = {
+                                if (isCombatLocked) {
+                                    val msg = "Checkpoint fast travel is locked during active combat."
+                                    mapNoticeText = msg
+                                    roomNoticeText = msg
+                                } else {
+                                    showCheckpointFastTravelDialog = true
                                 }
                             },
-                            color = when {
-                                isSelected -> MorphinGold.copy(alpha = 0.24f)
-                                !hasActivatedCheckpoint || isCombatLocked -> ObsidianVoid.copy(alpha = 0.75f)
-                                else -> ObsidianVoid
-                            },
+                            color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold.copy(alpha = 0.18f) else ObsidianVoid,
                             border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = when {
-                                    isSelected -> MorphinGold
-                                    !hasActivatedCheckpoint -> RangerCrimson.copy(alpha = 0.55f)
-                                    bossClearedThisWeek -> SuccessGreen.copy(alpha = 0.8f)
-                                    else -> CyberCyan.copy(alpha = 0.65f)
-                                },
+                                1.dp,
+                                if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else BorderSteel,
                             ),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
-                                .testTag("floor_selector_${f.floorIndex}"),
+                                .testTag("btn_top_checkpoint_fast_travel"),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (!hasActivatedCheckpoint && !isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Lock,
-                                        contentDescription = "Sector ${f.floorIndex}: $sectorStateLabel",
-                                        tint = RangerCrimson,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                }
-                                Text(
-                                    text = "SEC ${f.floorIndex}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = when {
-                                        isSelected -> MorphinGold
-                                        !hasActivatedCheckpoint -> TextSecondary
-                                        else -> TextPrimary
-                                    },
+                                Icon(
+                                    imageVector = Icons.Filled.Bolt,
+                                    contentDescription = "Checkpoint Fast Travel",
+                                    tint = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
+                                    modifier = Modifier.size(14.dp),
                                 )
-                                if (bossClearedThisWeek) {
-                                    Icon(
-                                        imageVector = Icons.Filled.CheckCircle,
-                                        contentDescription = "Sector ${f.floorIndex} Boss Cleared ($sectorStateLabel)",
-                                        tint = SuccessGreen,
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                }
+                                Text(
+                                    text = "TRAVEL (${activatedCheckpoints.size})",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
+                                )
                             }
+                        }
+
+                        // Permanent Dungeon Journal Button (spoiler-free discovery log)
+                        Surface(
+                            onClick = { showDungeonJournalDialog = true },
+                            color = ObsidianVoid,
+                            border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_open_dungeon_journal"),
+                        ) {
+                            Text(
+                                text = "JOURNAL",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = CyberCyan,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+                            )
                         }
                     }
 
-                    // Grid Scanner Ping Button (1 charge per floor, recharged once per floor at checkpoints)
+                    // Pinned Grid Scanner Ping Button (always visible on portrait screens without horizontal scrolling)
                     Surface(
                         onClick = {
                             if (isCombatLocked) {
@@ -1052,7 +1120,7 @@ fun GridDungeonExplorationScreen(
                             .testTag("btn_grid_scanner_ping"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -1071,6 +1139,7 @@ fun GridDungeonExplorationScreen(
                         }
                     }
 
+                    // Pinned Contextual Scanner Recharge Button (visible immediately when at an eligible Checkpoint)
                     if (canRechargeHere) {
                         Surface(
                             onClick = {
@@ -1102,72 +1171,12 @@ fun GridDungeonExplorationScreen(
                         ) {
                             Text(
                                 text = "RECHARGE SCANNER",
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MorphinGold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
                             )
                         }
-                    }
-
-                    // Legitimate Checkpoint Fast Travel Button (available whenever >=1 checkpoint activated this week)
-                    Surface(
-                        onClick = {
-                            if (isCombatLocked) {
-                                val msg = "Checkpoint fast travel is locked during active combat."
-                                mapNoticeText = msg
-                                roomNoticeText = msg
-                            } else {
-                                showCheckpointFastTravelDialog = true
-                            }
-                        },
-                        color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold.copy(alpha = 0.18f) else ObsidianVoid,
-                        border = BorderStroke(
-                            1.dp,
-                            if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else BorderSteel,
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_top_checkpoint_fast_travel"),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Bolt,
-                                contentDescription = "Checkpoint Fast Travel",
-                                tint = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "TRAVEL (${activatedCheckpoints.size})",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (activatedCheckpoints.isNotEmpty() && !isCombatLocked) MorphinGold else TextSecondary,
-                            )
-                        }
-                    }
-
-                    // Permanent Dungeon Journal Button (spoiler-free discovery log)
-                    Surface(
-                        onClick = { showDungeonJournalDialog = true },
-                        color = ObsidianVoid,
-                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.7f)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_open_dungeon_journal"),
-                    ) {
-                        Text(
-                            text = "JOURNAL",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = CyberCyan,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
-                        )
                     }
                 }
             }
@@ -1540,6 +1549,7 @@ fun GridDungeonExplorationScreen(
         com.example.ui.components.LivingGraphicNovelOverlay(
             presentation = activeGraphicNovel,
             onDismiss = { activeGraphicNovel = null },
+            floorIndex = currentFloorNumber,
         )
         }
         }
@@ -2683,34 +2693,39 @@ private fun PlayableRoomInstanceContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        // Scrollable Room Environment Viewport
-        Column(
+        // Scrollable Room Environment Viewport (adaptive stage height keeps room actions visible above the fold on portrait phones)
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .weight(1f),
         ) {
-            // Room Battlefield Presentation Card (reuses Ranger Saga CombatStageCanvas in Exploration Mode:
-            // Rangers stand in normal battle positions; zero walking/movement; room environment is primary subject)
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(
-                    width = 1.5.dp,
-                    color = when {
-                        room.hasCheckpoint && room.checkpointDef != null -> Color(room.checkpointDef.accentColorHex)
-                        room.bossTriggerCondition != null && !isBossTriggered -> MorphinGold
-                        room.category.isCombat -> RangerCrimson
-                        else -> CyberCyan
-                    },
-                ),
-                colors = CardDefaults.cardColors(containerColor = SteelSurface),
+            val stageCardHeight = (maxHeight * 0.44f).coerceIn(210.dp, 260.dp)
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(340.dp)
-                    .testTag("room_backdrop_card_${room.id}"),
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // Room Battlefield Presentation Card (reuses Ranger Saga CombatStageCanvas in Exploration Mode:
+                // Rangers stand in normal battle positions; zero walking/movement; room environment is primary subject)
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        width = 1.5.dp,
+                        color = when {
+                            room.hasCheckpoint && room.checkpointDef != null -> Color(room.checkpointDef.accentColorHex)
+                            room.bossTriggerCondition != null && !isBossTriggered -> MorphinGold
+                            room.category.isCombat -> RangerCrimson
+                            else -> CyberCyan
+                        },
+                    ),
+                    colors = CardDefaults.cardColors(containerColor = SteelSurface),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(stageCardHeight)
+                        .testTag("room_backdrop_card_${room.id}"),
+                ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     com.example.combat.CombatStageCanvas(
                         state = explorationStageState,
@@ -2733,7 +2748,7 @@ private fun PlayableRoomInstanceContent(
                             ),
                     )
 
-                    // Prompt 2 Natural Scenery Interactive Overlay (two-tap + tap-and-hold, golden pedestal lighting & monitors)
+                    // Integrated Physical Battlefield Scenery Overlay (two-tap + tap-and-hold, pipes, conduits, furnaces, monitors)
                     com.example.ui.components.RoomEnvironmentSceneryOverlay(
                         roomId = room.id,
                         profile = effectiveProfile,
@@ -2748,6 +2763,13 @@ private fun PlayableRoomInstanceContent(
                         onOpenCipherConsole = onOpenCipherConsole,
                         onOpenOptionalPuzzle = onOpenOptionalPuzzle,
                         onOpenZeoSanctum = onOpenZeoSanctum,
+                        room = room,
+                        discoveredSecretIds = discoveredSecretIds,
+                        isPuzzleSolved = isPuzzleSolved,
+                        isCheckpointActivated = isCheckpointActivated,
+                        onOpenPuzzle = onOpenPuzzle,
+                        onInvestigateSecretClue = onInvestigateSecretClue,
+                        onActivateCheckpoint = onActivateCheckpoint,
                         modifier = Modifier.fillMaxSize(),
                     )
 
@@ -3283,6 +3305,7 @@ private fun PlayableRoomInstanceContent(
                     }
                 }
             }
+        }
         }
 
         // Fixed Bottom Section: Tactical Information Panel directly above LEFT — UP — DOWN — RIGHT controls

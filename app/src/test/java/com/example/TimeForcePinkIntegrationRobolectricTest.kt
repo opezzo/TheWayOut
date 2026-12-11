@@ -184,10 +184,12 @@ class TimeForcePinkIntegrationRobolectricTest {
         assertEquals("suit_time_force_pink_vector_cycle", cyclePkg!!.entityId)
 
         listOf(basePkg, v5Pkg, cyclePkg).forEach { pkg ->
-            assertEquals(12, pkg.sequences.size)
+            assertEquals(14, pkg.sequences.size)
             assertNotNull(pkg.sequenceFor(HdRangerAnimState.MODE_TRANSFORM))
             assertNotNull(pkg.sequenceFor(HdRangerAnimState.VICTORY))
             assertNotNull(pkg.sequenceFor(HdRangerAnimState.ULTIMATE_ABILITY))
+            assertNotNull(pkg.sequences[HdRangerAnimState.ENTRANCE.stateKey])
+            assertNotNull(pkg.sequences[HdRangerAnimState.ROLL_CALL.stateKey])
         }
 
         // Verify approved static artwork registry entries and drawable decoding

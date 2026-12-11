@@ -116,14 +116,31 @@ object MachineMoonBaseStageVisualOverlay {
         camera: BattlefieldCameraState,
         idlePulse: Float,
     ) {
-        if (state.dungeonRoomId.isNullOrBlank()) return
-        val pulseAlpha = 0.05f + 0.03f * sin(idlePulse * 2f * PI.toFloat())
+        if (state.dungeonRoomId.isBlank() && state.dungeonFloorNumber !in 1..6) return
+        val pulseAlpha = if (state.isPedestalActivatedRoom) {
+            0.14f + 0.05f * sin(idlePulse * 2f * PI.toFloat())
+        } else {
+            0.04f + 0.02f * sin(idlePulse * 2f * PI.toFloat())
+        }
+        val topTint = if (state.isPedestalActivatedRoom) {
+            Color(0xFFFDE047)
+        } else {
+            when (state.dungeonFloorNumber) {
+                1 -> Color(0xFFF97316)
+                2 -> Color(0xFFFACC15)
+                3 -> Color(0xFF3B82F6)
+                4 -> Color(0xFF22C55E)
+                5 -> Color(0xFFEF4444)
+                6 -> Color(0xFFD97706)
+                else -> Color(0xFFFACC15)
+            }
+        }
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFFFACC15).copy(alpha = pulseAlpha),
+                    topTint.copy(alpha = pulseAlpha),
                     Color.Transparent,
-                    Color(0xFF05070C).copy(alpha = 0.14f),
+                    Color(0xFF05070C).copy(alpha = 0.16f),
                 ),
             ),
             size = size,
@@ -136,14 +153,52 @@ object MachineMoonBaseStageVisualOverlay {
         idlePulse: Float,
         stageClockSec: Float,
     ) {
-        if (state.dungeonRoomId.isNullOrBlank()) return
-        val shimmer = 0.08f + 0.04f * cos(stageClockSec * 2.2f)
-        drawLine(
-            color = Color(0xFF38BDF8).copy(alpha = shimmer),
-            start = Offset(0f, size.height * 0.62f),
-            end = Offset(size.width, size.height * 0.62f),
-            strokeWidth = 1.5f,
-        )
+        if (state.dungeonRoomId.isBlank() && state.dungeonFloorNumber !in 1..6) return
+        val hazard = state.roomCombatHazard ?: return
+        val accent = hazard.linkedZeoMechanic?.accentColor ?: Color(0xFF38BDF8)
+
+        when (hazard.state) {
+            CombatHazardState.INACTIVE,
+            CombatHazardState.DISABLED_WEEKLY,
+            -> {
+                // Dormant / disabled machinery stays completely quiet and unlit (no false hazard glow!)
+            }
+            CombatHazardState.WARNING -> {
+                val warnPulse = 0.28f + 0.25f * sin(stageClockSec * 7f)
+                val deckY = camera.horizonYPx + camera.groundPlaneHeightPx * 0.22f
+                drawLine(
+                    color = accent.copy(alpha = warnPulse),
+                    start = Offset(size.width * 0.08f, deckY),
+                    end = Offset(size.width * 0.92f, deckY),
+                    strokeWidth = 2.4f,
+                )
+            }
+            CombatHazardState.ACTIVE,
+            CombatHazardState.OVERLOADED,
+            -> {
+                val intensity = if (hazard.state == CombatHazardState.OVERLOADED) 1.0f else 0.72f
+                val pulse = 0.55f + 0.45f * cos(stageClockSec * 8.5f)
+                val bandY = camera.horizonYPx + camera.groundPlaneHeightPx * 0.18f
+                drawLine(
+                    color = accent.copy(alpha = 0.65f * intensity * pulse),
+                    start = Offset(size.width * 0.06f, bandY),
+                    end = Offset(size.width * 0.94f, bandY),
+                    strokeWidth = if (hazard.state == CombatHazardState.OVERLOADED) 4.2f else 2.8f,
+                )
+                // Directional steam / electrical / optical discharge particles along hazard lane
+                val count = if (hazard.state == CombatHazardState.OVERLOADED) 6 else 4
+                for (i in 0 until count) {
+                    val t = (stageClockSec * 0.9f + i / count.toFloat()) % 1f
+                    val px = size.width * (0.12f + 0.76f * ((i + 0.5f) / count.toFloat()))
+                    val py = bandY - t * 28f
+                    drawCircle(
+                        color = accent.copy(alpha = (1f - t) * 0.55f * intensity),
+                        radius = 3.5f + t * 5f,
+                        center = Offset(px, py),
+                    )
+                }
+            }
+        }
     }
 
     fun DrawScope.drawBossInvulnerabilityAndEnlargementField(
@@ -153,13 +208,19 @@ object MachineMoonBaseStageVisualOverlay {
         baseSpriteScale: Float,
         idlePulse: Float,
     ) {
-        if (!unit.isAlive || unit.barrierShieldHp <= 0) return
-        val radius = 56f * baseSpriteScale * (1f + 0.05f * sin(idlePulse * 2f * PI.toFloat()))
+        val isMachineBossInvuln = state.machineBossState?.isBossInvulnerable == true && unit.isBossInvulnerable
+        if (!unit.isAlive || (unit.barrierShieldHp <= 0 && !isMachineBossInvuln)) return
+        val radius = 58f * baseSpriteScale * (1f + 0.05f * sin(idlePulse * 2f * PI.toFloat()))
+        val shieldColor = if (isMachineBossInvuln) {
+            state.machineBossState?.nextRequiredCondition?.zeoMechanic?.accentColor ?: Color(0xFFFACC15)
+        } else {
+            Color(0xFF38BDF8)
+        }
         drawCircle(
-            color = Color(0xFF38BDF8).copy(alpha = 0.28f),
+            color = shieldColor.copy(alpha = 0.34f),
             radius = radius,
             center = Offset(pos.x, pos.y - radius * 0.55f),
-            style = Stroke(width = 3f),
+            style = Stroke(width = 3.2f),
         )
     }
 

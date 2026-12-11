@@ -524,7 +524,7 @@ object LivingEnvironmentProfileRegistry {
         environmentId = BattlefieldEnvironmentRegistry.MOON_F2_POWER_WORKSHOP.id,
         displayName = "Machine Moon Power & Toy Workshop",
         ambient = AmbientActivitySpec(
-            motionKind = AmbientMotionKind.FOUNDRY_SMELTER_HEAT_SHIMMER,
+            motionKind = AmbientMotionKind.MOON_DYNAMO_CLOCKWORK_HUM,
             description = "Copper dynamo coils cycling yellow power routing buses and brass clockwork gears.",
             naturalTempoScale = 1.0f,
             maxParticles = 10,
@@ -532,7 +532,7 @@ object LivingEnvironmentProfileRegistry {
             secondaryAccent = Color(0xFFF59E0B),
         ),
         periodicEvent = PeriodicEventSpec(
-            eventKind = PeriodicEventKind.FOUNDRY_MOLTEN_POUR_GLOW,
+            eventKind = PeriodicEventKind.MOON_F2_DYNAMO_BUS_PULSE,
             displayName = "Dynamo Power Bus Pulse",
             intervalSec = 8.5f,
             durationSec = 2.2f,
@@ -540,7 +540,7 @@ object LivingEnvironmentProfileRegistry {
             accentColor = MorphinGold,
         ),
         combatReactive = CombatReactiveSpec(
-            reactionStyle = CombatReactionStyle.FOUNDRY_SPARK_CASCADE,
+            reactionStyle = CombatReactionStyle.MOON_F2_CLOCKWORK_SPARK_BURST,
             supportedTriggers = allTriggers,
             pixelVfxEffectId = "vfx_elem_lightning",
             maxPulseAlpha = 0.22f,
@@ -586,7 +586,7 @@ object LivingEnvironmentProfileRegistry {
         environmentId = BattlefieldEnvironmentRegistry.MOON_F3_TARGETING_GALLERY.id,
         displayName = "Machine Moon Orbital Targeting Gallery",
         ambient = AmbientActivitySpec(
-            motionKind = AmbientMotionKind.COMMAND_PYLON_ENERGY_HUM,
+            motionKind = AmbientMotionKind.MOON_ORBITAL_PRISM_SWEEP,
             description = "Cobalt-blue prism targeting arrays sweeping orbital rangefinders over the lunar horizon.",
             naturalTempoScale = 0.96f,
             maxParticles = 10,
@@ -594,7 +594,7 @@ object LivingEnvironmentProfileRegistry {
             secondaryAccent = Color(0xFF3B82F6),
         ),
         periodicEvent = PeriodicEventSpec(
-            eventKind = PeriodicEventKind.SPIRE_GRID_RELAY_SURGE,
+            eventKind = PeriodicEventKind.MOON_F3_RANGEFINDER_SWEEP,
             displayName = "Orbital Rangefinder Sweep",
             intervalSec = 8.2f,
             durationSec = 2.1f,
@@ -602,7 +602,7 @@ object LivingEnvironmentProfileRegistry {
             accentColor = CyberCyan,
         ),
         combatReactive = CombatReactiveSpec(
-            reactionStyle = CombatReactionStyle.PYLON_RESONANCE_RIPPLE,
+            reactionStyle = CombatReactionStyle.MOON_F3_PRISM_REFRACTION_FLASH,
             supportedTriggers = allTriggers,
             pixelVfxEffectId = "vfx_def_energy_shield",
             maxPulseAlpha = 0.22f,
@@ -650,7 +650,7 @@ object LivingEnvironmentProfileRegistry {
         environmentId = BattlefieldEnvironmentRegistry.MOON_F4_VOLTAGE_ARENA.id,
         displayName = "Machine Moon High-Voltage Surge Arena",
         ambient = AmbientActivitySpec(
-            motionKind = AmbientMotionKind.REACTOR_PLASMA_CONDUIT_PULSE,
+            motionKind = AmbientMotionKind.MOON_TESLA_COIL_DISCHARGE,
             description = "Towering emerald Tesla capacitor pylons discharging electric arcs across arena catwalks.",
             naturalTempoScale = 1.06f,
             maxParticles = 12,
@@ -658,7 +658,7 @@ object LivingEnvironmentProfileRegistry {
             secondaryAccent = Color(0xFF4ADE80),
         ),
         periodicEvent = PeriodicEventSpec(
-            eventKind = PeriodicEventKind.REACTOR_COOLANT_VENT_CYCLE,
+            eventKind = PeriodicEventKind.MOON_F4_TESLA_ARC_SURGE,
             displayName = "Tesla Overload Arc Discharge",
             intervalSec = 7.4f,
             durationSec = 2.0f,
@@ -666,7 +666,7 @@ object LivingEnvironmentProfileRegistry {
             accentColor = DragonEmerald,
         ),
         combatReactive = CombatReactiveSpec(
-            reactionStyle = CombatReactionStyle.REACTOR_OVERLOAD_ARC,
+            reactionStyle = CombatReactionStyle.MOON_F4_HIGH_VOLTAGE_SURGE,
             supportedTriggers = allTriggers,
             pixelVfxEffectId = "vfx_elem_lightning",
             maxPulseAlpha = 0.24f,
@@ -712,7 +712,7 @@ object LivingEnvironmentProfileRegistry {
         environmentId = BattlefieldEnvironmentRegistry.MOON_F5_OPTICAL_SPIRE.id,
         displayName = "Machine Moon Royal Optical Sync Spire",
         ambient = AmbientActivitySpec(
-            motionKind = AmbientMotionKind.SANCTUM_IMPERIAL_MONOLITH_HUM,
+            motionKind = AmbientMotionKind.MOON_OPTICAL_CRYSTAL_RESONANCE,
             description = "Crimson optical frequency crystals resonating around Queen Machina's gilded command spire.",
             naturalTempoScale = 0.94f,
             maxParticles = 10,
@@ -720,7 +720,7 @@ object LivingEnvironmentProfileRegistry {
             secondaryAccent = MorphinGold,
         ),
         periodicEvent = PeriodicEventSpec(
-            eventKind = PeriodicEventKind.THRONE_BARRIER_HARMONIC_PULSE,
+            eventKind = PeriodicEventKind.MOON_F5_OPTICAL_PRISM_SWEEP,
             displayName = "Optical Frequency Prism Sweep",
             intervalSec = 8.4f,
             durationSec = 2.3f,
@@ -728,7 +728,7 @@ object LivingEnvironmentProfileRegistry {
             accentColor = RangerCrimson,
         ),
         combatReactive = CombatReactiveSpec(
-            reactionStyle = CombatReactionStyle.SANCTUM_GOLD_SHOCKWAVE_ECHO,
+            reactionStyle = CombatReactionStyle.MOON_F5_IMPERIAL_OPTICAL_FLARE,
             supportedTriggers = allTriggers,
             pixelVfxEffectId = "vfx_elem_fire",
             maxPulseAlpha = 0.24f,
@@ -1462,6 +1462,206 @@ object LivingEnvironmentProfileRegistry {
         ),
     )
 
+    // 15. Act III: Upper Atmosphere Cloud Deck (High-altitude zero-gravity escort engagement)
+    val ACT3_UPPER_ATMOSPHERE = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.ACT3_UPPER_ATMOSPHERE.id,
+        displayName = "Upper Atmosphere Cloud Deck",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.UPPER_ATMOSPHERE_CLOUD_SLIPSTREAM,
+            description = "High-altitude stratospheric mist ribbons streaming across Earth's sunlit curvature.",
+            naturalTempoScale = 0.94f,
+            maxParticles = 10,
+            primaryAccent = Color(0xFF38BDF8),
+            secondaryAccent = Color(0xFFBAE6FD),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.ACT3_STRATOSPHERE_JET_STREAM,
+            displayName = "Stratosphere Jet Stream Sweep",
+            intervalSec = 8.8f,
+            durationSec = 2.5f,
+            targetLayer = 1,
+            accentColor = Color(0xFF7DD3FC),
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.ACT3_ATMOSPHERE_SONIC_RIPPLE,
+            supportedTriggers = heavyTriggers,
+            pixelVfxEffectId = "vfx_env_aftermath_smoke",
+            maxPulseAlpha = 0.20f,
+            accentColor = Color(0xFF38BDF8),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF1D4ED8),
+            rimAccent = Color(0xFFBAE6FD),
+            lightShaftIntensity = 0.16f,
+        ),
+        objects = emptyList(),
+        hazards = emptyList(),
+    )
+
+    // 16. Act III: Terra Venture Deep Space Transit (Zero-gravity orbital corridor)
+    val ACT3_DEEP_SPACE_TRANSIT = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.ACT3_DEEP_SPACE_TRANSIT.id,
+        displayName = "Terra Venture Deep Space Corridor",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.DEEP_SPACE_NEBULA_DRIFT,
+            description = "Deep-space indigo nebula drift and distant Terra Venture hull beacons.",
+            naturalTempoScale = 0.86f,
+            maxParticles = 12,
+            primaryAccent = Color(0xFF6366F1),
+            secondaryAccent = Color(0xFF38BDF8),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.ACT3_TERRA_VENTURE_BEACON_PASS,
+            displayName = "Terra Venture Signal Relay Pass",
+            intervalSec = 9.6f,
+            durationSec = 2.6f,
+            targetLayer = 1,
+            accentColor = Color(0xFF67E8F9),
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.ACT3_DEEP_SPACE_WARP_ECHO,
+            supportedTriggers = heavyTriggers,
+            pixelVfxEffectId = "vfx_def_energy_shield",
+            maxPulseAlpha = 0.22f,
+            accentColor = Color(0xFF6366F1),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF131336),
+            rimAccent = Color(0xFF38BDF8),
+            lightShaftIntensity = 0.14f,
+        ),
+        objects = emptyList(),
+        hazards = emptyList(),
+    )
+
+    // 17. Act III: Astro Megaship Command Bridge (Interior boarding defense deck)
+    val ACT3_ASTRO_MEGASHIP_INTERIOR = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id,
+        displayName = "Astro Megaship Command Bridge",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.ASTRO_BRIDGE_HOLO_TELEMETRY,
+            description = "Cyan holographic star-charts and defensive bulkhead diagnostics pulsing along the bridge.",
+            naturalTempoScale = 0.98f,
+            maxParticles = 10,
+            primaryAccent = Color(0xFF06B6D4),
+            secondaryAccent = Color(0xFF67E8F9),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.ACT3_MEGASHIP_SHIELD_DIAGNOSTIC,
+            displayName = "Megaship Shield Matrix Diagnostic",
+            intervalSec = 7.8f,
+            durationSec = 2.1f,
+            targetLayer = 2,
+            accentColor = Color(0xFF22D3EE),
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.ACT3_BRIDGE_ALERT_RIM_PULSE,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_def_energy_shield",
+            maxPulseAlpha = 0.22f,
+            accentColor = Color(0xFF06B6D4),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF0B253A),
+            rimAccent = Color(0xFF67E8F9),
+            lightShaftIntensity = 0.15f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_astro_bridge_shield_console",
+                environmentId = BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id,
+                displayName = "DECA Shield Telemetry Console",
+                category = EnvObjectCategory.CONSOLE_SWITCH,
+                placement = EnvStagePlacement(0.11f, 0.58f, renderLayer = 3, slotKey = "LEFT_BRIDGE_CONSOLE"),
+                accentColor = Color(0xFF22D3EE),
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.SHIELD_ACTING_TEAM,
+                    magnitude = 120,
+                    statusEffect = StatusEffectType.SHIELD,
+                    statusTurns = 2,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} engages DECA's Bridge Defense Matrix — squad shielded!",
+                ),
+                contextualPrompt = "DECA SHIELD",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
+    // 18. Act III: Terra Venture Rescue Shuttle Cabin (Interior boarding defense bay)
+    val ACT3_CIVILIAN_SHUTTLE_INTERIOR = LivingEnvironmentProfile(
+        environmentId = BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id,
+        displayName = "Terra Venture Rescue Shuttle Cabin",
+        ambient = AmbientActivitySpec(
+            motionKind = AmbientMotionKind.SHUTTLE_CABIN_EMERGENCY_STROBE,
+            description = "Warm amber cabin emergency beacons and pressurized life-support vents along shelter ribs.",
+            naturalTempoScale = 0.95f,
+            maxParticles = 10,
+            primaryAccent = Color(0xFFF59E0B),
+            secondaryAccent = Color(0xFFFCD34D),
+        ),
+        periodicEvent = PeriodicEventSpec(
+            eventKind = PeriodicEventKind.ACT3_SHUTTLE_CABIN_VENT_CYCLE,
+            displayName = "Cabin Pressure Equalizer Cycle",
+            intervalSec = 8.4f,
+            durationSec = 2.2f,
+            targetLayer = 2,
+            accentColor = Color(0xFFFBBF24),
+        ),
+        combatReactive = CombatReactiveSpec(
+            reactionStyle = CombatReactionStyle.ACT3_CABIN_PRESSURE_SHUDDER,
+            supportedTriggers = allTriggers,
+            pixelVfxEffectId = "vfx_env_aftermath_smoke",
+            maxPulseAlpha = 0.21f,
+            accentColor = Color(0xFFF59E0B),
+        ),
+        lighting = LightingAtmosphereProfile(
+            ambientTint = Color(0xFF2B1C0E),
+            rimAccent = Color(0xFFFBBF24),
+            lightShaftIntensity = 0.15f,
+        ),
+        objects = listOf(
+            LivingEnvObjectDef(
+                id = "obj_shuttle_bulkhead_lock",
+                environmentId = BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id,
+                displayName = "Passenger Bulkhead Seal",
+                category = EnvObjectCategory.DOOR_MACHINERY,
+                placement = EnvStagePlacement(0.11f, 0.58f, renderLayer = 3, slotKey = "LEFT_CABIN_SEAL"),
+                accentColor = Color(0xFFF59E0B),
+                isInteractive = true,
+                rangerRule = ActorInteractionRule(
+                    allowed = true,
+                    allowedTriggers = setOf(EnvInteractionTrigger.COMBAT_ACTION),
+                    epCost = 10,
+                    consumesTurn = true,
+                    cooldownTurns = 3,
+                    maxUsesPerEncounter = 2,
+                ),
+                enemyRule = ActorInteractionRule(allowed = false, enemyAiAuthorized = false),
+                rangerOutcome = EnvInteractionOutcomeSpec(
+                    outcomeKind = EnvOutcomeKind.SHIELD_ACTING_TEAM,
+                    magnitude = 115,
+                    statusEffect = StatusEffectType.SHIELD,
+                    statusTurns = 2,
+                    pixelVfxEffectId = "vfx_def_energy_shield",
+                    summaryTemplate = "{actor} reinforces the Rescue Shuttle Bulkhead Seal!",
+                ),
+                contextualPrompt = "SEAL BULKHEAD",
+            ),
+        ),
+        hazards = emptyList(),
+    )
+
     val allProfiles: List<LivingEnvironmentProfile> = listOf(
         ANGEL_GROVE_CITYSCAPE,
         TOWER_STANDARD_SPIRE,
@@ -1481,6 +1681,10 @@ object LivingEnvironmentProfileRegistry {
         STARLIGHT_DUNES,
         COASTAL_WIND_CLIFFS,
         SUBCRAFT_VAULT,
+        ACT3_UPPER_ATMOSPHERE,
+        ACT3_DEEP_SPACE_TRANSIT,
+        ACT3_ASTRO_MEGASHIP_INTERIOR,
+        ACT3_CIVILIAN_SHUTTLE_INTERIOR,
     )
 
     private val byEnvironmentId: Map<String, LivingEnvironmentProfile> =

@@ -325,7 +325,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_king_mondo,
                 resName = "hd_sheet_mmb_king_mondo",
-                md5 = "623f7f2a13e6ba1e0041543f78fa62a0",
+                md5 = "4e3444a03da782cb2cdb8a65b5d551af",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.BOSS_DAMOCLES_LIGHTNING,
@@ -340,7 +340,7 @@ object HdMachineMoonBaseEnemyPackages {
     private val giantMondoAtlas = HdAtlasSheetMeta(
         drawableRes = R.drawable.hd_sheet_mmb_giant_king_mondo,
         resourceName = "hd_sheet_mmb_giant_king_mondo",
-        md5Hash = "7c0402257c8917a4f4104bcf80159dba",
+        md5Hash = "e96bcc7a3adf1f3633d015c82765757a",
         atlasWidthPx = 1536,
         atlasHeightPx = 1536,
         cellWidthPx = 384,
@@ -622,7 +622,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_bomb_cog,
                 resName = "hd_sheet_mmb_bomb_cog",
-                md5 = "c139904a0c1abaa64c067c914fd2e3fb",
+                md5 = "cc1b8d501ede0eebbe612ed38df03586",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.ENEMY_BOMB_FUSE_TICK,
@@ -644,7 +644,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_conduit_drone,
                 resName = "hd_sheet_mmb_conduit_drone",
-                md5 = "46a3d21c61949aba4433a05135791d91",
+                md5 = "ee64dabdf0ce867cdd532d88cae0319c",
             ),
             weight = HdMotionWeightProfile.AGILE_MARTIAL,
             telegraphCue = HdVfxCueType.ENEMY_SHIELD_TETHER,
@@ -670,7 +670,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_prince_sprocket,
                 resName = "hd_sheet_mmb_prince_sprocket",
-                md5 = "c3b7511780cc485c3badaaeee48fac54",
+                md5 = "4d3b44c65b3b6517d33e46fc31f9368c",
             ),
             weight = HdMotionWeightProfile.AGILE_MARTIAL,
             telegraphCue = HdVfxCueType.ENEMY_BOMB_FUSE_TICK,
@@ -692,7 +692,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_queen_machina,
                 resName = "hd_sheet_mmb_queen_machina",
-                md5 = "6e08d7a563cd5917062df4bd8f442106",
+                md5 = "6f5d2617d6967cb21a7f83154061ef62",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.BOSS_MONOCLE_ORBITAL_BEAM,
@@ -714,7 +714,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_princess_archerina,
                 resName = "hd_sheet_mmb_princess_archerina",
-                md5 = "0b64e03292e1a3e55353304daab202a4",
+                md5 = "64279c26394d3096a1a67721533db3f8",
             ),
             weight = HdMotionWeightProfile.AGILE_MARTIAL,
             telegraphCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,
@@ -736,7 +736,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_prince_gasket,
                 resName = "hd_sheet_mmb_prince_gasket",
-                md5 = "684c95a673db95e47fc58ee3df33abd2",
+                md5 = "c856c9d7d660a52eb4fb3a99ab9aaba3",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,
@@ -758,7 +758,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_klank_orbus,
                 resName = "hd_sheet_mmb_klank_orbus",
-                md5 = "cefb04101c3c001108b13e2bab67a12d",
+                md5 = "0bf93ccd5410d695c626420ef7f545db",
             ),
             weight = HdMotionWeightProfile.AGILE_MARTIAL,
             telegraphCue = HdVfxCueType.ENV_STEAM_VENT,
@@ -853,7 +853,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_sheet_mmb_klank_solo,
                 resourceName = "hd_sheet_mmb_klank_solo",
-                md5Hash = "0222d0fe92d239035f0ae6d6a3930b60",
+                md5Hash = "372e02cb913f75275c496a6d1bd75068",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 512,
                 cellWidthPx = 256,
@@ -879,7 +879,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_sheet_mmb_orbus_solo,
                 resourceName = "hd_sheet_mmb_orbus_solo",
-                md5Hash = "223b60c10a07aee58ac6fc92337faefc",
+                md5Hash = "2def4b74975aac1a9ac2777778e80105",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 512,
                 cellWidthPx = 256,
@@ -904,7 +904,7 @@ object HdMachineMoonBaseEnemyPackages {
             atlas = atlas24(
                 resId = R.drawable.hd_sheet_mmb_artillery,
                 resName = "hd_sheet_mmb_artillery",
-                md5 = "390c940ebee1b006181ace1c6a87f9c2",
+                md5 = "8e3484017404d3994e831647cd113c08",
             ),
             weight = HdMotionWeightProfile.HEAVY_MECHANICAL,
             telegraphCue = HdVfxCueType.ENEMY_TELEGRAPH_LOCK,

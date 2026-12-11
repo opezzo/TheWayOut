@@ -33,4 +33,5 @@ tmp/
 src/assets/images/
 public/assets/aistudio/
 
-
+# TEMPORARY: Staged GitHub push (Batch 1 - code & base assets; will be un-ignored in ~40MB chunks)
+app/src/main/res/drawable-nodpi/hd_anim_*.png

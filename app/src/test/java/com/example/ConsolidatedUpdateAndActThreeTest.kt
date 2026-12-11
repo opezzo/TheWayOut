@@ -182,13 +182,14 @@ class ConsolidatedUpdateAndActThreeTest {
         assertTrue("Act II 2-11 outro should reference the Terra Venture civilian rescue shuttle", act2OutroText.contains("shuttle", ignoreCase = true))
         assertFalse("Act II 2-11 outro must not use Tor the Shuttle Zord", act2OutroText.contains("Tor the Shuttle", ignoreCase = true))
 
-        // Act III is registered in EarthPrimeCampaignCatalog.acts with 10 missions
+        // Act III is registered in EarthPrimeCampaignCatalog.acts with 9 missions (3-9 concludes Beat 9 & Beat 10)
         val act3 = EarthPrimeCampaignCatalog.actById(EarthPrimeCampaignCatalog.ACT_3_ID)
         assertNotNull(act3)
         assertEquals(3, act3!!.actNumber)
-        assertEquals(10, act3.missions.size)
+        assertEquals(9, act3.missions.size)
         assertEquals("3-1", act3.missions.first().missionCode)
-        assertEquals("3-10", act3.missions.last().missionCode)
+        assertEquals("3-9", act3.missions.last().missionCode)
+        assertTrue(act3.missions.last().isActFinale)
 
         // Completion unlocks Astro Megazord permanently + Astro Starlight Spire Tower
         assertEquals(EarthPrimeActThreeCatalog.ASTRO_MEGAZORD_ID, act3.completionPackage.permanentZordId)
@@ -245,13 +246,18 @@ class ConsolidatedUpdateAndActThreeTest {
         assertEquals(BattlefieldEnvironmentRegistry.ACT3_ASTRO_MEGASHIP_INTERIOR.id, envAstroInterior.id)
         assertEquals(BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id, envShuttleInterior.id)
 
-        // Civilian shuttle protection mission exists, Multi-Zord space battles exist, dual boarding interiors exist
+        // Civilian shuttle protection mission exists, Multi-Zord space battles exist, boarding interior & anomaly cues exist
         assertTrue(act3.missions.any { it.protectedAlly?.id == EarthPrimeActThreeCatalog.act3ProtectedCivilianShuttle.id })
+        assertTrue(act3.missions.any { it.environmentCue == "ACT3_UPPER_ATMOSPHERE" })
+        assertTrue(act3.missions.any { it.environmentCue == "ACT3_OPEN_SPACE" })
         assertTrue(act3.missions.any { it.environmentCue == "ACT3_ASTRO_INTERIOR" })
-        assertTrue(act3.missions.any { it.environmentCue == "ACT3_SHUTTLE_INTERIOR" })
         assertTrue(act3.missions.any { it.environmentCue == "ACT3_EMP_DISABLE" })
         assertTrue(act3.missions.any { it.environmentCue == "ACT3_GRID_MUTATION" })
-        assertTrue(act3.missions.last().forcedStoryZordIds.containsAll(listOf("zord_astro_megazord", "zord_mega_winger")))
+        assertTrue(
+            act3.missions.last().forcedStoryZordIds.containsAll(
+                listOf(EarthPrimeActThreeCatalog.ASTRO_MEGASHIP_ZORD_ID, EarthPrimeActThreeCatalog.MEGA_WINGER_ZORD_ID),
+            ),
+        )
 
         // Zero-gravity space & upper-atmosphere battlefields do not render a flat floor
         assertTrue( envUpper.isZeroGravitySpaceOrSky)

@@ -28,7 +28,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_idle,
             resourceName = "hd_anim_ninja_crimson_idle",
-            md5Hash = "42f80e8eb3c1aa921fae3273e75bff80",
+            md5Hash = "bab3f8029f3688beec7d8fc1a7b38aed",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -40,7 +40,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_battle_idle,
             resourceName = "hd_anim_ninja_crimson_battle_idle",
-            md5Hash = "e6d35197ad94f00118019e072fc9ba65",
+            md5Hash = "4b2a3b942523cdda6f183de12b0163d0",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -52,7 +52,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_basic_attack,
             resourceName = "hd_anim_ninja_crimson_basic_attack",
-            md5Hash = "5a5cef085d6e94af023c9dd345df0090",
+            md5Hash = "fcac464c2f4546e8f35fa01c0aafee72",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -64,7 +64,7 @@ internal object HdThunderSpritePackages {
         weaponAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_weapon_attack,
             resourceName = "hd_anim_ninja_crimson_weapon_attack",
-            md5Hash = "065508f93c6121b6be49df4d68ac532a",
+            md5Hash = "479f2c5ba2d7d339ee932f820bdcac26",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -76,7 +76,7 @@ internal object HdThunderSpritePackages {
         uniqueAbilityAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_unique_ability,
             resourceName = "hd_anim_ninja_crimson_unique_ability",
-            md5Hash = "b5700f5914a4fa5df3fdecd7e6348569",
+            md5Hash = "26bac77e7b650678c34b8ccdc22ff3cc",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -88,7 +88,7 @@ internal object HdThunderSpritePackages {
         ultimateAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_ultimate,
             resourceName = "hd_anim_ninja_crimson_ultimate",
-            md5Hash = "c7ab7829ed3d3070b71af1aa95d5c564",
+            md5Hash = "84d872264147f0e77d9ed0b327674ce4",
             atlasWidthPx = 1536,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -100,7 +100,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_hit,
             resourceName = "hd_anim_ninja_crimson_hit",
-            md5Hash = "a0406052cf7477c8967e9aa3769e1332",
+            md5Hash = "0246a9479732bd4b0c85c98f67abb9b9",
             atlasWidthPx = 768,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -112,7 +112,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_victory,
             resourceName = "hd_anim_ninja_crimson_victory",
-            md5Hash = "f6b4ea95f1834fa53ecde9f27b9a0b18",
+            md5Hash = "925f999db2f1c4670ad78f4f6f2062e0",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -124,7 +124,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_crimson_defeat,
             resourceName = "hd_anim_ninja_crimson_defeat",
-            md5Hash = "5262e1da3a8d676d9ea099ae3b505093",
+            md5Hash = "4774280999cc76bc150fdb8106f69073",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -146,7 +146,7 @@ internal object HdThunderSpritePackages {
         idleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_idle,
             resourceName = "hd_anim_ninja_navy_idle",
-            md5Hash = "38fae113c137154a65c21b6905dd8fe3",
+            md5Hash = "b7d1ad68c130f8d170efb1a77a383fd6",
             atlasWidthPx = 1024,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -158,7 +158,7 @@ internal object HdThunderSpritePackages {
         battleIdleAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_battle_idle,
             resourceName = "hd_anim_ninja_navy_battle_idle",
-            md5Hash = "f5dec9d43a971b54b46ce447a67c2662",
+            md5Hash = "deb61802a10356773baea4d71206a17b",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -172,7 +172,7 @@ internal object HdThunderSpritePackages {
         basicAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_basic_attack,
             resourceName = "hd_anim_ninja_navy_basic_attack",
-            md5Hash = "1a03f49506388715c99c4bf233922e73",
+            md5Hash = "d6ab60681d57292d87f97303b6e686c6",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -184,7 +184,7 @@ internal object HdThunderSpritePackages {
         weaponAttackAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_weapon_attack,
             resourceName = "hd_anim_ninja_navy_weapon_attack",
-            md5Hash = "9564334b415868923d8c0139afd5519e",
+            md5Hash = "dde8ca3b81ea4504c64aef2abfada072",
             atlasWidthPx = 1024,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -196,7 +196,7 @@ internal object HdThunderSpritePackages {
         uniqueAbilityAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_unique_ability,
             resourceName = "hd_anim_ninja_navy_unique_ability",
-            md5Hash = "0867f7148f0808f658fae18c6a463442",
+            md5Hash = "770305521597c6a16492b677743f2787",
             atlasWidthPx = 1536,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -208,7 +208,7 @@ internal object HdThunderSpritePackages {
         ultimateAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_ultimate,
             resourceName = "hd_anim_ninja_navy_ultimate",
-            md5Hash = "3ff0f3b29b9c36dc6b800ae35b850119",
+            md5Hash = "cbbcecd430cc17c1a2703f65594d371e",
             atlasWidthPx = 1536,
             atlasHeightPx = 1024,
             cellWidthPx = CELL_PX,
@@ -220,7 +220,7 @@ internal object HdThunderSpritePackages {
         hitAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_hit,
             resourceName = "hd_anim_ninja_navy_hit",
-            md5Hash = "e2ca9294d8fa0ffce0a1dfbd9138b52a",
+            md5Hash = "b14ada3ee427e81ca96174cdc30d60f2",
             atlasWidthPx = 768,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,
@@ -232,7 +232,7 @@ internal object HdThunderSpritePackages {
         victoryAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_victory,
             resourceName = "hd_anim_ninja_navy_victory",
-            md5Hash = "21cfe32f2c97f93bca2cd66eae14a08f",
+            md5Hash = "82f3505aa4c0b04fd958eebb47a5f50b",
             atlasWidthPx = 1024,
             atlasHeightPx = 768,
             cellWidthPx = CELL_PX,
@@ -244,7 +244,7 @@ internal object HdThunderSpritePackages {
         defeatAtlas = HdAtlasSheetMeta(
             drawableRes = R.drawable.hd_anim_ninja_navy_defeat,
             resourceName = "hd_anim_ninja_navy_defeat",
-            md5Hash = "db8a46ac97540ffacd9f85567b7789e4",
+            md5Hash = "e955a9595ee06b5168aef56c44a64cb0",
             atlasWidthPx = 1280,
             atlasHeightPx = 512,
             cellWidthPx = CELL_PX,

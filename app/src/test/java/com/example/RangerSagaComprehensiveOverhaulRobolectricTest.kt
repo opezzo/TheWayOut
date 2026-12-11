@@ -334,12 +334,14 @@ class RangerSagaComprehensiveOverhaulRobolectricTest {
             HdRangerAnimState.VICTORY to 24,
             HdRangerAnimState.DEFEAT to 18,
             HdRangerAnimState.MODE_TRANSFORM to 48,
+            HdRangerAnimState.ENTRANCE to 16,
+            HdRangerAnimState.ROLL_CALL to 16,
         )
 
         val opts = BitmapFactory.Options().apply { inScaled = false }
 
         packages.forEach { pkg ->
-            assertEquals("${pkg.entityId} must define all 12 expanded sequences", 12, pkg.sequences.size)
+            assertEquals("${pkg.entityId} must define all 14 expanded sequences", 14, pkg.sequences.size)
             expectedMinFrames.forEach { (state, minFrames) ->
                 val seq = pkg.sequences[state.stateKey]
                 assertNotNull("${pkg.entityId} missing sequence $state", seq)

@@ -317,6 +317,11 @@ private fun RangerSagaShell(
         viewModel.setGridDungeonCombatActive(isGridDungeonCombatActive)
     }
 
+    val presentationState by viewModel.presentationDirector.state.collectAsStateWithLifecycle()
+    LaunchedEffect(battleState != null) {
+        viewModel.presentationDirector.setCombatContextActive(battleState != null)
+    }
+
     LaunchedEffect(hasRequestedPlay, dashboardState) {
         if (hasRequestedPlay && dashboardState is UiState.Success) {
             hasEnteredCommandHub = true
@@ -682,21 +687,23 @@ private fun RangerSagaShell(
                                                     } else {
                                                         "${actMission.missionCode}: ${actMission.title}"
                                                     }
-                                                    activeCutscene = ActiveCutscenePrompt(
-                                                        scene = actMission.introScene,
-                                                        confirmLabel = "DEPLOY TO BATTLE",
-                                                        onConfirm = {
-                                                            activeCutscene = null
-                                                            viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
-                                                            triggerDeployOverlay(label)
-                                                            combatViewModel.startMissionBattle(
-                                                                mission = actMission.toMissionDef(),
-                                                                profile = data.profile,
-                                                                ownedRangers = data.rangers,
-                                                                ownedZords = data.zords,
-                                                                difficulty = difficulty,
-                                                            )
-                                                        },
+                                                    viewModel.presentationDirector.enqueue(
+                                                        com.example.ui.presentation.PresentationEventAdapters.fromCampaignScene(
+                                                            scene = actMission.introScene,
+                                                            missionId = actMission.id,
+                                                            confirmLabel = "DEPLOY TO BATTLE",
+                                                            onComplete = {
+                                                                viewModel.onEngageActivity(ActivityDomain.ACTIVE_BATTLE)
+                                                                triggerDeployOverlay(label)
+                                                                combatViewModel.startMissionBattle(
+                                                                    mission = actMission.toMissionDef(),
+                                                                    profile = data.profile,
+                                                                    ownedRangers = data.rangers,
+                                                                    ownedZords = data.zords,
+                                                                    difficulty = difficulty,
+                                                                )
+                                                            },
+                                                        ),
                                                     )
                                                 }
                                             },
@@ -707,10 +714,11 @@ private fun RangerSagaShell(
                                             onClaimActChallenge = viewModel::claimActChallenge,
                                             onClaimActMastery = viewModel::claimActMastery,
                                             onReplayCutscene = { scene ->
-                                                activeCutscene = ActiveCutscenePrompt(
-                                                    scene = scene,
-                                                    confirmLabel = "CLOSE BRIEFING",
-                                                    onConfirm = { activeCutscene = null },
+                                                viewModel.presentationDirector.enqueue(
+                                                    com.example.ui.presentation.PresentationEventAdapters.fromCampaignScene(
+                                                        scene = scene,
+                                                        confirmLabel = "CLOSE BRIEFING",
+                                                    ),
                                                 )
                                             },
                                             onClaimDailyMission = viewModel::claimDailyMission,
@@ -1248,24 +1256,73 @@ private fun RangerSagaShell(
                     null
                 },
                 onExitBattle = {
+                    val lastEvt = lastBattleCompletionEvent
+                    val missionCfg = lastEvt?.config as? BattleLaunchConfig.Mission
                     val finishedActOutro = if (resultSummary?.victory == true) {
-                        val missionCfg = lastBattleCompletionEvent?.config as? BattleLaunchConfig.Mission
                         missionCfg?.mission?.id?.let {
                             com.example.model.EarthPrimeCampaignCatalog.missionById(it)?.outroScene
                         }
                     } else {
                         null
                     }
+                    val leadRangerId = activeBattle.allies.firstOrNull { !it.isZord }?.id
                     isDungeonMapOverlayInBattle = false
                     deployTransitionTitle = null
                     viewModel.clearTowerOutcomeError()
                     combatViewModel.exitBattle()
                     if (finishedActOutro != null) {
-                        activeCutscene = ActiveCutscenePrompt(
-                            scene = finishedActOutro,
-                            confirmLabel = "RETURN TO BASE",
-                            onConfirm = { activeCutscene = null },
+                        viewModel.presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.fromCampaignScene(
+                                scene = finishedActOutro,
+                                missionId = missionCfg?.mission?.id,
+                                confirmLabel = "RETURN TO BASE",
+                            ),
                         )
+                    } else if (resultSummary?.victory == true && missionCfg != null) {
+                        val summary = resultSummary
+                        val rewardItems = buildList {
+                            if (summary.coinsEarned > 0L) {
+                                add(
+                                    com.example.model.RewardToastItem(
+                                        kind = com.example.model.RewardCardVisualKind.POWER_COINS,
+                                        label = "Power Coins",
+                                        quantityText = "+${summary.coinsEarned}",
+                                        accentColor = com.example.ui.theme.MorphinGold,
+                                    ),
+                                )
+                            }
+                            if (summary.crystalsEarned > 0L) {
+                                add(
+                                    com.example.model.RewardToastItem(
+                                        kind = com.example.model.RewardCardVisualKind.MORPHIN_CRYSTALS,
+                                        label = "Crystals",
+                                        quantityText = "+${summary.crystalsEarned}",
+                                        accentColor = com.example.ui.theme.CyberCyan,
+                                    ),
+                                )
+                            }
+                            if (summary.playerXpEarned > 0L) {
+                                add(
+                                    com.example.model.RewardToastItem(
+                                        kind = com.example.model.RewardCardVisualKind.PASS_XP,
+                                        label = "XP",
+                                        quantityText = "+${summary.playerXpEarned}",
+                                        accentColor = com.example.ui.theme.DragonEmerald,
+                                    ),
+                                )
+                            }
+                        }
+                        if (rewardItems.isNotEmpty()) {
+                            viewModel.presentationDirector.enqueue(
+                                com.example.ui.presentation.PresentationEventAdapters.forMissionCompletion(
+                                    missionId = missionCfg.mission.id,
+                                    missionTitle = missionCfg.mission.title,
+                                    starsEarned = summary.starsEarned,
+                                    rewardItems = rewardItems,
+                                    leadRangerId = leadRangerId,
+                                ),
+                            )
+                        }
                     }
                 },
                 isAdvancingTowerFloor = isRecordingTowerOutcome,
@@ -1484,9 +1541,15 @@ private fun RangerSagaShell(
             )
         }
 
+        // Single Unified 4-Level Living Graphic Novel Presentation Host
+        com.example.ui.presentation.LivingGraphicNovelHost(
+            director = viewModel.presentationDirector,
+        )
+
         // Global centered, semi-transparent, non-obstructive Reward Collection overlay
+        // Coordinated with LivingGraphicNovelHost so blocking reveals never collide with toasts.
         com.example.ui.components.GlobalRewardNotificationOverlay(
-            event = activeRewardToast,
+            event = if (presentationState.isBlockingOverlayActive) null else activeRewardToast,
         )
 
         val activeTutorial by viewModel.activeTutorial.collectAsStateWithLifecycle()

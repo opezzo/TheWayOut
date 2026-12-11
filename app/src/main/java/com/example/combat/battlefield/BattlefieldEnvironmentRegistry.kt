@@ -615,11 +615,11 @@ object BattlefieldEnvironmentRegistry {
         TOWER_ADVANCED_ABYSS,
         TOWER_EXPERT_ZEDD_CITADEL,
         MOON_FOUNDRY_DECK,
+        MOON_THRONE_SANCTUM,
         MOON_F2_POWER_WORKSHOP,
         MOON_F3_TARGETING_GALLERY,
         MOON_F4_VOLTAGE_ARENA,
         MOON_F5_OPTICAL_SPIRE,
-        MOON_THRONE_SANCTUM,
         MOON_BASE_APPROACH,
         ANGEL_GROVE_HIGHWAY,
         TURBO_SPEEDWAY,
@@ -634,8 +634,15 @@ object BattlefieldEnvironmentRegistry {
         ACT3_CIVILIAN_SHUTTLE_INTERIOR,
     )
 
-    private val byDrawableRes: Map<Int, BattlefieldEnvironmentSpec> =
-        allEnvironments.associateBy { it.backdropResId }
+    /**
+     * Primary backdrop drawable lookup (first-registered primary environment wins when themed
+     * floor/interior variants reuse a base backdrop drawable).
+     */
+    private val byDrawableRes: Map<Int, BattlefieldEnvironmentSpec> = buildMap {
+        allEnvironments.forEach { spec ->
+            putIfAbsent(spec.backdropResId, spec)
+        }
+    }
 
     private val byId: Map<String, BattlefieldEnvironmentSpec> =
         allEnvironments.associateBy { it.id }
@@ -649,10 +656,11 @@ object BattlefieldEnvironmentRegistry {
      * Resolves the authoritative battlefield environment for any active [BattleState].
      * Priority:
      * 1. Explicit Act III / curated [BattleState.environmentCue]
-     * 2. Explicit [BattleState.customBackdropResId] (e.g., Grid Dungeon room backdrops or curated overrides)
-     * 3. Mode-specific authentic environment (Battle Tower spires, Endless Arena, Clan Raid, PvP)
-     * 4. Thematic mission/operation title matching against existing environment collection
-     * 5. Iconic Angel Grove Neon Plaza fallback
+     * 2. Machine Moon Base Floors 2–5 themed environments when in Grid Dungeon Floors 2–5
+     * 3. Explicit [BattleState.customBackdropResId] (e.g., Grid Dungeon room backdrops or curated overrides)
+     * 4. Mode-specific authentic environment (Battle Tower spires, Endless Arena, Clan Raid, PvP)
+     * 5. Thematic mission/operation title matching against existing environment collection
+     * 6. Iconic Angel Grove Neon Plaza fallback
      */
     fun resolveForBattleState(state: BattleState): BattlefieldEnvironmentSpec {
         when (state.environmentCue) {
@@ -660,6 +668,20 @@ object BattlefieldEnvironmentRegistry {
             "ACT3_OPEN_SPACE", "ACT3_EMP_DISABLE", "ACT3_GRID_MUTATION" -> return ACT3_DEEP_SPACE_TRANSIT
             "ACT3_ASTRO_INTERIOR" -> return ACT3_ASTRO_MEGASHIP_INTERIOR
             "ACT3_SHUTTLE_INTERIOR" -> return ACT3_CIVILIAN_SHUTTLE_INTERIOR
+        }
+
+        if (state.mode == BattleMode.GRID_DUNGEON) {
+            val moonBackdropOrDefault = state.customBackdropResId == null ||
+                state.customBackdropResId == R.drawable.img_dungeon_moon_foundry ||
+                state.customBackdropResId == R.drawable.img_dungeon_moon_throne_sanctum
+            if (moonBackdropOrDefault) {
+                when (state.dungeonFloorNumber) {
+                    2 -> return MOON_F2_POWER_WORKSHOP
+                    3 -> return MOON_F3_TARGETING_GALLERY
+                    4 -> return MOON_F4_VOLTAGE_ARENA
+                    5 -> return MOON_F5_OPTICAL_SPIRE
+                }
+            }
         }
 
         val explicitRes = state.customBackdropResId

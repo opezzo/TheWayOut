@@ -149,8 +149,45 @@ fun CombatStageCanvas(
     onInteractLivingEnvObject: (String) -> Unit = {},
     inspectedTargetOverride: CombatantInspectionTarget? = null,
     isExplorationMode: Boolean = false,
+    onTriggerBossMechanic: (conditionId: String, zeoMechanic: com.example.model.ZeoSignatureMechanic?, signatureTag: String?) -> Unit = { _, _, _ -> },
+    onCounterBattleBomb: (redirectToEnemy: Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
+    var selectedStageBossMechId by remember(state.dungeonRoomId, state.machineBossState?.currentPhaseIndex, state.turnNumber) {
+        mutableStateOf<String?>(null)
+    }
+    var selectedStageBombId by remember(state.dungeonRoomId, state.activeBombs.size, state.turnNumber) {
+        mutableStateOf<String?>(null)
+    }
+    val combatPhysicalLayout = remember(
+        isExplorationMode,
+        state.dungeonRoomId,
+        state.dungeonFloorNumber,
+        state.isPedestalActivatedRoom,
+        state.roomCombatHazard,
+        state.dungeonEnvObjects,
+        state.selectedEnvObjectId,
+        state.machineBossState,
+        state.activeBombs,
+        selectedStageBossMechId,
+        selectedStageBombId,
+    ) {
+        if (isExplorationMode) {
+            null
+        } else {
+            com.example.model.MachineMoonBasePhysicalEnvResolver.resolveCombatStageLayout(
+                state = state,
+                selectedBossMechanicId = selectedStageBossMechId,
+                selectedBombId = selectedStageBombId,
+            )
+        }
+    }
+    val combatPhysicalByEnvId = remember(combatPhysicalLayout) {
+        combatPhysicalLayout?.objects
+            ?.mapNotNull { obj -> obj.combatEnvObjectId?.let { it to obj } }
+            ?.toMap()
+            ?: emptyMap()
+    }
     remember<Unit>(context) {
         ApprovedRangerBitmapStore.init(context)
         com.example.combat.vfx.pixel.PixelVfxAssetLibrary.bindContext(context)
@@ -849,7 +886,8 @@ fun CombatStageCanvas(
                 )
             }
 
-            // Layer 1A: Pedestal Warm Golden Lighting + Gold Zeo Wall Monitors, Sanctum Glow & 4-State Room Hazard Layer
+            // Layer 1A: Pedestal Warm Golden Lighting + Gold Zeo Wall Monitors, 4-State Room Hazard Layer,
+            // and Integrated Machine Moon Base Physical Architecture / Conduits / Boss Mechanisms / Bombs
             with(MachineMoonBaseStageVisualOverlay) {
                 drawRoomAmbientMoodOverlay(
                     state = state,
@@ -862,6 +900,15 @@ fun CombatStageCanvas(
                     idlePulse = idlePulse,
                     stageClockSec = stageClockSec,
                 )
+            }
+            if (combatPhysicalLayout != null) {
+                with(com.example.ui.components.MachineMoonBasePhysicalEnvRenderer) {
+                    drawPhysicalStageLayout(
+                        layout = combatPhysicalLayout,
+                        animClockSec = stageClockSec,
+                        renderCombatObjects = false,
+                    )
+                }
             }
 
             // Destructible Zord Arena Cracks, Shattered Concrete, & Rising Embers (Visual on ALL difficulties; hazards gated separately)
@@ -984,7 +1031,7 @@ fun CombatStageCanvas(
                         idx == state.selectedAllyTargetIndex &&
                         state.isPlayerTurn &&
                         activeHasSingleAllySupport
-                    val unitScale = (if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
+                    val unitScale = (if (unit.isZord) colossalSpriteScale else baseSpriteScale) * depthScale
                     if (isActing) {
                         val isHeavy = AuricConquerorRules.isAuricRanger(unit.id)
                         val spotlightScale = if (isHeavy) unitScale * AuricConquerorRules.RANGER_SCALE_MULTIPLIER else unitScale
@@ -1248,7 +1295,7 @@ fun CombatStageCanvas(
                 val pos = entry.livePos
                 val idx = entry.index
                 if (entry.isAlly) {
-                    val isActing = unit.id == actingUnitId && state.isPlayerTurn
+                    val isActing = !isExplorationMode && unit.id == actingUnitId && state.isPlayerTurn
                     val isSelfUtility = vfx != null && vfx.attackerId == unit.id && unit.id in vfx.targetIds
                     val isHelpfulVfx = vfx?.abilityEffectType == AbilityEffectType.HEAL ||
                         vfx?.abilityEffectType == AbilityEffectType.SHIELD ||
@@ -1258,7 +1305,7 @@ fun CombatStageCanvas(
                         !(unit.isZord && isSelfUtility)
                     val isHit = vfx != null && unit.id in vfx.targetIds && !isHelpfulVfx && (isHitStopped || p in 0.22f..0.76f)
                     val depthScale = allyPlacements.getOrNull(idx)?.perspectiveScale ?: 1f
-                    val unitScale = (if (unit.isZord) colossalSpriteScale else if (isActing) baseSpriteScale * 1.07f else baseSpriteScale) * depthScale
+                    val unitScale = (if (unit.isZord) colossalSpriteScale else baseSpriteScale) * depthScale
                     val isMoving = kotlin.math.abs(pos.x - entry.basePos.x) > 10f && p < 0.25f
                     val allyHdPkg = allyHdPackages.getOrNull(idx)
                     val hasHdPkg = allyHdPkg != null
@@ -1346,6 +1393,8 @@ fun CombatStageCanvas(
                         proceduralLoopPhase = (idlePulse + idx * 0.31f) % 1f,
                         hasHdPackage = hasHdPkg,
                     )
+                    val isRangerBlockingOrParrying = !unit.isZord && isAttacking &&
+                        (vfx?.abilityEffectType == AbilityEffectType.SHIELD || vfx?.abilityEffectType == AbilityEffectType.HEAL)
                     if (isAttacking && kotlin.math.abs(pos.x - entry.basePos.x) > 18f && p in 0.12f..0.70f) {
                         val lungeDelta = pos - entry.basePos
                         val ghost1Pos = Offset(pos.x - lungeDelta.x * 0.32f, pos.y)
@@ -1363,6 +1412,8 @@ fun CombatStageCanvas(
                             hdRangerAnimState = hdRangerState,
                             hdZordAnimState = hdZordState,
                             alpha = 0.22f,
+                            isBlockingOrParrying = isRangerBlockingOrParrying,
+                            attackProgress = p,
                         )
                         drawArticulatedCombatUnit(
                             center = ghost1Pos,
@@ -1377,6 +1428,8 @@ fun CombatStageCanvas(
                             hdRangerAnimState = hdRangerState,
                             hdZordAnimState = hdZordState,
                             alpha = 0.42f,
+                            isBlockingOrParrying = isRangerBlockingOrParrying,
+                            attackProgress = p,
                         )
                     }
                     drawArticulatedCombatUnit(
@@ -1392,6 +1445,8 @@ fun CombatStageCanvas(
                         hdRangerAnimState = hdRangerState,
                         hdZordAnimState = hdZordState,
                         alpha = if (isExplorationMode && !unit.isAlive) 0.36f else 1f,
+                        isBlockingOrParrying = isRangerBlockingOrParrying,
+                        attackProgress = p,
                     )
                 } else {
                     val isActing = unit.id == actingUnitId && !state.isPlayerTurn
@@ -1698,76 +1753,34 @@ fun CombatStageCanvas(
                                 }
                             }
                         }
-                        com.example.model.DungeonEnvObjectKind.BREAKABLE_PANEL -> {
-                            val pw = 34f * baseSpriteScale
-                            val ph = 38f * baseSpriteScale
-                            val plateAlpha = if (obj.isDestroyed) 0.25f else 0.95f
-                            drawRect(
-                                color = Color(0xFF334155).copy(alpha = plateAlpha),
-                                topLeft = Offset(center.x - pw * 0.5f, center.y - ph * 0.5f),
-                                size = Size(pw, ph),
+                        com.example.model.DungeonEnvObjectKind.BREAKABLE_PANEL,
+                        com.example.model.DungeonEnvObjectKind.ENV_SWITCH,
+                        com.example.model.DungeonEnvObjectKind.HAZARD_VENT,
+                        -> {
+                            val physObj = combatPhysicalByEnvId[obj.id]
+                            val bw = (if (obj.kind == com.example.model.DungeonEnvObjectKind.ENV_SWITCH) 34f else 40f) * baseSpriteScale
+                            val bh = (if (obj.kind == com.example.model.DungeonEnvObjectKind.HAZARD_VENT) 30f else 42f) * baseSpriteScale
+                            val drawRect = androidx.compose.ui.geometry.Rect(
+                                left = center.x - bw * 0.5f,
+                                top = center.y - bh * 0.5f,
+                                right = center.x + bw * 0.5f,
+                                bottom = center.y + bh * 0.5f,
                             )
-                            drawRect(
-                                color = (if (obj.isDestroyed) BorderSteel else MorphinGold).copy(alpha = plateAlpha),
-                                topLeft = Offset(center.x - pw * 0.5f, center.y - ph * 0.5f),
-                                size = Size(pw, ph),
-                                style = Stroke(width = 2.2f),
-                            )
-                            if (!obj.isDestroyed) {
-                                drawLine(
-                                    color = MorphinGold.copy(alpha = 0.72f),
-                                    start = Offset(center.x - pw * 0.36f, center.y - ph * 0.36f),
-                                    end = Offset(center.x + pw * 0.36f, center.y + ph * 0.36f),
-                                    strokeWidth = 2.2f,
-                                )
-                                if (obj.hpFraction < 0.75f) {
-                                    drawLine(
-                                        color = CyberCyan,
-                                        start = Offset(center.x + pw * 0.30f, center.y - ph * 0.32f),
-                                        end = Offset(center.x - pw * 0.24f, center.y + ph * 0.26f),
-                                        strokeWidth = 2f,
+                            if (physObj != null) {
+                                with(com.example.ui.components.MachineMoonBasePhysicalEnvRenderer) {
+                                    drawSinglePhysicalObject(
+                                        obj = physObj,
+                                        bounds = drawRect,
+                                        animClockSec = stageClockSec,
                                     )
                                 }
+                            } else {
+                                drawRect(
+                                    color = Color(0xFF334155).copy(alpha = if (obj.isDestroyed) 0.30f else 0.92f),
+                                    topLeft = drawRect.topLeft,
+                                    size = drawRect.size,
+                                )
                             }
-                        }
-                        com.example.model.DungeonEnvObjectKind.ENV_SWITCH -> {
-                            val swR = 16f * baseSpriteScale
-                            val switchColor = when {
-                                obj.isActivated -> SuccessGreen
-                                !obj.isUnlocked -> Color(0xFF4B5563)
-                                else -> CyberCyan
-                            }
-                            drawCircle(
-                                color = ObsidianVoid.copy(alpha = 0.88f),
-                                radius = swR,
-                                center = center,
-                            )
-                            drawCircle(
-                                color = switchColor.copy(alpha = if (obj.isUnlocked && !obj.isActivated) 0.65f + idlePulse * 0.35f else 0.9f),
-                                radius = swR * 0.72f,
-                                center = center,
-                                style = Stroke(width = 2.6f),
-                            )
-                            drawCircle(
-                                color = switchColor.copy(alpha = if (obj.isActivated) 0.95f else if (obj.isUnlocked) 0.75f else 0.30f),
-                                radius = swR * 0.36f,
-                                center = center,
-                            )
-                        }
-                        com.example.model.DungeonEnvObjectKind.HAZARD_VENT -> {
-                            val vw = 30f * baseSpriteScale
-                            val vh = 20f * baseSpriteScale
-                            drawRect(
-                                color = Color(0xFF1F2937).copy(alpha = if (obj.isDestroyed) 0.35f else 0.92f),
-                                topLeft = Offset(center.x - vw * 0.5f, center.y - vh * 0.5f),
-                                size = Size(vw, vh),
-                            )
-                            drawRect(
-                                color = if (obj.isDestroyed) BorderSteel else RangerYellow,
-                                topLeft = Offset(center.x - vw * 0.5f, center.y - vh * 0.5f),
-                                size = Size(vw, vh),
-                                style = Stroke(width = 2f),
-                            )
                         }
                     }
 
@@ -1972,6 +1985,208 @@ fun CombatStageCanvas(
                         )
                         .testTag("stage_env_target_${obj.id}"),
                 )
+            }
+        }
+        // Direct Tap Hitboxes for Physical Boss Arena Zeo Mechanisms & Clockwork Toy Bombs (>=48.dp)
+        val minStageTouchPx = with(density) { 48.dp.toPx() }
+        val canOperateStageMech = state.isPlayerTurn && !state.isAnimating
+        combatPhysicalLayout?.objects
+            ?.filter {
+                it.bindingKind == com.example.model.PhysicalObjectBindingKind.BOSS_MECHANIC_STATION &&
+                    it.isInteractive &&
+                    it.bossConditionId != null
+            }
+            ?.forEach { bossObj ->
+                val hitRect = bossObj.resolveHitboxPx(stageWidthPx, stageHeightPx, minStageTouchPx)
+                val condId = bossObj.bossConditionId ?: return@forEach
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(hitRect.left.roundToInt(), hitRect.top.roundToInt()) }
+                        .size(
+                            width = with(density) { hitRect.width.toDp() },
+                            height = with(density) { hitRect.height.toDp() },
+                        )
+                        .semantics { contentDescription = "Operate ${bossObj.displayName}" }
+                        .clickable(
+                            enabled = canOperateStageMech,
+                            role = Role.Button,
+                            onClick = {
+                                if (selectedStageBossMechId == condId) {
+                                    onTriggerBossMechanic(
+                                        condId,
+                                        bossObj.zeoMechanic,
+                                        bossObj.bossSignatureTag?.ifBlank { null },
+                                    )
+                                    selectedStageBossMechId = null
+                                } else {
+                                    selectedStageBossMechId = condId
+                                    selectedStageBombId = null
+                                }
+                            },
+                        )
+                        .testTag(bossObj.testTag),
+                )
+            }
+
+        combatPhysicalLayout?.objects
+            ?.filter {
+                it.bindingKind == com.example.model.PhysicalObjectBindingKind.CLOCKWORK_BATTLE_BOMB &&
+                    it.battleBombId != null
+            }
+            ?.forEach { bombObj ->
+                val hitRect = bombObj.resolveHitboxPx(stageWidthPx, stageHeightPx, minStageTouchPx)
+                val bombId = bombObj.battleBombId ?: return@forEach
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(hitRect.left.roundToInt(), hitRect.top.roundToInt()) }
+                        .size(
+                            width = with(density) { hitRect.width.toDp() },
+                            height = with(density) { hitRect.height.toDp() },
+                        )
+                        .semantics { contentDescription = "Counter ${bombObj.displayName}" }
+                        .clickable(
+                            enabled = canOperateStageMech,
+                            role = Role.Button,
+                            onClick = {
+                                selectedStageBombId = if (selectedStageBombId == bombId) null else bombId
+                                selectedStageBossMechId = null
+                            },
+                        )
+                        .testTag(bombObj.testTag),
+                )
+            }
+
+        // Compact Diegetic On-Stage Contextual Popover for Selected Boss Mechanism or Clockwork Toy Bomb
+        val activeSelectedBossMech = combatPhysicalLayout?.objects?.firstOrNull {
+            it.bossConditionId != null && it.bossConditionId == selectedStageBossMechId && it.isInteractive
+        }
+        if (activeSelectedBossMech != null && canOperateStageMech) {
+            val accent = activeSelectedBossMech.zeoMechanic?.accentColor ?: MorphinGold
+            val condId = activeSelectedBossMech.bossConditionId!!
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.94f),
+                border = BorderStroke(1.4.dp, accent),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp, start = 12.dp, end = 12.dp)
+                    .testTag("stage_boss_mech_context_bar"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    activeSelectedBossMech.zeoMechanic?.let { zm ->
+                        com.example.ui.components.ZeoSymbolIcon(
+                            digit = zm.digit,
+                            size = 20.dp,
+                            withMedallionFrame = false,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(
+                            text = activeSelectedBossMech.displayName.uppercase(),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (activeSelectedBossMech.bossConditionStepIndex != null) {
+                                "STEP ${activeSelectedBossMech.bossConditionStepIndex}/${activeSelectedBossMech.bossConditionTotalSteps} • Tap again or Engage"
+                            } else {
+                                "Tap mechanism again or press Engage"
+                            },
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accent,
+                            maxLines = 1,
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            onTriggerBossMechanic(
+                                condId,
+                                activeSelectedBossMech.zeoMechanic,
+                                activeSelectedBossMech.bossSignatureTag?.ifBlank { null },
+                            )
+                            selectedStageBossMechId = null
+                        },
+                        color = accent.copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, accent),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("stage_boss_mech_engage_btn"),
+                    ) {
+                        Text(
+                            text = "ENGAGE",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            color = accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        } else if (selectedStageBombId != null && state.activeBombs.isNotEmpty() && canOperateStageMech) {
+            Surface(
+                color = ObsidianVoid.copy(alpha = 0.94f),
+                border = BorderStroke(1.4.dp, MorphinGold),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp, start = 12.dp, end = 12.dp)
+                    .testTag("stage_bomb_context_bar"),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "TOY BOMB (${state.activeBombs.first().fuseTurnsRemaining}T)",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Black,
+                        color = MorphinGold,
+                    )
+                    Surface(
+                        onClick = {
+                            onCounterBattleBomb(false)
+                            selectedStageBombId = null
+                        },
+                        color = CyberCyan.copy(alpha = 0.22f),
+                        border = BorderStroke(1.dp, CyberCyan),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("stage_bomb_defuse_btn"),
+                    ) {
+                        Text(
+                            text = "DEFUSE",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            color = CyberCyan,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        )
+                    }
+                    Surface(
+                        onClick = {
+                            onCounterBattleBomb(true)
+                            selectedStageBombId = null
+                        },
+                        color = MorphinGold.copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, MorphinGold),
+                        shape = RoundedCornerShape(6.dp),
+                        modifier = Modifier.testTag("stage_bomb_redirect_btn"),
+                    ) {
+                        Text(
+                            text = "REDIRECT",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MorphinGold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
         }
         } // end if (!isExplorationMode)

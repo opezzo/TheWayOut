@@ -311,5 +311,84 @@ class ActTwoAndMultiZordTest {
             act2M7.forcedTrialRangerIds,
         )
     }
+
+    @Test
+    fun actTwoDamonAndKendrixContinuity_enforcesTimelineStrangerEncounter() {
+        val act2 = EarthPrimeCampaignCatalog.actById(EarthPrimeCampaignCatalog.ACT_2_ID)!!
+        assertFalse(
+            "Act II synopsis must not describe Kendrix as an alternate-timeline visitor",
+            act2.synopsis.contains("alternate-timeline Kendrix", ignoreCase = true),
+        )
+        assertTrue(
+            "Act II synopsis must reflect that this version of Kendrix does not know Damon",
+            act2.synopsis.contains("does not know him", ignoreCase = true),
+        )
+
+        val m5 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M5)!!
+        val m5Intro = requireNotNull(m5.introScene)
+        assertEquals("scene_act2_m5_intro", m5Intro.id)
+
+        val damonM5Panels = m5Intro.panels.filter { it.speakerName == "Damon Henderson" }
+        val kendrixM5Panels = m5Intro.panels.filter { it.speakerName == "Kendrix Morgan" }
+        assertTrue("Mission 2-5 must include Damon's recognition and pause panels", damonM5Panels.size >= 2)
+        assertTrue("Mission 2-5 must include Kendrix's observant stranger dialogue", kendrixM5Panels.size >= 2)
+
+        assertTrue(
+            "Damon must recognize Kendrix immediately from his original timeline",
+            damonM5Panels.first().dialogue.contains("Kendrix"),
+        )
+        assertTrue(
+            "Damon must pause and realize that to this Kendrix he is a stranger",
+            damonM5Panels.any {
+                (it.captionNarration ?: "").contains("stranger", ignoreCase = true)
+            },
+        )
+        assertTrue(
+            "Kendrix must not recognize Damon and should ask if they have met before",
+            kendrixM5Panels.first().dialogue.contains("seen a ghost", ignoreCase = true) &&
+                kendrixM5Panels.first().dialogue.contains("Have we met before?", ignoreCase = true),
+        )
+
+        val allAct2KendrixPanels = act2.missions
+            .flatMap { listOfNotNull(it.introScene, it.outroScene) }
+            .flatMap { it.panels }
+            .filter { it.speakerName == "Kendrix Morgan" }
+        allAct2KendrixPanels.forEach { panel ->
+            assertFalse(
+                "Kendrix must never recognize Damon from another timeline",
+                panel.dialogue.contains("is that you, Damon", ignoreCase = true),
+            )
+            assertFalse(
+                "Kendrix must not claim alternate-timeline Ranger history with Damon",
+                panel.dialogue.contains("In my reality", ignoreCase = true) ||
+                    panel.dialogue.contains("Morpher anymore", ignoreCase = true),
+            )
+        }
+
+        val m8 = EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M8)!!
+        val m8Intro = requireNotNull(m8.introScene)
+        val damonM8 = m8Intro.panels.first { it.speakerName == "Damon Henderson" }
+        assertFalse(
+            "Damon must not imply Kendrix previously fought alongside him",
+            damonM8.dialogue.contains("Welcome back", ignoreCase = true),
+        )
+        assertTrue(
+            "Mission 2-8 must preserve Kendrix joining as a new ally in Phoenix armor",
+            m8Intro.panels.any { it.speakerName == "Kendrix Morgan" && it.portraitKey == EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID },
+        )
+
+        val m6Outro = requireNotNull(EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M6)!!.outroScene)
+        assertTrue(
+            "Mission 2-6 outro must preserve Kendrix defending civilians without Ranger powers",
+            m6Outro.panels.any { it.speakerName == "Kendrix Morgan" && it.dialogue.contains("innocent people", ignoreCase = true) },
+        )
+
+        val m11Outro = requireNotNull(EarthPrimeCampaignCatalog.missionById(EarthPrimeCampaignCatalog.ACT_2_M11)!!.outroScene)
+        assertTrue(
+            "Mission 2-11 finale must preserve the civilian rescue shuttle evacuation",
+            m11Outro.panels.any { it.dialogue.contains("shuttle", ignoreCase = true) || (it.captionNarration ?: "").contains("SHUTTLE", ignoreCase = true) },
+        )
+    }
 }
+
 

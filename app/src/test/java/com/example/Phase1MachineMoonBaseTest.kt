@@ -680,10 +680,14 @@ class Phase1MachineMoonBaseTest {
             isChallengeMode = true,
             selectedChallengeModifierIds = listOf("mod_mmb_servo_regen"),
         )
-        val enemyInitialHp = vmNanite.battleState.value!!.enemies.first().hp
+        val naniteTargetIdx = vmNanite.battleState.value!!.enemies
+            .indexOfFirst { it.barrierShieldHp == 0 }
+            .takeIf { it >= 0 } ?: 0
+        vmNanite.selectEnemyTarget(naniteTargetIdx)
+        val enemyInitialHp = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
         vmNanite.performRangerMove(0)
         testDispatcher.scheduler.runCurrent()
-        val enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies.first().hp
+        val enemyHpRightAfterPlayerHit = vmNanite.battleState.value!!.enemies[naniteTargetIdx].hp
         assertTrue(
             "Expected Floor 4 Challenge enemy to survive move 0 ($enemyInitialHp -> $enemyHpRightAfterPlayerHit)",
             enemyHpRightAfterPlayerHit in 1 until enemyInitialHp,
@@ -691,7 +695,7 @@ class Phase1MachineMoonBaseTest {
         advanceUntilIdle()
         val afterNaniteTurn = vmNanite.battleState.value!!
         assertNull("Expected battle still active after Turn 1", afterNaniteTurn.result)
-        val enemyAfterRegen = afterNaniteTurn.enemies.first()
+        val enemyAfterRegen = afterNaniteTurn.enemies[naniteTargetIdx]
         val expectedRegen = (enemyAfterRegen.maxHp * 0.05f).toInt().coerceAtLeast(1)
         assertEquals(2, afterNaniteTurn.turnNumber)
         assertTrue(

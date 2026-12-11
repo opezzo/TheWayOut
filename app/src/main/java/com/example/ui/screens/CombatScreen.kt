@@ -653,6 +653,8 @@ fun ActiveCombatScreen(
                     },
                     onSelectEnvObject = onSelectEnvObject,
                     onInteractLivingEnvObject = onInteractLivingEnvObject,
+                    onTriggerBossMechanic = onTriggerBossMechanic,
+                    onCounterBattleBomb = onCounterBattleBomb,
                     isHitStopped = impactState.isHitStopped,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -792,9 +794,9 @@ fun ActiveCombatScreen(
                                         text = if (isVulnerable) {
                                             "Barrier down — strike now!"
                                         } else if (bossMechState.activePhase.requireStrictOrder) {
-                                            "Sequence ${bossMechState.completedConditionIds.size}/${bossMechState.activePhase.requiredConditions.size}"
+                                            "Tap stage stations • Seq ${bossMechState.completedConditionIds.size}/${bossMechState.activePhase.requiredConditions.size}"
                                         } else {
-                                            bossMechState.nextRequiredCondition?.diegeticPrompt ?: "Engage arena mechanisms"
+                                            "Tap arena machinery above • " + (bossMechState.nextRequiredCondition?.diegeticPrompt ?: "Engage mechanisms")
                                         },
                                         fontSize = 7.5.sp,
                                         fontWeight = FontWeight.SemiBold,

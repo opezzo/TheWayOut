@@ -196,9 +196,19 @@ class BattlefieldPresentationAndHudReworkRobolectricTest {
     @Test
     fun battlefieldRegistry_accountsForAll14ExistingEnvironmentsAndResolvesModes() {
         val all = BattlefieldEnvironmentRegistry.allEnvironments
-        assertEquals("All 18 battlefield backgrounds (14 baseline + 4 Machine Moon Base Floors 2-5) must be inventoried", 18, all.size)
+        assertEquals("All 22 battlefield environments (14 baseline + 4 Machine Moon Base Floors 2-5 + 4 Act III) must be inventoried", 22, all.size)
         assertEquals("Every environment must have a unique ID", all.size, all.map { it.id }.distinct().size)
-        assertEquals("Every environment must map a unique backdrop drawable", all.size, all.map { it.backdropResId }.distinct().size)
+
+        val themedVariantIds = setOf(
+            BattlefieldEnvironmentRegistry.MOON_F2_POWER_WORKSHOP.id,
+            BattlefieldEnvironmentRegistry.MOON_F3_TARGETING_GALLERY.id,
+            BattlefieldEnvironmentRegistry.MOON_F4_VOLTAGE_ARENA.id,
+            BattlefieldEnvironmentRegistry.MOON_F5_OPTICAL_SPIRE.id,
+            BattlefieldEnvironmentRegistry.ACT3_CIVILIAN_SHUTTLE_INTERIOR.id,
+        )
+        val primaryBackdropEnvs = all.filterNot { it.id in themedVariantIds }
+        assertEquals("All 17 primary environments must map a unique backdrop drawable", primaryBackdropEnvs.size, primaryBackdropEnvs.map { it.backdropResId }.distinct().size)
+
         all.forEach { spec ->
             assertTrue("Classification summary must be populated for ${spec.id}", spec.classificationSummary.isNotBlank())
             assertEquals(BattlefieldReworkClassification.ADAPT, spec.classification)
@@ -206,10 +216,43 @@ class BattlefieldPresentationAndHudReworkRobolectricTest {
                 "Colossal horizon must pull lower than standard horizon for ${spec.id}",
                 spec.horizonFractionColossal < spec.horizonFractionStandard,
             )
-            assertEquals(spec, BattlefieldEnvironmentRegistry.specForDrawableRes(spec.backdropResId))
+            assertEquals(spec, BattlefieldEnvironmentRegistry.specForId(spec.id))
+            if (spec.id !in themedVariantIds) {
+                assertEquals(spec, BattlefieldEnvironmentRegistry.specForDrawableRes(spec.backdropResId))
+            }
         }
 
-        // Explicit customBackdropResId always wins (e.g., Grid Dungeon rooms)
+        // Machine Moon Base Floors 2–5 resolve to their dedicated themed floor environments
+        assertEquals(
+            BattlefieldEnvironmentRegistry.MOON_F2_POWER_WORKSHOP,
+            BattlefieldEnvironmentRegistry.resolveForBattleState(
+                sampleBattleState(mode = BattleMode.GRID_DUNGEON, title = "Floor 2", customBackdropResId = R.drawable.img_dungeon_moon_foundry)
+                    .copy(dungeonFloorNumber = 2),
+            ),
+        )
+        assertEquals(
+            BattlefieldEnvironmentRegistry.MOON_F3_TARGETING_GALLERY,
+            BattlefieldEnvironmentRegistry.resolveForBattleState(
+                sampleBattleState(mode = BattleMode.GRID_DUNGEON, title = "Floor 3", customBackdropResId = R.drawable.img_dungeon_moon_throne_sanctum)
+                    .copy(dungeonFloorNumber = 3),
+            ),
+        )
+        assertEquals(
+            BattlefieldEnvironmentRegistry.MOON_F4_VOLTAGE_ARENA,
+            BattlefieldEnvironmentRegistry.resolveForBattleState(
+                sampleBattleState(mode = BattleMode.GRID_DUNGEON, title = "Floor 4", customBackdropResId = R.drawable.img_dungeon_moon_foundry)
+                    .copy(dungeonFloorNumber = 4),
+            ),
+        )
+        assertEquals(
+            BattlefieldEnvironmentRegistry.MOON_F5_OPTICAL_SPIRE,
+            BattlefieldEnvironmentRegistry.resolveForBattleState(
+                sampleBattleState(mode = BattleMode.GRID_DUNGEON, title = "Floor 5", customBackdropResId = R.drawable.img_dungeon_moon_throne_sanctum)
+                    .copy(dungeonFloorNumber = 5),
+            ),
+        )
+
+        // Explicit customBackdropResId always wins for primary dungeon stages (e.g., Floor 6 Throne Sanctum)
         val dungeonState = sampleBattleState(
             mode = BattleMode.GRID_DUNGEON,
             title = "Moon Base Room",

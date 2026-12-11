@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,10 +37,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +63,8 @@ import com.example.model.ComicPanelDef
 import com.example.model.ComicSceneDef
 import com.example.model.EarthPrimeCampaignCatalog
 import com.example.model.GameCatalog
+import com.example.ui.presentation.LivingGraphicNovelSceneCanvas
+import com.example.ui.presentation.PresentationEventAdapters
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
@@ -83,20 +89,48 @@ fun ComicCutsceneOverlay(
     confirmLabel: String = "CONTINUE",
     onFinish: () -> Unit,
     onSkip: () -> Unit = onFinish,
+    missionId: String? = null,
 ) {
+    BackHandler {
+        onSkip()
+    }
+
     var panelIndex by remember(scene.id) { mutableIntStateOf(0) }
     val safeIndex = panelIndex.coerceIn(0, (scene.panels.size - 1).coerceAtLeast(0))
     val panel = scene.panels.getOrNull(safeIndex) ?: return
     val isLastPanel = safeIndex >= scene.panels.lastIndex
 
+    val unifiedEvent = remember(scene.id, missionId) {
+        PresentationEventAdapters.fromCampaignScene(
+            scene = scene,
+            missionId = missionId,
+            confirmLabel = confirmLabel,
+        )
+    }
+    val activeBeat = unifiedEvent.effectiveScenes.getOrNull(safeIndex)
+    var panelElapsedMs by remember(scene.id, safeIndex) { mutableLongStateOf(0L) }
+    var totalElapsedMs by remember(scene.id) { mutableLongStateOf(0L) }
+
+    LaunchedEffect(scene.id, safeIndex) {
+        var lastNs = System.nanoTime()
+        while (true) {
+            delay(33L)
+            val nowNs = System.nanoTime()
+            val delta = ((nowNs - lastNs) / 1_000_000L).coerceIn(1L, 50L)
+            lastNs = nowNs
+            panelElapsedMs += delta
+            totalElapsedMs += delta
+        }
+    }
+
     val bgBrush = if (panel.isCutToBlack) {
-        Brush.verticalGradient(listOf(Color(0xF504060B), Color(0xFC04060B)))
+        Brush.verticalGradient(listOf(ObsidianVoid, ObsidianVoid))
     } else {
         Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color(0x28060A14),
-                Color(0x88080D18),
+                ObsidianVoid.copy(alpha = 0.22f),
+                ObsidianVoid.copy(alpha = 0.68f),
             ),
         )
     }
@@ -104,12 +138,28 @@ fun ComicCutsceneOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(bgBrush)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("comic_cutscene_overlay"),
-        contentAlignment = if (panel.isCutToBlack) Alignment.Center else Alignment.BottomCenter,
     ) {
+        // Shared Live Living Graphic Novel Stage behind the graphic-novel dialogue frame
+        if (!panel.isCutToBlack && activeBeat != null) {
+            val norm = (panelElapsedMs.toFloat() / activeBeat.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+            LivingGraphicNovelSceneCanvas(
+                scene = activeBeat,
+                sceneElapsedMs = panelElapsedMs,
+                totalElapsedMs = totalElapsedMs,
+                normalizedProgress = norm,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgBrush)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = if (panel.isCutToBlack) Alignment.Center else Alignment.BottomCenter,
+        ) {
         if (panel.isCutToBlack) {
             Column(
                 modifier = Modifier
@@ -343,6 +393,7 @@ fun ComicCutsceneOverlay(
                 }
             }
         }
+        }
     }
 }
 
@@ -367,7 +418,7 @@ private fun ComicTagPill(label: String, color: Color) {
 private fun ComicPanelPortraitBox(panel: ComicPanelDef) {
     val rangerId = when (panel.portraitKey) {
         EarthPrimeCampaignCatalog.DAIRANGER_RED_ID, "dairanger_red" -> EarthPrimeCampaignCatalog.DAIRANGER_RED_ID
-        EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "lost_galaxy_phoenix" -> EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID
+        EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID, "lost_galaxy_phoenix", "kendrix_civilian" -> EarthPrimeCampaignCatalog.LOST_GALAXY_PHOENIX_ID
         EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID, "in_space_yellow" -> EarthPrimeCampaignCatalog.IN_SPACE_YELLOW_ID
         EarthPrimeCampaignCatalog.IN_SPACE_PINK_ID, "in_space_pink" -> EarthPrimeCampaignCatalog.IN_SPACE_PINK_ID
         "in_space_silver" -> "in_space_silver"

@@ -19,7 +19,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_mode_transform,
                 resourceName = "hd_anim_mystic_red_mode_transform",
-                md5Hash = "907c58ecbc1fe06c379c679dea8b7c53",
+                md5Hash = "dc107f1f9f32b32edef0d6670e2da7ee",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1536,
                 columns = 8,
@@ -119,7 +119,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_standard_idle,
                 resourceName = "hd_anim_mystic_red_standard_idle",
-                md5Hash = "f4e4c9b087a23f1c1dd25215fe31a2ae",
+                md5Hash = "ed53696ecc986b2ee25da9b3672169a9",
                 atlasWidthPx = 1280,
                 atlasHeightPx = 1024,
                 columns = 5,
@@ -159,7 +159,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battle_idle,
                 resourceName = "hd_anim_mystic_red_battle_idle",
-                md5Hash = "f6481ff9d5d07f0144fd689f15febb66",
+                md5Hash = "74ca685331dd71e82222062ef628a15e",
                 atlasWidthPx = 1280,
                 atlasHeightPx = 1024,
                 columns = 5,
@@ -199,7 +199,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_basic_grid_attack,
                 resourceName = "hd_anim_mystic_red_basic_grid_attack",
-                md5Hash = "913792b5d6b34c8bbeb7e4db09190a8a",
+                md5Hash = "a68ccc1b6710026f7602d5c8ae576ab0",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1024,
                 columns = 6,
@@ -244,7 +244,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_weapon_attack,
                 resourceName = "hd_anim_mystic_red_weapon_attack",
-                md5Hash = "fb2674ab69607fb1d9aafac27d06b850",
+                md5Hash = "5d44487316bdf097da21665a8968c85e",
                 atlasWidthPx = 1792,
                 atlasHeightPx = 1024,
                 columns = 7,
@@ -293,7 +293,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_unique_ability,
                 resourceName = "hd_anim_mystic_red_unique_ability",
-                md5Hash = "99349f4c6e2f54d2e195f9d8f1b13391",
+                md5Hash = "c8b27721334521a51801a88530227086",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1024,
                 columns = 8,
@@ -346,7 +346,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_ultimate_ability,
                 resourceName = "hd_anim_mystic_red_ultimate_ability",
-                md5Hash = "a1d9d1d695d6a5da99704bc64eaa5fa5",
+                md5Hash = "fb2b247fcc7af01a3834624d8b11fc34",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1280,
                 columns = 8,
@@ -407,7 +407,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_hit_reaction,
                 resourceName = "hd_anim_mystic_red_hit_reaction",
-                md5Hash = "097d8334315e5b3e26a9971c2dcb6606",
+                md5Hash = "6eb73b6bb35a01f7ad919ddcbc0c7975",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 1024,
                 columns = 4,
@@ -444,7 +444,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_block_reaction,
                 resourceName = "hd_anim_mystic_red_block_reaction",
-                md5Hash = "a32b6ae14af15e0520b06c6a52edd184",
+                md5Hash = "fdcfb1585482426d33e5987637cdc5ce",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 1024,
                 columns = 4,
@@ -481,7 +481,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_combo_sequence,
                 resourceName = "hd_anim_mystic_red_combo_sequence",
-                md5Hash = "74379c71b78b147af2650518409e74e5",
+                md5Hash = "10a29d4f48acef1962da87462b6cd08c",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1536,
                 columns = 6,
@@ -538,7 +538,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_victory,
                 resourceName = "hd_anim_mystic_red_victory",
-                md5Hash = "0583f2d95cf37760bdb5408d008d2123",
+                md5Hash = "9ef2bf621a8657ac25f2ece6e860f860",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1024,
                 columns = 6,
@@ -582,7 +582,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_defeat,
                 resourceName = "hd_anim_mystic_red_defeat",
-                md5Hash = "8a3e5bbf54cb600e994cb755b75beabd",
+                md5Hash = "b13dda08bff1d4e48109eba14aef3c05",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 768,
                 columns = 6,
@@ -621,7 +621,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_standard_idle,
                 resourceName = "hd_anim_mystic_red_battlizer_standard_idle",
-                md5Hash = "7783da9afe7348698a4468666a8cdebc",
+                md5Hash = "6d53ce53bc2c94c464a2f741be23e5b9",
                 atlasWidthPx = 1280,
                 atlasHeightPx = 1024,
                 columns = 5,
@@ -661,7 +661,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_battle_idle,
                 resourceName = "hd_anim_mystic_red_battlizer_battle_idle",
-                md5Hash = "e36e1a7785a0a6fcdd14688102291dd5",
+                md5Hash = "a4a15eda52cedf194f336f0455a9d488",
                 atlasWidthPx = 1280,
                 atlasHeightPx = 1024,
                 columns = 5,
@@ -701,7 +701,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_basic_grid_attack,
                 resourceName = "hd_anim_mystic_red_battlizer_basic_grid_attack",
-                md5Hash = "d11b7120ebef0b095075b6d654ed7f66",
+                md5Hash = "204c0dbfd0b375957e7a0aceb5953f5f",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1024,
                 columns = 6,
@@ -746,7 +746,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_weapon_attack,
                 resourceName = "hd_anim_mystic_red_battlizer_weapon_attack",
-                md5Hash = "020885ede992d10c7d1d9960685706b3",
+                md5Hash = "819073957e37355dc4097a175b89f80e",
                 atlasWidthPx = 1792,
                 atlasHeightPx = 1024,
                 columns = 7,
@@ -795,7 +795,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_unique_ability,
                 resourceName = "hd_anim_mystic_red_battlizer_unique_ability",
-                md5Hash = "9f942c0fab69f8f1fa2d547044fe73e5",
+                md5Hash = "61dcd28e923868a76671324f7b8e8c5b",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1024,
                 columns = 8,
@@ -848,7 +848,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_ultimate_ability,
                 resourceName = "hd_anim_mystic_red_battlizer_ultimate_ability",
-                md5Hash = "b815204d4588b0206931f210f007d068",
+                md5Hash = "4ea5d1aef19476e8cb73ad4348d01206",
                 atlasWidthPx = 2048,
                 atlasHeightPx = 1280,
                 columns = 8,
@@ -909,7 +909,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_hit_reaction,
                 resourceName = "hd_anim_mystic_red_battlizer_hit_reaction",
-                md5Hash = "f2d814fae4d09de7098a411efaa7912a",
+                md5Hash = "373599854c175336f8f851de050d61ff",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 1024,
                 columns = 4,
@@ -946,7 +946,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_block_reaction,
                 resourceName = "hd_anim_mystic_red_battlizer_block_reaction",
-                md5Hash = "ea9c6774dad25a9ef582a3a7924a2d7d",
+                md5Hash = "ba9c81114ea74abe7b6c53c70cf5afa5",
                 atlasWidthPx = 1024,
                 atlasHeightPx = 1024,
                 columns = 4,
@@ -983,7 +983,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_combo_sequence,
                 resourceName = "hd_anim_mystic_red_battlizer_combo_sequence",
-                md5Hash = "485e94f8125f3e0445caa65ee1fff6ca",
+                md5Hash = "aecde02b84738f93c96fdcc295d51773",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1536,
                 columns = 6,
@@ -1040,7 +1040,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_victory,
                 resourceName = "hd_anim_mystic_red_battlizer_victory",
-                md5Hash = "8ac1d7a9f2dcb7640b7e56af1f9c17ae",
+                md5Hash = "598e41f3a7652ed2a453576efdb1bb4b",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 1024,
                 columns = 6,
@@ -1084,7 +1084,7 @@ object HdMysticRedFullBodyManifest {
             atlas = HdAtlasSheetMeta(
                 drawableRes = R.drawable.hd_anim_mystic_red_battlizer_defeat,
                 resourceName = "hd_anim_mystic_red_battlizer_defeat",
-                md5Hash = "ee0a3f6923553a5a2585e48bacb73983",
+                md5Hash = "c94587b3a0583cf7299eb4ecd730c724",
                 atlasWidthPx = 1536,
                 atlasHeightPx = 768,
                 columns = 6,

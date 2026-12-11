@@ -30,14 +30,22 @@ object HdSpriteAnimationRegistry {
      * Preserves approved Option B helmet, gold Dragon Shield, diamond costume, white gloves/boots,
      * and Dragon Dagger across all 12 full-body articulated sequences (256 frames).
      */
-    val mmprGreenPackage: HdCharacterAnimPackage = HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenBasePackage
+    val mmprGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(
+            HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenBasePackage,
+        ),
+    )
 
     /**
      * MMPR Green Ranger — Metallic Mode (`suit_mmpr_green_metallic`) HD animation package.
      * Same Ranger identity using the former alternate costume sprite with intensified emerald aura
-     * and high-saturation energy shimmer across 11 sequences + Mode Transform.
+     * and high-saturation energy shimmer across 13 sequences + Mode Transform.
      */
-    val mmprGreenMetallicPackage: HdCharacterAnimPackage = HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenMetallicPackage
+    val mmprGreenMetallicPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(
+            HdMmprGreenAndDragonzordFullBodyManifest.mmprGreenMetallicPackage,
+        ),
+    )
 
     /**
      * Exact Dragonzord (`zord_dragonzord`, TV-canon mechanical dinosaur) HD animation package.
@@ -47,24 +55,50 @@ object HdSpriteAnimationRegistry {
      */
     val dragonzordPackage: HdCharacterAnimPackage = HdMmprGreenAndDragonzordFullBodyManifest.dragonzordPackage
 
-    val ninjaCrimsonPackage: HdCharacterAnimPackage = HdThunderSpritePackages.ninjaCrimsonPackage
-    val ninjaNavyPackage: HdCharacterAnimPackage = HdThunderSpritePackages.ninjaNavyPackage
+    val ninjaCrimsonPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdThunderSpritePackages.ninjaCrimsonPackage),
+    )
+    val ninjaNavyPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdThunderSpritePackages.ninjaNavyPackage),
+    )
     val crimsonBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.crimsonBeetleZordPackage
     val navyBeetleZordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.navyBeetleZordPackage
     val thunderMegazordPackage: HdCharacterAnimPackage = HdThunderSpritePackages.thunderMegazordPackage
-    val ninjaRedPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.redWindRangerPackage
-    val ninjaBluePackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.blueWindRangerPackage
-    val ninjaYellowPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.yellowWindRangerPackage
-    val ninjaGreenPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.greenSamuraiRangerBasePackage
-    val ninjaGreenSuperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.greenSamuraiRangerSuperPackage
+    val ninjaRedPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdNinjaStormSpritePackages.redWindRangerPackage),
+    )
+    val ninjaBluePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdNinjaStormSpritePackages.blueWindRangerPackage),
+    )
+    val ninjaYellowPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdNinjaStormSpritePackages.yellowWindRangerPackage),
+    )
+    val ninjaGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdNinjaStormSpritePackages.greenSamuraiRangerBasePackage),
+    )
+    val ninjaGreenSuperPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdNinjaStormSpritePackages.greenSamuraiRangerSuperPackage),
+    )
     val samuraiStarChopperPackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarChopperPackage
     val samuraiStarBattlePackage: HdCharacterAnimPackage = HdNinjaStormSpritePackages.samuraiStarBattlePackage
-    val turboRedPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboRedPackage
-    val turboBluePackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboBluePackage
-    val turboGreenPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboGreenPackage
-    val turboYellowPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboYellowPackage
-    val turboPinkPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboPinkPackage
-    val turboBlueCenturionPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboBlueCenturionPackage
+    val turboRedPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboRedPackage),
+    )
+    val turboBluePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboBluePackage),
+    )
+    val turboGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboGreenPackage),
+    )
+    val turboYellowPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboYellowPackage),
+    )
+    val turboPinkPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboPinkPackage),
+    )
+    val turboBlueCenturionPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTurboSpritePackages.turboBlueCenturionPackage),
+    )
     val turboRedLightningPackage: HdCharacterAnimPackage = HdTurboSpritePackages.redLightningZordPackage
     val turboMountainBlasterPackage: HdCharacterAnimPackage = HdTurboSpritePackages.mountainBlasterZordPackage
     val turboDesertThunderPackage: HdCharacterAnimPackage = HdTurboSpritePackages.desertThunderZordPackage
@@ -73,35 +107,75 @@ object HdSpriteAnimationRegistry {
     val roboRacerCruiserPackage: HdCharacterAnimPackage = HdTurboSpritePackages.roboRacerCruiserPackage
     val roboRacerBattlePackage: HdCharacterAnimPackage = HdTurboSpritePackages.roboRacerBattlePackage
     val turboMegazordPackage: HdCharacterAnimPackage = HdTurboSpritePackages.turboMegazordPackage
-    val lostGalaxyGreenBasePackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenBasePackage
-    val lostGalaxyGreenOrionPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenOrionPackage
-    val inSpaceRedPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceRedPackage
-    val inSpaceBlackPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceBlackPackage
-    val inSpaceBluePackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceBluePackage
-    val inSpaceYellowPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpaceYellowPackage
-    val inSpacePinkPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.inSpacePinkPackage
+    val lostGalaxyGreenBasePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenBasePackage),
+    )
+    val lostGalaxyGreenOrionPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.lostGalaxyGreenOrionPackage),
+    )
+    val inSpaceRedPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.inSpaceRedPackage),
+    )
+    val inSpaceBlackPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.inSpaceBlackPackage),
+    )
+    val inSpaceBluePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.inSpaceBluePackage),
+    )
+    val inSpaceYellowPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.inSpaceYellowPackage),
+    )
+    val inSpacePinkPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdInSpaceAndGalaxySpritePackages.inSpacePinkPackage),
+    )
     val whiteFalconZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.whiteFalconZordPackage
     val astroMegashipZordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegashipZordPackage
     val astroMegazordPackage: HdCharacterAnimPackage = HdInSpaceAndGalaxySpritePackages.astroMegazordPackage
-    val inSpaceSilverPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.inSpaceSilverPackage
-    val mysticRedPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticRedPackage
-    val mysticRedBattlizerPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticRedBattlizerPackage
-    val mysticBluePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticBluePackage
-    val mysticGreenPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGreenPackage
-    val mysticGoldPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGoldPackage
-    val mysticGoldAncientPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.mysticGoldAncientPackage
-    val spdRedPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdRedPackage
-    val spdBluePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdBluePackage
-    val spdGreenPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdGreenPackage
-    val spdShadowPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.spdShadowPackage
+    val inSpaceSilverPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.inSpaceSilverPackage),
+    )
+    val mysticRedPackage: HdCharacterAnimPackage = HdExistingRangerParitySheets.withDrawnParitySequences(
+        HdMysticSpaceSpdSpritePackages.mysticRedPackage,
+    )
+    val mysticRedBattlizerPackage: HdCharacterAnimPackage = HdExistingRangerParitySheets.withDrawnParitySequences(
+        HdMysticSpaceSpdSpritePackages.mysticRedBattlizerPackage,
+    )
+    val mysticBluePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.mysticBluePackage),
+    )
+    val mysticGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.mysticGreenPackage),
+    )
+    val mysticGoldPackage: HdCharacterAnimPackage = HdAlienZeoAndSpecialSpritePackages.mysticGoldPackage
+    val mysticGoldAncientPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.mysticGoldAncientPackage),
+    )
+    val spdRedPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.spdRedPackage),
+    )
+    val spdBluePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.spdBluePackage),
+    )
+    val spdGreenPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.spdGreenPackage),
+    )
+    val spdShadowPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdMysticSpaceSpdSpritePackages.spdShadowPackage),
+    )
     val solarStreakVehiclePackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.solarStreakVehiclePackage
     val solarStreakCombatPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.solarStreakCombatPackage
     val megaWingerShipPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerShipPackage
     val megaWingerWarriorPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.megaWingerWarriorPackage
     val deltaSquadMegazordPackage: HdCharacterAnimPackage = HdMysticSpaceSpdSpritePackages.deltaSquadMegazordPackage
-    val timeForcePinkPackage: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkBasePackage
-    val timeForcePinkV5Package: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkV5Package
-    val timeForcePinkVectorCyclePackage: HdCharacterAnimPackage = HdTimeForcePinkFullBodyManifest.timeForcePinkVectorCyclePackage
+    val timeForcePinkPackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTimeForcePinkFullBodyManifest.timeForcePinkBasePackage),
+    )
+    val timeForcePinkV5Package: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTimeForcePinkFullBodyManifest.timeForcePinkV5Package),
+    )
+    val timeForcePinkVectorCyclePackage: HdCharacterAnimPackage = HdRangerChoreoHelper.applyIndividualizedChoreography(
+        HdExistingRangerParitySheets.withDrawnParitySequences(HdTimeForcePinkFullBodyManifest.timeForcePinkVectorCyclePackage),
+    )
 
     private val builtInPackages: Map<String, HdCharacterAnimPackage> = linkedMapOf(
         PROTOTYPE_RANGER_ID to mmprGreenPackage,
@@ -158,7 +232,7 @@ object HdSpriteAnimationRegistry {
         "zord_astro_megaship" to astroMegashipZordPackage,
         "zord_astro_megazord" to astroMegazordPackage,
         // Solar Streak Megazord (Warrior & Train), Mega Winger (Warrior & Ship), and S.P.D. Delta Squad Megazord use newly approved Option B static sprites in ApprovedRangerArtworkRegistry.
-    )
+    ) + HdMmprAndDinoSpritePackages.allPackages + HdAlienZeoAndSpecialSpritePackages.allPackages + HdAlternateSuitSpritePackages.allPackages
 
     private val builtInEnemyPackages: Map<String, HdCharacterAnimPackage> =
         HdMachineMoonBaseEnemyPackages.allWave2And3Packages
@@ -183,6 +257,77 @@ object HdSpriteAnimationRegistry {
         (builtInEnemyPackages + runtimeOverrides.filterValues {
             it.entityClass == HdEntityClass.ENEMY || it.entityClass == HdEntityClass.BOSS
         }).values.toList()
+
+    data class RangerCellOpaqueBounds(
+        val widthFraction: Float,
+        val heightFraction: Float,
+    )
+
+    /**
+     * Measured frame-0 opaque bounding box inside 256×256 cells for each Ranger package's canonical
+     * idle sheet (`STANDARD_IDLE`). Used by [resolveRangerDrawScale] so every non-Auric Tier B
+     * Ranger renders at identical presented width (`0.690f`) and height (`0.758f`).
+     */
+    private val rangerCanonicalIdleCellBounds: Map<String, RangerCellOpaqueBounds> = mapOf(
+        "mmpr_green" to RangerCellOpaqueBounds(0.6680f, 0.8438f),
+        "suit_mmpr_green_metallic" to RangerCellOpaqueBounds(0.6680f, 0.8438f),
+        "ninja_crimson" to RangerCellOpaqueBounds(0.7188f, 0.7578f),
+        "ninja_navy" to RangerCellOpaqueBounds(0.7109f, 0.7578f),
+        "ninja_red" to RangerCellOpaqueBounds(0.7422f, 0.7578f),
+        "ninja_blue" to RangerCellOpaqueBounds(0.7344f, 0.7578f),
+        "ninja_yellow" to RangerCellOpaqueBounds(0.7266f, 0.7578f),
+        "ninja_green" to RangerCellOpaqueBounds(0.6680f, 0.7266f),
+        "ninja_green_super" to RangerCellOpaqueBounds(0.6680f, 0.7266f),
+        "turbo_red" to RangerCellOpaqueBounds(0.6641f, 0.7734f),
+        "turbo_blue" to RangerCellOpaqueBounds(0.6953f, 0.7734f),
+        "turbo_green" to RangerCellOpaqueBounds(0.6797f, 0.7734f),
+        "turbo_yellow" to RangerCellOpaqueBounds(0.6758f, 0.7734f),
+        "turbo_pink" to RangerCellOpaqueBounds(0.7148f, 0.7734f),
+        "turbo_blue_centurion" to RangerCellOpaqueBounds(0.6484f, 0.7734f),
+        "lost_galaxy_green" to RangerCellOpaqueBounds(0.6484f, 0.7734f),
+        "lost_galaxy_green_orion" to RangerCellOpaqueBounds(0.6719f, 0.7734f),
+        "in_space_red" to RangerCellOpaqueBounds(0.6484f, 0.7578f),
+        "in_space_black" to RangerCellOpaqueBounds(0.6641f, 0.7578f),
+        "in_space_blue" to RangerCellOpaqueBounds(0.7500f, 0.7578f),
+        "in_space_yellow" to RangerCellOpaqueBounds(0.7109f, 0.7578f),
+        "in_space_pink" to RangerCellOpaqueBounds(0.7578f, 0.7578f),
+        "in_space_silver" to RangerCellOpaqueBounds(0.6562f, 0.7578f),
+        "mystic_red" to RangerCellOpaqueBounds(0.8164f, 0.7812f),
+        "mystic_red_battlizer" to RangerCellOpaqueBounds(0.8125f, 0.7734f),
+        "mystic_blue" to RangerCellOpaqueBounds(0.7266f, 0.7578f),
+        "mystic_green" to RangerCellOpaqueBounds(0.7422f, 0.7578f),
+        "mystic_gold" to RangerCellOpaqueBounds(0.7539f, 0.7578f),
+        "mystic_gold_ancient" to RangerCellOpaqueBounds(0.7422f, 0.7422f),
+        "spd_red" to RangerCellOpaqueBounds(0.7109f, 0.7578f),
+        "spd_blue" to RangerCellOpaqueBounds(0.6875f, 0.7578f),
+        "spd_green" to RangerCellOpaqueBounds(0.7305f, 0.7578f),
+        "spd_shadow" to RangerCellOpaqueBounds(0.6797f, 0.7578f),
+        "time_force_pink" to RangerCellOpaqueBounds(0.7188f, 0.7734f),
+        "time_force_pink_v5" to RangerCellOpaqueBounds(0.6484f, 0.7734f),
+        "suit_time_force_pink_vector_cycle" to RangerCellOpaqueBounds(0.7656f, 0.7578f),
+    ) + HdUniversalCanonicalBounds.boundsByEntityId
+
+    fun canonicalIdleBoundsForRangerPackage(pkg: HdCharacterAnimPackage): RangerCellOpaqueBounds? =
+        rangerCanonicalIdleCellBounds[pkg.entityId]
+
+    /**
+     * Computes `(scaleX, scaleY)` for a Tier B Ranger animation package so that its presented
+     * idle silhouette matches [com.example.ui.hd2d.ApprovedRangerArtworkRegistry.CANONICAL_RANGER_WIDTH_FRACTION]
+     * and [com.example.ui.hd2d.ApprovedRangerArtworkRegistry.CANONICAL_RANGER_HEIGHT_FRACTION]
+     * uniformly across every Ranger, suit form, and game mode (except Auric via outer multiplier).
+     */
+    fun resolveRangerDrawScale(pkg: HdCharacterAnimPackage): Pair<Float, Float> {
+        if (pkg.entityClass != HdEntityClass.RANGER) {
+            return pkg.pivot.referenceScale to pkg.pivot.referenceScale
+        }
+        val bounds = canonicalIdleBoundsForRangerPackage(pkg)
+            ?: return pkg.pivot.referenceScale to pkg.pivot.referenceScale
+        val scaleX = com.example.ui.hd2d.ApprovedRangerArtworkRegistry.CANONICAL_RANGER_WIDTH_FRACTION /
+            bounds.widthFraction.coerceIn(0.45f, 1.0f)
+        val scaleY = com.example.ui.hd2d.ApprovedRangerArtworkRegistry.CANONICAL_RANGER_HEIGHT_FRACTION /
+            bounds.heightFraction.coerceIn(0.55f, 1.0f)
+        return scaleX to scaleY
+    }
 
     /**
      * Resolves an HD sprite-sheet package for a Ranger, including in-battle Mode Changes
@@ -211,6 +356,33 @@ object HdSpriteAnimationRegistry {
         }
         if (rangerId == "time_force_pink" && suitFormId.equals("suit_time_force_pink_vector_cycle", ignoreCase = true)) {
             return runtimeOverrides["suit_time_force_pink_vector_cycle"] ?: timeForcePinkVectorCyclePackage
+        }
+        if (rangerId == "mmpr_green" && suitFormId.equals("suit_mmpr_green_white_tiger", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_green_white_tiger"] ?: HdAlternateSuitSpritePackages.suitMmprGreenWhiteTigerPackage
+        }
+        if (rangerId == "mmpr_ninjor" && suitFormId.equals("suit_mmpr_ninjor_classic_shinobi", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_ninjor_classic_shinobi"] ?: HdAlternateSuitSpritePackages.suitMmprNinjorClassicShinobiPackage
+        }
+        if (rangerId == "mmpr_ninjor" && suitFormId.equals("suit_mmpr_ninjor_battle", ignoreCase = true)) {
+            return runtimeOverrides["suit_mmpr_ninjor_battle"] ?: HdAlternateSuitSpritePackages.suitMmprNinjorBattlePackage
+        }
+        if (rangerId == "dino_red" && suitFormId.equals("suit_dino_red_super", ignoreCase = true)) {
+            return runtimeOverrides["suit_dino_red_super"] ?: HdAlternateSuitSpritePackages.suitDinoRedSuperPackage
+        }
+        if (rangerId == "dino_black" && suitFormId.equals("suit_dino_black_super", ignoreCase = true)) {
+            return runtimeOverrides["suit_dino_black_super"] ?: HdAlternateSuitSpritePackages.suitDinoBlackSuperPackage
+        }
+        if (rangerId == "dino_yellow" && suitFormId.equals("suit_dino_yellow_super", ignoreCase = true)) {
+            return runtimeOverrides["suit_dino_yellow_super"] ?: HdAlternateSuitSpritePackages.suitDinoYellowSuperPackage
+        }
+        if (rangerId == "dino_white" && suitFormId.equals("suit_dino_white_super", ignoreCase = true)) {
+            return runtimeOverrides["suit_dino_white_super"] ?: HdAlternateSuitSpritePackages.suitDinoWhiteSuperPackage
+        }
+        if (rangerId == "overdrive_blue" && suitFormId.equals("suit_overdrive_blue_battlizer", ignoreCase = true)) {
+            return runtimeOverrides["suit_overdrive_blue_battlizer"] ?: HdAlternateSuitSpritePackages.suitOverdriveBlueBattlizerPackage
+        }
+        if (rangerId == "ranger_phantom" && suitFormId.equals("suit_phantom_invisible", ignoreCase = true)) {
+            return runtimeOverrides["suit_phantom_invisible"] ?: HdAlternateSuitSpritePackages.suitPhantomInvisiblePackage
         }
         val isBaseClassicSuit = suitFormId.isNullOrBlank() ||
             suitFormId.equals("classic", ignoreCase = true) ||
@@ -447,6 +619,7 @@ object HdSpriteAnimationRegistry {
         inCombat: Boolean = false,
         vfxKind: VfxKind? = null,
         abilityName: String? = null,
+        isBlockingOrParrying: Boolean = false,
     ): HdRangerAnimState {
         if (category == RangerAnimCategory.DEFEAT || pose == Hd2dRangerAnimPose.DEFEAT) {
             return HdRangerAnimState.DEFEAT
@@ -457,9 +630,21 @@ object HdSpriteAnimationRegistry {
         if (vfxKind == VfxKind.MODE_CHANGE) {
             return HdRangerAnimState.MODE_TRANSFORM
         }
-        if (category == RangerAnimCategory.DEFENSIVE_REACTION ||
-            abilityName?.lowercase()?.contains("mystic seal") == true ||
-            abilityName?.lowercase()?.contains("counter-chord") == true
+        val lowerName = abilityName?.lowercase().orEmpty()
+        if (isBlockingOrParrying ||
+            category == RangerAnimCategory.DEFENSIVE_REACTION ||
+            pose == Hd2dRangerAnimPose.ATTACK_SUPPORT ||
+            lowerName.contains("mystic seal") ||
+            lowerName.contains("counter-chord") ||
+            lowerName.contains("matrix shield") ||
+            lowerName.contains("containment shield") ||
+            lowerName.contains("hermes shield") ||
+            lowerName.contains("carapace") ||
+            lowerName.contains("aegis") ||
+            lowerName.contains("barrier") ||
+            lowerName.contains("guard") ||
+            lowerName.contains("invisibility") ||
+            lowerName.contains("cloak")
         ) {
             return HdRangerAnimState.BLOCK_REACTION
         }
@@ -471,22 +656,28 @@ object HdSpriteAnimationRegistry {
             category == RangerAnimCategory.WEAPON_ATTACK ||
             category == RangerAnimCategory.SIGNATURE_ATTACK
         ) {
-            val lowerName = abilityName?.lowercase().orEmpty()
+            val isExplicitNonUltimateVfx = vfxKind == VfxKind.GRID_POWER ||
+                vfxKind == VfxKind.SPECIAL ||
+                vfxKind == VfxKind.WEAPON_ABILITY
             return when {
                 vfxKind == VfxKind.COMBO -> HdRangerAnimState.COMBO_SEQUENCE
                 vfxKind == VfxKind.ULTIMATE ||
-                    lowerName.contains("resonance") ||
-                    lowerName.contains("symphony finale") ||
-                    lowerName.contains("academy") ||
-                    lowerName.contains("overdrive") ||
-                    lowerName.contains("supernova") ||
-                    lowerName.contains("final strike") ||
-                    lowerName.contains("phoenix inferno") ||
-                    lowerName.contains("decree") ||
-                    lowerName.contains("time strike") ||
-                    lowerName.contains("millennium") ||
-                    lowerName.contains("paradox") ||
-                    lowerName.contains("vector volley") -> HdRangerAnimState.ULTIMATE_ABILITY
+                    (!isExplicitNonUltimateVfx && (
+                        lowerName.contains("resonance") ||
+                            lowerName.contains("symphony finale") ||
+                            lowerName.contains("academy") ||
+                            lowerName.contains("overdrive") ||
+                            lowerName.contains("supernova") ||
+                            lowerName.contains("final strike") ||
+                            lowerName.contains("phoenix inferno") ||
+                            lowerName.contains("decree") ||
+                            lowerName.contains("time strike") ||
+                            lowerName.contains("millennium") ||
+                            lowerName.contains("paradox") ||
+                            lowerName.contains("vector volley") ||
+                            lowerName.contains("annihilation") ||
+                            lowerName.contains("ascension")
+                        )) -> HdRangerAnimState.ULTIMATE_ABILITY
                 lowerName.contains("melody") ||
                     lowerName.contains("flute") ||
                     lowerName.contains("cataclysm") ||
@@ -501,14 +692,41 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("chronos") ||
                     lowerName.contains("stasis") ||
                     lowerName.contains("chrono") ||
+                    lowerName.contains("roar") ||
+                    lowerName.contains("eruption") ||
+                    lowerName.contains("tornado") ||
+                    lowerName.contains("cyclone") ||
+                    lowerName.contains("wolf") ||
+                    lowerName.contains("aura") ||
+                    lowerName.contains("solaris") ||
+                    lowerName.contains("super dino") ||
+                    lowerName.contains("bio-spike") ||
+                    lowerName.contains("thermal dive") ||
+                    lowerName.contains("hovertek") ||
+                    lowerName.contains("scream") ||
                     vfxKind == VfxKind.SPECIAL ||
                     vfxKind == VfxKind.GRID_POWER ||
                     category == RangerAnimCategory.SIGNATURE_ATTACK -> HdRangerAnimState.UNIQUE_ABILITY
                 vfxKind == VfxKind.WEAPON_ABILITY ||
                     lowerName.contains("dagger") ||
                     lowerName.contains("blaster") ||
-                    lowerName.contains("staff spark") ||
-                    lowerName.contains("magi staff") ||
+                    lowerName.contains("staff") ||
+                    lowerName.contains("saber") ||
+                    lowerName.contains("sword") ||
+                    lowerName.contains("lance") ||
+                    lowerName.contains("bow") ||
+                    lowerName.contains("axe") ||
+                    lowerName.contains("hammer") ||
+                    lowerName.contains("fin") ||
+                    lowerName.contains("laser") ||
+                    lowerName.contains("slinger") ||
+                    lowerName.contains("stunner") ||
+                    lowerName.contains("silverizer") ||
+                    lowerName.contains("saba") ||
+                    lowerName.contains("lamp") ||
+                    lowerName.contains("defender") ||
+                    lowerName.contains("rotor") ||
+                    lowerName.contains("navigator") ||
                     lowerName.contains("phoenix fire slash") ||
                     lowerName.contains("twin slash") ||
                     lowerName.contains("lightning slash") ||
@@ -517,10 +735,15 @@ object HdSpriteAnimationRegistry {
                     lowerName.contains("wind fire") ||
                     lowerName.contains("synergizer") ||
                     lowerName.contains("baton") ||
-                    lowerName.contains("chrono saber") ||
                     lowerName.contains("v5") ||
                     lowerName.contains("vector weapon") ||
                     lowerName.contains("vector cycle") ||
+                    lowerName.contains("hermes") ||
+                    lowerName.contains("dairen") ||
+                    lowerName.contains("kunai") ||
+                    lowerName.contains("ninja star") ||
+                    lowerName.contains("katana") ||
+                    lowerName.contains("morpher") ||
                     category == RangerAnimCategory.WEAPON_ATTACK ||
                     pose == Hd2dRangerAnimPose.ATTACK_RANGED -> HdRangerAnimState.WEAPON_ATTACK
                 else -> HdRangerAnimState.BASIC_GRID_ATTACK

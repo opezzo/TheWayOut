@@ -155,8 +155,8 @@ class LivingBattlefieldEnvironmentRobolectricTest {
     @Test
     fun allFourteenEnvironmentsHaveDistinctLivingProfilesAndValidPixelVfxIds() {
         val allEnvs = BattlefieldEnvironmentRegistry.allEnvironments
-        assertEquals("Expected all 18 registered battlefields (14 baseline + 4 Machine Moon Base Floors 2-5)", 18, allEnvs.size)
-        assertEquals("Expected 18 LivingEnvironmentProfiles", 18, LivingEnvironmentProfileRegistry.allProfiles.size)
+        assertEquals("Expected all 22 registered battlefields (14 baseline + 4 Machine Moon Base Floors 2-5 + 4 Act III)", 22, allEnvs.size)
+        assertEquals("Expected 22 LivingEnvironmentProfiles", 22, LivingEnvironmentProfileRegistry.allProfiles.size)
 
         val motionKinds = mutableSetOf<Any>()
         val periodicKinds = mutableSetOf<Any>()

@@ -102,6 +102,10 @@ class GameViewModel(
     private val _rewardNotification = MutableStateFlow<com.example.model.RewardNotificationEvent?>(null)
     val rewardNotification: StateFlow<com.example.model.RewardNotificationEvent?> = _rewardNotification.asStateFlow()
 
+    /** Single centralized 4-Level Living Graphic Novel Presentation Director for Ranger Saga. */
+    val presentationDirector: com.example.ui.presentation.LivingGraphicNovelDirector =
+        com.example.ui.presentation.LivingGraphicNovelDirector()
+
     private val _isPurchasingCredExchange = MutableStateFlow(false)
     val isPurchasingCredExchange: StateFlow<Boolean> = _isPurchasingCredExchange.asStateFlow()
 
@@ -694,7 +698,15 @@ class GameViewModel(
         viewModelScope.launch {
             repository.unlockOrStarUpRanger(data.profile, owned, def.unlockShards)
                 .onSuccess {
-                    _statusBanner.value = if (!owned.unlocked) "${def.name} Morphed & Unlocked!" else "${def.name} promoted to ${owned.stars + 1}★!"
+                    if (!owned.unlocked) {
+                        presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.forRangerUnlock(
+                                rangerId = rangerId,
+                            ),
+                        )
+                    } else {
+                        _statusBanner.value = "${def.name} promoted to ${owned.stars + 1}★!"
+                    }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Action failed" }
         }
@@ -750,11 +762,21 @@ class GameViewModel(
     fun upgradeRangerWeapon(rangerId: String) {
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         val owned = data.rangers.find { it.rangerId == rangerId } ?: return
+        val nextRank = owned.weaponRank + 1L
         viewModelScope.launch {
             repository.upgradeRangerWeapon(data.profile, owned)
                 .onSuccess { msg ->
                     repository.syncPvpProfile(data.profile, data.rangers, data.zords)
-                    _statusBanner.value = msg
+                    if (nextRank in setOf(5L, 20L, 50L)) {
+                        presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.forWeaponUnlock(
+                                rangerId = rangerId,
+                                rankLabel = "RANK $nextRank",
+                            ),
+                        )
+                    } else {
+                        _statusBanner.value = msg
+                    }
                 }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Weapon forge failed" }
         }
@@ -1079,7 +1101,13 @@ class GameViewModel(
             repository.unlockOrUpgradeZord(data.profile, owned, def.unlockShards, mode)
                 .onSuccess {
                     repository.syncPvpProfile(data.profile, data.rangers, data.zords)
-                    if (mode == "level") {
+                    if (!owned.unlocked) {
+                        presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.forZordUnlock(
+                                zordId = zordId,
+                            ),
+                        )
+                    } else if (mode == "level") {
                         val nextRank = (owned.level + 1L).toInt()
                         val unlockedPassive = ZordMasteryCatalog.passivesFor(zordId).find { it.unlockRank == nextRank }
                         _statusBanner.value = when {
@@ -1216,7 +1244,19 @@ class GameViewModel(
         val data = (dashboardState.value as? UiState.Success)?.data ?: return
         viewModelScope.launch {
             repository.claimSeasonPassBattlizerSelection(data.profile, trackId, battlizerId)
-                .onSuccess { msg -> _statusBanner.value = msg }
+                .onSuccess { msg ->
+                    val suit = BattlePassCatalog.getSuitForm(battlizerId)
+                    if (suit != null) {
+                        presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.forRangerUnlock(
+                                rangerId = suit.rangerId,
+                                suitFormId = suit.id,
+                            ),
+                        )
+                    } else {
+                        _statusBanner.value = msg
+                    }
+                }
                 .onFailure { _statusBanner.value = it.localizedMessage ?: "Battlizer selection unavailable" }
         }
     }
@@ -1245,7 +1285,15 @@ class GameViewModel(
             repository.purchaseCredOffering(data.profile, offeringId)
                 .onSuccess { title ->
                     val offering = BattlePassCatalog.credOfferings.find { it.id == offeringId }
-                    if (offering != null) {
+                    val unlockedSuit = offering?.suitFormId?.let { BattlePassCatalog.getSuitForm(it) }
+                    if (unlockedSuit != null) {
+                        presentationDirector.enqueue(
+                            com.example.ui.presentation.PresentationEventAdapters.forRangerUnlock(
+                                rangerId = unlockedSuit.rangerId,
+                                suitFormId = unlockedSuit.id,
+                            ),
+                        )
+                    } else if (offering != null) {
                         _rewardNotification.value = com.example.model.RewardNotificationParser.fromCredOffering(offering)
                     } else {
                         _statusBanner.value = "Cred Offering Acquired: $title!"

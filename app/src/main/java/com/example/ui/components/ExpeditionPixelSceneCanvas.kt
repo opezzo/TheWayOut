@@ -381,7 +381,7 @@ fun ExpeditionPixelSceneCanvas(
                     fallbackDef = deployedDef,
                     isAttacking = deployedIsSkirmishBurst,
                     idleWave = deployedPhase,
-                    scale = spriteScale * 1.04f,
+                    scale = spriteScale,
                     pose = deployedPose,
                     suitFormId = deployedRangerSuitId,
                     animCategory = deployedAnimCategory,

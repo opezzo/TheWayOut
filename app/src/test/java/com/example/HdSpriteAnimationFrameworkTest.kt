@@ -97,6 +97,39 @@ class HdSpriteAnimationFrameworkTest {
                 "time_force_pink",
                 "time_force_pink_v5",
                 "suit_time_force_pink_vector_cycle",
+                "mmpr_red",
+                "mmpr_blue",
+                "mmpr_pink",
+                "mmpr_white",
+                "mmpr_ninjor",
+                "dino_red",
+                "dino_black",
+                "dino_yellow",
+                "dino_white",
+                "alien_white",
+                "alien_red",
+                "alien_blue",
+                "alien_yellow",
+                "alien_black",
+                "zeo_gold",
+                "zeo_auric",
+                "ranger_turtle",
+                "dairanger_red",
+                "lost_galaxy_phoenix",
+                "ranger_titanium",
+                "jungle_purple",
+                "overdrive_blue",
+                "ranger_phantom",
+                "mystic_gold",
+                "suit_mmpr_green_white_tiger",
+                "suit_mmpr_ninjor_classic_shinobi",
+                "suit_mmpr_ninjor_battle",
+                "suit_dino_red_super",
+                "suit_dino_black_super",
+                "suit_dino_yellow_super",
+                "suit_dino_white_super",
+                "suit_overdrive_blue_battlizer",
+                "suit_phantom_invisible",
             ),
             HdSpriteAnimationRegistry.registeredEntityIds(),
         )
@@ -180,12 +213,24 @@ class HdSpriteAnimationFrameworkTest {
             HdSpriteAnimationRegistry.resolveZordPackage("zord_robo_racer", "battle")?.entityId,
         )
 
-        // Alternate costumes and non-registered entities must remain untouched
+        // Newly sheeted universal Rangers & alternate suits resolve cleanly
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_red", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("alien_white", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("mystic_gold", null))
+        assertNotNull(HdSpriteAnimationRegistry.resolveRangerPackage("zeo_auric", null))
+        assertEquals(
+            "suit_phantom_invisible",
+            HdSpriteAnimationRegistry.resolveRangerPackage("ranger_phantom", "suit_phantom_invisible")?.entityId,
+        )
+        assertEquals(
+            "suit_mmpr_ninjor_battle",
+            HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_ninjor", "suit_mmpr_ninjor_battle")?.entityId,
+        )
+
+        // Unknown alternate costumes and non-registered Zords must remain untouched
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "drakkon"))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_green", "armored"))
         assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("ninja_navy", "suit_ninja_navy_plate"))
-        assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("mmpr_red", null))
-        assertNull(HdSpriteAnimationRegistry.resolveRangerPackage("alien_white", null))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord", "battle"))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dragonzord_battle_mode", ""))
         assertNull(HdSpriteAnimationRegistry.resolveZordPackage("zord_dino_megazord", ""))
@@ -208,6 +253,10 @@ class HdSpriteAnimationFrameworkTest {
             HdRangerAnimState.HIT_REACTION to 5..8,
             HdRangerAnimState.VICTORY to 10..16,
             HdRangerAnimState.DEFEAT to 8..14,
+            HdRangerAnimState.BLOCK_REACTION to 10..16,
+            HdRangerAnimState.COMBO_SEQUENCE to 16..24,
+            HdRangerAnimState.ENTRANCE to 12..20,
+            HdRangerAnimState.ROLL_CALL to 12..20,
         )
 
         val highFluidityPilotRanges = mapOf(
@@ -223,15 +272,17 @@ class HdSpriteAnimationFrameworkTest {
             HdRangerAnimState.VICTORY to 20..28,
             HdRangerAnimState.DEFEAT to 12..20,
             HdRangerAnimState.MODE_TRANSFORM to 12..20,
+            HdRangerAnimState.ENTRANCE to 12..20,
+            HdRangerAnimState.ROLL_CALL to 12..20,
         )
 
         val pilotRanger = HdSpriteAnimationRegistry.mmprGreenPackage
         assertEquals(HdEntityClass.RANGER, pilotRanger.entityClass)
-        assertEquals(12, pilotRanger.sequences.size)
-        assertEquals(228, pilotRanger.sequences.values.sumOf { it.frameCount })
+        assertEquals(14, pilotRanger.sequences.size)
+        assertEquals(260, pilotRanger.sequences.values.sumOf { it.frameCount })
         val metallicRanger = HdSpriteAnimationRegistry.mmprGreenMetallicPackage
-        assertEquals(12, metallicRanger.sequences.size)
-        assertEquals(228, metallicRanger.sequences.values.sumOf { it.frameCount })
+        assertEquals(14, metallicRanger.sequences.size)
+        assertEquals(260, metallicRanger.sequences.values.sumOf { it.frameCount })
         highFluidityPilotRanges.forEach { (state, range) ->
             val seq = pilotRanger.sequences[state.stateKey]
             assertNotNull("Missing ${pilotRanger.entityId} sequence: $state", seq)
@@ -244,7 +295,7 @@ class HdSpriteAnimationFrameworkTest {
 
         thunderRangerPackages.forEach { pkg ->
             assertEquals(HdEntityClass.RANGER, pkg.entityClass)
-            assertEquals(9, pkg.sequences.size)
+            assertEquals(13, pkg.sequences.size)
             standardRanges.forEach { (state, range) ->
                 val seq = pkg.sequences[state.stateKey]
                 assertNotNull("Missing ${pkg.entityId} sequence: $state", seq)
@@ -338,20 +389,29 @@ class HdSpriteAnimationFrameworkTest {
                     decodedRam <= 13_000_000L,
                 )
 
-                // Verify corner transparency and per-cell zero-clipping safety bounds
-                val cornerAlpha = (img.getRGB(0, 0) ushr 24) and 0xFF
+                // Verify corner transparency and per-cell zero-clipping safety bounds using bulk pixel read
+                val imgW = img.width
+                val imgH = img.height
+                val allPixels = IntArray(imgW * imgH)
+                img.getRGB(0, 0, imgW, imgH, allPixels, 0, imgW)
+                val cornerAlpha = (allPixels[0] ushr 24) and 0xFF
                 assertEquals("Top-left pixel must be transparent in ${file.name}", 0, cornerAlpha)
 
+                val isPilotSubject = pkg.entityId == HdSpriteAnimationRegistry.PROTOTYPE_RANGER_ID ||
+                    pkg.entityId == HdSpriteAnimationRegistry.PROTOTYPE_ZORD_ID
+                val cellW = atlas.cellWidthPx
+                val cellH = atlas.cellHeightPx
                 for (f in 0 until atlas.frameCount) {
-                    val x0 = atlas.cellColumn(f) * atlas.cellWidthPx
-                    val y0 = atlas.cellRow(f) * atlas.cellHeightPx
-                    var minX = atlas.cellWidthPx
-                    var minY = atlas.cellHeightPx
+                    val x0 = atlas.cellColumn(f) * cellW
+                    val y0 = atlas.cellRow(f) * cellH
+                    var minX = cellW
+                    var minY = cellH
                     var maxX = -1
                     var maxY = -1
-                    for (cy in 0 until atlas.cellHeightPx) {
-                        for (cx in 0 until atlas.cellWidthPx) {
-                            val a = (img.getRGB(x0 + cx, y0 + cy) ushr 24) and 0xFF
+                    for (cy in 0 until cellH) {
+                        val rowOff = (y0 + cy) * imgW + x0
+                        for (cx in 0 until cellW) {
+                            val a = (allPixels[rowOff + cx] ushr 24) and 0xFF
                             if (a > 16) {
                                 if (cx < minX) minX = cx
                                 if (cx > maxX) maxX = cx
@@ -361,12 +421,10 @@ class HdSpriteAnimationFrameworkTest {
                         }
                     }
                     assertTrue("Empty frame $f in ${file.name}", maxX >= minX && maxY >= minY)
-                    val isPilotSubject = pkg.entityId == HdSpriteAnimationRegistry.PROTOTYPE_RANGER_ID ||
-                        pkg.entityId == HdSpriteAnimationRegistry.PROTOTYPE_ZORD_ID
                     val withinBounds = if (isPilotSubject) {
-                        minX >= 4 && minY >= 4 && maxX <= atlas.cellWidthPx - 5 && maxY <= atlas.cellHeightPx - 5
+                        minX >= 4 && minY >= 4 && maxX <= cellW - 5 && maxY <= cellH - 5
                     } else {
-                        minX >= 0 && minY >= 2 && maxX < atlas.cellWidthPx && maxY <= atlas.cellHeightPx - 3
+                        minX >= 0 && minY >= 2 && maxX < cellW && maxY <= cellH - 3
                     }
                     assertTrue(
                         "Clipped frame $f in ${file.name}: bbox=($minX,$minY..$maxX,$maxY)",
@@ -377,9 +435,9 @@ class HdSpriteAnimationFrameworkTest {
             }
         }
 
-        assertTrue("Expected at least 363 sheets audited, got $totalSheetsAudited", totalSheetsAudited >= 363)
-        assertTrue("Expected at least 4704 frames audited, got $totalFramesAudited", totalFramesAudited >= 4704)
-        assertTrue("Total disk size ($totalDiskBytes B) must stay under 220 MB", totalDiskBytes < 220_000_000L)
+        assertTrue("Expected at least 920 sheets audited, got $totalSheetsAudited", totalSheetsAudited >= 920)
+        assertTrue("Expected at least 12500 frames audited, got $totalFramesAudited", totalFramesAudited >= 12500)
+        assertTrue("Total disk size ($totalDiskBytes B) must stay under 320 MB", totalDiskBytes < 320_000_000L)
         assertTrue(
             "Max single atlas RAM ($maxSingleAtlasRamBytes B) must fit comfortably in 64 MB LRU cache",
             maxSingleAtlasRamBytes * 4L <= HdSpriteAtlasStore.MAX_CACHE_BYTES.toLong(),
@@ -775,7 +833,7 @@ class HdSpriteAnimationFrameworkTest {
 
     @Test
     fun modeChangeSystem_coversAllFiveRangersAndProperlyExcludesSuits() {
-        assertEquals(11, RangerModeChangeCatalog.allSpecs.size)
+        assertEquals(12, RangerModeChangeCatalog.allSpecs.size)
 
         val mmprGreenMetallic = RangerModeChangeCatalog.specFor("mmpr_green")
         assertNotNull("MMPR Green Metallic Mode spec must exist", mmprGreenMetallic)
@@ -943,7 +1001,7 @@ class HdSpriteAnimationFrameworkTest {
     @Test
     fun highFluidityPilotSubjects_mmprGreenAndDragonzord_areSmoothGroundPinnedAndPacedBySequenceDuration() {
         val nodpi = resolveNodpiDir()
-        assertEquals(228, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
+        assertEquals(260, HdSpriteAnimationRegistry.mmprGreenPackage.sequences.values.sumOf { it.frameCount })
         assertEquals(212, HdSpriteAnimationRegistry.dragonzordPackage.sequences.values.sumOf { it.frameCount })
 
         val pilotIdleSeqs = listOf(

@@ -114,9 +114,17 @@ class Phase7MachineMoonBaseVisualTest {
             "klank_solo",
             "orbus_solo",
             "machine_artillery",
+            "basic_cog",
+            "cog_technician",
+            "cog_operator",
+            "cog_commander",
+            "royal_machine_guard",
+            "giant_cog_soldier",
+            "golden_cog_soldier",
+            "necromancer_cog_soldier",
         )
         assertEquals(expectedIds, HdSpriteAnimationRegistry.registeredEnemyEntityIds())
-        assertEquals(12, HdSpriteAnimationRegistry.allEnemyPackages().size)
+        assertEquals(20, HdSpriteAnimationRegistry.allEnemyPackages().size)
 
         // Ranger & Zord registeredEntityIds contract must not be polluted by enemy IDs.
         expectedIds.forEach { enemyId ->

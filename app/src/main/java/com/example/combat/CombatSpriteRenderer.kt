@@ -451,7 +451,7 @@ fun DrawScope.drawArticulatedCombatUnit(
     // Soft ground shadow scaled with unit size so it always sits cleanly beneath the boots
     val shadowW = (if (isColossal) 100f else if (isHeavyRanger) 80f else 62f) * scaleMultiplier
     val shadowH = (if (isColossal) 18f else if (isHeavyRanger) 16f else 13f) * scaleMultiplier.coerceIn(0.85f, 1.8f)
-    val shadowY = center.y + (if (isColossal) 54f else 39f) * scaleMultiplier
+    val shadowY = center.y + (if (isColossal) 54f else if (isHeavyRanger) 49f else 39f) * scaleMultiplier
     drawOval(
         color = Color.Black.copy(alpha = 0.52f * alpha),
         topLeft = Offset(center.x - shadowW / 2f, shadowY - shadowH * 0.35f),

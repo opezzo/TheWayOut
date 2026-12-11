@@ -44,7 +44,9 @@ enum class HdRangerAnimState(
     COMBO_SEQUENCE("ranger_combo_sequence", "Combo Sequence"),
     VICTORY("ranger_victory", "Victory"),
     DEFEAT("ranger_defeat", "Defeat"),
-    MODE_TRANSFORM("ranger_mode_transform", "Mode Change Transformation");
+    MODE_TRANSFORM("ranger_mode_transform", "Mode Change Transformation"),
+    ENTRANCE("ranger_entrance", "Signature Entrance"),
+    ROLL_CALL("ranger_roll_call", "Roll Call");
 
     companion object {
         val coreNineStates: List<HdRangerAnimState> = listOf(
@@ -177,6 +179,17 @@ enum class HdVfxCueType {
     RANGER_VICTORY_SHINE,
     RANGER_MODE_TRANSFORM_FLASH,
     RANGER_MYSTIC_SHIELD_BLOCK,
+    RANGER_THUNDER_ARC,
+    RANGER_HYDRO_WAVE,
+    RANGER_WIND_CYCLONE,
+    RANGER_PYRO_FLARE,
+    RANGER_CHRONO_DIAL,
+    RANGER_LASER_BOLT,
+    RANGER_SEISMIC_CRUSH,
+    RANGER_SOLAR_SEAL,
+    RANGER_SHADOW_SLASH,
+    RANGER_SONIC_RING,
+    RANGER_AEGIS_BARRIER,
 
     // Zord / Dragonzord reusable VFX cues (6 required categories)
     ZORD_DRILL_IMPACT,
@@ -306,9 +319,11 @@ data class HdCharacterAnimPackage(
     val defaultCombatIdleStateKey: String,
     val sequences: Map<String, HdAnimSequenceMeta>,
     val sourceMastersDirectory: String,
+    val synthesizedSequences: Map<String, HdAnimSequenceMeta> = emptyMap(),
 ) {
     fun sequenceFor(stateKey: String): HdAnimSequenceMeta {
         sequences[stateKey]?.let { return it }
+        synthesizedSequences[stateKey]?.let { return it }
         if (stateKey == HdRangerAnimState.COMBO_SEQUENCE.stateKey) {
             sequences[HdRangerAnimState.ULTIMATE_ABILITY.stateKey]?.let { return it }
             sequences[HdRangerAnimState.UNIQUE_ABILITY.stateKey]?.let { return it }
@@ -439,7 +454,7 @@ class HdSpriteAnimController(
             isCompleted = false
         } else if (elapsedMs >= total) {
             val next = seq.nextStateKey
-            if (next != null && !seq.holdLastFrame && animPackage.sequences.containsKey(next)) {
+            if (next != null && !seq.holdLastFrame && (animPackage.sequences.containsKey(next) || animPackage.synthesizedSequences.containsKey(next))) {
                 val overflow = elapsedMs - total
                 currentStateKey = next
                 elapsedMs = overflow.coerceAtLeast(0f) % animPackage.sequenceFor(next).totalDurationMs.toFloat()
