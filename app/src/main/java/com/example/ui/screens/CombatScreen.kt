@@ -194,6 +194,7 @@ fun ActiveCombatScreen(
     onNextTowerFloor: (() -> Unit)? = null,
     isAdvancingTowerFloor: Boolean = false,
     towerAdvanceError: String? = null,
+    showLegacyResultOverlay: Boolean = false,
     turnDurationSeconds: Int = CombatViewModel.DEFAULT_TURN_TIMER_SECONDS,
     screenShakeEnabled: Boolean = true,
 ) {
@@ -1215,14 +1216,16 @@ fun ActiveCombatScreen(
             }
         }
 
-        state.result?.let { summary ->
-            BattleResultOverlay(
-                summary = summary,
-                onContinue = onExitBattle,
-                onNextTowerFloor = onNextTowerFloor,
-                isAdvancingTowerFloor = isAdvancingTowerFloor,
-                towerAdvanceError = towerAdvanceError,
-            )
+        if (showLegacyResultOverlay) {
+            state.result?.let { summary ->
+                BattleResultOverlay(
+                    summary = summary,
+                    onContinue = onExitBattle,
+                    onNextTowerFloor = onNextTowerFloor,
+                    isAdvancingTowerFloor = isAdvancingTowerFloor,
+                    towerAdvanceError = towerAdvanceError,
+                )
+            }
         }
         }
         }

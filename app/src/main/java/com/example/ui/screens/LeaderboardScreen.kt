@@ -148,7 +148,7 @@ fun LeaderboardScreen(
                         color = MorphinGold,
                     )
                     Text(
-                        text = "Authentic Global & Friends Standings • Your UID: ${data.profile.userId}",
+                        text = "PvE Global & Friends Standings • Your UID: ${data.profile.userId}",
                         style = MaterialTheme.typography.labelSmall,
                         color = CyberCyan,
                         maxLines = 1,

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,8 +74,6 @@ import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
 import com.example.model.ColorCrystalTrialCatalog
 import com.example.model.DailyMissionCatalog
-import com.example.model.ExpeditionEngine
-import com.example.model.ExpeditionPassCatalog
 import com.example.model.GameCatalog
 import com.example.model.MissionDef
 import com.example.model.OwnedRanger
@@ -89,6 +89,13 @@ import com.example.model.SpecialCampaignCatalog
 import com.example.ui.components.ArcadePixelBadge
 import com.example.ui.components.ArcadePixelPanel
 import com.example.ui.components.ArcadeSegmentedBar
+import com.example.ui.components.CommandAccountUtilitiesRow
+import com.example.ui.components.CommandAlpha5GuideCard
+import com.example.ui.components.CommandCombinedLeaderboardCard
+import com.example.ui.components.CommandEnlargedSeasonPassBanner
+import com.example.ui.components.CommandInventoryModal
+import com.example.ui.components.CommandInventorySummaryCard
+import com.example.ui.components.CommandRangerTeamOverviewCard
 import com.example.ui.components.EmptyInsigniaCrestSlot
 import com.example.ui.components.ProfileInsigniaCrest
 import com.example.ui.components.RangerPortraitThumbnail
@@ -119,16 +126,18 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Redesigned Arcade Command Center (Home Screen).
+ * Unified 8-Part Command HQ (Home Screen):
+ * 1. Player ID Showcase (Callsign, Level, Favorite Ranger, Plate, Title, Insignia customization)
+ * 2. Career Statistics Auto-Scrolling Ticker
+ * 3. Ranger Team Overview (Relocated from top-bar dropdown)
+ * 4. Inventory Vault Summary + 3-tab Vault Modal (Relocated from top-bar dropdown)
+ * 5. Enlarged Season Pass Banner
+ * 6. Combined Leaderboards Entry (Global & Friends PvE standings)
+ * 7. Alpha 5 Comprehensive Command Guide
+ * 8. Account Utilities (Combat Codex & Settings with Online/Offline indicator)
  *
- * Layout Hierarchy:
- * 1. Commanding, large near-square/rectangular Player Identity Showcase Centerpiece displaying
- *    the full-body animated Favorite Ranger, illuminated animated Player Title, and full-bleed
- *    animated Player Plate canvas with ambient lighting, energy effects, and particles.
- * 2. Smoothly auto-scrolling horizontal Career Statistics ticker directly underneath.
- * 3. Compact, high-utility 2×2 tactical grid for Live Events, Expeditions, Battle Towers,
- *    and Season Pass with reduced footprint and immediate live metrics.
- * 4. Vault-free bottom utility dock (Global Leaderboard, Friends, Alpha 5).
+ * Retired from Command HQ (still accessible in Events and Earth Prime bottom tabs):
+ * Live Events banner, Expeditions banner, and Battle Towers banner.
  */
 @Composable
 fun CommandScreen(
@@ -142,11 +151,15 @@ fun CommandScreen(
     onEquipTitle: (String) -> Unit = {},
     onEquipPlate: (String) -> Unit = {},
     onEquipInsignia: (String) -> Unit = {},
+    isOfflineMode: Boolean = false,
+    onOpenCodex: () -> Unit = { onNavigateTab("codex") },
+    onOpenSettings: () -> Unit = { onNavigateTab("settings") },
 ) {
     val profile = data.profile
     var showTitlePopup by remember { mutableStateOf(false) }
     var showPlatePopup by remember { mutableStateOf(false) }
     var showInsigniaPopup by remember { mutableStateOf(false) }
+    var showInventoryModal by remember { mutableStateOf(false) }
     val handleSelectTitle: () -> Unit = {
         showTitlePopup = true
         onSelectPlayerTitle?.invoke()
@@ -158,6 +171,9 @@ fun CommandScreen(
     val handleSelectInsignia: () -> Unit = {
         showInsigniaPopup = true
         onSelectPlayerInsignia?.invoke()
+    }
+    val handleOpenInventory: () -> Unit = {
+        showInventoryModal = true
     }
 
     val stats = remember(profile, data.rangers, data.zords) {
@@ -192,36 +208,22 @@ fun CommandScreen(
         }
     }
 
-    val passSnapshot = remember(profile) {
+    val activeTrack = remember(profile) {
+        BattlePassCatalog.activeSeasonPassTrack(profile)
+    }
+    val passSnapshot = remember(profile, activeTrack) {
         BattlePassCatalog.computeProgressSnapshot(
             profile = profile,
-            trackId = BattlePassCatalog.activeSeasonPassTrack(profile),
+            trackId = activeTrack,
         )
     }
     val passClaimableCount = remember(profile, data.rangers, data.zords) {
         BattlePassCatalog.countClaimableRewards(profile, data.rangers, data.zords)
     }
-    val homeSummary = remember(profile, data.rangers, passSnapshot, passClaimableCount) {
-        computeHomeActivitySummary(
-            profile = profile,
-            rangers = data.rangers,
-            passClaimableCount = passClaimableCount,
-        )
-    }
-    val activeExpeditionsCount = remember(profile.activeExpeditions) {
-        ExpeditionEngine.activeDeployments(profile).size
-    }
-    val expPassSnapshot = remember(profile.expeditionPassXp, profile.claimedExpeditionPassLevels, profile.expeditionStats) {
-        ExpeditionPassCatalog.computeSnapshot(profile)
-    }
-
-    val featuredEvent = remember(data.rangers) {
-        SpecialCampaignCatalog.eventCampaigns.firstOrNull { evt ->
-            data.rangers.none { it.rangerId == evt.featuredRangerId && it.unlocked }
-        } ?: SpecialCampaignCatalog.eventCampaigns.first()
-    }
-    val featuredEventRanger = remember(featuredEvent.featuredRangerId) {
-        GameCatalog.getRanger(featuredEvent.featuredRangerId)
+    val nextPassTierPreview = remember(activeTrack, passSnapshot.baseRank) {
+        val nextRank = (passSnapshot.baseRank + 1).coerceAtMost(BattlePassCatalog.MAX_BASE_RANK)
+        BattlePassCatalog.ranksForTrack(activeTrack).firstOrNull { it.rank == nextRank }?.title
+            ?: "Prestige Bonus Crate"
     }
 
     Box(
@@ -232,25 +234,116 @@ fun CommandScreen(
         CommandCenterLiveBackdrop(modifier = Modifier.fillMaxSize())
 
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
             val isWide = maxWidth >= 600.dp
-            val gap = 6.dp
 
             if (isWide) {
-                // Tablet 2-Column Command Deck: Large Hero Centerpiece on Left, Compact Activity Grid on Right
                 Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Column(
+                    LazyColumn(
                         modifier = Modifier
-                            .weight(1.15f)
+                            .weight(1.05f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(gap),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp),
                     ) {
+                        item(key = "wide_player_id") {
+                            CommandCenterpieceCard(
+                                callsign = profile.callsign,
+                                level = profile.level.toInt(),
+                                title = equippedTitle,
+                                plate = equippedPlate,
+                                insignia = equippedInsignia,
+                                favoriteRanger = favoriteRanger,
+                                favoriteOwned = favoriteOwned,
+                                favoriteSuitFormId = favoriteSuitFormId,
+                                favoritePower = favoritePower,
+                                onSelectFavoriteRanger = onSelectFavoriteRanger,
+                                onSelectPlayerTitle = handleSelectTitle,
+                                onSelectPlayerPlate = handleSelectPlate,
+                                onSelectPlayerInsignia = handleSelectInsignia,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(274.dp),
+                            )
+                        }
+                        item(key = "wide_stats") {
+                            CommandCareerStatsBanner(
+                                stats = stats,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        item(key = "wide_season_pass") {
+                            CommandEnlargedSeasonPassBanner(
+                                snapshot = passSnapshot,
+                                claimableCount = passClaimableCount,
+                                nextRewardPreview = nextPassTierPreview,
+                                onClick = { onNavigateTab("pass") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(0.95f)
+                            .fillMaxHeight()
+                            .testTag("command_hq_list"),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                    ) {
+                        item(key = "wide_team_overview") {
+                            CommandRangerTeamOverviewCard(
+                                profile = profile,
+                                rangers = data.rangers,
+                                zords = data.zords,
+                                onManageTeam = { onNavigateTab("roster") },
+                            )
+                        }
+                        item(key = "wide_inventory") {
+                            CommandInventorySummaryCard(
+                                profile = profile,
+                                rangers = data.rangers,
+                                zords = data.zords,
+                                onOpenInventory = handleOpenInventory,
+                            )
+                        }
+                        item(key = "wide_leaderboards") {
+                            CommandCombinedLeaderboardCard(
+                                friendCount = profile.friendUids.size,
+                                towerScore = stats.towerScore,
+                                onClick = { onNavigateTab("leaderboard") },
+                            )
+                        }
+                        item(key = "wide_alpha5") {
+                            CommandAlpha5GuideCard(
+                                onClick = { onNavigateTab("advisor") },
+                            )
+                        }
+                        item(key = "wide_utilities") {
+                            CommandAccountUtilitiesRow(
+                                isOfflineMode = isOfflineMode,
+                                onOpenCodex = onOpenCodex,
+                                onOpenSettings = onOpenSettings,
+                            )
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("command_hq_list"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    // 1. Player ID Showcase
+                    item(key = "hq_player_id") {
                         CommandCenterpieceCard(
                             callsign = profile.callsign,
                             level = profile.level.toInt(),
@@ -267,172 +360,77 @@ fun CommandScreen(
                             onSelectPlayerInsignia = handleSelectInsignia,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
+                                .height(254.dp),
                         )
+                    }
+
+                    // 2. Career Statistics Ticker
+                    item(key = "hq_player_stats") {
                         CommandCareerStatsBanner(
                             stats = stats,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
 
-                    Column(
-                        modifier = Modifier
-                            .weight(0.95f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(gap),
-                    ) {
-                        HomeCurrentEventsPanel(
-                            featuredEventTitle = featuredEvent.chapter.title,
-                            featuredRangerId = featuredEventRanger?.id ?: "mmpr_ninjor",
-                            featuredRangerName = featuredEventRanger?.name ?: "Ninjor",
-                            featuredAccent = featuredEventRanger?.color ?: ArcadeNeonCyan,
-                            summary = homeSummary,
-                            onClick = { onNavigateTab("events") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
+                    // 3. Ranger Team Overview
+                    item(key = "hq_team_overview") {
+                        CommandRangerTeamOverviewCard(
+                            profile = profile,
+                            rangers = data.rangers,
+                            zords = data.zords,
+                            onManageTeam = { onNavigateTab("roster") },
                         )
-                        HomeExpeditionsPanel(
-                            activeCount = activeExpeditionsCount,
-                            expGems = profile.expeditionGems,
-                            passLevel = expPassSnapshot.currentLevel,
-                            passClaimable = expPassSnapshot.totalClaimableCount,
-                            onClick = { onNavigateTab("expeditions") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
+                    }
+
+                    // 4. Inventory Vault Summary
+                    item(key = "hq_inventory") {
+                        CommandInventorySummaryCard(
+                            profile = profile,
+                            rangers = data.rangers,
+                            zords = data.zords,
+                            onOpenInventory = handleOpenInventory,
                         )
-                        HomeBattleTowerPanel(
-                            summary = homeSummary,
-                            onOpenTowers = { onNavigateTab("towers") },
-                            onSelectStandard = { onNavigateTab("tower_standard") },
-                            onSelectAdvanced = { onNavigateTab("tower_advanced") },
-                            onSelectExpert = { onNavigateTab("tower_expert") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        )
-                        HomeSeasonPassPanel(
+                    }
+
+                    // 5. Enlarged Season Pass Banner
+                    item(key = "hq_season_pass") {
+                        CommandEnlargedSeasonPassBanner(
                             snapshot = passSnapshot,
                             claimableCount = passClaimableCount,
+                            nextRewardPreview = nextPassTierPreview,
                             onClick = { onNavigateTab("pass") },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        HomeLeaderboardsAndUtilityDock(
+                    }
+
+                    // 6. Combined Leaderboards (Global & Friends)
+                    item(key = "hq_leaderboards") {
+                        CommandCombinedLeaderboardCard(
                             friendCount = profile.friendUids.size,
-                            onOpenGlobalLeaderboard = { onNavigateTab("leaderboard_global") },
-                            onOpenFriendsLeaderboard = { onNavigateTab("leaderboard_friends") },
-                            onOpenAlpha5 = { onNavigateTab("advisor") },
+                            towerScore = stats.towerScore,
+                            onClick = { onNavigateTab("leaderboard") },
                         )
                     }
-                }
-            } else {
-                // Mobile Portrait Command Center:
-                // Hero Centerpiece dominates (~50% height); Career Stats ticker sits directly below;
-                // 4 Activity Banners are compact, crisp, and high-utility in a tight 2×2 grid.
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    // 1. LARGE Prominent Player Identity Showcase Centerpiece (Favorite Ranger, Title, Plate)
-                    CommandCenterpieceCard(
-                        callsign = profile.callsign,
-                        level = profile.level.toInt(),
-                        title = equippedTitle,
-                        plate = equippedPlate,
-                        insignia = equippedInsignia,
-                        favoriteRanger = favoriteRanger,
-                        favoriteOwned = favoriteOwned,
-                        favoriteSuitFormId = favoriteSuitFormId,
-                        favoritePower = favoritePower,
-                        onSelectFavoriteRanger = onSelectFavoriteRanger,
-                        onSelectPlayerTitle = handleSelectTitle,
-                        onSelectPlayerPlate = handleSelectPlate,
-                        onSelectPlayerInsignia = handleSelectInsignia,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.95f)
-                            .heightIn(min = 228.dp),
-                    )
 
-                    // 2. Smoothly Auto-Scrolling Career Statistics Banner
-                    CommandCareerStatsBanner(
-                        stats = stats,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    // 3. Compact 2×2 High-Utility Activity Banners (Live Events + Expeditions / Battle Towers + Season Pass)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1.22f),
-                        verticalArrangement = Arrangement.spacedBy(gap),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(gap),
-                        ) {
-                            HomeCurrentEventsPanel(
-                                featuredEventTitle = featuredEvent.chapter.title,
-                                featuredRangerId = featuredEventRanger?.id ?: "mmpr_ninjor",
-                                featuredRangerName = featuredEventRanger?.name ?: "Ninjor",
-                                featuredAccent = featuredEventRanger?.color ?: ArcadeNeonCyan,
-                                summary = homeSummary,
-                                onClick = { onNavigateTab("events") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                            HomeExpeditionsPanel(
-                                activeCount = activeExpeditionsCount,
-                                expGems = profile.expeditionGems,
-                                passLevel = expPassSnapshot.currentLevel,
-                                passClaimable = expPassSnapshot.totalClaimableCount,
-                                onClick = { onNavigateTab("expeditions") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(gap),
-                        ) {
-                            HomeBattleTowerPanel(
-                                summary = homeSummary,
-                                onOpenTowers = { onNavigateTab("towers") },
-                                onSelectStandard = { onNavigateTab("tower_standard") },
-                                onSelectAdvanced = { onNavigateTab("tower_advanced") },
-                                onSelectExpert = { onNavigateTab("tower_expert") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                            HomeSeasonPassPanel(
-                                snapshot = passSnapshot,
-                                claimableCount = passClaimableCount,
-                                onClick = { onNavigateTab("pass") },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
-                        }
+                    // 7. Alpha 5 Command Guide
+                    item(key = "hq_alpha5") {
+                        CommandAlpha5GuideCard(
+                            onClick = { onNavigateTab("advisor") },
+                        )
                     }
 
-                    // 4. Direct Leaderboards (Global + Friends) & Alpha 5 Utility Dock (Vault removed)
-                    HomeLeaderboardsAndUtilityDock(
-                        friendCount = profile.friendUids.size,
-                        onOpenGlobalLeaderboard = { onNavigateTab("leaderboard_global") },
-                        onOpenFriendsLeaderboard = { onNavigateTab("leaderboard_friends") },
-                        onOpenAlpha5 = { onNavigateTab("advisor") },
-                    )
+                    // 8. Account Utilities (Combat Codex & Settings)
+                    item(key = "hq_account_utilities") {
+                        CommandAccountUtilitiesRow(
+                            isOfflineMode = isOfflineMode,
+                            onOpenCodex = onOpenCodex,
+                            onOpenSettings = onOpenSettings,
+                        )
+                    }
+
+                    item(key = "hq_bottom_spacer") {
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                 }
             }
         }
@@ -456,6 +454,26 @@ fun CommandScreen(
                 data = data,
                 onEquipInsignia = onEquipInsignia,
                 onDismiss = { showInsigniaPopup = false },
+            )
+        }
+        if (showInventoryModal) {
+            CommandInventoryModal(
+                profile = profile,
+                rangers = data.rangers,
+                zords = data.zords,
+                onOpenBattlePass = {
+                    showInventoryModal = false
+                    onNavigateTab("pass")
+                },
+                onOpenExpeditions = {
+                    showInventoryModal = false
+                    onNavigateTab("expeditions")
+                },
+                onOpenRoster = {
+                    showInventoryModal = false
+                    onNavigateTab("roster")
+                },
+                onClose = { showInventoryModal = false },
             )
         }
     }

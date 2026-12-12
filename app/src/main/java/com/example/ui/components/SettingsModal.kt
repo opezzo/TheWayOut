@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,7 +88,9 @@ fun SettingsModal(
     }
 
     Surface(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("settings_modal_root"),
         color = ObsidianVoid,
     ) {
         Column(
@@ -130,7 +133,8 @@ fun SettingsModal(
                     onClick = onClose,
                     modifier = Modifier
                         .size(48.dp)
-                        .border(1.dp, BorderSteel, RoundedCornerShape(8.dp)),
+                        .border(1.dp, BorderSteel, RoundedCornerShape(8.dp))
+                        .testTag("settings_close_button"),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
@@ -154,7 +158,7 @@ fun SettingsModal(
                     SettingsCard(title = "Player Friend Code (Quick Access)") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "Share your permanent Commander ID with friends. Social management (friend requests, lists) is located in Command -> Friends.",
+                                text = "Share your permanent Commander ID with friends. Manage friends and standings under Command -> Leaderboards (Friends tab).",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary,
                             )

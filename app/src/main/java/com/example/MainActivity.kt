@@ -367,18 +367,23 @@ private fun RangerSagaShell(
         deployTransitionTitle = title
     }
 
+    val hasActiveBattleResult = battleState?.result != null
     var activeRewardToast by remember { mutableStateOf<com.example.model.RewardNotificationEvent?>(null) }
-    LaunchedEffect(statusBanner) {
+    LaunchedEffect(statusBanner, hasActiveBattleResult) {
         val msg = statusBanner
         if (msg != null) {
-            activeRewardToast = com.example.model.RewardNotificationParser.fromBannerMessage(msg)
+            if (!hasActiveBattleResult) {
+                activeRewardToast = com.example.model.RewardNotificationParser.fromBannerMessage(msg)
+            }
             viewModel.dismissBanner()
         }
     }
-    LaunchedEffect(rewardNotification) {
+    LaunchedEffect(rewardNotification, hasActiveBattleResult) {
         val evt = rewardNotification
         if (evt != null) {
-            activeRewardToast = evt
+            if (!hasActiveBattleResult) {
+                activeRewardToast = evt
+            }
             viewModel.dismissRewardNotification()
         }
     }
@@ -457,21 +462,6 @@ private fun RangerSagaShell(
                     val successData = (dashboardState as? UiState.Success)?.data
                     CommandCenterTopHeader(
                         profile = successData?.profile,
-                        rangers = successData?.rangers.orEmpty(),
-                        zords = successData?.zords.orEmpty(),
-                        onSignOut = { signOut(credentialManager, scope) },
-                        onOpenBattlePass = {
-                            navController.navigate(PassRoute) { launchSingleTop = true }
-                        },
-                        onOpenProfile = { navigateToTopLevel(TerraVentureRoute) },
-                        onOpenExpeditions = { navigateToTopLevel(ClansRoute) },
-                        onOpenCombatCodex = {
-                            navController.navigate(CodexRoute) { launchSingleTop = true }
-                        },
-                        isCodexActive = currentDestination?.hasRoute(CodexRoute::class) == true,
-                        isOfflineMode = isOfflineMode,
-                        onSignInFromOffline = onRequestSignIn,
-                        onOpenSettings = { showSettingsModal = true },
                     )
                 },
                 bottomBar = {
@@ -575,12 +565,16 @@ private fun RangerSagaShell(
                                                     "grid_dungeons" -> navigateToTopLevel(GridDungeonsRoute)
                                                     "pass" -> navController.navigate(PassRoute) { launchSingleTop = true }
                                                     "codex" -> navController.navigate(CodexRoute) { launchSingleTop = true }
+                                                    "settings" -> showSettingsModal = true
                                                 }
                                             },
                                             onSelectFavoriteRanger = { navController.navigate(FavoriteRangerSelectionRoute) { launchSingleTop = true } },
                                             onEquipTitle = viewModel::equipTitle,
                                             onEquipPlate = viewModel::equipPlate,
                                             onEquipInsignia = viewModel::equipInsignia,
+                                            isOfflineMode = isOfflineMode,
+                                            onOpenCodex = { navController.navigate(CodexRoute) { launchSingleTop = true } },
+                                            onOpenSettings = { showSettingsModal = true },
                                         )
                                     }
                                     composable<RosterRoute> {
@@ -1215,6 +1209,106 @@ private fun RangerSagaShell(
                 resultSummary.maxTowerFloor > 0 &&
                 resultSummary.completedTowerFloor < resultSummary.maxTowerFloor
 
+            val resolvedBattleInstanceId = remember(resultSummary, lastBattleCompletionEvent?.battleInstanceId) {
+                lastBattleCompletionEvent?.battleInstanceId?.takeIf { it.isNotBlank() }
+                    ?: "${activeBattle.mode.name}_${activeBattle.title}_${resultSummary?.completedTowerFloor ?: 0}_${System.identityHashCode(resultSummary)}"
+            }
+
+            val handleExitBattle: () -> Unit = {
+                val lastEvt = lastBattleCompletionEvent
+                val missionCfg = lastEvt?.config as? BattleLaunchConfig.Mission
+                val finishedActOutro = if (resultSummary?.victory == true) {
+                    missionCfg?.mission?.id?.let {
+                        com.example.model.EarthPrimeCampaignCatalog.missionById(it)?.outroScene
+                    }
+                } else {
+                    null
+                }
+                isDungeonMapOverlayInBattle = false
+                deployTransitionTitle = null
+                viewModel.clearTowerOutcomeError()
+                combatViewModel.exitBattle()
+                if (finishedActOutro != null) {
+                    viewModel.presentationDirector.enqueue(
+                        com.example.ui.presentation.PresentationEventAdapters.fromCampaignScene(
+                            scene = finishedActOutro,
+                            missionId = missionCfg?.mission?.id,
+                            confirmLabel = "RETURN TO BASE",
+                        ),
+                    )
+                }
+            }
+
+            val handleNextTowerFloor: (() -> Unit)? = if (canGoNextTowerFloor) {
+                {
+                    val data = (dashboardState as? UiState.Success)?.data
+                    val towerId = resultSummary?.towerId ?: activeBattle.towerId
+                    val completedFloor = (resultSummary?.completedTowerFloor ?: activeBattle.towerFloor).coerceAtLeast(1)
+                    val activeMods = resultSummary?.activeModifierIds?.ifEmpty { activeBattle.activeModifierIds }
+                        ?: activeBattle.activeModifierIds
+                    val retryEvt = lastBattleCompletionEvent
+                    if (data == null || towerId == null) {
+                        viewModel.showBanner("Syncing Battle Tower data — please try again.")
+                    } else if (towerOutcomeError != null && retryEvt != null) {
+                        viewModel.recordBattleOutcome(
+                            summary = retryEvt.summary,
+                            cfg = retryEvt.config,
+                            raidDamageTotal = retryEvt.raidDamageTotal,
+                            battleInstanceId = retryEvt.battleInstanceId,
+                        )
+                    } else if (!isRecordingTowerOutcome) {
+                        viewModel.presentationDirector.dismissActiveForTransition()
+                        val nextFloor = (completedFloor + 1).coerceAtMost(towerId.maxFloor)
+                        val nextCfg = viewModel.buildTowerFloorLaunchConfig(
+                            towerId = towerId,
+                            floor = nextFloor,
+                            selectedModifiers = activeMods,
+                        )
+                        triggerDeployOverlay("${towerId.title} • Floor ${nextCfg.floor}")
+                        combatViewModel.startBattleTowerFloor(
+                            cfg = nextCfg,
+                            profile = data.profile,
+                            ownedRangers = data.rangers,
+                            ownedZords = data.zords,
+                        )
+                    }
+                }
+            } else {
+                null
+            }
+
+            // Single Authoritative Living Graphic Novel Mission-Complete Presentation (replaces legacy overlay)
+            var useLegacyResultFallback by remember(resolvedBattleInstanceId) { mutableStateOf(false) }
+            LaunchedEffect(resultSummary, resolvedBattleInstanceId) {
+                val summary = resultSummary ?: return@LaunchedEffect
+                if (!viewModel.presentationDirector.hasActiveOrCompletedBattleResult(resolvedBattleInstanceId)) {
+                    val leadRangerId = activeBattle.allies.firstOrNull { !it.isZord }?.id
+                    val enqueued = viewModel.presentationDirector.enqueue(
+                        com.example.ui.presentation.PresentationEventAdapters.forAuthoritativeBattleResult(
+                            summary = summary,
+                            battleInstanceId = resolvedBattleInstanceId,
+                            leadRangerId = leadRangerId,
+                            canAdvanceTowerFloor = canGoNextTowerFloor,
+                            isAdvancingTowerFloor = isRecordingTowerOutcome,
+                            towerAdvanceError = towerOutcomeError,
+                            onAdvanceTowerFloor = handleNextTowerFloor,
+                            onContinue = handleExitBattle,
+                        ),
+                    )
+                    useLegacyResultFallback = !enqueued &&
+                        !viewModel.presentationDirector.hasActiveOrCompletedBattleResult(resolvedBattleInstanceId)
+                }
+            }
+            LaunchedEffect(resolvedBattleInstanceId, isRecordingTowerOutcome, towerOutcomeError) {
+                if (resultSummary != null) {
+                    viewModel.presentationDirector.updateActiveMissionResultTowerState(
+                        battleInstanceId = resolvedBattleInstanceId,
+                        isAdvancing = isRecordingTowerOutcome,
+                        errorMessage = towerOutcomeError,
+                    )
+                }
+            }
+
             ActiveCombatScreen(
                 state = activeBattle,
                 turnQueue = turnQueue,
@@ -1256,114 +1350,11 @@ private fun RangerSagaShell(
                 } else {
                     null
                 },
-                onExitBattle = {
-                    val lastEvt = lastBattleCompletionEvent
-                    val missionCfg = lastEvt?.config as? BattleLaunchConfig.Mission
-                    val finishedActOutro = if (resultSummary?.victory == true) {
-                        missionCfg?.mission?.id?.let {
-                            com.example.model.EarthPrimeCampaignCatalog.missionById(it)?.outroScene
-                        }
-                    } else {
-                        null
-                    }
-                    val leadRangerId = activeBattle.allies.firstOrNull { !it.isZord }?.id
-                    isDungeonMapOverlayInBattle = false
-                    deployTransitionTitle = null
-                    viewModel.clearTowerOutcomeError()
-                    combatViewModel.exitBattle()
-                    if (finishedActOutro != null) {
-                        viewModel.presentationDirector.enqueue(
-                            com.example.ui.presentation.PresentationEventAdapters.fromCampaignScene(
-                                scene = finishedActOutro,
-                                missionId = missionCfg?.mission?.id,
-                                confirmLabel = "RETURN TO BASE",
-                            ),
-                        )
-                    } else if (resultSummary?.victory == true && missionCfg != null) {
-                        val summary = resultSummary
-                        val rewardItems = buildList {
-                            if (summary.coinsEarned > 0L) {
-                                add(
-                                    com.example.model.RewardToastItem(
-                                        kind = com.example.model.RewardCardVisualKind.POWER_COINS,
-                                        label = "Power Coins",
-                                        quantityText = "+${summary.coinsEarned}",
-                                        accentColor = com.example.ui.theme.MorphinGold,
-                                    ),
-                                )
-                            }
-                            if (summary.crystalsEarned > 0L) {
-                                add(
-                                    com.example.model.RewardToastItem(
-                                        kind = com.example.model.RewardCardVisualKind.MORPHIN_CRYSTALS,
-                                        label = "Crystals",
-                                        quantityText = "+${summary.crystalsEarned}",
-                                        accentColor = com.example.ui.theme.CyberCyan,
-                                    ),
-                                )
-                            }
-                            if (summary.playerXpEarned > 0L) {
-                                add(
-                                    com.example.model.RewardToastItem(
-                                        kind = com.example.model.RewardCardVisualKind.PASS_XP,
-                                        label = "XP",
-                                        quantityText = "+${summary.playerXpEarned}",
-                                        accentColor = com.example.ui.theme.DragonEmerald,
-                                    ),
-                                )
-                            }
-                        }
-                        if (rewardItems.isNotEmpty()) {
-                            viewModel.presentationDirector.enqueue(
-                                com.example.ui.presentation.PresentationEventAdapters.forMissionCompletion(
-                                    missionId = missionCfg.mission.id,
-                                    missionTitle = missionCfg.mission.title,
-                                    starsEarned = summary.starsEarned,
-                                    rewardItems = rewardItems,
-                                    leadRangerId = leadRangerId,
-                                ),
-                            )
-                        }
-                    }
-                },
+                onExitBattle = handleExitBattle,
                 isAdvancingTowerFloor = isRecordingTowerOutcome,
                 towerAdvanceError = towerOutcomeError,
-                onNextTowerFloor = if (canGoNextTowerFloor) {
-                    {
-                        val data = (dashboardState as? UiState.Success)?.data
-                        val towerId = resultSummary?.towerId ?: activeBattle.towerId
-                        val completedFloor = (resultSummary?.completedTowerFloor ?: activeBattle.towerFloor).coerceAtLeast(1)
-                        val activeMods = resultSummary?.activeModifierIds?.ifEmpty { activeBattle.activeModifierIds }
-                            ?: activeBattle.activeModifierIds
-                        val retryEvt = lastBattleCompletionEvent
-                        if (data == null || towerId == null) {
-                            viewModel.showBanner("Syncing Battle Tower data — please try again.")
-                        } else if (towerOutcomeError != null && retryEvt != null) {
-                            viewModel.recordBattleOutcome(
-                                summary = retryEvt.summary,
-                                cfg = retryEvt.config,
-                                raidDamageTotal = retryEvt.raidDamageTotal,
-                                battleInstanceId = retryEvt.battleInstanceId,
-                            )
-                        } else if (!isRecordingTowerOutcome) {
-                            val nextFloor = (completedFloor + 1).coerceAtMost(towerId.maxFloor)
-                            val nextCfg = viewModel.buildTowerFloorLaunchConfig(
-                                towerId = towerId,
-                                floor = nextFloor,
-                                selectedModifiers = activeMods,
-                            )
-                            triggerDeployOverlay("${towerId.title} • Floor ${nextCfg.floor}")
-                            combatViewModel.startBattleTowerFloor(
-                                cfg = nextCfg,
-                                profile = data.profile,
-                                ownedRangers = data.rangers,
-                                ownedZords = data.zords,
-                            )
-                        }
-                    }
-                } else {
-                    null
-                },
+                onNextTowerFloor = handleNextTowerFloor,
+                showLegacyResultOverlay = useLegacyResultFallback,
             )
         }
 
@@ -1548,9 +1539,9 @@ private fun RangerSagaShell(
         )
 
         // Global centered, semi-transparent, non-obstructive Reward Collection overlay
-        // Coordinated with LivingGraphicNovelHost so blocking reveals never collide with toasts.
+        // Coordinated with LivingGraphicNovelHost & active battle results so overlays never collide.
         com.example.ui.components.GlobalRewardNotificationOverlay(
-            event = if (presentationState.isBlockingOverlayActive) null else activeRewardToast,
+            event = if (presentationState.isBlockingOverlayActive || hasActiveBattleResult) null else activeRewardToast,
         )
 
         val activeTutorial by viewModel.activeTutorial.collectAsStateWithLifecycle()

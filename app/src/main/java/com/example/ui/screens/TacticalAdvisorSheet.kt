@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -31,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -46,16 +48,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ai.Alpha5PlayerContextBuilder
 import com.example.ai.TacticalAdvisorUiState
 import com.example.ai.TacticalGridAdvisorViewModel
-import com.example.model.BattleTowerCatalog
 import com.example.model.BattleTowerId
-import com.example.model.GameCatalog
-import com.example.model.TacticalGridEngine
 import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.CommandDeck
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DragonEmerald
 import com.example.ui.theme.MorphinGold
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.SteelSurface
@@ -73,36 +74,25 @@ fun TacticalAdvisorSheet(
     onDismiss: () -> Unit,
 ) {
     val uiState by advisorViewModel.uiState.collectAsStateWithLifecycle()
+    val messages by advisorViewModel.messages.collectAsStateWithLifecycle()
     var customQuestion by rememberSaveable { mutableStateOf("") }
-    var lastPromptLabel by rememberSaveable { mutableStateOf("Tactical Briefing") }
-    var lastFullPrompt by rememberSaveable { mutableStateOf("") }
-
-    fun buildContextHeader(): String {
-        val squadNames = data.profile.squadIds.mapNotNull { id ->
-            val r = GameCatalog.getRanger(id) ?: return@mapNotNull null
-            val slot = data.profile.squadFormation[id] ?: 0
-            val pos = if (TacticalGridEngine.isFrontSlot(slot)) "Front" else "Back"
-            "${r.name} (${r.season.badgeCode}, ${r.gemColor.label}, $pos)"
-        }
-        val activeZordName = GameCatalog.getZord(data.profile.activeZordId)?.name ?: data.profile.activeZordId
-        val towerSnap = BattleTowerCatalog.snapshotFor(data.profile, selectedTowerId)
-        val modsText = selectedModifiers.mapNotNull { BattleTowerCatalog.modifierById(it)?.name }
-            .joinToString(", ").ifBlank { "None" }
-        return buildString {
-            appendLine("You are Alpha 5 inside Ranger Saga, a 6v6 tactical turn-based Power Rangers RPG. Speak with Alpha 5's iconic enthusiastic, dedicated, 'Ai-yi-yi!' guidance personality.")
-            appendLine("Keep answers concise (4-6 plain-text bullet points, no markdown headings or code blocks).")
-            appendLine("Commander: ${data.profile.callsign}, Lv.${data.profile.level}")
-            appendLine("Squad Formation: ${squadNames.joinToString("; ")}")
-            appendLine("Active Zord: $activeZordName (Zord Mats X=${data.profile.zordMaterials["x"] ?: 0}, Y=${data.profile.zordMaterials["y"] ?: 0}, Z=${data.profile.zordMaterials["z"] ?: 0}, Zord Alloy=${data.profile.zordAlloys})")
-            appendLine("Active Battle Tower Focus: ${selectedTowerId.title}, Floor ${towerSnap.currentFloor}/${selectedTowerId.maxFloor}, Modifiers: $modsText")
-        }
-    }
+    var lastPromptLabel by rememberSaveable { mutableStateOf("Command Briefing") }
+    var lastUserQuestion by rememberSaveable { mutableStateOf("") }
 
     fun submitQuery(label: String, question: String) {
-        val full = "${buildContextHeader()}\nCommander Request: $question"
+        val groundedPrompt = Alpha5PlayerContextBuilder.buildGroundedPrompt(
+            question = question,
+            data = data,
+            selectedTowerId = selectedTowerId,
+            selectedModifiers = selectedModifiers,
+        )
         lastPromptLabel = label
-        lastFullPrompt = full
-        advisorViewModel.askTacticalAdvice(label, full)
+        lastUserQuestion = question
+        advisorViewModel.askTacticalAdvice(
+            promptLabel = label,
+            playerContextPrompt = groundedPrompt,
+            userDisplayText = question,
+        )
     }
 
     ModalBottomSheet(
@@ -126,6 +116,7 @@ fun TacticalAdvisorSheet(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MorphinGold)
                     Column {
@@ -136,10 +127,20 @@ fun TacticalAdvisorSheet(
                             color = MorphinGold,
                         )
                         Text(
-                            text = "Ai-yi-yi! Live Morphin Grid Relay • Alpha 5 at your service!",
+                            text = "Player-Aware Morphin Grid Guide • Read-Only Live Intel",
                             style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
+                            color = CyberCyan,
                         )
+                    }
+                }
+                if (messages.isNotEmpty()) {
+                    IconButton(
+                        onClick = advisorViewModel::clearBriefing,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("advisor_clear_button"),
+                    ) {
+                        Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear conversation", tint = TextSecondary)
                     }
                 }
                 IconButton(
@@ -150,17 +151,18 @@ fun TacticalAdvisorSheet(
                 }
             }
 
-            // Quick tactical prompt chips
+            // Guided topic prompt chips across all Ranger Saga systems
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
-                    "Terra Venture & Masters" to "Explain Terra Venture Master commitment, passive-only Focus Trees, and how to unlock Master Kaku's Turtle Ranger and Tor the Shuttle Zord.",
-                    "Squad & 6v6 Grid" to "Audit my current 6v6 formation, color/team synergies, and suggest front/back slot adjustments.",
-                    "Battle Tower Plan" to "Recommend tactics for my active Battle Tower floor and whether to lock 3 modifiers on Expert Floor 50.",
-                    "Zord & Material Strategy" to "Advise how to prioritize Zord Material X, Y, Z, and Zord Alloys for maximum Zord combat power.",
-                    "Support & Team Affixes" to "Explain how to pair Support Buff/Debuff moves with same-team affixes in tough boss waves.",
+                    "What Next?" to "Based on my current roster, currencies, passes, and tower progress, what are the highest-impact upgrades or activities I should focus on next?",
+                    "Audit My Squad" to "Audit my current 6v6 formation, Front/Back slots, synergies, and suggest improvements using ONLY Rangers I already own.",
+                    "Where Is Everything?" to "Give me a quick map of where to find Inventory Vault, Season Pass, Leaderboards, Combat Codex, Settings, Battle Towers, and Terra Venture.",
+                    "Zords & Mode Change" to "Advise how to upgrade my owned Zords, use Mode Change transformations, and spend my Zord Alloys and Materials X/Y/Z.",
+                    "Terra Venture Masters" to "Check my active Terra Venture Master status and explain Focus Tree passive bonuses and Sanctuary milestones.",
+                    "Battle Tower Plan" to "Recommend tactics for my active Battle Tower floor and modifiers.",
                 ).forEach { (chipLabel, prompt) ->
                     AssistChip(
                         onClick = { submitQuery(chipLabel, prompt) },
@@ -176,7 +178,7 @@ fun TacticalAdvisorSheet(
                 }
             }
 
-            // Custom tactical question input
+            // Custom question input
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +187,7 @@ fun TacticalAdvisorSheet(
                 OutlinedTextField(
                     value = customQuestion,
                     onValueChange = { customQuestion = it },
-                    placeholder = { Text("Ask Alpha 5 about team counters, Towers, or Zords...") },
+                    placeholder = { Text("Ask Alpha 5 about squads, Zords, screens, or progression...") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = CyberCyan,
@@ -201,7 +203,8 @@ fun TacticalAdvisorSheet(
                     onClick = {
                         val q = customQuestion.trim()
                         if (q.isNotEmpty()) {
-                            submitQuery("Custom Briefing", q)
+                            customQuestion = ""
+                            submitQuery("Commander Question", q)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = CyberCyan, contentColor = ObsidianVoid),
@@ -214,84 +217,108 @@ fun TacticalAdvisorSheet(
                 }
             }
 
-            // Briefing Output Card
+            // Multi-turn Conversation Transcript & Status
             Surface(
                 color = ObsidianVoid,
                 border = BorderStroke(1.dp, BorderSteel),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 140.dp)
+                    .testTag("advisor_output_card"),
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    when (val state = uiState) {
-                        TacticalAdvisorUiState.Idle -> {
-                            Text(
-                                text = "Select a tactical topic above or enter your own question to receive a real-time strategy briefing tailored to your roster, Zord, and Battle Tower floor.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
-                            )
-                        }
-                        TacticalAdvisorUiState.Loading -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    if (messages.isEmpty() && uiState is TacticalAdvisorUiState.Idle) {
+                        Text(
+                            text = "Ai-yi-yi! Ready to help, ${data.profile.callsign.ifBlank { "Commander" }}!",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MorphinGold,
+                        )
+                        Text(
+                            text = "Tap any quick chip above or ask a question below. I can inspect your live squad, Zords, currencies, passes, towers, and Terra Venture progress (read-only) to give exact guidance.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                        )
+                    } else {
+                        messages.forEach { msg ->
+                            Surface(
+                                color = if (msg.isUser) CommandDeck else SteelSurface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (msg.isUser) CyberCyan.copy(alpha = 0.55f) else MorphinGold.copy(alpha = 0.45f),
+                                ),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                CircularProgressIndicator(
-                                    color = CyberCyan,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                                Text(
-                                    text = "Calibrating Morphin Grid relay...",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = CyberCyan,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = if (msg.isUser) "COMMANDER • ${msg.label}" else "ALPHA 5",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (msg.isUser) CyberCyan else MorphinGold,
+                                    )
+                                    if (msg.isStreaming && msg.text.isEmpty()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = MorphinGold,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Text(
+                                                text = "Scanning Morphin Grid telemetry...",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary,
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = msg.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextPrimary,
+                                        )
+                                    }
+                                }
                             }
                         }
-                        is TacticalAdvisorUiState.Streaming -> {
-                            Text(
-                                text = state.promptLabel.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MorphinGold,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = state.text,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
-                            )
-                        }
-                        is TacticalAdvisorUiState.Success -> {
-                            Text(
-                                text = state.promptLabel.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = CyberCyan,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = state.text,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextPrimary,
-                            )
-                        }
-                        is TacticalAdvisorUiState.Error -> {
-                            Text(
-                                text = state.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = DangerRed,
-                            )
-                            if (lastFullPrompt.isNotBlank()) {
-                                Button(
-                                    onClick = { advisorViewModel.askTacticalAdvice(lastPromptLabel, lastFullPrompt) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = MorphinGold, contentColor = ObsidianVoid),
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("RETRY BRIEFING", fontWeight = FontWeight.Bold)
+                    }
+
+                    if (uiState is TacticalAdvisorUiState.Error) {
+                        val err = (uiState as TacticalAdvisorUiState.Error).message
+                        Surface(
+                            color = DangerRed.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.7f)),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DangerRed,
+                                )
+                                if (lastUserQuestion.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { submitQuery(lastPromptLabel, lastUserQuestion) },
+                                        border = BorderStroke(1.dp, DragonEmerald),
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = DragonEmerald, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("RETRY BRIEFING", color = DragonEmerald, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }

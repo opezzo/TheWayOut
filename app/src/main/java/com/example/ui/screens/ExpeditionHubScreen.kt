@@ -324,6 +324,25 @@ fun ExpeditionHubScreen(
                 )
             }
 
+            if (selectedTab != 2) {
+                com.example.ui.components.ActivityBriefStrip(
+                    tag = "earth_prime_activity_brief",
+                    title = if (selectedTab == 0) "Squad Expeditions & Offline Timers" else "Expedition Credit Shop",
+                    summaryLine = if (selectedTab == 0) {
+                        "${activeDeployments.size} Active • Pass Lv.${passSnapshot.currentLevel} • ${data.profile.expeditionGems} Gems"
+                    } else {
+                        "${data.profile.expeditionGems} Expedition Gems Available • Permanent Unlocks"
+                    },
+                    accentColor = if (selectedTab == 0) DragonEmerald else MorphinGold,
+                    details = listOf(
+                        "Timed Deployments" to "Expeditions progress even while offline. Assigned Rangers and Zords return when claimed or recalled.",
+                        "Rewards" to "Earns Expedition Gems, Expedition Pass XP (up to Lv.500), Zord Alloys, and Zord Materials.",
+                        "Towers" to "Switch to the TOWERS tab anytime to climb Standard, Advanced, and Expert Battle Towers.",
+                    ),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+
             when (selectedTab) {
                 0 -> ExpeditionsMissionsTab(
                     data = data,

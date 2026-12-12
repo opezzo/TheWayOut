@@ -306,7 +306,7 @@ class UiCleanupAndOrientationRobolectricTest {
     }
 
     @Test
-    fun commandTab_removesRangerTeamBanner() {
+    fun commandTab_usesUnifiedEightPartHqAndRetiresActivityBanners() {
         val data = buildTestDashboardData()
 
         composeRule.setContent {
@@ -321,7 +321,10 @@ class UiCleanupAndOrientationRobolectricTest {
 
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("command_home_no_scroll_root").assertIsDisplayed()
-        composeRule.onNodeWithTag("directive_character_events").assertIsDisplayed()
+        composeRule.onNodeWithTag("command_hq_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("command_team_overview_card").assertExists()
+        // Retired Command HQ banners (still accessible via Events & Earth Prime tabs)
+        composeRule.onNodeWithTag("directive_character_events").assertDoesNotExist()
         composeRule.onNodeWithTag("command_center_live_console").assertDoesNotExist()
         composeRule.onNodeWithTag("home_edit_squad_button").assertDoesNotExist()
     }

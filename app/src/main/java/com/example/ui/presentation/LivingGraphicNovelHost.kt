@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.PlayArrow
@@ -34,6 +36,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -322,7 +325,11 @@ private fun Level2AnimatedReveal(
                 }
 
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -340,15 +347,97 @@ private fun Level2AnimatedReveal(
                         )
                     }
 
+                    val mr = event.missionResult
+                    if (mr != null) {
+                        if (mr.starCriteriaText.isNotBlank()) {
+                            Text(
+                                text = mr.starCriteriaText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MorphinGold,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (mr.extraLines.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                mr.extraLines.forEach { line ->
+                                    Surface(
+                                        color = CommandDeck,
+                                        border = BorderStroke(1.dp, CyberCyan.copy(alpha = 0.45f)),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = line,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = CyberCyan,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (!mr.towerAdvanceError.isNullOrBlank()) {
+                            Surface(
+                                color = DangerRed.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, DangerRed.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("lgn_tower_error_banner"),
+                            ) {
+                                Text(
+                                    text = mr.towerAdvanceError,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DangerRed,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+
                     if (event.rewardItems.isNotEmpty()) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             maxItemsInEachRow = 3,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("lgn_mission_rewards_grid"),
                         ) {
                             event.rewardItems.forEach { item ->
                                 PresentationRewardCard(item = item)
+                            }
+                        }
+                    }
+
+                    if (mr != null && mr.canAdvanceTowerFloor && mr.onAdvanceTowerFloor != null) {
+                        Button(
+                            onClick = mr.onAdvanceTowerFloor,
+                            enabled = !mr.isAdvancingTowerFloor,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MorphinGold,
+                                contentColor = ObsidianVoid,
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("lgn_next_tower_floor_button"),
+                        ) {
+                            if (mr.isAdvancingTowerFloor) {
+                                CircularProgressIndicator(
+                                    color = ObsidianVoid,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("SAVING FLOOR PROGRESS...", fontWeight = FontWeight.ExtraBold)
+                            } else {
+                                Text(
+                                    text = if (!mr.towerAdvanceError.isNullOrBlank()) "RETRY FLOOR SAVE" else "NEXT TOWER FLOOR",
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
                             }
                         }
                     }

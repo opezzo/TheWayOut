@@ -71,6 +71,7 @@ class LivingGraphicNovelDirector(
     private val persistedCompletionKeys = linkedSetOf<String>()
     private val activeAndQueuedKeys = linkedSetOf<String>()
     private val finishedEventIds = linkedSetOf<String>()
+    private val completedBattleInstanceIds = linkedSetOf<String>()
 
     private var activeLease: PresentationResourceLease? = null
     private var isInCombatContext: Boolean = false
@@ -123,7 +124,12 @@ class LivingGraphicNovelDirector(
             if (!persistedKey.isNullOrBlank() && !event.allowReplayIfSeen && persistedKey in persistedCompletionKeys) {
                 return@synchronized false
             }
-            // 2. Duplicate suppression against active & currently pending events
+            // 2. Authoritative battleInstanceId deduplication (never display a battle result twice)
+            val battleId = event.missionResult?.battleInstanceId
+            if (!battleId.isNullOrBlank() && battleId in completedBattleInstanceIds) {
+                return@synchronized false
+            }
+            // 3. Duplicate suppression against active & currently pending events
             if (event.eventKey in activeAndQueuedKeys) {
                 return@synchronized false
             }
@@ -274,6 +280,62 @@ class LivingGraphicNovelDirector(
         audioToPlay?.let { audioHook.onAudioCue(it) }
     }
 
+    /**
+     * Cleanly closes the active presentation when transitioning directly into another battle
+     * (e.g. Battle Tower "Next Floor") WITHOUT invoking exit/onComplete callbacks.
+     */
+    fun dismissActiveForTransition() {
+        var audioToPlay: PresentationAudioCue? = null
+        synchronized(lock) {
+            val active = _state.value.activeEvent ?: return
+            releaseActiveLeaseLocked()
+            activeAndQueuedKeys.remove(active.eventKey)
+            active.missionResult?.battleInstanceId?.takeIf { it.isNotBlank() }?.let { bid ->
+                completedBattleInstanceIds.add(bid)
+                if (completedBattleInstanceIds.size > 200) {
+                    completedBattleInstanceIds.remove(completedBattleInstanceIds.first())
+                }
+            }
+            finishedEventIds.add(active.id)
+            audioToPlay = promoteNextLocked()
+        }
+        audioToPlay?.let { audioHook.onAudioCue(it) }
+    }
+
+    /**
+     * Updates live Battle Tower save/retry status inside an active authoritative Mission Result
+     * presentation without re-enqueueing or duplicating the screen.
+     */
+    fun updateActiveMissionResultTowerState(
+        battleInstanceId: String,
+        isAdvancing: Boolean,
+        errorMessage: String?,
+    ) {
+        synchronized(lock) {
+            val cur = _state.value
+            val active = cur.activeEvent ?: return
+            val mr = active.missionResult ?: return
+            if (mr.battleInstanceId != battleInstanceId) return
+            if (mr.isAdvancingTowerFloor == isAdvancing && mr.towerAdvanceError == errorMessage) return
+            _state.value = cur.copy(
+                activeEvent = active.copy(
+                    missionResult = mr.copy(
+                        isAdvancingTowerFloor = isAdvancing,
+                        towerAdvanceError = errorMessage,
+                    ),
+                ),
+            )
+        }
+    }
+
+    /** Returns true if a battle result with [battleInstanceId] is currently active, queued, or already finished. */
+    fun hasActiveOrCompletedBattleResult(battleInstanceId: String): Boolean = synchronized(lock) {
+        if (battleInstanceId.isBlank()) return@synchronized false
+        if (battleInstanceId in completedBattleInstanceIds) return@synchronized true
+        if (_state.value.activeEvent?.missionResult?.battleInstanceId == battleInstanceId) return@synchronized true
+        pendingQueue.any { it.event.missionResult?.battleInstanceId == battleInstanceId }
+    }
+
     /** Pauses active timeline cleanly on Activity/Lifecycle ON_PAUSE without losing queue state. */
     fun onLifecyclePause() {
         synchronized(lock) {
@@ -352,6 +414,12 @@ class LivingGraphicNovelDirector(
         val persistKey = active.persistCompletionKey
         if (!persistKey.isNullOrBlank() && persistedCompletionKeys.add(persistKey)) {
             onPersistCompletionKey(persistKey)
+        }
+        active.missionResult?.battleInstanceId?.takeIf { it.isNotBlank() }?.let { bid ->
+            completedBattleInstanceIds.add(bid)
+            if (completedBattleInstanceIds.size > 200) {
+                completedBattleInstanceIds.remove(completedBattleInstanceIds.first())
+            }
         }
 
         val shouldInvokeCallback = finishedEventIds.add(active.id)

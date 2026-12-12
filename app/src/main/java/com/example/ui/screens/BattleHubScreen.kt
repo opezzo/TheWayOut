@@ -103,6 +103,33 @@ fun BattleHubScreen(
             )
         }
 
+        val stats = remember(data.profile, data.rangers, data.zords) {
+            com.example.model.ProfileCatalog.computeStats(data.profile, data.rangers, data.zords)
+        }
+        com.example.ui.components.ActivityBriefStrip(
+            tag = "combat_hub_activity_brief",
+            title = if (selectedTab == 0) "Campaign & Earth Prime Acts" else "Special Ops & Endless Arena",
+            summaryLine = if (selectedTab == 0) {
+                "Squad PWR ${stats.squadPower} • ${stats.campaignStars}★ Earned • Acts ${stats.completedEarthPrimeActsCount}/2"
+            } else {
+                "Squad PWR ${stats.squadPower} • Spec Ops Crystals: ${data.profile.specOpsCrystals}"
+            },
+            accentColor = if (selectedTab == 0) MorphinGold else com.example.ui.theme.CyberCyan,
+            details = if (selectedTab == 0) {
+                listOf(
+                    "Rewards" to "Credits, Morphin Crystals, Ranger Shards, Chapter Chests & Earth Prime Act Unlocks.",
+                    "Difficulty" to "Switch Normal / Hard / Expert on chapters to scale challenge and payouts.",
+                    "Intel" to "Discover enemy weaknesses in combat to record them permanently in Combat Codex.",
+                )
+            } else {
+                listOf(
+                    "Rewards" to "Spec Ops Crystals, Upgrade Cores, Supply Keys, and Endless Arena wave milestone payouts.",
+                    "Endless Arena" to "Stack per-wave tactical perks and retreat anytime to keep earned rewards.",
+                )
+            },
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+
         when (selectedTab) {
             0 -> CampaignScreen(
                 data = data,

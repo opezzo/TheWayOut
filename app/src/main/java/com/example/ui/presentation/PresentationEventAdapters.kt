@@ -2,6 +2,7 @@ package com.example.ui.presentation
 
 import androidx.compose.ui.graphics.Color
 import com.example.R
+import com.example.combat.BattleResultSummary
 import com.example.model.BattlePassCatalog
 import com.example.model.ComicPanelDef
 import com.example.model.ComicSceneDef
@@ -771,6 +772,287 @@ object PresentationEventAdapters {
             ),
             rewardItems = rewardItems,
             onComplete = onComplete,
+        )
+    }
+
+    /**
+     * LEVEL 2 — Single Authoritative Post-Battle / Mission Completion Graphic Novel Presentation.
+     * Replaces legacy [com.example.combat.BattleResultOverlay] cleanly for all modes (Story, Acts,
+     * Special Ops, Events, Battle Towers, Endless Arena, Grid Dungeons) with exact rewards and
+     * Battle Tower floor progression controls, deduplicated strictly by [battleInstanceId].
+     */
+    fun forAuthoritativeBattleResult(
+        summary: BattleResultSummary,
+        battleInstanceId: String,
+        leadRangerId: String? = null,
+        canAdvanceTowerFloor: Boolean = false,
+        isAdvancingTowerFloor: Boolean = false,
+        towerAdvanceError: String? = null,
+        onAdvanceTowerFloor: (() -> Unit)? = null,
+        onContinue: () -> Unit,
+    ): PresentationEvent {
+        val accent = if (summary.victory) DragonEmerald else RangerCrimson
+        val subject = leadRangerId?.let { id ->
+            val def = GameCatalog.getRanger(id)
+            PresentationSubjectRef(
+                kind = PresentationSubjectKind.RANGER,
+                entityId = id,
+                displayName = def?.name ?: id,
+                accentColor = def?.color ?: accent,
+                preferredAnimStateKey = if (summary.victory) HdRangerAnimState.VICTORY.stateKey else HdRangerAnimState.STANDARD_IDLE.stateKey,
+            )
+        }
+
+        val rewardItems = buildList {
+            if (summary.coinsEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.POWER_COINS,
+                        label = "Credits",
+                        quantityText = "+${summary.coinsEarned}",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (summary.crystalsEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.MORPHIN_CRYSTALS,
+                        label = "Crystals",
+                        quantityText = "+${summary.crystalsEarned}",
+                        accentColor = CyberCyan,
+                    ),
+                )
+            }
+            if (summary.keysEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.SUPPLY_KEYS,
+                        label = "Keys",
+                        quantityText = "+${summary.keysEarned}",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (summary.specOpsCrystalsEarned > 0L) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.SPEC_OPS_CRYSTALS,
+                        label = "Spec Ops",
+                        quantityText = "+${summary.specOpsCrystalsEarned}",
+                        accentColor = ShadowViolet,
+                    ),
+                )
+            }
+            if (summary.coresEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.UPGRADE_CORES,
+                        label = "Cores",
+                        quantityText = "+${summary.coresEarned}",
+                        accentColor = CyberCyan,
+                    ),
+                )
+            }
+            if (summary.alloysEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.ZORD_ALLOYS,
+                        label = "Alloys",
+                        quantityText = "+${summary.alloysEarned}",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (summary.materialXEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.ZORD_MATERIAL,
+                        label = "Mat X",
+                        quantityText = "+${summary.materialXEarned}",
+                        materialCode = "MX",
+                        accentColor = CyberCyan,
+                    ),
+                )
+            }
+            if (summary.materialYEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.ZORD_MATERIAL,
+                        label = "Mat Y",
+                        quantityText = "+${summary.materialYEarned}",
+                        materialCode = "MY",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (summary.materialZEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.ZORD_MATERIAL,
+                        label = "Mat Z",
+                        quantityText = "+${summary.materialZEarned}",
+                        materialCode = "MZ",
+                        accentColor = ShadowViolet,
+                    ),
+                )
+            }
+            if (summary.gridCredsEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.GRID_CREDS,
+                        label = "Grid Creds",
+                        quantityText = "+${summary.gridCredsEarned}",
+                        materialCode = "GC",
+                        accentColor = DragonEmerald,
+                    ),
+                )
+            }
+            if (summary.playerXpEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.PASS_XP,
+                        label = "Cmd XP",
+                        quantityText = "+${summary.playerXpEarned}",
+                        materialCode = "XP",
+                        accentColor = DragonEmerald,
+                    ),
+                )
+            }
+            if (summary.passXpEarned > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.PASS_XP,
+                        label = "Pass XP",
+                        quantityText = "+${summary.passXpEarned}",
+                        materialCode = "BP",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (!summary.shardTargetName.isNullOrBlank() && summary.shardAmount > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.INFO,
+                        label = summary.shardTargetName,
+                        quantityText = "+${summary.shardAmount} Shards",
+                        materialCode = "SH",
+                        accentColor = CyberCyan,
+                    ),
+                )
+            }
+            if (!summary.secondaryShardTargetName.isNullOrBlank() && summary.secondaryShardAmount > 0) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.INFO,
+                        label = summary.secondaryShardTargetName,
+                        quantityText = "+${summary.secondaryShardAmount} Shards",
+                        materialCode = "SH",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (!summary.gemRewardText.isNullOrBlank()) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.COLOR_CRYSTAL,
+                        label = "Color Crystal",
+                        quantityText = summary.gemRewardText,
+                        materialCode = "CC",
+                        accentColor = ShadowViolet,
+                    ),
+                )
+            }
+            summary.droppedWeaponIds.forEach { wId ->
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.WEAPON,
+                        entityId = wId,
+                        label = "Machine Wpn",
+                        quantityText = "NEW",
+                        materialCode = "WP",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+            if (!summary.unlockedCosmeticLabel.isNullOrBlank()) {
+                add(
+                    RewardToastItem(
+                        kind = RewardCardVisualKind.COSMETIC,
+                        label = summary.unlockedCosmeticLabel,
+                        quantityText = "UNLOCKED",
+                        materialCode = "CS",
+                        accentColor = MorphinGold,
+                    ),
+                )
+            }
+        }
+
+        val extraLines = buildList {
+            if (summary.completedTowerFloor > 0 && summary.maxTowerFloor > 0) {
+                val towerTitle = summary.towerId?.title ?: "Battle Tower"
+                add("$towerTitle • Floor ${summary.completedTowerFloor}/${summary.maxTowerFloor}")
+            }
+            if (summary.endlessWavesCleared > 0) {
+                add("Endless Arena • ${summary.endlessWavesCleared} Waves Cleared")
+            }
+            if (summary.newlyDiscoveredWeaknesses.isNotEmpty()) {
+                add("Codex Updated: ${summary.newlyDiscoveredWeaknesses.size} New Weakness Intel")
+            }
+            if (summary.isNewRecord) {
+                add("NEW PERSONAL BEST RECORD!")
+            }
+        }
+
+        val kicker = if (summary.victory) {
+            if (summary.starsEarned > 0) {
+                "MISSION VICTORY • ${"★".repeat(summary.starsEarned.coerceIn(1, 5))}"
+            } else {
+                "MISSION VICTORY"
+            }
+        } else {
+            "SQUAD REGROUPING • DEFEAT"
+        }
+
+        val safeBattleId = battleInstanceId.ifBlank { "battle_${System.nanoTime()}" }
+        return PresentationEvent(
+            id = "l2_battle_result_$safeBattleId",
+            eventKey = "l2_battle_result_$safeBattleId",
+            level = PresentationLevel.LEVEL_2_ANIMATED_REVEAL,
+            category = PresentationCategory.MISSION_COMPLETION,
+            priority = PresentationLevel.LEVEL_2_ANIMATED_REVEAL.defaultPriority + 50,
+            kicker = kicker,
+            title = summary.title.ifBlank { if (summary.victory) "Mission Complete" else "Mission Failed" },
+            body = summary.subtitle.ifBlank {
+                if (summary.victory) "Sector secured and authoritative mission rewards recorded."
+                else "Regroup at Command HQ, reinforce your squad, and deploy again."
+            },
+            accentColor = accent,
+            buttonLabel = if (summary.victory) "CONTINUE" else "RETURN TO BASE",
+            skippable = true,
+            primarySubject = subject,
+            environment = PresentationEnvironmentDirective(
+                environmentId = PresentationEnvironmentComposer.environmentIdForCampaignContext(
+                    missionId = summary.specialOpsOperationId,
+                    locationLabel = summary.title,
+                ),
+                lightingTint = accent,
+            ),
+            rewardItems = rewardItems,
+            missionResult = MissionResultPresentationData(
+                battleInstanceId = safeBattleId,
+                victory = summary.victory,
+                starsEarned = summary.starsEarned,
+                starCriteriaText = summary.starCriteriaText,
+                modeLabel = summary.mode.name.replace('_', ' '),
+                extraLines = extraLines,
+                canAdvanceTowerFloor = canAdvanceTowerFloor,
+                isAdvancingTowerFloor = isAdvancingTowerFloor,
+                towerAdvanceError = towerAdvanceError,
+                onAdvanceTowerFloor = onAdvanceTowerFloor,
+            ),
+            onComplete = onContinue,
+            onDismiss = onContinue,
         )
     }
 

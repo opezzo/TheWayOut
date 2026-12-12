@@ -220,6 +220,21 @@ fun BattleTowerScreen(
             }
         }
 
+        val activeTowerSnap = remember(profile, selectedTowerId) {
+            BattleTowerCatalog.snapshotFor(profile, selectedTowerId)
+        }
+        com.example.ui.components.ActivityBriefStrip(
+            tag = "tower_activity_brief",
+            title = "${selectedTowerId.title} • Floor ${activeTowerSnap.currentFloor}/${selectedTowerId.maxFloor}",
+            summaryLine = "Highest F${activeTowerSnap.highestFloor} • ${selectedModifierIds.size} Active Modifiers • Score $towerScore",
+            accentColor = selectedTowerId.accentColor,
+            details = listOf(
+                "Floor Progression" to "Winning a floor saves progress immediately and unlocks Next Tower Floor directly from the Victory panel.",
+                "Modifiers" to "Enabling tactical modifiers increases enemy difficulty in exchange for higher Tower Score and milestone credit.",
+                "Rewards" to "Earns Tower Pass XP, Zord Materials X/Y/Z, Upgrade Cores, and Leaderboard ranking points.",
+            ),
+        )
+
         // Xbox 360 Blades Horizontal Container (Standard Tower | Advanced Tower | Expert Tower)
         EarthPrimeBladesContainer(
             items = towers,

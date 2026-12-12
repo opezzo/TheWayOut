@@ -125,29 +125,30 @@ data class CommandNavItem(
 )
 
 /**
- * 1990s Command Center Top Console Header with hybrid resource display:
- * - Permanent top bar: Power Coins, Morphin Crystals, Supply Keys, and XAZord Crystals.
- * - Expandable resource drawer: Upgrade Cores, Grid Creds (Morphin Wave Pass), and all
- *   color-aligned Ranger Crystals organized by color & tier.
+ * Thin persistent Top Resource Banner displaying ONLY the 3 core universal currencies:
+ * - Credits (Power Coins)
+ * - Crystals (Morphin Crystals)
+ * - Keys (Supply Keys)
+ *
+ * Secondary actions (Combat Codex, Settings, Account Status, Inventory Vault, and Team Overview)
+ * live inside Command HQ to keep every gameplay screen uncluttered.
  */
 @Composable
 fun CommandCenterTopHeader(
     profile: PlayerProfile?,
-    rangers: List<OwnedRanger> = emptyList(),
-    zords: List<OwnedZord> = emptyList(),
-    onSignOut: () -> Unit,
-    onOpenBattlePass: (() -> Unit)? = null,
-    onOpenExpeditions: (() -> Unit)? = null,
-    onOpenProfile: (() -> Unit)? = null,
-    onOpenCombatCodex: (() -> Unit)? = null,
-    isCodexActive: Boolean = false,
-    isOfflineMode: Boolean = false,
-    onSignInFromOffline: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") rangers: List<OwnedRanger> = emptyList(),
+    @Suppress("UNUSED_PARAMETER") zords: List<OwnedZord> = emptyList(),
+    @Suppress("UNUSED_PARAMETER") onSignOut: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenBattlePass: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenExpeditions: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenProfile: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenCombatCodex: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") isCodexActive: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") isOfflineMode: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") onSignInFromOffline: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var resourcesExpanded by remember { mutableStateOf(false) }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -162,154 +163,41 @@ fun CommandCenterTopHeader(
             )
             .testTag("command_center_top_bar"),
     ) {
-        BoxWithConstraints(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val isCompactWidth = maxWidth < 480.dp
-            if (isCompactWidth) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        CommandBrandPlate(
-                            isOfflineMode = isOfflineMode,
-                            onClick = onOpenProfile,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            if (profile != null && onOpenCombatCodex != null) {
-                                CommandCodexHeaderButton(
-                                    active = isCodexActive,
-                                    onClick = onOpenCombatCodex,
-                                )
-                            }
-                            if (profile != null) {
-                                ResourceDrawerToggleButton(
-                                    expanded = resourcesExpanded,
-                                    onClick = { resourcesExpanded = !resourcesExpanded },
-                                )
-                            }
-                            CommandSettingsButton(onOpenSettings = onOpenSettings)
-                        }
-                    }
-                    if (profile != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.POWER_COINS,
-                                label = "COINS",
-                                value = profile.powerCoins.toString(),
-                                modifier = Modifier.weight(1f),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
-                                label = "CRYS",
-                                value = profile.morphinCrystals.toString(),
-                                modifier = Modifier.weight(1f),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
-                                label = "KEYS",
-                                value = profile.supplyKeys.toString(),
-                                modifier = Modifier.weight(1f),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.ZORD_ALLOY_XA,
-                                label = "XAZORD",
-                                value = profile.zordAlloys.toString(),
-                                onClick = { resourcesExpanded = !resourcesExpanded },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("top_bar_xazord_readout"),
-                            )
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CommandBrandPlate(
-                        isOfflineMode = isOfflineMode,
-                        onClick = onOpenProfile,
-                    )
-
-                    if (profile != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.POWER_COINS,
-                                label = "COINS",
-                                value = profile.powerCoins.toString(),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
-                                label = "CRYS",
-                                value = profile.morphinCrystals.toString(),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
-                                label = "KEYS",
-                                value = profile.supplyKeys.toString(),
-                            )
-                            CommandCurrencyReadout(
-                                resourceKind = CanonicalResourceKind.ZORD_ALLOY_XA,
-                                label = "XAZORD",
-                                value = profile.zordAlloys.toString(),
-                                onClick = { resourcesExpanded = !resourcesExpanded },
-                                modifier = Modifier.testTag("top_bar_xazord_readout"),
-                            )
-                            if (onOpenCombatCodex != null) {
-                                CommandCodexHeaderButton(
-                                    active = isCodexActive,
-                                    onClick = onOpenCombatCodex,
-                                )
-                            }
-                            ResourceDrawerToggleButton(
-                                expanded = resourcesExpanded,
-                                onClick = { resourcesExpanded = !resourcesExpanded },
-                            )
-                        }
-                    }
-
-                    CommandSettingsButton(onOpenSettings = onOpenSettings)
-                }
-            }
-        }
-
-        // Expandable Hybrid Team Overview, Materials, Supply Vault & Color Crystals Drawer
-        if (profile != null) {
-            AnimatedVisibility(
-                visible = resourcesExpanded,
-                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
-                exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
-            ) {
-                ExpandableResourceDrawer(
-                    profile = profile,
-                    rangers = rangers,
-                    zords = zords,
-                    onOpenBattlePass = {
-                        resourcesExpanded = false
-                        onOpenBattlePass?.invoke()
-                    },
-                    onOpenExpeditions = {
-                        resourcesExpanded = false
-                        onOpenExpeditions?.invoke()
-                    },
+            if (profile != null) {
+                CommandCurrencyReadout(
+                    resourceKind = CanonicalResourceKind.POWER_COINS,
+                    label = "CREDITS",
+                    value = formatCompactResource(profile.powerCoins),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("top_bar_credits_readout"),
                 )
+                CommandCurrencyReadout(
+                    resourceKind = CanonicalResourceKind.MORPHIN_CRYSTALS,
+                    label = "CRYSTALS",
+                    value = formatCompactResource(profile.morphinCrystals),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("top_bar_crystals_readout"),
+                )
+                CommandCurrencyReadout(
+                    resourceKind = CanonicalResourceKind.SUPPLY_KEYS,
+                    label = "KEYS",
+                    value = formatCompactResource(profile.supplyKeys),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("top_bar_keys_readout"),
+                )
+            } else {
+                Spacer(modifier = Modifier.height(26.dp))
             }
         }
 
@@ -329,6 +217,12 @@ fun CommandCenterTopHeader(
                 ),
         )
     }
+}
+
+private fun formatCompactResource(amount: Long): String = when {
+    amount >= 1_000_000L -> String.format("%.1fM", amount / 1_000_000.0)
+    amount >= 100_000L -> "${amount / 1_000L}K"
+    else -> amount.toString()
 }
 
 @Composable

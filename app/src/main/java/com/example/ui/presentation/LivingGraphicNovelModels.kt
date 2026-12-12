@@ -192,6 +192,23 @@ data class PresentationSceneBeat(
 )
 
 /**
+ * Structured mission/battle result metadata attached to a unified Level 2 Living Graphic Novel
+ * completion presentation, replacing legacy post-battle result overlays cleanly.
+ */
+data class MissionResultPresentationData(
+    val battleInstanceId: String,
+    val victory: Boolean,
+    val starsEarned: Int = 0,
+    val starCriteriaText: String = "",
+    val modeLabel: String = "",
+    val extraLines: List<String> = emptyList(),
+    val canAdvanceTowerFloor: Boolean = false,
+    val isAdvancingTowerFloor: Boolean = false,
+    val towerAdvanceError: String? = null,
+    val onAdvanceTowerFloor: (() -> Unit)? = null,
+)
+
+/**
  * Complete presentation payload enqueued into [LivingGraphicNovelDirector].
  *
  * Timing is strictly independent of combat speed (1x / 2x / 3x).
@@ -216,6 +233,7 @@ data class PresentationEvent(
     val environment: PresentationEnvironmentDirective = PresentationEnvironmentDirective(),
     val scenes: List<PresentationSceneBeat> = emptyList(),
     val rewardItems: List<RewardToastItem> = emptyList(),
+    val missionResult: MissionResultPresentationData? = null,
     val combatSpeedIndependent: Boolean = true,
     val onComplete: (() -> Unit)? = null,
     val onDismiss: (() -> Unit)? = null,

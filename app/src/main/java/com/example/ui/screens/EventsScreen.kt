@@ -142,6 +142,21 @@ fun EventsScreen(
             )
         }
 
+        // 2. Informed Pre-Commitment Activity Brief
+        item(key = "events_activity_brief") {
+            com.example.ui.components.ActivityBriefStrip(
+                tag = "events_activity_brief",
+                title = "Live Events, Daily Trials & Farming Intel",
+                summaryLine = "$unlockedEventCount/${events.size} Event Rangers Unlocked • ${zordEvents.size} Zord Events Active",
+                accentColor = CyberCyan,
+                details = listOf(
+                    "Hero & Zord Events" to "Clear every stage in a featured campaign to permanently unlock the featured Ranger or Zord.",
+                    "Color Crystal Trials" to "Daily run allowance resets at 00:00 UTC. Match crystal colors to your squad's moves.",
+                    "Material Farming" to "Earn Upgrade Cores, Zord Alloys, and Zord Materials X / Y / Z for squad & Megazord upgrades.",
+                ),
+            )
+        }
+
         // 3. All Character Unlock Event Campaigns (In Space Silver, Ninjor, MMPR Pink & Future Campaigns)
         items(events, key = { it.id }) { event ->
             CharacterEventCampaignCard(
